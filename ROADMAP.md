@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 79.7%** (110/138 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort). (110/138 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort). (110/138 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort). (110/138 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort). (110/138 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort). (110/138 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).
+**Roadmap completion: 79.7%** (110/138 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).
 
 ---
 
@@ -153,7 +153,7 @@ The current application uses the WebSocket for a narrow subscription to chat and
 - [x] **Broadcaster and instance context:** add explicit GetBroadcaster and GetInfo helpers with response-shape validation; connected-platform discovery remains cached and refreshed on reconnect (regression tests added; execution/live verification pending).
 - [x] **Live community context:** add an explicit GetActiveViewers request path that immediately reduces the response to anonymous aggregate counts (total, subscribed, moderators, broadcasters); no names, IDs or viewer records are retained or returned by the summary helper (tests added, execution/live verification pending).
 - [x] **Commands and triggers:** discover GetCommands and GetCodeTriggers and surface their metadata in diagnostics; discovered code triggers also populate an owner-controlled execution picker (runtime/live verification pending).
-- [x] **Emotes:** add a default-off Twitch emote context bridge that lazily fetches and caches the connected instance's catalogue per WebSocket generation, matches only emote names present in the current addressed message, and sends at most eight name/type pairs (no image URLs or unrelated catalogue entries) to Ollama; YouTubeGetEmotes remains an explicit request helper until YouTube inbound chat handling is implemented.
+- [x] **Emotes:** add a default-off Twitch and YouTube emote context bridge that lazily fetches and caches the connected instance's catalogue per WebSocket generation, matches only emote names present in the current addressed message, and sends at most eight name/type pairs (no image URLs or unrelated catalogue entries) to Ollama; YouTubeGetEmotes remains an explicit request helper until YouTube inbound chat handling is implemented.
 - [x] **Global variables:** add GetGlobal retrieval for an explicit owner allowlist (maximum 30 names), rejecting secret-like names and reducing results to bounded scalar values; no automatic enumeration, polling, persistence or prompt injection (tests added, execution pending).
   - [x] Add an owner-facing JSON editor for the exact global-variable allowlist, with validation before settings can be saved (runtime/UI verification pending).
   - [x] Add an opt-in prompt bridge for selected global context (default-off UI switch; fetches only exact allowlisted globals immediately before addressed replies; sanitized scalar snapshot capped at 1,200 JSON characters and clearly marked untrusted; failures omit context and do not block replies; tests added, execution/runtime verification pending).
@@ -600,3 +600,8 @@ Direct GetInfo and GetBroadcaster helpers now use the same response validators a
 ### Phase 4 progress — active-viewer count integrity
 
 The GetActiveViewers aggregate validator now checks the optional documented `count` against the bounded viewer list and rejects mismatched, boolean, non-integer and negative values. Aggregate output remains identity-free. Added regression coverage; full suite and live Streamer.bot verification remain deferred.
+
+
+### Validated emote and pronoun request helpers
+
+The explicit Twitch and YouTube emote helpers now validate the documented shared emote-catalog shape and return only bounded emote names/types. Provider image URLs, IDs and arbitrary metadata are discarded before the response reaches callers; malformed or oversized catalogs fail closed. The explicit Twitch pronoun helper now validates the response status, optional returned login, required user-found flag and bounded plain pronoun value, then returns only the minimal hint fields. A response for a different login or malformed pronoun data is rejected. Regression tests cover both platform emote helpers, metadata minimization, malformed catalogs, pronoun lookup scoping and invalid values; tests have been added but not executed.
