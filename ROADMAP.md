@@ -191,6 +191,9 @@ The current application uses the WebSocket for a narrow subscription to chat and
 - [x] Provide a persisted master enable/disable switch for proactive messages; default off.
 - [x] Require live stream + connected WebSocket, idle reply queue/worker and quiet chat; recheck chat activity after Ollama generation before sending; rolling cap and cooldown prevent flooding (tests added, execution pending).
 - [x] Ground proactive prompts only in bounded topic-thread keywords, recurring topic counts and selected event summaries; skip when no summary context exists and instruct the model not to invent observations or questionable facts (tests added, execution pending).
+- [x] Track anonymous rolling chat counts over 20 seconds, one minute and five minutes; classify quiet/steady/busy/very-busy pace and expose a coarse active-conversation signal. Store timestamps only (no message text, usernames or viewer IDs); clear at stream boundaries. Regression tests added, execution pending.
+- [x] Adapt reply brevity and follow-up behaviour to aggregate chat pace; treat it as a rough community signal, never as evidence about an individual viewer's interest or preferences.
+- [x] Suppress proactive generation during busy/very-busy chat and retain the post-generation activity recheck (regression tests added, execution pending).
 
 ## Phase 6 — Model evaluation and quality
 
