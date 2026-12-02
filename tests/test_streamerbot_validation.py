@@ -549,3 +549,60 @@ class StreamConversationThreadTests(unittest.TestCase):
         bot.clear_stream_memory()
         self.assertEqual(bot.stream_topic_threads, {})
         self.assertEqual(bot.stream_topic_turn, 0)
+
+
+class ProactiveMessageGuardTests(unittest.TestCase):
+    def test_proactive_is_disabled_by_default(self):
+        settings = Settings()
+        self.assertFalse(settings.proactive_enabled)
+
+    def test_proactive_requires_live_connected_quiet_stream_and_idle_reply_worker(self):
+        eligible = Chatbot.proactive_eligible(
+            True, True, True, 600, 300, True, False, [], 1000, 900, 2
+        )
+        self.assertTrue(eligible)
+        self.assertFalse(Chatbot.proactive_eligible(
+            False, True, True, 600, 300, True, False, [], 1000, 900, 2
+        ))
+        self.assertFalse(Chatbot.proactive_eligible(
+            True, False, True, 600, 300, True, False, [], 1000, 900, 2
+        ))
+        self.assertFalse(Chatbot.proactive_eligible(
+            True, True, False, 600, 300, True, False, [], 1000, 900, 2
+        ))
+        self.assertFalse(Chatbot.proactive_eligible(
+            True, True, True, 600, 300, True, True, [], 1000, 900, 2
+        ))
+        self.assertFalse(Chatbot.proactive_eligible(
+            True, True, True, 600, 300, False, False, [], 1000, 900, 2
+        ))
+
+    def test_proactive_requires_quiet_period_and_respects_cooldown_and_hourly_cap(self):
+        self.assertFalse(Chatbot.proactive_eligible(
+            True, True, True, 299, 300, True, False, [], 1000, 900, 2
+        ))
+        self.assertFalse(Chatbot.proactive_eligible(
+            True, True, True, 600, 300, True, False, [950], 1000, 900, 2
+        ))
+        self.assertFalse(Chatbot.proactive_eligible(
+            True, True, True, 600, 300, True, False, [100, 200], 1000, 900, 2
+        ))
+        self.assertTrue(Chatbot.proactive_eligible(
+            True, True, True, 600, 300, True, False, [50], 1000, 900, 2
+        ))
+
+    def test_proactive_generation_uses_only_bounded_stream_summaries_and_can_skip(self):
+        bot = Chatbot(Settings(model="test-model"), lambda _: None, lambda _: None)
+        bot.stream_topic_threads = {
+            "engineering + robotics": {"mentions": 3, "last_turn": 5}
+        }
+        response = Mock()
+        response.raise_for_status.return_value = None
+        response.json.return_value = {"message": {"content": "[SKIP]"}}
+        with patch("streamerbot_ai.requests.post", return_value=response) as post:
+            self.assertEqual(bot._generate_proactive(), "")
+        messages = post.call_args.kwargs["json"]["messages"]
+        context = messages[-1]["content"]
+        self.assertIn("engineering + robotics (3 mentions)", context)
+        self.assertIn("output exactly [SKIP]", context)
+        self.assertNotIn("raw chat", context.lower())
