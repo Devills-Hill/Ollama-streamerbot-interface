@@ -1380,3 +1380,74 @@ class AdditionalStreamerbotRequestTests(unittest.TestCase):
         bot.request.assert_called_once_with(
             "GetUserPronouns", platform="twitch", userLogin="viewer_login",
         )
+
+
+
+class CodeTriggerExecutionSafetyTests(unittest.TestCase):
+    def make_bot(self, directory):
+        settings = Settings(
+            code_trigger_allowlist_json='["Approved Trigger"]',
+            code_trigger_argument_defaults_json='{"Approved Trigger": {"count": 3, "label": "owner value"}}',
+            code_trigger_argument_schemas_json='{"Approved Trigger": {"count": {"type": "integer", "required": true, "min": 1, "max": 5}, "label": {"type": "string", "max_length": 30}}}',
+            code_trigger_execution_enabled=True,
+            code_trigger_cooldown_seconds=30,
+        )
+        bot = Chatbot(settings, Mock(), Mock())
+        bot.connected.set()
+        bot.discovered["GetCodeTriggers"] = {
+            "status": "ok",
+            "triggers": [{"name": "Approved Trigger", "eventName": "approved_event", "category": "Custom/Tests"}],
+        }
+        bot.code_trigger_last_run = {}
+        bot.action_audit_file = Path(directory) / "action_audit.jsonl"
+        bot.request = Mock(return_value={"status": "ok", "id": "request-1"})
+        return bot
+
+    def test_code_trigger_uses_exact_discovered_name_and_owner_fixed_arguments(self):
+        with tempfile.TemporaryDirectory() as directory, patch.object(streamerbot_ai, "APP_DIR", Path(directory)):
+            bot = self.make_bot(directory)
+            result = bot.execute_allowed_code_trigger("Approved Trigger", confirmed=True)
+            bot.request.assert_called_once_with(
+                "ExecuteCodeTrigger", timeout=15, triggerName="Approved Trigger",
+                args={"count": 3, "label": "owner value"},
+            )
+            self.assertEqual(result["status"], "ok")
+            self.assertIn("code-trigger:Approved Trigger", bot.action_audit_file.read_text(encoding="utf-8"))
+
+    def test_code_trigger_requires_confirmation_and_global_enable(self):
+        with tempfile.TemporaryDirectory() as directory, patch.object(streamerbot_ai, "APP_DIR", Path(directory)):
+            bot = self.make_bot(directory)
+            with self.assertRaises(PermissionError):
+                bot.execute_allowed_code_trigger("Approved Trigger")
+            bot.settings.code_trigger_execution_enabled = False
+            with self.assertRaises(PermissionError):
+                bot.execute_allowed_code_trigger("Approved Trigger", confirmed=True)
+            bot.request.assert_not_called()
+
+    def test_code_trigger_requires_allowlist_and_latest_discovery(self):
+        with tempfile.TemporaryDirectory() as directory, patch.object(streamerbot_ai, "APP_DIR", Path(directory)):
+            bot = self.make_bot(directory)
+            with self.assertRaises(PermissionError):
+                bot.execute_allowed_code_trigger("Other Trigger", confirmed=True)
+            bot.discovered["GetCodeTriggers"]["triggers"] = []
+            with self.assertRaises(PermissionError):
+                bot.execute_allowed_code_trigger("Approved Trigger", confirmed=True)
+            bot.request.assert_not_called()
+
+    def test_code_trigger_rejects_runtime_arguments_and_enforces_cooldown(self):
+        with tempfile.TemporaryDirectory() as directory, patch.object(streamerbot_ai, "APP_DIR", Path(directory)):
+            bot = self.make_bot(directory)
+            with self.assertRaises(PermissionError):
+                bot.execute_allowed_code_trigger("Approved Trigger", {"count": 99}, confirmed=True)
+            bot.code_trigger_last_run["Approved Trigger"] = __import__("time").monotonic()
+            with self.assertRaises(PermissionError):
+                bot.execute_allowed_code_trigger("Approved Trigger", confirmed=True)
+            bot.request.assert_not_called()
+
+    def test_code_trigger_validates_fixed_argument_schema_before_request(self):
+        with tempfile.TemporaryDirectory() as directory, patch.object(streamerbot_ai, "APP_DIR", Path(directory)):
+            bot = self.make_bot(directory)
+            bot.settings.code_trigger_argument_defaults_json = '{"Approved Trigger": {"count": 99}}'
+            with self.assertRaises(ValueError):
+                bot.execute_allowed_code_trigger("Approved Trigger", confirmed=True)
+            bot.request.assert_not_called()
