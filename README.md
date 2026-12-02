@@ -212,3 +212,8 @@ Number 5 can recognise possible explanations and corrections in a message that a
 ### A sense of wonder
 
 A dedicated, transient **wonder** contribution mode recognises messages about surprising or beautiful connections. It encourages Number 5 to link a subject to one unexpectedly related everyday object, natural pattern or scientific idea, explaining the connection simply and vividly. He must not stretch analogies, stack trivia or present uncertain connections as facts. Direct questions, empathy and celebration keep priority. Regression tests are included; execution and live-model verification remain pending.
+
+
+### Stream personality continuity
+
+In Auto mode, Number 5 now carries a clear conversational mood forward for up to three addressed replies. Repeated cues reinforce it, a different clear cue replaces it, and neutral messages gradually fade it back to thoughtful. Fixed personality-state selections remain authoritative. Only the state and a small remaining-turn counter are retained—never the message that caused the mood. Momentum resets at stream start/end and when temporary stream memory is cleared. Regression tests are included; execution and live-model verification remain pending.
