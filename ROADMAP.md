@@ -62,7 +62,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 - [x] Add a **personality preview chat** using the configured local Ollama endpoint directly; preview requests do not touch Streamer.bot, Twitch, or live conversation history (implementation added; runtime/UI verification pending).
 - [x] Show the effective character prompt for the sample preview message (local UI preview; runtime/UI verification pending).
 - [x] Save personality settings persistently and validate them when loading (all personality fields round-trip; invalid enum/range/type values fall back individually to safe defaults without discarding unrelated settings; regression tests added, execution pending).
-- [ ] Ensure settings and personality controls have clear explanatory tooltips.
+- [x] Ensure settings and personality controls have clear explanatory tooltips (preset, state, intensity, each trait, humour frequency, response length and custom instructions are explained in the UI).
 
 ## Phase 3 — Memory system
 
@@ -452,3 +452,8 @@ Added regression coverage for the existing Twitch-scoped GetUserPronouns helper,
 ### Phase 2 progress — personality settings persistence and recovery
 
 Personality state, preset, intensity, all six traits, response length, humour level and owner instructions save with the main settings file; loading now validates every personality enum and numeric range. Invalid personality fields fall back individually to defaults, preserving unrelated valid connection and generation settings instead of discarding the entire configuration. Added round-trip and malformed-settings regression tests. Automated test execution and GUI restart verification remain outstanding.
+
+
+### Phase 2 progress — personality control tooltips
+
+Reviewed the Personality tab controls and ensured the preset, automatic/manual state, overall intensity, each individual trait, humour frequency and response length explain their effect. Added a tooltip for custom character instructions that makes clear they remain subordinate to Number 5's permanent identity, honesty and safety boundaries. UI interaction still needs a local runtime check.
