@@ -362,3 +362,8 @@ The outbound SendMessage platform guard normalizes discovered connected-platform
 ### WebSocket handshake validation
 
 On connection, the app validates the initial Streamer.bot Hello packet before using instance or authentication metadata. It accepts an authentication-disabled handshake or requires valid bounded salt/challenge strings when authentication is advertised. Invalid JSON, unexpected Hello shapes, malformed metadata and oversized challenge values stop the connection before an authentication response is generated.
+
+
+### Correlated request envelope safeguards
+
+The shared WebSocket request layer validates API request identifiers and finite timeouts (greater than zero and no more than 120 seconds) before sending. Callers cannot override the generated request ID or request name through payload fields, preserving response correlation. Invalid envelopes are rejected locally before a pending-request entry is created or any packet is sent.
