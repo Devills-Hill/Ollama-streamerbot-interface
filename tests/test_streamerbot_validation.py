@@ -277,6 +277,26 @@ class EventPresetTests(unittest.TestCase):
         self.assertEqual(Chatbot.build_event_preset("OBS Awareness", catalog),
                          {"OBS": ["SceneChanged", "StreamingStarted"]})
 
+    def test_community_and_stream_presets_include_only_supported_extended_events(self):
+        catalog = {"Twitch": [
+            "ChatMessage", "ChatMessageDeleted", "Whisper", "BotWhisper",
+            "FirstWord", "ViewerCountUpdate", "PresentViewers", "ShoutoutCreated",
+            "RewardRedemption", "AdBreakBegin", "HypeTrainStart", "PollBegin",
+            "PredictionBegin", "GoalBegin", "CharityDonation", "UnknownFutureEvent",
+        ]}
+        community = Chatbot.build_event_preset("Community", catalog)["Twitch"]
+        stream = Chatbot.build_event_preset("Stream Awareness", catalog)["Twitch"]
+        self.assertIn("ChatMessageDeleted", community)
+        self.assertIn("Whisper", community)
+        self.assertIn("ShoutoutCreated", community)
+        self.assertIn("RewardRedemption", community)
+        self.assertIn("AdBreakBegin", stream)
+        self.assertIn("PollBegin", stream)
+        self.assertIn("PredictionBegin", stream)
+        self.assertIn("CharityDonation", stream)
+        self.assertNotIn("UnknownFutureEvent", community)
+        self.assertNotIn("UnknownFutureEvent", stream)
+
     def test_preset_requires_catalog_and_known_name(self):
         with self.assertRaisesRegex(ValueError, "Refresh capabilities"):
             Chatbot.build_event_preset("Community", None)
