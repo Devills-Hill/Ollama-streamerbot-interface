@@ -931,6 +931,69 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
         elif packet.get("request"):
             self.log(f"Received uncorrelated Streamer.bot response: {packet.get('request')}")
 
+    @staticmethod
+    def validate_discovery_response(request_name: str, response: dict[str, Any]) -> dict[str, Any]:
+        """Validate known discovery response shapes before caching or exposing them to the UI."""
+        if not isinstance(response, dict) or response.get("status") != "ok":
+            raise ValueError(f"Streamer.bot {request_name} returned an unsuccessful response.")
+        array_fields = {
+            "GetActions": "actions",
+            "GetCommands": "commands",
+            "GetCodeTriggers": "triggers",
+        }
+        if request_name == "GetInfo":
+            info = response.get("info")
+            if not isinstance(info, dict):
+                raise ValueError("Streamer.bot GetInfo response did not contain valid instance metadata.")
+            for key in ("name", "version"):
+                value = info.get(key)
+                if value is not None and (not isinstance(value, str) or len(value) > 200):
+                    raise ValueError(f"Streamer.bot GetInfo response contains an invalid {key} field.")
+        elif request_name == "GetEvents":
+            events = response.get("events")
+            if not isinstance(events, dict) or len(events) > 100:
+                raise ValueError("Streamer.bot GetEvents response contains an invalid event catalog.")
+            for category, entries in events.items():
+                if not isinstance(category, str) or not category.strip() or len(category) > 100:
+                    raise ValueError("Streamer.bot GetEvents response contains an invalid category.")
+                if not isinstance(entries, list) or len(entries) > 5000:
+                    raise ValueError("Streamer.bot GetEvents response contains an invalid event list.")
+                for entry in entries:
+                    if isinstance(entry, str):
+                        if not entry.strip() or len(entry) > 160:
+                            raise ValueError("Streamer.bot GetEvents response contains an invalid event name.")
+                    elif isinstance(entry, dict):
+                        name = entry.get("name")
+                        if not isinstance(name, str) or not name.strip() or len(name) > 160:
+                            raise ValueError("Streamer.bot GetEvents response contains an invalid event descriptor.")
+                    else:
+                        raise ValueError("Streamer.bot GetEvents response contains an invalid event descriptor.")
+        elif request_name in array_fields:
+            field = array_fields[request_name]
+            entries = response.get(field)
+            if not isinstance(entries, list) or len(entries) > 10000:
+                raise ValueError(f"Streamer.bot {request_name} response contains an invalid {field} list.")
+            if any(not isinstance(item, dict) for item in entries):
+                raise ValueError(f"Streamer.bot {request_name} response contains an invalid {field} entry.")
+            for item in entries:
+                for key in ("name", "id", "eventName"):
+                    value = item.get(key)
+                    if value is not None and (not isinstance(value, str) or len(value) > 256):
+                        raise ValueError(f"Streamer.bot {request_name} response contains an invalid {key} field.")
+                if request_name == "GetCodeTriggers" and (
+                    not isinstance(item.get("eventName"), str) or not item["eventName"].strip()
+                ):
+                    raise ValueError("Streamer.bot code-trigger entry is missing its eventName identifier.")
+        elif request_name == "GetBroadcaster":
+            connected = response.get("connected", [])
+            if (not isinstance(connected, list) or len(connected) > 32
+                    or any(not isinstance(item, str) or not item.strip() or len(item) > 40
+                           for item in connected)):
+                raise ValueError("Streamer.bot GetBroadcaster response contains an invalid connected-platform list.")
+        else:
+            raise ValueError(f"No discovery response validator is defined for {request_name}.")
+        return response
+
     def _discover_capabilities(self, connection_generation: int | None = None):
         """Discover capabilities, discarding results from superseded connections."""
         generation = self.connection_generation if connection_generation is None else connection_generation
@@ -940,6 +1003,7 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
                 return
             try:
                 result = self.request(name, timeout=8)
+                self.validate_discovery_response(name, result)
                 if (not self.connected.is_set() or self.stop_event.is_set()
                         or generation != self.connection_generation):
                     return
