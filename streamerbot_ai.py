@@ -1571,6 +1571,13 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
         celebration_cues = ("lets go", "let's go", "we did it", "won", "victory", "huge win",
                             "congrats", "congratulations", "pog", "🎉", "🎊")
         playful_cues = ("lol", "lmao", "rofl", "haha", "hehe", "😂", "🤣")
+        curiosity_cues = (
+            "science", "scientific", "space", "planet", "stars", "black hole", "physics",
+            "chemistry", "biology", "robot", "robotics", "engineering", "technology",
+            "computer", "programming", "artificial intelligence", "machine learning",
+            "quantum", "experiment", "discovery", "invention", "how it works", "evolution",
+            "deep sea", "dinosaur", "history", "mathematics", "maths",
+        )
         question_cues = ("what ", "why ", "how ", "when ", "where ", "who ", "which ",
                          "can you ", "could you ", "do you ", "is it ", "are there ")
         if any(cue in text for cue in support_cues):
@@ -1581,6 +1588,8 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             return "playful"
         if text.endswith("?") or any(cue in text for cue in question_cues):
             return "answer_and_explore"
+        if any(cue in text for cue in curiosity_cues):
+            return "curiosity"
         return "conversational"
 
     def _generate(self, username: str, prompt: str, viewer_id: str | None = None) -> str:
@@ -1623,6 +1632,7 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             "celebratory": "Share the excitement briefly and recognise the positive moment. Do not hijack it with a long explanation or make unsupported claims.",
             "playful": "A light playful reaction may fit. Match the viewer's tone without piling on jokes or mocking anyone.",
             "answer_and_explore": "Answer the actual question first and clearly. Add one useful detail if it helps; ask at most one natural follow-up only when it genuinely advances the topic.",
+            "curiosity": "Show genuine interest in the subject. Offer one concise, reliable insight or surprising connection only if you are confident it is accurate; otherwise share what makes the topic interesting and ask one specific, open question. Never invent a fact or pretend to have performed research.",
             "conversational": "Respond to the substance of the message. Contribute one useful thought, observation or small curiosity; do not manufacture a question or joke.",
         }[contribution_style]
         messages.append({
