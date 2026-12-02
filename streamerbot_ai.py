@@ -3208,6 +3208,12 @@ class App(tk.Tk):
             self.action_argument_defaults_widget = text
         elif key == "action_argument_schemas_json":
             self.action_argument_schemas_widget = text
+        elif key == "code_trigger_allowlist_json":
+            self.code_trigger_allowlist_widget = text
+        elif key == "code_trigger_argument_defaults_json":
+            self.code_trigger_argument_defaults_widget = text
+        elif key == "code_trigger_argument_schemas_json":
+            self.code_trigger_argument_schemas_widget = text
         elif key == "event_reaction_categories_json":
             self.event_reaction_categories_widget = text
         elif key == "community_jokes_json":
@@ -3225,7 +3231,7 @@ class App(tk.Tk):
             "event_dedup_window_seconds": int, "max_pending_replies": int,
             "event_reaction_cooldown_seconds": int, "event_reaction_max_per_hour": int,
             "proactive_quiet_period_seconds": int, "proactive_cooldown_seconds": int,
-            "proactive_max_per_hour": int,
+            "proactive_max_per_hour": int, "code_trigger_cooldown_seconds": int,
         }
         for key, var in self.fields.items():
             raw = var.get()
@@ -3534,11 +3540,11 @@ class App(tk.Tk):
 
         preview = json.dumps(trigger_args, indent=2, ensure_ascii=False)
         warning = (
-            f"Execute this Streamer.bot code trigger?\\n\\n"
-            f"Trigger: {trigger_name}\\n"
-            f"Event name: {trigger.get('eventName') or 'not reported'}\\n"
-            f"Category: {trigger.get('category') or 'not reported'}\\n\\n"
-            f"Fixed arguments:\\n{preview}\\n\\n"
+            f"Execute this Streamer.bot code trigger?\n\n"
+            f"Trigger: {trigger_name}\n"
+            f"Event name: {trigger.get('eventName') or 'not reported'}\n"
+            f"Category: {trigger.get('category') or 'not reported'}\n\n"
+            f"Fixed arguments:\n{preview}\n\n"
             "A code trigger can invoke any actions attached to it. Only continue if you have reviewed its configuration in Streamer.bot."
         )
         if not messagebox.askyesno("Confirm code-trigger execution", warning, icon="warning"):
