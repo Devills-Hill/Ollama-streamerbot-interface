@@ -1212,3 +1212,15 @@ class AdditionalStreamerbotRequestTests(unittest.TestCase):
         self.assertNotIn("PrivateName", json.dumps(summary))
         self.assertEqual(Chatbot.summarize_credits({"status": "error"}), {})
         self.assertEqual(Chatbot.summarize_credits({"status": "ok", "events": []}), {})
+
+
+    def test_user_pronouns_request_is_explicit_and_twitch_scoped(self):
+        bot = Chatbot(Settings(), lambda _: None, lambda _: None)
+        bot.request = Mock(return_value={"status": "ok", "pronoun": {"pronouns": "They/Them"}})
+        with self.assertRaises(ValueError):
+            bot.get_user_pronouns("")
+        result = bot.get_user_pronouns("viewer_login")
+        self.assertEqual(result["pronoun"]["pronouns"], "They/Them")
+        bot.request.assert_called_once_with(
+            "GetUserPronouns", platform="twitch", userLogin="viewer_login",
+        )
