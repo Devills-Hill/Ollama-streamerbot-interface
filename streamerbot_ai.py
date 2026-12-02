@@ -24,6 +24,7 @@ import websocket
 
 APP_DIR = Path.home() / ".config" / "ollama-streamerbot-interface"
 CONFIG_FILE = APP_DIR / "settings.json"
+VIEWER_MEMORY_FILE = APP_DIR / "viewer_memory.json"
 BOT_LOGIN_DEFAULT = "saint_prototype_nr5"
 
 
@@ -256,6 +257,42 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
         self.action_audit_file = APP_DIR / "action_audit.jsonl"
         self.last_request_error = ""
         self.last_request_error_at = ""
+
+    @staticmethod
+    def parse_viewer_memory(raw: str) -> dict[str, dict[str, Any]]:
+        """Validate owner-curated, non-sensitive viewer notes keyed by stable platform user ID."""
+        try:
+            value = json.loads(raw)
+        except (json.JSONDecodeError, TypeError) as exc:
+            raise ValueError(f"Viewer memory must be valid JSON: {exc}") from exc
+        if not isinstance(value, dict):
+            raise ValueError("Viewer memory must be a JSON object keyed by platform user ID.")
+        if len(value) > 500:
+            raise ValueError("Viewer memory is limited to 500 viewer records.")
+        cleaned: dict[str, dict[str, Any]] = {}
+        allowed = {"preferred_name", "interests", "community_jokes"}
+        for user_id, record in value.items():
+            if not isinstance(user_id, str) or not user_id.isdigit() or not (1 <= len(user_id) <= 32):
+                raise ValueError("Each viewer key must be a numeric, stable platform user ID.")
+            if not isinstance(record, dict) or set(record) - allowed:
+                raise ValueError(f"Viewer {user_id} must contain only preferred_name, interests, and community_jokes.")
+            preferred = record.get("preferred_name", "")
+            if not isinstance(preferred, str) or len(preferred) > 40:
+                raise ValueError(f"Viewer {user_id}: preferred_name must be text of at most 40 characters.")
+            cleaned_record: dict[str, Any] = {}
+            if preferred.strip():
+                cleaned_record["preferred_name"] = preferred.strip()
+            for field in ("interests", "community_jokes"):
+                items = record.get(field, [])
+                if not isinstance(items, list) or len(items) > 20 or any(
+                    not isinstance(item, str) or not item.strip() or len(item) > 120 for item in items
+                ):
+                    raise ValueError(f"Viewer {user_id}: {field} must be a list of up to 20 short text items.")
+                if items:
+                    cleaned_record[field] = list(dict.fromkeys(item.strip() for item in items))
+            if cleaned_record:
+                cleaned[user_id] = cleaned_record
+        return cleaned
 
     @staticmethod
     def parse_subscriptions(raw: str) -> dict[str, list[str]]:
@@ -1487,8 +1524,7 @@ class App(tk.Tk):
                         self.settings.custom_character_instructions)
         ttk.Button(personality, text="Save settings", command=self.save_settings).pack(anchor="e", pady=(8, 0))
 
-        ttk.Label(memory, text="Memory is temporary and stream-scoped. Persistent viewer profiles are not enabled.",
-                  wraplength=760).pack(anchor="w", pady=(0, 8))
+        ttk.Label(memory, text="Temporary stream memory is separate from the owner-managed viewer notes below. Viewer notes are never collected automatically or inferred from chat.", wraplength=760).pack(anchor="w", pady=(0, 8))
         self.stream_memory_var = tk.BooleanVar(value=self.settings.stream_memory_enabled)
         memory_toggle = ttk.Checkbutton(memory, text="Enable temporary stream topic memory",
                                          variable=self.stream_memory_var)
@@ -1500,8 +1536,20 @@ class App(tk.Tk):
         memory_actions.pack(fill="x", pady=6)
         ttk.Button(memory_actions, text="Refresh memory view", command=self.refresh_memory_view).pack(side="left")
         ttk.Button(memory_actions, text="Clear current stream memory", command=self.clear_current_stream_memory).pack(side="left", padx=6)
-        self.memory_view = tk.Text(memory, height=10, wrap="word", state="disabled")
+        self.memory_view = tk.Text(memory, height=7, wrap="word", state="disabled")
         self.memory_view.pack(fill="both", expand=True, pady=4)
+        viewer_frame = ttk.LabelFrame(memory, text="Owner-managed viewer notes (JSON)", padding=6)
+        viewer_frame.pack(fill="both", expand=True, pady=(8, 4))
+        ttk.Label(viewer_frame, text="Use numeric Twitch user IDs. Only add information you have permission to retain; do not store sensitive or private details. Supported fields: preferred_name, interests, community_jokes.", wraplength=760).pack(anchor="w")
+        self.viewer_memory_editor = tk.Text(viewer_frame, height=7, wrap="word")
+        self.viewer_memory_editor.pack(fill="both", expand=True, pady=4)
+        self.viewer_memory_editor.insert("1.0", self.load_viewer_memory_text())
+        viewer_buttons = ttk.Frame(viewer_frame)
+        viewer_buttons.pack(fill="x")
+        ttk.Button(viewer_buttons, text="Save viewer notes", command=self.save_viewer_memory).pack(side="left")
+        ttk.Button(viewer_buttons, text="Reload", command=self.reload_viewer_memory).pack(side="left", padx=6)
+        ttk.Button(viewer_buttons, text="Delete all viewer notes", command=self.clear_viewer_memory).pack(side="left")
+        Tooltip(self.viewer_memory_editor, "This is an owner-edited local file, not automatic viewer profiling. Records are keyed by numeric platform user IDs, contain only the three documented fields, and are stored with owner-only file permissions.")
         self.refresh_memory_view()
 
         self._entry(connection, "Streamer.bot WebSocket", "stream_url", self.settings.stream_url)
@@ -1623,6 +1671,44 @@ class App(tk.Tk):
                           command=lambda current: value_label.configure(text=str(round(float(current)))))
         scale.pack(side="left", fill="x", expand=True, padx=(0, 8))
         Tooltip(scale, tooltip)
+
+    def load_viewer_memory_text(self):
+        try:
+            raw = VIEWER_MEMORY_FILE.read_text(encoding="utf-8")
+            parsed = Chatbot.parse_viewer_memory(raw)
+            return json.dumps(parsed, indent=2, ensure_ascii=False)
+        except FileNotFoundError:
+            return "{}"
+        except (OSError, ValueError) as exc:
+            self.log(f"Could not load viewer notes: {exc}")
+            return "{}"
+
+    def reload_viewer_memory(self):
+        self.viewer_memory_editor.delete("1.0", "end")
+        self.viewer_memory_editor.insert("1.0", self.load_viewer_memory_text())
+
+    def save_viewer_memory(self):
+        try:
+            records = Chatbot.parse_viewer_memory(self.viewer_memory_editor.get("1.0", "end").strip())
+            APP_DIR.mkdir(parents=True, exist_ok=True)
+            VIEWER_MEMORY_FILE.write_text(json.dumps(records, indent=2, ensure_ascii=False), encoding="utf-8")
+            VIEWER_MEMORY_FILE.chmod(0o600)
+            self.log(f"Saved {len(records)} owner-managed viewer note record(s). No chat messages were collected.")
+            return True
+        except (OSError, ValueError) as exc:
+            messagebox.showerror("Invalid viewer notes", str(exc))
+            return False
+
+    def clear_viewer_memory(self):
+        if not messagebox.askyesno("Delete all viewer notes", "Permanently delete every locally stored viewer note?"):
+            return
+        try:
+            VIEWER_MEMORY_FILE.unlink(missing_ok=True)
+            self.viewer_memory_editor.delete("1.0", "end")
+            self.viewer_memory_editor.insert("1.0", "{}")
+            self.log("All local viewer notes deleted.")
+        except OSError as exc:
+            messagebox.showerror("Could not delete viewer notes", str(exc))
 
     def refresh_memory_view(self):
         topics = {}
