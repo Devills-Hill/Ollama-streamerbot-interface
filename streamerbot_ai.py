@@ -1475,35 +1475,57 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
         return result
 
     @staticmethod
-    def format_emote_prompt_context(message: str, response: dict[str, Any]) -> str:
-        """Match only known emote names in the current message; never expose image URLs."""
+    def validate_emote_response(response: dict[str, Any]) -> dict[str, Any]:
+        """Validate and reduce an emote catalog to bounded name/type metadata only."""
         if not isinstance(response, dict) or response.get("status") != "ok":
-            return ""
+            raise ValueError("Streamer.bot emote request did not return a successful response.")
         catalog = response.get("emotes")
         if not isinstance(catalog, dict):
+            raise ValueError("Streamer.bot emote response did not contain a valid emote catalog.")
+        groups = ("userEmotes", "bttvEmotes", "ffzEmotes", "sevenTvEmotes")
+        clean: dict[str, list[dict[str, str]]] = {}
+        total = 0
+        for group in groups:
+            entries = catalog.get(group, [])
+            if not isinstance(entries, list) or len(entries) > 20000:
+                raise ValueError(f"Streamer.bot emote catalog contains an invalid {group} list.")
+            reduced = []
+            for entry in entries:
+                if not isinstance(entry, dict):
+                    raise ValueError(f"Streamer.bot emote catalog contains an invalid {group} entry.")
+                name = entry.get("name")
+                if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9_:-]{2,50}", name.strip()):
+                    continue
+                emote_type = entry.get("type", group)
+                if not isinstance(emote_type, str) or not re.fullmatch(r"[A-Za-z0-9_:-]{1,40}", emote_type):
+                    emote_type = group
+                reduced.append({"name": name.strip(), "type": emote_type})
+                total += 1
+                if total > 50000:
+                    raise ValueError("Streamer.bot emote catalog exceeds the supported total entry limit.")
+            clean[group] = reduced
+        return {"status": "ok", "emotes": clean}
+
+    @staticmethod
+    def format_emote_prompt_context(message: str, response: dict[str, Any]) -> str:
+        """Match known emote names in the current message; never expose image URLs or arbitrary metadata."""
+        try:
+            safe_response = Chatbot.validate_emote_response(response)
+        except ValueError:
             return ""
+        catalog = safe_response["emotes"]
         tokens = {token.casefold() for token in re.findall(r"(?<![A-Za-z0-9_])([A-Za-z0-9_:-]{2,50})(?![A-Za-z0-9_])", str(message))}
         if not tokens:
             return ""
         matches = []
         seen = set()
         for group in ("userEmotes", "bttvEmotes", "ffzEmotes", "sevenTvEmotes"):
-            entries = catalog.get(group)
-            if not isinstance(entries, list):
-                continue
-            for entry in entries:
-                if not isinstance(entry, dict):
-                    continue
-                name = str(entry.get("name") or "").strip()
-                if not re.fullmatch(r"[A-Za-z0-9_:-]{2,50}", name):
-                    continue
+            for entry in catalog[group]:
+                name = entry["name"]
                 key = name.casefold()
                 if key not in tokens or key in seen:
                     continue
-                emote_type = str(entry.get("type") or group)
-                if not re.fullmatch(r"[A-Za-z0-9_:-]{1,40}", emote_type):
-                    emote_type = group
-                matches.append({"name": name, "type": emote_type})
+                matches.append({"name": name, "type": entry["type"]})
                 seen.add(key)
                 if len(matches) >= 8:
                     break
@@ -1528,9 +1550,7 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
                 response = self.emote_catalog_cache["twitch"]
                 return self.format_emote_prompt_context(message, response)
         try:
-            response = self.get_twitch_emotes()
-            if not isinstance(response, dict) or response.get("status") != "ok":
-                return ""
+            response = self.validate_emote_response(self.get_twitch_emotes())
             with self.emote_catalog_lock:
                 if generation == self.connection_generation:
                     self.emote_catalog_cache["twitch"] = response
