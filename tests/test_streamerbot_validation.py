@@ -1,5 +1,6 @@
 """Validation and normalization tests for the Streamer.bot integration."""
 
+import json
 import unittest
 
 from streamerbot_ai import Chatbot
