@@ -2518,7 +2518,7 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
         try:
             self.send_message(answer)
         except Exception as exc:
-            self.log(f"Reply generated but could not be sent to Twitch: {exc}")
+            self.log(f"Reply generated but could not be sent to {self.settings.send_platform}: {exc}")
             return False
         self.log(f"Bot: {answer}")
         return True
