@@ -125,7 +125,7 @@ The current application uses the WebSocket for a narrow subscription to chat and
 - [x] Build an event-subscription manager driven by the GetEvents response (catalog-backed category/event validation before live replacement; regression tests added, execution pending).
 - [x] Allow users to choose event categories and individual event types in a point-and-click browser populated from GetEvents; browser selections populate the editor only and require explicit save/apply (implementation and tests added; execution and live-instance verification pending).
 - [x] Persist subscription preferences and reapply them after reconnecting (saved through Settings; each new WebSocket session subscribes from the loaded preference; regression tests added, execution and live-instance verification pending).
-- [ ] Support Subscribe and UnSubscribe, including partial subscription changes.
+- [x] Support Subscribe and UnSubscribe, including partial subscription changes (only changed events are sent; no-op updates send no requests; rollback attempts to restore the prior set after a failed change; regression tests added, execution/live verification pending).
 - [x] Parse the standard event envelope (timeStamp, event.source, event.type, data) robustly (implemented; runtime verification pending).
 - [x] Normalize event payloads into structured internal events while retaining source/type and relevant original data for diagnostics (implemented; runtime verification pending).
 - [x] Add event filtering, deduplication where appropriate, and configurable event-volume controls (stable-ID deduplication and bounded reply queue implemented; runtime verification pending).
@@ -409,3 +409,8 @@ Temporary stream memory now maintains a bounded index of generic keyword themes 
 ### Phase 4 progress — durable event subscriptions
 
 Event subscription preferences are stored in the normal settings file when applied from the UI, or saved for the next connection when edited offline. A newly created WebSocket client parses the saved preference and uses it for the Subscribe handshake after authentication, so reconnects and application restarts restore the configured event set rather than reverting to a hardcoded list. The initial default remains deliberately narrow (Twitch ChatMessage, StreamOnline and StreamOffline). Added regression coverage for settings save/load and client initialization. Automated test execution and live Streamer.bot reconnect verification remain outstanding.
+
+
+### Phase 4 progress — incremental event subscription updates
+
+Subscription replacement now computes per-category additions and removals and sends only the changed event names through UnSubscribe and Subscribe. Unchanged events remain subscribed, and identical configurations produce no WebSocket requests. If either operation fails, the client attempts compensating requests to remove partially added events and restore removed events, while preserving the previous in-memory active set unless the complete update is acknowledged. Regression tests cover incremental payloads, no-op updates and rollback. Automated test execution and live-instance verification remain outstanding.
