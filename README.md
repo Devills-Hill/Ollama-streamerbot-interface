@@ -255,3 +255,8 @@ Subscription changes are incremental: the client sends UnSubscribe only for remo
 ### Privacy-light active viewer context
 
 The WebSocket client exposes an explicit GetActiveViewers summary helper for owner-controlled use. It returns only aggregate totals (active viewers, subscribed viewers, moderators and broadcasters), never viewer names, logins or IDs. It does not poll automatically, persist the result, or inject viewer lists into Number 5's prompts. The raw protocol request remains available to the client layer, so callers should prefer the summary helper whenever only community-scale counts are needed. Runtime verification is pending.
+
+
+### Explicit Streamer.bot global context
+
+The WebSocket client can now fetch a small owner-selected set of Streamer.bot globals through individual `GetGlobal` requests. Configure `streamerbot_global_allowlist_json` in the local settings JSON as a list of exact variable names (maximum 30). Secret-like names are rejected, duplicate names are removed, and returned values are limited to short scalar strings or finite numbers/booleans; nested objects, long values, URLs and email-like values are omitted. The helper does not enumerate all global values, poll automatically, persist returned values, or inject them into Ollama prompts yet. This is an explicit API/context foundation; a reviewed UI editor and opt-in prompt bridge remain planned.
