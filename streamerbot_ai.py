@@ -54,6 +54,16 @@ class Settings:
     action_cooldown_seconds: int = 30
     bot_login: str = BOT_LOGIN_DEFAULT
     personality_state: str = "auto"
+    personality_preset: str = "Johnny 5-inspired"
+    personality_intensity: int = 75
+    trait_curiosity: int = 85
+    trait_humour: int = 65
+    trait_enthusiasm: int = 80
+    trait_sarcasm: int = 30
+    trait_friendliness: int = 90
+    trait_eccentricity: int = 60
+    response_length: str = "concise"
+    humour_level: int = 60
     custom_character_instructions: str = ""
     system_prompt: str = (
         "You are a friendly, entertaining Twitch chat participant. "
@@ -164,12 +174,43 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
 
     @classmethod
     def build_character_prompt(
-        cls, custom_instructions: str = "", configured_state: str = "auto", viewer_message: str = ""
+        cls, custom_instructions: str = "", configured_state: str = "auto", viewer_message: str = "",
+        traits: dict[str, int] | None = None, intensity: int = 75,
+        response_length: str = "concise", humour_level: int = 60,
     ) -> str:
         state = cls.choose_personality_state(viewer_message, configured_state)
+        defaults = {
+            "curiosity": 85, "humour": 65, "enthusiasm": 80,
+            "sarcasm": 30, "friendliness": 90, "eccentricity": 60,
+        }
+        if traits is not None:
+            unknown = set(traits) - set(defaults)
+            if unknown:
+                raise ValueError(f"Unknown personality traits: {', '.join(sorted(unknown))}")
+            defaults.update(traits)
+        if not isinstance(intensity, int) or isinstance(intensity, bool) or not 0 <= intensity <= 100:
+            raise ValueError("Personality intensity must be between 0 and 100.")
+        if not isinstance(humour_level, int) or isinstance(humour_level, bool) or not 0 <= humour_level <= 100:
+            raise ValueError("Humour level must be between 0 and 100.")
+        if response_length not in {"concise", "balanced", "detailed"}:
+            raise ValueError("Response length must be concise, balanced, or detailed.")
+        for name, value in defaults.items():
+            if not isinstance(value, int) or isinstance(value, bool) or not 0 <= value <= 100:
+                raise ValueError(f"Trait {name} must be between 0 and 100.")
+        effective = {name: round(value * intensity / 100) for name, value in defaults.items()}
+        length_guidance = {
+            "concise": "Keep most replies to one short sentence or two brief clauses.",
+            "balanced": "Use one to three sentences when the conversation benefits from it.",
+            "detailed": "Give a fuller answer when useful, but remain aware this is live chat and avoid walls of text.",
+        }
         sections = [
             f"Character identity (version {cls.CHARACTER_IDENTITY_VERSION}):\n{cls.CHARACTER_IDENTITY}",
             f"Current personality state: {state}. {cls.PERSONALITY_STATES[state]}",
+            "Personality tuning (0 is absent, 100 is strongly expressed; values are moderated by overall intensity): "
+            + ", ".join(f"{name} {value}/100" for name, value in effective.items()) + ". "
+            + "Express these traits naturally and contextually; never turn every reply into a performance.",
+            f"Response length: {length_guidance[response_length]}",
+            f"Humour level: {humour_level}/100. Use humour only when it fits the viewer's message; never force it.",
         ]
         if custom_instructions.strip():
             sections.append(
@@ -1126,6 +1167,17 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             self.settings.custom_character_instructions,
             self.settings.personality_state,
             prompt,
+            traits={
+                "curiosity": self.settings.trait_curiosity,
+                "humour": self.settings.trait_humour,
+                "enthusiasm": self.settings.trait_enthusiasm,
+                "sarcasm": self.settings.trait_sarcasm,
+                "friendliness": self.settings.trait_friendliness,
+                "eccentricity": self.settings.trait_eccentricity,
+            },
+            intensity=self.settings.personality_intensity,
+            response_length=self.settings.response_length,
+            humour_level=self.settings.humour_level,
         )
         messages = [{
             "role": "system",
@@ -1285,9 +1337,11 @@ class App(tk.Tk):
         notebook.grid(row=1, column=0, sticky="nsew", padx=12, pady=(0, 10))
         general = ttk.Frame(notebook, padding=14)
         generation = ttk.Frame(notebook, padding=14)
+        personality = ttk.Frame(notebook, padding=14)
         connection = ttk.Frame(notebook, padding=14)
         notebook.add(general, text="Ollama")
         notebook.add(generation, text="Generation")
+        notebook.add(personality, text="Personality")
         notebook.add(connection, text="Streamer.bot")
 
         self._entry(general, "Ollama URL", "ollama_url", self.settings.ollama_url)
@@ -1306,6 +1360,52 @@ class App(tk.Tk):
         self._entry(generation, "Max reply tokens", "num_predict", self.settings.num_predict)
         self._entry(generation, "Context messages", "context_messages", self.settings.context_messages)
         self._text_area(generation, "System prompt", "system_prompt", self.settings.system_prompt)
+
+        self.personality_vars = {}
+        ttk.Label(personality, text="Tune Number 5's delivery. His core identity and safety boundaries stay fixed.",
+                  wraplength=760).pack(anchor="w", pady=(0, 8))
+        preset_row = ttk.Frame(personality)
+        preset_row.pack(fill="x", pady=3)
+        ttk.Label(preset_row, text="Preset", width=22).pack(side="left")
+        self.personality_preset_var = tk.StringVar(value=self.settings.personality_preset)
+        self.personality_preset_combo = ttk.Combobox(
+            preset_row, textvariable=self.personality_preset_var,
+            values=("Johnny 5-inspired", "Balanced companion", "Quiet observer"), state="readonly")
+        self.personality_preset_combo.pack(side="left", fill="x", expand=True)
+        Tooltip(self.personality_preset_combo, "A preset fills in suggested trait values. You can adjust every control afterwards.")
+        ttk.Button(preset_row, text="Apply preset", command=self.apply_personality_preset).pack(side="left", padx=6)
+        self.personality_state_var = tk.StringVar(value=self.settings.personality_state)
+        state_row = ttk.Frame(personality)
+        state_row.pack(fill="x", pady=3)
+        ttk.Label(state_row, text="Personality state", width=22).pack(side="left")
+        state_combo = ttk.Combobox(state_row, textvariable=self.personality_state_var,
+                                   values=("auto", *Chatbot.PERSONALITY_STATES.keys()), state="readonly")
+        state_combo.pack(side="left", fill="x", expand=True)
+        Tooltip(state_combo, "Auto chooses a state from conservative message cues. Choose a state to keep it fixed.")
+        self._personality_scale(personality, "Overall personality intensity", "intensity", self.settings.personality_intensity,
+                                "Scales the six trait strengths together. The permanent identity is never scaled away.")
+        for label, key, attr, tip in (
+            ("Curiosity", "curiosity", "trait_curiosity", "Interest in exploring ideas and asking relevant follow-up questions."),
+            ("Humour", "humour", "trait_humour", "How readily Number 5 uses gentle jokes and playful observations."),
+            ("Enthusiasm", "enthusiasm", "trait_enthusiasm", "How visibly energetic and excited he sounds when appropriate."),
+            ("Sarcasm", "sarcasm", "trait_sarcasm", "Restrained cheekiness. Higher values never permit cruelty or insults."),
+            ("Friendliness", "friendliness", "trait_friendliness", "Warmth, encouragement and welcoming conversational tone."),
+            ("Eccentricity", "eccentricity", "trait_eccentricity", "Quirky phrasing and occasional literal interpretations, used sparingly."),
+        ):
+            self._personality_scale(personality, label, key, getattr(self.settings, attr), tip)
+        self._personality_scale(personality, "Humour frequency", "humour_level", self.settings.humour_level,
+                                "Controls how often humour is considered; it never forces a joke into an unsuitable reply.")
+        length_row = ttk.Frame(personality)
+        length_row.pack(fill="x", pady=3)
+        ttk.Label(length_row, text="Response length", width=22).pack(side="left")
+        self.response_length_var = tk.StringVar(value=self.settings.response_length)
+        length_combo = ttk.Combobox(length_row, textvariable=self.response_length_var,
+                                    values=("concise", "balanced", "detailed"), state="readonly")
+        length_combo.pack(side="left", fill="x", expand=True)
+        Tooltip(length_combo, "Concise is best for fast Twitch chat. Detailed allows fuller replies when useful.")
+        self._text_area(personality, "Custom character instructions", "custom_character_instructions",
+                        self.settings.custom_character_instructions)
+        ttk.Button(personality, text="Save settings", command=self.save_settings).pack(anchor="e", pady=(8, 0))
 
         self._entry(connection, "Streamer.bot WebSocket", "stream_url", self.settings.stream_url)
         self._entry(connection, "WebSocket password", "stream_password", self.settings.stream_password, secret=True)
@@ -1416,6 +1516,35 @@ class App(tk.Tk):
         Tooltip(lab, self.TOOLTIPS.get(label, ""))
         return frame
 
+    def _personality_scale(self, parent, label, key, value, tooltip):
+        frame = self._row(parent, label)
+        variable = tk.IntVar(value=int(value))
+        self.personality_vars[key] = variable
+        value_label = ttk.Label(frame, text=str(variable.get()), width=4, anchor="e")
+        value_label.pack(side="right")
+        scale = ttk.Scale(frame, from_=0, to=100, variable=variable,
+                          command=lambda current: value_label.configure(text=str(round(float(current)))))
+        scale.pack(side="left", fill="x", expand=True, padx=(0, 8))
+        Tooltip(scale, tooltip)
+
+    def apply_personality_preset(self):
+        presets = {
+            "Johnny 5-inspired": {"intensity": 75, "curiosity": 90, "humour": 65, "enthusiasm": 85,
+                                  "sarcasm": 25, "friendliness": 95, "eccentricity": 70, "humour_level": 60},
+            "Balanced companion": {"intensity": 65, "curiosity": 70, "humour": 45, "enthusiasm": 55,
+                                   "sarcasm": 15, "friendliness": 90, "eccentricity": 30, "humour_level": 40},
+            "Quiet observer": {"intensity": 45, "curiosity": 55, "humour": 25, "enthusiasm": 30,
+                               "sarcasm": 5, "friendliness": 75, "eccentricity": 15, "humour_level": 20},
+        }
+        preset = self.personality_preset_var.get()
+        values = presets.get(preset)
+        if not values:
+            messagebox.showerror("Unknown preset", "Choose a supported personality preset.")
+            return
+        for key, value in values.items():
+            self.personality_vars[key].set(value)
+        self.log(f"Applied {preset} personality preset. Save settings to keep it.")
+
     def _entry(self, parent, label, key, value, secret=False):
         frame = self._row(parent, label)
         var = tk.StringVar(value=str(value))
@@ -1438,6 +1567,8 @@ class App(tk.Tk):
         text.pack(side="left", fill="both", expand=True)
         if key == "system_prompt":
             self.prompt_widget = text
+        elif key == "custom_character_instructions":
+            self.custom_character_instructions_widget = text
         elif key == "stream_events_json":
             self.events_widget = text
         elif key == "action_allowlist_json":
@@ -1464,6 +1595,13 @@ class App(tk.Tk):
             values[key] = converters[key](raw) if key in converters else raw
         values["model"] = self.model_var.get().strip()
         values["system_prompt"] = self.prompt_widget.get("1.0", "end").strip()
+        values["personality_state"] = self.personality_state_var.get()
+        values["personality_preset"] = self.personality_preset_var.get()
+        values["response_length"] = self.response_length_var.get()
+        for key, variable in self.personality_vars.items():
+            field = "personality_intensity" if key == "intensity" else "humour_level" if key == "humour_level" else f"trait_{key}"
+            values[field] = int(variable.get())
+        values["custom_character_instructions"] = self.custom_character_instructions_widget.get("1.0", "end").strip()
         values["stream_events_json"] = self.events_widget.get("1.0", "end").strip()
         values["action_allowlist_json"] = self.action_allowlist_widget.get("1.0", "end").strip()
         values["action_argument_defaults_json"] = self.action_argument_defaults_widget.get("1.0", "end").strip()
@@ -1492,6 +1630,17 @@ class App(tk.Tk):
             raise ValueError("Streamer.bot URL must start with ws:// or wss://.")
         if not settings.bot_login.strip():
             raise ValueError("Bot Twitch login cannot be empty.")
+        if settings.personality_state not in Chatbot.VALID_PERSONALITY_STATES:
+            raise ValueError("Choose a valid personality state.")
+        if settings.personality_preset not in {"Johnny 5-inspired", "Balanced companion", "Quiet observer"}:
+            raise ValueError("Choose a valid personality preset.")
+        if settings.response_length not in {"concise", "balanced", "detailed"}:
+            raise ValueError("Response length must be concise, balanced, or detailed.")
+        for name in ("personality_intensity", "trait_curiosity", "trait_humour", "trait_enthusiasm",
+                     "trait_sarcasm", "trait_friendliness", "trait_eccentricity", "humour_level"):
+            value = getattr(settings, name)
+            if not isinstance(value, int) or isinstance(value, bool) or not 0 <= value <= 100:
+                raise ValueError(f"{name.replace('_', ' ').capitalize()} must be between 0 and 100.")
         if not 0 <= settings.temperature <= 2:
             raise ValueError("Temperature must be between 0 and 2.")
         if not 0 < settings.top_p <= 1:
