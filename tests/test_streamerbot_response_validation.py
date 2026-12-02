@@ -39,6 +39,40 @@ class StreamerbotResponseValidationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             Chatbot.summarize_active_viewers({"status": "ok", "viewers": [{}] * 100001})
 
+    def test_get_globals_validates_name_keyed_records_and_discards_extra_fields(self):
+        response = {"status": "ok", "variables": {
+            "stream_title": {
+                "name": "stream_title", "value": "Live now",
+                "lastWrite": "2026-12-03T10:00:00Z", "secretMetadata": "discard",
+            },
+            "viewer_count": {"name": "viewer_count", "value": 12},
+        }, "count": 2, "extra": "discard"}
+        self.assertEqual(Chatbot.validate_globals_response(response), {
+            "status": "ok", "variables": {
+                "stream_title": {
+                    "name": "stream_title", "value": "Live now",
+                    "lastWrite": "2026-12-03T10:00:00Z",
+                },
+                "viewer_count": {"name": "viewer_count", "value": 12},
+            }, "count": 2,
+        })
+
+    def test_get_globals_rejects_malformed_records_counts_and_values(self):
+        invalid = [
+            {"status": "error", "variables": {}},
+            {"status": "ok", "variables": []},
+            {"status": "ok", "variables": {"x": {"name": "other", "value": 1}}},
+            {"status": "ok", "variables": {"x": {"name": "x"}}},
+            {"status": "ok", "variables": {"x": {"name": "x", "value": {"nested": True}}}},
+            {"status": "ok", "variables": {"x": {"name": "x", "value": 1, "lastWrite": 123}}},
+            {"status": "ok", "variables": {"x": {"name": "x", "value": 1}}, "count": 2},
+            {"status": "ok", "variables": {"x": {"name": "x", "value": 1}}, "count": True},
+        ]
+        for response in invalid:
+            with self.subTest(response=response):
+                with self.assertRaises(ValueError):
+                    Chatbot.validate_globals_response(response)
+
     def test_global_response_requires_documented_nested_variable_and_safe_scalar(self):
         self.assertEqual(
             Chatbot.validate_global_response(
