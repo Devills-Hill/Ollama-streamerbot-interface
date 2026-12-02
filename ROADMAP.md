@@ -235,7 +235,7 @@ The current application uses the WebSocket for a narrow subscription to chat and
 - [x] Add a WebSocket diagnostics/test panel for connection state, instance info, discovered events/actions, subscriptions and request errors (implemented; runtime verification pending).
 - [x] Add clear logs and user-facing error messages without logging passwords, private viewer memories or sensitive action arguments (request failures are typed/actionable, capability dashboard excludes passwords, action audit stores metadata only, and viewer memory is not logged; privacy regression test added).
 - [ ] Test against a real Streamer.bot instance using a safe test action before enabling live actions.
-- [x] Update the README with WebSocket setup, authentication, event subscriptions, action permissions, privacy and troubleshooting guidance (setup, auth modes, subscription controls, guarded actions, privacy boundaries, troubleshooting and local model evaluation usage documented).
+- [x] Improve installation and onboarding documentation (README rewritten around a concise Linux quick start, dependency/setup tables, Streamer.bot connection steps, privacy/safety notes and troubleshooting; added an idempotent Linux install.sh for a local virtual environment and Python dependencies).
 
 ---
 
@@ -662,3 +662,10 @@ The audit found and corrected two Twitch chat edge cases:
 - Synthetic test messages and Streamer.bot-internal chat messages are now ignored using the documented top-level and `meta` flags, preventing test/internal traffic from triggering chatbot replies.
 
 The shared request layer now also rejects missing or unknown response status values instead of treating malformed packets as successful requests; the documented response contract requires `status: "ok"` or `status: "error"`. Added regression coverage for direct reply-target precedence, thread-root fallback, malformed reply metadata, test/internal chat filtering, and invalid response status. Tests have not been executed; live protocol verification remains pending.
+
+
+### Linux installer and README refresh
+
+Added `install.sh` for Linux. It checks for Python 3.10+, verifies Tkinter, prints distribution-specific package hints when Tkinter is missing, creates or reuses the project-local `.venv`, and installs only the Python dependencies from `requirements.txt`. It does not modify system Python or install/configure Ollama or Streamer.bot.
+
+Replaced the long, implementation-heavy README with a task-oriented guide: quick start, OS prerequisites, installer and launch commands, required services, Streamer.bot WebSocket setup, Number 5 behaviour, privacy/safety boundaries, app areas, troubleshooting and manual test instructions. Removed the stale claim that GitHub Actions run validation; testing remains manual as requested. Roadmap checklist totals are unchanged.
