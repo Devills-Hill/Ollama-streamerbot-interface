@@ -1683,6 +1683,13 @@ class App(tk.Tk):
         ttk.Entry(viewer_buttons, textvariable=self.viewer_memory_id_var, width=18).pack(side="left")
         ttk.Button(viewer_buttons, text="Delete this viewer", command=self.delete_selected_viewer_memory).pack(side="left", padx=6)
         Tooltip(self.viewer_memory_editor, "Owner-managed local notes keyed by stable Twitch user ID. Only the matching user's record is included in that user's reply context. No automatic extraction from chat; keep notes non-sensitive. Your channel rules provide the notice mechanism; this editor does not verify acceptance.")
+        community_frame = ttk.LabelFrame(memory, text="Owner-curated community-wide running jokes", padding=6)
+        community_frame.pack(fill="both", expand=True, pady=(8, 4))
+        ttk.Label(community_frame, text="These notes are intentionally shared with all viewers. Add only established, harmless inside jokes you explicitly want Number 5 to recognize. They are never inferred or added automatically.", wraplength=760).pack(anchor="w")
+        self._text_area(community_frame, "Community jokes JSON (up to 30 short entries)", "community_jokes_json",
+                        self.settings.community_jokes_json)
+        Tooltip(self.community_jokes_widget, "Owner-authored community-wide running jokes. Unlike viewer-specific notes, these are included for any viewer. Keep them harmless, non-sensitive and short. Save settings to apply.")
+
         self.refresh_memory_view()
 
         self._entry(connection, "Streamer.bot WebSocket", "stream_url", self.settings.stream_url)
@@ -2034,6 +2041,8 @@ class App(tk.Tk):
             self.action_argument_schemas_widget = text
         elif key == "event_reaction_categories_json":
             self.event_reaction_categories_widget = text
+        elif key == "community_jokes_json":
+            self.community_jokes_widget = text
         Tooltip(text, self.TOOLTIPS.get(label, ""))
 
     def _read_settings(self) -> Settings:
@@ -2057,6 +2066,8 @@ class App(tk.Tk):
             field = "personality_intensity" if key == "intensity" else "humour_level" if key == "humour_level" else f"trait_{key}"
             values[field] = int(variable.get())
         values["custom_character_instructions"] = self.custom_character_instructions_widget.get("1.0", "end").strip()
+        values["community_jokes_json"] = self.community_jokes_widget.get("1.0", "end").strip()
+        Chatbot.parse_community_jokes(values["community_jokes_json"])
         values["stream_memory_enabled"] = self.stream_memory_var.get()
         values["stream_events_json"] = self.events_widget.get("1.0", "end").strip()
         values["action_allowlist_json"] = self.action_allowlist_widget.get("1.0", "end").strip()
