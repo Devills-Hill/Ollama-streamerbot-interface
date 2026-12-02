@@ -561,3 +561,8 @@ Added strict response-shape validation for GetInfo, GetEvents, GetBroadcaster, G
 ### Phase 4 progress — emote catalog validation
 
 Twitch emote catalog responses are now validated and reduced to bounded name/type metadata before cache storage. Provider URLs, IDs and arbitrary fields are discarded; prompt context includes only matching emote names present in the current addressed message. Malformed and oversized catalogs are rejected safely. Regression tests added; full suite/live verification remain pending.
+
+
+### Phase 4 progress — credits response validation
+
+GetCredits summary handling now requires a successful response, validates the event collection and each supported category list, enforces per-category bounds, and immediately reduces valid records to aggregate counts. Names, IDs and arbitrary record fields never leave the summarizer. Malformed/oversized data is rejected instead of being mistaken for an empty result. Regression coverage added; full suite/live verification remain pending.
