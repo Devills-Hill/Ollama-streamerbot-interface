@@ -46,6 +46,15 @@ class PronounContextTests(unittest.TestCase):
         bot.settings.pronoun_context_enabled = True
         self.assertEqual(bot.get_pronoun_prompt_context("someviewer"), "")
 
+    def test_invalid_or_missing_login_skips_lookup(self):
+        bot = Chatbot.__new__(Chatbot)
+        bot.settings = SimpleNamespace(pronoun_context_enabled=True)
+        bot.connected = threading.Event()
+        bot.connected.set()
+        bot.get_user_pronouns = lambda login: self.fail("invalid login must not issue a request")
+        self.assertEqual(bot.get_pronoun_prompt_context(""), "")
+        self.assertEqual(bot.get_pronoun_prompt_context("not a login!"), "")
+
     def test_lookup_only_returns_sanitized_context_when_enabled_and_connected(self):
         bot = Chatbot.__new__(Chatbot)
         bot.settings = SimpleNamespace(pronoun_context_enabled=True)
