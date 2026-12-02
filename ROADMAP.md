@@ -74,14 +74,16 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
   - [x] Add a separate owner-managed local JSON store/editor keyed by numeric Twitch user IDs, restricted to preferred name/interests/community jokes, bounded and owner-only on disk.
   - [x] Use the matching viewer's retained notes as context only for that same viewer's replies; never expose another viewer's record.
   - [x] Add an owner control to delete one viewer record by numeric Twitch user ID; JSON editor supports inspection and editing (UI/runtime verification pending).
-  - [x] Reject obvious contact details, credentials, and sensitive personal-data cues from viewer-note fields; add validation tests (execution pending).\n  - [ ] Add deeper automated tests for prompt assembly, viewer isolation, retention and deletion.
+  - [x] Reject obvious contact details, credentials, and sensitive personal-data cues from viewer-note fields; add validation tests (execution pending).
+  - [x] Add focused automated tests for prompt-level viewer isolation, missing stable IDs, invalid-store fail-closed behaviour, and per-viewer deletion preserving other records (added; execution pending).
   - Channel-rules disclosure/acceptance is the operator's chosen notice mechanism; no separate in-chat opt-in command or consent handshake is planned.
   - Optionally remember useful, non-sensitive details about regular viewers, such as preferred names, interests and recurring community jokes.
   - Provide transparent owner controls to inspect, edit and delete viewer memory.
   - Avoid storing sensitive personal information.
 - [ ] **Memory controls**
   - [x] Add owner-managed viewer-note reload, validated save, and delete-all confirmation in the Memory tab.
-  - [x] Add per-viewer deletion by numeric ID alongside JSON inspect/edit; (runtime verification pending).\n  - [ ] Add retention settings and richer per-viewer editing UI.
+  - [x] Add per-viewer deletion by numeric ID alongside JSON inspect/edit; (runtime verification pending).
+  - [ ] Add retention settings and richer per-viewer editing UI.
   - Configure memory features and retention limits.
   - Provide a way to inspect and clear stored memories.
   - Keep persistent viewer memory separate from temporary conversation and stream memory.
