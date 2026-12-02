@@ -90,3 +90,8 @@ The WebSocket URL accepts both `ws://` and `wss://` endpoints. Streamer.bot's au
 ## License
 
 MIT
+
+
+### Reconnect lifecycle protection
+
+Capability discovery is tied to the connection generation that started it. If the socket disconnects or a newer connection supersedes it while a discovery request is in flight, the old discovery worker discards its result and stops before issuing further requests. This prevents stale instance metadata and action/event catalogs from replacing information discovered from the current Streamer.bot session. The reconnect loop still performs a fresh Hello/authentication/Subscribe sequence and starts a new discovery pass after each successful connection. Unit tests cover stale workers before a request and a connection change during a request; execution remains pending.
