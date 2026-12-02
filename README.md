@@ -8,7 +8,9 @@ A local Twitch chat assistant built with Python, Tkinter, Ollama, and Streamer.b
 - Lets you choose the model from the desktop UI.
 - Adjustable temperature, top-p, top-k, repeat penalty, context size, and reply length.
 - Detailed hover tooltips explain each setting.
-- Reads Twitch chat events delivered by Streamer.bot.
+- Reads Twitch chat and selected Streamer.bot events delivered over its WebSocket.
+- Discovers the connected Streamer.bot instance, available event types, broadcaster platforms, actions, commands, and code triggers.
+- Lets you configure event subscriptions as JSON, apply them live, and restore the previous subscription set if the new set is rejected.
 - Replies only when someone explicitly mentions `@saint_prototype_nr5` or replies to that account.
 - Keeps a rolling conversation context and clears it on stream online/offline events.
 - Stores settings locally in `~/.config/ollama-streamerbot-interface/settings.json`.
@@ -40,7 +42,7 @@ Ollama is expected at `http://127.0.0.1:11434`. Use **Refresh models** to discov
 4. Enter that password in the app, along with your bot's Twitch login.
 5. Save settings and connect. The app reads the WebSocket Hello handshake, performs challenge-response authentication when the server requests it, and waits for the Subscribe acknowledgement before reporting the connection as ready.
 
-The current default subscription is deliberately limited to Twitch ChatMessage, StreamOnline, and StreamOffline. The app ignores messages from the bot account itself. A reply is generated only for a message containing the configured bot login as an @mention or a reply whose parent user login matches the bot.
+The default subscription is deliberately limited to Twitch ChatMessage, StreamOnline, and StreamOffline. In the Streamer.bot tab, edit **Event subscriptions JSON** to choose other categories and event types supported by your instance. Use **Refresh capabilities** to query GetEvents and the other discovery endpoints; the Activity log lists the discovered categories and names. Use **Apply subscriptions** to send UnSubscribe/Subscribe requests without reconnecting. The previous subscription set is restored if the replacement subscription is rejected. Preferences are saved locally and reapplied after reconnecting. The app ignores messages from the bot account itself. A reply is generated only for a message containing the configured bot login as an @mention or a reply whose parent user login matches the bot.
 
 After connecting, the app queries the connected instance for GetInfo, GetEvents, GetBroadcaster, GetActions, GetCommands, and GetCodeTriggers. The results are currently summarized in the Activity log. These discovery requests are read-only; merely discovering actions does not execute them. The app uses unique request IDs to match responses to requests, and waits for Streamer.bot to acknowledge SendMessage before logging a reply as sent.
 
@@ -52,6 +54,7 @@ The WebSocket URL accepts both `ws://` and `wss://` endpoints. Streamer.bot's au
 - The WebSocket password is stored in your local settings file. Keep that file private.
 - The app uses Streamer.bot's SendMessage request to send replies as the connected Twitch bot account. Streamer.bot documents SendMessage as an authenticated/privileged request.
 - Capability discovery is read-only. Arbitrary Streamer.bot actions and code triggers are not enabled for model-driven execution; safe allowlisting and permissions are still roadmap work.
+- Event subscriptions are configurable through a JSON editor. GetEvents discovery is used to inform the user, but the current editor does not yet provide a point-and-click event picker or automatically reject unsupported event names; Streamer.bot validates the request.
 - Streamer.bot's chat event contains a user object, message text, and reply thread metadata; the app checks the reply's parent login against your bot login.
 - Conversation context is held in memory and cleared on stream online/offline events.
 
