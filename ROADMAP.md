@@ -152,7 +152,9 @@ The current application uses the WebSocket for a narrow subscription to chat and
 - [x] **Live community context:** add an explicit GetActiveViewers request path that immediately reduces the response to anonymous aggregate counts (total, subscribed, moderators, broadcasters); no names, IDs or viewer records are retained or returned by the summary helper (tests added, execution/live verification pending).
 - [ ] **Commands and triggers:** support discovery using GetCommands and GetCodeTriggers.
 - [ ] **Emotes:** support TwitchGetEmotes and YouTubeGetEmotes for context-aware chat responses where useful.
-- [x] **Global variables:** add GetGlobal retrieval for an explicit owner allowlist (maximum 30 names), rejecting secret-like names and reducing results to bounded scalar values; no automatic enumeration, polling, persistence or prompt injection (tests added, execution pending).\n  - [x] Add an owner-facing JSON editor for the exact global-variable allowlist, with validation before settings can be saved (runtime/UI verification pending).\n  - [ ] Add an opt-in prompt bridge for selected global context.
+- [x] **Global variables:** add GetGlobal retrieval for an explicit owner allowlist (maximum 30 names), rejecting secret-like names and reducing results to bounded scalar values; no automatic enumeration, polling, persistence or prompt injection (tests added, execution pending).
+  - [x] Add an owner-facing JSON editor for the exact global-variable allowlist, with validation before settings can be saved (runtime/UI verification pending).
+  - [ ] Add an opt-in prompt bridge for selected global context.
 - [ ] **Per-viewer variables:** support TwitchGetUserGlobals and TwitchGetUserGlobal for configured viewer context/memory integrations.
 - [ ] **User context:** support GetUserPronouns only when enabled and useful, respecting missing/unavailable data.
 - [ ] **Credits:** optionally read GetCredits for stream milestones/community context; keep test/reset operations out of normal bot behaviour.
