@@ -620,16 +620,17 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
         }.get(preset, set())
         platform_categories = {
             "twitch", "youtube", "kick", "streamlabs", "streamelements",
-            "patreon", "ko-fi", "tipee", "tipeeestream", "treatstream",
+            "patreon", "kofi", "tipee", "tipeeestream", "treatstream",
         }
         selected: dict[str, list[str]] = {}
         for category, entries in catalog.items():
             if not isinstance(category, str) or not isinstance(entries, list):
                 continue
-            category_key = category.casefold()
+            category_key = re.sub(r"[^a-z0-9]+", "", category.casefold())
             include_all = preset == "OBS Awareness" and "obs" in category_key
             requested = set(wanted.get(category_key, set()))
-            if category_key in platform_categories:
+            normalized_platform_categories = {re.sub(r"[^a-z0-9]+", "", item) for item in platform_categories}
+            if category_key in normalized_platform_categories:
                 requested.update(shared_platform_events)
             matches = []
             for entry in entries:
