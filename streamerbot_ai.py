@@ -1313,8 +1313,38 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             raise ValueError("Chat message exceeds the 500-character safety limit.")
         return {"platform": target, "bot": bool(bot), "internal": bool(internal), "message": text}
 
+    @staticmethod
+    def validate_globals_response(response: dict[str, Any]) -> dict[str, Any]:
+        """Validate and minimize the documented name-keyed GetGlobals response."""
+        if not isinstance(response, dict) or response.get("status") != "ok":
+            raise ValueError("Streamer.bot returned an unsuccessful GetGlobals response.")
+        variables = response.get("variables")
+        if not isinstance(variables, dict) or len(variables) > 5000:
+            raise ValueError("Streamer.bot returned an invalid global-variable collection.")
+        clean: dict[str, dict[str, Any]] = {}
+        for key, entry in variables.items():
+            if not isinstance(key, str) or not key.strip() or len(key) > 100:
+                raise ValueError("Streamer.bot returned an invalid global-variable key.")
+            if not isinstance(entry, dict) or entry.get("name") != key or "value" not in entry:
+                raise ValueError("Streamer.bot returned a malformed global-variable record.")
+            value = Chatbot.sanitize_global_value(entry.get("value"))
+            if value is None:
+                raise ValueError("Streamer.bot returned an unsupported global-variable value.")
+            record: dict[str, Any] = {"name": key, "value": value}
+            last_write = entry.get("lastWrite")
+            if last_write is not None:
+                if not isinstance(last_write, str) or len(last_write) > 80:
+                    raise ValueError("Streamer.bot returned an invalid global-variable timestamp.")
+                record["lastWrite"] = last_write
+            clean[key] = record
+        count = response.get("count")
+        if count is not None and (isinstance(count, bool) or not isinstance(count, int) or count != len(clean)):
+            raise ValueError("Streamer.bot global-variable count does not match its records.")
+        return {"status": "ok", "variables": clean, "count": len(clean)}
+
     def get_global_variables(self, persisted: bool = False) -> dict[str, Any]:
-        return self.request("GetGlobals", **self.build_get_globals_payload(persisted))
+        response = self.request("GetGlobals", **self.build_get_globals_payload(persisted))
+        return self.validate_globals_response(response)
 
     def get_global_variable(self, name: str, persisted: bool = False) -> dict[str, Any]:
         return self.request("GetGlobal", **self.build_get_global_payload(name, persisted))
