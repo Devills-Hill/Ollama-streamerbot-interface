@@ -146,7 +146,7 @@ The current application uses the WebSocket for a narrow subscription to chat and
 ### 4.5 WebSocket requests and capabilities
 
 - [ ] Implement a reusable request layer for supported WebSocket API requests, with typed payload builders and response validation.
-- [ ] **Messaging:** use SendMessage for configured platform chat output; support platform and bot/internal options exposed by the API.
+- [x] **Messaging:** add a validated SendMessage helper for Twitch, Kick and YouTube with owner-configured platform, bot and internal flags; check the broadcaster's connected-platform catalog when available, enforce non-empty/500-character message bounds, and require an explicit successful acknowledgement (regression tests added; inbound chat processing remains Twitch-based, execution/live verification pending).
 - [ ] **Actions:** use DoAction by discovered action ID or name, with optional arguments.
 - [x] **Code triggers:** implement ExecuteCodeTrigger with exact discovered trigger-name matching, owner allowlist, fixed owner-configured scalar arguments, optional typed/range/length/enum schemas, per-trigger cooldown, explicit confirmation, default-off kill switch, and privacy-conscious audit records (regression tests added; execution and live-instance verification pending).
 - [ ] **Broadcaster and instance context:** support GetBroadcaster and GetInfo.
@@ -487,3 +487,8 @@ Community and Stream Awareness presets now consider a conservative shared vocabu
 ### Phase 4 progress — guarded ExecuteCodeTrigger support
 
 Added the official WebSocket ExecuteCodeTrigger request path using the discovered trigger's exact `name` as `triggerName` and owner-configured fixed `args`. The Streamer.bot tab now has a code-trigger picker populated from the latest GetCodeTriggers response, allowlist add/remove controls, fixed argument defaults and optional schemas, a default-off execution switch, per-trigger cooldown, and a confirmation dialog that displays trigger metadata and configured arguments. The execution layer independently rechecks confirmation, kill switch, allowlist, latest discovery, schema and cooldown; it rejects all runtime-supplied arguments, so neither viewer text nor model output can select or parameterize a trigger. Requests are audited without recording argument values, and logs distinguish a WebSocket acknowledgement from downstream completion. Regression tests were added for the request payload, confirmation, kill switch, allowlist/discovery, runtime-argument rejection, cooldown and schema validation. Automated test execution, GUI verification and live-instance verification remain pending.
+
+
+### Phase 4 progress — configurable SendMessage output
+
+Replies now use a dedicated SendMessage helper with validated Twitch, Kick or YouTube output selection and persisted bot/internal flags. Defaults preserve the existing Twitch bot output (`bot=true`, `internal=false`). When GetBroadcaster has reported connected platforms, the helper rejects destinations not present in that catalog; it also rejects empty messages and text over 500 characters and only reports delivery after a successful WebSocket acknowledgement. Incoming mention/reply processing remains Twitch-specific for now; this change adds configurable output, not multi-platform inbound chat ingestion. Regression tests cover payload options, platform validation, connected-platform checks, message bounds and acknowledgement failures. Test execution and live-instance verification remain pending.
