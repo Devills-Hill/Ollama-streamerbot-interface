@@ -1491,3 +1491,41 @@ class SendMessagePlatformTests(unittest.TestCase):
         bot.request = Mock(return_value={"status": "error"})
         with self.assertRaises(RuntimeError):
             bot.send_message("Hello Twitch")
+
+
+class EmoteContextTests(unittest.TestCase):
+    def test_emote_context_matches_only_catalogued_names_and_omits_urls(self):
+        response = {
+            "status": "ok",
+            "emotes": {
+                "userEmotes": [{"name": "Kappa", "type": "twitch_globals", "imageUrl": "https://private.example/kappa"}],
+                "bttvEmotes": [{"name": "PogChamp", "type": "BTTVGlobal", "imageUrl": "https://private.example/pog"}],
+            },
+        }
+        rendered = Chatbot.format_emote_prompt_context("Kappa is funny; unknownEmote", response)
+        self.assertIn('"name":"Kappa"', rendered)
+        self.assertNotIn("PogChamp", rendered)
+        self.assertNotIn("private.example", rendered)
+        self.assertNotIn("unknownEmote", rendered)
+
+    def test_emote_context_fetches_catalog_once_per_connection_generation(self):
+        bot = Chatbot(Settings(emote_context_enabled=True), Mock(), Mock())
+        bot.connected.set()
+        bot.connection_generation = 4
+        bot.request = Mock(return_value={
+            "status": "ok",
+            "emotes": {"userEmotes": [{"name": "Kappa", "type": "twitch_globals", "imageUrl": "https://example.invalid"}]},
+        })
+        first = bot.get_emote_prompt_context("Kappa!")
+        second = bot.get_emote_prompt_context("Kappa again")
+        self.assertIn("Kappa", first)
+        self.assertIn("Kappa", second)
+        bot.request.assert_called_once_with("TwitchGetEmotes")
+
+    def test_emote_context_is_off_by_default_and_requires_connection(self):
+        bot = Chatbot(Settings(), Mock(), Mock())
+        bot.request = Mock(return_value={"status": "ok", "emotes": {}})
+        self.assertEqual(bot.get_emote_prompt_context("Kappa!"), "")
+        bot.settings.emote_context_enabled = True
+        self.assertEqual(bot.get_emote_prompt_context("Kappa!"), "")
+        bot.request.assert_not_called()
