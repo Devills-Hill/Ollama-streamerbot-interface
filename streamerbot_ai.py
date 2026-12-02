@@ -341,10 +341,24 @@ class Chatbot:
     def get_global_variables(self, persisted: bool = False) -> dict[str, Any]:
         return self.request("GetGlobals", persisted=bool(persisted))
 
-    def get_viewer_globals(self, user_id: str, persisted: bool = False) -> dict[str, Any]:
+    def get_global_variable(self, name: str, persisted: bool = False) -> dict[str, Any]:
+        if not str(name).strip():
+            raise ValueError("A global variable name is required")
+        return self.request("GetGlobal", variable=str(name), persisted=bool(persisted))
+
+    def get_viewer_globals(self, user_id: str, persisted: bool = False,
+                           variable: str | None = None) -> dict[str, Any]:
         if not str(user_id).strip():
             raise ValueError("A viewer ID is required")
-        return self.request("TwitchGetUserGlobals", userId=str(user_id), persisted=bool(persisted))
+        payload: dict[str, Any] = {"userId": str(user_id), "persisted": bool(persisted)}
+        if variable:
+            payload["variable"] = str(variable)
+        return self.request("TwitchGetUserGlobal", **payload)
+
+    def get_user_pronouns(self, user_login: str) -> dict[str, Any]:
+        if not str(user_login).strip():
+            raise ValueError("A Twitch login is required")
+        return self.request("GetUserPronouns", platform="twitch", userLogin=str(user_login))
 
     def _handle_event(self, event: dict[str, Any]):
         if not isinstance(event, dict):
