@@ -176,6 +176,49 @@ class Chatbot:
             raise ValueError("Choose at least one Streamer.bot event subscription.")
         return cleaned
 
+    @staticmethod
+    def validate_subscriptions_against_catalog(
+        subscriptions: dict[str, list[str]], catalog: Any
+    ) -> None:
+        """Reject unknown event names when a usable GetEvents catalog is available."""
+        if not isinstance(catalog, dict) or not catalog:
+            # Older/limited Streamer.bot versions may not expose GetEvents.
+            # Leave final validation to Subscribe in that case.
+            return
+        normalized: dict[str, set[str]] = {}
+        for category, entries in catalog.items():
+            if not isinstance(category, str) or not isinstance(entries, list):
+                continue
+            names: set[str] = set()
+            for entry in entries:
+                if isinstance(entry, str) and entry.strip():
+                    names.add(entry.strip().casefold())
+                elif isinstance(entry, dict) and isinstance(entry.get("name"), str):
+                    names.add(entry["name"].strip().casefold())
+            normalized[category.casefold()] = names
+
+        unknown_categories = [
+            category for category in subscriptions
+            if category.casefold() not in normalized
+        ]
+        if unknown_categories:
+            raise ValueError(
+                "Unknown Streamer.bot event category/categories from GetEvents: "
+                + ", ".join(unknown_categories)
+            )
+        unknown_events = []
+        for category, names in subscriptions.items():
+            supported = normalized[category.casefold()]
+            unknown_events.extend(
+                f"{category}.{name}" for name in names
+                if name.casefold() not in supported
+            )
+        if unknown_events:
+            raise ValueError(
+                "Unsupported Streamer.bot event(s) from GetEvents: "
+                + ", ".join(unknown_events)
+            )
+
     def start(self):
         """Start one socket supervisor and at most one reply consumer."""
         with self.lifecycle_lock:
@@ -502,6 +545,8 @@ class Chatbot:
             if not self.connected.is_set():
                 raise ConnectionError("Connect to Streamer.bot before applying subscriptions.")
             generation = self.connection_generation
+            catalog = (self.discovered.get("GetEvents") or {}).get("events")
+            self.validate_subscriptions_against_catalog(subscriptions, catalog)
             previous = {category: list(events) for category, events in self.active_subscriptions.items()}
             try:
                 if previous:
