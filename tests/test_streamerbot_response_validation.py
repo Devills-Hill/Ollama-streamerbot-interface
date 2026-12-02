@@ -59,6 +59,17 @@ class StreamerbotResponseValidationTests(unittest.TestCase):
         ))
 
 
+    def test_credits_summary_helper_uses_only_aggregate_result(self):
+        chatbot = object.__new__(Chatbot)
+        chatbot.get_credits = lambda: {"status": "ok", "events": {
+            "follows": [{"userName": "alice", "userId": "123"}],
+            "cheers": [{"userName": "bob"}],
+        }}
+        summary = chatbot.get_credits_summary()
+        self.assertEqual(summary, {"follows": 1, "cheers": 1})
+        self.assertNotIn("alice", repr(summary))
+        self.assertNotIn("123", repr(summary))
+
     def test_credits_summary_reduces_valid_records_to_counts(self):
         response = {"status": "ok", "events": {
             "follows": [{"userName": "alice", "userId": "123"}],
