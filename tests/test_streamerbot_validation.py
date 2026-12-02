@@ -403,3 +403,36 @@ class EmotionalPersonalityStateTests(unittest.TestCase):
         self.assertIn("never", guidance)
         self.assertIn("constructive", guidance)
 
+
+
+class RecurringStreamTopicPromptTests(unittest.TestCase):
+    def test_prompt_includes_topic_recurrence_without_raw_chat_text(self):
+        response = Mock()
+        response.raise_for_status.return_value = None
+        response.json.return_value = {"message": {"content": "Robots are fascinating!"}}
+        bot = Chatbot(Settings(model="test-model", stream_memory_enabled=True), lambda _: None, lambda _: None)
+        bot.stream_topic_counts = {"robotics": 4, "keyboards": 2}
+        with patch("streamerbot_ai.requests.post", return_value=response) as post:
+            bot._generate("Ada", "What do you think about robotics?")
+        messages = post.call_args.kwargs["json"]["messages"]
+        topic_context = [item["content"] for item in messages
+                         if "Temporary stream memory contains generic topic keywords" in item["content"]]
+        self.assertEqual(len(topic_context), 1)
+        self.assertIn("robotics (mentioned 4 times)", topic_context[0])
+        self.assertIn("keyboards (mentioned 2 times)", topic_context[0])
+        self.assertIn("Do not force callbacks", topic_context[0])
+        self.assertNotIn("What do you think", topic_context[0])
+
+    def test_topic_context_is_absent_when_stream_memory_disabled(self):
+        response = Mock()
+        response.raise_for_status.return_value = None
+        response.json.return_value = {"message": {"content": "Hello!"}}
+        bot = Chatbot(Settings(model="test-model"), lambda _: None, lambda _: None)
+        bot.stream_topic_counts = {"robotics": 4}
+        with patch("streamerbot_ai.requests.post", return_value=response) as post:
+            bot._generate("Ada", "hello")
+        messages = post.call_args.kwargs["json"]["messages"]
+        self.assertFalse(any(
+            "Temporary stream memory contains generic topic keywords" in item["content"]
+            for item in messages
+        ))
