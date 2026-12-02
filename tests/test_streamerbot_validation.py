@@ -591,6 +591,27 @@ class ProactiveMessageGuardTests(unittest.TestCase):
             True, True, True, 600, 300, True, False, [50], 1000, 900, 2
         ))
 
+    def test_proactive_settings_enforce_quiet_cooldown_and_hourly_bounds(self):
+        for field, value in (
+            ("proactive_quiet_period_seconds", 59),
+            ("proactive_quiet_period_seconds", 86401),
+            ("proactive_cooldown_seconds", 59),
+            ("proactive_cooldown_seconds", 86401),
+            ("proactive_max_per_hour", 0),
+            ("proactive_max_per_hour", 13),
+        ):
+            settings = Settings()
+            setattr(settings, field, value)
+            with self.subTest(field=field, value=value):
+                with self.assertRaises(ValueError):
+                    App._validate_settings(settings)
+
+    def test_proactive_generation_skips_without_stream_summary_context(self):
+        bot = Chatbot(Settings(model="test-model"), lambda _: None, lambda _: None)
+        with patch("streamerbot_ai.requests.post") as post:
+            self.assertEqual(bot._generate_proactive(), "")
+        post.assert_not_called()
+
     def test_proactive_generation_uses_only_bounded_stream_summaries_and_can_skip(self):
         bot = Chatbot(Settings(model="test-model"), lambda _: None, lambda _: None)
         bot.stream_topic_threads = {
