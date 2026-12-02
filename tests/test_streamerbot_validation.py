@@ -507,3 +507,45 @@ class ReturningViewerRecognitionGuidanceTests(unittest.TestCase):
         self.assertIn("use it naturally and sparingly", viewer_context)
         self.assertIn("never claim to remember a specific past visit", viewer_context)
         self.assertIn("Do not say welcome back solely because a record exists", viewer_context)
+
+
+class StreamConversationThreadTests(unittest.TestCase):
+    def test_related_keywords_form_bounded_stream_local_threads(self):
+        bot = Chatbot(Settings(stream_memory_enabled=True), lambda _: None, lambda _: None)
+        bot._remember_stream_thread("robotics and mechanical engineering are fascinating")
+        bot._remember_stream_thread("robotics and mechanical engineering keep evolving")
+        self.assertEqual(len(bot.stream_topic_threads), 1)
+        key, details = next(iter(bot.stream_topic_threads.items()))
+        self.assertIn("engineering", key)
+        self.assertEqual(details["mentions"], 2)
+        self.assertEqual(details["last_turn"], 2)
+        self.assertNotIn("fascinating", key)
+
+    def test_thread_tracking_is_disabled_with_stream_memory_off(self):
+        bot = Chatbot(Settings(stream_memory_enabled=False), lambda _: None, lambda _: None)
+        bot._remember_stream_thread("robotics and mechanical engineering")
+        self.assertEqual(bot.stream_topic_threads, {})
+        self.assertEqual(bot.stream_topic_turn, 0)
+
+    def test_thread_context_prompt_uses_only_keywords_and_recency_metadata(self):
+        response = Mock()
+        response.raise_for_status.return_value = None
+        response.json.return_value = {"message": {"content": "Engineering is amazing!"}}
+        bot = Chatbot(Settings(model="test-model", stream_memory_enabled=True), lambda _: None, lambda _: None)
+        bot.stream_topic_threads = {"engineering + robotics": {"mentions": 3, "last_turn": 7}}
+        with patch("streamerbot_ai.requests.post", return_value=response) as post:
+            bot._generate("Ada", "What about robotics?")
+        messages = post.call_args.kwargs["json"]["messages"]
+        thread_context = next(item["content"] for item in messages
+                              if "These are short, stream-local topic threads" in item["content"])
+        self.assertIn("engineering + robotics: 3 mentions; last active turn 7", thread_context)
+        self.assertIn("Do not claim a question is still unanswered", thread_context)
+        self.assertNotIn("What about robotics?", thread_context)
+
+    def test_clear_stream_memory_clears_threads_and_turn_counter(self):
+        bot = Chatbot(Settings(stream_memory_enabled=True), lambda _: None, lambda _: None)
+        bot.stream_topic_threads = {"engineering + robotics": {"mentions": 1, "last_turn": 1}}
+        bot.stream_topic_turn = 1
+        bot.clear_stream_memory()
+        self.assertEqual(bot.stream_topic_threads, {})
+        self.assertEqual(bot.stream_topic_turn, 0)
