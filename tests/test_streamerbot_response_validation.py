@@ -101,6 +101,49 @@ class StreamerbotResponseValidationTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     Chatbot.validate_twitch_user_global_response(item)
 
+    def test_cross_viewer_twitch_user_globals_validate_documented_identity_fields(self):
+        response = {"status": "ok", "variables": [{
+            "name": "points", "userId": "12345", "userLogin": "alice",
+            "userName": "Alice", "platform": "twitch", "value": 42,
+            "lastWrite": "2026-12-03T10:00:00Z", "unexpected": "discard me",
+        }], "count": 1}
+        self.assertEqual(Chatbot.validate_twitch_user_globals_response(response, "points"), {
+            "status": "ok", "variables": [{
+                "name": "points", "userId": "12345", "userLogin": "alice",
+                "userName": "Alice", "platform": "twitch", "value": 42,
+                "lastWrite": "2026-12-03T10:00:00Z",
+            }], "count": 1,
+        })
+
+    def test_cross_viewer_twitch_user_globals_reject_malformed_or_wrong_scope(self):
+        valid_entry = {
+            "name": "points", "userId": "12345", "userLogin": "alice",
+            "userName": "Alice", "platform": "twitch", "value": 42,
+        }
+        invalid_entries = [
+            {**valid_entry, "name": "other"},
+            {**valid_entry, "userId": "not-numeric"},
+            {**valid_entry, "userLogin": "bad login"},
+            {**valid_entry, "userName": ""},
+            {**valid_entry, "platform": "youtube"},
+            {**valid_entry, "value": {"nested": "unsafe"}},
+            {**valid_entry, "lastWrite": 123},
+        ]
+        for entry in invalid_entries:
+            with self.subTest(entry=entry):
+                with self.assertRaises(ValueError):
+                    Chatbot.validate_twitch_user_globals_response(
+                        {"status": "ok", "variables": [entry]}, "points"
+                    )
+        for response in (
+            {"status": "error", "variables": []},
+            {"status": "ok", "variables": "not-list"},
+            {"status": "ok", "variables": [valid_entry, valid_entry]},
+        ):
+            with self.subTest(response=response):
+                with self.assertRaises(ValueError):
+                    Chatbot.validate_twitch_user_globals_response(response, "points")
+
     def test_credits_summary_helper_uses_only_aggregate_result(self):
         chatbot = object.__new__(Chatbot)
         chatbot.get_credits = lambda: {"status": "ok", "events": {
