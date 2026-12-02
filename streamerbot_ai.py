@@ -1134,9 +1134,10 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
         return self.request("GetGlobals", persisted=bool(persisted))
 
     def get_global_variable(self, name: str, persisted: bool = False) -> dict[str, Any]:
-        if not str(name).strip():
-            raise ValueError("A global variable name is required")
-        return self.request("GetGlobal", variable=str(name), persisted=bool(persisted))
+        variable = str(name or "").strip()
+        if not variable or len(variable) > 100:
+            raise ValueError("A global variable name of 1–100 characters is required")
+        return self.request("GetGlobal", variable=variable, persisted=bool(persisted))
 
     @staticmethod
     def parse_global_allowlist(raw: str) -> list[str]:
@@ -1225,11 +1226,15 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
 
     def get_viewer_globals(self, user_id: str, persisted: bool = False,
                            variable: str | None = None) -> dict[str, Any]:
-        if not str(user_id).strip():
-            raise ValueError("A viewer ID is required")
-        payload: dict[str, Any] = {"userId": str(user_id), "persisted": bool(persisted)}
-        if variable:
-            payload["variable"] = str(variable)
+        stable_id = str(user_id or "").strip()
+        if not re.fullmatch(r"[0-9]{1,32}", stable_id):
+            raise ValueError("A numeric Twitch user ID is required")
+        payload: dict[str, Any] = {"userId": stable_id, "persisted": bool(persisted)}
+        if variable is not None:
+            name = str(variable).strip()
+            if not name or len(name) > 100:
+                raise ValueError("A user-global variable name of 1–100 characters is required")
+            payload["variable"] = name
         return self.request("TwitchGetUserGlobal", **payload)
 
     def get_twitch_user_globals(self, variable: str, persisted: bool = False) -> dict[str, Any]:
@@ -1360,9 +1365,10 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             return ""
 
     def get_user_pronouns(self, user_login: str) -> dict[str, Any]:
-        if not str(user_login).strip():
-            raise ValueError("A Twitch login is required")
-        return self.request("GetUserPronouns", platform="twitch", userLogin=str(user_login))
+        login = str(user_login or "").strip().casefold()
+        if not re.fullmatch(r"[a-z0-9_]{1,25}", login):
+            raise ValueError("A valid Twitch login (1–25 letters, numbers or underscores) is required")
+        return self.request("GetUserPronouns", platform="twitch", userLogin=login)
 
     def refresh_capabilities(self):
         if not self.connected.is_set():
