@@ -533,14 +533,59 @@ class StreamConversationThreadTests(unittest.TestCase):
         response.json.return_value = {"message": {"content": "Engineering is amazing!"}}
         bot = Chatbot(Settings(model="test-model", stream_memory_enabled=True), lambda _: None, lambda _: None)
         bot.stream_topic_threads = {"engineering + robotics": {"mentions": 3, "last_turn": 7}}
+        bot.stream_topic_turn = 7
         with patch("streamerbot_ai.requests.post", return_value=response) as post:
             bot._generate("Ada", "What about robotics?")
         messages = post.call_args.kwargs["json"]["messages"]
         thread_context = next(item["content"] for item in messages
                               if "These are short, stream-local topic threads" in item["content"])
-        self.assertIn("engineering + robotics: 3 mentions; last active turn 7", thread_context)
+        self.assertIn("engineering + robotics: 3 mentions; active (0 addressed turns ago)", thread_context)
         self.assertIn("Do not claim a question is still unanswered", thread_context)
         self.assertNotIn("What about robotics?", thread_context)
+
+    def test_thread_freshness_uses_subsequent_messages_addressed_to_number_five(self):
+        bot = Chatbot(Settings(stream_memory_enabled=True), lambda _: None, lambda _: None)
+        bot._remember_stream_thread("robotics and mechanical engineering")
+        bot._remember_stream_thread("thanks for explaining that")
+        bot._remember_stream_thread("another question about cooking recipes")
+        self.assertEqual(bot.stream_topic_turn, 3)
+        summary = Chatbot.summarize_stream_threads(
+            {"robotics + engineering": {"mentions": 2, "last_turn": 1}},
+            current_turn=3,
+        )
+        self.assertEqual(summary[0]["status"], "recent")
+        self.assertEqual(summary[0]["age_turns"], 2)
+
+    def test_thread_freshness_classifies_active_recent_cooling_and_dormant(self):
+        threads = {
+            "active": {"mentions": 1, "last_turn": 18},
+            "recent": {"mentions": 2, "last_turn": 16},
+            "cooling": {"mentions": 3, "last_turn": 12},
+            "dormant": {"mentions": 9, "last_turn": 5},
+        }
+        summary = Chatbot.summarize_stream_threads(threads, current_turn=18)
+        self.assertEqual({item["topic"]: item["status"] for item in summary}, {
+            "active": "active", "recent": "recent", "cooling": "cooling", "dormant": "dormant",
+        })
+
+    def test_prompt_omits_cooling_and_dormant_threads(self):
+        response = Mock()
+        response.raise_for_status.return_value = None
+        response.json.return_value = {"message": {"content": "Let's talk robotics."}}
+        bot = Chatbot(Settings(model="test-model", stream_memory_enabled=True), lambda _: None, lambda _: None)
+        bot.stream_topic_threads = {
+            "fresh robotics": {"mentions": 2, "last_turn": 18},
+            "old cooking": {"mentions": 8, "last_turn": 2},
+        }
+        bot.stream_topic_turn = 20
+        with patch("streamerbot_ai.requests.post", return_value=response) as post:
+            bot._generate("Ada", "Robotics?",)
+        messages = post.call_args.kwargs["json"]["messages"]
+        thread_context = next(item["content"] for item in messages
+                              if "These are stream-local topic hints" in item["content"])
+        self.assertIn("fresh robotics", thread_context)
+        self.assertNotIn("old cooking", thread_context)
+        self.assertIn("Older/cooling/dormant threads are deliberately omitted", thread_context)
 
     def test_clear_stream_memory_clears_threads_and_turn_counter(self):
         bot = Chatbot(Settings(stream_memory_enabled=True), lambda _: None, lambda _: None)
