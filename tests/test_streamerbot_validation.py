@@ -232,7 +232,7 @@ class ViewerMemoryValidationTests(unittest.TestCase):
             {"42": {"interests": ["robots"], "community_jokes": ["beep"]}},
         )
         with self.assertRaises(ValueError):
-            Chatbot.parse_viewer_memory('{"42": {"interests": ["x" * 121]}}')
+            Chatbot.parse_viewer_memory(json.dumps({"42": {"interests": ["x" * 121]}}))
 
     def test_viewer_memory_rejects_too_many_records_and_unknown_fields(self):
         many = json.dumps({str(i): {"preferred_name": "X"} for i in range(501)})
