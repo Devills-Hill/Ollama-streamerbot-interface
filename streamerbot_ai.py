@@ -140,6 +140,7 @@ class Chatbot:
         self.event_reaction_lock = threading.Lock()
         self.worker: threading.Thread | None = None
         self.socket_thread: threading.Thread | None = None
+        self.connection_generation = 0
         self.request_lock = threading.Lock()
         self.send_lock = threading.Lock()
         self.pending_requests: dict[str, dict[str, Any]] = {}
@@ -201,6 +202,8 @@ class Chatbot:
                     timeout=2,
                     enable_multithread=True,
                 )
+                self.connection_generation += 1
+                connection_generation = self.connection_generation
                 hello = json.loads(self.ws.recv())
                 if not isinstance(hello, dict) or hello.get("request") != "Hello":
                     raise RuntimeError("Streamer.bot did not send the expected Hello handshake.")
@@ -246,7 +249,10 @@ class Chatbot:
                 retry_delay = 2
                 self.status("Connected")
                 self.log("Connected to Streamer.bot WebSocket; event subscriptions acknowledged")
-                threading.Thread(target=self._discover_capabilities, daemon=True).start()
+                threading.Thread(
+                    target=self._discover_capabilities,
+                    args=(connection_generation,), daemon=True,
+                ).start()
                 while not self.stop_event.is_set():
                     try:
                         raw = self.ws.recv()
@@ -280,6 +286,8 @@ class Chatbot:
                 except Exception:
                     pass
                 self.ws = None
+                if 'connection_generation' in locals() and self.connection_generation == connection_generation:
+                    self.connection_generation += 1
                 self._fail_pending_requests("Streamer.bot disconnected")
         self.status("Disconnected")
 
@@ -365,13 +373,18 @@ class Chatbot:
         elif packet.get("request"):
             self.log(f"Received uncorrelated Streamer.bot response: {packet.get('request')}")
 
-    def _discover_capabilities(self):
-        """Discover capabilities from the connected instance instead of guessing."""
+    def _discover_capabilities(self, connection_generation: int | None = None):
+        """Discover capabilities, discarding results from superseded connections."""
+        generation = self.connection_generation if connection_generation is None else connection_generation
         for name in ("GetInfo", "GetEvents", "GetBroadcaster", "GetActions", "GetCommands", "GetCodeTriggers"):
-            if not self.connected.is_set() or self.stop_event.is_set():
+            if (not self.connected.is_set() or self.stop_event.is_set()
+                    or generation != self.connection_generation):
                 return
             try:
                 result = self.request(name, timeout=8)
+                if (not self.connected.is_set() or self.stop_event.is_set()
+                        or generation != self.connection_generation):
+                    return
                 self.discovered[name] = result
                 if name == "GetActions" and self.actions_callback:
                     actions = result.get("actions") or []
@@ -468,7 +481,8 @@ class Chatbot:
     def refresh_capabilities(self):
         if not self.connected.is_set():
             raise ConnectionError("Connect to Streamer.bot before refreshing capabilities.")
-        threading.Thread(target=self._discover_capabilities, daemon=True).start()
+        generation = self.connection_generation
+        threading.Thread(target=self._discover_capabilities, args=(generation,), daemon=True).start()
 
     def apply_subscriptions(self, subscriptions: dict[str, list[str]]):
         if not self.connected.is_set():
