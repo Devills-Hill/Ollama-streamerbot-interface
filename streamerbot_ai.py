@@ -1786,6 +1786,12 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
         """Map known event families to conservative, privacy-neutral awareness categories."""
         event_name = re.sub(r"[_\-\s]", "", normalized.event_type.casefold())
         source = normalized.source.casefold()
+        # Streamer.bot prefixes some third-party events with the platform name.
+        # Classify the normalized suffix as well as common platform-specific aliases.
+        for prefix in ("twitch", "youtube", "kick", "streamlabs", "streamelements"):
+            if event_name.startswith(prefix):
+                event_name = event_name[len(prefix):]
+                break
         obs_events = (
             "scenechange", "scenechanged", "obsconnected", "obsdisconnected",
             "recordingstarted", "recordingstopped", "streamingstarted", "streamingstopped",
@@ -1794,20 +1800,23 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             return "obs"
         stream_events = (
             "streamonline", "streamoffline", "streamupdate", "broadcastupdate",
-            "viewercount", "channelupdate",
+            "viewercount", "channelupdate", "streamstart", "streamend",
+            "livestreamstarted", "livestreamended",
         )
         if any(token in event_name for token in stream_events):
             return "stream"
         community_events = (
-            "follow", "cheer", "sub", "resub", "giftsub", "giftbomb", "raid",
-            "shoutout", "whisper", "firstword", "rewardredemption", "moderation",
-            "ban", "timeout", "unban", "chatmessagedeleted",
+            "follow", "cheer", "bits", "superchat", "supersticker", "sub",
+            "resub", "giftsub", "giftbomb", "giftmembership", "newmember",
+            "newsponsor", "membership", "raid", "shoutout", "whisper",
+            "firstword", "rewardredemption", "moderation", "ban", "timeout",
+            "unban", "chatmessagedeleted", "presentviewers",
         )
         if any(token in event_name for token in community_events):
             return "community"
         milestone_events = (
             "poll", "prediction", "hypetrain", "goal", "charity", "powerup",
-            "adrun", "communitygoal",
+            "adrun", "communitygoal", "membermilestone", "milestone",
         )
         if any(token in event_name for token in milestone_events):
             return "milestone"
