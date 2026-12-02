@@ -1142,17 +1142,28 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
 
     @staticmethod
     def summarize_active_viewers(response: dict[str, Any]) -> dict[str, int]:
-        """Reduce GetActiveViewers to aggregate counts; never return viewer identities."""
+        """Validate GetActiveViewers and immediately discard all viewer identities."""
         if not isinstance(response, dict) or response.get("status") != "ok":
             raise ValueError("Streamer.bot did not return a successful active-viewers response.")
         viewers = response.get("viewers")
-        if not isinstance(viewers, list):
-            raise ValueError("Streamer.bot active-viewers response has no valid viewers list.")
-        valid = [viewer for viewer in viewers if isinstance(viewer, dict)]
-        roles = [str(viewer.get("role") or "").strip().casefold() for viewer in valid]
+        if not isinstance(viewers, list) or len(viewers) > 100000:
+            raise ValueError("Streamer.bot active-viewers response has no valid bounded viewers list.")
+        if any(not isinstance(viewer, dict) for viewer in viewers):
+            raise ValueError("Streamer.bot active-viewers response contains an invalid viewer record.")
+        roles = []
+        subscribed = 0
+        for viewer in viewers:
+            role = viewer.get("role", "")
+            if role is not None and not isinstance(role, str):
+                raise ValueError("Streamer.bot active-viewers response contains an invalid viewer role.")
+            is_subscribed = viewer.get("subscribed", False)
+            if not isinstance(is_subscribed, bool):
+                raise ValueError("Streamer.bot active-viewers response contains an invalid subscription flag.")
+            roles.append((role or "").strip().casefold())
+            subscribed += int(is_subscribed)
         return {
-            "total": len(valid),
-            "subscribed": sum(1 for viewer in valid if viewer.get("subscribed") is True),
+            "total": len(viewers),
+            "subscribed": subscribed,
             "moderators": sum(1 for role in roles if role == "moderator"),
             "broadcasters": sum(1 for role in roles if role == "broadcaster"),
         }
@@ -1292,17 +1303,22 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             return cleaned
         return None
 
+    @staticmethod
+    def validate_global_response(response: dict[str, Any], expected_name: str) -> str | int | float | bool | None:
+        """Accept only a successful response for the requested global and a safe scalar."""
+        if not isinstance(response, dict) or response.get("status") != "ok":
+            return None
+        returned_name = response.get("variable", expected_name)
+        if not isinstance(returned_name, str) or returned_name != expected_name or "value" not in response:
+            return None
+        return Chatbot.sanitize_global_value(response.get("value"))
+
     def get_selected_global_context(self) -> dict[str, str | int | float | bool]:
         """Fetch only owner-allowlisted globals and return bounded scalar values."""
         names = self.parse_global_allowlist(self.settings.streamerbot_global_allowlist_json)
         selected: dict[str, str | int | float | bool] = {}
         for name in names:
-            response = self.get_global_variable(name)
-            if not isinstance(response, dict) or response.get("status") != "ok":
-                continue
-            if response.get("variable", name) != name or "value" not in response:
-                continue
-            value = self.sanitize_global_value(response.get("value"))
+            value = self.validate_global_response(self.get_global_variable(name), name)
             if value is not None:
                 selected[name] = value
         return selected
