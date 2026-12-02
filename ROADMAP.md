@@ -195,6 +195,7 @@ The current application uses the WebSocket for a narrow subscription to chat and
 - [ ] Add tests for prompt assembly, personality settings, memory boundaries and end-to-end action permission checks.
 - [x] Add unit tests for WebSocket request-ID correlation, unrelated-response isolation, disconnect failure propagation, remote errors and pending-request cleanup (tests added; execution pending).
 - [x] Prevent capability-discovery workers from publishing stale results after a reconnect, with regression tests for superseded and mid-request connection changes (tests added; execution pending).
+- [x] Guard Start/Stop lifecycle so a still-running reply consumer is reused rather than duplicated after a restart; add focused worker-lifecycle tests (tests added; execution pending).
 - [x] Add unit tests for event-envelope normalization, timestamp preservation, malformed data rejection, explicit-ID deduplication keys, subscription validation, action allowlist parsing and fixed-argument schema validation (tests added; execution pending).
 - [x] Add focused unit tests for event classification, privacy-safe summaries, ChatMessage exclusion and reaction-category validation (tests added; execution still pending).
 - [x] Add a WebSocket diagnostics/test panel for connection state, instance info, discovered events/actions, subscriptions and request errors (implemented; runtime verification pending).
@@ -232,6 +233,8 @@ The following WebSocket foundation has been added on `develop`, but remains **pe
 - Normalizes incoming event envelopes into a `NormalizedEvent` record with original timestamp, safely parsed timestamp when recognized, source, event type, structured data, and the untouched raw packet. Unknown timestamp formats are retained; existing ChatMessage mention/reply handling and StreamOnline/StreamOffline context resets now consume normalized events. Runtime verification remains outstanding.
 - Adds optional duplicate suppression keyed only by explicit event/message IDs, with a configurable 1–3600 second window, plus a bounded mention/reply queue configurable from 1–500 entries. Events without stable IDs are not heuristically deduplicated; queue overflow skips and logs the newest trigger. Settings apply when the next connection is created. Runtime verification remains outstanding.
 - Expands Activity-log discovery output with supported event categories and discovered action/command/code-trigger names.
+
+Start/Stop now uses a lifecycle lock and only creates a reply-queue consumer when no live consumer exists. If an Ollama generation outlasts Stop, a subsequent Start reuses that still-running consumer instead of starting a competing queue consumer. Focused lifecycle tests cover both reuse and first-time creation; they have not been executed.
 
 Capability discovery is now associated with a monotonically increasing connection generation. A worker exits before sending more requests if its connection has been superseded, and discards a result if the connection changes while a request is in flight. This protects the current instance metadata and discovered capability catalog from late responses belonging to an older session; regression tests have been added but not executed.
 
