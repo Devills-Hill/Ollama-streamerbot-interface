@@ -2,7 +2,7 @@
 
 import threading
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from streamerbot_ai import Chatbot, Settings
 
@@ -11,6 +11,33 @@ class WebSocketRequestTests(unittest.TestCase):
     def setUp(self):
         self.logs = []
         self.bot = Chatbot(Settings(), self.logs.append, Mock())
+
+    def test_start_reuses_reply_worker_that_is_still_alive(self):
+        existing_reply_worker = Mock()
+        existing_reply_worker.is_alive.return_value = True
+        self.bot.reply_thread = existing_reply_worker
+
+        with patch("streamerbot_ai.threading.Thread") as thread_factory:
+            socket_worker = Mock()
+            socket_worker.is_alive.return_value = False
+            thread_factory.return_value = socket_worker
+            self.bot.start()
+
+        self.assertEqual(thread_factory.call_count, 1)
+        self.assertIs(self.bot.reply_thread, existing_reply_worker)
+        socket_worker.start.assert_called_once_with()
+
+    def test_start_creates_reply_worker_when_none_exists(self):
+        with patch("streamerbot_ai.threading.Thread") as thread_factory:
+            socket_worker = Mock()
+            reply_worker = Mock()
+            thread_factory.side_effect = [socket_worker, reply_worker]
+            self.bot.start()
+
+        self.assertEqual(thread_factory.call_count, 2)
+        self.assertIs(self.bot.reply_thread, reply_worker)
+        socket_worker.start.assert_called_once_with()
+        reply_worker.start.assert_called_once_with()
 
     def test_dispatch_resolves_only_matching_request_id(self):
         waiter = {"event": threading.Event(), "response": None}
