@@ -2549,6 +2549,7 @@ class App(tk.Tk):
         self.bot: Chatbot | None = None
         self.events: queue.Queue[tuple[str, str]] = queue.Queue()
         self.action_runs_in_progress: set[str] = set()
+        self.code_trigger_runs_in_progress: set[str] = set()
         self._build()
         self.after(150, self._drain_events)
         self.refresh_models()
@@ -3443,6 +3444,117 @@ class App(tk.Tk):
             self.events.put(("action_result", json.dumps({"action_id": action_id, "message": result_message})))
         threading.Thread(target=task, daemon=True).start()
 
+    def load_discovered_code_triggers(self):
+        """Populate the trigger picker from the latest GetCodeTriggers response."""
+        if not self.bot or not self.bot.connected.is_set():
+            messagebox.showinfo("Code triggers unavailable", "Connect to Streamer.bot and refresh capabilities first.")
+            return
+        response = self.bot.discovered.get("GetCodeTriggers") or {}
+        triggers = response.get("triggers") or []
+        if not isinstance(triggers, list):
+            triggers = []
+        for item in self.code_trigger_tree.get_children():
+            self.code_trigger_tree.delete(item)
+        valid = [item for item in triggers if isinstance(item, dict) and str(item.get("name") or "").strip()]
+        for trigger in valid:
+            self.code_trigger_tree.insert(
+                "", "end",
+                values=(str(trigger.get("name") or ""), str(trigger.get("eventName") or ""),
+                        str(trigger.get("category") or "")),
+            )
+        self.log(f"Loaded {len(valid)} discovered code trigger(s) into the picker.")
+
+    def _selected_code_trigger_names(self):
+        return [str(self.code_trigger_tree.item(item, "values")[0])
+                for item in self.code_trigger_tree.selection()
+                if self.code_trigger_tree.item(item, "values")]
+
+    def add_selected_code_triggers(self):
+        try:
+            current = Chatbot.parse_action_allowlist(self.code_trigger_allowlist_widget.get("1.0", "end").strip())
+            selected = self._selected_code_trigger_names()
+            if not selected:
+                self.log("Select one or more discovered code triggers first.")
+                return
+            merged = list(dict.fromkeys(current + selected))
+            self.code_trigger_allowlist_widget.delete("1.0", "end")
+            self.code_trigger_allowlist_widget.insert("1.0", json.dumps(merged, indent=2))
+            self.log(f"Added {len(merged) - len(current)} code trigger(s) to the allowlist. Save settings to persist.")
+        except ValueError as exc:
+            messagebox.showerror("Invalid code-trigger allowlist", str(exc))
+
+    def remove_selected_code_triggers(self):
+        try:
+            current = Chatbot.parse_action_allowlist(self.code_trigger_allowlist_widget.get("1.0", "end").strip())
+            selected = set(self._selected_code_trigger_names())
+            if not selected:
+                self.log("Select one or more discovered code triggers first.")
+                return
+            updated = [name for name in current if name not in selected]
+            self.code_trigger_allowlist_widget.delete("1.0", "end")
+            self.code_trigger_allowlist_widget.insert("1.0", json.dumps(updated, indent=2))
+            self.log(f"Removed {len(current) - len(updated)} code trigger(s) from the allowlist. Save settings to persist.")
+        except ValueError as exc:
+            messagebox.showerror("Invalid code-trigger allowlist", str(exc))
+
+    def run_selected_code_trigger(self):
+        if not self.bot or not self.bot.connected.is_set():
+            self.log("Connect to Streamer.bot before running a code trigger.")
+            return
+        selected = self._selected_code_trigger_names()
+        if len(selected) != 1:
+            self.log("Select exactly one discovered code trigger to run.")
+            return
+        trigger_name = selected[0]
+        if trigger_name in self.code_trigger_runs_in_progress:
+            self.log("That code trigger is already running.")
+            return
+        if not self.save_settings():
+            return
+        self.bot.settings = self.settings
+        if not self.settings.code_trigger_execution_enabled:
+            messagebox.showwarning("Code-trigger execution disabled",
+                                   "Enable the code-trigger execution switch and save settings before running a trigger.")
+            return
+        try:
+            allowed = Chatbot.parse_action_allowlist(self.settings.code_trigger_allowlist_json)
+            if trigger_name not in allowed:
+                raise PermissionError("This code trigger is not in the saved allowlist.")
+            discovered = self.bot.discovered.get("GetCodeTriggers", {}).get("triggers", [])
+            trigger = next((item for item in discovered if isinstance(item, dict)
+                            and str(item.get("name", "")) == trigger_name), None)
+            if trigger is None:
+                raise PermissionError("This trigger is no longer present in the latest GetCodeTriggers discovery result.")
+            defaults = Chatbot.parse_action_argument_defaults(self.settings.code_trigger_argument_defaults_json)
+            schemas = Chatbot.parse_action_argument_schemas(self.settings.code_trigger_argument_schemas_json)
+            trigger_args = Chatbot.validate_action_argument_values(trigger_name, defaults, schemas)
+        except (ValueError, PermissionError) as exc:
+            messagebox.showerror("Code trigger cannot run", str(exc))
+            return
+
+        preview = json.dumps(trigger_args, indent=2, ensure_ascii=False)
+        warning = (
+            f"Execute this Streamer.bot code trigger?\\n\\n"
+            f"Trigger: {trigger_name}\\n"
+            f"Event name: {trigger.get('eventName') or 'not reported'}\\n"
+            f"Category: {trigger.get('category') or 'not reported'}\\n\\n"
+            f"Fixed arguments:\\n{preview}\\n\\n"
+            "A code trigger can invoke any actions attached to it. Only continue if you have reviewed its configuration in Streamer.bot."
+        )
+        if not messagebox.askyesno("Confirm code-trigger execution", warning, icon="warning"):
+            self.log(f"Cancelled code-trigger execution: {trigger_name}")
+            return
+
+        self.code_trigger_runs_in_progress.add(trigger_name)
+        def task():
+            try:
+                self.bot.execute_allowed_code_trigger(trigger_name, confirmed=True)
+                result_message = f"Streamer.bot acknowledged ExecuteCodeTrigger for {trigger_name}; downstream completion is not confirmed."
+            except Exception as exc:
+                result_message = f"Code trigger {trigger_name} failed: {exc}"
+            self.events.put(("code_trigger_result", json.dumps({"trigger_name": trigger_name, "message": result_message})))
+        threading.Thread(target=task, daemon=True).start()
+
     def _render_diagnostics(self, snapshot):
         if not hasattr(self, "diagnostics_text"):
             return
@@ -3630,6 +3742,10 @@ class App(tk.Tk):
                     result = json.loads(value)
                     self.action_runs_in_progress.discard(result.get("action_id", ""))
                     self.log(result.get("message", "Action execution finished."))
+                elif kind == "code_trigger_result":
+                    result = json.loads(value)
+                    self.code_trigger_runs_in_progress.discard(result.get("trigger_name", ""))
+                    self.log(result.get("message", "Code-trigger execution finished."))
                 elif kind == "personality_preview":
                     self.preview_output.configure(state="normal")
                     self.preview_output.delete("1.0", "end")
