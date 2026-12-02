@@ -155,9 +155,9 @@ The current application uses the WebSocket for a narrow subscription to chat and
 - [x] **Global variables:** add GetGlobal retrieval for an explicit owner allowlist (maximum 30 names), rejecting secret-like names and reducing results to bounded scalar values; no automatic enumeration, polling, persistence or prompt injection (tests added, execution pending).
   - [x] Add an owner-facing JSON editor for the exact global-variable allowlist, with validation before settings can be saved (runtime/UI verification pending).
   - [x] Add an opt-in prompt bridge for selected global context (default-off UI switch; fetches only exact allowlisted globals immediately before addressed replies; sanitized scalar snapshot capped at 1,200 JSON characters and clearly marked untrusted; failures omit context and do not block replies; tests added, execution/runtime verification pending).
-- [ ] **Per-viewer variables:** support TwitchGetUserGlobals and TwitchGetUserGlobal for configured viewer context/memory integrations.
+- [x] **Per-viewer variables:** explicit request helpers now cover TwitchGetUserGlobal (single viewer) and TwitchGetUserGlobals (one named variable across users); cross-user calls require an exact variable name, are never automatic, and are not connected to prompts or memory because responses contain viewer identities (tests added, execution/live verification pending).
 - [ ] **User context:** support GetUserPronouns only when enabled and useful, respecting missing/unavailable data.
-- [ ] **Credits:** optionally read GetCredits for stream milestones/community context; keep test/reset operations out of normal bot behaviour.
+- [x] **Credits:** explicit read-only GetCredits request plus an identity-free summary of bounded event-category counts; TestCredits/ClearCredits are not exposed through normal bot behaviour (tests added, execution/live verification pending).
 - [ ] Keep all request methods capability-aware and handle unsupported or unauthorized operations cleanly.
 
 ### 4.6 Safe action execution and permissions
@@ -436,3 +436,8 @@ Added a Selected global variables JSON editor to the Streamer.bot tab. The owner
 ### Phase 4 progress — opt-in global context prompt bridge
 
 The Streamer.bot tab now has a default-off switch to include selected globals in addressed reply context. When enabled, Number 5 fetches only the exact owner-allowlisted variable names immediately before an addressed reply; there is no background polling, enumeration, proactive-message lookup, or persistence of returned values. Values pass the existing scalar sanitizer and are formatted as a JSON snapshot capped at 1,200 characters, explicitly labelled untrusted data rather than instructions. Retrieval failures fail closed and the reply proceeds without this context. Regression tests cover the disabled default, connection requirement, sanitization, untrusted-data framing and size bound. Automated test execution and live Streamer.bot/UI verification remain outstanding.
+
+
+### Phase 4 progress — explicit Twitch user-global and credits requests
+
+Added separate WebSocket helpers for TwitchGetUserGlobal (a single viewer's variables or one named variable) and TwitchGetUserGlobals (one named variable across Twitch users). The cross-user form requires an exact variable name and remains an explicit owner-invoked request only: Streamer.bot returns viewer IDs, logins, display names and values, so this response is not injected into prompts, stored in viewer memory, or polled automatically. Existing per-viewer lookup remains keyed by stable Twitch user ID. Also added an explicit read-only GetCredits request and a summary helper that retains only counts for known event categories, discarding user lists and identity-bearing credit records. No TestCredits or ClearCredits operation was added. Regression tests cover payloads, validation, absence of implicit cross-user requests and identity-free summaries. Automated test execution and live Streamer.bot verification remain outstanding.
