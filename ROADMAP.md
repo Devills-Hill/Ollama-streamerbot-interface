@@ -157,8 +157,9 @@ The current application uses the WebSocket for a narrow subscription to chat and
   - [x] Add an owner-facing JSON editor for the exact global-variable allowlist, with validation before settings can be saved (runtime/UI verification pending).
   - [x] Add an opt-in prompt bridge for selected global context (default-off UI switch; fetches only exact allowlisted globals immediately before addressed replies; sanitized scalar snapshot capped at 1,200 JSON characters and clearly marked untrusted; failures omit context and do not block replies; tests added, execution/runtime verification pending).
 - [x] **Per-viewer variables:** explicit request helpers cover TwitchGetUserGlobal (single viewer) and TwitchGetUserGlobals (one named variable across users); single-viewer calls now require a numeric stable Twitch user ID, variable names are bounded, cross-user calls require an exact variable name, and neither operation is automatic or connected to prompts/memory because responses can contain viewer identities (tests added, execution/live verification pending).
-- [ ] **User context:** support GetUserPronouns only when enabled and useful, respecting missing/unavailable data.
-  - [x] Add an explicit Twitch-scoped GetUserPronouns request helper with Twitch login syntax validation; no automatic lookup, prompt injection or storage is enabled (tests added, execution/live verification pending).
+- [x] **User context:** support GetUserPronouns only when enabled and useful, respecting missing/unavailable data (default-off UI switch; lookup only for addressed Twitch replies; validated short pronoun label only; missing data/request failures omitted; no storage; regression tests added, execution/live verification pending).
+  - [x] Add an explicit Twitch-scoped GetUserPronouns request helper with Twitch login syntax validation.
+  - [x] Add an opt-in prompt bridge using the current speaker's Twitch login; never pass the login or full response to Ollama, and never persist pronouns.
 - [x] **Credits:** explicit read-only GetCredits request plus an identity-free summary of bounded event-category counts; TestCredits/ClearCredits are not exposed through normal bot behaviour (tests added, execution/live verification pending).
 - [ ] Keep all request methods capability-aware and handle unsupported or unauthorized operations cleanly.
 
@@ -535,3 +536,8 @@ Expanded the event-family classifier for common Twitch community, stream lifecyc
 
 Eligible Twitch Follow, Cheer, subscription, gift-sub, reward-redemption and FirstWord events can now provide a small temporary context hint to a later addressed message from the same stable numeric Twitch user ID. The in-memory index retains only a sanitized event category/type label and monotonic timestamp; the numeric ID is used only as a lookup key and is never placed in the prompt, diagnostics or persistent viewer notes. Hints expire after 10 minutes, are limited to three per viewer and 100 viewer keys, and clear at stream start/end or manual stream-memory clearing. The feature requires event awareness or temporary stream memory to be enabled, and never creates or edits owner-curated personal notes. Regression tests cover ID isolation, eligible-event filtering, opt-in, expiry, bounds, reset and identity exclusion. Tests and live payload verification remain outstanding.
 
+
+
+### Phase 4 progress — opt-in Twitch pronoun context
+
+Added a default-off control in the Streamer.bot settings. When enabled, only a message that already qualifies for an addressed reply triggers GetUserPronouns for that Twitch speaker's validated login. The response is reduced to a short, syntax-checked pronoun label; the login, raw response and other metadata are not passed to Ollama, and no pronouns are cached or stored. Missing/unconfigured pronouns, unsupported requests, disconnections and request errors simply omit the hint and do not block the reply. Added tests for disabled/disconnected behaviour, successful sanitization, missing data and malformed/oversized values. Automated test execution and live Streamer.bot/UI verification remain pending.
