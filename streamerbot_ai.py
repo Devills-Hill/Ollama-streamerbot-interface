@@ -267,6 +267,7 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
         cls, custom_instructions: str = "", configured_state: str = "auto", viewer_message: str = "",
         traits: dict[str, int] | None = None, intensity: int = 75,
         response_length: str = "concise", humour_level: int = 60,
+        model_profile: str = "standard",
     ) -> str:
         state = cls.choose_personality_state(viewer_message, configured_state)
         defaults = {
@@ -293,12 +294,20 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             "balanced": "Use one to three sentences when the conversation benefits from it.",
             "detailed": "Give a fuller answer when useful, but remain aware this is live chat and avoid walls of text.",
         }
+        model_guidance = {
+            "compact": "Model adaptation: keep instructions direct and concrete; handle one conversational goal at a time, prefer familiar wording, and keep the reply especially concise. Preserve every identity and safety rule.",
+            "standard": "Model adaptation: balance direct instructions with conversational nuance; answer the actual message and preserve every identity and safety rule.",
+            "high_capacity": "Model adaptation: use nuance and context when useful, distinguish uncertainty carefully, and avoid unnecessary verbosity. Preserve every identity and safety rule.",
+        }
+        if model_profile not in model_guidance:
+            raise ValueError("Unknown model prompt profile.")
         sections = [
             f"Character identity (version {cls.CHARACTER_IDENTITY_VERSION}):\n{cls.CHARACTER_IDENTITY}",
             f"Current personality state: {state}. {cls.PERSONALITY_STATES[state]}",
             "Personality tuning (0 is absent, 100 is strongly expressed; values are moderated by overall intensity): "
             + ", ".join(f"{name} {value}/100" for name, value in effective.items()) + ". "
             + "Express these traits naturally and contextually; never turn every reply into a performance.",
+            model_guidance[model_profile],
             f"Response length: {length_guidance[response_length]}",
             f"Humour level: {humour_level}/100. Use humour only when it fits the viewer's message; never force it.",
         ]
@@ -367,6 +376,8 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
         self.action_audit_file = APP_DIR / "action_audit.jsonl"
         self.last_request_error = ""
         self.last_request_error_at = ""
+        self.model_prompt_profile_cache: dict[str, str] = {}
+        self.model_prompt_profile_lock = threading.Lock()
 
     @staticmethod
     def validate_viewer_note_text(value: str) -> None:
@@ -2782,6 +2793,7 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
                     "friendliness": self.settings.trait_friendliness, "eccentricity": self.settings.trait_eccentricity},
             intensity=self.settings.personality_intensity, response_length="concise",
             humour_level=self.settings.humour_level,
+            model_profile=self.get_model_prompt_profile(self.settings.model),
         )
         messages = [
             {"role": "system", "content": character},
@@ -2873,6 +2885,55 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             return "curiosity"
         return "conversational"
 
+    @staticmethod
+    def classify_model_prompt_profile(parameter_size: str) -> str:
+        """Choose conservative prompt scaffolding from Ollama's reported parameter size."""
+        if not isinstance(parameter_size, str):
+            return "standard"
+        match = re.search(r"(?i)(\d+(?:\.\d+)?)\s*B\b", parameter_size.strip())
+        if not match:
+            return "standard"
+        size = float(match.group(1))
+        if size < 8:
+            return "compact"
+        if size >= 30:
+            return "high_capacity"
+        return "standard"
+
+    def get_model_prompt_profile(self, model: str) -> str:
+        """Read Ollama model metadata once per selected model; fall back safely if unavailable."""
+        model = str(model or "").strip()
+        if not model:
+            return "standard"
+        with self.model_prompt_profile_lock:
+            cached = self.model_prompt_profile_cache.get(model)
+        if cached:
+            return cached
+        profile = "standard"
+        try:
+            response = requests.post(
+                self.settings.ollama_url.rstrip("/") + "/api/show",
+                json={"model": model},
+                timeout=min(float(self.settings.request_timeout), 5.0),
+            )
+            response.raise_for_status()
+            payload = response.json()
+            details = payload.get("details", {}) if isinstance(payload, dict) else {}
+            model_info = payload.get("model_info", {}) if isinstance(payload, dict) else {}
+            parameter_size = details.get("parameter_size", "") if isinstance(details, dict) else ""
+            if not parameter_size and isinstance(model_info, dict):
+                parameter_size = next(
+                    (value for key, value in model_info.items()
+                     if str(key).endswith(".parameter_size") and isinstance(value, str)),
+                    "",
+                )
+            profile = self.classify_model_prompt_profile(parameter_size)
+        except (requests.RequestException, ValueError, TypeError):
+            profile = "standard"
+        with self.model_prompt_profile_lock:
+            self.model_prompt_profile_cache[model] = profile
+        return profile
+
     def _generate(self, username: str, prompt: str, viewer_id: str | None = None, viewer_login: str = "") -> str:
         if not self.settings.model.strip():
             raise RuntimeError("No Ollama model is selected. Choose a model in the Ollama tab and reconnect.")
@@ -2915,6 +2976,7 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             intensity=self.settings.personality_intensity,
             response_length=self.settings.response_length,
             humour_level=self.settings.humour_level,
+            model_profile=self.get_model_prompt_profile(self.settings.model),
         )
         messages = [{
             "role": "system",
