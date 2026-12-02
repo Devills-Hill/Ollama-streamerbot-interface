@@ -71,6 +71,7 @@ class Settings:
     send_as_bot: bool = True
     send_internal: bool = False
     emote_context_enabled: bool = False
+    pronoun_context_enabled: bool = False
     personality_state: str = "auto"
     personality_preset: str = "Johnny 5-inspired"
     personality_intensity: int = 75
@@ -1367,11 +1368,38 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             self.log(f"Twitch emote context unavailable; continuing without it: {exc}")
             return ""
 
+    @staticmethod
+    def format_pronoun_prompt_context(response: dict[str, Any], user_login: str = "") -> str:
+        """Reduce a GetUserPronouns response to a short, identity-free hint."""
+        if not isinstance(response, dict) or response.get("status") != "ok":
+            return ""
+        pronoun = response.get("pronoun")
+        if not isinstance(pronoun, dict) or pronoun.get("userFound") is False:
+            return ""
+        value = str(pronoun.get("pronounsPlain") or pronoun.get("pronouns") or "").strip()
+        if not value or len(value) > 40 or not re.fullmatch(r"[A-Za-z][A-Za-z /_-]{0,39}", value):
+            return ""
+        return (
+            "Optional Twitch pronoun hint for the current speaker (provided by the connected "
+            "Streamer.bot pronoun integration; use naturally only when relevant, never announce "
+            "or speculate about it): " + value
+        )
+
     def get_user_pronouns(self, user_login: str) -> dict[str, Any]:
         login = str(user_login or "").strip().casefold()
         if not re.fullmatch(r"[a-z0-9_]{1,25}", login):
             raise ValueError("A valid Twitch login (1–25 letters, numbers or underscores) is required")
         return self.request("GetUserPronouns", platform="twitch", userLogin=login)
+
+    def get_pronoun_prompt_context(self, user_login: str) -> str:
+        """Fetch pronouns only for an explicitly enabled, addressed Twitch reply."""
+        if not self.settings.pronoun_context_enabled or not self.connected.is_set():
+            return ""
+        try:
+            return self.format_pronoun_prompt_context(self.get_user_pronouns(user_login))
+        except Exception as exc:
+            self.log(f"Twitch pronoun context unavailable; continuing without it: {exc}")
+            return ""
 
     def refresh_capabilities(self):
         if not self.connected.is_set():
@@ -2190,7 +2218,7 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             self._remember_stream_question(text)
             viewer_id = self.extract_twitch_user_id(normalized.source, chatter, data)
             try:
-                self.reply_queue.put_nowait((display, text, viewer_id))
+                self.reply_queue.put_nowait((display, text, viewer_id, login))
                 self.log(f"Triggered by {display}: {text}")
             except queue.Full:
                 self.log(
@@ -2200,12 +2228,12 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
     def _reply_worker(self):
         while not self.stop_event.is_set():
             try:
-                username, prompt, viewer_id = self.reply_queue.get(timeout=0.5)
+                username, prompt, viewer_id, viewer_login = self.reply_queue.get(timeout=0.5)
             except queue.Empty:
                 continue
             self.reply_in_progress = True
             try:
-                answer = self._generate(username, prompt, viewer_id)
+                answer = self._generate(username, prompt, viewer_id, viewer_login)
                 if answer:
                     self._send_reply(answer)
             except Exception as exc:
@@ -2376,12 +2404,13 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             return "curiosity"
         return "conversational"
 
-    def _generate(self, username: str, prompt: str, viewer_id: str | None = None) -> str:
+    def _generate(self, username: str, prompt: str, viewer_id: str | None = None, viewer_login: str = "") -> str:
         if not self.settings.model.strip():
             raise RuntimeError("No Ollama model is selected. Choose a model in the Ollama tab and reconnect.")
         if not self.settings.ollama_url.startswith(("http://", "https://")):
             raise RuntimeError("Ollama URL must start with http:// or https://.")
         viewer_event_context = self._recent_viewer_event_context(viewer_id)
+        pronoun_context = self.get_pronoun_prompt_context(viewer_login)
         with self.context_lock:
             history = list(self.context)
             event_context = list(self.stream_event_context[-6:])
@@ -2600,6 +2629,8 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
                     + ", ".join(viewer_event_context)
                 ),
             })
+        if pronoun_context:
+            messages.append({"role": "system", "content": pronoun_context})
         global_context = self.get_global_prompt_context()
         if global_context:
             messages.append({"role": "system", "content": global_context})
@@ -2965,9 +2996,13 @@ class App(tk.Tk):
         self.send_internal_var = tk.BooleanVar(value=self.settings.send_internal)
         ttk.Checkbutton(output_row, text="Internal message", variable=self.send_internal_var).pack(side="left")
         self.emote_context_var = tk.BooleanVar(value=self.settings.emote_context_enabled)
+        self.pronoun_context_var = tk.BooleanVar(value=self.settings.pronoun_context_enabled)
         ttk.Checkbutton(output_row, text="Use known Twitch emote names as reply context (off by default)",
                         variable=self.emote_context_var).pack(side="left", padx=8)
         Tooltip(output_row, "When enabled, lazily fetches the Twitch emote catalogue when a reply contains possible emote tokens, then adds at most eight matched names/types. Image URLs and unrelated catalogue entries are never sent to Ollama.")
+        ttk.Checkbutton(output_row, text="Use Twitch pronouns in addressed replies (off by default)",
+                        variable=self.pronoun_context_var).pack(side="left", padx=8)
+        Tooltip(output_row, "When enabled, requests pronouns for the current Twitch speaker only when Number 5 is replying to a mention or reply-to-bot. Only a short pronoun label is passed to Ollama; missing data or request failures are ignored. No pronouns are stored.")
         Tooltip(output_row, "SendMessage output settings. The selected platform must be connected in Streamer.bot when the broadcaster connection catalog is available. Defaults preserve Twitch bot output.")
         self._text_area(connection, "Event subscriptions JSON", "stream_events_json", self.settings.stream_events_json)
         browser_frame = ttk.LabelFrame(connection, text="Discovered event browser", padding=6)
@@ -3485,6 +3520,7 @@ class App(tk.Tk):
         values["send_as_bot"] = self.send_as_bot_var.get()
         values["send_internal"] = self.send_internal_var.get()
         values["emote_context_enabled"] = self.emote_context_var.get()
+        values["pronoun_context_enabled"] = self.pronoun_context_var.get()
         values["system_prompt"] = self.prompt_widget.get("1.0", "end").strip()
         values["personality_state"] = self.personality_state_var.get()
         values["personality_preset"] = self.personality_preset_var.get()
