@@ -17,6 +17,30 @@ def event(source, event_type, data=None):
     )
 
 
+class TwitchChatEligibilityTests(unittest.TestCase):
+    def test_synthetic_and_internal_chat_events_are_ignored(self):
+        cases = (
+            {"isTest": True},
+            {"meta": {"isTest": True}},
+            {"meta": {"internal": True}},
+        )
+        for payload in cases:
+            with self.subTest(payload=payload):
+                self.assertFalse(Chatbot.is_eligible_chat_message(payload))
+
+    def test_regular_twitch_chat_message_is_eligible(self):
+        self.assertTrue(Chatbot.is_eligible_chat_message({
+            "text": "@saint_prototype_nr5 hello",
+            "isTest": False,
+            "meta": {"internal": False, "isTest": False},
+        }))
+
+    def test_malformed_chat_data_fails_closed(self):
+        for payload in (None, [], "message"):
+            with self.subTest(payload=payload):
+                self.assertFalse(Chatbot.is_eligible_chat_message(payload))
+
+
 class TwitchReplyTargetTests(unittest.TestCase):
     def test_direct_reply_target_takes_precedence_over_thread_root(self):
         reply = {
