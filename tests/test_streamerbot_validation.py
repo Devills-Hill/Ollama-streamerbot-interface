@@ -960,3 +960,30 @@ class StreamQuestionContinuityTests(unittest.TestCase):
         bot.stream_question_threads = {"computing + quantum": {"occurrences": 1, "last_turn": 1}}
         bot.clear_stream_memory()
         self.assertEqual(bot.stream_question_threads, {})
+
+
+class SubscriptionPersistenceTests(unittest.TestCase):
+    def test_saved_subscription_preferences_reload_for_next_connection(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config_dir = Path(directory)
+            config_file = config_dir / "settings.json"
+            settings = Settings(stream_events_json=json.dumps({
+                "Twitch": ["ChatMessage", "Follow"],
+                "YouTube": ["Message"],
+            }))
+            with patch.object(streamerbot_ai, "APP_DIR", config_dir), \
+                 patch.object(streamerbot_ai, "CONFIG_FILE", config_file):
+                settings.save()
+                loaded = Settings.load()
+                bot = Chatbot(loaded, lambda _: None, lambda _: None)
+            self.assertEqual(
+                bot.active_subscriptions,
+                {"Twitch": ["ChatMessage", "Follow"], "YouTube": ["Message"]},
+            )
+
+    def test_subscription_preferences_keep_default_minimal_when_unconfigured(self):
+        bot = Chatbot(Settings(), lambda _: None, lambda _: None)
+        self.assertEqual(
+            bot.active_subscriptions,
+            {"Twitch": ["ChatMessage", "StreamOnline", "StreamOffline"]},
+        )
