@@ -36,6 +36,7 @@ class Settings:
     num_predict: int = 180
     stream_url: str = "ws://127.0.0.1:8080/"
     stream_password: str = ""
+    stream_events_json: str = '{"Twitch": ["ChatMessage", "StreamOnline", "StreamOffline"]}'
     bot_login: str = BOT_LOGIN_DEFAULT
     system_prompt: str = (
         "You are a friendly, entertaining Twitch chat participant. "
@@ -111,7 +112,28 @@ class Chatbot:
         self.pending_requests: dict[str, dict[str, Any]] = {}
         self.instance_info: dict[str, Any] = {}
         self.discovered: dict[str, Any] = {}
-        self.active_subscriptions = {"Twitch": ["ChatMessage", "StreamOnline", "StreamOffline"]}
+        self.active_subscriptions = self.parse_subscriptions(settings.stream_events_json)
+
+    @staticmethod
+    def parse_subscriptions(raw: str) -> dict[str, list[str]]:
+        try:
+            value = json.loads(raw)
+        except (json.JSONDecodeError, TypeError) as exc:
+            raise ValueError(f"Event subscriptions must be valid JSON: {exc}") from exc
+        if not isinstance(value, dict):
+            raise ValueError("Event subscriptions must be a JSON object of categories and event-name lists.")
+        cleaned: dict[str, list[str]] = {}
+        for category, names in value.items():
+            if not isinstance(category, str) or not category.strip():
+                raise ValueError("Every event category must have a non-empty name.")
+            if not isinstance(names, list) or any(not isinstance(name, str) or not name.strip() for name in names):
+                raise ValueError(f"Events for category {category!r} must be a list of non-empty names.")
+            unique = list(dict.fromkeys(name.strip() for name in names))
+            if unique:
+                cleaned[category.strip()] = unique
+        if not cleaned:
+            raise ValueError("Choose at least one Streamer.bot event subscription.")
+        return cleaned
 
     def start(self):
         if self.worker and self.worker.is_alive():
@@ -360,6 +382,32 @@ class Chatbot:
             raise ValueError("A Twitch login is required")
         return self.request("GetUserPronouns", platform="twitch", userLogin=str(user_login))
 
+    def refresh_capabilities(self):
+        if not self.connected.is_set():
+            raise ConnectionError("Connect to Streamer.bot before refreshing capabilities.")
+        threading.Thread(target=self._discover_capabilities, daemon=True).start()
+
+    def apply_subscriptions(self, subscriptions: dict[str, list[str]]):
+        if not self.connected.is_set():
+            raise ConnectionError("Connect to Streamer.bot before applying subscriptions.")
+        previous = {category: list(events) for category, events in self.active_subscriptions.items()}
+        if previous:
+            self.request("UnSubscribe", timeout=10, events=previous)
+        try:
+            result = self.request("Subscribe", timeout=10, events=subscriptions)
+            if result.get("status") != "ok":
+                raise RuntimeError(str(result.get("error") or "Streamer.bot rejected the subscriptions"))
+        except Exception:
+            if previous:
+                try:
+                    self.request("Subscribe", timeout=10, events=previous)
+                except Exception as rollback_error:
+                    self.log(f"WARNING: could not restore previous event subscriptions: {rollback_error}")
+            raise
+        self.active_subscriptions = {category: list(events) for category, events in subscriptions.items()}
+        total = sum(len(events) for events in subscriptions.values())
+        self.log(f"Active subscriptions updated: {total} event(s) across {len(subscriptions)} category(s)")
+
     def _handle_event(self, event: dict[str, Any]):
         if not isinstance(event, dict):
             raise TypeError("event payload must be an object")
@@ -539,6 +587,7 @@ class App(tk.Tk):
         "Streamer.bot WebSocket": "WebSocket endpoint configured in Streamer.bot. Enable the WebSocket server in Streamer.bot and use its host and port here.",
         "WebSocket password": "Password configured for the Streamer.bot WebSocket server. Streamer.bot requires authentication for SendMessage; enable WebSocket authentication and enter the same password here. The app performs the challenge-response handshake automatically.",
         "Bot login": "Your bot's Twitch login, without the @. Messages from this account are ignored to prevent response loops. Only explicit mentions or replies to this account trigger a response.",
+        "Event subscriptions JSON": "Choose exactly which Streamer.bot events this app receives. Use a JSON object whose keys are event categories and whose values are lists of event names. GetEvents in the Activity log shows what your connected Streamer.bot version supports. Keep subscriptions focused: high-volume events can create unnecessary traffic.",
         "System prompt": "Core behavior and style instructions sent to the model on every request. Keep it focused and concise; it defines the bot's persona and safety boundaries.",
         "Context messages": "Number of individual chat messages retained in the rolling context window, counting both viewer messages and bot replies. A larger value gives the model more conversation history but uses more context tokens. Context is cleared when Streamer.bot reports the stream going offline or online.",
     }
@@ -546,8 +595,8 @@ class App(tk.Tk):
     def __init__(self):
         super().__init__()
         self.title("Ollama Streamer.bot Interface")
-        self.geometry("900x760")
-        self.minsize(760, 620)
+        self.geometry("980x820")
+        self.minsize(800, 680)
         self.settings = Settings.load()
         self.fields: dict[str, tk.Variable] = {}
         self.bot: Chatbot | None = None
@@ -595,6 +644,12 @@ class App(tk.Tk):
         self._entry(connection, "Streamer.bot WebSocket", "stream_url", self.settings.stream_url)
         self._entry(connection, "WebSocket password", "stream_password", self.settings.stream_password, secret=True)
         self._entry(connection, "Bot login", "bot_login", self.settings.bot_login)
+        self._text_area(connection, "Event subscriptions JSON", "stream_events_json", self.settings.stream_events_json)
+        ws_tools = ttk.Frame(connection)
+        ws_tools.pack(fill="x", pady=(4, 8))
+        ttk.Button(ws_tools, text="Refresh capabilities", command=self.refresh_streamerbot_capabilities).pack(side="left")
+        ttk.Button(ws_tools, text="Apply subscriptions", command=self.apply_streamerbot_subscriptions).pack(side="left", padx=8)
+        ttk.Label(connection, text="Default: Twitch chat + stream start/end. Use Refresh capabilities to discover the event names supported by your instance.").pack(anchor="w", pady=(0, 4))
 
         footer = ttk.Frame(self, padding=(12, 0, 12, 10))
         footer.grid(row=2, column=0, sticky="ew")
@@ -631,10 +686,14 @@ class App(tk.Tk):
 
     def _text_area(self, parent, label, key, value):
         frame = self._row(parent, label)
-        text = tk.Text(frame, height=5, wrap="word")
+        height = 5 if key == "system_prompt" else 9
+        text = tk.Text(frame, height=height, wrap="word")
         text.insert("1.0", value)
         text.pack(side="left", fill="both", expand=True)
-        self.prompt_widget = text
+        if key == "system_prompt":
+            self.prompt_widget = text
+        elif key == "stream_events_json":
+            self.events_widget = text
         Tooltip(text, self.TOOLTIPS.get(label, ""))
 
     def _read_settings(self) -> Settings:
@@ -649,6 +708,8 @@ class App(tk.Tk):
             values[key] = converters[key](raw) if key in converters else raw
         values["model"] = self.model_var.get().strip()
         values["system_prompt"] = self.prompt_widget.get("1.0", "end").strip()
+        values["stream_events_json"] = self.events_widget.get("1.0", "end").strip()
+        Chatbot.parse_subscriptions(values["stream_events_json"])
         candidate = Settings(**{**asdict(self.settings), **values})
         self._validate_settings(candidate)
         return candidate
@@ -687,6 +748,42 @@ class App(tk.Tk):
         except (ValueError, TypeError) as exc:
             messagebox.showerror("Invalid setting", str(exc))
             return False
+
+    def refresh_streamerbot_capabilities(self):
+        if not self.bot or not self.bot.connected.is_set():
+            self.log("Connect to Streamer.bot before refreshing capabilities.")
+            return
+        try:
+            self.bot.refresh_capabilities()
+            self.log("Refreshing Streamer.bot capabilities…")
+        except Exception as exc:
+            self.log(f"Could not refresh Streamer.bot capabilities: {exc}")
+
+    def apply_streamerbot_subscriptions(self):
+        try:
+            subscriptions = Chatbot.parse_subscriptions(self.events_widget.get("1.0", "end").strip())
+        except ValueError as exc:
+            messagebox.showerror("Invalid subscriptions", str(exc))
+            return
+        if not self.bot or not self.bot.connected.is_set():
+            try:
+                candidate = self._read_settings()
+                self.settings = candidate
+                self.settings.save()
+                self.log("Event subscriptions saved; they will be applied on the next connection.")
+            except (ValueError, TypeError) as exc:
+                messagebox.showerror("Invalid setting", str(exc))
+            return
+
+        def task():
+            try:
+                self.bot.apply_subscriptions(subscriptions)
+                self.settings.stream_events_json = json.dumps(subscriptions, indent=2)
+                self.settings.save()
+                self.events.put(("log", "Event subscription preferences saved."))
+            except Exception as exc:
+                self.events.put(("log", f"Could not apply event subscriptions: {exc}"))
+        threading.Thread(target=task, daemon=True).start()
 
     def refresh_models(self):
         url = self.fields.get("ollama_url")
