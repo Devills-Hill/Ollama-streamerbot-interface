@@ -889,8 +889,20 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
         with self.request_lock:
             return dict(self.request_capabilities)
 
+    @staticmethod
+    def validate_request_envelope(request_name: Any, timeout: Any, payload: dict[str, Any]) -> None:
+        """Reject invalid request names, timeouts and attempts to override correlation fields."""
+        if not isinstance(request_name, str) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9]{0,63}", request_name):
+            raise ValueError("Streamer.bot request name must be a valid API request identifier.")
+        if (isinstance(timeout, bool) or not isinstance(timeout, (int, float))
+                or not math.isfinite(timeout) or timeout <= 0 or timeout > 120):
+            raise ValueError("Streamer.bot request timeout must be a finite value greater than 0 and at most 120 seconds.")
+        if not isinstance(payload, dict) or {"request", "id"} & payload.keys():
+            raise ValueError("Streamer.bot request payload cannot override the request name or correlation ID.")
+
     def request(self, request_name: str, *, timeout: float = 10.0, _connection_generation: int | None = None, **payload: Any) -> dict[str, Any]:
-        """Issue a correlated request and reject known unsupported/unauthorized operations locally."""
+        """Issue a validated, correlated request and reject known capability failures locally."""
+        self.validate_request_envelope(request_name, timeout, payload)
         generation = self.connection_generation if _connection_generation is None else _connection_generation
         if not self.connected.is_set() or generation != self.connection_generation:
             raise ConnectionError("Streamer.bot connection changed before the request could be sent")
