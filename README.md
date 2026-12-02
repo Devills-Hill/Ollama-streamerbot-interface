@@ -11,6 +11,7 @@ A local Twitch chat assistant built with Python, Tkinter, Ollama, and Streamer.b
 - Reads Twitch chat and selected Streamer.bot events delivered over its WebSocket.
 - Discovers the connected Streamer.bot instance, available event types, broadcaster platforms, actions, commands, and code triggers.
 - Lets you configure event subscriptions as JSON, apply them live, and restore the previous subscription set if the new set is rejected.
+- Adds a default-off Streamer.bot action kill switch, an explicit action-ID allowlist, and per-action cooldown checks.
 - Replies only when someone explicitly mentions `@saint_prototype_nr5` or replies to that account.
 - Keeps a rolling conversation context and clears it on stream online/offline events.
 - Stores settings locally in `~/.config/ollama-streamerbot-interface/settings.json`.
@@ -53,7 +54,8 @@ The WebSocket URL accepts both `ws://` and `wss://` endpoints. Streamer.bot's au
 - The app uses models already available to your Ollama server; it does not download models.
 - The WebSocket password is stored in your local settings file. Keep that file private.
 - The app uses Streamer.bot's SendMessage request to send replies as the connected Twitch bot account. Streamer.bot documents SendMessage as an authenticated/privileged request.
-- Capability discovery is read-only. Arbitrary Streamer.bot actions and code triggers are not enabled for model-driven execution; safe allowlisting and permissions are still roadmap work.
+- Action execution is still disabled by default. To enable the guarded execution API, the user must deliberately turn on the master switch and enter exact action IDs in **Action allowlist JSON**. The executor checks the latest GetActions discovery result, the action's enabled state, the allowlist, and a per-action cooldown before issuing DoAction.
+- Only zero-argument actions are supported by this first safety layer. Custom argument schemas, per-action UI selection, confirmation flows for high-impact actions, action outcome tracking, and any model-to-action decision bridge are not implemented. Do not enable an action unless you have reviewed exactly what it does in Streamer.bot.
 - Event subscriptions are configurable through a JSON editor. GetEvents discovery is used to inform the user, but the current editor does not yet provide a point-and-click event picker or automatically reject unsupported event names; Streamer.bot validates the request.
 - Streamer.bot's chat event contains a user object, message text, and reply thread metadata; the app checks the reply's parent login against your bot login.
 - Conversation context is held in memory and cleared on stream online/offline events.
