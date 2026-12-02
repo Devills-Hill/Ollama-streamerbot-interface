@@ -26,7 +26,7 @@ Run the unit tests from the repository root with:
 python -m unittest discover -s tests -v
 ```
 
-The event tests cover classification, free-text/raw-payload exclusion, ChatMessage exclusion and reaction-category validation. Streamer.bot validation tests cover subscription parsing, event-envelope normalization, stable-ID deduplication keys, action allowlists and fixed-argument schema validation. WebSocket request tests additionally cover matching-ID dispatch, ignoring unrelated responses, disconnect failure propagation, unique request IDs, remote errors, pending-entry cleanup after failures, and validating subscription edits against the discovered GetEvents catalog before replacing the current set. They do not replace runtime testing against a real Streamer.bot instance.
+The event tests cover classification, free-text/raw-payload exclusion, ChatMessage exclusion and reaction-category validation. Streamer.bot validation tests cover subscription parsing, event-envelope normalization, stable-ID deduplication keys, action allowlists and fixed-argument schema validation. WebSocket request tests additionally cover matching-ID dispatch, ignoring unrelated responses, disconnect failure propagation, unique request IDs, remote errors, pending-entry cleanup after failures, and validating subscription edits against the discovered GetEvents catalog before replacing the current set. Run these tests manually from a local checkout; no GitHub Actions validation workflow is configured. They do not replace runtime testing against a real Streamer.bot instance.
 
 ## Requirements
 
