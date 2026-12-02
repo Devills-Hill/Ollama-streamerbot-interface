@@ -58,6 +58,23 @@ class EventNormalizationTests(unittest.TestCase):
         )
 
 
+class EventCatalogBrowserTests(unittest.TestCase):
+    def test_catalog_rows_support_string_and_object_entries(self):
+        self.assertEqual(
+            Chatbot.event_catalog_rows({
+                "Twitch": ["Follow", {"name": "Raid"}, {"other": "ignored"}, ""],
+                "OBS": ["SceneChanged"],
+                "invalid": "not-a-list",
+            }),
+            [("Twitch", "Follow"), ("Twitch", "Raid"), ("OBS", "SceneChanged")],
+        )
+
+    def test_catalog_rows_deduplicate_and_handle_missing_catalog(self):
+        self.assertEqual(Chatbot.event_catalog_rows({"Twitch": ["Follow", "Follow"]}),
+                         [("Twitch", "Follow")])
+        self.assertEqual(Chatbot.event_catalog_rows(None), [])
+
+
 class EventPresetTests(unittest.TestCase):
     def test_presets_only_include_catalogued_events(self):
         catalog = {"Twitch": ["ChatMessage", "Follow", "Cheer", "Sub", "Raid", "MysteryEvent"],
