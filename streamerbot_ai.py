@@ -247,6 +247,8 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
         self.stream_event_context: list[str] = []
         self.stream_event_counts: dict[str, int] = {}
         self.stream_topic_counts: dict[str, int] = {}
+        self.stream_topic_threads: dict[str, dict[str, int]] = {}
+        self.stream_topic_turn = 0
         self.event_reaction_times: list[float] = []
         self.event_reaction_lock = threading.Lock()
         self.worker: threading.Thread | None = None
@@ -1207,6 +1209,22 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
         tokens = re.findall(r"[a-zA-Z][a-zA-Z0-9_-]{3,}", text.lower())
         return list(dict.fromkeys(token for token in tokens if token not in stopwords))[:8]
 
+    def _remember_stream_thread(self, message: str):
+        """Track co-occurring topic keywords as bounded stream-local threads, never raw messages."""
+        if not self.settings.stream_memory_enabled:
+            return
+        topics = self.extract_stream_topics(message)
+        if len(topics) < 2:
+            return
+        key = " + ".join(sorted(topics[:3]))
+        with self.context_lock:
+            self.stream_topic_turn += 1
+            thread = self.stream_topic_threads.setdefault(key, {"mentions": 0, "last_turn": 0})
+            thread["mentions"] += 1
+            thread["last_turn"] = self.stream_topic_turn
+            ranked = sorted(self.stream_topic_threads.items(),
+                            key=lambda item: (-item[1]["last_turn"], -item[1]["mentions"], item[0]))[:8]
+            self.stream_topic_threads = dict(ranked)
     def _remember_stream_topics(self, message: str):
         if not self.settings.stream_memory_enabled:
             return
@@ -1223,6 +1241,8 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
     def clear_stream_memory(self):
         with self.context_lock:
             self.stream_topic_counts.clear()
+            self.stream_topic_threads.clear()
+            self.stream_topic_turn = 0
             self.stream_event_context.clear()
             self.stream_event_counts.clear()
 
@@ -1251,6 +1271,8 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
                 self.stream_event_context.clear()
                 self.stream_event_counts.clear()
                 self.stream_topic_counts.clear()
+                self.stream_topic_threads.clear()
+                self.stream_topic_turn = 0
             self.log("Stream ended — conversation and stream memory cleared")
             return
         if "streamonline" in event_name:
@@ -1259,6 +1281,8 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
                 self.stream_event_context.clear()
                 self.stream_event_counts.clear()
                 self.stream_topic_counts.clear()
+                self.stream_topic_threads.clear()
+                self.stream_topic_turn = 0
             self._remember_stream_event(normalized)
             self.log("Stream started — fresh conversation and stream awareness context")
             return
@@ -1297,6 +1321,7 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
         is_reply_to_bot = reply_login == self.settings.bot_login.lower()
         if mentioned or is_reply_to_bot:
             self._remember_stream_topics(text)
+            self._remember_stream_thread(text)
             viewer_id = self.extract_twitch_user_id(normalized.source, chatter, data)
             try:
                 self.reply_queue.put_nowait((display, text, viewer_id))
@@ -1330,6 +1355,23 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             history = list(self.context)
             event_context = list(self.stream_event_context[-6:])
             stream_topics = sorted(self.stream_topic_counts.items(), key=lambda item: (-item[1], item[0]))
+            stream_threads = sorted(self.stream_topic_threads.items(), key=lambda item: (-item[1]["last_turn"], -item[1]["mentions"], item[0]))[:6]
+        if self.settings.stream_memory_enabled and stream_threads:
+            messages.append({
+                "role": "system",
+                "content": (
+                    "These are short, stream-local topic threads built only from co-occurring generic keywords "
+                    "in messages addressed to Number 5. They are not transcripts, promises, unanswered questions, "
+                    "or verified facts. The turn number indicates recency within this stream; mention count indicates "
+                    "recurrence. If the current message clearly connects to one, continue naturally or ask a useful "
+                    "follow-up. Do not claim a question is still unanswered, invent what happened between messages, "
+                    "or revive an old thread when it is irrelevant.\n"
+                    + "\n".join(
+                        f"- {topic}: {details['mentions']} mentions; last active turn {details['last_turn']}"
+                        for topic, details in stream_threads
+                    )
+                ),
+            })
         character_prompt = self.build_character_prompt(
             self.settings.custom_character_instructions,
             self.settings.personality_state,
