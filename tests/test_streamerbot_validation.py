@@ -436,3 +436,51 @@ class RecurringStreamTopicPromptTests(unittest.TestCase):
             "Temporary stream memory contains generic topic keywords" in item["content"]
             for item in messages
         ))
+
+
+class CommunityJokeMemoryTests(unittest.TestCase):
+    def test_owner_curated_jokes_are_bounded_and_deduplicated(self):
+        self.assertEqual(
+            Chatbot.parse_community_jokes('["beep boop", "beep boop", "tiny robot dance"]'),
+            ["beep boop", "tiny robot dance"],
+        )
+        with self.assertRaises(ValueError):
+            Chatbot.parse_community_jokes(json.dumps(["joke"] * 31))
+        with self.assertRaises(ValueError):
+            Chatbot.parse_community_jokes(json.dumps(["x" * 121]))
+
+    def test_community_jokes_reject_sensitive_or_invalid_content(self):
+        for raw in ('{}', '[1]', '["email me at test@example.com"]'):
+            with self.subTest(raw=raw), self.assertRaises(ValueError):
+                Chatbot.parse_community_jokes(raw)
+
+    def test_prompt_includes_only_explicitly_configured_community_jokes(self):
+        response = Mock()
+        response.raise_for_status.return_value = None
+        response.json.return_value = {"message": {"content": "Beep boop!"}}
+        bot = Chatbot(
+            Settings(model="test-model", community_jokes_json='["the tiny robot dance"]'),
+            lambda _: None, lambda _: None,
+        )
+        with patch("streamerbot_ai.requests.post", return_value=response) as post:
+            bot._generate("Ada", "Remember the dance?")
+        messages = post.call_args.kwargs["json"]["messages"]
+        joke_context = [item["content"] for item in messages
+                        if "community-wide running jokes explicitly approved" in item["content"]]
+        self.assertEqual(len(joke_context), 1)
+        self.assertIn("the tiny robot dance", joke_context[0])
+        self.assertIn("do not force", joke_context[0])
+        self.assertIn("Never add", joke_context[0])
+
+    def test_prompt_omits_empty_community_joke_list(self):
+        response = Mock()
+        response.raise_for_status.return_value = None
+        response.json.return_value = {"message": {"content": "Hello!"}}
+        bot = Chatbot(Settings(model="test-model"), lambda _: None, lambda _: None)
+        with patch("streamerbot_ai.requests.post", return_value=response) as post:
+            bot._generate("Ada", "hello")
+        messages = post.call_args.kwargs["json"]["messages"]
+        self.assertFalse(any(
+            "community-wide running jokes explicitly approved" in item["content"]
+            for item in messages
+        ))
