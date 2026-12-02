@@ -768,6 +768,7 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             "stream_event_counts": dict(self.stream_event_counts),
             "recent_stream_event_context": list(self.stream_event_context[-6:]),
             "stream_topics": dict(self.stream_topic_counts),
+            "stream_topic_threads": {topic: dict(details) for topic, details in self.stream_topic_threads.items()},
         }
 
     def get_active_viewers(self) -> dict[str, Any]:
@@ -1216,7 +1217,7 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
         topics = self.extract_stream_topics(message)
         if len(topics) < 2:
             return
-        key = " + ".join(sorted(topics[:3]))
+        key = " + ".join(sorted(set(topics))[:3])
         with self.context_lock:
             self.stream_topic_turn += 1
             thread = self.stream_topic_threads.setdefault(key, {"mentions": 0, "last_turn": 0})
@@ -1356,22 +1357,6 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             event_context = list(self.stream_event_context[-6:])
             stream_topics = sorted(self.stream_topic_counts.items(), key=lambda item: (-item[1], item[0]))
             stream_threads = sorted(self.stream_topic_threads.items(), key=lambda item: (-item[1]["last_turn"], -item[1]["mentions"], item[0]))[:6]
-        if self.settings.stream_memory_enabled and stream_threads:
-            messages.append({
-                "role": "system",
-                "content": (
-                    "These are short, stream-local topic threads built only from co-occurring generic keywords "
-                    "in messages addressed to Number 5. They are not transcripts, promises, unanswered questions, "
-                    "or verified facts. The turn number indicates recency within this stream; mention count indicates "
-                    "recurrence. If the current message clearly connects to one, continue naturally or ask a useful "
-                    "follow-up. Do not claim a question is still unanswered, invent what happened between messages, "
-                    "or revive an old thread when it is irrelevant.\n"
-                    + "\n".join(
-                        f"- {topic}: {details['mentions']} mentions; last active turn {details['last_turn']}"
-                        for topic, details in stream_threads
-                    )
-                ),
-            })
         character_prompt = self.build_character_prompt(
             self.settings.custom_character_instructions,
             self.settings.personality_state,
@@ -1392,6 +1377,22 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             "role": "system",
             "content": character_prompt + "\n\nAdditional operator instructions:\n" + self.settings.system_prompt,
         }]
+        if self.settings.stream_memory_enabled and stream_threads:
+            messages.append({
+                "role": "system",
+                "content": (
+                    "These are short, stream-local topic threads built only from co-occurring generic keywords "
+                    "in messages addressed to Number 5. They are not transcripts, promises, unanswered questions, "
+                    "or verified facts. The turn number indicates recency within this stream; mention count indicates "
+                    "recurrence. If the current message clearly connects to one, continue naturally or ask a useful "
+                    "follow-up. Do not claim a question is still unanswered, invent what happened between messages, "
+                    "or revive an old thread when it is irrelevant.\n"
+                    + "\n".join(
+                        f"- {topic}: {details['mentions']} mentions; last active turn {details['last_turn']}"
+                        for topic, details in stream_threads
+                    )
+                ),
+            })
         try:
             community_jokes = self.parse_community_jokes(self.settings.community_jokes_json)
         except ValueError as exc:
