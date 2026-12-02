@@ -484,3 +484,26 @@ class CommunityJokeMemoryTests(unittest.TestCase):
             "community-wide running jokes explicitly approved" in item["content"]
             for item in messages
         ))
+
+
+class ReturningViewerRecognitionGuidanceTests(unittest.TestCase):
+    def test_viewer_notes_support_grounded_recognition_without_fake_history(self):
+        response = Mock()
+        response.raise_for_status.return_value = None
+        response.json.return_value = {"message": {"content": "Good to see you, Ada!"}}
+        bot = Chatbot(Settings(model="test-model"), lambda _: None, lambda _: None)
+        with tempfile.TemporaryDirectory() as directory:
+            memory_file = Path(directory) / "viewer_memory.json"
+            memory_file.write_text(
+                json.dumps({"111": {"preferred_name": "Ada", "interests": ["robotics"]}}),
+                encoding="utf-8",
+            )
+            with patch.object(streamerbot_ai, "VIEWER_MEMORY_FILE", memory_file), \
+                 patch("streamerbot_ai.requests.post", return_value=response) as post:
+                bot._generate("Ada", "hello again", "111")
+        messages = post.call_args.kwargs["json"]["messages"]
+        viewer_context = next(item["content"] for item in messages
+                              if "owner-curated notes belong only" in item["content"])
+        self.assertIn("use it naturally and sparingly", viewer_context)
+        self.assertIn("never claim to remember a specific past visit", viewer_context)
+        self.assertIn("Do not say welcome back solely because a record exists", viewer_context)
