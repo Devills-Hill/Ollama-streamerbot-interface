@@ -1750,28 +1750,51 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
 
     @staticmethod
     def classify_stream_event(normalized: NormalizedEvent) -> str:
-        """Map event names to a conservative, privacy-neutral awareness category."""
-        event_name = normalized.event_type.lower().replace("_", "").replace("-", "").replace(" ", "")
-        source = normalized.source.lower()
-        if any(token in event_name for token in ("scenechange", "scenechanged", "obsconnected", "obsdisconnected")) or source == "obs":
+        """Map known event families to conservative, privacy-neutral awareness categories."""
+        event_name = re.sub(r"[_\-\s]", "", normalized.event_type.casefold())
+        source = normalized.source.casefold()
+        obs_events = (
+            "scenechange", "scenechanged", "obsconnected", "obsdisconnected",
+            "recordingstarted", "recordingstopped", "streamingstarted", "streamingstopped",
+        )
+        if source == "obs" or any(token in event_name for token in obs_events):
             return "obs"
-        if any(token in event_name for token in ("streamonline", "streamoffline", "streamupdate", "broadcastupdate", "viewercount")):
+        stream_events = (
+            "streamonline", "streamoffline", "streamupdate", "broadcastupdate",
+            "viewercount", "channelupdate",
+        )
+        if any(token in event_name for token in stream_events):
             return "stream"
-        if any(token in event_name for token in ("follow", "cheer", "sub", "resub", "giftsub", "giftbomb", "raid", "shoutout", "rewardredemption", "hypetrain")):
+        community_events = (
+            "follow", "cheer", "sub", "resub", "giftsub", "giftbomb", "raid",
+            "shoutout", "whisper", "firstword", "rewardredemption", "moderation",
+            "ban", "timeout", "unban", "chatmessagedeleted",
+        )
+        if any(token in event_name for token in community_events):
             return "community"
-        if any(token in event_name for token in ("poll", "prediction", "goal", "charity", "powerup", "adrun", "recording", "streaming")):
+        milestone_events = (
+            "poll", "prediction", "hypetrain", "goal", "charity", "powerup",
+            "adrun", "communitygoal",
+        )
+        if any(token in event_name for token in milestone_events):
             return "milestone"
         return "other"
 
     @staticmethod
     def _event_context_summary(normalized: NormalizedEvent) -> str:
-        """Summarize protocol metadata and numeric metrics only; never retain raw/free-text event values."""
+        """Summarize event metadata and a strict numeric allowlist; exclude free text and identities."""
         source = normalized.source or "Streamer.bot"
         event_type = normalized.event_type or "Event"
-        if "chatmessage" in event_type.lower():
+        if "chatmessage" in event_type.casefold():
             return ""
         category = Chatbot.classify_stream_event(normalized)
-        numeric_keys = ("amount", "count", "viewers", "tier", "progress", "duration")
+        # These are numeric counters/measurements only. Never copy arbitrary payload
+        # fields such as user IDs, names, message text, reward titles or scene names.
+        numeric_keys = (
+            "amount", "count", "viewers", "viewerCount", "viewersCount", "tier",
+            "progress", "duration", "bits", "months", "streak", "current",
+            "total", "goal", "points", "multiplier", "giftCount",
+        )
         details = []
         for key in numeric_keys:
             value = normalized.data.get(key)
@@ -1779,7 +1802,7 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
                 continue
             if isinstance(value, int) or (isinstance(value, float) and math.isfinite(value)):
                 details.append(f"{key}={value}")
-            if len(details) >= 3:
+            if len(details) >= 4:
                 break
         detail_text = ("; metrics " + ", ".join(details)) if details else ""
         stamp = normalized.parsed_timestamp
