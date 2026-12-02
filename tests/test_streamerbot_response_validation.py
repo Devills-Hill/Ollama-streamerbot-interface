@@ -226,6 +226,29 @@ class StreamerbotResponseValidationTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     Chatbot.validate_twitch_user_globals_response(response, "points")
 
+    def test_request_envelope_accepts_valid_api_request(self):
+        self.assertIsNone(Chatbot.validate_request_envelope(
+            "GetInfo", 10, {"includeMetadata": True}
+        ))
+
+    def test_request_envelope_rejects_invalid_request_names(self):
+        for name in ("", " getInfo", "Get Info", "A" * 65, None, 42):
+            with self.subTest(name=name):
+                with self.assertRaises(ValueError):
+                    Chatbot.validate_request_envelope(name, 10, {})
+
+    def test_request_envelope_rejects_invalid_timeouts(self):
+        for timeout in (0, -1, True, float("inf"), float("nan"), "10", 121):
+            with self.subTest(timeout=timeout):
+                with self.assertRaises(ValueError):
+                    Chatbot.validate_request_envelope("GetInfo", timeout, {})
+
+    def test_request_envelope_prevents_correlation_field_overrides(self):
+        for payload in ({"id": "attacker-controlled"}, {"request": "SendMessage"}):
+            with self.subTest(payload=payload):
+                with self.assertRaises(ValueError):
+                    Chatbot.validate_request_envelope("GetInfo", 10, payload)
+
     def test_hello_packet_accepts_valid_instance_and_authentication_metadata(self):
         info, authentication = Chatbot.validate_hello_packet({
             "request": "Hello",
