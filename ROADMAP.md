@@ -182,6 +182,7 @@ The current application uses the WebSocket for a narrow subscription to chat and
 ## Phase 5 — Community personality and optional proactive behaviour
 
 - [x] Use exact-ID owner-curated viewer notes for grounded recognition: use saved preferred names sparingly and relevant interests/personal jokes for follow-ups; never invent visit history or say welcome back based only on a record (regression test added, execution pending).
+- [x] Maintain a bounded, stream-local tally of observed Streamer.bot event types (up to 32 source/type pairs) so Number 5 can understand broad stream progression without retaining event payloads or viewer identities; expose it in diagnostics and clear it at stream boundaries. Prompt forbids invented milestone details; regression tests added, execution/runtime verification pending.
 - [x] Support recurring community jokes through a separate owner-curated, community-wide list (up to 30 validated short entries) injected as untrusted context for all viewers; only use relevant callbacks and never infer/add jokes automatically. Personal viewer-specific jokes remain isolated to that viewer. Regression tests added, execution pending.
 - [x] Feed bounded recurring-topic keywords and mention counts into reply prompts when temporary stream memory is enabled; encourage relevant natural follow-ups while discouraging forced callbacks/repeated jokes (regression tests added, execution pending).
 - [x] Track up to eight stream-local topic threads from co-occurring generic keywords, mention counts and last-active thread turns; expose them in Memory tab and prompt only as untrusted continuity hints. No raw messages/usernames/transcripts are retained; clear at stream boundaries and manual memory clear. Regression tests added, execution pending.
@@ -381,3 +382,8 @@ Auto personality now has lightweight stream-local momentum. A clear emotional/co
 ### Phase 1 progress — recognizable conversational voice
 
 Added a voice signature to the permanent identity: lively, precise, curious and slightly eccentric, with natural variation rather than fixed catchphrases or repeated openings. A bounded idiom detector can offer optional literal wordplay for selected everyday expressions, while suppressing it in supportive and celebratory contexts. The prompt makes the quirk explicitly optional and subordinate to answering the viewer. Regression tests added; execution and live-model verification remain pending.
+
+
+### Stream milestone continuity
+
+Added a bounded tally of Streamer.bot event types observed during the current stream. The tally tracks only sanitized source/event names and counts (maximum 32 distinct pairs), not raw event payloads, viewer identities or chat text. It is included as untrusted aggregate context only when event awareness is enabled, exposed in diagnostics, and reset at stream boundaries or when stream memory is cleared. Regression tests added; execution and live Streamer.bot verification remain pending.
