@@ -1366,13 +1366,13 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
 
     @staticmethod
     def validate_global_response(response: dict[str, Any], expected_name: str) -> str | int | float | bool | None:
-        """Accept only a successful response for the requested global and a safe scalar."""
+        """Accept the documented nested GetGlobal response for the exact requested name."""
         if not isinstance(response, dict) or response.get("status") != "ok":
             return None
-        returned_name = response.get("variable", expected_name)
-        if not isinstance(returned_name, str) or returned_name != expected_name or "value" not in response:
+        variable = response.get("variable")
+        if not isinstance(variable, dict) or variable.get("name") != expected_name or "value" not in variable:
             return None
-        return Chatbot.sanitize_global_value(response.get("value"))
+        return Chatbot.sanitize_global_value(variable.get("value"))
 
     def get_selected_global_context(self) -> dict[str, str | int | float | bool]:
         """Fetch only owner-allowlisted globals and return bounded scalar values."""
