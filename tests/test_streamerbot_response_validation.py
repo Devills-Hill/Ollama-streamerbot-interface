@@ -39,23 +39,32 @@ class StreamerbotResponseValidationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             Chatbot.summarize_active_viewers({"status": "ok", "viewers": [{}] * 100001})
 
-    def test_global_response_requires_matching_name_and_safe_scalar(self):
+    def test_global_response_requires_documented_nested_variable_and_safe_scalar(self):
         self.assertEqual(
             Chatbot.validate_global_response(
-                {"status": "ok", "variable": "stream_title", "value": "Live now"},
+                {"status": "ok", "variable": {
+                    "name": "stream_title", "value": "Live now",
+                    "lastWrite": "2026-12-03T10:00:00Z", "unrelated": "discard",
+                }},
                 "stream_title",
             ),
             "Live now",
         )
         self.assertIsNone(Chatbot.validate_global_response(
-            {"status": "ok", "variable": "other", "value": "leak"}, "stream_title"
+            {"status": "ok", "variable": {"name": "other", "value": "leak"}}, "stream_title"
         ))
         self.assertIsNone(Chatbot.validate_global_response(
-            {"status": "error", "variable": "stream_title", "value": "ignored"}, "stream_title"
+            {"status": "error", "variable": {"name": "stream_title", "value": "ignored"}}, "stream_title"
         ))
         self.assertIsNone(Chatbot.validate_global_response(
-            {"status": "ok", "variable": "stream_title", "value": {"nested": "data"}},
+            {"status": "ok", "variable": {"name": "stream_title", "value": {"nested": "data"}}},
             "stream_title",
+        ))
+        self.assertIsNone(Chatbot.validate_global_response(
+            {"status": "ok", "variable": "stream_title", "value": "legacy flat shape"}, "stream_title"
+        ))
+        self.assertIsNone(Chatbot.validate_global_response(
+            {"status": "ok", "variable": {"name": 123, "value": "wrong"}}, "stream_title"
         ))
 
 
@@ -183,17 +192,17 @@ class StreamerbotResponseValidationTests(unittest.TestCase):
     def test_safe_global_value_helper_returns_only_validated_scalar(self):
         chatbot = object.__new__(Chatbot)
         chatbot.get_global_variable = lambda name, persisted=False: {
-            "status": "ok", "variable": name, "value": "streaming"
+            "status": "ok", "variable": {"name": name, "value": "streaming"}
         }
         self.assertEqual(chatbot.get_global_value("stream_title"), "streaming")
         chatbot.get_global_variable = lambda name, persisted=False: {
-            "status": "ok", "variable": "different", "value": "must not leak"
+            "status": "ok", "variable": {"name": "different", "value": "must not leak"}
         }
         self.assertIsNone(chatbot.get_global_value("stream_title"))
 
     def test_global_response_does_not_accept_non_string_echo(self):
         self.assertIsNone(Chatbot.validate_global_response(
-            {"status": "ok", "variable": 123, "value": "wrong"}, "stream_title"
+            {"status": "ok", "variable": {"name": 123, "value": "wrong"}}, "stream_title"
         ))
 
 
