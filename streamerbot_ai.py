@@ -980,7 +980,7 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
         threading.Thread(target=self._discover_capabilities, args=(generation,), daemon=True).start()
 
     def apply_subscriptions(self, subscriptions: dict[str, list[str]]):
-        """Replace subscriptions atomically from the app's perspective for one connection."""
+        """Apply only the event additions/removals needed to reach the requested set."""
         with self.subscription_lock:
             if not self.connected.is_set():
                 raise ConnectionError("Connect to Streamer.bot before applying subscriptions.")
@@ -988,26 +988,62 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             catalog = (self.discovered.get("GetEvents") or {}).get("events")
             self.validate_subscriptions_against_catalog(subscriptions, catalog)
             previous = {category: list(events) for category, events in self.active_subscriptions.items()}
-            try:
-                if previous:
-                    self.request("UnSubscribe", timeout=10, _connection_generation=generation, events=previous)
+
+            def difference(left: dict[str, list[str]], right: dict[str, list[str]]) -> dict[str, list[str]]:
+                return {
+                    category: [event for event in events if event not in set(right.get(category, []))]
+                    for category, events in left.items()
+                    if any(event not in set(right.get(category, [])) for event in events)
+                }
+
+            removed = difference(previous, subscriptions)
+            added = difference(subscriptions, previous)
+            if not removed and not added:
+                self.log("Event subscriptions unchanged; no WebSocket requests needed.")
+                return
+
+            removed_attempted = False
+            added_attempted = False
+
+            def request_change(request_name: str, events: dict[str, list[str]]) -> None:
+                if not events:
+                    return
+                result = self.request(
+                    request_name, timeout=10, _connection_generation=generation, events=events
+                )
+                if result.get("status") != "ok":
+                    raise RuntimeError(str(result.get("error") or f"Streamer.bot rejected {request_name}"))
                 if generation != self.connection_generation or not self.connected.is_set():
                     raise ConnectionError("Streamer.bot reconnected while subscriptions were being changed.")
-                result = self.request("Subscribe", timeout=10, _connection_generation=generation, events=subscriptions)
-                if result.get("status") != "ok":
-                    raise RuntimeError(str(result.get("error") or "Streamer.bot rejected the subscriptions"))
-                if generation != self.connection_generation or not self.connected.is_set():
-                    raise ConnectionError("Streamer.bot reconnected before the subscription change was confirmed.")
+
+            try:
+                if removed:
+                    removed_attempted = True
+                    request_change("UnSubscribe", removed)
+                if added:
+                    added_attempted = True
+                    request_change("Subscribe", added)
             except Exception:
-                if previous and generation == self.connection_generation and self.connected.is_set():
-                    try:
-                        self.request("Subscribe", timeout=10, _connection_generation=generation, events=previous)
-                    except Exception as rollback_error:
-                        self.log(f"WARNING: could not restore previous event subscriptions: {rollback_error}")
+                if generation == self.connection_generation and self.connected.is_set():
+                    if added_attempted:
+                        try:
+                            request_change("UnSubscribe", added)
+                        except Exception as rollback_error:
+                            self.log(f"WARNING: could not remove partially applied event subscriptions: {rollback_error}")
+                    if removed_attempted:
+                        try:
+                            request_change("Subscribe", removed)
+                        except Exception as rollback_error:
+                            self.log(f"WARNING: could not restore removed event subscriptions: {rollback_error}")
                 raise
+
             self.active_subscriptions = {category: list(events) for category, events in subscriptions.items()}
             total = sum(len(events) for events in subscriptions.values())
-            self.log(f"Active subscriptions updated: {total} event(s) across {len(subscriptions)} category(s)")
+            self.log(
+                f"Active subscriptions updated: {total} event(s) across "
+                f"{len(self.active_subscriptions)} categor(y/ies); "
+                f"{len(added)} event addition group(s), {len(removed)} removal group(s)"
+            )
 
     @staticmethod
     def parse_action_allowlist(raw: str) -> list[str]:
