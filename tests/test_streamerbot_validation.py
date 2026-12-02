@@ -214,3 +214,29 @@ class StreamMemoryTests(unittest.TestCase):
         bot = Chatbot(Settings(), lambda _: None, lambda _: None)
         bot._remember_stream_topics("building keyboards")
         self.assertEqual(bot.stream_topic_counts, {})
+
+
+class ViewerMemoryValidationTests(unittest.TestCase):
+    def test_owner_curated_records_require_numeric_stable_ids(self):
+        self.assertEqual(
+            Chatbot.parse_viewer_memory('{"123456": {"preferred_name": "Ada", "interests": ["robotics"]}}'),
+            {"123456": {"preferred_name": "Ada", "interests": ["robotics"]}},
+        )
+        for raw in ('{"ada": {"preferred_name": "Ada"}}', '[]', '{"123": {"private_note": "secret"}}'):
+            with self.subTest(raw=raw), self.assertRaises(ValueError):
+                Chatbot.parse_viewer_memory(raw)
+
+    def test_viewer_memory_fields_are_bounded_and_deduplicated(self):
+        self.assertEqual(
+            Chatbot.parse_viewer_memory('{"42": {"interests": ["robots", "robots"], "community_jokes": ["beep"]}}'),
+            {"42": {"interests": ["robots"], "community_jokes": ["beep"]}},
+        )
+        with self.assertRaises(ValueError):
+            Chatbot.parse_viewer_memory('{"42": {"interests": ["x" * 121]}}')
+
+    def test_viewer_memory_rejects_too_many_records_and_unknown_fields(self):
+        many = json.dumps({str(i): {"preferred_name": "X"} for i in range(501)})
+        with self.assertRaises(ValueError):
+            Chatbot.parse_viewer_memory(many)
+        with self.assertRaises(ValueError):
+            Chatbot.parse_viewer_memory('{"42": {"notes": "anything"}}')
