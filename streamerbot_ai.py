@@ -195,6 +195,7 @@ class Chatbot:
     def _run_socket(self):
         retry_delay = 2
         while not self.stop_event.is_set():
+            connection_generation: int | None = None
             try:
                 self.status("Connecting to Streamer.bot…")
                 self.ws = websocket.create_connection(
@@ -286,7 +287,7 @@ class Chatbot:
                 except Exception:
                     pass
                 self.ws = None
-                if 'connection_generation' in locals() and self.connection_generation == connection_generation:
+                if connection_generation is not None and self.connection_generation == connection_generation:
                     self.connection_generation += 1
                 self._fail_pending_requests("Streamer.bot disconnected")
         self.status("Disconnected")
