@@ -627,3 +627,54 @@ class ProactiveMessageGuardTests(unittest.TestCase):
         self.assertIn("engineering + robotics (3 mentions)", context)
         self.assertIn("output exactly [SKIP]", context)
         self.assertNotIn("raw chat", context.lower())
+
+
+class ChatRhythmTests(unittest.TestCase):
+    def setUp(self):
+        self.bot = Chatbot(Settings(), lambda _: None, lambda _: None)
+
+    def test_chat_rhythm_classifies_quiet_steady_busy_and_very_busy(self):
+        self.bot.record_chat_activity(950)
+        self.assertEqual(self.bot.chat_rhythm_snapshot(1000)["pace"], "quiet")
+        self.bot.clear_chat_rhythm()
+        for stamp in (950, 970, 990):
+            self.bot.record_chat_activity(stamp)
+        self.assertEqual(self.bot.chat_rhythm_snapshot(1000)["pace"], "steady")
+        self.bot.clear_chat_rhythm()
+        for stamp in range(941, 950):
+            self.bot.record_chat_activity(stamp)
+        self.assertEqual(self.bot.chat_rhythm_snapshot(1000)["pace"], "busy")
+        self.bot.clear_chat_rhythm()
+        for stamp in range(930, 951):
+            self.bot.record_chat_activity(stamp)
+        self.assertEqual(self.bot.chat_rhythm_snapshot(1000)["pace"], "very busy")
+
+    def test_chat_rhythm_reports_active_conversation_without_identity_or_content(self):
+        for stamp in (990, 994, 998):
+            self.bot.record_chat_activity(stamp)
+        snapshot = self.bot.chat_rhythm_snapshot(1000)
+        self.assertTrue(snapshot["conversation_active"])
+        self.assertEqual(snapshot["messages_last_20_seconds"], 3)
+        self.assertEqual(snapshot["messages_last_minute"], 3)
+        self.assertEqual(set(snapshot), {
+            "pace", "messages_last_20_seconds", "messages_last_minute",
+            "messages_last_5_minutes", "conversation_active",
+        })
+
+    def test_chat_rhythm_expires_old_activity_and_can_be_cleared(self):
+        self.bot.record_chat_activity(100)
+        self.assertEqual(self.bot.chat_rhythm_snapshot(500)["messages_last_5_minutes"], 0)
+        self.bot.record_chat_activity(490)
+        self.bot.clear_chat_rhythm()
+        self.assertEqual(self.bot.chat_rhythm_snapshot(500)["messages_last_5_minutes"], 0)
+
+    def test_proactive_gate_rejects_busy_chat_even_after_quiet_timer(self):
+        self.assertFalse(Chatbot.proactive_eligible(
+            True, True, True, 600, 300, True, False, [], 1000, 900, 2, "busy"
+        ))
+        self.assertFalse(Chatbot.proactive_eligible(
+            True, True, True, 600, 300, True, False, [], 1000, 900, 2, "very busy"
+        ))
+        self.assertTrue(Chatbot.proactive_eligible(
+            True, True, True, 600, 300, True, False, [], 1000, 900, 2, "steady"
+        ))
