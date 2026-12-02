@@ -292,6 +292,7 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
         self.personality_state_remaining_turns = 0
         self.stream_event_context: list[str] = []
         self.stream_event_counts: dict[str, int] = {}
+        self.stream_event_type_counts: dict[str, int] = {}
         self.stream_topic_counts: dict[str, int] = {}
         self.stream_topic_threads: dict[str, dict[str, int]] = {}
         self.stream_topic_turn = 0
@@ -879,6 +880,7 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             "last_request_error": self.last_request_error,
             "last_request_error_at": self.last_request_error_at,
             "stream_event_counts": dict(self.stream_event_counts),
+            "stream_event_type_counts": dict(self.stream_event_type_counts),
             "recent_stream_event_context": list(self.stream_event_context[-6:]),
             "stream_topics": dict(self.stream_topic_counts),
             "stream_topic_threads": {topic: dict(details) for topic, details in self.stream_topic_threads.items()},
@@ -1398,6 +1400,26 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             self.stream_topic_turn = 0
             self.stream_event_context.clear()
             self.stream_event_counts.clear()
+                self.stream_event_type_counts.clear()
+
+    @staticmethod
+    def increment_event_type_count(
+        counts: dict[str, int], source: str, event_type: str, limit: int = 32,
+    ) -> dict[str, int]:
+        """Return bounded counts keyed only by sanitized Streamer.bot source/event names."""
+        if not isinstance(limit, int) or isinstance(limit, bool) or limit < 1:
+            raise ValueError("Event type count limit must be a positive integer.")
+        safe_source = re.sub(r"[^a-zA-Z0-9_-]", "", str(source or "unknown"))[:24].casefold()
+        safe_type = re.sub(r"[^a-zA-Z0-9_-]", "", str(event_type or ""))[:48]
+        if not safe_type:
+            return dict(counts)
+        key = f"{safe_source or 'unknown'}/{safe_type}"
+        updated = dict(counts)
+        if key in updated:
+            updated[key] += 1
+        elif len(updated) < limit:
+            updated[key] = 1
+        return updated
 
     def _remember_stream_event(self, normalized: NormalizedEvent):
         if not self.settings.event_awareness_enabled:
@@ -1410,6 +1432,9 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             self.stream_event_context.append(summary)
             self.stream_event_context = self.stream_event_context[-12:]
             self.stream_event_counts[category] = self.stream_event_counts.get(category, 0) + 1
+            self.stream_event_type_counts = self.increment_event_type_count(
+                self.stream_event_type_counts, normalized.source, normalized.event_type
+            )
         self.log(f"Stream awareness updated [{category}]: {normalized.source or 'Streamer.bot'} {normalized.event_type}")
 
     def _handle_event(self, event: dict[str, Any]):
@@ -1683,6 +1708,7 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
         with self.context_lock:
             history = list(self.context)
             event_context = list(self.stream_event_context[-6:])
+            event_type_counts = dict(self.stream_event_type_counts)
             stream_topics = sorted(self.stream_topic_counts.items(), key=lambda item: (-item[1], item[0]))
             stream_thread_summaries = self.summarize_stream_threads(
                 self.stream_topic_threads, self.stream_topic_turn, limit=6
@@ -1820,6 +1846,18 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
                     "callbacks, overuse them, target or embarrass a viewer, or present them as facts. Never add "
                     "new jokes to this list automatically.\n"
                     + json.dumps(community_jokes, ensure_ascii=False)
+                ),
+            })
+        if self.settings.event_awareness_enabled and event_type_counts:
+            messages.append({
+                "role": "system",
+                "content": (
+                    "Stream-local event tally since the latest StreamOnline reset. These are counts of event "
+                    "types only, not a record of individual viewers or proof of a specific person's activity. "
+                    "Use them only to understand broad stream progression; never invent milestone details, "
+                    "attribute events to people, or announce counts unless directly relevant to the viewer's message. "
+                    "The tally is bounded and may omit event types beyond its capacity.\n"
+                    + ", ".join(f"{name}: {count}" for name, count in sorted(event_type_counts.items()))
                 ),
             })
         if self.settings.event_awareness_enabled and event_context:
