@@ -3582,7 +3582,8 @@ class App(tk.Tk):
             triggers = []
         for item in self.code_trigger_tree.get_children():
             self.code_trigger_tree.delete(item)
-        valid = [item for item in triggers if isinstance(item, dict) and str(item.get("name") or "").strip()]
+        valid = [item for item in triggers if isinstance(item, dict)
+                 and str(item.get("name") or "").strip() and str(item.get("eventName") or "").strip()]
         for trigger in valid:
             self.code_trigger_tree.insert(
                 "", "end",
