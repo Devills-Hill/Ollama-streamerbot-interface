@@ -155,3 +155,8 @@ When temporary stream memory is enabled, Number 5's prompt receives the bounded 
 ### Owner-curated community running jokes
 
 The Memory tab has a separate editor for up to 30 short, owner-curated community-wide running jokes. Unlike the personal `community_jokes` field inside an individual viewer record, these entries are deliberately shared with every viewer's reply context. Number 5 is instructed to use them only when genuinely relevant, never force a callback, embarrass a viewer, or invent/add jokes automatically. Entries are validated, deduplicated and stored in the normal owner-only settings file. Leave the list empty to disable shared joke context. This is explicit owner curation, not automatic mining of chat messages.
+
+
+### Grounded returning-viewer recognition
+
+When a stable Twitch user ID matches an owner-curated viewer record, Number 5 may use the saved preferred name naturally and draw on recorded interests or personal jokes for relevant follow-ups. The prompt explicitly prevents him from inventing past visits, conversations or events, and from saying "welcome back" solely because a record exists. Missing IDs or missing records still provide no viewer-specific context.
