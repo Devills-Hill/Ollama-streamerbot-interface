@@ -371,3 +371,8 @@ Number 5 now detects lightweight cues that a current addressed message may conta
 ### Phase 5 progress — a sense of wonder
 
 Added a dedicated transient wonder contribution mode for messages that invite amazement or highlight surprising connections. Number 5 may connect the current subject to one related everyday object, natural pattern or scientific idea, using a simple vivid explanation. The guidance explicitly avoids forced analogies, trivia-dumping and unsupported factual claims. Direct questions, supportive replies and celebrations retain priority. Regression tests added; execution and live-model verification remain pending.
+
+
+### Phase 1 progress — evolving stream personality
+
+Auto personality now has lightweight stream-local momentum. A clear emotional/conversational cue establishes a state for up to three addressed replies; repeated cues reinforce it, a different cue replaces it, and neutral replies gradually fade back to thoughtful. Manually selected states remain fixed and authoritative. Only the state and remaining-turn counter are kept—no triggering message or additional transcript memory. Momentum resets on StreamOnline, StreamOffline and manual stream-memory clearing. Regression tests added; execution and live-model verification remain pending.
