@@ -22,7 +22,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 ## Phase 1 — Character foundation
 
-- [x] **Create the permanent Number 5 identity** (versioned model-independent prompt integrated; core traits, originality, honesty, Twitch brevity and injection boundaries defined; regression tests added, execution pending)
+- [x] **Create the permanent Number 5 identity** (versioned model-independent prompt integrated; core traits, originality, honesty, Twitch brevity and injection boundaries defined; recognizable lively/precise/eccentric voice guidance added without fixed catchphrases; regression tests added, execution pending)
   - Define his name, background, purpose, voice and behavioural boundaries.
   - Establish curiosity, friendliness, enthusiasm, wit, playfulness and a little eccentricity as core traits.
   - Make him knowledge-hungry: interested in science, technology, games, facts, human behaviour and discovering how things work.
@@ -376,3 +376,8 @@ Added a dedicated transient wonder contribution mode for messages that invite am
 ### Phase 1 progress — evolving stream personality
 
 Auto personality now has lightweight stream-local momentum. A clear emotional/conversational cue establishes a state for up to three addressed replies; repeated cues reinforce it, a different cue replaces it, and neutral replies gradually fade back to thoughtful. Manually selected states remain fixed and authoritative. Only the state and remaining-turn counter are kept—no triggering message or additional transcript memory. Momentum resets on StreamOnline, StreamOffline and manual stream-memory clearing. Regression tests added; execution and live-model verification remain pending.
+
+
+### Phase 1 progress — recognizable conversational voice
+
+Added a voice signature to the permanent identity: lively, precise, curious and slightly eccentric, with natural variation rather than fixed catchphrases or repeated openings. A bounded idiom detector can offer optional literal wordplay for selected everyday expressions, while suppressing it in supportive and celebratory contexts. The prompt makes the quirk explicitly optional and subordinate to answering the viewer. Regression tests added; execution and live-model verification remain pending.
