@@ -338,13 +338,20 @@ class Chatbot:
                 elif name == "GetEvents":
                     events = result.get("events") or {}
                     count = sum(len(items) for items in events.values() if isinstance(items, list)) if isinstance(events, dict) else 0
-                    self.log(f"Discovered {count} subscribable event types across {len(events)} categories")
+                    categories = ", ".join(sorted(events.keys())) if isinstance(events, dict) else "unknown"
+                    self.log(f"Discovered {count} subscribable event types across {len(events)} categories: {categories}")
                 elif name == "GetActions":
-                    self.log(f"Discovered {len(result.get('actions') or [])} Streamer.bot actions")
+                    actions = result.get("actions") or []
+                    names = [str(item.get("name")) for item in actions if isinstance(item, dict) and item.get("name")]
+                    self.log(f"Discovered {len(actions)} Streamer.bot actions: {', '.join(names[:12]) or 'none'}")
                 elif name == "GetCommands":
-                    self.log(f"Discovered {len(result.get('commands') or [])} configured commands")
+                    commands = result.get("commands") or []
+                    names = [str(item.get("name")) for item in commands if isinstance(item, dict) and item.get("name")]
+                    self.log(f"Discovered {len(commands)} configured commands: {', '.join(names[:12]) or 'none'}")
                 elif name == "GetCodeTriggers":
-                    self.log(f"Discovered {len(result.get('triggers') or [])} code triggers")
+                    triggers = result.get("triggers") or []
+                    names = [str(item.get("name")) for item in triggers if isinstance(item, dict) and item.get("name")]
+                    self.log(f"Discovered {len(triggers)} code triggers: {', '.join(names[:12]) or 'none'}")
                 elif name == "GetBroadcaster":
                     platforms = result.get("connected") or []
                     self.log(f"Connected Streamer.bot platforms: {', '.join(map(str, platforms)) or 'none reported'}")
