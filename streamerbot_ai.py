@@ -283,8 +283,7 @@ class Chatbot:
         if not self.connected.is_set():
             self.log("Generated a reply, but Streamer.bot is disconnected")
             return
-        # Create a Streamer.bot action with a Twitch Send Message sub-action.
-        # The action receives the generated text as the 'message' argument.
+        # Send through Streamer.bot's authenticated Twitch bot connection.
         self._send({
             "request": "SendMessage",
             "id": f"ollama-reply-{int(time.time() * 1000)}",
@@ -307,7 +306,7 @@ class App(tk.Tk):
         "Context size": "Maximum context window in tokens. Larger windows let the model use more conversation history but require more memory. The model and available RAM/VRAM determine what is practical.",
         "Max reply tokens": "Upper limit on generated reply length. Lower values keep Twitch responses short and reduce latency. This is a token limit, not a character limit.",
         "Streamer.bot WebSocket": "WebSocket endpoint configured in Streamer.bot. Enable the WebSocket server in Streamer.bot and use its host and port here.",
-        "WebSocket password": "Password configured for the Streamer.bot WebSocket server. Leave empty if authentication is disabled.",
+        "WebSocket password": "Password configured for the Streamer.bot WebSocket server. Streamer.bot requires authentication for SendMessage; enable WebSocket authentication and enter the same password here. The app performs the challenge-response handshake automatically.",
         "Bot login": "Your bot's Twitch login, without the @. Messages from this account are ignored to prevent response loops. Only explicit mentions or replies to this account trigger a response.",
         "System prompt": "Core behavior and style instructions sent to the model on every request. Keep it focused and concise; it defines the bot's persona and safety boundaries.",
         "Context messages": "Number of recent chat turns retained for context. A turn is one user message or one assistant reply. Context is cleared when Streamer.bot reports the stream going offline or online.",
@@ -426,8 +425,10 @@ class App(tk.Tk):
             self.settings = self._read_settings()
             self.settings.save()
             self.log("Settings saved")
+            return True
         except (ValueError, TypeError) as exc:
             messagebox.showerror("Invalid setting", str(exc))
+            return False
 
     def refresh_models(self):
         url = self.fields.get("ollama_url")
@@ -452,7 +453,8 @@ class App(tk.Tk):
             self.connect_button.configure(text="Connect")
             return
         try:
-            self.save_settings()
+            if not self.save_settings():
+                return
             if not self.settings.model:
                 raise ValueError("No Ollama model selected. Click Refresh models and choose an installed model first.")
             self.bot = Chatbot(self.settings, self.log, self.set_status)
