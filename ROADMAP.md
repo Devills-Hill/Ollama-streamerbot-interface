@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 79.7%** (110/138 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).
+**Roadmap completion: 79.7%** (110/138 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort). (110/138 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).
 
 ---
 
@@ -446,6 +446,11 @@ The Streamer.bot tab now has a default-off switch to include selected globals in
 ### Phase 4 progress — explicit Twitch user-global and credits requests
 
 ### Phase 4 progress — validated Twitch user-global responses
+
+### Phase 4 progress — validated cross-viewer Twitch user globals
+
+The explicit TwitchGetUserGlobals helper now validates the documented cross-viewer response, including exact variable scope, numeric user IDs, Twitch logins, display names, platform, scalar values and optional timestamps. It rejects duplicate users, malformed identities, wrong platforms and unsafe values, and discards undocumented fields. Identity-bearing results remain owner-invoked only and are not connected to prompts or viewer memory. Regression tests added; full suite and live-instance verification remain pending.
+
 
 The single-viewer TwitchGetUserGlobal helper now validates the documented response shapes for one named variable (`variable` object) and all variables (`variables` array). It bounds list size, validates names, values and optional timestamps, rejects duplicate names and unsupported nested values, and returns a minimized structure without unrelated identity metadata. Regression tests cover valid and malformed responses; full test execution and live-instance verification remain pending.
 
