@@ -168,26 +168,50 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
     VALID_PERSONALITY_STATES = {"auto", *PERSONALITY_STATES}
 
     @classmethod
+    def detect_personality_state(cls, message: str) -> str | None:
+        """Return a state only for a clear cue; neutral messages do not force a mood reset."""
+        text = str(message or "").casefold()
+        cues = (
+            ("angry", ("i am angry", "i'm angry", "this makes me mad", "furious", "that's infuriating", "so frustrating", "i hate this")),
+            ("sad", ("i am sad", "i'm sad", "feeling down", "that's heartbreaking", "heartbroken", "i miss them", "feeling lonely", "that sucks")),
+            ("confused", ("what do you mean", "i don't understand", "unclear", "huh?", "confused")),
+            ("excited", ("congratulations", "we did it", "that's amazing", "lets go", "let's go", "huge win")),
+            ("playful", ("lol", "lmao", "joke", "pun", "roast me", "kidding")),
+            ("curious", ("how does", "why does", "how do", "what is", "i wonder", "curious")),
+        )
+        for state, terms in cues:
+            if any(term in text for term in terms):
+                return state
+        return None
+
+    @classmethod
     def choose_personality_state(cls, message: str, configured: str = "auto") -> str:
-        """Choose a stable, conservative state from explicit message cues."""
+        """Choose a conservative state from explicit message cues."""
         if configured not in cls.VALID_PERSONALITY_STATES:
             raise ValueError(f"Unknown personality state: {configured}")
         if configured != "auto":
             return configured
-        text = message.casefold()
-        if any(term in text for term in ("i am angry", "i'm angry", "this makes me mad", "furious", "that's infuriating", "so frustrating", "i hate this")):
-            return "angry"
-        if any(term in text for term in ("i am sad", "i'm sad", "feeling down", "that's heartbreaking", "heartbroken", "i miss them", "feeling lonely", "that sucks")):
-            return "sad"
-        if any(term in text for term in ("what do you mean", "i don't understand", "unclear", "huh?", "confused")):
-            return "confused"
-        if any(term in text for term in ("congratulations", "we did it", "that's amazing", "lets go", "let's go", "huge win")):
-            return "excited"
-        if any(term in text for term in ("lol", "lmao", "joke", "pun", "roast me", "kidding")):
-            return "playful"
-        if any(term in text for term in ("how does", "why does", "how do", "what is", "i wonder", "curious")):
-            return "curious"
-        return "thoughtful"
+        return cls.detect_personality_state(message) or "thoughtful"
+
+    @classmethod
+    def advance_personality_state(
+        cls, message: str, previous_state: str = "thoughtful", remaining_turns: int = 0,
+        configured: str = "auto", carry_turns: int = 3,
+    ) -> tuple[str, int]:
+        """Advance stream-local mood momentum without retaining message content."""
+        if configured not in cls.VALID_PERSONALITY_STATES:
+            raise ValueError(f"Unknown personality state: {configured}")
+        if not isinstance(carry_turns, int) or isinstance(carry_turns, bool) or carry_turns < 1:
+            raise ValueError("Personality carry turns must be a positive integer.")
+        if configured != "auto":
+            return configured, 0
+        cue = cls.detect_personality_state(message)
+        if cue:
+            if cue == previous_state:
+                return cue, min(carry_turns, max(0, int(remaining_turns)) + 1)
+            return cue, carry_turns
+        remaining = max(0, int(remaining_turns) - 1)
+        return (previous_state if remaining else "thoughtful"), remaining
 
     @classmethod
     def build_character_prompt(
@@ -249,6 +273,8 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
         self.event_dedupe_lock = threading.Lock()
         self.context: list[dict[str, str]] = []
         self.context_lock = threading.Lock()
+        self.current_personality_state = "thoughtful"
+        self.personality_state_remaining_turns = 0
         self.stream_event_context: list[str] = []
         self.stream_event_counts: dict[str, int] = {}
         self.stream_topic_counts: dict[str, int] = {}
@@ -1343,8 +1369,15 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             ranked = sorted(self.stream_topic_counts.items(), key=lambda item: (-item[1], item[0]))[:limit]
             self.stream_topic_counts = dict(ranked)
 
+    def reset_personality_momentum(self):
+        with self.context_lock:
+            self.current_personality_state = "thoughtful"
+            self.personality_state_remaining_turns = 0
+
     def clear_stream_memory(self):
         with self.context_lock:
+            self.current_personality_state = "thoughtful"
+            self.personality_state_remaining_turns = 0
             self.stream_topic_counts.clear()
             self.stream_topic_threads.clear()
             self.stream_topic_turn = 0
@@ -1380,6 +1413,8 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
                 self.stream_topic_counts.clear()
                 self.stream_topic_threads.clear()
                 self.stream_topic_turn = 0
+                self.current_personality_state = "thoughtful"
+                self.personality_state_remaining_turns = 0
             self.log("Stream ended — conversation and stream memory cleared")
             return
         if "streamonline" in event_name:
@@ -1392,6 +1427,8 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
                 self.stream_topic_counts.clear()
                 self.stream_topic_threads.clear()
                 self.stream_topic_turn = 0
+                self.current_personality_state = "thoughtful"
+                self.personality_state_remaining_turns = 0
             self._remember_stream_event(normalized)
             self.log("Stream started — fresh conversation and stream awareness context")
             return
@@ -1637,9 +1674,16 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             )
             stream_threads = [item for item in stream_thread_summaries
                               if item["status"] in {"active", "recent"}]
+        with self.context_lock:
+            state, remaining = self.advance_personality_state(
+                prompt, self.current_personality_state,
+                self.personality_state_remaining_turns, self.settings.personality_state,
+            )
+            self.current_personality_state = state
+            self.personality_state_remaining_turns = remaining
         character_prompt = self.build_character_prompt(
             self.settings.custom_character_instructions,
-            self.settings.personality_state,
+            state,
             prompt,
             traits={
                 "curiosity": self.settings.trait_curiosity,
@@ -1655,7 +1699,13 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
         )
         messages = [{
             "role": "system",
-            "content": character_prompt + "\n\nAdditional operator instructions:\n" + self.settings.system_prompt,
+            "content": (
+                character_prompt
+                + f"\\n\\nStream personality continuity: this state has {remaining} addressed reply turn(s) of gentle carry-over remaining. "
+                + "Let the mood evolve naturally and fade when the conversation moves on. This is a lightweight conversational tone, "
+                + "not a claim of literal human emotion; never force a mood onto an unrelated or serious message. "
+                + "\\n\\nAdditional operator instructions:\\n" + self.settings.system_prompt
+            ),
         }]
         contribution_style = self.classify_contribution_style(prompt)
         contribution_guidance = {
