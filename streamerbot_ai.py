@@ -620,7 +620,7 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
         }.get(preset, set())
         platform_categories = {
             "twitch", "youtube", "kick", "streamlabs", "streamelements",
-            "patreon", "ko-fi", "tipeeestream", "treatstream",
+            "patreon", "ko-fi", "tipee", "tipeeestream", "treatstream",
         }
         selected: dict[str, list[str]] = {}
         for category, entries in catalog.items():
