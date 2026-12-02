@@ -1085,6 +1085,18 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             lines.extend(f"- {name}" for name in names[:30])
             if len(names) > 30:
                 lines.append(f"- … and {len(names) - 30} more")
+        request_capabilities = snapshot.get("request_capabilities", {})
+        lines.extend(["", "WEBSOCKET REQUEST CAPABILITIES"])
+        if isinstance(request_capabilities, dict) and request_capabilities:
+            for request_name, capability in sorted(request_capabilities.items(), key=lambda item: str(item[0]).casefold()):
+                if not re.fullmatch(r"[A-Za-z][A-Za-z0-9]{0,63}", str(request_name)):
+                    continue
+                state = str(capability).casefold()
+                if state not in {"supported", "unsupported", "unauthorized"}:
+                    state = "unknown"
+                lines.append(f"- {request_name}: {state}")
+        else:
+            lines.append("- No request support has been confirmed on this connection.")
         error = str(snapshot.get("last_request_error") or "").strip()
         if error:
             lines.extend(["", f"Last request error ({snapshot.get('last_request_error_at', 'time unknown')}): {error}"])
@@ -1103,6 +1115,7 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
         triggers = self.discovered.get("GetCodeTriggers", {}).get("triggers", [])
         return {
             "connection": "connected" if self.connected.is_set() else "disconnected",
+            "request_capabilities": self.request_capability_snapshot(),
             "websocket_endpoint": self.settings.stream_url,
             "instance": self.instance_info if isinstance(self.instance_info, dict) else {},
             "connected_platforms": list((self.discovered.get("GetBroadcaster") or {}).get("connected") or []),
