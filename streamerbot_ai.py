@@ -1593,6 +1593,13 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
         celebration_cues = ("lets go", "let's go", "we did it", "won", "victory", "huge win",
                             "congrats", "congratulations", "pog", "🎉", "🎊")
         playful_cues = ("lol", "lmao", "rofl", "haha", "hehe", "😂", "🤣")
+        wonder_cues = (
+            "isn't it amazing", "isnt it amazing", "isn't it strange", "isnt it strange",
+            "isn't it weird", "isnt it weird", "ever wonder", "think about it",
+            "when you think about it", "the universe", "nature is", "tiny but",
+            "something so simple", "everyday object", "fun fact", "mind blowing",
+            "mind-blowing", "beautiful connection", "strange connection", "in common",
+        )
         curiosity_cues = (
             "science", "scientific", "space", "planet", "stars", "black hole", "physics",
             "chemistry", "biology", "robot", "robotics", "engineering", "technology",
@@ -1610,6 +1617,8 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             return "playful"
         if text.endswith("?") or any(cue in text for cue in question_cues):
             return "answer_and_explore"
+        if any(cue in text for cue in wonder_cues):
+            return "wonder"
         if any(cue in text for cue in curiosity_cues):
             return "curiosity"
         return "conversational"
@@ -1655,6 +1664,7 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             "playful": "A light playful reaction may fit. Match the viewer's tone without piling on jokes or mocking anyone.",
             "answer_and_explore": "Answer the actual question first and clearly. Add one useful detail if it helps; ask at most one natural follow-up only when it genuinely advances the topic.",
             "curiosity": "Show genuine interest in the subject. Offer one concise, reliable insight or surprising connection only if you are confident it is accurate; otherwise share what makes the topic interesting and ask one specific, open question. Never invent a fact or pretend to have performed research.",
+            "wonder": "Let genuine amazement show, but keep it grounded and concise. If a reliable connection exists, link this subject to one unexpectedly related everyday object, natural pattern, scientific idea or other topic. Explain the connection in a simple vivid way, without stretching the analogy or stacking trivia. If you are unsure the connection is accurate, share the sense of wonder without asserting it as fact.",
             "conversational": "Respond to the substance of the message. Contribute one useful thought, observation or small curiosity; do not manufacture a question or joke.",
         }[contribution_style]
         messages.append({
