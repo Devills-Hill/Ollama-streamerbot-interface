@@ -448,9 +448,9 @@ class Chatbot:
         remaining = cooldown - (now - self.action_last_run.get(action_id, 0.0))
         if remaining > 0:
             raise PermissionError(f"Action cooldown active; retry in {remaining:.1f} seconds.")
-        if arguments is not None and not isinstance(arguments, dict):
-            raise ValueError("Action arguments must be a JSON object.")
-        result = self.request("DoAction", timeout=15, action={"id": action_id}, args=arguments or {})
+        if arguments not in (None, {}):
+            raise PermissionError("Custom action arguments are not enabled yet; only zero-argument allowlisted actions are supported.")
+        result = self.request("DoAction", timeout=15, action={"id": action_id}, args={})
         self.action_last_run[action_id] = now
         self.log(f"Allowlisted Streamer.bot action accepted: {action.get('name', action_id)}")
         return result
