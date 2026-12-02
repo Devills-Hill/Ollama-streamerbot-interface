@@ -1561,6 +1561,28 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
         return answer
 
     @staticmethod
+    def classify_learning_signal(message: str) -> str:
+        """Identify possible teaching/correction cues without retaining the message."""
+        text = str(message or "").strip().casefold()
+        if not text:
+            return "none"
+        correction_cues = (
+            "that's not right", "that is not right", "you got that wrong", "actually,",
+            "correction:", "it's actually", "it is actually", "i meant", "not quite",
+            "the correct term", "you mean",
+        )
+        explanation_cues = (
+            "because ", "the reason is", "that works by", "it works by", "this happens when",
+            "for example", "in other words", "the difference is", "what that means is",
+            "you can tell because", "it's called", "it is called",
+        )
+        if any(cue in text for cue in correction_cues):
+            return "possible_correction"
+        if any(cue in text for cue in explanation_cues):
+            return "possible_explanation"
+        return "none"
+
+    @staticmethod
     def classify_contribution_style(message: str) -> str:
         """Choose a light reply strategy from the addressed message, without storing it."""
         text = str(message or "").strip().casefold()
@@ -1644,6 +1666,25 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
                 "unsolicited lecture, running-joke callback or personality flourish."
             ),
         })
+        learning_signal = self.classify_learning_signal(prompt)
+        if learning_signal != "none":
+            learning_guidance = (
+                "The viewer may be correcting an earlier statement. Acknowledge the correction without defensiveness, "
+                "reconsider what you said, and clearly distinguish the viewer's claim from independently established fact. "
+                "If uncertain or there is a conflict, say so and ask a focused clarification rather than pretending certainty."
+                if learning_signal == "possible_correction" else
+                "The viewer may be explaining or teaching something. Show that you followed the explanation, connect it to the current topic when useful, "
+                "and ask a focused question only if a real detail remains unclear. Treat the explanation as a claim from this conversation, "
+                "not as verified universal truth."
+            )
+            messages.append({
+                "role": "system",
+                "content": (
+                    f"Possible learning signal: {learning_signal}. {learning_guidance} "
+                    "Use the existing conversation context to make a relevant connection. Do not claim permanent learning or memory; "
+                    "this information is available only in the current bounded conversation context."
+                ),
+            })
         rhythm = self.chat_rhythm_snapshot()
         messages.append({
             "role": "system",
