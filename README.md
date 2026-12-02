@@ -125,3 +125,6 @@ The reply system now builds a versioned, model-independent Number 5 identity pro
 ### Personality tab
 
 A dedicated Personality tab now exposes three presets (Johnny 5-inspired, Balanced companion and Quiet observer), automatic or fixed personality state, overall intensity, six individual trait sliders, humour frequency, response length and custom character instructions. Presets only populate controls; users can adjust them before saving. Trait values are moderated by overall intensity, while the permanent identity and safety boundaries remain fixed. Settings are persisted in the existing settings file and validated on save/load-compatible settings construction. Personality controls affect every subsequent Ollama reply. A local preview chat and effective-prompt preview remain planned.
+
+
+The Personality tab also includes a local preview chat and effective-prompt viewer. Preview requests call the configured local Ollama endpoint directly on a background thread, using current unsaved personality controls; they do not call Streamer.bot, alter chat history, or send anything to Twitch. The effective-prompt viewer shows the composed character instructions for the sample message.
