@@ -2669,6 +2669,19 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             self.personality_state_remaining_turns = 0
             self.stream_is_live = bool(is_live)
 
+    @staticmethod
+    def reply_target_login(reply: Any) -> str:
+        """Return the author of the directly replied-to message, not the thread root."""
+        if not isinstance(reply, dict):
+            return ""
+        # Streamer.bot distinguishes the directly replied-to userLogin from
+        # threadUserLogin (the root author). A nested reply to the bot can have
+        # a different thread root, so direct-target matching must take priority.
+        return str(
+            reply.get("userLogin") or reply.get("parentUserLogin")
+            or reply.get("parent_user_login") or reply.get("threadUserLogin") or ""
+        ).strip().casefold()
+
     def _handle_event(self, event: dict[str, Any]):
         normalized = self.normalize_event(event)
         if self._is_duplicate_event(normalized):
@@ -2716,10 +2729,7 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
         mentioned = bot in text.lower()
         if not isinstance(reply, dict):
             reply = {}
-        reply_login = str(
-            reply.get("threadUserLogin") or reply.get("userLogin")
-            or reply.get("parentUserLogin") or reply.get("parent_user_login") or ""
-        ).lower()
+        reply_login = self.reply_target_login(reply)
         is_reply_to_bot = reply_login == bot_login
         is_reply_to_viewer = bool(reply_login and reply_login != bot_login)
         if is_reply_to_viewer:
