@@ -144,6 +144,7 @@ class Chatbot:
         self.socket_thread: threading.Thread | None = None
         self.connection_generation = 0
         self.request_lock = threading.Lock()
+        self.subscription_lock = threading.Lock()
         self.send_lock = threading.Lock()
         self.pending_requests: dict[str, dict[str, Any]] = {}
         self.instance_info: dict[str, Any] = {}
@@ -331,18 +332,21 @@ class Chatbot:
                 self._handle_event(response)
         raise TimeoutError(f"Streamer.bot did not answer {payload.get('request')} within {timeout:g} seconds")
 
-    def request(self, request_name: str, *, timeout: float = 10.0, **payload: Any) -> dict[str, Any]:
-        """Issue a correlated WebSocket request while the reader thread is active."""
-        if not self.connected.is_set():
-            raise ConnectionError("Streamer.bot is not connected")
+    def request(self, request_name: str, *, timeout: float = 10.0, _connection_generation: int | None = None, **payload: Any) -> dict[str, Any]:
+        """Issue a correlated request and reject responses from superseded sessions."""
+        generation = self.connection_generation if _connection_generation is None else _connection_generation
+        if not self.connected.is_set() or generation != self.connection_generation:
+            raise ConnectionError("Streamer.bot connection changed before the request could be sent")
         request_id = f"nr5-{uuid.uuid4().hex}"
-        waiter = {"event": threading.Event(), "response": None}
+        waiter = {"event": threading.Event(), "response": None, "generation": generation}
         with self.request_lock:
             self.pending_requests[request_id] = waiter
         try:
             self._send({"request": request_name, "id": request_id, **payload})
             if not waiter["event"].wait(timeout):
                 raise TimeoutError(f"Streamer.bot request {request_name} timed out after {timeout:g} seconds")
+            if generation != self.connection_generation or not self.connected.is_set():
+                raise ConnectionError("Streamer.bot connection changed while the request was pending")
             response = waiter["response"]
             if not isinstance(response, dict):
                 raise RuntimeError(f"Streamer.bot returned an invalid response to {request_name}")
@@ -372,7 +376,7 @@ class Chatbot:
         if request_id:
             with self.request_lock:
                 waiter = self.pending_requests.get(request_id)
-            if waiter is not None:
+            if waiter is not None and waiter.get("generation", self.connection_generation) == self.connection_generation:
                 waiter["response"] = packet
                 waiter["event"].set()
                 return
@@ -493,25 +497,32 @@ class Chatbot:
         threading.Thread(target=self._discover_capabilities, args=(generation,), daemon=True).start()
 
     def apply_subscriptions(self, subscriptions: dict[str, list[str]]):
-        if not self.connected.is_set():
-            raise ConnectionError("Connect to Streamer.bot before applying subscriptions.")
-        previous = {category: list(events) for category, events in self.active_subscriptions.items()}
-        if previous:
-            self.request("UnSubscribe", timeout=10, events=previous)
-        try:
-            result = self.request("Subscribe", timeout=10, events=subscriptions)
-            if result.get("status") != "ok":
-                raise RuntimeError(str(result.get("error") or "Streamer.bot rejected the subscriptions"))
-        except Exception:
-            if previous:
-                try:
-                    self.request("Subscribe", timeout=10, events=previous)
-                except Exception as rollback_error:
-                    self.log(f"WARNING: could not restore previous event subscriptions: {rollback_error}")
-            raise
-        self.active_subscriptions = {category: list(events) for category, events in subscriptions.items()}
-        total = sum(len(events) for events in subscriptions.values())
-        self.log(f"Active subscriptions updated: {total} event(s) across {len(subscriptions)} category(s)")
+        """Replace subscriptions atomically from the app's perspective for one connection."""
+        with self.subscription_lock:
+            if not self.connected.is_set():
+                raise ConnectionError("Connect to Streamer.bot before applying subscriptions.")
+            generation = self.connection_generation
+            previous = {category: list(events) for category, events in self.active_subscriptions.items()}
+            try:
+                if previous:
+                    self.request("UnSubscribe", timeout=10, _connection_generation=generation, events=previous)
+                if generation != self.connection_generation or not self.connected.is_set():
+                    raise ConnectionError("Streamer.bot reconnected while subscriptions were being changed.")
+                result = self.request("Subscribe", timeout=10, _connection_generation=generation, events=subscriptions)
+                if result.get("status") != "ok":
+                    raise RuntimeError(str(result.get("error") or "Streamer.bot rejected the subscriptions"))
+                if generation != self.connection_generation or not self.connected.is_set():
+                    raise ConnectionError("Streamer.bot reconnected before the subscription change was confirmed.")
+            except Exception:
+                if previous and generation == self.connection_generation and self.connected.is_set():
+                    try:
+                        self.request("Subscribe", timeout=10, _connection_generation=generation, events=previous)
+                    except Exception as rollback_error:
+                        self.log(f"WARNING: could not restore previous event subscriptions: {rollback_error}")
+                raise
+            self.active_subscriptions = {category: list(events) for category, events in subscriptions.items()}
+            total = sum(len(events) for events in subscriptions.values())
+            self.log(f"Active subscriptions updated: {total} event(s) across {len(subscriptions)} category(s)")
 
     @staticmethod
     def parse_action_allowlist(raw: str) -> list[str]:
