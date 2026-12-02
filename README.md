@@ -266,3 +266,8 @@ The Streamer.bot tab includes an owner-facing **Selected global variables JSON**
 The WebSocket client exposes separate explicit helpers for `TwitchGetUserGlobal` (one viewer's variables or one named variable) and `TwitchGetUserGlobals` (one named variable across Twitch users). The cross-user request requires an exact variable name and is never called automatically. Its response can contain viewer IDs, logins, display names and values, so callers must treat it as sensitive owner-only data; it is deliberately not connected to viewer prompts, memory storage or automatic polling. The existing per-viewer request path requires a stable Twitch user ID. Pronoun lookup is also an explicit request and is not automatically used to infer or store identity.
 
 The client also exposes an explicit read-only `GetCredits` request and a privacy-reducing summary helper. The summary retains only bounded counts for known event categories and discards names, IDs, user lists and raw credit records. It does not call TestCredits or ClearCredits. Automated regression tests cover request dispatch, required variable names, no implicit cross-user lookup, and identity-free credit summaries; execution and live-instance verification remain pending.
+
+
+### Personality settings recovery
+
+Personality controls are saved in the normal application settings file. On startup, the application validates the saved personality state, preset, response length, intensity, six trait values and humour level. An invalid personality field is reset to its safe default independently, preserving unrelated valid settings in the same file. Owner character instructions are retained when they are valid text.
