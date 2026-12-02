@@ -40,6 +40,7 @@ class Settings:
     stream_password: str = ""
     stream_events_json: str = '{"Twitch": ["ChatMessage", "StreamOnline", "StreamOffline"]}'
     deduplicate_events: bool = True
+    event_awareness_enabled: bool = False
     event_dedup_window_seconds: int = 10
     max_pending_replies: int = 25
     action_allowlist_json: str = "[]"
@@ -129,6 +130,7 @@ class Chatbot:
         self.event_dedupe_lock = threading.Lock()
         self.context: list[dict[str, str]] = []
         self.context_lock = threading.Lock()
+        self.stream_event_context: list[str] = []
         self.worker: threading.Thread | None = None
         self.socket_thread: threading.Thread | None = None
         self.request_lock = threading.Lock()
@@ -747,6 +749,45 @@ class Chatbot:
             self.recent_event_ids[key] = now + window
             return False
 
+    @staticmethod
+    def _event_context_summary(normalized: NormalizedEvent) -> str:
+        """Create a small allowlisted event summary; never retain raw viewer/chat payloads."""
+        source = normalized.source or "Streamer.bot"
+        event_type = normalized.event_type or "Event"
+        if "chatmessage" in event_type.lower():
+            return ""
+        safe_keys = (
+            "amount", "count", "viewers", "sceneName", "scene_name", "title",
+            "rewardName", "reward_name", "tier", "platform", "category",
+            "game", "goal", "progress", "duration", "isLive",
+        )
+        details = []
+        for key in safe_keys:
+            value = normalized.data.get(key)
+            if isinstance(value, (str, int, float, bool)) and not isinstance(value, float) or (
+                isinstance(value, float) and math.isfinite(value)
+            ):
+                clean = " ".join(str(value).split())[:100]
+                if clean:
+                    details.append(f"{key}={clean}")
+            if len(details) >= 4:
+                break
+        detail_text = (" (" + ", ".join(details) + ")") if details else ""
+        stamp = normalized.parsed_timestamp
+        when = stamp.isoformat(timespec="seconds") if stamp else "time unknown"
+        return f"{when} — {source} {event_type}{detail_text}"
+
+    def _remember_stream_event(self, normalized: NormalizedEvent):
+        if not self.settings.event_awareness_enabled:
+            return
+        summary = self._event_context_summary(normalized)
+        if not summary:
+            return
+        with self.context_lock:
+            self.stream_event_context.append(summary)
+            self.stream_event_context = self.stream_event_context[-12:]
+        self.log(f"Stream awareness updated: {normalized.source or 'Streamer.bot'} {normalized.event_type}")
+
     def _handle_event(self, event: dict[str, Any]):
         normalized = self.normalize_event(event)
         if self._is_duplicate_event(normalized):
@@ -756,14 +797,18 @@ class Chatbot:
         if "streamoffline" in event_name or str(data.get("type", "")).lower() == "offline":
             with self.context_lock:
                 self.context.clear()
-            self.log("Stream ended — conversation context cleared")
+                self.stream_event_context.clear()
+            self.log("Stream ended — conversation and stream awareness context cleared")
             return
         if "streamonline" in event_name:
             with self.context_lock:
                 self.context.clear()
-            self.log("Stream started — fresh conversation context")
+                self.stream_event_context.clear()
+            self._remember_stream_event(normalized)
+            self.log("Stream started — fresh conversation and stream awareness context")
             return
         if "chatmessage" not in event_name:
+            self._remember_stream_event(normalized)
             return
 
         message = data.get("message") or {}
@@ -825,7 +870,17 @@ class Chatbot:
             raise RuntimeError("Ollama URL must start with http:// or https://.")
         with self.context_lock:
             history = list(self.context)
+            event_context = list(self.stream_event_context[-6:])
         messages = [{"role": "system", "content": self.settings.system_prompt}]
+        if self.settings.event_awareness_enabled and event_context:
+            messages.append({
+                "role": "system",
+                "content": (
+                    "Recent stream events for awareness only; do not announce or react to them "
+                    "unless the viewer's message makes them relevant. Do not infer details beyond these summaries.\n"
+                    + "\n".join(f"- {item}" for item in event_context)
+                ),
+            })
         messages.extend(history)
         messages.append({
             "role": "user",
@@ -926,6 +981,7 @@ class App(tk.Tk):
         "Bot login": "Your bot's Twitch login, without the @. Messages from this account are ignored to prevent response loops. Only explicit mentions or replies to this account trigger a response.",
         "Event subscriptions JSON": "Choose exactly which Streamer.bot events this app receives. Use a JSON object whose keys are event categories and whose values are lists of event names. GetEvents in the Activity log shows what your connected Streamer.bot version supports. Keep subscriptions focused: high-volume events can create unnecessary traffic.",
         "Deduplicate events": "Ignore repeated deliveries when an event contains a stable event or message ID. Events without an explicit ID are not deduplicated, avoiding unreliable guesses based on message text.",
+        "Stream event awareness": "When enabled, selected subscribed non-chat events add a short, privacy-conscious summary to the recent stream context used for replies. Events never trigger a reply by themselves. Chat message contents and raw event payloads are not stored in this awareness list; it is cleared when the stream goes offline.",
         "Event deduplication window seconds": "How long a previously seen event/message ID is remembered. Duplicate IDs received within this window are ignored.",
         "Maximum pending replies": "Maximum number of mention/reply triggers waiting for Ollama. When the queue is full, newer triggers are skipped instead of allowing an unlimited backlog.",
         "Action allowlist JSON": "A JSON array containing only exact action IDs copied from the GetActions discovery result. Keep the global action switch off until you have reviewed every allowed action in Streamer.bot.",
@@ -992,6 +1048,11 @@ class App(tk.Tk):
         self._entry(connection, "Bot login", "bot_login", self.settings.bot_login)
         self._text_area(connection, "Event subscriptions JSON", "stream_events_json", self.settings.stream_events_json)
         self.deduplicate_events_var = tk.BooleanVar(value=self.settings.deduplicate_events)
+        self.event_awareness_var = tk.BooleanVar(value=self.settings.event_awareness_enabled)
+        awareness_check = ttk.Checkbutton(connection, text="Use selected Streamer.bot events as reply context",
+                                          variable=self.event_awareness_var)
+        awareness_check.pack(anchor="w", pady=3)
+        Tooltip(awareness_check, self.TOOLTIPS["Stream event awareness"])
         dedupe_row = ttk.Frame(connection)
         dedupe_row.pack(fill="x", pady=3)
         dedupe_check = ttk.Checkbutton(dedupe_row, text="Deduplicate events with stable IDs",
@@ -1112,6 +1173,7 @@ class App(tk.Tk):
         values["action_argument_schemas_json"] = self.action_argument_schemas_widget.get("1.0", "end").strip()
         values["action_execution_enabled"] = self.action_enabled_var.get()
         values["deduplicate_events"] = self.deduplicate_events_var.get()
+        values["event_awareness_enabled"] = self.event_awareness_var.get()
         Chatbot.parse_subscriptions(values["stream_events_json"])
         Chatbot.parse_action_allowlist(values["action_allowlist_json"])
         defaults = Chatbot.parse_action_argument_defaults(values["action_argument_defaults_json"])
