@@ -2288,6 +2288,7 @@ class App(tk.Tk):
         "Event deduplication window seconds": "How long a previously seen event/message ID is remembered. Duplicate IDs received within this window are ignored.",
         "Maximum pending replies": "Maximum number of mention/reply triggers waiting for Ollama. When the queue is full, newer triggers are skipped instead of allowing an unlimited backlog.",
         "Action allowlist JSON": "A JSON array containing only exact action IDs copied from the GetActions discovery result. Keep the global action switch off until you have reviewed every allowed action in Streamer.bot.",
+        "Streamer.bot global allowlist JSON": "A JSON array of exact global variable names that you have reviewed in Streamer.bot. Only these variables can be fetched for optional context. Secret-like names are rejected and values are reduced to bounded scalars. Nothing is automatically polled or sent to Ollama by this editor.",
         "Action argument defaults JSON": "Optional fixed arguments for allowed actions, keyed by exact action ID. These values are configured by you and are never generated from viewer text or Ollama.",
         "Action argument schemas JSON": "Optional per-action validation rules keyed by exact action ID. Each argument supports type (string, integer, number, boolean), required, min/max for numbers, min_length/max_length for strings, and enum for allowed scalar values. If a schema is supplied, every configured default must match it; required arguments must have defaults.",
         "Run selected action": "Runs exactly one selected, enabled, allowlisted action. Every run requires a fresh confirmation showing the action name, ID, and fixed arguments. The global execution switch must also be enabled.",
@@ -2524,6 +2525,9 @@ class App(tk.Tk):
         self._entry(connection, "Maximum pending replies", "max_pending_replies",
                     self.settings.max_pending_replies)
         self._text_area(connection, "Action allowlist JSON", "action_allowlist_json", self.settings.action_allowlist_json)
+        self._text_area(connection, "Selected global variables JSON (maximum 30)", "streamerbot_global_allowlist_json",
+                        self.settings.streamerbot_global_allowlist_json)
+        Tooltip(self.streamerbot_global_allowlist_json_widget, self.TOOLTIPS["Streamer.bot global allowlist JSON"])
         self._text_area(connection, "Action argument defaults JSON", "action_argument_defaults_json", self.settings.action_argument_defaults_json)
         self._text_area(connection, "Action argument schemas JSON", "action_argument_schemas_json", self.settings.action_argument_schemas_json)
         action_frame = ttk.LabelFrame(connection, text="Discovered Streamer.bot actions", padding=6)
@@ -2901,6 +2905,7 @@ class App(tk.Tk):
         values["stream_memory_enabled"] = self.stream_memory_var.get()
         values["stream_events_json"] = self.events_widget.get("1.0", "end").strip()
         values["action_allowlist_json"] = self.action_allowlist_widget.get("1.0", "end").strip()
+        values["streamerbot_global_allowlist_json"] = self.streamerbot_global_allowlist_json_widget.get("1.0", "end").strip()
         values["action_argument_defaults_json"] = self.action_argument_defaults_widget.get("1.0", "end").strip()
         values["action_argument_schemas_json"] = self.action_argument_schemas_widget.get("1.0", "end").strip()
         values["action_execution_enabled"] = self.action_enabled_var.get()
@@ -2912,6 +2917,7 @@ class App(tk.Tk):
         Chatbot.parse_event_reaction_categories(values["event_reaction_categories_json"])
         Chatbot.parse_subscriptions(values["stream_events_json"])
         Chatbot.parse_action_allowlist(values["action_allowlist_json"])
+        Chatbot.parse_global_allowlist(values["streamerbot_global_allowlist_json"])
         defaults = Chatbot.parse_action_argument_defaults(values["action_argument_defaults_json"])
         schemas = Chatbot.parse_action_argument_schemas(values["action_argument_schemas_json"])
         for action_id in set(defaults) | set(schemas):
