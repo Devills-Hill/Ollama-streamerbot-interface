@@ -51,6 +51,36 @@ class StreamEventClassificationTests(unittest.TestCase):
             with self.subTest(source=source, event_type=event_type):
                 self.assertEqual(Chatbot.classify_stream_event(event(source, event_type)), expected)
 
+
+    def test_classifies_streamerbot_application_events(self):
+        cases = (
+            ("Streamer.bot", "ActionAdded", "application"),
+            ("Streamer.bot", "ActionUpdated", "application"),
+            ("Streamer.bot", "ActionDeleted", "application"),
+            ("Streamer.bot", "CommandUpdated", "application"),
+            ("Streamer.bot", "Custom", "application"),
+            ("Streamer.bot", "RawAction", "application"),
+            ("Streamer.bot", "RawSubAction", "application"),
+            ("Streamer.bot", "ApplicationStarted", "application"),
+            ("Streamer.bot", "ApplicationStopped", "application"),
+        )
+        for source, event_type, expected in cases:
+            with self.subTest(source=source, event_type=event_type):
+                self.assertEqual(Chatbot.classify_stream_event(event(source, event_type)), expected)
+
+    def test_application_event_summary_excludes_names_and_payload_content(self):
+        summary = Chatbot._event_context_summary(event("Streamer.bot", "ActionUpdated", {
+            "actionName": "Private automation",
+            "commandName": "!secret",
+            "userName": "private-viewer",
+            "arguments": {"token": "do-not-leak"},
+            "count": 3,
+        }))
+        self.assertIn("[application]", summary)
+        self.assertIn("count=3", summary)
+        for private_value in ("Private automation", "!secret", "private-viewer", "do-not-leak"):
+            self.assertNotIn(private_value, summary)
+
     def test_summary_includes_only_allowlisted_numeric_metrics(self):
         summary = Chatbot._event_context_summary(event("Twitch", "Cheer", {
             "amount": 250,
