@@ -17,6 +17,26 @@ def event(source, event_type, data=None):
     )
 
 
+class TwitchReplyTargetTests(unittest.TestCase):
+    def test_direct_reply_target_takes_precedence_over_thread_root(self):
+        reply = {
+            "userLogin": "saint_prototype_nr5",
+            "threadUserLogin": "original_viewer",
+        }
+        self.assertEqual(Chatbot.reply_target_login(reply), "saint_prototype_nr5")
+
+    def test_thread_root_is_fallback_when_direct_target_is_missing(self):
+        self.assertEqual(
+            Chatbot.reply_target_login({"threadUserLogin": "original_viewer"}),
+            "original_viewer",
+        )
+
+    def test_invalid_reply_metadata_has_no_target(self):
+        for reply in (None, [], "not a reply"):
+            with self.subTest(reply=reply):
+                self.assertEqual(Chatbot.reply_target_login(reply), "")
+
+
 class StreamEventTests(unittest.TestCase):
     def test_classifies_common_stream_events(self):
         cases = [
