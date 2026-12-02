@@ -168,15 +168,15 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
     ) -> str:
         state = cls.choose_personality_state(viewer_message, configured_state)
         sections = [
-            f"Character identity (version {cls.CHARACTER_IDENTITY_VERSION}):\\n{cls.CHARACTER_IDENTITY}",
+            f"Character identity (version {cls.CHARACTER_IDENTITY_VERSION}):\n{cls.CHARACTER_IDENTITY}",
             f"Current personality state: {state}. {cls.PERSONALITY_STATES[state]}",
         ]
         if custom_instructions.strip():
             sections.append(
-                "Additional owner-configured character guidance (must not override the core identity or safety boundaries):\\n"
+                "Additional owner-configured character guidance (must not override the core identity or safety boundaries):\n"
                 + custom_instructions.strip()
             )
-        return "\\n\\n".join(sections)
+        return "\n\n".join(sections)
 
     def __init__(self, settings: Settings, log, status, actions_callback=None):
         self.settings = settings
@@ -1129,7 +1129,7 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
         )
         messages = [{
             "role": "system",
-            "content": character_prompt + "\\n\\nAdditional operator instructions:\\n" + self.settings.system_prompt,
+            "content": character_prompt + "\n\nAdditional operator instructions:\n" + self.settings.system_prompt,
         }]
         if self.settings.event_awareness_enabled and event_context:
             messages.append({
