@@ -89,6 +89,21 @@ class WebSocketRequestTests(unittest.TestCase):
         self.assertTrue(sent[0]["id"].startswith("nr5-"))
         self.assertEqual(self.bot.pending_requests, {})
 
+    def test_request_rejects_missing_or_unknown_response_status(self):
+        self.bot.connected.set()
+
+        def fake_send(packet):
+            self.bot._dispatch_packet({
+                "id": packet["id"],
+                "request": packet["request"],
+                "value": 7,
+            })
+
+        self.bot._send = fake_send
+        with self.assertRaisesRegex(RuntimeError, "documented response"):
+            self.bot.request("GetInfo", timeout=0.1)
+        self.assertEqual(self.bot.pending_requests, {})
+
     def test_request_raises_on_remote_error_and_cleans_pending_entry(self):
         self.bot.connected.set()
 
