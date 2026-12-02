@@ -368,3 +368,17 @@ class ViewerMemoryDeletionTests(unittest.TestCase):
     def test_delete_requires_numeric_twitch_id(self):
         with self.assertRaises(ValueError):
             Chatbot.remove_viewer_memory_record('{"111": {"preferred_name": "Ada"}}', "ada")
+
+
+class ViewerMemoryRetentionTests(unittest.TestCase):
+    def test_zero_days_disables_expiry(self):
+        self.assertFalse(Chatbot.viewer_memory_is_expired(0, 0, now=10**9))
+
+    def test_store_expires_after_configured_inactivity(self):
+        self.assertFalse(Chatbot.viewer_memory_is_expired(1000, 2, now=1000 + 2 * 86400 - 1))
+        self.assertTrue(Chatbot.viewer_memory_is_expired(1000, 2, now=1000 + 2 * 86400))
+
+    def test_invalid_retention_values_are_rejected(self):
+        for days in (-1, True, 1.5):
+            with self.subTest(days=days), self.assertRaises(ValueError):
+                Chatbot.viewer_memory_is_expired(0, days, now=100)
