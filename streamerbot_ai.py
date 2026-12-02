@@ -968,6 +968,11 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             response = waiter["response"]
             if not isinstance(response, dict):
                 raise RuntimeError(f"Streamer.bot returned an invalid response to {request_name}")
+            if response.get("status") not in {"ok", "error"}:
+                raise RuntimeError(
+                    f"Streamer.bot returned an invalid status for {request_name}; "
+                    "the documented response must contain status 'ok' or 'error'."
+                )
             if response.get("status") == "error":
                 capability = self.classify_request_capability_failure(response)
                 if capability:
