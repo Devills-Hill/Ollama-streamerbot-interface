@@ -317,3 +317,8 @@ The capability dashboard also reports the current connection's known WebSocket r
 ### Typed WebSocket request payloads
 
 Streamer.bot request helpers use reusable payload builders for global variables, Twitch user-global lookups, Twitch pronouns and outbound messages. These validate stable numeric viewer IDs, bounded variable names, Twitch login syntax, platform selection and message length before sending. Cross-viewer global retrieval remains an explicit owner-invoked operation; its identity-bearing response is never injected into the character prompt or persistent viewer memory.
+
+
+### Streamer.bot response validation
+
+Active-viewer summaries reject malformed or oversized responses before reducing viewer records to anonymous counts. Selected global-variable context is accepted only from successful responses that match the exact requested variable and contain a sanitized scalar value. Viewer identities and arbitrary nested values are not forwarded into the character prompt.
