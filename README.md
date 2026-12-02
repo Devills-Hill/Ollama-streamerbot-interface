@@ -194,3 +194,11 @@ Stream-local keyword threads now age by subsequent messages that explicitly addr
 ## Number 5's conversational contribution
 
 For messages that explicitly address Number 5, the reply pipeline selects a restrained contribution mode from the current message: supportive, celebratory, playful, answer-and-explore, or conversational. The mode encourages an appropriate response without forcing jokes, follow-up questions or long explanations. Questions are answered first; distress is met with empathy; celebratory moments are acknowledged briefly. This classification is transient and does not store the message. Regression tests are included in the unittest suite; live Twitch behaviour still requires verification.
+
+
+### Curiosity-led community contributions
+
+Added a curiosity contribution mode for non-question messages about science, space, technology, robotics, engineering, computing, nature and related discovery topics. It encourages Number 5 to share at most one concise, reliable insight or surprising connection when confident, otherwise express a specific curiosity or ask one relevant open question. Direct questions still take precedence and must be answered first; supportive, celebratory and playful modes also retain priority. The classifier is transient and stores no message content. Regression tests added; execution and live-model verification pending.
+
+
+Number 5 also has a curiosity contribution mode for non-question messages about science, space, technology, robotics, engineering, computing, nature and discovery. It encourages one concise, reliable insight or surprising connection only when the model is confident; otherwise it can express a specific curiosity or ask one relevant open question. Direct questions are still answered first, and empathy or celebration takes priority when appropriate. This is transient classification, not another chat-memory store.
