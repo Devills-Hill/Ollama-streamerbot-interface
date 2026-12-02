@@ -602,13 +602,35 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             }},
             "OBS Awareness": {},
         }[preset]
+        # Integrations expose different event names, but many use a shared
+        # vocabulary. Match these candidates across known non-OBS platform
+        # categories, while still requiring an exact GetEvents catalog match.
+        shared_platform_events = {
+            "Community": {
+                "chatmessage", "messagereceived", "message", "follow", "cheer",
+                "sub", "resub", "subscription", "giftsub", "giftbomb", "raid",
+                "donation", "tip", "member", "membership", "shoutout",
+                "rewardredemption",
+            },
+            "Stream Awareness": {
+                "streamonline", "streamoffline", "streamstarted", "streamended",
+                "streamupdate", "broadcastupdate", "titlechanged", "categorychanged",
+                "gamechanged", "adbreakbegin", "adbreakend", "adstarted",
+            },
+        }.get(preset, set())
+        platform_categories = {
+            "twitch", "youtube", "kick", "streamlabs", "streamelements",
+            "patreon", "ko-fi", "tipeeestream", "treatstream",
+        }
         selected: dict[str, list[str]] = {}
         for category, entries in catalog.items():
             if not isinstance(category, str) or not isinstance(entries, list):
                 continue
             category_key = category.casefold()
             include_all = preset == "OBS Awareness" and "obs" in category_key
-            requested = wanted.get(category_key, set())
+            requested = set(wanted.get(category_key, set()))
+            if category_key in platform_categories:
+                requested.update(shared_platform_events)
             matches = []
             for entry in entries:
                 name = entry if isinstance(entry, str) else entry.get("name") if isinstance(entry, dict) else None
