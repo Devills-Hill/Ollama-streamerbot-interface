@@ -299,3 +299,8 @@ When either event awareness or temporary stream memory is enabled, selected Twit
 ### Cross-platform event-family classification
 
 The event-awareness classifier now strips recognized platform prefixes (Twitch, YouTube, Kick, Streamlabs and StreamElements) before applying shared event-family rules. It recognizes common YouTube Super Chat/Super Sticker, sponsor/member/membership and member-milestone events, plus Kick follow and stream start/end names. These remain category labels only: event summaries still exclude free text, identities and raw payloads, and only the existing numeric allowlist can contribute metrics. The connected GetEvents catalog remains the authority for which events can actually be subscribed to; per-platform payload semantics and live-instance verification are still pending.
+
+
+### Streamer.bot application-event awareness
+
+Added a separate privacy-reduced `application` event family for Streamer.bot action/command changes, custom and raw action/subaction signals, and application lifecycle notifications. These are treated as awareness metadata, never as chat messages or execution instructions. The shared event summary still excludes action/command names, arguments, free text, identities and raw payloads; only the existing bounded numeric metric allowlist is retained. Exact subscribable event names are validated against the connected GetEvents catalog. Live-instance verification remains outstanding.
