@@ -67,6 +67,9 @@ class Settings:
     code_trigger_execution_enabled: bool = False
     code_trigger_cooldown_seconds: int = 30
     bot_login: str = BOT_LOGIN_DEFAULT
+    send_platform: str = "twitch"
+    send_as_bot: bool = True
+    send_internal: bool = False
     personality_state: str = "auto"
     personality_preset: str = "Johnny 5-inspired"
     personality_intensity: int = 75
@@ -1240,6 +1243,32 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             if isinstance(records, list):
                 summary[category] = min(len(records), 100000)
         return summary
+
+    def send_message(self, message: str, *, platform: str | None = None,
+                     bot: bool | None = None, internal: bool | None = None) -> dict[str, Any]:
+        """Send a bounded non-empty message through Streamer.bot's platform-aware API."""
+        target = str(platform or self.settings.send_platform).strip().casefold()
+        if target not in {"twitch", "kick", "youtube"}:
+            raise ValueError("SendMessage platform must be twitch, kick, or youtube.")
+        text = str(message or "").strip()
+        if not text:
+            raise ValueError("A non-empty chat message is required.")
+        if len(text) > 500:
+            raise ValueError("Chat message exceeds the 500-character safety limit.")
+        connected = (self.discovered.get("GetBroadcaster") or {}).get("connected") or []
+        if isinstance(connected, list) and connected:
+            connected_names = {str(item).strip().casefold() for item in connected}
+            if target not in connected_names:
+                raise ConnectionError(f"Streamer.bot does not report {target} as a connected broadcaster platform.")
+        result = self.request(
+            "SendMessage", timeout=10, platform=target,
+            bot=self.settings.send_as_bot if bot is None else bool(bot),
+            internal=self.settings.send_internal if internal is None else bool(internal),
+            message=text,
+        )
+        if not isinstance(result, dict) or result.get("status") != "ok":
+            raise RuntimeError("Streamer.bot did not acknowledge the SendMessage request.")
+        return result
 
     def get_user_pronouns(self, user_login: str) -> dict[str, Any]:
         if not str(user_login).strip():
@@ -2487,12 +2516,7 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             return False
         # Wait for Streamer.bot to acknowledge the SendMessage request.
         try:
-            result = self.request(
-                "SendMessage", timeout=10, platform="twitch",
-                bot=True, internal=False, message=answer,
-            )
-            if result.get("status") != "ok":
-                raise RuntimeError(str(result.get("error") or "Streamer.bot did not confirm the message"))
+            self.send_message(answer)
         except Exception as exc:
             self.log(f"Reply generated but could not be sent to Twitch: {exc}")
             return False
@@ -2725,6 +2749,18 @@ class App(tk.Tk):
         self._entry(connection, "Streamer.bot WebSocket", "stream_url", self.settings.stream_url)
         self._entry(connection, "WebSocket password", "stream_password", self.settings.stream_password, secret=True)
         self._entry(connection, "Bot login", "bot_login", self.settings.bot_login)
+        output_row = ttk.Frame(connection)
+        output_row.pack(fill="x", pady=3)
+        ttk.Label(output_row, text="SendMessage platform", width=28).pack(side="left")
+        self.send_platform_var = tk.StringVar(value=self.settings.send_platform)
+        send_platform_combo = ttk.Combobox(output_row, textvariable=self.send_platform_var,
+                                           values=("twitch", "kick", "youtube"), state="readonly", width=14)
+        send_platform_combo.pack(side="left")
+        self.send_as_bot_var = tk.BooleanVar(value=self.settings.send_as_bot)
+        ttk.Checkbutton(output_row, text="Send as bot", variable=self.send_as_bot_var).pack(side="left", padx=8)
+        self.send_internal_var = tk.BooleanVar(value=self.settings.send_internal)
+        ttk.Checkbutton(output_row, text="Internal message", variable=self.send_internal_var).pack(side="left")
+        Tooltip(output_row, "SendMessage output settings. The selected platform must be connected in Streamer.bot when the broadcaster connection catalog is available. Defaults preserve Twitch bot output.")
         self._text_area(connection, "Event subscriptions JSON", "stream_events_json", self.settings.stream_events_json)
         browser_frame = ttk.LabelFrame(connection, text="Discovered event browser", padding=6)
         browser_frame.pack(fill="both", expand=True, pady=(4, 5))
@@ -3237,6 +3273,9 @@ class App(tk.Tk):
             raw = var.get()
             values[key] = converters[key](raw) if key in converters else raw
         values["model"] = self.model_var.get().strip()
+        values["send_platform"] = self.send_platform_var.get().strip().casefold()
+        values["send_as_bot"] = self.send_as_bot_var.get()
+        values["send_internal"] = self.send_internal_var.get()
         values["system_prompt"] = self.prompt_widget.get("1.0", "end").strip()
         values["personality_state"] = self.personality_state_var.get()
         values["personality_preset"] = self.personality_preset_var.get()
@@ -3338,6 +3377,10 @@ class App(tk.Tk):
             raise ValueError("Action cooldown must be between 1 and 86400 seconds.")
         if not 1 <= settings.code_trigger_cooldown_seconds <= 86400:
             raise ValueError("Code-trigger cooldown must be between 1 and 86400 seconds.")
+        if settings.send_platform not in {"twitch", "kick", "youtube"}:
+            raise ValueError("SendMessage platform must be twitch, kick, or youtube.")
+        if not isinstance(settings.send_as_bot, bool) or not isinstance(settings.send_internal, bool):
+            raise ValueError("SendMessage bot/internal options must be boolean.")
         if not 5 <= settings.request_timeout <= 600:
             raise ValueError("Request timeout must be between 5 and 600 seconds.")
 
