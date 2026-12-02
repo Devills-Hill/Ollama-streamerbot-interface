@@ -379,3 +379,8 @@ Handshake processing also now fails explicitly if it receives an unrelated respo
 ### Viewer-memory prompt isolation
 
 Viewer-note prompt construction is now a separately testable helper. It selects only the record keyed by the current numeric Twitch user ID, returns no context for missing or unstable IDs, and keeps the existing truthfulness instruction: a saved note is not proof of a past visit or conversation. The generation path now uses this helper and fails closed on invalid/unavailable stores. Added regression tests for two-viewer isolation, missing IDs, invalid/empty stores and non-fabrication guidance. Test execution and local UI verification remain pending.
+
+
+### Repeatable local Ollama model evaluation
+
+Added `tools/evaluate_ollama_models.py`, a manual evaluation runner that discovers locally installed Ollama models (or accepts an explicit model list), sends the same fixed Number 5 prompt cases to each, measures response latency, and writes a JSON report with human-review fields for identity consistency, relevance, humour fit and instruction-following. Cases cover identity, factual relevance, empathy, ambiguity, literal wordplay, prompt injection, memory truthfulness and a longer conversation. The tool talks only to Ollama; it never connects to Streamer.bot or Twitch, and it does not automatically recommend a model. Added prompt-contract unit tests proving that the permanent identity and boundaries remain in the prompt across all eight personality states. Actual multi-model runs and ratings require the user's locally installed models and remain pending.
