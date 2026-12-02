@@ -115,3 +115,8 @@ After connecting and refreshing capabilities, the Streamer.bot tab offers **Chat
 ### Point-and-click event browser
 
 The Streamer.bot settings tab includes a discovered-event browser. Load it after refreshing capabilities, click individual event rows to toggle their selection, then choose **Use browser selection** to copy the chosen categories/events into the JSON editor. The browser initializes its checkmarks from the current editor contents. It does not save settings or alter live subscriptions by itself; review the JSON and explicitly save or apply it.
+
+
+## Number 5 character foundation
+
+The reply system now builds a versioned, model-independent Number 5 identity prompt before every Ollama request. It defines his original curious, friendly, enthusiastic, witty robot personality, Twitch-appropriate brevity, honest memory/experience boundaries, and resistance to viewer prompt injection. Six selectable prompt states are available internally (curious, excited, playful, sarcastic, thoughtful and confused); the initial automatic selector uses conservative message cues and defaults to thoughtful. Owner-configured character guidance is explicitly subordinate to the permanent identity. The existing System prompt remains an additional operator-instruction layer for backward compatibility. Personality controls are not yet exposed in the UI.
