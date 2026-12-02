@@ -87,7 +87,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
   - [x] Add owner-managed viewer-note reload, validated save, and delete-all confirmation in the Memory tab.
   - [x] Add per-viewer deletion by numeric ID alongside JSON inspect/edit; (runtime verification pending).
   - [x] Add configurable inactivity retention for the owner-managed viewer-notes store (0 disables expiry; 1–3650 days deletes the entire store after that period without a save; tests added, execution pending).
-  - [ ] Add richer per-viewer editing UI.
+  - [x] Add richer per-viewer editing UI (numeric-ID scoped preferred-name, interests and personal-jokes editor with load/save, validation and preservation of other viewer records; runtime verification pending).
   - Configure memory features and retention limits.
   - Provide a way to inspect and clear stored memories.
   - Keep persistent viewer memory separate from temporary conversation and stream memory.
@@ -457,3 +457,8 @@ Personality state, preset, intensity, all six traits, response length, humour le
 ### Phase 2 progress — personality control tooltips
 
 Reviewed the Personality tab controls and ensured the preset, automatic/manual state, overall intensity, each individual trait, humour frequency and response length explain their effect. Added a tooltip for custom character instructions that makes clear they remain subordinate to Number 5's permanent identity, honesty and safety boundaries. UI interaction still needs a local runtime check.
+
+
+### Phase 3 progress — structured per-viewer editor
+
+Added a structured Memory-tab editor for one numeric Twitch user ID. The owner can load and edit a preferred name, interests and personal community jokes without hand-editing the full JSON document. Saving validates the entire resulting store, preserves other viewer records, retains the existing sensitive-content checks and writes through the existing owner-only file path. Runtime/UI verification and automated test execution remain outstanding.
