@@ -219,6 +219,37 @@ class Chatbot:
                 + ", ".join(unknown_events)
             )
 
+    @staticmethod
+    def build_event_preset(preset: str, catalog: Any) -> dict[str, list[str]]:
+        """Build a conservative event preset using only names in GetEvents."""
+        if preset not in {"Chat Only", "Community", "Stream Awareness", "OBS Awareness"}:
+            raise ValueError(f"Unknown event preset: {preset}")
+        if not isinstance(catalog, dict) or not catalog:
+            raise ValueError("Refresh capabilities first so presets can use your instance's GetEvents catalog.")
+        wanted = {
+            "Chat Only": {"twitch": {"chatmessage", "streamonline", "streamoffline"}},
+            "Community": {"twitch": {"chatmessage", "follow", "cheer", "sub", "resub", "giftsub", "giftbomb", "raid"}},
+            "Stream Awareness": {"twitch": {"streamonline", "streamoffline", "streamupdate", "broadcastupdate", "viewercountupdate", "hypetrainstart", "hypetrainend", "rewardredemption"}},
+            "OBS Awareness": {},
+        }[preset]
+        selected: dict[str, list[str]] = {}
+        for category, entries in catalog.items():
+            if not isinstance(category, str) or not isinstance(entries, list):
+                continue
+            category_key = category.casefold()
+            include_all = preset == "OBS Awareness" and "obs" in category_key
+            requested = wanted.get(category_key, set())
+            matches = []
+            for entry in entries:
+                name = entry if isinstance(entry, str) else entry.get("name") if isinstance(entry, dict) else None
+                if isinstance(name, str) and name.strip() and (include_all or name.strip().casefold() in requested):
+                    matches.append(name.strip())
+            if matches:
+                selected[category] = list(dict.fromkeys(matches))
+        if not selected:
+            raise ValueError(f"No events for the {preset} preset were found in this instance's GetEvents catalog.")
+        return selected
+
     def start(self):
         """Start one socket supervisor and at most one reply consumer."""
         with self.lifecycle_lock:
@@ -1200,6 +1231,11 @@ class App(tk.Tk):
         self._entry(connection, "WebSocket password", "stream_password", self.settings.stream_password, secret=True)
         self._entry(connection, "Bot login", "bot_login", self.settings.bot_login)
         self._text_area(connection, "Event subscriptions JSON", "stream_events_json", self.settings.stream_events_json)
+        preset_frame = ttk.Frame(connection)
+        preset_frame.pack(fill="x", pady=(2, 5))
+        ttk.Label(preset_frame, text="Subscription presets (fill editor only):").pack(side="left")
+        for preset in ("Chat Only", "Community", "Stream Awareness", "OBS Awareness"):
+            ttk.Button(preset_frame, text=preset, command=lambda name=preset: self.apply_event_preset(name)).pack(side="left", padx=2)
         self.deduplicate_events_var = tk.BooleanVar(value=self.settings.deduplicate_events)
         self.event_awareness_var = tk.BooleanVar(value=self.settings.event_awareness_enabled)
         self.event_reactions_var = tk.BooleanVar(value=self.settings.event_reactions_enabled)
@@ -1512,6 +1548,17 @@ class App(tk.Tk):
             self._render_diagnostics({"message": "No Streamer.bot client has been started."})
             return
         self._render_diagnostics(self.bot.diagnostics_snapshot())
+
+    def apply_event_preset(self, preset: str):
+        """Populate the subscription editor; saving/applying remains a separate user action."""
+        try:
+            catalog = (self.bot.discovered.get("GetEvents") or {}).get("events") if self.bot else None
+            subscriptions = Chatbot.build_event_preset(preset, catalog)
+            self.events_widget.delete("1.0", "end")
+            self.events_widget.insert("1.0", json.dumps(subscriptions, indent=2))
+            self.log(f"Loaded {preset} event preset into the editor; review and apply it when ready.")
+        except (ValueError, AttributeError) as exc:
+            messagebox.showinfo("Event preset unavailable", str(exc))
 
     def refresh_streamerbot_capabilities(self):
         if not self.bot or not self.bot.connected.is_set():
