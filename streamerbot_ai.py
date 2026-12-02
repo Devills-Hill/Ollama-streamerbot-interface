@@ -277,6 +277,15 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
         return Chatbot.parse_viewer_memory(raw).get(user_id, {})
 
     @staticmethod
+    def remove_viewer_memory_record(raw: str, user_id: str) -> dict[str, dict[str, Any]]:
+        """Return validated viewer notes with exactly one numeric Twitch ID removed."""
+        if not isinstance(user_id, str) or not user_id.isdigit() or not (1 <= len(user_id) <= 32):
+            raise ValueError("A numeric Twitch user ID is required to delete viewer notes.")
+        records = Chatbot.parse_viewer_memory(raw)
+        records.pop(user_id, None)
+        return records
+
+    @staticmethod
     def extract_twitch_user_id(source: str, chatter: dict[str, Any], data: dict[str, Any]) -> str | None:
         """Extract a numeric Twitch user ID; never fall back to mutable login/display names."""
         if str(source).strip().casefold() != "twitch":
@@ -1769,11 +1778,12 @@ class App(tk.Tk):
         if not messagebox.askyesno("Delete viewer notes", f"Permanently delete notes for Twitch user ID {user_id}?"):
             return
         try:
-            records = Chatbot.parse_viewer_memory(VIEWER_MEMORY_FILE.read_text(encoding="utf-8"))
+            raw = VIEWER_MEMORY_FILE.read_text(encoding="utf-8")
+            records = Chatbot.parse_viewer_memory(raw)
             if user_id not in records:
                 messagebox.showinfo("Viewer not found", "No notes exist for that Twitch user ID.")
                 return
-            del records[user_id]
+            records = Chatbot.remove_viewer_memory_record(raw, user_id)
             APP_DIR.mkdir(parents=True, exist_ok=True)
             VIEWER_MEMORY_FILE.write_text(json.dumps(records, indent=2, ensure_ascii=False), encoding="utf-8")
             VIEWER_MEMORY_FILE.chmod(0o600)
