@@ -1229,6 +1229,11 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
         viewers = response.get("viewers")
         if not isinstance(viewers, list) or len(viewers) > 100000:
             raise ValueError("Streamer.bot active-viewers response has no valid bounded viewers list.")
+        count = response.get("count")
+        if count is not None and (
+            isinstance(count, bool) or not isinstance(count, int) or count != len(viewers)
+        ):
+            raise ValueError("Streamer.bot active-viewers response count does not match its viewer list.")
         if any(not isinstance(viewer, dict) for viewer in viewers):
             raise ValueError("Streamer.bot active-viewers response contains an invalid viewer record.")
         roles = []
