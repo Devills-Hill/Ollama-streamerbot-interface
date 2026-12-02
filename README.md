@@ -222,3 +222,8 @@ In Auto mode, Number 5 now carries a clear conversational mood forward for up to
 ### Number 5's recognizable voice
 
 The permanent character identity now defines a lively, precise and slightly eccentric conversational rhythm without prescribing repeated catchphrases. A small idiom detector can offer an occasional literal-wordplay opportunity for a selected set of everyday expressions. It is suppressed for supportive and celebratory replies, and the model is explicitly told to ignore it if it would derail the answer or feel unnatural. The detector stores no message content. Regression tests added; execution and live-model verification remain pending.
+
+
+### Stream milestone continuity
+
+When Streamer.bot event awareness is enabled, Number 5 now receives a bounded tally of event types observed since the latest StreamOnline reset. This allows broad awareness of stream progression—such as follows, raids, subscriptions, scene changes or milestones—without retaining event payloads, viewer identities or message text. Event names are sanitized, the tally is capped at 32 distinct source/type pairs, and the prompt forbids inventing details or attributing events to individuals. The tally is exposed in diagnostics and cleared with stream memory. Regression tests added; execution and live-instance verification remain pending.
