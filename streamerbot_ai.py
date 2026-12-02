@@ -1405,6 +1405,23 @@ class App(tk.Tk):
         Tooltip(length_combo, "Concise is best for fast Twitch chat. Detailed allows fuller replies when useful.")
         self._text_area(personality, "Custom character instructions", "custom_character_instructions",
                         self.settings.custom_character_instructions)
+        preview_frame = ttk.LabelFrame(personality, text="Local personality preview", padding=8)
+        preview_frame.pack(fill="both", expand=True, pady=(10, 4))
+        ttk.Label(preview_frame, text="Try a message here. Preview replies use Ollama directly and are never sent to Twitch or Streamer.bot.").pack(anchor="w")
+        self.preview_input = tk.Text(preview_frame, height=3, wrap="word")
+        self.preview_input.pack(fill="x", pady=4)
+        preview_buttons = ttk.Frame(preview_frame)
+        preview_buttons.pack(fill="x")
+        ttk.Button(preview_buttons, text="Preview reply", command=self.preview_personality_reply).pack(side="left")
+        ttk.Button(preview_buttons, text="Show effective prompt", command=self.show_effective_personality_prompt).pack(side="left", padx=6)
+        self.preview_output = tk.Text(preview_frame, height=5, wrap="word", state="disabled")
+        self.preview_output.pack(fill="both", expand=True, pady=4)
+        self.effective_prompt_widget = tk.Text(preview_frame, height=8, wrap="word")
+        self.effective_prompt_widget.pack(fill="both", expand=True, pady=4)
+        self.effective_prompt_widget.insert("1.0", "Use ‘Show effective prompt’ to inspect the active character instructions.")
+        self.effective_prompt_widget.configure(state="disabled")
+        self._text_area(personality, "Custom character instructions", "custom_character_instructions",
+                        self.settings.custom_character_instructions)
         ttk.Button(personality, text="Save settings", command=self.save_settings).pack(anchor="e", pady=(8, 0))
 
         self._entry(connection, "Streamer.bot WebSocket", "stream_url", self.settings.stream_url)
@@ -1526,6 +1543,90 @@ class App(tk.Tk):
                           command=lambda current: value_label.configure(text=str(round(float(current)))))
         scale.pack(side="left", fill="x", expand=True, padx=(0, 8))
         Tooltip(scale, tooltip)
+
+    def _personality_prompt_for_settings(self, settings, message=""):
+        return Chatbot.build_character_prompt(
+            settings.custom_character_instructions,
+            settings.personality_state,
+            message,
+            traits={
+                "curiosity": settings.trait_curiosity,
+                "humour": settings.trait_humour,
+                "enthusiasm": settings.trait_enthusiasm,
+                "sarcasm": settings.trait_sarcasm,
+                "friendliness": settings.trait_friendliness,
+                "eccentricity": settings.trait_eccentricity,
+            },
+            intensity=settings.personality_intensity,
+            response_length=settings.response_length,
+            humour_level=settings.humour_level,
+        )
+
+    def show_effective_personality_prompt(self):
+        try:
+            settings = self._read_settings()
+            prompt = self._personality_prompt_for_settings(settings, self.preview_input.get("1.0", "end").strip())
+            self.effective_prompt_widget.configure(state="normal")
+            self.effective_prompt_widget.delete("1.0", "end")
+            self.effective_prompt_widget.insert("1.0", prompt)
+            self.effective_prompt_widget.configure(state="disabled")
+            self.log("Displayed the effective Number 5 character prompt. No message was sent.")
+        except (ValueError, TypeError) as exc:
+            messagebox.showerror("Invalid personality settings", str(exc))
+
+    def preview_personality_reply(self):
+        message = self.preview_input.get("1.0", "end").strip()
+        if not message:
+            messagebox.showinfo("Preview message needed", "Enter a sample viewer message first.")
+            return
+        try:
+            settings = self._read_settings()
+            if not settings.model.strip():
+                raise ValueError("Choose an installed Ollama model before previewing.")
+            character_prompt = self._personality_prompt_for_settings(settings, message)
+            messages = [
+                {"role": "system", "content": character_prompt + "\n\nAdditional operator instructions:\n" + settings.system_prompt},
+                {"role": "user", "content": f"Preview viewer message (local test only): {message}"},
+            ]
+        except (ValueError, TypeError) as exc:
+            messagebox.showerror("Invalid preview settings", str(exc))
+            return
+        self.preview_output.configure(state="normal")
+        self.preview_output.delete("1.0", "end")
+        self.preview_output.insert("1.0", "Generating local preview…")
+        self.preview_output.configure(state="disabled")
+
+        def task():
+            try:
+                response = requests.post(
+                    settings.ollama_url.rstrip("/") + "/api/chat",
+                    json={
+                        "model": settings.model, "messages": messages, "stream": False,
+                        "options": {
+                            "temperature": settings.temperature, "top_p": settings.top_p,
+                            "top_k": settings.top_k, "repeat_penalty": settings.repeat_penalty,
+                            "num_ctx": settings.num_ctx, "num_predict": settings.num_predict,
+                        },
+                    },
+                    timeout=settings.request_timeout,
+                )
+                response.raise_for_status()
+                payload = response.json()
+                reply = payload.get("message", {}).get("content", "")
+                if not isinstance(reply, str) or not reply.strip():
+                    raise RuntimeError("Ollama returned an empty preview reply.")
+                self.events.put(("personality_preview", reply.strip()))
+            except requests.Timeout:
+                self.events.put(("personality_preview", "Preview timed out. Try a smaller model or a longer request timeout."))
+            except requests.ConnectionError:
+                self.events.put(("personality_preview", "Cannot reach Ollama. Check that the local Ollama service is running."))
+            except requests.HTTPError as exc:
+                self.events.put(("personality_preview", f"Ollama preview failed (HTTP {exc.response.status_code})."))
+            except (ValueError, KeyError, TypeError) as exc:
+                self.events.put(("personality_preview", f"Ollama returned an invalid preview response: {exc}"))
+            except Exception as exc:
+                self.events.put(("personality_preview", f"Preview failed: {type(exc).__name__}: {exc}"))
+        threading.Thread(target=task, daemon=True).start()
 
     def apply_personality_preset(self):
         presets = {
@@ -1964,6 +2065,11 @@ class App(tk.Tk):
                     result = json.loads(value)
                     self.action_runs_in_progress.discard(result.get("action_id", ""))
                     self.log(result.get("message", "Action execution finished."))
+                elif kind == "personality_preview":
+                    self.preview_output.configure(state="normal")
+                    self.preview_output.delete("1.0", "end")
+                    self.preview_output.insert("1.0", value)
+                    self.preview_output.configure(state="disabled")
                 elif kind == "models":
                     models = json.loads(value)
                     self.model_combo.configure(values=models)
