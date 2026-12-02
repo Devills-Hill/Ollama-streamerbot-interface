@@ -579,10 +579,27 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             raise ValueError(f"Unknown event preset: {preset}")
         if not isinstance(catalog, dict) or not catalog:
             raise ValueError("Refresh capabilities first so presets can use your instance's GetEvents catalog.")
+        # Presets are deliberately broad but still instance-driven: only event names
+        # actually returned by GetEvents can enter the resulting subscription set.
         wanted = {
             "Chat Only": {"twitch": {"chatmessage", "streamonline", "streamoffline"}},
-            "Community": {"twitch": {"chatmessage", "follow", "cheer", "sub", "resub", "giftsub", "giftbomb", "raid"}},
-            "Stream Awareness": {"twitch": {"streamonline", "streamoffline", "streamupdate", "broadcastupdate", "viewercountupdate", "hypetrainstart", "hypetrainend", "rewardredemption"}},
+            "Community": {"twitch": {
+                "chatmessage", "chatmessagedeleted", "follow", "cheer", "sub", "resub",
+                "giftsub", "giftbomb", "raid", "whisper", "botwhisper", "firstword",
+                "viewercountupdate", "presentviewers", "shoutoutcreated",
+                "shoutoutreceived", "shoutoutsent", "moderation",
+                "channelpointredeemed", "rewardredemption",
+            }},
+            "Stream Awareness": {"twitch": {
+                "streamonline", "streamoffline", "streamupdate", "broadcastupdate",
+                "viewercountupdate", "adbreakbegin", "adbreakend", "adstarted",
+                "hypetrainstart", "hypetrainend", "hypetrainprogress",
+                "rewardredemption", "pollbegin", "pollprogress", "pollend",
+                "predictionbegin", "predictionprogress", "predictionlock",
+                "predictionend", "goalbegin", "goalprogress", "goalend",
+                "charitydonation", "charitycampaignstart", "charitycampaignprogress",
+                "charitycampaignstop",
+            }},
             "OBS Awareness": {},
         }[preset]
         selected: dict[str, list[str]] = {}
