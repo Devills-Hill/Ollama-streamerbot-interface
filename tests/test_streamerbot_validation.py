@@ -1041,3 +1041,47 @@ class IncrementalSubscriptionTests(unittest.TestCase):
             bot.active_subscriptions,
             {"Twitch": ["ChatMessage", "Follow"], "OBS": ["SceneChanged"]},
         )
+
+
+class ActiveViewerSummaryTests(unittest.TestCase):
+    def test_active_viewer_summary_exposes_aggregate_counts_only(self):
+        response = {
+            "status": "ok",
+            "viewers": [
+                {"id": "123", "login": "alice", "display": "Alice",
+                 "subscribed": True, "role": "Moderator"},
+                {"id": "456", "login": "bob", "display": "Bob",
+                 "subscribed": False, "role": "Broadcaster"},
+                {"id": "789", "login": "carol", "display": "Carol",
+                 "subscribed": True, "role": "Viewer"},
+                "malformed": "ignored",
+            ],
+        }
+        summary = Chatbot.summarize_active_viewers(response)
+        self.assertEqual(summary, {
+            "total": 3, "subscribed": 2, "moderators": 1, "broadcasters": 1,
+        })
+        self.assertNotIn("viewers", summary)
+        self.assertNotIn("Alice", json.dumps(summary))
+        self.assertNotIn("123", json.dumps(summary))
+
+    def test_active_viewer_summary_rejects_failed_or_malformed_responses(self):
+        for response in (
+            {"status": "error", "viewers": []},
+            {"status": "ok", "viewers": {}},
+            {"viewers": []},
+        ):
+            with self.subTest(response=response), self.assertRaises(ValueError):
+                Chatbot.summarize_active_viewers(response)
+
+    def test_active_viewer_summary_calls_streamerbot_request(self):
+        bot = Chatbot(Settings(), lambda _: None, lambda _: None)
+        bot.request = Mock(return_value={
+            "status": "ok",
+            "viewers": [{"id": "123", "display": "PrivateName",
+                         "role": "Moderator", "subscribed": True}],
+        })
+        self.assertEqual(bot.get_active_viewer_summary(), {
+            "total": 1, "subscribed": 1, "moderators": 1, "broadcasters": 0,
+        })
+        bot.request.assert_called_once_with("GetActiveViewers")
