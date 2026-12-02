@@ -1421,6 +1421,38 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
         return {"platform": target, "bot": bool(bot), "internal": bool(internal), "message": text}
 
     @staticmethod
+    def split_chat_message(message: str, max_chars: int = 450) -> list[str]:
+        """Split chat output into conservative, word-aware platform-sized messages."""
+        if isinstance(max_chars, bool) or not isinstance(max_chars, int) or not 1 <= max_chars <= 500:
+            raise ValueError("Chat message chunk size must be an integer from 1 to 500.")
+        remaining = str(message or "").strip()
+        if not remaining:
+            return []
+        chunks: list[str] = []
+        while len(remaining) > max_chars:
+            window = remaining[:max_chars + 1]
+            # Prefer a whitespace boundary so normal words are not broken.
+            boundaries = list(re.finditer(r"\\s+", window))
+            if boundaries and boundaries[-1].start() > 0:
+                boundary = boundaries[-1]
+                cut = boundary.start()
+                next_start = boundary.end()
+            else:
+                # A single unusually long token has no safe word boundary.
+                cut = max_chars
+                next_start = cut
+            chunk = remaining[:cut].rstrip()
+            if not chunk:
+                cut = max_chars
+                next_start = cut
+                chunk = remaining[:cut]
+            chunks.append(chunk)
+            remaining = remaining[next_start:].lstrip()
+        if remaining:
+            chunks.append(remaining)
+        return chunks
+
+    @staticmethod
     def validate_globals_response(response: dict[str, Any]) -> dict[str, Any]:
         """Validate and minimize the documented name-keyed GetGlobals response."""
         if not isinstance(response, dict) or response.get("status") != "ok":
@@ -3266,13 +3298,29 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
         if not self.connected.is_set():
             self.log("Generated a reply, but Streamer.bot is disconnected")
             return False
-        # Wait for Streamer.bot to acknowledge the SendMessage request.
-        try:
-            self.send_message(answer)
-        except Exception as exc:
-            self.log(f"Reply generated but could not be sent to {self.settings.send_platform}: {exc}")
+        chunks = self.split_chat_message(answer, max_chars=450)
+        if not chunks:
+            self.log("Generated an empty reply; nothing was sent")
             return False
-        self.log(f"Bot: {answer}")
+        # Space consecutive chat messages to stay comfortably below Twitch bot rate limits.
+        for index, chunk in enumerate(chunks):
+            if not self.connected.is_set():
+                self.log(f"Reply delivery stopped after {index} of {len(chunks)} messages: Streamer.bot disconnected")
+                return False
+            if index:
+                time.sleep(1.5)
+                if not self.connected.is_set():
+                    self.log(f"Reply delivery stopped after {index} of {len(chunks)} messages: Streamer.bot disconnected")
+                    return False
+            try:
+                self.send_message(chunk)
+            except Exception as exc:
+                self.log(
+                    f"Reply delivery failed at message {index + 1}/{len(chunks)} "
+                    f"for {self.settings.send_platform}: {exc}"
+                )
+                return False
+        self.log(f"Bot ({len(chunks)} chat message(s)): {answer}")
         return True
 
 
