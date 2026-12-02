@@ -227,3 +227,8 @@ The permanent character identity now defines a lively, precise and slightly ecce
 ### Stream milestone continuity
 
 When Streamer.bot event awareness is enabled, Number 5 now receives a bounded tally of event types observed since the latest StreamOnline reset. This allows broad awareness of stream progression—such as follows, raids, subscriptions, scene changes or milestones—without retaining event payloads, viewer identities or message text. Event names are sanitized, the tally is capped at 32 distinct source/type pairs, and the prompt forbids inventing details or attributing events to individuals. The tally is exposed in diagnostics and cleared with stream memory. Regression tests added; execution and live-instance verification remain pending.
+
+
+## Owner-curated stream traditions
+
+The Memory tab supports up to 30 optional milestone rules tied to observed Streamer.bot event counts. Each rule specifies a source/event key, a count interval and a short owner-written note—for example, a small celebration every 10 follows. A rule becomes eligible as the tally reaches its interval, but it never sends a message by itself: it is only optional context for a reply when event awareness is enabled. Notes are validated, event counts remain aggregate, and Number 5 is instructed not to force celebrations, invent details or attribute events to individual viewers. Regression tests added; execution and live-instance verification remain pending.
