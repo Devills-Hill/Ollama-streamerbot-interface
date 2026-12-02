@@ -58,6 +58,26 @@ class EventNormalizationTests(unittest.TestCase):
         )
 
 
+class EventPresetTests(unittest.TestCase):
+    def test_presets_only_include_catalogued_events(self):
+        catalog = {"Twitch": ["ChatMessage", "Follow", "Cheer", "Sub", "Raid", "MysteryEvent"],
+                   "OBS": ["SceneChanged", "StreamingStarted"]}
+        self.assertEqual(Chatbot.build_event_preset("Community", catalog),
+                         {"Twitch": ["ChatMessage", "Follow", "Cheer", "Sub", "Raid"]})
+        self.assertEqual(Chatbot.build_event_preset("OBS Awareness", catalog),
+                         {"OBS": ["SceneChanged", "StreamingStarted"]})
+
+    def test_preset_requires_catalog_and_known_name(self):
+        with self.assertRaisesRegex(ValueError, "Refresh capabilities"):
+            Chatbot.build_event_preset("Community", None)
+        with self.assertRaisesRegex(ValueError, "Unknown event preset"):
+            Chatbot.build_event_preset("Everything", {"Twitch": ["ChatMessage"]})
+
+    def test_preset_reports_no_matching_events(self):
+        with self.assertRaisesRegex(ValueError, "No events"):
+            Chatbot.build_event_preset("Community", {"Twitch": ["ChatMessage"]})
+
+
 class ActionValidationTests(unittest.TestCase):
     def test_allowlist_requires_string_ids_and_deduplicates(self):
         self.assertEqual(Chatbot.parse_action_allowlist('["abc", "def", "abc"]'), ["abc", "def"])
