@@ -309,7 +309,7 @@ class App(tk.Tk):
         "WebSocket password": "Password configured for the Streamer.bot WebSocket server. Streamer.bot requires authentication for SendMessage; enable WebSocket authentication and enter the same password here. The app performs the challenge-response handshake automatically.",
         "Bot login": "Your bot's Twitch login, without the @. Messages from this account are ignored to prevent response loops. Only explicit mentions or replies to this account trigger a response.",
         "System prompt": "Core behavior and style instructions sent to the model on every request. Keep it focused and concise; it defines the bot's persona and safety boundaries.",
-        "Context messages": "Number of recent chat turns retained for context. A turn is one user message or one assistant reply. Context is cleared when Streamer.bot reports the stream going offline or online.",
+        "Context messages": "Number of individual chat messages retained in the rolling context window, counting both viewer messages and bot replies. A larger value gives the model more conversation history but uses more context tokens. Context is cleared when Streamer.bot reports the stream going offline or online.",
     }
 
     def __init__(self):
