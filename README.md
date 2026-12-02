@@ -309,3 +309,6 @@ Added a separate privacy-reduced `application` event family for Streamer.bot act
 ### Capability-aware WebSocket requests
 
 WebSocket request handling now records successful request support and definitive unsupported/unauthorized responses for the current connection. Repeated known unsupported or permission-denied requests are rejected locally with explicit errors; transient failures are not cached and can be retried. The cache resets on reconnect so a changed Streamer.bot instance or permission configuration can be rediscovered. This does not bypass Streamer.bot permissions or assume that a request exists: live capability discovery remains authoritative.
+
+
+The capability dashboard also reports the current connection's known WebSocket request states (supported, unsupported, or unauthorized). Requests not yet attempted are shown as unconfirmed; transient errors do not become permanent capability failures, and the cache is refreshed on reconnect.
