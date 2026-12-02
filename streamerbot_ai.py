@@ -76,6 +76,7 @@ class Settings:
     context_messages: int = 20
     stream_memory_enabled: bool = False
     stream_memory_max_topics: int = 12
+    viewer_memory_retention_days: int = 0
     request_timeout: int = 90
 
     @classmethod
@@ -268,6 +269,16 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
         digits = re.sub(r"\D", "", value)
         if len(digits) >= 8:
             raise ValueError("Viewer notes must not contain phone numbers or other long numeric identifiers.")
+
+    @staticmethod
+    def viewer_memory_is_expired(modified_at: float, retention_days: int, now: float | None = None) -> bool:
+        """Expire the complete owner-managed viewer store after configured inactivity; zero disables expiry."""
+        if not isinstance(retention_days, int) or isinstance(retention_days, bool) or retention_days < 0:
+            raise ValueError("Viewer memory retention days must be a non-negative integer.")
+        if retention_days == 0:
+            return False
+        current = time.time() if now is None else now
+        return current - modified_at >= retention_days * 86400
 
     @staticmethod
     def viewer_memory_for_user(raw: str, user_id: str | None) -> dict[str, Any]:
@@ -1328,8 +1339,13 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             })
         if viewer_id:
             try:
-                raw_viewer_memory = VIEWER_MEMORY_FILE.read_text(encoding="utf-8")
-                viewer_record = self.viewer_memory_for_user(raw_viewer_memory, viewer_id)
+                stat = VIEWER_MEMORY_FILE.stat()
+                if self.viewer_memory_is_expired(stat.st_mtime, self.settings.viewer_memory_retention_days):
+                    viewer_record = {}
+                    self.log("Viewer memory expired by the configured inactivity retention period; not using it.")
+                else:
+                    raw_viewer_memory = VIEWER_MEMORY_FILE.read_text(encoding="utf-8")
+                    viewer_record = self.viewer_memory_for_user(raw_viewer_memory, viewer_id)
             except FileNotFoundError:
                 viewer_record = {}
             except (OSError, ValueError) as exc:
@@ -1616,6 +1632,8 @@ class App(tk.Tk):
         ttk.Button(viewer_buttons, text="Save viewer notes", command=self.save_viewer_memory).pack(side="left")
         ttk.Button(viewer_buttons, text="Reload", command=self.reload_viewer_memory).pack(side="left", padx=6)
         ttk.Button(viewer_buttons, text="Delete all viewer notes", command=self.clear_viewer_memory).pack(side="left")
+        self._entry(viewer_frame, "Viewer memory inactivity retention days (0 = never expire)",
+                    "viewer_memory_retention_days", self.settings.viewer_memory_retention_days)
         ttk.Label(viewer_buttons, text="Viewer ID:").pack(side="left", padx=(12, 3))
         self.viewer_memory_id_var = tk.StringVar()
         ttk.Entry(viewer_buttons, textvariable=self.viewer_memory_id_var, width=18).pack(side="left")
@@ -2051,6 +2069,8 @@ class App(tk.Tk):
             raise ValueError("Context messages must be between 1 and 200.")
         if not 1 <= settings.stream_memory_max_topics <= 50:
             raise ValueError("Maximum stream topics must be between 1 and 50.")
+        if not isinstance(settings.viewer_memory_retention_days, int) or isinstance(settings.viewer_memory_retention_days, bool) or not 0 <= settings.viewer_memory_retention_days <= 3650:
+            raise ValueError("Viewer memory retention days must be between 0 and 3650 (0 disables expiry).")
         if not 1 <= settings.event_dedup_window_seconds <= 3600:
             raise ValueError("Event deduplication window must be between 1 and 3600 seconds.")
         if not 1 <= settings.max_pending_replies <= 500:
