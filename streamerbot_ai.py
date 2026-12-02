@@ -1627,8 +1627,12 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             if connected_names and target not in connected_names:
                 raise ConnectionError(f"Streamer.bot does not report {target} as a connected broadcaster platform.")
             platforms = broadcaster.get("platforms")
-            if isinstance(platforms, dict) and platforms and target not in platforms:
-                raise ConnectionError(f"Streamer.bot has no {target} broadcaster account configured.")
+            if isinstance(platforms, dict) and platforms:
+                platform_names = {
+                    item.casefold() for item in platforms if isinstance(item, str)
+                }
+                if target not in platform_names:
+                    raise ConnectionError(f"Streamer.bot has no {target} broadcaster account configured.")
         result = self.request("SendMessage", timeout=10, **payload)
         if not isinstance(result, dict) or result.get("status") != "ok":
             raise RuntimeError("Streamer.bot did not acknowledge the SendMessage request.")
