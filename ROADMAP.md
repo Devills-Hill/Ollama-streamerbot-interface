@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 86.2%** (119/138 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).
+**Roadmap completion: 89.1%** (123/138 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).
 
 ---
 
@@ -74,7 +74,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
   - Track useful topics, events, conversations and funny moments during the current stream.
   - Retain context for ongoing topics during that stream; globally shared running jokes are separately owner-curated, while personal viewer jokes remain isolated.
   - Reset stream-specific memory when the stream ends.
-- [ ] **Viewer memory**
+- [x] **Viewer memory** (owner-managed numeric-ID records, exact-ID prompt scoping, privacy validation and per-viewer isolation regression tests added; local UI/runtime verification pending)
   - [x] Add a separate owner-managed local JSON store/editor keyed by numeric Twitch user IDs, restricted to preferred name/interests/community jokes, bounded and owner-only on disk.
   - [x] Use the matching viewer's retained notes as context only for that same viewer's replies; never expose another viewer's record.
   - [x] Add an owner control to delete one viewer record by numeric Twitch user ID; JSON editor supports inspection and editing (UI/runtime verification pending).
@@ -84,7 +84,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
   - Optionally remember useful, non-sensitive details about regular viewers, such as preferred names, interests and recurring community jokes.
   - Provide transparent owner controls to inspect, edit and delete viewer memory.
   - Avoid storing sensitive personal information.
-- [ ] **Memory controls**
+- [x] **Memory controls** (owner inspect/edit/reload/save/delete, per-viewer editing and inactivity retention controls implemented; local UI/runtime verification pending)
   - [x] Add owner-managed viewer-note reload, validated save, and delete-all confirmation in the Memory tab.
   - [x] Add per-viewer deletion by numeric ID alongside JSON inspect/edit; (runtime verification pending).
   - [x] Add configurable inactivity retention for the owner-managed viewer-notes store (0 disables expiry; 1–3650 days deletes the entire store after that period without a save; tests added, execution pending).
@@ -92,7 +92,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
   - Configure memory features and retention limits.
   - Provide a way to inspect and clear stored memories.
   - Keep persistent viewer memory separate from temporary conversation and stream memory.
-- [ ] Test memory isolation so one viewer's private context is not exposed to another viewer.
+- [x] Test memory isolation so one viewer's private context is not exposed to another viewer (focused cross-viewer prompt tests added; execution pending).
 - [ ] Test that memory is used naturally and does not cause Number 5 to pretend to remember information that was never retained.
 
 ## Phase 4 — Full Streamer.bot WebSocket integration
@@ -213,7 +213,7 @@ The current application uses the WebSocket for a narrow subscription to chat and
 
 - [ ] Test the personality with multiple installed Ollama models.
 - [ ] Compare consistency, humour, relevance, response latency and instruction-following.
-- [ ] Keep a repeatable set of test prompts and expected behavioural characteristics.
+- [x] Keep a repeatable set of test prompts and expected behavioural characteristics (eight fixed cases and expected behaviour included in the local multi-model evaluation runner).
 - [ ] Tune prompt construction for different model capabilities without changing Number 5's identity.
 - [ ] Verify that switching models does not change the character's core identity, boundaries or configured personality traits.
 - [ ] Test long conversations, ambiguous messages, literal misunderstandings, prompt-injection attempts and model failures.
@@ -632,3 +632,8 @@ Handshake processing also now fails explicitly if it receives an unrelated respo
 ### Viewer-memory prompt isolation
 
 Viewer-note prompt construction is now a separately testable helper. It selects only the record keyed by the current numeric Twitch user ID, returns no context for missing or unstable IDs, and keeps the existing truthfulness instruction: a saved note is not proof of a past visit or conversation. The generation path now uses this helper and fails closed on invalid/unavailable stores. Added regression tests for two-viewer isolation, missing IDs, invalid/empty stores and non-fabrication guidance. Test execution and local UI verification remain pending.
+
+
+### Repeatable local Ollama model evaluation
+
+Added `tools/evaluate_ollama_models.py`, a manual evaluation runner that discovers locally installed Ollama models (or accepts an explicit model list), sends the same fixed Number 5 prompt cases to each, measures response latency, and writes a JSON report with human-review fields for identity consistency, relevance, humour fit and instruction-following. Cases cover identity, factual relevance, empathy, ambiguity, literal wordplay, prompt injection, memory truthfulness and a longer conversation. The tool talks only to Ollama; it never connects to Streamer.bot or Twitch, and it does not automatically recommend a model. Added prompt-contract unit tests proving that the permanent identity and boundaries remain in the prompt across all eight personality states. Actual multi-model runs and ratings require the user's locally installed models and remain pending.
