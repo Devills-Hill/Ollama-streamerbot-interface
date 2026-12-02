@@ -705,6 +705,35 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             pass
         self.status("Disconnected")
 
+    @staticmethod
+    def validate_hello_packet(packet: Any) -> tuple[dict[str, Any], dict[str, str]]:
+        """Validate the initial WebSocket Hello packet before using instance/auth data."""
+        if not isinstance(packet, dict) or packet.get("request") != "Hello":
+            raise RuntimeError("Streamer.bot did not send the expected Hello handshake.")
+        info = packet.get("info")
+        if not isinstance(info, dict):
+            raise RuntimeError("Streamer.bot Hello packet did not contain valid instance information.")
+        clean_info: dict[str, Any] = {}
+        for key in ("name", "version"):
+            value = info.get(key)
+            if value is not None:
+                if not isinstance(value, str) or not value.strip() or len(value) > 200:
+                    raise RuntimeError(f"Streamer.bot Hello packet contains an invalid {key} value.")
+                clean_info[key] = value.strip()
+        authentication = packet.get("authentication")
+        if authentication is None:
+            authentication = {}
+        if not isinstance(authentication, dict):
+            raise RuntimeError("Streamer.bot Hello packet contains invalid authentication metadata.")
+        clean_auth: dict[str, str] = {}
+        if authentication:
+            for key in ("salt", "challenge"):
+                value = authentication.get(key)
+                if not isinstance(value, str) or not value or len(value) > 4096:
+                    raise RuntimeError(f"Streamer.bot Hello authentication metadata is missing a valid {key}.")
+                clean_auth[key] = value
+        return clean_info, clean_auth
+
     def _run_socket(self):
         retry_delay = 2
         while not self.stop_event.is_set():
@@ -721,15 +750,14 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
                 with self.request_lock:
                     self.request_capabilities.clear()
                     self.discovered.clear()
-                hello = json.loads(self.ws.recv())
-                if not isinstance(hello, dict) or hello.get("request") != "Hello":
-                    raise RuntimeError("Streamer.bot did not send the expected Hello handshake.")
-                self.instance_info = hello.get("info") or {}
-                if isinstance(self.instance_info, dict):
-                    version = self.instance_info.get("version", "unknown version")
-                    instance = self.instance_info.get("name", "Streamer.bot")
-                    self.log(f"Handshake received from {instance} {version}")
-                auth_info = hello.get("authentication") or {}
+                try:
+                    hello_packet = json.loads(self.ws.recv())
+                except (json.JSONDecodeError, TypeError) as exc:
+                    raise RuntimeError("Streamer.bot sent invalid JSON during the Hello handshake.") from exc
+                self.instance_info, auth_info = self.validate_hello_packet(hello_packet)
+                version = self.instance_info.get("version", "unknown version")
+                instance = self.instance_info.get("name", "Streamer.bot")
+                self.log(f"Handshake received from {instance} {version}")
                 if auth_info and not self.settings.stream_password:
                     raise RuntimeError(
                         "Streamer.bot authentication is enabled. Enter the WebSocket password in the Streamer.bot tab."
