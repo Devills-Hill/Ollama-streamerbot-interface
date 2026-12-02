@@ -1976,7 +1976,9 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
         return updated
 
     def _remember_stream_event(self, normalized: NormalizedEvent):
-        if not self.settings.event_awareness_enabled:
+        # Stream memory and event awareness are independent opt-ins. Either may
+        # retain the same privacy-reduced event summary for the current stream.
+        if not (self.settings.event_awareness_enabled or self.settings.stream_memory_enabled):
             return
         summary = self._event_context_summary(normalized)
         if not summary:
@@ -2023,6 +2025,7 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
                 self.stream_event_type_counts.clear()
                 self.stream_topic_counts.clear()
                 self.stream_topic_threads.clear()
+                self.stream_question_threads.clear()
                 self.stream_topic_turn = 0
                 self.current_personality_state = "thoughtful"
                 self.personality_state_remaining_turns = 0
@@ -2436,7 +2439,7 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             self.log(f"Community milestone notes unavailable; continuing without them: {exc}")
             milestone_rules = []
         active_milestones = self.active_community_milestones(milestone_rules, event_type_counts)
-        if self.settings.event_awareness_enabled and active_milestones:
+        if (self.settings.event_awareness_enabled or self.settings.stream_memory_enabled) and active_milestones:
             messages.append({
                 "role": "system",
                 "content": (
@@ -2447,7 +2450,7 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
                     + "\n".join(f"- {item}" for item in active_milestones)
                 ),
             })
-        if self.settings.event_awareness_enabled and event_type_counts:
+        if (self.settings.event_awareness_enabled or self.settings.stream_memory_enabled) and event_type_counts:
             messages.append({
                 "role": "system",
                 "content": (
@@ -2459,7 +2462,7 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
                     + ", ".join(f"{name}: {count}" for name, count in sorted(event_type_counts.items()))
                 ),
             })
-        if self.settings.event_awareness_enabled and event_context:
+        if (self.settings.event_awareness_enabled or self.settings.stream_memory_enabled) and event_context:
             messages.append({
                 "role": "system",
                 "content": (
