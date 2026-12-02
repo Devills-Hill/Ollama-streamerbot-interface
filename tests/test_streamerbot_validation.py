@@ -604,7 +604,7 @@ class ProactiveMessageGuardTests(unittest.TestCase):
             setattr(settings, field, value)
             with self.subTest(field=field, value=value):
                 with self.assertRaises(ValueError):
-                    App._validate_settings(settings)
+                    streamerbot_ai.App._validate_settings(settings)
 
     def test_proactive_generation_skips_without_stream_summary_context(self):
         bot = Chatbot(Settings(model="test-model"), lambda _: None, lambda _: None)
