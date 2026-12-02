@@ -165,3 +165,10 @@ When a stable Twitch user ID matches an owner-curated viewer record, Number 5 ma
 ### Stream-local conversation threads
 
 With temporary stream memory enabled, Number 5 also tracks up to eight short topic threads formed from co-occurring generic keywords in messages that address him. Each thread stores only its keyword key, a mention count and the last active thread-turn number—never the raw message, username or a transcript. The Memory tab displays these thread summaries. The prompt may use a clearly relevant thread to continue naturally, but is told not to claim that a question remains unanswered or invent intervening events. Threads are cleared with stream memory and at stream start/end. This supplements (and remains separate from) the broader topic-frequency list.
+
+
+### Optional spontaneous Number 5 messages
+
+The Streamer.bot tab includes a separate **Allow occasional spontaneous messages** switch, off by default. When enabled, a background scheduler may ask the selected local Ollama model for one short observation or conversation starter based only on bounded stream summaries (topic-thread keywords, recurring topic counts and/or selected event-awareness summaries). If there is no useful context, the model is instructed to return `[SKIP]` and nothing is sent. The prompt forbids inventing observations, exposing viewer notes, and making questionable factual claims.
+
+Spontaneous messages are considered only after Streamer.bot has reported StreamOnline, while the WebSocket is connected, after the configurable global chat quiet period, and while the normal reply queue/worker is idle. Chat activity is checked again after generation and before sending. Defaults are a 5-minute quiet period, a 15-minute cooldown and a maximum of 2 spontaneous messages per rolling hour. Limits are configurable (quiet period/cooldown: 60–86400 seconds; hourly cap: 1–12). This limit is separate from the prewritten event-reaction limit. No spontaneous message is generated if there are no bounded topic/event summaries to ground it. Runtime and live-stream verification remain outstanding.
