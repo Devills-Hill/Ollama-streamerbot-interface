@@ -2,7 +2,7 @@
 import unittest
 from unittest.mock import Mock, patch
 
-from tools.evaluate_ollama_models import EVALUATION_CASES, discover_models, run_case
+from tools.evaluate_ollama_models import EVALUATION_CASES, discover_model_profile, discover_models, run_case
 
 
 class OllamaEvaluationHarnessTests(unittest.TestCase):
@@ -23,6 +23,20 @@ class OllamaEvaluationHarnessTests(unittest.TestCase):
         get.return_value.raise_for_status.return_value = None
         self.assertEqual(discover_models("http://127.0.0.1:11434", 2), ["alpha:latest", "zeta:latest"])
         get.assert_called_once_with("http://127.0.0.1:11434/api/tags", timeout=2)
+
+    @patch("tools.evaluate_ollama_models.requests.post")
+    def test_model_profile_uses_reported_parameter_size(self, post):
+        response = Mock()
+        response.json.return_value = {"details": {"parameter_size": "7B"}}
+        response.raise_for_status.return_value = None
+        post.return_value = response
+        self.assertEqual(discover_model_profile("http://127.0.0.1:11434", "small:latest", 5), "compact")
+
+    @patch("tools.evaluate_ollama_models.requests.post")
+    def test_model_profile_falls_back_to_standard_when_metadata_unavailable(self, post):
+        import requests
+        post.side_effect = requests.ConnectionError("metadata unavailable")
+        self.assertEqual(discover_model_profile("http://127.0.0.1:11434", "model:latest", 5), "standard")
 
     @patch("tools.evaluate_ollama_models.requests.post")
     def test_successful_model_case_records_latency_and_manual_review_fields(self, post):
