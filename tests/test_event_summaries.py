@@ -37,6 +37,20 @@ class StreamEventClassificationTests(unittest.TestCase):
             with self.subTest(source=source, event_type=event_type):
                 self.assertEqual(Chatbot.classify_stream_event(event(source, event_type)), expected)
 
+
+    def test_classifies_platform_prefixed_youtube_and_kick_events(self):
+        cases = (
+            ("YouTube", "YouTubeSuperChat", "community"),
+            ("YouTube", "YouTubeNewSponsor", "community"),
+            ("YouTube", "YouTubeMemberMilestone", "milestone"),
+            ("Kick", "KickFollow", "community"),
+            ("Kick", "KickStreamStart", "stream"),
+            ("Twitch", "TwitchPresentViewers", "community"),
+        )
+        for source, event_type, expected in cases:
+            with self.subTest(source=source, event_type=event_type):
+                self.assertEqual(Chatbot.classify_stream_event(event(source, event_type)), expected)
+
     def test_summary_includes_only_allowlisted_numeric_metrics(self):
         summary = Chatbot._event_context_summary(event("Twitch", "Cheer", {
             "amount": 250,
