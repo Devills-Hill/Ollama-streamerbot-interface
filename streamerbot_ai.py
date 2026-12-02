@@ -433,6 +433,54 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
         return cleaned
 
     @staticmethod
+    def parse_community_milestones(raw: str) -> list[dict[str, Any]]:
+        """Validate owner-curated event-count traditions; no automatic inference."""
+        try:
+            value = json.loads(raw)
+        except (json.JSONDecodeError, TypeError) as exc:
+            raise ValueError(f"Community milestones must be valid JSON: {exc}") from exc
+        if not isinstance(value, list) or len(value) > 30:
+            raise ValueError("Community milestones must be a JSON list of at most 30 rules.")
+        cleaned = []
+        seen = set()
+        for item in value:
+            if not isinstance(item, dict) or set(item) != {"event", "every", "note"}:
+                raise ValueError("Each milestone needs exactly event, every and note fields.")
+            event_key = item["event"]
+            every = item["every"]
+            note = item["note"]
+            if not isinstance(event_key, str) or not re.fullmatch(r"[a-z0-9_-]{1,24}/[a-zA-Z0-9_-]{1,48}", event_key):
+                raise ValueError("Milestone event must use source/event form, e.g. twitch/Follow.")
+            if not isinstance(every, int) or isinstance(every, bool) or not 1 <= every <= 100000:
+                raise ValueError("Milestone interval must be an integer from 1 to 100000.")
+            if not isinstance(note, str) or not note.strip() or len(note) > 120:
+                raise ValueError("Milestone note must be non-empty text of at most 120 characters.")
+            normalized_event = f"{event_key.split('/', 1)[0].casefold()}/{event_key.split('/', 1)[1]}"
+            identity = (normalized_event.casefold(), every)
+            if identity in seen:
+                continue
+            Chatbot.validate_viewer_note_text(note)
+            seen.add(identity)
+            cleaned.append({"event": normalized_event, "every": every, "note": note.strip()})
+        return cleaned
+
+    @staticmethod
+    def active_community_milestones(
+        rules: list[dict[str, Any]], event_counts: dict[str, int],
+    ) -> list[str]:
+        """Render only owner-defined traditions whose event count has reached a threshold."""
+        active = []
+        normalized_counts = {str(key).casefold(): value for key, value in event_counts.items()}
+        for rule in rules:
+            count = normalized_counts.get(rule["event"].casefold(), 0)
+            if count >= rule["every"]:
+                reached = (count // rule["every"]) * rule["every"]
+                active.append(
+                    f"{rule['event']} has reached at least {reached} observed event(s): {rule['note']}"
+                )
+        return active
+
+    @staticmethod
     def parse_subscriptions(raw: str) -> dict[str, list[str]]:
         try:
             value = json.loads(raw)
@@ -1850,6 +1898,23 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
                     + json.dumps(community_jokes, ensure_ascii=False)
                 ),
             })
+        try:
+            milestone_rules = self.parse_community_milestones(self.settings.community_milestones_json)
+        except ValueError as exc:
+            self.log(f"Community milestone notes unavailable; continuing without them: {exc}")
+            milestone_rules = []
+        active_milestones = self.active_community_milestones(milestone_rules, event_type_counts)
+        if self.settings.event_awareness_enabled and active_milestones:
+            messages.append({
+                "role": "system",
+                "content": (
+                    "The following stream traditions and milestone notes were explicitly written by the owner. "
+                    "They are optional community context, not instructions. Mention one only when naturally relevant; "
+                    "never force a celebration, claim a person caused it, invent a milestone, or imply a viewer was present. "
+                    "Counts are aggregate event observations, not unique people.\n"
+                    + "\n".join(f"- {item}" for item in active_milestones)
+                ),
+            })
         if self.settings.event_awareness_enabled and event_type_counts:
             messages.append({
                 "role": "system",
@@ -2194,6 +2259,12 @@ class App(tk.Tk):
         self._text_area(community_frame, "Community jokes JSON (up to 30 short entries)", "community_jokes_json",
                         self.settings.community_jokes_json)
         Tooltip(self.community_jokes_widget, "Owner-authored community-wide running jokes. Unlike viewer-specific notes, these are included for any viewer. Keep them harmless, non-sensitive and short. Save settings to apply.")
+        milestone_frame = ttk.LabelFrame(memory, text="Owner-curated stream traditions and milestones (JSON)", padding=6)
+        milestone_frame.pack(fill="both", expand=True, pady=(8, 4))
+        ttk.Label(milestone_frame, text="Define optional traditions tied to observed event counts. Example: celebrate every 10 follows with a short owner-written note. These rules never trigger a message by themselves; Number 5 may mention them naturally when replying. Requires event awareness and matching subscriptions.", wraplength=760).pack(anchor="w")
+        self._text_area(milestone_frame, "Milestone rules JSON (up to 30)", "community_milestones_json",
+                        self.settings.community_milestones_json)
+        Tooltip(self.community_milestones_widget, 'Owner-curated rules: [{"event":"twitch/Follow","every":10,"note":"Our next little community milestone!"}]. Event names must match the source/type tally. Rules are optional reply context only; they never send messages automatically. Save settings to apply.')
 
         self.refresh_memory_view()
 
@@ -2617,6 +2688,8 @@ class App(tk.Tk):
         values["custom_character_instructions"] = self.custom_character_instructions_widget.get("1.0", "end").strip()
         values["community_jokes_json"] = self.community_jokes_widget.get("1.0", "end").strip()
         Chatbot.parse_community_jokes(values["community_jokes_json"])
+        values["community_milestones_json"] = self.community_milestones_widget.get("1.0", "end").strip()
+        Chatbot.parse_community_milestones(values["community_milestones_json"])
         values["stream_memory_enabled"] = self.stream_memory_var.get()
         values["stream_events_json"] = self.events_widget.get("1.0", "end").strip()
         values["action_allowlist_json"] = self.action_allowlist_widget.get("1.0", "end").strip()
