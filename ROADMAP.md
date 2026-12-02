@@ -566,3 +566,8 @@ Twitch emote catalog responses are now validated and reduced to bounded name/typ
 ### Phase 4 progress — credits response validation
 
 GetCredits summary handling now requires a successful response, validates the event collection and each supported category list, enforces per-category bounds, and immediately reduces valid records to aggregate counts. Names, IDs and arbitrary record fields never leave the summarizer. Malformed/oversized data is rejected instead of being mistaken for an empty result. Regression coverage added; full suite/live verification remain pending.
+
+
+### Phase 4 progress — shared validators for direct request helpers
+
+Direct GetInfo and GetBroadcaster helpers now use the same response validators as background capability discovery, preventing weaker validation on manual refresh paths. Added a scalar-only GetGlobal convenience helper that validates the echoed variable name and sanitizes the value; the owner-allowlisted prompt bridge now uses that path rather than handling raw responses itself. Regression tests added; full suite/live verification remain pending.
