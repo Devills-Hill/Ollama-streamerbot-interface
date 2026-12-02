@@ -61,6 +61,11 @@ class Settings:
     action_argument_schemas_json: str = "{}"
     action_execution_enabled: bool = False
     action_cooldown_seconds: int = 30
+    code_trigger_allowlist_json: str = "[]"
+    code_trigger_argument_defaults_json: str = "{}"
+    code_trigger_argument_schemas_json: str = "{}"
+    code_trigger_execution_enabled: bool = False
+    code_trigger_cooldown_seconds: int = 30
     bot_login: str = BOT_LOGIN_DEFAULT
     personality_state: str = "auto"
     personality_preset: str = "Johnny 5-inspired"
@@ -345,6 +350,7 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
         self.discovered: dict[str, Any] = {}
         self.active_subscriptions = self.parse_subscriptions(settings.stream_events_json)
         self.action_last_run: dict[str, float] = {}
+        self.code_trigger_last_run: dict[str, float] = {}
         self.action_audit_file = APP_DIR / "action_audit.jsonl"
         self.last_request_error = ""
         self.last_request_error_at = ""
@@ -1498,6 +1504,45 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
         request_id = str(result.get("id") or "")
         self._audit_action(action_id, action_name, "acknowledged" if response_status == "ok" else "response_received", request_id=request_id)
         self.log(f"Streamer.bot acknowledged the DoAction request for {action_name}; downstream completion is not confirmed.")
+        return result
+
+    def execute_allowed_code_trigger(self, trigger_name: str, arguments: dict[str, Any] | None = None,
+                                     *, confirmed: bool = False) -> dict[str, Any]:
+        """Execute only an owner-allowlisted discovered code trigger with fixed arguments."""
+        if not confirmed:
+            raise PermissionError("Explicit user confirmation is required before executing a code trigger.")
+        if not self.settings.code_trigger_execution_enabled:
+            raise PermissionError("Code-trigger execution is disabled by the global safety switch.")
+        allowed = self.parse_action_allowlist(self.settings.code_trigger_allowlist_json)
+        if not trigger_name or trigger_name not in allowed:
+            raise PermissionError("This code trigger name is not allowlisted.")
+        triggers = self.discovered.get("GetCodeTriggers", {}).get("triggers", [])
+        trigger = next((item for item in triggers if isinstance(item, dict)
+                        and str(item.get("name", "")) == trigger_name), None)
+        if trigger is None:
+            raise PermissionError("The trigger name was not found in the latest GetCodeTriggers discovery result.")
+        if arguments not in (None, {}):
+            raise PermissionError("Runtime-supplied arguments are not accepted; configure fixed defaults in the Streamer.bot tab.")
+        cooldown = max(1, int(self.settings.code_trigger_cooldown_seconds))
+        now = time.monotonic()
+        remaining = cooldown - (now - self.code_trigger_last_run.get(trigger_name, 0.0))
+        if remaining > 0:
+            raise PermissionError(f"Code-trigger cooldown active; retry in {remaining:.1f} seconds.")
+        defaults = self.parse_action_argument_defaults(self.settings.code_trigger_argument_defaults_json)
+        schemas = self.parse_action_argument_schemas(self.settings.code_trigger_argument_schemas_json)
+        trigger_args = self.validate_action_argument_values(trigger_name, defaults, schemas)
+        self._audit_action("code-trigger:" + trigger_name, trigger_name, "requested")
+        try:
+            result = self.request("ExecuteCodeTrigger", timeout=15, triggerName=trigger_name, args=trigger_args)
+        except Exception as exc:
+            self._audit_action("code-trigger:" + trigger_name, trigger_name, "failed_or_unconfirmed", error_type=type(exc).__name__)
+            raise
+        self.code_trigger_last_run[trigger_name] = now
+        response_status = str(result.get("status") or "response_received")
+        request_id = str(result.get("id") or "")
+        self._audit_action("code-trigger:" + trigger_name, trigger_name,
+                           "acknowledged" if response_status == "ok" else "response_received", request_id=request_id)
+        self.log(f"Streamer.bot acknowledged ExecuteCodeTrigger for {trigger_name}; downstream completion is not confirmed.")
         return result
 
     @staticmethod
@@ -2776,6 +2821,29 @@ class App(tk.Tk):
                         variable=self.action_enabled_var).pack(side="left")
         Tooltip(safety, "Master kill switch. Off by default. When off, no action can execute even if its ID is allowlisted.")
         self._entry(connection, "Action cooldown seconds", "action_cooldown_seconds", self.settings.action_cooldown_seconds)
+
+        trigger_frame = ttk.LabelFrame(connection, text="Discovered Streamer.bot code triggers", padding=6)
+        trigger_frame.pack(fill="both", expand=True, pady=(6, 4))
+        ttk.Label(trigger_frame, text="Refresh capabilities, then load the discovered triggers. Only explicitly allowlisted triggers can run.").pack(anchor="w")
+        trigger_columns = ("name", "event", "category")
+        self.code_trigger_tree = ttk.Treeview(trigger_frame, columns=trigger_columns, show="headings", height=6, selectmode="extended")
+        for column, heading, width in (("name", "Trigger name", 190), ("event", "Event name", 180), ("category", "Category", 260)):
+            self.code_trigger_tree.heading(column, text=heading)
+            self.code_trigger_tree.column(column, width=width, stretch=True)
+        self.code_trigger_tree.pack(fill="both", expand=True, pady=4)
+        trigger_buttons = ttk.Frame(trigger_frame)
+        trigger_buttons.pack(fill="x")
+        ttk.Button(trigger_buttons, text="Load discovered triggers", command=self.load_discovered_code_triggers).pack(side="left")
+        ttk.Button(trigger_buttons, text="Allow selected", command=self.add_selected_code_triggers).pack(side="left", padx=4)
+        ttk.Button(trigger_buttons, text="Disallow selected", command=self.remove_selected_code_triggers).pack(side="left", padx=4)
+        ttk.Button(trigger_buttons, text="Run selected trigger…", command=self.run_selected_code_trigger).pack(side="left", padx=4)
+        self._text_area(connection, "Code-trigger allowlist JSON", "code_trigger_allowlist_json", self.settings.code_trigger_allowlist_json)
+        self._text_area(connection, "Code-trigger argument defaults JSON", "code_trigger_argument_defaults_json", self.settings.code_trigger_argument_defaults_json)
+        self._text_area(connection, "Code-trigger argument schemas JSON", "code_trigger_argument_schemas_json", self.settings.code_trigger_argument_schemas_json)
+        self.code_trigger_enabled_var = tk.BooleanVar(value=self.settings.code_trigger_execution_enabled)
+        ttk.Checkbutton(trigger_frame, text="Enable allowlisted code-trigger execution (off by default)",
+                        variable=self.code_trigger_enabled_var).pack(anchor="w", pady=3)
+        self._entry(trigger_frame, "Code-trigger cooldown seconds", "code_trigger_cooldown_seconds", self.settings.code_trigger_cooldown_seconds)
         ws_tools = ttk.Frame(connection)
         ws_tools.pack(fill="x", pady=(4, 8))
         ttk.Button(ws_tools, text="Refresh capabilities", command=self.refresh_streamerbot_capabilities).pack(side="left")
@@ -3182,6 +3250,10 @@ class App(tk.Tk):
         values["action_argument_defaults_json"] = self.action_argument_defaults_widget.get("1.0", "end").strip()
         values["action_argument_schemas_json"] = self.action_argument_schemas_widget.get("1.0", "end").strip()
         values["action_execution_enabled"] = self.action_enabled_var.get()
+        values["code_trigger_allowlist_json"] = self.code_trigger_allowlist_widget.get("1.0", "end").strip()
+        values["code_trigger_argument_defaults_json"] = self.code_trigger_argument_defaults_widget.get("1.0", "end").strip()
+        values["code_trigger_argument_schemas_json"] = self.code_trigger_argument_schemas_widget.get("1.0", "end").strip()
+        values["code_trigger_execution_enabled"] = self.code_trigger_enabled_var.get()
         values["deduplicate_events"] = self.deduplicate_events_var.get()
         values["event_awareness_enabled"] = self.event_awareness_var.get()
         values["event_reactions_enabled"] = self.event_reactions_var.get()
@@ -3191,6 +3263,11 @@ class App(tk.Tk):
         Chatbot.parse_subscriptions(values["stream_events_json"])
         Chatbot.parse_action_allowlist(values["action_allowlist_json"])
         Chatbot.parse_global_allowlist(values["streamerbot_global_allowlist_json"])
+        Chatbot.parse_action_allowlist(values["code_trigger_allowlist_json"])
+        code_trigger_defaults = Chatbot.parse_action_argument_defaults(values["code_trigger_argument_defaults_json"])
+        code_trigger_schemas = Chatbot.parse_action_argument_schemas(values["code_trigger_argument_schemas_json"])
+        for trigger_name in set(code_trigger_defaults) | set(code_trigger_schemas):
+            Chatbot.validate_action_argument_values(trigger_name, code_trigger_defaults, code_trigger_schemas)
         defaults = Chatbot.parse_action_argument_defaults(values["action_argument_defaults_json"])
         schemas = Chatbot.parse_action_argument_schemas(values["action_argument_schemas_json"])
         for action_id in set(defaults) | set(schemas):
@@ -3252,6 +3329,8 @@ class App(tk.Tk):
             raise ValueError("Proactive hourly cap must be between 1 and 12.")
         if not 1 <= settings.action_cooldown_seconds <= 86400:
             raise ValueError("Action cooldown must be between 1 and 86400 seconds.")
+        if not 1 <= settings.code_trigger_cooldown_seconds <= 86400:
+            raise ValueError("Code-trigger cooldown must be between 1 and 86400 seconds.")
         if not 5 <= settings.request_timeout <= 600:
             raise ValueError("Request timeout must be between 5 and 600 seconds.")
 
