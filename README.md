@@ -150,3 +150,8 @@ GitHub Actions compiles the application and runs `python -m unittest discover -s
 ### Recurring stream topics
 
 When temporary stream memory is enabled, Number 5's prompt receives the bounded generic topic keywords and their mention counts from messages addressed to him. The prompt encourages natural follow-ups when the current message relates to a recurring topic, while explicitly discouraging forced callbacks or repeating old jokes. Raw chat text and usernames are not stored in this topic summary. Stream memory remains default-off and resets at stream boundaries. Regression tests cover recurrence counts, absence of raw message text, and the disabled setting.
+
+
+### Owner-curated community running jokes
+
+The Memory tab has a separate editor for up to 30 short, owner-curated community-wide running jokes. Unlike the personal `community_jokes` field inside an individual viewer record, these entries are deliberately shared with every viewer's reply context. Number 5 is instructed to use them only when genuinely relevant, never force a callback, embarrass a viewer, or invent/add jokes automatically. Entries are validated, deduplicated and stored in the normal owner-only settings file. Leave the list empty to disable shared joke context. This is explicit owner curation, not automatic mining of chat messages.
