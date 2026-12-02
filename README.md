@@ -12,6 +12,7 @@ A local Twitch chat assistant built with Python, Tkinter, Ollama, and Streamer.b
 - Normalizes event envelopes into a consistent internal structure while preserving original timestamps, source/type metadata, and raw payloads.
 - Deduplicates repeated deliveries with stable event/message IDs and bounds the pending reply queue to prevent backlog growth.
 - Discovers the connected Streamer.bot instance, available event types, broadcaster platforms, actions, commands, and code triggers.
+- Offers an opt-in Twitch pronoun context bridge for addressed replies; only a validated short pronoun label is passed to Ollama, and no pronoun data is stored.
 - Lets you configure event subscriptions as JSON, apply them live, and restore the previous subscription set if the new set is rejected.
 - Adds a default-off Streamer.bot action kill switch, an explicit action-ID allowlist, per-action cooldown checks, and a picker populated from GetActions.
 - Replies only when someone explicitly mentions `@saint_prototype_nr5` or replies to that account.
