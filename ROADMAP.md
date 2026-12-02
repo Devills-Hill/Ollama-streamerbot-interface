@@ -78,7 +78,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
   - [x] Use the matching viewer's retained notes as context only for that same viewer's replies; never expose another viewer's record.
   - [x] Add an owner control to delete one viewer record by numeric Twitch user ID; JSON editor supports inspection and editing (UI/runtime verification pending).
   - [x] Reject obvious contact details, credentials, and sensitive personal-data cues from viewer-note fields; add validation tests (execution pending).
-  - [x] Add focused automated tests for prompt-level viewer isolation, missing stable IDs, invalid-store fail-closed behaviour, and per-viewer deletion preserving other records (added; GitHub Actions test execution pending).
+  - [x] Add focused automated tests for prompt-level viewer isolation, missing stable IDs, invalid-store fail-closed behaviour, and per-viewer deletion preserving other records (added; local test execution pending).
   - Channel-rules disclosure/acceptance is the operator's chosen notice mechanism; no separate in-chat opt-in command or consent handshake is planned.
   - Optionally remember useful, non-sensitive details about regular viewers, such as preferred names, interests and recurring community jokes.
   - Provide transparent owner controls to inspect, edit and delete viewer memory.
@@ -482,7 +482,7 @@ The Streamer.bot tab now presents a readable capability dashboard rather than re
 
 ### Phase 4 progress — catalog-backed cross-platform event presets
 
-Community and Stream Awareness presets now consider a conservative shared vocabulary of common chat, community and stream lifecycle events across recognized connected-platform categories (Twitch, YouTube, Kick, Streamlabs, StreamElements, Patreon, Ko-fi, Tipeee/Tipeee Stream and Treat Stream). This does not assume that every integration exposes the same events: each candidate must exactly match the connected instance's GetEvents catalog before it can be selected. OBS Awareness continues to use the instance's OBS catalog, and the default subscription remains narrow. Per-platform payload semantics, event-specific awareness/reactions and live-instance verification remain outstanding. Automated test execution is intentionally deferred to the project's planned consolidated testing phase.
+Community and Stream Awareness presets now consider a conservative shared vocabulary of common chat, community and stream lifecycle events across recognized connected-platform categories (Twitch, YouTube, Kick, Streamlabs, StreamElements, Patreon, Ko-fi, Tipeee/Tipeee Stream and Treat Stream). This does not assume that every integration exposes the same events: each candidate must exactly match the connected instance's GetEvents catalog before it can be selected. OBS Awareness continues to use the instance's OBS catalog, and the default subscription remains narrow. Per-platform payload semantics, event-specific awareness/reactions and live-instance verification remain outstanding. Local automated test execution is intentionally deferred to the project's planned consolidated testing phase; no GitHub Actions workflow is used.
 
 
 ### Phase 4 progress — guarded ExecuteCodeTrigger support
@@ -518,3 +518,8 @@ Completed the guarded DoAction path using the exact action ID from the latest Ge
 ### Phase 4 progress — stricter identity and variable request validation
 
 Tightened the explicit TwitchGetUserGlobal helper to require a numeric stable Twitch user ID and bounded, non-empty variable names. GetGlobal now also rejects empty or overlong names. The explicit GetUserPronouns helper validates Twitch login syntax and normalizes logins to lowercase before sending the request. These are request-boundary checks only: no viewer identity is added to stream summaries, no viewer notes are automatically changed, and pronouns remain neither fetched nor stored automatically. Regression tests cover invalid IDs, names and logins plus exact request payloads; consolidated test execution and live API verification remain pending.
+
+
+### Development validation policy
+
+The repository's automatic GitHub Actions validation workflow has been removed from the develop branch to prevent push/pull-request runs and notification email spam. Regression tests remain in the repository and are intended to be run manually by the owner from a local checkout after the implementation phase is complete. No GitHub Actions workflows should be reintroduced unless the owner explicitly requests them.
