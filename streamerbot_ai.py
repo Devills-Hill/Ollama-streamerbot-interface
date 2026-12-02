@@ -72,6 +72,17 @@ class Settings:
             pass
 
 
+@dataclass(frozen=True)
+class NormalizedEvent:
+    """Consistent representation of a Streamer.bot event envelope."""
+    timestamp: Any
+    parsed_timestamp: datetime | None
+    source: str
+    event_type: str
+    data: dict[str, Any]
+    raw: dict[str, Any]
+
+
 class Tooltip:
     def __init__(self, widget: tk.Widget, text: str):
         self.widget, self.text, self.window = widget, text, None
@@ -616,20 +627,54 @@ class Chatbot:
         self.log(f"Streamer.bot acknowledged the DoAction request for {action_name}; downstream completion is not confirmed.")
         return result
 
-    def _handle_event(self, event: dict[str, Any]):
-        if not isinstance(event, dict):
-            raise TypeError("event payload must be an object")
-        event_meta = event.get("event") or {}
-        if isinstance(event_meta, dict):
-            event_name = f"{event_meta.get('source', '')}.{event_meta.get('type', '')}".lower()
+    @staticmethod
+    def normalize_event(packet: dict[str, Any]) -> NormalizedEvent:
+        """Normalize Streamer.bot's standard event envelope without discarding its raw data."""
+        if not isinstance(packet, dict):
+            raise TypeError("event packet must be an object")
+        metadata = packet.get("event") or {}
+        if isinstance(metadata, dict):
+            source = str(metadata.get("source") or "").strip()
+            event_type = str(metadata.get("type") or "").strip()
+        elif isinstance(metadata, str):
+            # Retain compatibility with older/non-standard event packets.
+            source, event_type = "", metadata.strip()
         else:
-            event_name = str(event_meta).lower()
-        data = event.get("data") or {}
+            raise TypeError("event metadata must be an object or string")
+
+        data = packet.get("data")
+        if data is None:
+            data = {}
         if not isinstance(data, dict):
             raise TypeError("event data must be an object")
-        if "streamoffline" in event_name or (
-            str(data.get("type", "")).lower() == "offline"
-        ):
+
+        raw_timestamp = packet.get("timeStamp", packet.get("timestamp"))
+        parsed_timestamp = None
+        try:
+            if isinstance(raw_timestamp, (int, float)) and not isinstance(raw_timestamp, bool):
+                parsed_timestamp = datetime.fromtimestamp(raw_timestamp, tz=timezone.utc)
+            elif isinstance(raw_timestamp, str) and raw_timestamp.strip():
+                parsed_timestamp = datetime.fromisoformat(
+                    raw_timestamp.strip().replace("Z", "+00:00")
+                )
+        except (OverflowError, OSError, TypeError, ValueError):
+            # Keep the original timestamp even when its format is unfamiliar.
+            parsed_timestamp = None
+
+        return NormalizedEvent(
+            timestamp=raw_timestamp,
+            parsed_timestamp=parsed_timestamp,
+            source=source,
+            event_type=event_type,
+            data=data,
+            raw=packet,
+        )
+
+    def _handle_event(self, event: dict[str, Any]):
+        normalized = self.normalize_event(event)
+        event_name = f"{normalized.source}.{normalized.event_type}".lower()
+        data = normalized.data
+        if "streamoffline" in event_name or str(data.get("type", "")).lower() == "offline":
             with self.context_lock:
                 self.context.clear()
             self.log("Stream ended — conversation context cleared")
