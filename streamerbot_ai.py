@@ -1926,9 +1926,11 @@ class App(tk.Tk):
     def refresh_memory_view(self):
         topics = {}
         event_summaries = []
+        topic_threads = {}
         if self.bot:
             snapshot = self.bot.diagnostics_snapshot()
             topics = snapshot.get("stream_topics", {})
+            topic_threads = snapshot.get("stream_topic_threads", {})
             event_summaries = snapshot.get("recent_stream_event_context", [])
         lines = [
             "Conversation memory: rolling recent-message context (see Generation tab).",
@@ -1938,6 +1940,13 @@ class App(tk.Tk):
         lines.extend(f"- {topic} (seen {count} time(s))" for topic, count in topics.items())
         if not topics:
             lines.append("- No topic keywords retained.")
+        lines.extend(["", "Ongoing topic threads (keyword-only):"])
+        lines.extend(
+            f"- {topic} — {details.get('mentions', 0)} mention(s), last active turn {details.get('last_turn', 0)}"
+            for topic, details in topic_threads.items()
+        )
+        if not topic_threads:
+            lines.append("- No topic threads retained.")
         lines.extend(["", "Recent event summaries:"])
         lines.extend(f"- {item}" for item in event_summaries)
         if not event_summaries:
