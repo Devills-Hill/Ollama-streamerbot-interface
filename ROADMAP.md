@@ -556,3 +556,8 @@ Hardened the active-viewer summary to reject malformed or excessively large view
 ### Phase 4 progress — capability discovery response validation
 
 Added strict response-shape validation for GetInfo, GetEvents, GetBroadcaster, GetActions, GetCommands and GetCodeTriggers. Discovery results are validated before they are cached or exposed to UI callbacks. Catalog/list sizes and text fields are bounded, malformed descriptors are rejected, and code-trigger entries must carry their actual eventName identifier. Invalid discovery results remain unavailable rather than being treated as an empty successful capability list. Regression tests cover valid and malformed response shapes. Full test execution and live-instance verification remain deferred.
+
+
+### Phase 4 progress — emote catalog validation
+
+Twitch emote catalog responses are now validated and reduced to bounded name/type metadata before cache storage. Provider URLs, IDs and arbitrary fields are discarded; prompt context includes only matching emote names present in the current addressed message. Malformed and oversized catalogs are rejected safely. Regression tests added; full suite/live verification remain pending.
