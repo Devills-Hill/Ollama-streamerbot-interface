@@ -83,6 +83,18 @@ class StreamerbotResponseValidationTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     Chatbot.summarize_credits(response)
 
+
+    def test_safe_global_value_helper_returns_only_validated_scalar(self):
+        chatbot = object.__new__(Chatbot)
+        chatbot.get_global_variable = lambda name, persisted=False: {
+            "status": "ok", "variable": name, "value": "streaming"
+        }
+        self.assertEqual(chatbot.get_global_value("stream_title"), "streaming")
+        chatbot.get_global_variable = lambda name, persisted=False: {
+            "status": "ok", "variable": "different", "value": "must not leak"
+        }
+        self.assertIsNone(chatbot.get_global_value("stream_title"))
+
     def test_global_response_does_not_accept_non_string_echo(self):
         self.assertIsNone(Chatbot.validate_global_response(
             {"status": "ok", "variable": 123, "value": "wrong"}, "stream_title"
