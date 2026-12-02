@@ -546,3 +546,8 @@ Added a default-off control in the Streamer.bot settings. When enabled, only a m
 ### Phase 4 progress — typed WebSocket request payload builders
 
 Added reusable, independently testable payload builders for GetGlobals/GetGlobal, TwitchGetUserGlobal/TwitchGetUserGlobals, GetUserPronouns and SendMessage. Each builder validates identifiers, platform scope, persistence flags and message bounds before the request is sent. Existing helper methods now use these builders so validation cannot drift between UI/runtime call paths. Cross-viewer user-global retrieval remains explicit and is never connected to prompts or viewer memory. Regression tests cover valid payloads and rejected inputs. The broader request-layer item remains open while remaining API helpers receive typed builders and response-shape validation; tests and live-instance verification remain deferred.
+
+
+### Phase 4 progress — strict privacy-safe response validation
+
+Hardened the active-viewer summary to reject malformed or excessively large viewer lists and invalid role/subscription fields before reducing records to anonymous aggregate counts. Added a reusable GetGlobal response validator that requires a successful response, an exact requested-variable echo and a sanitized scalar value before selected globals can enter the prompt bridge. Regression tests cover malformed payloads, response mismatch, bounds and identity removal. These are implementation changes only; full tests and live Streamer.bot verification remain deferred.
