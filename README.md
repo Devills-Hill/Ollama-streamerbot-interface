@@ -100,3 +100,8 @@ Capability discovery is tied to the connection generation that started it. If th
 ### Worker lifecycle
 
 The start/stop lifecycle now guards startup with a lock and reuses an existing reply consumer if it is still alive. This matters when an Ollama generation is in progress as Stop is pressed: restarting the socket supervisor will not create a second thread consuming the same reply queue. Focused tests cover reusing a live reply worker and creating one when none exists. These tests have been added but not executed yet.
+
+
+### Reconnect-safe subscription updates
+
+Live subscription replacement is serialized within the client and bound to the connection generation on which it began. Requests from superseded sessions cannot satisfy current waiters, and a late subscription result cannot overwrite the active subscription preferences after reconnect. Rollback is attempted only on the same still-current connection. Unit tests cover stale-generation response isolation and rejection before sending; execution and live-instance verification remain outstanding.
