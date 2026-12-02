@@ -516,6 +516,7 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
     def stop(self):
         self.stop_event.set()
         self.connected.clear()
+        self.stream_is_live = False
         try:
             if self.ws:
                 self.ws.close()
@@ -606,6 +607,7 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
                         continue
             except Exception as exc:
                 self.connected.clear()
+                self.stream_is_live = False
                 if not self.stop_event.is_set():
                     self.log(f"Streamer.bot connection error ({type(exc).__name__}): {exc}")
                     self.status(f"Reconnecting in {retry_delay} seconds…")
