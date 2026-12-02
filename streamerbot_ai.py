@@ -40,6 +40,7 @@ class Settings:
     stream_events_json: str = '{"Twitch": ["ChatMessage", "StreamOnline", "StreamOffline"]}'
     action_allowlist_json: str = "[]"
     action_argument_defaults_json: str = "{}"
+    action_argument_schemas_json: str = "{}"
     action_execution_enabled: bool = False
     action_cooldown_seconds: int = 30
     bot_login: str = BOT_LOGIN_DEFAULT
@@ -462,6 +463,81 @@ class Chatbot:
             parsed[action_id.strip()] = clean_args
         return parsed
 
+    @staticmethod
+    def parse_action_argument_schemas(raw: str) -> dict[str, dict[str, dict[str, Any]]]:
+        """Validate schemas for fixed action arguments; schemas never accept model-generated values."""
+        try:
+            value = json.loads(raw)
+        except (json.JSONDecodeError, TypeError) as exc:
+            raise ValueError(f"Action argument schemas must be valid JSON: {exc}") from exc
+        if not isinstance(value, dict):
+            raise ValueError("Action argument schemas must be a JSON object keyed by action ID.")
+        parsed: dict[str, dict[str, dict[str, Any]]] = {}
+        allowed_types = {"string", "integer", "number", "boolean"}
+        for action_id, fields in value.items():
+            if not isinstance(action_id, str) or not action_id.strip() or not isinstance(fields, dict):
+                raise ValueError("Each schema must map a non-empty action ID to an argument object.")
+            parsed_fields = {}
+            for name, spec in fields.items():
+                if not isinstance(name, str) or not name.strip() or not isinstance(spec, dict):
+                    raise ValueError("Each schema argument must have a name and an object definition.")
+                if spec.get("type") not in allowed_types:
+                    raise ValueError(f"Schema {action_id}.{name} must use string, integer, number, or boolean.")
+                if "required" in spec and not isinstance(spec["required"], bool):
+                    raise ValueError(f"Schema {action_id}.{name}: required must be boolean.")
+                for bound in ("min", "max", "min_length", "max_length"):
+                    if bound in spec and (isinstance(spec[bound], bool) or not isinstance(spec[bound], (int, float)) or not math.isfinite(spec[bound])):
+                        raise ValueError(f"Schema {action_id}.{name}: {bound} must be a finite number.")
+                if "min_length" in spec and (spec["type"] != "string" or int(spec["min_length"]) != spec["min_length"] or spec["min_length"] < 0):
+                    raise ValueError(f"Schema {action_id}.{name}: min_length must be a non-negative integer for strings.")
+                if "max_length" in spec and (spec["type"] != "string" or int(spec["max_length"]) != spec["max_length"] or spec["max_length"] < 0):
+                    raise ValueError(f"Schema {action_id}.{name}: max_length must be a non-negative integer for strings.")
+                if "min" in spec and "max" in spec and spec["min"] > spec["max"]:
+                    raise ValueError(f"Schema {action_id}.{name}: min cannot exceed max.")
+                if "enum" in spec and (not isinstance(spec["enum"], list) or not spec["enum"] or any(isinstance(v, (dict, list)) or v is None for v in spec["enum"])):
+                    raise ValueError(f"Schema {action_id}.{name}: enum must be a non-empty list of scalar values.")
+                parsed_fields[name] = dict(spec)
+            parsed[action_id.strip()] = parsed_fields
+        return parsed
+
+    @staticmethod
+    def validate_action_argument_values(action_id: str, defaults: dict[str, dict[str, Any]],
+                                        schemas: dict[str, dict[str, dict[str, Any]]]) -> dict[str, Any]:
+        values = defaults.get(action_id, {})
+        schema = schemas.get(action_id)
+        if schema is None:
+            return values
+        unknown = set(values) - set(schema)
+        if unknown:
+            raise ValueError(f"Action {action_id}: arguments not defined in its schema: {', '.join(sorted(unknown))}")
+        for name, spec in schema.items():
+            if spec.get("required", False) and name not in values:
+                raise ValueError(f"Action {action_id}: required argument {name!r} has no configured default.")
+            if name not in values:
+                continue
+            value, kind = values[name], spec["type"]
+            valid = (
+                (kind == "string" and isinstance(value, str)) or
+                (kind == "boolean" and isinstance(value, bool)) or
+                (kind == "integer" and isinstance(value, int) and not isinstance(value, bool)) or
+                (kind == "number" and isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value))
+            )
+            if not valid:
+                raise ValueError(f"Action {action_id}: argument {name!r} must be {kind}.")
+            if kind == "string":
+                if "min_length" in spec and len(value) < spec["min_length"]:
+                    raise ValueError(f"Action {action_id}: argument {name!r} is shorter than min_length.")
+                if "max_length" in spec and len(value) > spec["max_length"]:
+                    raise ValueError(f"Action {action_id}: argument {name!r} exceeds max_length.")
+            if kind in {"integer", "number"}:
+                if "min" in spec and value < spec["min"]:
+                    raise ValueError(f"Action {action_id}: argument {name!r} is below its minimum.")
+                if "max" in spec and value > spec["max"]:
+                    raise ValueError(f"Action {action_id}: argument {name!r} exceeds its maximum.")
+            if "enum" in spec and value not in spec["enum"]:
+                raise ValueError(f"Action {action_id}: argument {name!r} is not one of its allowed values.")
+        return values
+
     def execute_allowed_action(self, action_id: str, arguments: dict[str, Any] | None = None) -> dict[str, Any]:
         """Execute an allowlisted action using only its saved, user-authored arguments."""
         if not self.settings.action_execution_enabled:
@@ -484,7 +560,8 @@ class Chatbot:
         if arguments not in (None, {}):
             raise PermissionError("Runtime-supplied arguments are not accepted; configure fixed defaults in the Streamer.bot tab.")
         configured = self.parse_action_argument_defaults(self.settings.action_argument_defaults_json)
-        action_args = configured.get(action_id, {})
+        schemas = self.parse_action_argument_schemas(self.settings.action_argument_schemas_json)
+        action_args = self.validate_action_argument_values(action_id, configured, schemas)
         result = self.request("DoAction", timeout=15, action={"id": action_id}, args=action_args)
         self.action_last_run[action_id] = now
         self.log(f"Allowlisted Streamer.bot action accepted: {action.get('name', action_id)}")
@@ -671,7 +748,8 @@ class App(tk.Tk):
         "Bot login": "Your bot's Twitch login, without the @. Messages from this account are ignored to prevent response loops. Only explicit mentions or replies to this account trigger a response.",
         "Event subscriptions JSON": "Choose exactly which Streamer.bot events this app receives. Use a JSON object whose keys are event categories and whose values are lists of event names. GetEvents in the Activity log shows what your connected Streamer.bot version supports. Keep subscriptions focused: high-volume events can create unnecessary traffic.",
         "Action allowlist JSON": "A JSON array containing only exact action IDs copied from the GetActions discovery result. Keep the global action switch off until you have reviewed every allowed action in Streamer.bot.",
-        "Action argument defaults JSON": "Optional fixed arguments for allowed actions, keyed by exact action ID. Example: {\\"ACTION-ID\\": {\\"message\\": \\"Hello\\", \\"count\\": 1}}. Values must be strings, numbers, or booleans. These are configured by you and are never generated from viewer text or by Ollama. Leave an action out or use an empty object for no arguments.",
+        "Action argument defaults JSON": "Optional fixed arguments for allowed actions, keyed by exact action ID. These values are configured by you and are never generated from viewer text or Ollama.",
+        "Action argument schemas JSON": "Optional per-action validation rules keyed by exact action ID. Each argument supports type (string, integer, number, boolean), required, min/max for numbers, min_length/max_length for strings, and enum for allowed scalar values. If a schema is supplied, every configured default must match it; required arguments must have defaults.",
         "Action cooldown seconds": "Minimum delay between executions of the same allowlisted action. This is a per-action safety limit.",
         "System prompt": "Core behavior and style instructions sent to the model on every request. Keep it focused and concise; it defines the bot's persona and safety boundaries.",
         "Context messages": "Number of individual chat messages retained in the rolling context window, counting both viewer messages and bot replies. A larger value gives the model more conversation history but uses more context tokens. Context is cleared when Streamer.bot reports the stream going offline or online.",
@@ -732,6 +810,7 @@ class App(tk.Tk):
         self._text_area(connection, "Event subscriptions JSON", "stream_events_json", self.settings.stream_events_json)
         self._text_area(connection, "Action allowlist JSON", "action_allowlist_json", self.settings.action_allowlist_json)
         self._text_area(connection, "Action argument defaults JSON", "action_argument_defaults_json", self.settings.action_argument_defaults_json)
+        self._text_area(connection, "Action argument schemas JSON", "action_argument_schemas_json", self.settings.action_argument_schemas_json)
         action_frame = ttk.LabelFrame(connection, text="Discovered Streamer.bot actions", padding=6)
         action_frame.pack(fill="both", expand=True, pady=(6, 4))
         ttk.Label(action_frame, text="Refresh capabilities to load action IDs. Select actions below, then add or remove them from the allowlist.").pack(anchor="w")
@@ -808,6 +887,8 @@ class App(tk.Tk):
             self.action_allowlist_widget = text
         elif key == "action_argument_defaults_json":
             self.action_argument_defaults_widget = text
+        elif key == "action_argument_schemas_json":
+            self.action_argument_schemas_widget = text
         Tooltip(text, self.TOOLTIPS.get(label, ""))
 
     def _read_settings(self) -> Settings:
@@ -825,10 +906,14 @@ class App(tk.Tk):
         values["stream_events_json"] = self.events_widget.get("1.0", "end").strip()
         values["action_allowlist_json"] = self.action_allowlist_widget.get("1.0", "end").strip()
         values["action_argument_defaults_json"] = self.action_argument_defaults_widget.get("1.0", "end").strip()
+        values["action_argument_schemas_json"] = self.action_argument_schemas_widget.get("1.0", "end").strip()
         values["action_execution_enabled"] = self.action_enabled_var.get()
         Chatbot.parse_subscriptions(values["stream_events_json"])
         Chatbot.parse_action_allowlist(values["action_allowlist_json"])
-        Chatbot.parse_action_argument_defaults(values["action_argument_defaults_json"])
+        defaults = Chatbot.parse_action_argument_defaults(values["action_argument_defaults_json"])
+        schemas = Chatbot.parse_action_argument_schemas(values["action_argument_schemas_json"])
+        for action_id in set(defaults) | set(schemas):
+            Chatbot.validate_action_argument_values(action_id, defaults, schemas)
         candidate = Settings(**{**asdict(self.settings), **values})
         self._validate_settings(candidate)
         return candidate
