@@ -1085,3 +1085,47 @@ class ActiveViewerSummaryTests(unittest.TestCase):
             "total": 1, "subscribed": 1, "moderators": 1, "broadcasters": 0,
         })
         bot.request.assert_called_once_with("GetActiveViewers")
+
+
+class SelectedGlobalContextTests(unittest.TestCase):
+    def test_global_allowlist_is_bounded_deduplicated_and_rejects_secrets(self):
+        self.assertEqual(
+            Chatbot.parse_global_allowlist('["StreamTitle", "Game", "streamtitle"]'),
+            ["StreamTitle", "Game"],
+        )
+        with self.assertRaises(ValueError):
+            Chatbot.parse_global_allowlist('["ApiToken"]')
+        with self.assertRaises(ValueError):
+            Chatbot.parse_global_allowlist('{"Game": true}')
+
+    def test_global_values_are_scalar_and_bounded(self):
+        self.assertEqual(Chatbot.sanitize_global_value("  Just Chatting  "), "Just Chatting")
+        self.assertEqual(Chatbot.sanitize_global_value(42), 42)
+        self.assertIsNone(Chatbot.sanitize_global_value({"nested": "data"}))
+        self.assertIsNone(Chatbot.sanitize_global_value("https://example.com"))
+        self.assertIsNone(Chatbot.sanitize_global_value("x" * 161))
+
+    def test_only_allowlisted_global_values_are_requested_and_returned(self):
+        bot = Chatbot(
+            Settings(streamerbot_global_allowlist_json='["StreamTitle", "ViewerCount"]'),
+            lambda _: None, lambda _: None,
+        )
+        bot.get_global_variable = Mock(side_effect=[
+            {"status": "ok", "variable": "StreamTitle", "value": "Science stream"},
+            {"status": "ok", "variable": "ViewerCount", "value": 17},
+        ])
+        self.assertEqual(
+            bot.get_selected_global_context(),
+            {"StreamTitle": "Science stream", "ViewerCount": 17},
+        )
+        self.assertEqual(
+            [call.args[0] for call in bot.get_global_variable.call_args_list],
+            ["StreamTitle", "ViewerCount"],
+        )
+
+    def test_failed_or_mismatched_global_responses_fail_closed(self):
+        bot = Chatbot(Settings(streamerbot_global_allowlist_json='["Game"]'), lambda _: None, lambda _: None)
+        bot.get_global_variable = Mock(return_value={
+            "status": "ok", "variable": "DifferentGlobal", "value": "unexpected",
+        })
+        self.assertEqual(bot.get_selected_global_context(), {})
