@@ -177,7 +177,7 @@ The current application uses the WebSocket for a narrow subscription to chat and
 
 - [x] Convert selected non-chat events into bounded, concise, allowlisted context summaries for replies; never pass raw event payloads to Ollama (implemented; runtime verification pending).
 - [x] Let selected stream and OBS events inform temporary stream memory through bounded, categorized metadata-only summaries; raw payload text and viewer identities are excluded, and the summaries reset at stream boundaries or manual memory clear (regression tests added; execution/runtime verification pending).
-- [ ] Associate eligible viewer events with the matching stable viewer ID for carefully scoped viewer-memory context, without automatically creating or changing owner-curated personal notes.
+- [x] Associate eligible Twitch Follow/Cheer/Sub/Resub/GiftSub/reward/FirstWord events with the exact stable numeric viewer ID for short-lived reply context; retain only sanitized event labels in a bounded in-memory map (10-minute expiry, three hints per viewer, 100 viewer keys), never persist IDs/events or modify owner-curated notes (regression tests added; execution pending).
 - [x] Classify stream-awareness events into community, stream, OBS, milestone and other categories; expose in-memory category counts and recent summaries in diagnostics (implemented; runtime verification pending).
 - [x] Add optional, category-configurable prewritten reactions for recognized community, stream, milestone and OBS event types; keep disabled by default, avoid event payload/model text, and apply a global cooldown plus rolling hourly cap (implemented; runtime verification pending).
 - [x] Guard event reactions with a default-off master switch, validated category selection, global cooldown, rolling hourly cap and background send thread (implemented; runtime verification pending).
@@ -528,4 +528,10 @@ The repository's automatic GitHub Actions validation workflow has been removed f
 ### Phase 4 progress — richer privacy-safe event summaries
 
 Expanded the event-family classifier for common Twitch community, stream lifecycle, OBS/recording, and interactive milestone signals. The temporary stream/event-awareness summary now accepts a larger explicit allowlist of numeric counters and measurements (such as bits, months, viewer counts, streaks and progress), capped at four values per event. It continues to exclude arbitrary payload fields, message text, usernames, IDs, scene names, raw packets, booleans and non-finite numbers. ChatMessage bodies remain excluded. Added regression tests for event-family classification, metric allowlisting, bounds and chat-body exclusion. Tests have been added but not executed; per-platform payload verification and event-specific reactions remain outstanding.
+
+
+
+### Phase 4 progress — stable-ID-scoped viewer event continuity
+
+Eligible Twitch Follow, Cheer, subscription, gift-sub, reward-redemption and FirstWord events can now provide a small temporary context hint to a later addressed message from the same stable numeric Twitch user ID. The in-memory index retains only a sanitized event category/type label and monotonic timestamp; the numeric ID is used only as a lookup key and is never placed in the prompt, diagnostics or persistent viewer notes. Hints expire after 10 minutes, are limited to three per viewer and 100 viewer keys, and clear at stream start/end or manual stream-memory clearing. The feature requires event awareness or temporary stream memory to be enabled, and never creates or edits owner-curated personal notes. Regression tests cover ID isolation, eligible-event filtering, opt-in, expiry, bounds, reset and identity exclusion. Tests and live payload verification remain outstanding.
 
