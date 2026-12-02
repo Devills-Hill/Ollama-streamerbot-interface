@@ -226,6 +226,29 @@ class StreamerbotResponseValidationTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     Chatbot.validate_twitch_user_globals_response(response, "points")
 
+    def test_authentication_mode_supports_optional_and_enforced_server_auth(self):
+        self.assertEqual(Chatbot.authentication_mode({}, ""), "disabled")
+        self.assertEqual(
+            Chatbot.authentication_mode({"salt": "s", "challenge": "c"}, ""),
+            "privileged-only",
+        )
+        self.assertEqual(
+            Chatbot.authentication_mode({"salt": "s", "challenge": "c"}, "secret"),
+            "authenticated",
+        )
+
+    def test_handshake_request_rejects_unrelated_response_instead_of_discarding_it(self):
+        chatbot = object.__new__(Chatbot)
+        class FakeSocket:
+            def settimeout(self, _timeout):
+                pass
+            def recv(self):
+                return '{"id":"different-id","status":"ok"}'
+        chatbot.ws = FakeSocket()
+        chatbot._send = lambda _payload: None
+        with self.assertRaisesRegex(RuntimeError, "unrelated response"):
+            chatbot._handshake_request({"request": "Subscribe"}, timeout=0.1)
+
     def test_request_envelope_accepts_valid_api_request(self):
         self.assertIsNone(Chatbot.validate_request_envelope(
             "GetInfo", 10, {"includeMetadata": True}
