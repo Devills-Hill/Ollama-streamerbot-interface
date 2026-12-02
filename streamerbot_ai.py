@@ -455,11 +455,11 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
                 raise ValueError("Milestone interval must be an integer from 1 to 100000.")
             if not isinstance(note, str) or not note.strip() or len(note) > 120:
                 raise ValueError("Milestone note must be non-empty text of at most 120 characters.")
+            Chatbot.validate_viewer_note_text(note)
             normalized_event = f"{event_key.split('/', 1)[0].casefold()}/{event_key.split('/', 1)[1]}"
             identity = (normalized_event.casefold(), every)
             if identity in seen:
                 continue
-            Chatbot.validate_viewer_note_text(note)
             seen.add(identity)
             cleaned.append({"event": normalized_event, "every": every, "note": note.strip()})
         return cleaned
@@ -2661,6 +2661,8 @@ class App(tk.Tk):
             self.event_reaction_categories_widget = text
         elif key == "community_jokes_json":
             self.community_jokes_widget = text
+        elif key == "community_milestones_json":
+            self.community_milestones_widget = text
         Tooltip(text, self.TOOLTIPS.get(label, ""))
 
     def _read_settings(self) -> Settings:
