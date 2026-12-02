@@ -839,7 +839,8 @@ class Chatbot:
                 return
             self.event_reaction_times.append(now)
         self.log(f"Optional event reaction queued for category {category}; cooldown/hourly cap applied.")
-        self._send_reply(templates[category])
+        # Send off the WebSocket event-dispatch thread so the response reader stays free.
+        threading.Thread(target=self._send_reply, args=(templates[category],), daemon=True).start()
 
     def _remember_stream_event(self, normalized: NormalizedEvent):
         if not self.settings.event_awareness_enabled:
@@ -1237,6 +1238,8 @@ class App(tk.Tk):
             self.action_argument_defaults_widget = text
         elif key == "action_argument_schemas_json":
             self.action_argument_schemas_widget = text
+        elif key == "event_reaction_categories_json":
+            self.event_reaction_categories_widget = text
         Tooltip(text, self.TOOLTIPS.get(label, ""))
 
     def _read_settings(self) -> Settings:
@@ -1261,7 +1264,7 @@ class App(tk.Tk):
         values["deduplicate_events"] = self.deduplicate_events_var.get()
         values["event_awareness_enabled"] = self.event_awareness_var.get()
         values["event_reactions_enabled"] = self.event_reactions_var.get()
-        values["event_reaction_categories_json"] = self.fields["event_reaction_categories_json"].get()
+        values["event_reaction_categories_json"] = self.event_reaction_categories_widget.get("1.0", "end").strip()
         Chatbot.parse_event_reaction_categories(values["event_reaction_categories_json"])
         Chatbot.parse_subscriptions(values["stream_events_json"])
         Chatbot.parse_action_allowlist(values["action_allowlist_json"])
@@ -1312,6 +1315,8 @@ class App(tk.Tk):
         try:
             self.settings = self._read_settings()
             self.settings.save()
+            if self.bot:
+                self.bot.settings = self.settings
             self.log("Settings saved")
             return True
         except (ValueError, TypeError) as exc:
