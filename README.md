@@ -400,3 +400,8 @@ The runner discovers installed models automatically. To compare a chosen subset,
 ### Stream lifecycle reset consolidation
 
 StreamOnline and StreamOffline now share one explicit session-reset method. It clears rolling conversation context, temporary event summaries, stable-ID-keyed ephemeral viewer event hints, topic/question threads, counters and personality momentum, then sets the correct live/offline state. Manual stream-memory clearing remains separate and intentionally preserves rolling chat history. Added focused regression tests for start, end and manual-clear semantics. These tests are code-level coverage; live Streamer.bot event delivery remains unverified.
+
+
+### Model evaluation harness regression coverage
+
+Added offline unit tests for the local model evaluation runner. They verify the fixed behavioural case set, Ollama model discovery/deduplication, successful response/latency reporting, manual-review fields and graceful per-model timeout handling. The runner can therefore complete a comparison report even when one model fails, while making the failure visible rather than silently treating it as a poor-quality answer. Real multi-model comparison and subjective scoring still require installed local models and owner review.
