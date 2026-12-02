@@ -903,3 +903,60 @@ class VoiceSignatureTests(unittest.TestCase):
         identity = Chatbot.CHARACTER_IDENTITY
         self.assertIn("Vary your wording naturally", identity)
         self.assertIn("A verbal quirk is optional seasoning", identity)
+
+
+class StreamQuestionContinuityTests(unittest.TestCase):
+    def test_question_detection_is_conservative(self):
+        self.assertTrue(Chatbot.is_question_like("What is quantum computing?"))
+        self.assertTrue(Chatbot.is_question_like("How do robots learn"))
+        self.assertFalse(Chatbot.is_question_like("Robots are fascinating"))
+        self.assertFalse(Chatbot.is_question_like(""))
+
+    def test_question_topics_store_only_bounded_keywords_and_counts(self):
+        bot = Chatbot(Settings(stream_memory_enabled=True), lambda _: None, lambda _: None)
+        bot._remember_stream_thread("What is quantum computing?")
+        bot._remember_stream_question("What is quantum computing?")
+        self.assertEqual(len(bot.stream_question_threads), 1)
+        key, details = next(iter(bot.stream_question_threads.items()))
+        self.assertEqual(key, "computing + quantum")
+        self.assertEqual(details, {"occurrences": 1, "last_turn": 1})
+        self.assertNotIn("What", key)
+
+    def test_question_topics_are_disabled_with_stream_memory_off(self):
+        bot = Chatbot(Settings(stream_memory_enabled=False), lambda _: None, lambda _: None)
+        bot._remember_stream_thread("What is quantum computing?")
+        bot._remember_stream_question("What is quantum computing?")
+        self.assertEqual(bot.stream_question_threads, {})
+
+    def test_question_theme_summary_ages_out_and_never_claims_unresolved(self):
+        summary = Chatbot.summarize_question_threads(
+            {"computing + quantum": {"occurrences": 2, "last_turn": 4},
+             "robotics + sensors": {"occurrences": 1, "last_turn": 0}},
+            current_turn=7,
+        )
+        self.assertEqual(len(summary), 1)
+        self.assertEqual(summary[0]["status"], "recent")
+        self.assertEqual(summary[0]["age_turns"], 3)
+
+    def test_prompt_uses_question_theme_metadata_not_original_question(self):
+        response = Mock()
+        response.raise_for_status.return_value = None
+        response.json.return_value = {"message": {"content": "Quantum computing uses qubits."}}
+        bot = Chatbot(Settings(model="test-model", stream_memory_enabled=True), lambda _: None, lambda _: None)
+        bot.stream_topic_turn = 5
+        bot.stream_question_threads = {"computing + quantum": {"occurrences": 2, "last_turn": 4}}
+        with patch("streamerbot_ai.requests.post", return_value=response) as post:
+            bot._generate("Ada", "Can you explain quantum computing?")
+        messages = post.call_args.kwargs["json"]["messages"]
+        context = next(item["content"] for item in messages
+                       if "recent question-topic themes" in item["content"])
+        self.assertIn("computing + quantum", context)
+        self.assertIn("NOT an unresolved-question list", context)
+        self.assertIn("never claim an old question is unanswered", context)
+        self.assertNotIn("Can you explain quantum computing?", context)
+
+    def test_question_threads_clear_with_stream_memory(self):
+        bot = Chatbot(Settings(stream_memory_enabled=True), lambda _: None, lambda _: None)
+        bot.stream_question_threads = {"computing + quantum": {"occurrences": 1, "last_turn": 1}}
+        bot.clear_stream_memory()
+        self.assertEqual(bot.stream_question_threads, {})
