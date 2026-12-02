@@ -5,7 +5,7 @@ This roadmap tracks the evolution of **saint_prototypr_nr5** into a distinctive,
 The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and eccentricity—while creating an original character rather than copying film dialogue.
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
-**Status key:** `[ ]` planned · `[x]` completed
+**Status key:** [ ] planned · [x] completed
 
 ---
 
@@ -17,6 +17,8 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 - Keep the existing mention/reply-only behaviour as the default. Any proactive chat behaviour must be optional and rate-limited.
 - Make memory transparent and configurable, with controls for retention and privacy.
 - Keep Ollama local and use models already installed on the user's machine.
+- Treat Streamer.bot's WebSocket API as the primary real-time integration and control channel—not merely a chat-message feed.
+- Use Streamer.bot for executing configured stream actions; Number 5 may request only explicitly permitted actions, never arbitrary unrestricted control.
 
 ## Phase 1 — Character foundation
 
@@ -79,14 +81,89 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 - [ ] Test memory isolation so one viewer's private context is not exposed to another viewer.
 - [ ] Test that memory is used naturally and does not cause Number 5 to pretend to remember information that was never retained.
 
-## Phase 4 — Streamer.bot awareness
+## Phase 4 — Full Streamer.bot WebSocket integration
 
-- [ ] Expand Streamer.bot event handling so Number 5 can be aware of relevant stream events.
-- [ ] Decide which event types should be available to the character (for example stream start/end and selected chat/community events).
-- [ ] Convert events into concise, structured context rather than dumping raw event payloads into prompts.
-- [ ] Add configurable event reactions and ensure events cannot bypass chat safety or rate limits.
-- [ ] Allow Number 5 to make relevant observations about chat activity when the feature is enabled.
-- [ ] Preserve the existing mention/reply-only chat response behaviour unless the user explicitly enables additional behaviour.
+The current application uses the WebSocket for a narrow subscription to chat and stream online/offline events and sends chat replies. Expand this into a reusable, documented API client with discovery, subscriptions, request/response handling and safe action execution.
+
+### 4.1 Connection, authentication and protocol
+
+- [ ] Verify the connection and authentication handshake against the current official Streamer.bot WebSocket protocol.
+- [ ] Support configurable host, port, endpoint, TLS (ws:// and wss://) and authentication options.
+- [ ] Handle authentication modes correctly, including privileged-request authentication and enforced authentication.
+- [ ] Implement unique request IDs and a pending-request/response correlation mechanism.
+- [ ] Handle successful responses, error responses, timeouts, unknown IDs and disconnects without confusing event packets with request responses.
+- [ ] Wait for and verify Subscribe acknowledgements before reporting subscriptions as active.
+- [ ] Add clean unsubscribe and reconnect/resubscribe behaviour.
+- [ ] Add connection diagnostics and show Streamer.bot instance/version information where available.
+
+### 4.2 Discover the connected Streamer.bot instance
+
+- [ ] Use GetInfo to identify the connected Streamer.bot instance and version.
+- [ ] Use GetEvents to discover the events supported by the actual connected instance; do not rely solely on a hardcoded event list.
+- [ ] Use GetBroadcaster to discover connected platforms and broadcaster/bot account information.
+- [ ] Use GetActions to discover available Streamer.bot actions.
+- [ ] Use GetCommands to discover configured chat commands.
+- [ ] Use GetCodeTriggers to discover available code triggers.
+- [ ] Present discovered capabilities in the application and refresh them after reconnecting.
+- [ ] Handle unavailable requests or features gracefully when a Streamer.bot version does not support them.
+
+### 4.3 Configurable event subscriptions
+
+- [ ] Build an event-subscription manager driven by the GetEvents response.
+- [ ] Allow users to choose event categories and individual event types rather than subscribing blindly to every event.
+- [ ] Persist subscription preferences and reapply them after reconnecting.
+- [ ] Support Subscribe and UnSubscribe, including partial subscription changes.
+- [ ] Parse the standard event envelope (timeStamp, event.source, event.type, data) robustly.
+- [ ] Normalize event payloads into structured internal events while retaining source/type and relevant original data for diagnostics.
+- [ ] Add event filtering, deduplication where appropriate, and configurable event-volume controls.
+- [ ] Avoid subscribing to every event by default; offer sensible presets and explain high-volume subscriptions.
+
+### 4.4 Useful event coverage
+
+- [ ] **Twitch chat and community:** ChatMessage, ChatMessageDeleted, Follow, Cheer, Sub, ReSub, GiftSub, GiftBomb, Raid, Whisper/BotWhisper, FirstWord, ViewerCountUpdate, PresentViewers, shoutouts and moderation events.
+- [ ] **Twitch channel and stream state:** StreamOnline, StreamOffline, StreamUpdate, BroadcastUpdate, AdRun, follower/subscriber/unique chat mode changes, slow mode and shield mode changes.
+- [ ] **Twitch interactive features:** RewardRedemption and reward changes, polls, predictions, Hype Train, goals, community goals, charity events and relevant Power Up events.
+- [ ] **OBS and streaming software:** connection/disconnection, scene changes, streaming started/stopped, recording started/stopped and supported application/vendor events.
+- [ ] **Streamer.bot/application events:** action added/updated/deleted, command changes, custom events, raw action/subaction events and application lifecycle events.
+- [ ] **Other connected integrations/platforms:** discover and optionally support events from YouTube, Kick, Streamlabs, StreamElements, Patreon, Ko-fi, Tipeee, Treat Stream and other categories exposed by the connected instance.
+- [ ] Provide event presets such as Chat Only, Community, Stream Awareness, OBS Awareness and Advanced/Custom.
+- [ ] Map selected events to Number 5's awareness and memory only when the user enables them.
+
+### 4.5 WebSocket requests and capabilities
+
+- [ ] Implement a reusable request layer for supported WebSocket API requests, with typed payload builders and response validation.
+- [ ] **Messaging:** use SendMessage for configured platform chat output; support platform and bot/internal options exposed by the API.
+- [ ] **Actions:** use DoAction by discovered action ID or name, with optional arguments.
+- [ ] **Code triggers:** support ExecuteCodeTrigger with configured trigger names and validated arguments.
+- [ ] **Broadcaster and instance context:** support GetBroadcaster and GetInfo.
+- [ ] **Live community context:** support GetActiveViewers when enabled and appropriate.
+- [ ] **Commands and triggers:** support discovery using GetCommands and GetCodeTriggers.
+- [ ] **Emotes:** support TwitchGetEmotes and YouTubeGetEmotes for context-aware chat responses where useful.
+- [ ] **Global variables:** support GetGlobals and GetGlobal for explicitly selected Streamer.bot globals.
+- [ ] **Per-viewer variables:** support TwitchGetUserGlobals and TwitchGetUserGlobal for configured viewer context/memory integrations.
+- [ ] **User context:** support GetUserPronouns only when enabled and useful, respecting missing/unavailable data.
+- [ ] **Credits:** optionally read GetCredits for stream milestones/community context; keep test/reset operations out of normal bot behaviour.
+- [ ] Keep all request methods capability-aware and handle unsupported or unauthorized operations cleanly.
+
+### 4.6 Safe action execution and permissions
+
+- [ ] Create an explicit allowlist of Streamer.bot actions Number 5 is permitted to execute.
+- [ ] Let the user select allowed actions from the discovered GetActions list and configure safe argument schemas/defaults.
+- [ ] Never let raw viewer messages or model-generated text directly choose arbitrary action IDs, action names, code triggers or arguments.
+- [ ] Validate every action request against the allowlist, argument schema, cooldown and permission policy before sending it.
+- [ ] Require explicit confirmation or disable high-impact actions (for example scene changes, stream controls or moderation) unless the user deliberately configures them.
+- [ ] Log action requests and outcomes, with sensitive arguments redacted.
+- [ ] Keep a global kill switch to disable all model-initiated Streamer.bot actions.
+- [ ] Distinguish an accepted WebSocket request from a completed downstream action; report only what the protocol confirms.
+
+### 4.7 Event-to-personality and memory bridge
+
+- [ ] Convert selected events into concise, structured context for Number 5 rather than passing huge raw payloads into Ollama.
+- [ ] Let stream events inform stream memory, viewer events inform eligible viewer memory, and OBS events inform stream awareness.
+- [ ] Allow configurable reactions to follows, raids, cheers, subscriptions, redemptions, milestones and selected OBS changes.
+- [ ] Ensure event reactions obey chat cooldowns, quiet periods, safety rules and proactive-message settings.
+- [ ] Keep event awareness separate from the mention/reply trigger so receiving an event does not automatically cause a chat response.
+- [ ] Preserve event timestamps and source attribution for debugging and context ordering.
 
 ## Phase 5 — Community personality and optional proactive behaviour
 
@@ -111,12 +188,14 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 ## Phase 7 — Integration, reliability and release
 
-- [ ] Integrate the character, personality controls and memory without regressing existing functionality.
+- [ ] Integrate the character, personality controls, memory and WebSocket features without regressing existing functionality.
 - [ ] Verify stream-start and stream-end lifecycle handling, including memory reset behaviour.
-- [ ] Verify reconnects and recovery from Ollama/Streamer.bot outages.
-- [ ] Add tests for prompt assembly, personality settings, memory boundaries and event handling.
-- [ ] Add clear logs and user-facing error messages without logging private viewer memories unnecessarily.
-- [ ] Update the README with setup, configuration, privacy and troubleshooting guidance.
+- [ ] Verify reconnects, authentication renewal where applicable, subscription restoration and recovery from Ollama/Streamer.bot outages.
+- [ ] Add tests for prompt assembly, personality settings, memory boundaries, event normalization, subscriptions, request correlation and action permission checks.
+- [ ] Add a WebSocket diagnostics/test panel for connection state, instance info, discovered events/actions, subscriptions and request errors.
+- [ ] Add clear logs and user-facing error messages without logging passwords, private viewer memories or sensitive action arguments.
+- [ ] Test against a real Streamer.bot instance using a safe test action before enabling live actions.
+- [ ] Update the README with WebSocket setup, authentication, event subscriptions, action permissions, privacy and troubleshooting guidance.
 
 ---
 
@@ -126,12 +205,15 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 2. Personality tab, controls, tooltips and preview chat.
 3. Conversation and stream memory.
 4. Viewer memory with privacy controls.
-5. Streamer.bot event awareness.
-6. Community features and optional proactive messages.
-7. Model evaluation, testing and documentation.
+5. WebSocket protocol/client foundation, discovery and request correlation.
+6. Configurable event subscriptions and event normalization.
+7. Safe action execution and useful request capabilities.
+8. Streamer.bot event awareness and memory integration.
+9. Community features and optional proactive messages.
+10. Model evaluation, testing and documentation.
 
 ## Scope notes
 
 - This roadmap is a plan, not a claim that these features are already implemented.
-- Keep work within this repository: `fabianvdbussche-star/Ollama-streamerbot-interface`.
+- Keep work within this repository: fabianvdbussche-star/Ollama-streamerbot-interface.
 - Prefer small, testable changes and update this roadmap as work is completed or priorities change.
