@@ -659,6 +659,7 @@ class ChatRhythmTests(unittest.TestCase):
         self.assertEqual(set(snapshot), {
             "pace", "messages_last_20_seconds", "messages_last_minute",
             "messages_last_5_minutes", "conversation_active",
+            "viewer_replies_last_30_seconds", "viewer_conversation_active",
         })
 
     def test_chat_rhythm_expires_old_activity_and_can_be_cleared(self):
@@ -677,4 +678,30 @@ class ChatRhythmTests(unittest.TestCase):
         ))
         self.assertTrue(Chatbot.proactive_eligible(
             True, True, True, 600, 300, True, False, [], 1000, 900, 2, "steady"
+        ))
+
+
+    def test_viewer_reply_metadata_detects_conversation_without_retaining_identifiers(self):
+        self.bot.record_viewer_reply(980)
+        self.bot.record_viewer_reply(995)
+        snapshot = self.bot.chat_rhythm_snapshot(1000)
+        self.assertEqual(snapshot["viewer_replies_last_30_seconds"], 2)
+        self.assertTrue(snapshot["viewer_conversation_active"])
+        self.assertTrue(snapshot["conversation_active"])
+        self.assertEqual(set(snapshot), {
+            "pace", "messages_last_20_seconds", "messages_last_minute",
+            "messages_last_5_minutes", "conversation_active",
+            "viewer_replies_last_30_seconds", "viewer_conversation_active",
+        })
+
+    def test_viewer_reply_activity_expires_and_resets_with_chat_rhythm(self):
+        self.bot.record_viewer_reply(900)
+        self.assertEqual(self.bot.chat_rhythm_snapshot(1000)["viewer_replies_last_30_seconds"], 0)
+        self.bot.record_viewer_reply(990)
+        self.bot.clear_chat_rhythm()
+        self.assertFalse(self.bot.chat_rhythm_snapshot(1000)["viewer_conversation_active"])
+
+    def test_proactive_gate_stays_silent_during_viewer_conversation_even_when_quiet(self):
+        self.assertFalse(Chatbot.proactive_eligible(
+            True, True, True, 900, 300, True, False, [], 1000, 900, 2, "quiet", True
         ))
