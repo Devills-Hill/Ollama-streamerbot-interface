@@ -176,7 +176,8 @@ The current application uses the WebSocket for a narrow subscription to chat and
 ### 4.7 Event-to-personality and memory bridge
 
 - [x] Convert selected non-chat events into bounded, concise, allowlisted context summaries for replies; never pass raw event payloads to Ollama (implemented; runtime verification pending).
-- [ ] Let stream events inform stream memory, viewer events inform eligible viewer memory, and OBS events inform stream awareness.
+- [x] Let selected stream and OBS events inform temporary stream memory through bounded, categorized metadata-only summaries; raw payload text and viewer identities are excluded, and the summaries reset at stream boundaries or manual memory clear (regression tests added; execution/runtime verification pending).
+- [ ] Associate eligible viewer events with the matching stable viewer ID for carefully scoped viewer-memory context, without automatically creating or changing owner-curated personal notes.
 - [x] Classify stream-awareness events into community, stream, OBS, milestone and other categories; expose in-memory category counts and recent summaries in diagnostics (implemented; runtime verification pending).
 - [x] Add optional, category-configurable prewritten reactions for recognized community, stream, milestone and OBS event types; keep disabled by default, avoid event payload/model text, and apply a global cooldown plus rolling hourly cap (implemented; runtime verification pending).
 - [x] Guard event reactions with a default-off master switch, validated category selection, global cooldown, rolling hourly cap and background send thread (implemented; runtime verification pending).
@@ -497,3 +498,8 @@ Replies now use a dedicated SendMessage helper with validated Twitch, Kick or Yo
 ### Phase 4 progress — optional Twitch emote context
 
 Added an opt-in emote-context bridge for Twitch addressed replies. When enabled, the client lazily requests TwitchGetEmotes only when the current message contains possible emote tokens, caches the catalogue for the current WebSocket connection generation, and adds at most eight exact name/type matches to the prompt as untrusted metadata. Image URLs, unrelated emotes, and the original catalogue are never sent to Ollama. The feature is off by default and gracefully omits context when the request fails. YouTubeGetEmotes remains available as an explicit request helper; YouTube prompt integration is deferred until inbound YouTube chat support exists. Regression tests cover matching, omission of URLs/unmatched emotes, cache reuse and default-off/disconnected behaviour. Automated test execution and live-instance verification remain pending.
+
+
+### Phase 4 progress — selected events in temporary stream memory
+
+The temporary stream-memory switch now independently enables the privacy-reduced event bridge; the separate event-awareness switch is no longer required. Subscribed non-chat events contribute only categorized source/type, parsed timestamp and a few numeric metrics to the bounded stream-local summary, plus aggregate source/type counts. Free text, viewer names, IDs and raw payloads are not retained. The summaries are available to addressed replies when either stream memory or event awareness is enabled, and reset at stream boundaries or manual stream-memory clearing. StreamOnline also now clears the question-topic index so no previous-stream question themes survive a new stream. Regression tests were added; test execution and live-instance verification remain pending. Viewer-specific event association remains a separate planned item and does not automatically write to owner-curated viewer notes.
