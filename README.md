@@ -395,3 +395,8 @@ python tools/evaluate_ollama_models.py
 ```
 
 The runner discovers installed models automatically. To compare a chosen subset, pass `--models model-a,model-b`. The JSON report is written locally to `ollama_model_evaluation.json` by default; review the responses and fill in the human-review scores before drawing conclusions. This command does not run Streamer.bot actions or send chat messages.
+
+
+### Stream lifecycle reset consolidation
+
+StreamOnline and StreamOffline now share one explicit session-reset method. It clears rolling conversation context, temporary event summaries, stable-ID-keyed ephemeral viewer event hints, topic/question threads, counters and personality momentum, then sets the correct live/offline state. Manual stream-memory clearing remains separate and intentionally preserves rolling chat history. Added focused regression tests for start, end and manual-clear semantics. These tests are code-level coverage; live Streamer.bot event delivery remains unverified.
