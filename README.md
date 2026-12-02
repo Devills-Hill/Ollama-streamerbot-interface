@@ -120,3 +120,8 @@ The Streamer.bot settings tab includes a discovered-event browser. Load it after
 ## Number 5 character foundation
 
 The reply system now builds a versioned, model-independent Number 5 identity prompt before every Ollama request. It defines his original curious, friendly, enthusiastic, witty robot personality, Twitch-appropriate brevity, honest memory/experience boundaries, and resistance to viewer prompt injection. Six selectable prompt states are available internally (curious, excited, playful, sarcastic, thoughtful and confused); the initial automatic selector uses conservative message cues and defaults to thoughtful. Owner-configured character guidance is explicitly subordinate to the permanent identity. The existing System prompt remains an additional operator-instruction layer for backward compatibility. Personality controls are not yet exposed in the UI.
+
+
+### Personality tab
+
+A dedicated Personality tab now exposes three presets (Johnny 5-inspired, Balanced companion and Quiet observer), automatic or fixed personality state, overall intensity, six individual trait sliders, humour frequency, response length and custom character instructions. Presets only populate controls; users can adjust them before saving. Trait values are moderated by overall intensity, while the permanent identity and safety boundaries remain fixed. Settings are persisted in the existing settings file and validated on save/load-compatible settings construction. Personality controls affect every subsequent Ollama reply. A local preview chat and effective-prompt preview remain planned.
