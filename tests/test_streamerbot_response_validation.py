@@ -226,6 +226,36 @@ class StreamerbotResponseValidationTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     Chatbot.validate_twitch_user_globals_response(response, "points")
 
+    def test_hello_packet_accepts_valid_instance_and_authentication_metadata(self):
+        info, authentication = Chatbot.validate_hello_packet({
+            "request": "Hello",
+            "info": {"name": "Streamer.bot", "version": "1.0.0", "extra": "discard"},
+            "authentication": {"salt": "salt-value", "challenge": "challenge-value"},
+        })
+        self.assertEqual(info, {"name": "Streamer.bot", "version": "1.0.0"})
+        self.assertEqual(authentication, {"salt": "salt-value", "challenge": "challenge-value"})
+
+    def test_hello_packet_accepts_authentication_disabled(self):
+        self.assertEqual(Chatbot.validate_hello_packet({
+            "request": "Hello", "info": {"name": "Streamer.bot"}, "authentication": None,
+        }), ({"name": "Streamer.bot"}, {}))
+
+    def test_hello_packet_rejects_malformed_or_oversized_handshake_data(self):
+        invalid = [
+            None,
+            {"request": "Other", "info": {}},
+            {"request": "Hello", "info": []},
+            {"request": "Hello", "info": {"version": 42}},
+            {"request": "Hello", "info": {"name": " "}},
+            {"request": "Hello", "info": {}, "authentication": []},
+            {"request": "Hello", "info": {}, "authentication": {"salt": "s"}},
+            {"request": "Hello", "info": {}, "authentication": {"salt": "s", "challenge": "c" * 4097}},
+        ]
+        for packet in invalid:
+            with self.subTest(packet=str(packet)[:100]):
+                with self.assertRaises(RuntimeError):
+                    Chatbot.validate_hello_packet(packet)
+
     def test_send_message_matches_broadcaster_platform_names_case_insensitively(self):
         chatbot = object.__new__(Chatbot)
         chatbot.settings = type("Settings", (), {})()
