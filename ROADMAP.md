@@ -386,4 +386,4 @@ Added a voice signature to the permanent identity: lively, precise, curious and 
 
 ### Stream milestone continuity
 
-Added a bounded tally of Streamer.bot event types observed during the current stream. The tally tracks only sanitized source/event names and counts (maximum 32 distinct pairs), not raw event payloads, viewer identities or chat text. It is included as untrusted aggregate context only when event awareness is enabled, exposed in diagnostics, and reset at stream boundaries or when stream memory is cleared. Regression tests added; execution and live Streamer.bot verification remain pending.
+Added a bounded tally of Streamer.bot event types observed during the current stream. The tally tracks only sanitized source/event names and counts (maximum 32 distinct pairs), not raw event payloads, viewer identities or chat text. It is included as untrusted aggregate context only when event awareness is enabled, exposed in diagnostics and the Memory tab, and reset at stream boundaries or when stream memory is cleared. Regression tests added; execution and live Streamer.bot verification remain pending.
