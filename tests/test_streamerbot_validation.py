@@ -344,10 +344,6 @@ class ActionValidationTests(unittest.TestCase):
             Chatbot.validate_action_argument_values("action-1", {"action-1": {"extra": "no"}}, schemas)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class StreamMemoryTests(unittest.TestCase):
     def test_topic_extraction_keeps_generic_keywords_only(self):
         self.assertEqual(
@@ -1574,3 +1570,6 @@ class EventStreamMemoryBridgeTests(unittest.TestCase):
         self.assertEqual(bot.stream_question_threads, {})
         self.assertEqual(bot.stream_topic_turn, 0)
         self.assertTrue(bot.stream_is_live)
+
+if __name__ == "__main__":
+    unittest.main()
