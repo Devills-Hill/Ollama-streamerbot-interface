@@ -38,15 +38,20 @@ Ollama is expected at `http://127.0.0.1:11434`. Use **Refresh models** to discov
 2. Enter the WebSocket address and port in the app (default: `ws://127.0.0.1:8080/`).
 3. Enable WebSocket authentication and set a password. Streamer.bot requires authentication for its `SendMessage` request.
 4. Enter that password in the app, along with your bot's Twitch login.
-5. Save settings and connect. The app performs Streamer.bot's challenge-response authentication automatically and sends replies through the Twitch bot account.
+5. Save settings and connect. The app reads the WebSocket Hello handshake, performs challenge-response authentication when the server requests it, and waits for the Subscribe acknowledgement before reporting the connection as ready.
 
-The app subscribes to Twitch ChatMessage, StreamOnline, and StreamOffline events. It ignores messages from the bot account itself. A reply is generated only for a message containing the configured bot login as an @mention or a reply whose parent user login matches the bot.
+The current default subscription is deliberately limited to Twitch ChatMessage, StreamOnline, and StreamOffline. The app ignores messages from the bot account itself. A reply is generated only for a message containing the configured bot login as an @mention or a reply whose parent user login matches the bot.
+
+After connecting, the app queries the connected instance for GetInfo, GetEvents, GetBroadcaster, GetActions, GetCommands, and GetCodeTriggers. The results are currently summarized in the Activity log. These discovery requests are read-only; merely discovering actions does not execute them. The app uses unique request IDs to match responses to requests, and waits for Streamer.bot to acknowledge SendMessage before logging a reply as sent.
+
+The WebSocket URL accepts both `ws://` and `wss://` endpoints. Streamer.bot's authentication **Enforce** option may be enabled; when enabled, the app authenticates before sending its event subscription.
 
 ## Notes
 
 - The app uses models already available to your Ollama server; it does not download models.
 - The WebSocket password is stored in your local settings file. Keep that file private.
-- The app uses Streamer.bot's authenticated SendMessage request to send replies as the connected Twitch bot account.
+- The app uses Streamer.bot's SendMessage request to send replies as the connected Twitch bot account. Streamer.bot documents SendMessage as an authenticated/privileged request.
+- Capability discovery is read-only. Arbitrary Streamer.bot actions and code triggers are not enabled for model-driven execution; safe allowlisting and permissions are still roadmap work.
 - Streamer.bot's chat event contains a user object, message text, and reply thread metadata; the app checks the reply's parent login against your bot login.
 - Conversation context is held in memory and cleared on stream online/offline events.
 
