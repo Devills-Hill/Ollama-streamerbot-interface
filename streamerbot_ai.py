@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import json
 import queue
 import threading
@@ -33,7 +35,6 @@ class Settings:
     num_predict: int = 180
     stream_url: str = "ws://127.0.0.1:8080/"
     stream_password: str = ""
-    streamerbot_action: str = "Ollama Chatbot Reply"
     bot_login: str = BOT_LOGIN_DEFAULT
     system_prompt: str = (
         "You are a friendly, entertaining Twitch chat participant. "
@@ -128,14 +129,24 @@ class Chatbot:
                     timeout=2,
                     enable_multithread=True,
                 )
-                if self.settings.stream_password:
+                hello = json.loads(self.ws.recv())
+                auth_info = hello.get("authentication") or {}
+                if self.settings.stream_password and auth_info:
+                    salt = auth_info.get("salt", "")
+                    challenge = auth_info.get("challenge", "")
+                    secret = base64.b64encode(
+                        hashlib.sha256((self.settings.stream_password + salt).encode("utf-8")).digest()
+                    ).decode("ascii")
+                    authentication = base64.b64encode(
+                        hashlib.sha256((secret + challenge).encode("utf-8")).digest()
+                    ).decode("ascii")
                     self._send({
                         "request": "Authenticate",
                         "id": "ollama-auth",
-                        "args": {"password": self.settings.stream_password},
+                        "authentication": authentication,
                     })
-                    auth = self.ws.recv()
-                    if '"authenticated":true' not in auth.lower() and '"status":"ok"' not in auth.lower():
+                    auth_response = json.loads(self.ws.recv())
+                    if auth_response.get("status") != "ok":
                         raise RuntimeError("Streamer.bot authentication was not accepted")
                 self._send({
                     "request": "Subscribe",
@@ -173,7 +184,11 @@ class Chatbot:
         self.ws.send(json.dumps(payload))
 
     def _handle_event(self, event: dict[str, Any]):
-        event_name = str(event.get("event", "")).lower()
+        event_meta = event.get("event") or {}
+        if isinstance(event_meta, dict):
+            event_name = f"{event_meta.get('source', '')}.{event_meta.get('type', '')}".lower()
+        else:
+            event_name = str(event_meta).lower()
         data = event.get("data") or {}
         if "streamoffline" in event_name or (
             str(data.get("type", "")).lower() == "offline"
@@ -191,10 +206,10 @@ class Chatbot:
             return
 
         message = data.get("message") or {}
-        text = str(message.get("message") or message.get("text") or data.get("text") or "").strip()
-        chatter = data.get("chatter") or data.get("user") or {}
-        login = str(chatter.get("userName") or chatter.get("login") or data.get("username") or "").lower()
-        display = str(chatter.get("displayName") or chatter.get("display_name") or login or "Viewer")
+        text = str(data.get("text") or message.get("text") or message.get("message") or "").strip()
+        chatter = data.get("user") or data.get("chatter") or {}
+        login = str(chatter.get("login") or chatter.get("userName") or data.get("username") or "").lower()
+        display = str(chatter.get("name") or chatter.get("displayName") or chatter.get("display_name") or login or "Viewer")
         if not text or login == self.settings.bot_login.lower():
             return
 
@@ -202,8 +217,8 @@ class Chatbot:
         mentioned = bot in text.lower()
         reply = data.get("reply") or message.get("reply") or {}
         reply_login = str(
-            reply.get("parentUserLogin") or reply.get("parent_user_login")
-            or reply.get("userLogin") or ""
+            reply.get("threadUserLogin") or reply.get("userLogin")
+            or reply.get("parentUserLogin") or reply.get("parent_user_login") or ""
         ).lower()
         is_reply_to_bot = reply_login == self.settings.bot_login.lower()
         if mentioned or is_reply_to_bot:
@@ -267,12 +282,12 @@ class Chatbot:
         # Create a Streamer.bot action with a Twitch Send Message sub-action.
         # The action receives the generated text as the 'message' argument.
         self._send({
-            "request": "DoAction",
+            "request": "SendMessage",
             "id": f"ollama-reply-{int(time.time() * 1000)}",
-            "args": {
-                "action": {"name": self.settings.streamerbot_action},
-                "args": {"message": answer},
-            },
+            "platform": "twitch",
+            "bot": True,
+            "internal": False,
+            "message": answer,
         })
         self.log(f"Bot: {answer}")
 
@@ -289,7 +304,6 @@ class App(tk.Tk):
         "Max reply tokens": "Upper limit on generated reply length. Lower values keep Twitch responses short and reduce latency. This is a token limit, not a character limit.",
         "Streamer.bot WebSocket": "WebSocket endpoint configured in Streamer.bot. Enable the WebSocket server in Streamer.bot and use its host and port here.",
         "WebSocket password": "Password configured for the Streamer.bot WebSocket server. Leave empty if authentication is disabled.",
-        "Reply action": "Name of a Streamer.bot action that contains a Twitch Send Message sub-action. The action receives the generated response in the argument named 'message'.",
         "Bot login": "Your bot's Twitch login, without the @. Messages from this account are ignored to prevent response loops. Only explicit mentions or replies to this account trigger a response.",
         "System prompt": "Core behavior and style instructions sent to the model on every request. Keep it focused and concise; it defines the bot's persona and safety boundaries.",
         "Context messages": "Number of recent chat turns retained for context. A turn is one user message or one assistant reply. Context is cleared when Streamer.bot reports the stream going offline or online.",
@@ -346,7 +360,6 @@ class App(tk.Tk):
 
         self._entry(connection, "Streamer.bot WebSocket", "stream_url", self.settings.stream_url)
         self._entry(connection, "WebSocket password", "stream_password", self.settings.stream_password, secret=True)
-        self._entry(connection, "Reply action", "streamerbot_action", self.settings.streamerbot_action)
         self._entry(connection, "Bot login", "bot_login", self.settings.bot_login)
 
         footer = ttk.Frame(self, padding=(12, 0, 12, 10))
