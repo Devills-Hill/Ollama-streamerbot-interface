@@ -1571,5 +1571,38 @@ class EventStreamMemoryBridgeTests(unittest.TestCase):
         self.assertEqual(bot.stream_topic_turn, 0)
         self.assertTrue(bot.stream_is_live)
 
+
+
+class BroadcasterAndInstanceRequestTests(unittest.TestCase):
+    def test_get_info_returns_validated_instance_metadata(self):
+        bot = Chatbot(Settings(), Mock(), Mock())
+        bot.request = Mock(return_value={
+            "status": "ok",
+            "info": {"name": "Streamer.bot", "version": "1.0.2"},
+        })
+        self.assertEqual(bot.get_info(), {"name": "Streamer.bot", "version": "1.0.2"})
+        bot.request.assert_called_once_with("GetInfo")
+
+    def test_get_info_rejects_missing_or_malformed_metadata(self):
+        for response in ({"status": "ok"}, {"status": "ok", "info": []}):
+            bot = Chatbot(Settings(), Mock(), Mock())
+            bot.request = Mock(return_value=response)
+            with self.subTest(response=response), self.assertRaises(ValueError):
+                bot.get_info()
+
+    def test_get_broadcaster_returns_connected_platform_context(self):
+        bot = Chatbot(Settings(), Mock(), Mock())
+        response = {"status": "ok", "connected": ["Twitch", "YouTube"]}
+        bot.request = Mock(return_value=response)
+        self.assertEqual(bot.get_broadcaster(), response)
+        bot.request.assert_called_once_with("GetBroadcaster")
+
+    def test_get_broadcaster_rejects_malformed_platform_catalog(self):
+        bot = Chatbot(Settings(), Mock(), Mock())
+        bot.request = Mock(return_value={"status": "ok", "connected": ["Twitch", 42]})
+        with self.assertRaises(ValueError):
+            bot.get_broadcaster()
+
+
 if __name__ == "__main__":
     unittest.main()
