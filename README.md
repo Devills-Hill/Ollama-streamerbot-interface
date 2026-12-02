@@ -247,3 +247,6 @@ When temporary stream memory is enabled, Number 5 can retain a small index of ge
 ### Durable Streamer.bot event subscriptions
 
 Event subscriptions are saved with the application settings. Applying a selection while connected replaces the active subscriptions only after Streamer.bot acknowledges the new Subscribe request; if the operation fails, the client attempts to restore the previous set. Editing subscriptions while disconnected saves them for the next connection. On each new WebSocket session—including reconnects—the client subscribes using the saved configuration after the connection/authentication handshake. The default subscription set remains intentionally small; use the discovered event browser or catalog-backed presets to enable more events. Live reconnect verification is still required.
+
+
+Subscription changes are incremental: the client sends UnSubscribe only for removed event types and Subscribe only for newly added types, leaving unchanged subscriptions untouched. Re-applying an identical set sends no requests. If an update fails, compensating requests attempt to restore the previous subscription set; the UI's active-set state is updated only after the full change is acknowledged. This is best-effort rollback across a WebSocket protocol and still requires live-instance testing.
