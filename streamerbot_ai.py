@@ -139,6 +139,8 @@ class Chatbot:
         self.active_subscriptions = self.parse_subscriptions(settings.stream_events_json)
         self.action_last_run: dict[str, float] = {}
         self.action_audit_file = APP_DIR / "action_audit.jsonl"
+        self.last_request_error = ""
+        self.last_request_error_at = ""
 
     @staticmethod
     def parse_subscriptions(raw: str) -> dict[str, list[str]]:
@@ -321,7 +323,13 @@ class Chatbot:
                 raise RuntimeError(f"Streamer.bot returned an invalid response to {request_name}")
             if response.get("status") == "error":
                 raise RuntimeError(str(response.get("error") or f"Streamer.bot rejected {request_name}"))
+            self.last_request_error = ""
+            self.last_request_error_at = ""
             return response
+        except Exception as exc:
+            self.last_request_error = f"{request_name}: {type(exc).__name__}: {exc}"
+            self.last_request_error_at = datetime.now(timezone.utc).isoformat()
+            raise
         finally:
             with self.request_lock:
                 self.pending_requests.pop(request_id, None)
@@ -386,6 +394,34 @@ class Chatbot:
                     self.log(f"Connected Streamer.bot platforms: {', '.join(map(str, platforms)) or 'none reported'}")
             except Exception as exc:
                 self.log(f"Streamer.bot capability discovery: {name} unavailable ({exc})")
+
+    def diagnostics_snapshot(self) -> dict[str, Any]:
+        """Return a read-only, secret-free snapshot of current WebSocket state."""
+        catalog = self.discovered.get("GetEvents", {}).get("events", {})
+        event_names = {}
+        if isinstance(catalog, dict):
+            for category, names in catalog.items():
+                if isinstance(names, list):
+                    event_names[str(category)] = [str(name) for name in names]
+        actions = self.discovered.get("GetActions", {}).get("actions", [])
+        commands = self.discovered.get("GetCommands", {}).get("commands", [])
+        triggers = self.discovered.get("GetCodeTriggers", {}).get("triggers", [])
+        return {
+            "connection": "connected" if self.connected.is_set() else "disconnected",
+            "websocket_endpoint": self.settings.stream_url,
+            "instance": self.instance_info if isinstance(self.instance_info, dict) else {},
+            "subscriptions": {key: list(value) for key, value in self.active_subscriptions.items()},
+            "event_catalog": event_names,
+            "actions": [
+                {"name": str(item.get("name") or ""), "id": str(item.get("id") or ""),
+                 "enabled": item.get("enabled", "unknown")}
+                for item in actions if isinstance(item, dict)
+            ],
+            "commands": [str(item.get("name") or "") for item in commands if isinstance(item, dict)],
+            "code_triggers": [str(item.get("name") or "") for item in triggers if isinstance(item, dict)],
+            "last_request_error": self.last_request_error,
+            "last_request_error_at": self.last_request_error_at,
+        }
 
     def get_active_viewers(self) -> dict[str, Any]:
         return self.request("GetActiveViewers")
@@ -999,6 +1035,13 @@ class App(tk.Tk):
         ttk.Button(ws_tools, text="Apply subscriptions", command=self.apply_streamerbot_subscriptions).pack(side="left", padx=8)
         ttk.Label(connection, text="Default: Twitch chat + stream start/end. Use Refresh capabilities to discover the event names supported by your instance.").pack(anchor="w", pady=(0, 4))
 
+        diagnostics_frame = ttk.LabelFrame(connection, text="WebSocket diagnostics", padding=6)
+        diagnostics_frame.pack(fill="both", expand=True, pady=(4, 6))
+        ttk.Button(diagnostics_frame, text="Refresh diagnostics", command=self.refresh_diagnostics).pack(anchor="w")
+        self.diagnostics_text = tk.Text(diagnostics_frame, height=10, wrap="word", state="disabled")
+        self.diagnostics_text.pack(fill="both", expand=True, pady=(4, 0))
+        self._render_diagnostics({"message": "Connect to Streamer.bot, then refresh diagnostics."})
+
         footer = ttk.Frame(self, padding=(12, 0, 12, 10))
         footer.grid(row=2, column=0, sticky="ew")
         ttk.Button(footer, text="Save settings", command=self.save_settings).pack(side="left")
@@ -1217,6 +1260,21 @@ class App(tk.Tk):
             self.events.put(("action_result", json.dumps({"action_id": action_id, "message": result_message})))
         threading.Thread(target=task, daemon=True).start()
 
+    def _render_diagnostics(self, snapshot):
+        if not hasattr(self, "diagnostics_text"):
+            return
+        rendered = snapshot.get("message") or json.dumps(snapshot, indent=2, ensure_ascii=False, default=str)
+        self.diagnostics_text.configure(state="normal")
+        self.diagnostics_text.delete("1.0", "end")
+        self.diagnostics_text.insert("1.0", rendered)
+        self.diagnostics_text.configure(state="disabled")
+
+    def refresh_diagnostics(self):
+        if not self.bot:
+            self._render_diagnostics({"message": "No Streamer.bot client has been started."})
+            return
+        self._render_diagnostics(self.bot.diagnostics_snapshot())
+
     def refresh_streamerbot_capabilities(self):
         if not self.bot or not self.bot.connected.is_set():
             self.log("Connect to Streamer.bot before refreshing capabilities.")
@@ -1311,6 +1369,8 @@ class App(tk.Tk):
                     self.log_text.configure(state="disabled")
                 elif kind == "status":
                     self.status_var.set(value)
+                    if hasattr(self, "diagnostics_text") and self.bot:
+                        self._render_diagnostics(self.bot.diagnostics_snapshot())
                 elif kind == "actions":
                     actions = json.loads(value)
                     for item in self.action_tree.get_children():
