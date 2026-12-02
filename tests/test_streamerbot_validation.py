@@ -36,6 +36,25 @@ class CharacterFoundationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             Chatbot.build_character_prompt(configured_state="chaotic")
 
+    def test_trait_tuning_and_response_style_are_in_prompt(self):
+        prompt = Chatbot.build_character_prompt(
+            traits={"curiosity": 100, "humour": 40, "enthusiasm": 80,
+                    "sarcasm": 0, "friendliness": 90, "eccentricity": 20},
+            intensity=50, response_length="balanced", humour_level=25,
+        )
+        self.assertIn("curiosity 50/100", prompt)
+        self.assertIn("sarcasm 0/100", prompt)
+        self.assertIn("one to three sentences", prompt)
+        self.assertIn("Humour level: 25/100", prompt)
+
+    def test_trait_values_and_response_style_are_validated(self):
+        with self.assertRaises(ValueError):
+            Chatbot.build_character_prompt(traits={"curiosity": 101})
+        with self.assertRaises(ValueError):
+            Chatbot.build_character_prompt(intensity=-1)
+        with self.assertRaises(ValueError):
+            Chatbot.build_character_prompt(response_length="novel")
+
 
 class SubscriptionTests(unittest.TestCase):
     def test_parses_and_deduplicates_subscription_names(self):
