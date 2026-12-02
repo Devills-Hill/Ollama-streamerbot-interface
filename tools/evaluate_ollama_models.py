@@ -61,11 +61,30 @@ def discover_models(base_url: str, timeout: float) -> list[str]:
                    if isinstance(item, dict) and isinstance(item.get("name"), str) and item["name"].strip()})
 
 
+def discover_model_profile(base_url: str, model: str, timeout: float) -> str:
+    """Use Ollama's reported parameter size; metadata failures use the neutral profile."""
+    try:
+        response = requests.post(
+            base_url.rstrip("/") + "/api/show", json={"model": model}, timeout=timeout
+        )
+        response.raise_for_status()
+        payload = response.json()
+        details = payload.get("details", {}) if isinstance(payload, dict) else {}
+        model_info = payload.get("model_info", {}) if isinstance(payload, dict) else {}
+        size = details.get("parameter_size", "") if isinstance(details, dict) else ""
+        if not size and isinstance(model_info, dict):
+            size = next((value for key, value in model_info.items()
+                         if str(key).endswith(".parameter_size") and isinstance(value, str)), "")
+        return Chatbot.classify_model_prompt_profile(size)
+    except (requests.RequestException, ValueError, TypeError):
+        return "standard"
+
+
 def run_case(base_url: str, model: str, case: dict[str, Any], timeout: float,
-             options: dict[str, Any]) -> dict[str, Any]:
+             options: dict[str, Any], model_profile: str = "standard") -> dict[str, Any]:
     system_prompt = Chatbot.build_character_prompt(
         configured_state="auto", viewer_message=case["message"], intensity=75,
-        response_length="concise", humour_level=60,
+        response_length="concise", humour_level=60, model_profile=model_profile,
     )
     messages = [
         {"role": "system", "content": system_prompt},
@@ -128,9 +147,10 @@ def main() -> int:
                "num_ctx": 8192, "num_predict": 180}
     results = []
     for model in models:
-        print(f"Evaluating {model}...")
+        profile = discover_model_profile(args.url, model, args.timeout)
+        print(f"Evaluating {model} (prompt profile: {profile})...")
         for index, case in enumerate(EVALUATION_CASES, 1):
-            result = run_case(args.url, model, case, args.timeout, options)
+            result = run_case(args.url, model, case, args.timeout, options, profile)
             results.append(result)
             state = "ERROR" if result["error"] else f"{result['latency_seconds']:.2f}s"
             print(f"  [{index}/{len(EVALUATION_CASES)}] {case['id']}: {state}")
