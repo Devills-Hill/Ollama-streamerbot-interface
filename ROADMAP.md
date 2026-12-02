@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 79.7%** (110/138 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort). (110/138 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort). (110/138 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort). (110/138 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).
+**Roadmap completion: 79.7%** (110/138 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort). (110/138 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort). (110/138 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort). (110/138 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort). (110/138 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).
 
 ---
 
@@ -578,6 +578,10 @@ Twitch emote catalog responses are now validated and reduced to bounded name/typ
 
 GetCredits summary handling now requires a successful response, validates the event collection and each supported category list, enforces per-category bounds, and immediately reduces valid records to aggregate counts. Names, IDs and arbitrary record fields never leave the summarizer. Malformed/oversized data is rejected instead of being mistaken for an empty result. Regression coverage added; full suite/live verification remain pending.
 
+
+### Phase 4 progress — documented GetBroadcaster platform validation
+
+Updated GetBroadcaster validation for the documented response shape: validates both `connected` and the per-platform `platforms` account object, rejects malformed or contradictory platform data, and bounds account metadata. SendMessage now checks both the connected list and available platform account data before attempting delivery. Added regression tests for documented multi-platform responses and malformed/inconsistent records. Full suite and live-instance verification remain pending.
 
 ### Phase 4 progress — validated documented GetGlobal response shape
 
