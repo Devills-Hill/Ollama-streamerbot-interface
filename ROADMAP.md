@@ -154,7 +154,7 @@ The current application uses the WebSocket for a narrow subscription to chat and
 - [ ] **Emotes:** support TwitchGetEmotes and YouTubeGetEmotes for context-aware chat responses where useful.
 - [x] **Global variables:** add GetGlobal retrieval for an explicit owner allowlist (maximum 30 names), rejecting secret-like names and reducing results to bounded scalar values; no automatic enumeration, polling, persistence or prompt injection (tests added, execution pending).
   - [x] Add an owner-facing JSON editor for the exact global-variable allowlist, with validation before settings can be saved (runtime/UI verification pending).
-  - [ ] Add an opt-in prompt bridge for selected global context.
+  - [x] Add an opt-in prompt bridge for selected global context (default-off UI switch; fetches only exact allowlisted globals immediately before addressed replies; sanitized scalar snapshot capped at 1,200 JSON characters and clearly marked untrusted; failures omit context and do not block replies; tests added, execution/runtime verification pending).
 - [ ] **Per-viewer variables:** support TwitchGetUserGlobals and TwitchGetUserGlobal for configured viewer context/memory integrations.
 - [ ] **User context:** support GetUserPronouns only when enabled and useful, respecting missing/unavailable data.
 - [ ] **Credits:** optionally read GetCredits for stream milestones/community context; keep test/reset operations out of normal bot behaviour.
@@ -431,3 +431,8 @@ Added an owner-configured JSON allowlist for up to 30 exact Streamer.bot global 
 ### Phase 4 progress — owner-facing global allowlist editor
 
 Added a Selected global variables JSON editor to the Streamer.bot tab. The owner can enter and review up to 30 exact variable names; saving validates the JSON and rejects secret-like names. The existing retrieval helper remains explicit-call only and returns bounded scalar values. No automatic polling, persistence of fetched values, or Ollama prompt injection is enabled. The opt-in prompt bridge remains planned. Runtime/UI verification and automated test execution remain outstanding.
+
+
+### Phase 4 progress — opt-in global context prompt bridge
+
+The Streamer.bot tab now has a default-off switch to include selected globals in addressed reply context. When enabled, Number 5 fetches only the exact owner-allowlisted variable names immediately before an addressed reply; there is no background polling, enumeration, proactive-message lookup, or persistence of returned values. Values pass the existing scalar sanitizer and are formatted as a JSON snapshot capped at 1,200 characters, explicitly labelled untrusted data rather than instructions. Retrieval failures fail closed and the reply proceeds without this context. Regression tests cover the disabled default, connection requirement, sanitization, untrusted-data framing and size bound. Automated test execution and live Streamer.bot/UI verification remain outstanding.
