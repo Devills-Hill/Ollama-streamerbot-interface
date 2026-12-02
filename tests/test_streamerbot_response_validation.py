@@ -226,6 +226,19 @@ class StreamerbotResponseValidationTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     Chatbot.validate_twitch_user_globals_response(response, "points")
 
+    def test_send_message_matches_broadcaster_platform_names_case_insensitively(self):
+        chatbot = object.__new__(Chatbot)
+        chatbot.settings = type("Settings", (), {})()
+        chatbot.discovered = {"GetBroadcaster": {
+            "connected": ["TWITCH"], "platforms": {"TWITCH": {"broadcastUser": "channel"}},
+        }}
+        sent = []
+        chatbot.request = lambda name, **kwargs: (sent.append((name, kwargs)) or {"status": "ok"})
+        result = chatbot.send_message("hello", platform="twitch", bot=True, internal=False)
+        self.assertEqual(result, {"status": "ok"})
+        self.assertEqual(sent[0][0], "SendMessage")
+        self.assertEqual(sent[0][1]["platform"], "twitch")
+
     def test_emote_helpers_validate_and_minimize_twitch_and_youtube_catalogs(self):
         chatbot = object.__new__(Chatbot)
         raw = {"status": "ok", "emotes": {
