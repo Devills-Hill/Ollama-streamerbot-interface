@@ -2863,6 +2863,8 @@ class App(tk.Tk):
             self.events_widget = text
         elif key == "action_allowlist_json":
             self.action_allowlist_widget = text
+        elif key == "streamerbot_global_allowlist_json":
+            self.streamerbot_global_allowlist_json_widget = text
         elif key == "action_argument_defaults_json":
             self.action_argument_defaults_widget = text
         elif key == "action_argument_schemas_json":
