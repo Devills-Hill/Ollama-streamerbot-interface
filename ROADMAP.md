@@ -186,11 +186,11 @@ The current application uses the WebSocket for a narrow subscription to chat and
 - [x] Feed bounded recurring-topic keywords and mention counts into reply prompts when temporary stream memory is enabled; encourage relevant natural follow-ups while discouraging forced callbacks/repeated jokes (regression tests added, execution pending).
 - [x] Track up to eight stream-local topic threads from co-occurring generic keywords, mention counts and last-active thread turns; expose them in Memory tab and prompt only as untrusted continuity hints. No raw messages/usernames/transcripts are retained; clear at stream boundaries and manual memory clear. Regression tests added, execution pending.
 - [ ] Track richer semantic conversation threads and unresolved questions only when their state can be represented without inventing history or retaining unnecessary raw chat.
-- [ ] Optionally allow Number 5 to make spontaneous observations, share an interesting relevant fact or start conversations.
-- [ ] Add strict configurable cooldowns, frequency caps and quiet periods to prevent spam.
-- [ ] Provide a master enable/disable switch for proactive messages; keep it off by default.
-- [ ] Ensure proactive messages never interrupt or flood active conversations.
-- [ ] Make proactive behaviour context-aware, so Number 5 does not repeat himself or speak when it would be disruptive.
+- [x] Optionally allow Number 5 to make spontaneous observations or start conversations using only bounded stream topic/event summaries; off by default, with an explicit Ollama [SKIP] path when there is nothing worthwhile (implementation and tests added; execution/runtime verification pending).
+- [x] Add configurable global chat quiet period (default 5 minutes), message cooldown (default 15 minutes), and rolling hourly cap (default 2; maximum 12); validated settings and regression tests added, execution pending.
+- [x] Provide a persisted master enable/disable switch for proactive messages; default off.
+- [x] Require live stream + connected WebSocket, idle reply queue/worker and quiet chat; recheck chat activity after Ollama generation before sending; rolling cap and cooldown prevent flooding (tests added, execution pending).
+- [x] Ground proactive prompts only in bounded topic-thread keywords, recurring topic counts and selected event summaries; skip when no summary context exists and instruct the model not to invent observations or questionable facts (tests added, execution pending).
 
 ## Phase 6 — Model evaluation and quality
 
@@ -324,3 +324,8 @@ When a stable Twitch ID matches an owner-curated viewer record, Number 5 can use
 ### Phase 5 progress — stream-local conversation threads
 
 Temporary stream memory now maintains up to eight topic-thread clusters formed from co-occurring generic keywords in messages that address Number 5. Each cluster stores only a keyword key, mention count and last-active thread-turn number. It retains no raw message, username or transcript. The Memory tab displays the summaries, and the reply prompt treats them as untrusted continuity hints: it may continue a clearly relevant thread, but must not claim a question remains unanswered or invent intervening events. Threads clear with manual stream-memory clearing and on StreamOnline/StreamOffline. Tests cover clustering/recurrence, disabled behaviour, prompt metadata, raw-message exclusion and clearing. Execution and live-stream verification remain outstanding.
+
+
+### Phase 5 progress — optional spontaneous messages
+
+A separate default-off proactive scheduler now runs alongside the WebSocket/reply workers. It only considers messages after a StreamOnline event while connected, after a configurable global chat quiet period, and while the normal reply queue and generation worker are idle. It rechecks chat activity after Ollama generation before sending, so a new message arriving during generation cancels that spontaneous send. Defaults are 300 seconds quiet, 900 seconds between sends and 2 sends per rolling hour; validation bounds quiet/cooldown to 60–86400 seconds and cap to 1–12. The prompt receives only bounded topic-thread keywords, recurring topic counts and selected event-awareness summaries; with no such context it does not generate. The model can return [SKIP], and factual claims are discouraged unless well-established. This is separate from prewritten event reactions. Regression tests cover default-off, connected/live/idle/quiet eligibility, cooldown/hourly cap and context-grounded skip behaviour. Tests and live-stream verification remain outstanding.
