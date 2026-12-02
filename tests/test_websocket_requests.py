@@ -79,6 +79,28 @@ class WebSocketRequestTests(unittest.TestCase):
         self.assertEqual(self.bot.pending_requests, {})
         self.assertIn("DoAction", self.bot.last_request_error)
 
+    def test_stale_discovery_does_not_issue_requests(self):
+        self.bot.connected.set()
+        self.bot.connection_generation = 3
+        requested = []
+        self.bot.request = lambda name, **kwargs: requested.append(name) or {"status": "ok"}
+        self.bot._discover_capabilities(connection_generation=2)
+        self.assertEqual(requested, [])
+        self.assertEqual(self.bot.discovered, {})
+
+    def test_discovery_result_is_discarded_if_connection_changes_mid_request(self):
+        self.bot.connected.set()
+        self.bot.connection_generation = 4
+
+        def reconnect_during_request(name, **kwargs):
+            self.bot.connection_generation = 5
+            return {"status": "ok", "info": {"version": "old"}}
+
+        self.bot.request = reconnect_during_request
+        self.bot._discover_capabilities(connection_generation=4)
+        self.assertNotIn("GetInfo", self.bot.discovered)
+        self.assertEqual(self.bot.instance_info, {})
+
     def test_send_failure_cleans_pending_entry(self):
         self.bot.connected.set()
 
