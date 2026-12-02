@@ -145,3 +145,8 @@ When a Twitch ChatMessage arrives, the app extracts the numeric Twitch user ID f
 ## Automated checks
 
 GitHub Actions compiles the application and runs `python -m unittest discover -s tests -v`. The tests use mocked Ollama responses and do not send messages to Twitch or execute Streamer.bot actions.
+
+
+### Recurring stream topics
+
+When temporary stream memory is enabled, Number 5's prompt receives the bounded generic topic keywords and their mention counts from messages addressed to him. The prompt encourages natural follow-ups when the current message relates to a recurring topic, while explicitly discouraging forced callbacks or repeating old jokes. Raw chat text and usernames are not stored in this topic summary. Stream memory remains default-off and resets at stream boundaries. Regression tests cover recurrence counts, absence of raw message text, and the disabled setting.
