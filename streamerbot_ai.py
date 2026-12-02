@@ -1393,8 +1393,6 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
                     self.reply_queue.empty(), self.reply_in_progress, list(self.proactive_times), now,
                     self.settings.proactive_cooldown_seconds, self.settings.proactive_max_per_hour,
                 )
-                if eligible:
-                    self.proactive_times.append(now)
             if not eligible:
                 continue
             activity_at_generation = self.last_chat_activity
@@ -1406,7 +1404,9 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
                     and not self.reply_in_progress
                 )
                 if answer and self.settings.proactive_enabled and self.connected.is_set() and self.stream_is_live and still_quiet:
-                    self._send_reply(answer)
+                    if self._send_reply(answer):
+                        with self.proactive_lock:
+                            self.proactive_times.append(time.monotonic())
                 elif answer:
                     self.log("Discarded proactive message because chat activity resumed or the stream ended.")
             except Exception as exc:
@@ -1645,10 +1645,10 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
                 self.context = self.context[-keep:]
         return answer
 
-    def _send_reply(self, answer: str):
+    def _send_reply(self, answer: str) -> bool:
         if not self.connected.is_set():
             self.log("Generated a reply, but Streamer.bot is disconnected")
-            return
+            return False
         # Wait for Streamer.bot to acknowledge the SendMessage request.
         try:
             result = self.request(
@@ -1659,8 +1659,9 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
                 raise RuntimeError(str(result.get("error") or "Streamer.bot did not confirm the message"))
         except Exception as exc:
             self.log(f"Reply generated but could not be sent to Twitch: {exc}")
-            return
+            return False
         self.log(f"Bot: {answer}")
+        return True
 
 
 class App(tk.Tk):
