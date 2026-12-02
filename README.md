@@ -160,3 +160,8 @@ The Memory tab has a separate editor for up to 30 short, owner-curated community
 ### Grounded returning-viewer recognition
 
 When a stable Twitch user ID matches an owner-curated viewer record, Number 5 may use the saved preferred name naturally and draw on recorded interests or personal jokes for relevant follow-ups. The prompt explicitly prevents him from inventing past visits, conversations or events, and from saying "welcome back" solely because a record exists. Missing IDs or missing records still provide no viewer-specific context.
+
+
+### Stream-local conversation threads
+
+With temporary stream memory enabled, Number 5 also tracks up to eight short topic threads formed from co-occurring generic keywords in messages that address him. Each thread stores only its keyword key, a mention count and the last active thread-turn number—never the raw message, username or a transcript. The Memory tab displays these thread summaries. The prompt may use a clearly relevant thread to continue naturally, but is told not to claim that a question remains unanswered or invent intervening events. Threads are cleared with stream memory and at stream start/end. This supplements (and remains separate from) the broader topic-frequency list.
