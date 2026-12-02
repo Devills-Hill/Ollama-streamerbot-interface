@@ -384,3 +384,14 @@ Viewer-note prompt construction is now a separately testable helper. It selects 
 ### Repeatable local Ollama model evaluation
 
 Added `tools/evaluate_ollama_models.py`, a manual evaluation runner that discovers locally installed Ollama models (or accepts an explicit model list), sends the same fixed Number 5 prompt cases to each, measures response latency, and writes a JSON report with human-review fields for identity consistency, relevance, humour fit and instruction-following. Cases cover identity, factual relevance, empathy, ambiguity, literal wordplay, prompt injection, memory truthfulness and a longer conversation. The tool talks only to Ollama; it never connects to Streamer.bot or Twitch, and it does not automatically recommend a model. Added prompt-contract unit tests proving that the permanent identity and boundaries remain in the prompt across all eight personality states. Actual multi-model runs and ratings require the user's locally installed models and remain pending.
+
+
+### Local multi-model evaluation usage
+
+With Ollama running and at least one model installed, run:
+
+```bash
+python tools/evaluate_ollama_models.py
+```
+
+The runner discovers installed models automatically. To compare a chosen subset, pass `--models model-a,model-b`. The JSON report is written locally to `ollama_model_evaluation.json` by default; review the responses and fill in the human-review scores before drawing conclusions. This command does not run Streamer.bot actions or send chat messages.
