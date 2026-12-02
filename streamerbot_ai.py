@@ -131,6 +131,7 @@ class Chatbot:
         self.context: list[dict[str, str]] = []
         self.context_lock = threading.Lock()
         self.stream_event_context: list[str] = []
+        self.stream_event_counts: dict[str, int] = {}
         self.worker: threading.Thread | None = None
         self.socket_thread: threading.Thread | None = None
         self.request_lock = threading.Lock()
@@ -423,6 +424,8 @@ class Chatbot:
             "code_triggers": [str(item.get("name") or "") for item in triggers if isinstance(item, dict)],
             "last_request_error": self.last_request_error,
             "last_request_error_at": self.last_request_error_at,
+            "stream_event_counts": dict(self.stream_event_counts),
+            "recent_stream_event_context": list(self.stream_event_context[-6:]),
         }
 
     def get_active_viewers(self) -> dict[str, Any]:
@@ -750,32 +753,42 @@ class Chatbot:
             return False
 
     @staticmethod
+    def classify_stream_event(normalized: NormalizedEvent) -> str:
+        """Map event names to a conservative, privacy-neutral awareness category."""
+        event_name = normalized.event_type.lower().replace("_", "").replace("-", "").replace(" ", "")
+        source = normalized.source.lower()
+        if any(token in event_name for token in ("scenechange", "scenechanged", "obsconnected", "obsdisconnected")) or source == "obs":
+            return "obs"
+        if any(token in event_name for token in ("streamonline", "streamoffline", "streamupdate", "broadcastupdate", "viewercount")):
+            return "stream"
+        if any(token in event_name for token in ("follow", "cheer", "sub", "resub", "giftsub", "giftbomb", "raid", "shoutout", "rewardredemption", "hypetrain")):
+            return "community"
+        if any(token in event_name for token in ("poll", "prediction", "goal", "charity", "powerup", "adrun", "recording", "streaming")):
+            return "milestone"
+        return "other"
+
+    @staticmethod
     def _event_context_summary(normalized: NormalizedEvent) -> str:
-        """Create a small allowlisted event summary; never retain raw viewer/chat payloads."""
+        """Summarize protocol metadata and numeric metrics only; never retain raw/free-text event values."""
         source = normalized.source or "Streamer.bot"
         event_type = normalized.event_type or "Event"
         if "chatmessage" in event_type.lower():
             return ""
-        safe_keys = (
-            "amount", "count", "viewers", "sceneName", "scene_name", "title",
-            "rewardName", "reward_name", "tier", "platform", "category",
-            "game", "goal", "progress", "duration", "isLive",
-        )
+        category = Chatbot.classify_stream_event(normalized)
+        numeric_keys = ("amount", "count", "viewers", "tier", "progress", "duration")
         details = []
-        for key in safe_keys:
+        for key in numeric_keys:
             value = normalized.data.get(key)
-            if isinstance(value, (str, int, float, bool)) and not isinstance(value, float) or (
-                isinstance(value, float) and math.isfinite(value)
-            ):
-                clean = " ".join(str(value).split())[:100]
-                if clean:
-                    details.append(f"{key}={clean}")
-            if len(details) >= 4:
+            if isinstance(value, bool):
+                continue
+            if isinstance(value, int) or (isinstance(value, float) and math.isfinite(value)):
+                details.append(f"{key}={value}")
+            if len(details) >= 3:
                 break
-        detail_text = (" (" + ", ".join(details) + ")") if details else ""
+        detail_text = ("; metrics " + ", ".join(details)) if details else ""
         stamp = normalized.parsed_timestamp
-        when = stamp.isoformat(timespec="seconds") if stamp else "time unknown"
-        return f"{when} — {source} {event_type}{detail_text}"
+        when = stamp.isoformat(timespec="seconds") if stamp else "timestamp unavailable"
+        return f"[{category}] {when} — {source}/{event_type}{detail_text}"
 
     def _remember_stream_event(self, normalized: NormalizedEvent):
         if not self.settings.event_awareness_enabled:
@@ -783,10 +796,12 @@ class Chatbot:
         summary = self._event_context_summary(normalized)
         if not summary:
             return
+        category = self.classify_stream_event(normalized)
         with self.context_lock:
             self.stream_event_context.append(summary)
             self.stream_event_context = self.stream_event_context[-12:]
-        self.log(f"Stream awareness updated: {normalized.source or 'Streamer.bot'} {normalized.event_type}")
+            self.stream_event_counts[category] = self.stream_event_counts.get(category, 0) + 1
+        self.log(f"Stream awareness updated [{category}]: {normalized.source or 'Streamer.bot'} {normalized.event_type}")
 
     def _handle_event(self, event: dict[str, Any]):
         normalized = self.normalize_event(event)
@@ -798,6 +813,7 @@ class Chatbot:
             with self.context_lock:
                 self.context.clear()
                 self.stream_event_context.clear()
+                self.stream_event_counts.clear()
             self.log("Stream ended — conversation and stream awareness context cleared")
             return
         if "streamonline" in event_name:
