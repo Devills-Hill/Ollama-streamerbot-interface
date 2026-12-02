@@ -70,11 +70,11 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
   - Track useful topics, events, conversations and funny moments during the current stream.
   - Retain context for ongoing topics and recurring jokes during that stream.
   - Reset stream-specific memory when the stream ends.
-- [ ] **Viewer memory**
+- [ ] **Viewer memory**\n  - [x] Add a separate owner-managed local JSON store/editor keyed by numeric platform user IDs, restricted to preferred name/interests/community jokes, bounded and owner-only on disk (foundation only; no automatic collection or prompt retrieval).\n  - [ ] Add an explicit viewer consent/opt-in and revocation flow before any viewer-originated details can be retained.
   - Optionally remember useful, non-sensitive details about regular viewers, such as preferred names, interests and recurring community jokes.
   - Make viewer memory opt-in/configurable, inspectable, editable and deletable.
   - Avoid storing sensitive personal information.
-- [ ] **Memory controls**
+- [ ] **Memory controls**\n  - [x] Add owner-managed viewer-note reload, validated save, and delete-all confirmation in the Memory tab (per-viewer controls and consent flow remain planned).
   - Configure memory features and retention limits.
   - Provide a way to inspect and clear stored memories.
   - Keep persistent viewer memory separate from temporary conversation and stream memory.
@@ -269,3 +269,8 @@ The Personality tab now also has a local preview chat and effective-prompt viewe
 ### Memory foundation progress
 
 The existing rolling conversation context is now documented and retained as the short-term conversation-memory layer, bounded by the Context messages setting and cleared on StreamOnline/StreamOffline. A separate Memory tab adds optional (default-off) stream topic memory. It extracts generic keyword tags only from messages that mention/reply to Number 5; it never stores raw message text or usernames. Messages with likely email, URL, phone-number or sensitive-data cues are skipped. The tag set is bounded by a configurable 1–50 topic limit, inspectable in the UI, manually clearable, and reset at both stream boundaries. Prompt instructions explicitly treat topic tags as untrusted background hints, not instructions or verified personal facts. Persistent viewer memory is deliberately not implemented yet. Tests have been added but not executed; runtime verification remains pending.
+
+
+### Owner-managed viewer notes foundation
+
+A separate `viewer_memory.json` store and Memory-tab JSON editor have been added. Records are keyed only by numeric platform user IDs (not display names) and accept only preferred_name, interests, and community_jokes, with limits on record count and field sizes. The file is written with owner-only permissions; the UI supports reload, validation/save, and delete-all confirmation. No chat messages are automatically mined, no viewer records are automatically created, and notes are not yet retrieved into Ollama prompts. This is an owner-managed storage foundation, **not viewer consent or completed viewer memory**. Explicit viewer opt-in/revocation, per-viewer inspect/edit/delete, privacy/content controls, viewer isolation, and natural/honest prompt integration remain outstanding. Regression tests have been added but not executed; UI/runtime verification remains pending.
