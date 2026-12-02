@@ -1433,7 +1433,7 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
         if not text:
             return False
         return text.endswith("?") or bool(re.match(
-            r"^(?:what|why|how|when|where|who|which|can|could|would|should|is|are|am|do|does|did|will|has|have)\\b",
+            r"^(?:what|why|how|when|where|who|which|can|could|would|should|is|are|am|do|does|did|will|has|have)\b",
             text,
         )) or any(cue in text for cue in ("anyone know", "can someone explain", "i wonder if"))
 
@@ -1955,8 +1955,8 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
                     "question list: a question may already have been answered, and keyword overlap does not prove "
                     "two messages ask the same thing. Use a theme only if the current message clearly connects. "
                     "Answer the current message on its own merits; never claim an old question is unanswered, "
-                    "promise a follow-up, or invent missing conversation history.\\n"
-                    + "\\n".join(
+                    "promise a follow-up, or invent missing conversation history.\n"
+                    + "\n".join(
                         f"- {item['topic']}: {item['occurrences']} question-theme occurrence(s); "
                         f"{item['status']} ({item['age_turns']} addressed turn(s) ago)"
                         for item in question_threads
