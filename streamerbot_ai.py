@@ -1397,12 +1397,18 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
                     self.proactive_times.append(now)
             if not eligible:
                 continue
+            activity_at_generation = self.last_chat_activity
             try:
                 answer = self._generate_proactive()
-                if answer and self.connected.is_set() and self.stream_is_live:
+                still_quiet = (
+                    self.last_chat_activity == activity_at_generation
+                    and self.reply_queue.empty()
+                    and not self.reply_in_progress
+                )
+                if answer and self.connected.is_set() and self.stream_is_live and still_quiet:
                     self._send_reply(answer)
                 elif answer:
-                    self.log("Discarded proactive message because the stream disconnected or ended.")
+                    self.log("Discarded proactive message because chat activity resumed or the stream ended.")
             except Exception as exc:
                 self.log(f"Proactive message skipped: {exc}")
 
