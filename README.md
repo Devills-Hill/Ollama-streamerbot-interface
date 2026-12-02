@@ -327,3 +327,8 @@ Active-viewer summaries reject malformed or oversized responses before reducing 
 ### Capability discovery validation
 
 Streamer.bot capability discovery validates the response shapes for instance metadata, event catalogs, broadcaster platforms, actions, commands and code triggers before caching results or updating UI pickers. Lists and text fields are bounded, malformed records are rejected, and code triggers require their real eventName identifier.
+
+
+### Emote context validation
+
+Streamer.bot Twitch emote catalogs are validated and reduced to bounded name/type metadata before caching. Image URLs, IDs and arbitrary provider fields are discarded; only emotes actually present in the current addressed message can be included in the prompt. Malformed or oversized catalogs are ignored safely.
