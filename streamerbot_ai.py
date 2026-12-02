@@ -1677,6 +1677,10 @@ class App(tk.Tk):
         "Event reaction categories JSON": "A JSON list of categories eligible for automatic prewritten reactions: community, stream, obs, milestone. Choose narrowly; only recognized event names within these categories qualify.",
         "Event reaction cooldown seconds": "Minimum spacing between any automatic event reactions. This is a global cooldown shared across categories.",
         "Event reaction max per hour": "Maximum number of automatic event reactions in a rolling 60-minute window, regardless of category.",
+        "Spontaneous messages": "Allows Number 5 to occasionally start a conversation or share a relevant observation based only on bounded stream summaries. Off by default. Requires the stream to be live, waits for chat to be quiet, and never sends while a normal reply is being generated.",
+        "Proactive quiet period seconds": "How long all chat must be quiet before Number 5 may consider a spontaneous message. Any incoming chat activity resets this timer.",
+        "Proactive cooldown seconds": "Minimum spacing between spontaneous messages, regardless of topic.",
+        "Proactive max per hour": "Hard rolling hourly cap for spontaneous messages. This is separate from the prewritten event-reaction cap.",
         "Event deduplication window seconds": "How long a previously seen event/message ID is remembered. Duplicate IDs received within this window are ignored.",
         "Maximum pending replies": "Maximum number of mention/reply triggers waiting for Ollama. When the queue is full, newer triggers are skipped instead of allowing an unlimited backlog.",
         "Action allowlist JSON": "A JSON array containing only exact action IDs copied from the GetActions discovery result. Keep the global action switch off until you have reviewed every allowed action in Streamer.bot.",
@@ -1874,6 +1878,7 @@ class App(tk.Tk):
         self.deduplicate_events_var = tk.BooleanVar(value=self.settings.deduplicate_events)
         self.event_awareness_var = tk.BooleanVar(value=self.settings.event_awareness_enabled)
         self.event_reactions_var = tk.BooleanVar(value=self.settings.event_reactions_enabled)
+        self.proactive_enabled_var = tk.BooleanVar(value=self.settings.proactive_enabled)
         awareness_check = ttk.Checkbutton(connection, text="Use selected Streamer.bot events as reply context",
                                           variable=self.event_awareness_var)
         awareness_check.pack(anchor="w", pady=3)
@@ -1888,6 +1893,16 @@ class App(tk.Tk):
                     self.settings.event_reaction_cooldown_seconds)
         self._entry(connection, "Event reaction max per hour", "event_reaction_max_per_hour",
                     self.settings.event_reaction_max_per_hour)
+        proactive_check = ttk.Checkbutton(connection, text="Allow occasional spontaneous messages (off by default)",
+                                          variable=self.proactive_enabled_var)
+        proactive_check.pack(anchor="w", pady=3)
+        Tooltip(proactive_check, self.TOOLTIPS["Spontaneous messages"])
+        self._entry(connection, "Proactive quiet period seconds", "proactive_quiet_period_seconds",
+                    self.settings.proactive_quiet_period_seconds)
+        self._entry(connection, "Proactive cooldown seconds", "proactive_cooldown_seconds",
+                    self.settings.proactive_cooldown_seconds)
+        self._entry(connection, "Proactive max per hour", "proactive_max_per_hour",
+                    self.settings.proactive_max_per_hour)
         dedupe_row = ttk.Frame(connection)
         dedupe_row.pack(fill="x", pady=3)
         dedupe_check = ttk.Checkbutton(dedupe_row, text="Deduplicate events with stable IDs",
@@ -2218,6 +2233,8 @@ class App(tk.Tk):
             "context_messages": int, "stream_memory_max_topics": int, "viewer_memory_retention_days": int, "action_cooldown_seconds": int,
             "event_dedup_window_seconds": int, "max_pending_replies": int,
             "event_reaction_cooldown_seconds": int, "event_reaction_max_per_hour": int,
+            "proactive_quiet_period_seconds": int, "proactive_cooldown_seconds": int,
+            "proactive_max_per_hour": int,
         }
         for key, var in self.fields.items():
             raw = var.get()
@@ -2242,6 +2259,7 @@ class App(tk.Tk):
         values["deduplicate_events"] = self.deduplicate_events_var.get()
         values["event_awareness_enabled"] = self.event_awareness_var.get()
         values["event_reactions_enabled"] = self.event_reactions_var.get()
+        values["proactive_enabled"] = self.proactive_enabled_var.get()
         values["event_reaction_categories_json"] = self.event_reaction_categories_widget.get("1.0", "end").strip()
         Chatbot.parse_event_reaction_categories(values["event_reaction_categories_json"])
         Chatbot.parse_subscriptions(values["stream_events_json"])
@@ -2299,6 +2317,12 @@ class App(tk.Tk):
             raise ValueError("Event reaction cooldown must be between 1 and 86400 seconds.")
         if not 1 <= settings.event_reaction_max_per_hour <= 60:
             raise ValueError("Event reaction hourly cap must be between 1 and 60.")
+        if not 60 <= settings.proactive_quiet_period_seconds <= 86400:
+            raise ValueError("Proactive quiet period must be between 60 and 86400 seconds.")
+        if not 60 <= settings.proactive_cooldown_seconds <= 86400:
+            raise ValueError("Proactive cooldown must be between 60 and 86400 seconds.")
+        if not 1 <= settings.proactive_max_per_hour <= 12:
+            raise ValueError("Proactive hourly cap must be between 1 and 12.")
         if not 1 <= settings.action_cooldown_seconds <= 86400:
             raise ValueError("Action cooldown must be between 1 and 86400 seconds.")
         if not 5 <= settings.request_timeout <= 600:
