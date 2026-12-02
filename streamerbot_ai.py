@@ -1560,6 +1560,29 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             return ""
         return answer
 
+    @staticmethod
+    def classify_contribution_style(message: str) -> str:
+        """Choose a light reply strategy from the addressed message, without storing it."""
+        text = str(message or "").strip().casefold()
+        if not text:
+            return "conversational"
+        support_cues = ("sad", "depressed", "lonely", "anxious", "worried", "rough day",
+                        "bad day", "struggling", "heartbroken", "that hurts")
+        celebration_cues = ("lets go", "let's go", "we did it", "won", "victory", "huge win",
+                            "congrats", "congratulations", "pog", "🎉", "🎊")
+        playful_cues = ("lol", "lmao", "rofl", "haha", "hehe", "😂", "🤣")
+        question_cues = ("what ", "why ", "how ", "when ", "where ", "who ", "which ",
+                         "can you ", "could you ", "do you ", "is it ", "are there ")
+        if any(cue in text for cue in support_cues):
+            return "supportive"
+        if any(cue in text for cue in celebration_cues):
+            return "celebratory"
+        if any(cue in text for cue in playful_cues):
+            return "playful"
+        if text.endswith("?") or any(cue in text for cue in question_cues):
+            return "answer_and_explore"
+        return "conversational"
+
     def _generate(self, username: str, prompt: str, viewer_id: str | None = None) -> str:
         if not self.settings.model.strip():
             raise RuntimeError("No Ollama model is selected. Choose a model in the Ollama tab and reconnect.")
@@ -1594,6 +1617,23 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             "role": "system",
             "content": character_prompt + "\n\nAdditional operator instructions:\n" + self.settings.system_prompt,
         }]
+        contribution_style = self.classify_contribution_style(prompt)
+        contribution_guidance = {
+            "supportive": "Lead with empathy and a calm, kind response. Do not joke about distress or force advice; ask a gentle follow-up only if it helps.",
+            "celebratory": "Share the excitement briefly and recognise the positive moment. Do not hijack it with a long explanation or make unsupported claims.",
+            "playful": "A light playful reaction may fit. Match the viewer's tone without piling on jokes or mocking anyone.",
+            "answer_and_explore": "Answer the actual question first and clearly. Add one useful detail if it helps; ask at most one natural follow-up only when it genuinely advances the topic.",
+            "conversational": "Respond to the substance of the message. Contribute one useful thought, observation or small curiosity; do not manufacture a question or joke.",
+        }[contribution_style]
+        messages.append({
+            "role": "system",
+            "content": (
+                f"Reply contribution mode: {contribution_style}. {contribution_guidance} "
+                "Choose one main contribution rather than stacking an answer, joke, fact and question. "
+                "Prefer concise, specific value over generic enthusiasm. Never force a follow-up question, "
+                "unsolicited lecture, running-joke callback or personality flourish."
+            ),
+        })
         rhythm = self.chat_rhythm_snapshot()
         messages.append({
             "role": "system",
