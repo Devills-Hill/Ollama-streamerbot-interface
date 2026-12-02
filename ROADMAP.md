@@ -124,7 +124,7 @@ The current application uses the WebSocket for a narrow subscription to chat and
 
 - [x] Build an event-subscription manager driven by the GetEvents response (catalog-backed category/event validation before live replacement; regression tests added, execution pending).
 - [x] Allow users to choose event categories and individual event types in a point-and-click browser populated from GetEvents; browser selections populate the editor only and require explicit save/apply (implementation and tests added; execution and live-instance verification pending).
-- [ ] Persist subscription preferences and reapply them after reconnecting.
+- [x] Persist subscription preferences and reapply them after reconnecting (saved through Settings; each new WebSocket session subscribes from the loaded preference; regression tests added, execution and live-instance verification pending).
 - [ ] Support Subscribe and UnSubscribe, including partial subscription changes.
 - [x] Parse the standard event envelope (timeStamp, event.source, event.type, data) robustly (implemented; runtime verification pending).
 - [x] Normalize event payloads into structured internal events while retaining source/type and relevant original data for diagnostics (implemented; runtime verification pending).
@@ -404,3 +404,8 @@ Owner-curated event-count rules now label the first reached interval separately 
 ### Phase 5 progress — privacy-light question-topic continuity
 
 Temporary stream memory now maintains a bounded index of generic keyword themes from explicit questions in messages that address Number 5. It stores only the keyword key, occurrence count and addressed-turn position; it does not retain original questions, viewer IDs or usernames. Recent themes may guide a clearly connected follow-up, and age out after six addressed turns. Crucially, this does not track whether a question is unresolved: the model is told that an earlier question may already have been answered and must never claim otherwise or invent missing history. The index is default-off with stream memory and clears at stream boundaries/manual clear. Regression tests added; execution and live-stream verification remain outstanding.
+
+
+### Phase 4 progress — durable event subscriptions
+
+Event subscription preferences are stored in the normal settings file when applied from the UI, or saved for the next connection when edited offline. A newly created WebSocket client parses the saved preference and uses it for the Subscribe handshake after authentication, so reconnects and application restarts restore the configured event set rather than reverting to a hardcoded list. The initial default remains deliberately narrow (Twitch ChatMessage, StreamOnline and StreamOffline). Added regression coverage for settings save/load and client initialization. Automated test execution and live Streamer.bot reconnect verification remain outstanding.
