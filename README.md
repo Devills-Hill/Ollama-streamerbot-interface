@@ -26,7 +26,7 @@ Run the unit tests from the repository root with:
 python -m unittest discover -s tests -v
 ```
 
-The current event tests cover event classification, free-text/raw-payload exclusion, ChatMessage exclusion, and reaction-category validation. They do not replace runtime testing against a real Streamer.bot instance.
+The event tests cover classification, free-text/raw-payload exclusion, ChatMessage exclusion and reaction-category validation. Streamer.bot validation tests cover subscription parsing, event-envelope normalization, stable-ID deduplication keys, action allowlists and fixed-argument schema validation. They do not replace runtime testing against a real Streamer.bot instance.
 
 ## Requirements
 
