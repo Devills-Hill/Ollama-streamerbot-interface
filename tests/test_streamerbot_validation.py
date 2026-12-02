@@ -812,3 +812,26 @@ class LearningSignalTests(unittest.TestCase):
             Chatbot.classify_learning_signal("Actually, the reason is different"),
             "possible_correction",
         )
+
+
+class WonderContributionTests(unittest.TestCase):
+    def test_wonder_cues_select_dedicated_mode(self):
+        for message in ("Isn't it amazing how tiny things can do so much?",
+                        "Think about it, nature is full of strange connections",
+                        "That is a mind-blowing fact about an everyday object"):
+            with self.subTest(message=message):
+                self.assertEqual(Chatbot.classify_contribution_style(message), "wonder")
+
+    def test_questions_and_emotional_modes_keep_priority_over_wonder(self):
+        self.assertEqual(Chatbot.classify_contribution_style("Ever wonder why stars shine?"),
+                         "answer_and_explore")
+        self.assertEqual(Chatbot.classify_contribution_style("I'm worried, isn't it strange?"),
+                         "supportive")
+        self.assertEqual(Chatbot.classify_contribution_style("Huge win, that's amazing!"),
+                         "celebratory")
+
+    def test_wonder_guidance_encourages_grounded_cross_topic_connections(self):
+        source = Path(streamerbot_ai.__file__).read_text(encoding="utf-8")
+        self.assertIn('"wonder": "Let genuine amazement show', source)
+        self.assertIn("without stretching the analogy", source)
+        self.assertIn("If you are unsure the connection is accurate", source)
