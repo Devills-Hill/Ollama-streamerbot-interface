@@ -392,3 +392,8 @@ Added a bounded tally of Streamer.bot event types observed during the current st
 ### Owner-curated stream traditions
 
 Added a Memory-tab editor for up to 30 owner-authored milestone rules, each tied to a sanitized Streamer.bot source/event key and a configurable event-count interval. Reached milestones become optional context only when event awareness is enabled; they never trigger unsolicited chat messages. Notes are validated and bounded, counts remain aggregate, and prompt guidance prevents forced celebrations or claims about individual viewers. Regression tests added; execution and live-instance verification remain pending.
+
+
+### Phase 5 progress — first milestones versus recurring traditions
+
+Owner-curated event-count rules now label the first reached interval separately from later recurring intervals (for example, first milestone at 10 and recurring milestone #2 at 20 for an interval of 10). The prompt also receives the current aggregate count, so it does not imply the threshold is the exact current total. This remains count-of-events awareness only: it does not infer unique viewers, returning participants or shared personal history. Milestones remain optional context for an addressed reply and never trigger messages. Regression coverage added; test execution and live-instance verification remain outstanding.
