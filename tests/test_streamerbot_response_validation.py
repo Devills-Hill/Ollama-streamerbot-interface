@@ -39,6 +39,33 @@ class StreamerbotResponseValidationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             Chatbot.summarize_active_viewers({"status": "ok", "viewers": [{}] * 100001})
 
+    def test_get_broadcaster_accepts_documented_platforms_and_connected_accounts(self):
+        response = {
+            "status": "ok",
+            "connected": ["twitch", "youtube"],
+            "disconnected": [],
+            "platforms": {
+                "twitch": {"broadcastUser": "channel", "broadcastUserId": 123, "botUser": "bot"},
+                "youtube": {"broadcastUserName": "Channel", "broadcastUserId": "UC123"},
+            },
+        }
+        self.assertIs(
+            Chatbot.validate_discovery_response("GetBroadcaster", response), response
+        )
+
+    def test_get_broadcaster_rejects_malformed_or_inconsistent_platforms(self):
+        invalid = [
+            {"status": "ok", "connected": "twitch", "platforms": {}},
+            {"status": "ok", "connected": ["twitch"], "platforms": {"youtube": {}}},
+            {"status": "ok", "connected": ["twitch"], "platforms": {"twitch": []}},
+            {"status": "ok", "connected": [], "platforms": {"twitch": {"account": []}}},
+            {"status": "ok", "connected": [], "platforms": []},
+        ]
+        for response in invalid:
+            with self.subTest(response=response):
+                with self.assertRaises(ValueError):
+                    Chatbot.validate_discovery_response("GetBroadcaster", response)
+
     def test_get_globals_validates_name_keyed_records_and_discards_extra_fields(self):
         response = {"status": "ok", "variables": {
             "stream_title": {
