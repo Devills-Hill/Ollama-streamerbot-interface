@@ -337,3 +337,8 @@ Streamer.bot Twitch emote catalogs are validated and reduced to bounded name/typ
 ### Credits response minimization
 
 GetCredits summaries validate the response and bound each supported event list before reducing it to category counts. Viewer names, IDs and record payloads are never retained in the summary; malformed or oversized lists are rejected rather than silently presented as empty credits.
+
+
+### Validated convenience request helpers
+
+Direct GetInfo and GetBroadcaster calls now share the same strict validators used during capability discovery. The new GetGlobal scalar helper validates the echoed variable name and sanitizes the value before returning it; the owner-allowlisted prompt bridge uses this scalar-only path.
