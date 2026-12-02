@@ -203,7 +203,7 @@ class StreamMemoryTests(unittest.TestCase):
         self.assertEqual(topics, ["minecraft", "keyboards", "streaming"])
 
     def test_stream_memory_is_separate_and_bounded(self):
-        bot = Chatbot(Settings(stream_memory_enabled=True, stream_memory_max_topics=2), lambda _: None)
+        bot = Chatbot(Settings(stream_memory_enabled=True, stream_memory_max_topics=2), lambda _: None, lambda _: None)
         bot._remember_stream_topics("building keyboards")
         bot._remember_stream_topics("building robots")
         self.assertEqual(set(bot.stream_topic_counts), {"building", "keyboards"})
@@ -211,6 +211,6 @@ class StreamMemoryTests(unittest.TestCase):
         self.assertEqual(bot.stream_topic_counts, {})
 
     def test_stream_memory_disabled_by_default(self):
-        bot = Chatbot(Settings(), lambda _: None)
+        bot = Chatbot(Settings(), lambda _: None, lambda _: None)
         bot._remember_stream_topics("building keyboards")
         self.assertEqual(bot.stream_topic_counts, {})
