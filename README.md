@@ -294,3 +294,8 @@ The Streamer.bot tab includes a consolidated capability dashboard. After connect
 ### Temporary viewer-event continuity
 
 When either event awareness or temporary stream memory is enabled, selected Twitch Follow, Cheer, subscription, gift-sub, reward-redemption and FirstWord events can contribute a short-lived context hint to a later addressed message from the same stable numeric Twitch user ID. The ID is used only as an in-memory lookup key; prompts receive only the sanitized event category/type label, never the ID, login, display name or raw payload. Hints expire after 10 minutes and are bounded to three per viewer and 100 viewer keys. They reset at stream start/end and when stream memory is manually cleared. This does not create, update or persist owner-curated viewer notes. Other platform events and unrecognized payload shapes are ignored.
+
+
+### Cross-platform event-family classification
+
+The event-awareness classifier now strips recognized platform prefixes (Twitch, YouTube, Kick, Streamlabs and StreamElements) before applying shared event-family rules. It recognizes common YouTube Super Chat/Super Sticker, sponsor/member/membership and member-milestone events, plus Kick follow and stream start/end names. These remain category labels only: event summaries still exclude free text, identities and raw payloads, and only the existing numeric allowlist can contribute metrics. The connected GetEvents catalog remains the authority for which events can actually be subscribed to; per-platform payload semantics and live-instance verification are still pending.
