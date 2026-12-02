@@ -105,3 +105,8 @@ The start/stop lifecycle now guards startup with a lock and reuses an existing r
 ### Reconnect-safe subscription updates
 
 Live subscription replacement is serialized within the client and bound to the connection generation on which it began. Requests from superseded sessions cannot satisfy current waiters, and a late subscription result cannot overwrite the active subscription preferences after reconnect. Rollback is attempted only on the same still-current connection. Unit tests cover stale-generation response isolation and rejection before sending; execution and live-instance verification remain outstanding.
+
+
+### Event subscription presets
+
+After connecting and refreshing capabilities, the Streamer.bot tab offers **Chat Only**, **Community**, **Stream Awareness**, and **OBS Awareness** presets. A preset uses only event names reported by the connected instance's GetEvents catalog; unsupported events are omitted. Selecting a preset only fills the JSON editor—it does not save settings or change live subscriptions. Review the selection, then use Save settings or Apply subscriptions when ready. The default remains the conservative chat and stream start/end set.
