@@ -476,8 +476,11 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             count = normalized_counts.get(rule["event"].casefold(), 0)
             if count >= rule["every"]:
                 reached = (count // rule["every"]) * rule["every"]
+                occurrence = reached // rule["every"]
+                status = "first configured milestone" if occurrence == 1 else f"recurring tradition milestone #{occurrence}"
                 active.append(
-                    f"{rule['event']} has reached at least {reached} observed event(s): {rule['note']}"
+                    f"{rule['event']} reached {reached} observed event(s) "
+                    f"({status}; {count} currently observed): {rule['note']}"
                 )
         return active
 
