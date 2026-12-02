@@ -942,6 +942,27 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             "chat_rhythm": self.chat_rhythm_snapshot(),
         }
 
+    @staticmethod
+    def summarize_active_viewers(response: dict[str, Any]) -> dict[str, int]:
+        """Reduce GetActiveViewers to aggregate counts; never return viewer identities."""
+        if not isinstance(response, dict) or response.get("status") != "ok":
+            raise ValueError("Streamer.bot did not return a successful active-viewers response.")
+        viewers = response.get("viewers")
+        if not isinstance(viewers, list):
+            raise ValueError("Streamer.bot active-viewers response has no valid viewers list.")
+        valid = [viewer for viewer in viewers if isinstance(viewer, dict)]
+        roles = [str(viewer.get("role") or "").strip().casefold() for viewer in valid]
+        return {
+            "total": len(valid),
+            "subscribed": sum(1 for viewer in valid if viewer.get("subscribed") is True),
+            "moderators": sum(1 for role in roles if role == "moderator"),
+            "broadcasters": sum(1 for role in roles if role == "broadcaster"),
+        }
+
+    def get_active_viewer_summary(self) -> dict[str, int]:
+        """Fetch active viewers and immediately reduce the response to anonymous counts."""
+        return self.summarize_active_viewers(self.get_active_viewers())
+
     def get_active_viewers(self) -> dict[str, Any]:
         return self.request("GetActiveViewers")
 
