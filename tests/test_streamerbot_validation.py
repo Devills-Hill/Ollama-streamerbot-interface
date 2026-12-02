@@ -11,6 +11,51 @@ import streamerbot_ai
 from streamerbot_ai import Chatbot, Settings
 
 
+
+class PersonalitySettingsPersistenceTests(unittest.TestCase):
+    def test_personality_settings_round_trip(self):
+        settings = Settings(
+            personality_state="sad", personality_preset="Johnny 5-inspired",
+            personality_intensity=88, trait_curiosity=91, trait_humour=72,
+            trait_enthusiasm=83, trait_sarcasm=24, trait_friendliness=96,
+            trait_eccentricity=67, response_length="balanced", humour_level=44,
+            custom_character_instructions="Ask curious follow-ups.",
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            config_path = Path(directory) / "settings.json"
+            with patch.object(streamerbot_ai, "CONFIG_FILE", config_path), patch.object(streamerbot_ai, "APP_DIR", Path(directory)):
+                settings.save()
+                loaded = Settings.load()
+        for field in (
+            "personality_state", "personality_preset", "personality_intensity",
+            "trait_curiosity", "trait_humour", "trait_enthusiasm", "trait_sarcasm",
+            "trait_friendliness", "trait_eccentricity", "response_length",
+            "humour_level", "custom_character_instructions",
+        ):
+            self.assertEqual(getattr(loaded, field), getattr(settings, field))
+
+    def test_invalid_personality_fields_fall_back_without_losing_other_settings(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config_path = Path(directory) / "settings.json"
+            config_path.write_text(json.dumps({
+                "personality_state": "rage-mode", "personality_preset": "unknown",
+                "personality_intensity": 101, "trait_curiosity": "very curious",
+                "response_length": "novel", "humour_level": -1,
+                "ollama_url": "http://localhost:11434", "num_ctx": 4096,
+            }), encoding="utf-8")
+            with patch.object(streamerbot_ai, "CONFIG_FILE", config_path):
+                loaded = Settings.load()
+        defaults = Settings()
+        self.assertEqual(loaded.personality_state, defaults.personality_state)
+        self.assertEqual(loaded.personality_preset, defaults.personality_preset)
+        self.assertEqual(loaded.personality_intensity, defaults.personality_intensity)
+        self.assertEqual(loaded.trait_curiosity, defaults.trait_curiosity)
+        self.assertEqual(loaded.response_length, defaults.response_length)
+        self.assertEqual(loaded.humour_level, defaults.humour_level)
+        self.assertEqual(loaded.ollama_url, "http://localhost:11434")
+        self.assertEqual(loaded.num_ctx, 4096)
+
+
 class CharacterFoundationTests(unittest.TestCase):
     def test_identity_is_model_independent_and_versioned(self):
         first = Chatbot.build_character_prompt(viewer_message="hello")
