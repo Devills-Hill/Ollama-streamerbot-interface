@@ -5,7 +5,8 @@ This roadmap tracks the evolution of **saint_prototypr_nr5** into a distinctive,
 The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and eccentricity—while creating an original character rather than copying film dialogue.
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
-**Status key:** [ ] planned · [x] completed
+**Status key:** [ ] planned · [x] completed  
+**Roadmap completion: 79.7%** (110/138 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).
 
 ---
 
@@ -443,6 +444,11 @@ The Streamer.bot tab now has a default-off switch to include selected globals in
 
 
 ### Phase 4 progress — explicit Twitch user-global and credits requests
+
+### Phase 4 progress — validated Twitch user-global responses
+
+The single-viewer TwitchGetUserGlobal helper now validates the documented response shapes for one named variable (`variable` object) and all variables (`variables` array). It bounds list size, validates names, values and optional timestamps, rejects duplicate names and unsupported nested values, and returns a minimized structure without unrelated identity metadata. Regression tests cover valid and malformed responses; full test execution and live-instance verification remain pending.
+
 
 Added separate WebSocket helpers for TwitchGetUserGlobal (a single viewer's variables or one named variable) and TwitchGetUserGlobals (one named variable across Twitch users). The cross-user form requires an exact variable name and remains an explicit owner-invoked request only: Streamer.bot returns viewer IDs, logins, display names and values, so this response is not injected into prompts, stored in viewer memory, or polled automatically. Existing per-viewer lookup remains keyed by stable Twitch user ID. Also added an explicit read-only GetCredits request and a summary helper that retains only counts for known event categories, discarding user lists and identity-bearing credit records. No TestCredits or ClearCredits operation was added. Regression tests cover payloads, validation, absence of implicit cross-user requests and identity-free summaries. Automated test execution and live Streamer.bot verification remain outstanding.
 
