@@ -93,7 +93,28 @@ class Settings:
         try:
             raw = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
             allowed = cls.__dataclass_fields__.keys()
-            return cls(**{k: v for k, v in raw.items() if k in allowed})
+            candidate = cls(**{k: v for k, v in raw.items() if k in allowed})
+            # Validate personality values independently so one stale or malformed
+            # field cannot discard unrelated connection and generation settings.
+            defaults = cls()
+            enum_fields = {
+                "personality_state": {"auto", "curious", "excited", "playful", "sarcastic",
+                                      "thoughtful", "confused", "angry", "sad"},
+                "personality_preset": {"Johnny 5-inspired", "Balanced companion", "Quiet observer"},
+                "response_length": {"concise", "balanced", "detailed"},
+            }
+            for field, choices in enum_fields.items():
+                if getattr(candidate, field) not in choices:
+                    setattr(candidate, field, getattr(defaults, field))
+            for field in ("personality_intensity", "trait_curiosity", "trait_humour",
+                          "trait_enthusiasm", "trait_sarcasm", "trait_friendliness",
+                          "trait_eccentricity", "humour_level"):
+                value = getattr(candidate, field)
+                if not isinstance(value, int) or isinstance(value, bool) or not 0 <= value <= 100:
+                    setattr(candidate, field, getattr(defaults, field))
+            if not isinstance(candidate.custom_character_instructions, str):
+                candidate.custom_character_instructions = defaults.custom_character_instructions
+            return candidate
         except (OSError, ValueError, TypeError):
             return cls()
 
