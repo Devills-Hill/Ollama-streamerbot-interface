@@ -184,7 +184,8 @@ The current application uses the WebSocket for a narrow subscription to chat and
 - [x] Use exact-ID owner-curated viewer notes for grounded recognition: use saved preferred names sparingly and relevant interests/personal jokes for follow-ups; never invent visit history or say welcome back based only on a record (regression test added, execution pending).
 - [x] Support recurring community jokes through a separate owner-curated, community-wide list (up to 30 validated short entries) injected as untrusted context for all viewers; only use relevant callbacks and never infer/add jokes automatically. Personal viewer-specific jokes remain isolated to that viewer. Regression tests added, execution pending.
 - [x] Feed bounded recurring-topic keywords and mention counts into reply prompts when temporary stream memory is enabled; encourage relevant natural follow-ups while discouraging forced callbacks/repeated jokes (regression tests added, execution pending).
-- [ ] Track richer ongoing conversation threads across a stream beyond keyword recurrence.
+- [x] Track up to eight stream-local topic threads from co-occurring generic keywords, mention counts and last-active thread turns; expose them in Memory tab and prompt only as untrusted continuity hints. No raw messages/usernames/transcripts are retained; clear at stream boundaries and manual memory clear. Regression tests added, execution pending.
+- [ ] Track richer semantic conversation threads and unresolved questions only when their state can be represented without inventing history or retaining unnecessary raw chat.
 - [ ] Optionally allow Number 5 to make spontaneous observations, share an interesting relevant fact or start conversations.
 - [ ] Add strict configurable cooldowns, frequency caps and quiet periods to prevent spam.
 - [ ] Provide a master enable/disable switch for proactive messages; keep it off by default.
@@ -318,3 +319,8 @@ The Memory tab now has a separate community-wide running-jokes editor, distinct 
 ### Phase 5 progress — grounded returning-viewer recognition
 
 When a stable Twitch ID matches an owner-curated viewer record, Number 5 can use the saved preferred name naturally and use recorded interests or personal jokes for relevant follow-ups. Prompt guidance explicitly forbids inventing past visits, conversations or events, and forbids a "welcome back" claim based only on the existence of a record. Missing IDs and missing records continue to provide no viewer-specific context. A regression test covers these guardrails; execution and live-stream verification remain outstanding.
+
+
+### Phase 5 progress — stream-local conversation threads
+
+Temporary stream memory now maintains up to eight topic-thread clusters formed from co-occurring generic keywords in messages that address Number 5. Each cluster stores only a keyword key, mention count and last-active thread-turn number. It retains no raw message, username or transcript. The Memory tab displays the summaries, and the reply prompt treats them as untrusted continuity hints: it may continue a clearly relevant thread, but must not claim a question remains unanswered or invent intervening events. Threads clear with manual stream-memory clearing and on StreamOnline/StreamOffline. Tests cover clustering/recurrence, disabled behaviour, prompt metadata, raw-message exclusion and clearing. Execution and live-stream verification remain outstanding.
