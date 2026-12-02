@@ -1820,6 +1820,19 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
         )
         if any(token in event_name for token in milestone_events):
             return "milestone"
+        application_events = (
+            "actionadded", "actionupdated", "actiondeleted", "actioncreated",
+            "commandadded", "commandupdated", "commanddeleted", "commandcreated",
+            "custom", "rawaction", "rawsubaction", "applicationstarted",
+            "applicationstopped", "applicationclosing", "applicationclosed",
+            "applicationupdated", "applicationupdateavailable",
+        )
+        if any(token in event_name for token in application_events):
+            return "application"
+        if source in {"streamerbot", "application"} and any(
+            token in event_name for token in ("started", "stopped", "updated", "added", "deleted")
+        ):
+            return "application"
         return "other"
 
     @staticmethod
