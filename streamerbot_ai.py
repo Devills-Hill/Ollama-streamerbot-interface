@@ -1073,11 +1073,11 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
     def extract_stream_topics(message: str) -> list[str]:
         """Extract generic topic tokens only; never retain raw chat text or identifiers."""
         text = str(message or "")
-        if (re.search(r"\\b[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}\\b", text)
-                or re.search(r"(?:https?://|www\\.)\\S+", text, re.IGNORECASE)
-                or re.search(r"\\b(?:password|passwd|phone number|street address|my address|email me|medical|diagnosis)\\b",
+        if (re.search(r"\b[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}\b", text)
+                or re.search(r"(?:https?://|www\.)\S+", text, re.IGNORECASE)
+                or re.search(r"\b(?:password|passwd|phone number|street address|my address|email me|medical|diagnosis)\b",
                              text, re.IGNORECASE)
-                or re.search(r"(?<!\\w)(?:\\+?\\d[\\d .()/-]{7,}\\d)(?!\\w)", text)):
+                or re.search(r"(?<!\w)(?:\+?\d[\d .()/-]{7,}\d)(?!\w)", text)):
             return []
         stopwords = {
             "about", "after", "again", "also", "because", "before", "being", "could",
