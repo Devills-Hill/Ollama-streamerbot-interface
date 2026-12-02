@@ -141,7 +141,7 @@ The current application uses the WebSocket for a narrow subscription to chat and
 - [ ] **Other connected integrations/platforms:** discover and optionally support events from YouTube, Kick, Streamlabs, StreamElements, Patreon, Ko-fi, Tipeee, Treat Stream and other categories exposed by the connected instance.
   - [x] Extend Community and Stream Awareness presets to match a conservative shared event-name vocabulary across recognized connected-platform categories, strictly intersecting candidates with the live GetEvents catalog (implemented; per-platform event semantics and live-instance verification remain outstanding).
 - [ ] Provide event presets such as Chat Only, Community, Stream Awareness, OBS Awareness and Advanced/Custom.
-- [ ] Map selected events to Number 5's awareness and memory only when the user enables them.
+- [x] Add a privacy-reduced event awareness bridge for enabled stream-memory/event-awareness settings, with known event-family categories and a strict numeric-metric allowlist; event-specific semantic reactions and viewer association remain planned.
 
 ### 4.5 WebSocket requests and capabilities
 
@@ -523,3 +523,9 @@ Tightened the explicit TwitchGetUserGlobal helper to require a numeric stable Tw
 ### Development validation policy
 
 The repository's automatic GitHub Actions validation workflow has been removed from the develop branch to prevent push/pull-request runs and notification email spam. Regression tests remain in the repository and are intended to be run manually by the owner from a local checkout after the implementation phase is complete. No GitHub Actions workflows should be reintroduced unless the owner explicitly requests them.
+
+
+### Phase 4 progress — richer privacy-safe event summaries
+
+Expanded the event-family classifier for common Twitch community, stream lifecycle, OBS/recording, and interactive milestone signals. The temporary stream/event-awareness summary now accepts a larger explicit allowlist of numeric counters and measurements (such as bits, months, viewer counts, streaks and progress), capped at four values per event. It continues to exclude arbitrary payload fields, message text, usernames, IDs, scene names, raw packets, booleans and non-finite numbers. ChatMessage bodies remain excluded. Added regression tests for event-family classification, metric allowlisting, bounds and chat-body exclusion. Tests have been added but not executed; per-platform payload verification and event-specific reactions remain outstanding.
+
