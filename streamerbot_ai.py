@@ -41,6 +41,10 @@ class Settings:
     stream_events_json: str = '{"Twitch": ["ChatMessage", "StreamOnline", "StreamOffline"]}'
     deduplicate_events: bool = True
     event_awareness_enabled: bool = False
+    event_reactions_enabled: bool = False
+    event_reaction_categories_json: str = '["community"]'
+    event_reaction_cooldown_seconds: int = 120
+    event_reaction_max_per_hour: int = 2
     event_dedup_window_seconds: int = 10
     max_pending_replies: int = 25
     action_allowlist_json: str = "[]"
@@ -132,6 +136,8 @@ class Chatbot:
         self.context_lock = threading.Lock()
         self.stream_event_context: list[str] = []
         self.stream_event_counts: dict[str, int] = {}
+        self.event_reaction_times: list[float] = []
+        self.event_reaction_lock = threading.Lock()
         self.worker: threading.Thread | None = None
         self.socket_thread: threading.Thread | None = None
         self.request_lock = threading.Lock()
@@ -790,6 +796,51 @@ class Chatbot:
         when = stamp.isoformat(timespec="seconds") if stamp else "timestamp unavailable"
         return f"[{category}] {when} — {source}/{event_type}{detail_text}"
 
+    @staticmethod
+    def parse_event_reaction_categories(raw: str) -> list[str]:
+        try:
+            values = json.loads(raw)
+        except (json.JSONDecodeError, TypeError) as exc:
+            raise ValueError(f"Event reaction categories must be valid JSON: {exc}") from exc
+        allowed = {"community", "stream", "obs", "milestone"}
+        if not isinstance(values, list) or any(not isinstance(value, str) or value not in allowed for value in values):
+            raise ValueError("Event reaction categories must be a JSON list selected from community, stream, obs, milestone.")
+        return list(dict.fromkeys(values))
+
+    def _maybe_react_to_event(self, normalized: NormalizedEvent):
+        """Optional generic event reactions, guarded by explicit opt-in and strict rate limits."""
+        if not self.settings.event_reactions_enabled or not self.connected.is_set():
+            return
+        category = self.classify_stream_event(normalized)
+        allowed = self.parse_event_reaction_categories(self.settings.event_reaction_categories_json)
+        if category not in allowed or category == "other":
+            return
+        event_name = normalized.event_type.lower().replace("_", "").replace("-", "").replace(" ", "")
+        if not any(token in event_name for token in (
+            "follow", "cheer", "sub", "resub", "giftsub", "giftbomb", "raid",
+            "rewardredemption", "hypetrain", "scenechange", "streamonline",
+            "streamupdate", "broadcastupdate", "goal", "poll", "prediction",
+        )):
+            return
+        templates = {
+            "community": "Community signal received! My social circuits are doing a happy little dance. 🤖",
+            "stream": "Stream status update received. Systems are observing, not panicking. 🤖",
+            "obs": "Visual environment changed! My curiosity sensors are awake. 🤖",
+            "milestone": "A stream milestone! Please record one celebratory beep. Beep! 🤖",
+        }
+        now = time.monotonic()
+        cooldown = max(1, int(self.settings.event_reaction_cooldown_seconds))
+        cap = max(1, int(self.settings.event_reaction_max_per_hour))
+        with self.event_reaction_lock:
+            self.event_reaction_times = [stamp for stamp in self.event_reaction_times if now - stamp < 3600]
+            if self.event_reaction_times and now - self.event_reaction_times[-1] < cooldown:
+                return
+            if len(self.event_reaction_times) >= cap:
+                return
+            self.event_reaction_times.append(now)
+        self.log(f"Optional event reaction queued for category {category}; cooldown/hourly cap applied.")
+        self._send_reply(templates[category])
+
     def _remember_stream_event(self, normalized: NormalizedEvent):
         if not self.settings.event_awareness_enabled:
             return
@@ -826,6 +877,7 @@ class Chatbot:
             return
         if "chatmessage" not in event_name:
             self._remember_stream_event(normalized)
+            self._maybe_react_to_event(normalized)
             return
 
         message = data.get("message") or {}
@@ -1000,6 +1052,10 @@ class App(tk.Tk):
         "Event subscriptions JSON": "Choose exactly which Streamer.bot events this app receives. Use a JSON object whose keys are event categories and whose values are lists of event names. GetEvents in the Activity log shows what your connected Streamer.bot version supports. Keep subscriptions focused: high-volume events can create unnecessary traffic.",
         "Deduplicate events": "Ignore repeated deliveries when an event contains a stable event or message ID. Events without an explicit ID are not deduplicated, avoiding unreliable guesses based on message text.",
         "Stream event awareness": "When enabled, selected subscribed non-chat events add a short, privacy-conscious summary to the recent stream context used for replies. Events never trigger a reply by themselves. Chat message contents and raw event payloads are not stored in this awareness list; it is cleared when the stream goes offline.",
+        "Event reactions": "Separate opt-in for short, prewritten Number 5 chat reactions to selected event categories. Off by default; uses a global cooldown and rolling hourly cap. No model-generated event messages or event payload text are used.",
+        "Event reaction categories JSON": "A JSON list of categories eligible for automatic prewritten reactions: community, stream, obs, milestone. Choose narrowly; only recognized event names within these categories qualify.",
+        "Event reaction cooldown seconds": "Minimum spacing between any automatic event reactions. This is a global cooldown shared across categories.",
+        "Event reaction max per hour": "Maximum number of automatic event reactions in a rolling 60-minute window, regardless of category.",
         "Event deduplication window seconds": "How long a previously seen event/message ID is remembered. Duplicate IDs received within this window are ignored.",
         "Maximum pending replies": "Maximum number of mention/reply triggers waiting for Ollama. When the queue is full, newer triggers are skipped instead of allowing an unlimited backlog.",
         "Action allowlist JSON": "A JSON array containing only exact action IDs copied from the GetActions discovery result. Keep the global action switch off until you have reviewed every allowed action in Streamer.bot.",
@@ -1067,10 +1123,21 @@ class App(tk.Tk):
         self._text_area(connection, "Event subscriptions JSON", "stream_events_json", self.settings.stream_events_json)
         self.deduplicate_events_var = tk.BooleanVar(value=self.settings.deduplicate_events)
         self.event_awareness_var = tk.BooleanVar(value=self.settings.event_awareness_enabled)
+        self.event_reactions_var = tk.BooleanVar(value=self.settings.event_reactions_enabled)
         awareness_check = ttk.Checkbutton(connection, text="Use selected Streamer.bot events as reply context",
                                           variable=self.event_awareness_var)
         awareness_check.pack(anchor="w", pady=3)
         Tooltip(awareness_check, self.TOOLTIPS["Stream event awareness"])
+        reaction_check = ttk.Checkbutton(connection, text="Allow prewritten reactions to selected events (off by default)",
+                                         variable=self.event_reactions_var)
+        reaction_check.pack(anchor="w", pady=3)
+        Tooltip(reaction_check, self.TOOLTIPS["Event reactions"])
+        self._text_area(connection, "Event reaction categories JSON", "event_reaction_categories_json",
+                        self.settings.event_reaction_categories_json)
+        self._entry(connection, "Event reaction cooldown seconds", "event_reaction_cooldown_seconds",
+                    self.settings.event_reaction_cooldown_seconds)
+        self._entry(connection, "Event reaction max per hour", "event_reaction_max_per_hour",
+                    self.settings.event_reaction_max_per_hour)
         dedupe_row = ttk.Frame(connection)
         dedupe_row.pack(fill="x", pady=3)
         dedupe_check = ttk.Checkbutton(dedupe_row, text="Deduplicate events with stable IDs",
@@ -1179,6 +1246,7 @@ class App(tk.Tk):
             "repeat_penalty": float, "num_ctx": int, "num_predict": int,
             "context_messages": int, "action_cooldown_seconds": int,
             "event_dedup_window_seconds": int, "max_pending_replies": int,
+            "event_reaction_cooldown_seconds": int, "event_reaction_max_per_hour": int,
         }
         for key, var in self.fields.items():
             raw = var.get()
@@ -1192,6 +1260,9 @@ class App(tk.Tk):
         values["action_execution_enabled"] = self.action_enabled_var.get()
         values["deduplicate_events"] = self.deduplicate_events_var.get()
         values["event_awareness_enabled"] = self.event_awareness_var.get()
+        values["event_reactions_enabled"] = self.event_reactions_var.get()
+        values["event_reaction_categories_json"] = self.fields["event_reaction_categories_json"].get()
+        Chatbot.parse_event_reaction_categories(values["event_reaction_categories_json"])
         Chatbot.parse_subscriptions(values["stream_events_json"])
         Chatbot.parse_action_allowlist(values["action_allowlist_json"])
         defaults = Chatbot.parse_action_argument_defaults(values["action_argument_defaults_json"])
@@ -1228,6 +1299,10 @@ class App(tk.Tk):
             raise ValueError("Event deduplication window must be between 1 and 3600 seconds.")
         if not 1 <= settings.max_pending_replies <= 500:
             raise ValueError("Maximum pending replies must be between 1 and 500.")
+        if not 1 <= settings.event_reaction_cooldown_seconds <= 86400:
+            raise ValueError("Event reaction cooldown must be between 1 and 86400 seconds.")
+        if not 1 <= settings.event_reaction_max_per_hour <= 60:
+            raise ValueError("Event reaction hourly cap must be between 1 and 60.")
         if not 1 <= settings.action_cooldown_seconds <= 86400:
             raise ValueError("Action cooldown must be between 1 and 86400 seconds.")
         if not 5 <= settings.request_timeout <= 600:
