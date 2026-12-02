@@ -841,6 +841,7 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             "recent_stream_event_context": list(self.stream_event_context[-6:]),
             "stream_topics": dict(self.stream_topic_counts),
             "stream_topic_threads": {topic: dict(details) for topic, details in self.stream_topic_threads.items()},
+            "stream_topic_turn": self.stream_topic_turn,
             "chat_rhythm": self.chat_rhythm_snapshot(),
         }
 
@@ -1284,21 +1285,51 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
         return list(dict.fromkeys(token for token in tokens if token not in stopwords))[:8]
 
     def _remember_stream_thread(self, message: str):
-        """Track co-occurring topic keywords as bounded stream-local threads, never raw messages."""
+        """Track co-occurring topic keywords and age them by addressed conversation turns."""
         if not self.settings.stream_memory_enabled:
             return
         topics = self.extract_stream_topics(message)
-        if len(topics) < 2:
-            return
-        key = " + ".join(sorted(set(topics))[:3])
         with self.context_lock:
             self.stream_topic_turn += 1
+            if len(topics) < 2:
+                return
+            key = " + ".join(sorted(set(topics))[:3])
             thread = self.stream_topic_threads.setdefault(key, {"mentions": 0, "last_turn": 0})
             thread["mentions"] += 1
             thread["last_turn"] = self.stream_topic_turn
             ranked = sorted(self.stream_topic_threads.items(),
                             key=lambda item: (-item[1]["last_turn"], -item[1]["mentions"], item[0]))[:8]
             self.stream_topic_threads = dict(ranked)
+
+    @staticmethod
+    def summarize_stream_threads(threads: dict[str, dict[str, int]],
+                                 current_turn: int, limit: int = 6) -> list[dict[str, Any]]:
+        """Classify keyword threads by addressed-turn freshness; omit stale threads from prompt context."""
+        summaries = []
+        for topic, details in threads.items():
+            last_turn = int(details.get("last_turn", 0))
+            age = max(0, int(current_turn) - last_turn)
+            if age > 12:
+                status = "dormant"
+            elif age > 6:
+                status = "cooling"
+            elif age > 2:
+                status = "recent"
+            else:
+                status = "active"
+            summaries.append({
+                "topic": topic,
+                "mentions": max(0, int(details.get("mentions", 0))),
+                "last_turn": last_turn,
+                "age_turns": age,
+                "status": status,
+            })
+        status_rank = {"active": 0, "recent": 1, "cooling": 2, "dormant": 3}
+        summaries.sort(key=lambda item: (
+            status_rank[item["status"]], item["age_turns"], -item["mentions"], item["topic"]
+        ))
+        return summaries[:max(0, int(limit))]
+
     def _remember_stream_topics(self, message: str):
         if not self.settings.stream_memory_enabled:
             return
@@ -1538,7 +1569,11 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             history = list(self.context)
             event_context = list(self.stream_event_context[-6:])
             stream_topics = sorted(self.stream_topic_counts.items(), key=lambda item: (-item[1], item[0]))
-            stream_threads = sorted(self.stream_topic_threads.items(), key=lambda item: (-item[1]["last_turn"], -item[1]["mentions"], item[0]))[:6]
+            stream_thread_summaries = self.summarize_stream_threads(
+                self.stream_topic_threads, self.stream_topic_turn, limit=6
+            )
+            stream_threads = [item for item in stream_thread_summaries
+                              if item["status"] in {"active", "recent"}]
         character_prompt = self.build_character_prompt(
             self.settings.custom_character_instructions,
             self.settings.personality_state,
@@ -1579,15 +1614,17 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             messages.append({
                 "role": "system",
                 "content": (
-                    "These are short, stream-local topic threads built only from co-occurring generic keywords "
-                    "in messages addressed to Number 5. They are not transcripts, promises, unanswered questions, "
-                    "or verified facts. The turn number indicates recency within this stream; mention count indicates "
-                    "recurrence. If the current message clearly connects to one, continue naturally or ask a useful "
-                    "follow-up. Do not claim a question is still unanswered, invent what happened between messages, "
-                    "or revive an old thread when it is irrelevant.\n"
+                    "These are stream-local topic hints made only from co-occurring generic keywords in messages "
+                    "addressed to Number 5. They are not transcripts, promises, unanswered questions or verified facts. "
+                    "Freshness is measured in subsequent messages addressed to Number 5: active means within 2 turns; "
+                    "recent means 3–6 turns ago. Prefer active threads; use recent threads only when the current message "
+                    "clearly connects. Older/cooling/dormant threads are deliberately omitted from reply context. "
+                    "Mention count indicates recurrence, not importance. Never claim a question remains unanswered, "
+                    "invent intervening events, or imply you followed viewer conversations you did not receive.\n"
                     + "\n".join(
-                        f"- {topic}: {details['mentions']} mentions; last active turn {details['last_turn']}"
-                        for topic, details in stream_threads
+                        f"- {item['topic']}: {item['mentions']} mentions; {item['status']} "
+                        f"({item['age_turns']} addressed turns ago)"
+                        for item in stream_threads
                     )
                 ),
             })
