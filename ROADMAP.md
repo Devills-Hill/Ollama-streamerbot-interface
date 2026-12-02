@@ -541,3 +541,8 @@ Eligible Twitch Follow, Cheer, subscription, gift-sub, reward-redemption and Fir
 ### Phase 4 progress — opt-in Twitch pronoun context
 
 Added a default-off control in the Streamer.bot settings. When enabled, only a message that already qualifies for an addressed reply triggers GetUserPronouns for that Twitch speaker's validated login. The response is reduced to a short, syntax-checked pronoun label; the login, raw response and other metadata are not passed to Ollama, and no pronouns are cached or stored. Missing/unconfigured pronouns, unsupported requests, disconnections and request errors simply omit the hint and do not block the reply. Added tests for disabled/disconnected behaviour, successful sanitization, missing data and malformed/oversized values. Automated test execution and live Streamer.bot/UI verification remain pending.
+
+
+### Phase 4 progress — typed WebSocket request payload builders
+
+Added reusable, independently testable payload builders for GetGlobals/GetGlobal, TwitchGetUserGlobal/TwitchGetUserGlobals, GetUserPronouns and SendMessage. Each builder validates identifiers, platform scope, persistence flags and message bounds before the request is sent. Existing helper methods now use these builders so validation cannot drift between UI/runtime call paths. Cross-viewer user-global retrieval remains explicit and is never connected to prompts or viewer memory. Regression tests cover valid payloads and rejected inputs. The broader request-layer item remains open while remaining API helpers receive typed builders and response-shape validation; tests and live-instance verification remain deferred.
