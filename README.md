@@ -12,39 +12,39 @@ You need **Python 3.10+** and Tkinter.
 
 On Arch Linux:
 
-\`\`\`bash
+```bash
 sudo pacman -S --needed python tk
-\`\`\`
+```
 
 On Debian or Ubuntu:
 
-\`\`\`bash
+```bash
 sudo apt install python3 python3-venv python3-tk
-\`\`\`
+```
 
 On Fedora:
 
-\`\`\`bash
+```bash
 sudo dnf install python3 python3-tkinter tk
-\`\`\`
+```
 
 ### 2. Install the app
 
 From the project directory, run:
 
-\`\`\`bash
+```bash
 bash install.sh
-\`\`\`
+```
 
-The installer creates a local \`.venv\` and installs the Python packages from \`requirements.txt\`. It does not replace system Python or install Ollama/Streamer.bot.
+The installer creates a local `.venv` and installs the Python packages from `requirements.txt`. It does not replace system Python or install Ollama/Streamer.bot.
 
 ### 3. Start the app
 
-\`\`\`bash
+```bash
 .venv/bin/python streamerbot_ai.py
-\`\`\`
+```
 
-The installer is currently for Linux. On other platforms, install Python 3.10+ with Tkinter, create a virtual environment, install \`requirements.txt\`, and run \`python streamerbot_ai.py\`.
+The installer is currently for Linux. On other platforms, install Python 3.10+ with Tkinter, create a virtual environment, install `requirements.txt`, and run `python streamerbot_ai.py`.
 
 ## What you need running
 
@@ -54,21 +54,21 @@ The installer is currently for Linux. On other platforms, install Python 3.10+ w
 | **Streamer.bot** | Connects the app to your Twitch channel and sends approved chat messages/actions. |
 | **Twitch bot account** | The account Streamer.bot uses to read and send chat messages. |
 
-Ollama's default local address is \`http://127.0.0.1:11434\`. Start Ollama and make sure at least one model is installed before opening the app. Use **Refresh models** in the app to discover them.
+Ollama's default local address is `http://127.0.0.1:11434`. Start Ollama and make sure at least one model is installed before opening the app. Use **Refresh models** in the app to discover them.
 
 ## Connect Streamer.bot
 
 1. Open Streamer.bot and enable its **WebSocket Server**.
-2. Note the WebSocket address and port. The usual local address is \`ws://127.0.0.1:8080/\`.
-3. Set a WebSocket password in Streamer.bot. The app uses the documented challenge-response authentication; \`SendMessage\` requires authentication.
+2. Note the WebSocket address and port. The usual local address is `ws://127.0.0.1:8080/`.
+3. Set a WebSocket password in Streamer.bot. The app uses the documented challenge-response authentication; `SendMessage` requires authentication.
 4. In the app's **Streamer.bot** tab, enter the WebSocket URL, password and your bot account's Twitch login.
 5. Save settings, connect, then use **Refresh capabilities** to load the events, platforms, actions, commands and code triggers available from that Streamer.bot instance.
 
-If Streamer.bot is on another computer, use that computer's reachable LAN address instead of \`127.0.0.1\`. Do not expose the WebSocket server directly to the public internet.
+If Streamer.bot is on another computer, use that computer's reachable LAN address instead of `127.0.0.1`. Do not expose the WebSocket server directly to the public internet.
 
 ## How Number 5 behaves
 
-- Replies only when a viewer mentions \`@saint_prototypr_nr5\` or directly replies to that account.
+- Replies only when a viewer mentions `@saint_prototypr_nr5` or directly replies to that account.
 - Uses a persistent, model-independent character identity. Changing Ollama models does not replace his personality.
 - Includes eight conversational states: curious, excited, playful, sarcastic, thoughtful, confused, angry and sad.
 - Keeps a bounded conversation context and clears stream-session context at stream boundaries.
@@ -85,9 +85,9 @@ If Streamer.bot is on another computer, use that computer's reachable LAN addres
 
 Local data is stored under:
 
-\`\`\`text
+```text
 ~/.config/ollama-streamerbot-interface/
-\`\`\`
+```
 
 This includes settings, owner-managed viewer memory and the action audit log.
 
@@ -104,7 +104,7 @@ This includes settings, owner-managed viewer memory and the action audit log.
 
 **No Ollama models appear**
 - Confirm Ollama is running.
-- Check \`http://127.0.0.1:11434/api/tags\` in a browser.
+- Check `http://127.0.0.1:11434/api/tags` in a browser.
 - Pull a model if the local model list is empty, then press **Refresh models**.
 
 **The app cannot connect to Streamer.bot**
@@ -114,19 +114,19 @@ This includes settings, owner-managed viewer memory and the action audit log.
 
 **The bot does not reply**
 - Confirm the configured bot login matches the Twitch account.
-- The trigger must mention \`@saint_prototypr_nr5\` or be a direct reply to that account.
+- The trigger must mention `@saint_prototypr_nr5` or be a direct reply to that account.
 - Check the Activity log and WebSocket diagnostics for rejected events or send errors.
 
 **The installer reports missing Tkinter**
-- Install the Tkinter package for your Linux distribution using the commands above, then run \`bash install.sh\` again.
+- Install the Tkinter package for your Linux distribution using the commands above, then run `bash install.sh` again.
 
 ## Run the tests manually
 
 From the project root:
 
-\`\`\`bash
+```bash
 .venv/bin/python -m unittest discover -s tests -v
-\`\`\`
+```
 
 The unit tests use mocked services; they do not send Twitch messages or execute live Streamer.bot actions. Live verification against your own Streamer.bot instance is still required. No GitHub Actions workflows are used.
 
