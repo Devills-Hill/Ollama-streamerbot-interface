@@ -322,3 +322,8 @@ Streamer.bot request helpers use reusable payload builders for global variables,
 ### Streamer.bot response validation
 
 Active-viewer summaries reject malformed or oversized responses before reducing viewer records to anonymous counts. Selected global-variable context is accepted only from successful responses that match the exact requested variable and contain a sanitized scalar value. Viewer identities and arbitrary nested values are not forwarded into the character prompt.
+
+
+### Capability discovery validation
+
+Streamer.bot capability discovery validates the response shapes for instance metadata, event catalogs, broadcaster platforms, actions, commands and code triggers before caching results or updating UI pickers. Lists and text fields are bounded, malformed records are rejected, and code triggers require their real eventName identifier.
