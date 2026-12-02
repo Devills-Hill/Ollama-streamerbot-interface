@@ -224,7 +224,7 @@ The current application uses the WebSocket for a narrow subscription to chat and
 - [ ] Verify stream-start and stream-end lifecycle handling, including memory reset behaviour.
 - [ ] Verify reconnects, authentication renewal where applicable, subscription restoration and recovery from Ollama/Streamer.bot outages. (Reconnect loop already re-authenticates and reapplies subscriptions; capability-discovery generation guards and regression tests added, runtime verification pending.)
 - [ ] Add tests for prompt assembly, personality settings, memory boundaries and end-to-end action permission checks.
-- [x] Add unit tests for WebSocket request-ID correlation, unrelated-response isolation, disconnect failure propagation, remote errors and pending-request cleanup (tests added; GitHub Actions now runs the full unittest discovery suite; first run pending).
+- [x] Add unit tests for WebSocket request-ID correlation, unrelated-response isolation, disconnect failure propagation, remote errors and pending-request cleanup (tests added; local full-suite execution is deferred until the implementation phase is complete).
 - [x] Bind in-flight WebSocket requests and live subscription replacement to a connection generation so stale responses and reconnect races cannot overwrite current subscription state (implementation and regression tests added; execution and live-instance verification pending). 
 - [x] Validate subscription categories and event names against the connected instance's GetEvents catalog before unsubscribing the current set; retain server-side validation fallback when catalog discovery is unavailable (implementation and regression tests added; execution pending).
 - [x] Prevent capability-discovery workers from publishing stale results after a reconnect, with regression tests for superseded and mid-request connection changes (tests added; execution pending).
@@ -523,7 +523,7 @@ Tightened the explicit TwitchGetUserGlobal helper to require a numeric stable Tw
 
 ### Development validation policy
 
-The repository's automatic GitHub Actions validation workflow has been removed from the develop branch to prevent push/pull-request runs and notification email spam. Regression tests remain in the repository and are intended to be run manually by the owner from a local checkout after the implementation phase is complete. No GitHub Actions workflows should be reintroduced unless the owner explicitly requests them.
+No GitHub Actions workflows are present on either develop or main; active, queued and waiting runs were verified as zero. Regression tests remain in the repository and are intended to be run manually by the owner from a local checkout after the implementation phase is complete. Regression tests remain in the repository and are intended to be run manually by the owner from a local checkout after the implementation phase is complete. No GitHub Actions workflows should be reintroduced unless the owner explicitly requests them.
 
 
 ### Phase 4 progress — richer privacy-safe event summaries
