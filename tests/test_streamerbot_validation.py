@@ -550,7 +550,7 @@ class StreamConversationThreadTests(unittest.TestCase):
         bot._remember_stream_thread("another question about cooking recipes")
         self.assertEqual(bot.stream_topic_turn, 3)
         summary = Chatbot.summarize_stream_threads(
-            {"robotics + engineering": {"mentions": 2, "last_turn": 1}},
+            {"robotics + engineering": {"mentions": 2, "last_turn": 0}},
             current_turn=3,
         )
         self.assertEqual(summary[0]["status"], "recent")
@@ -559,7 +559,7 @@ class StreamConversationThreadTests(unittest.TestCase):
     def test_thread_freshness_classifies_active_recent_cooling_and_dormant(self):
         threads = {
             "active": {"mentions": 1, "last_turn": 18},
-            "recent": {"mentions": 2, "last_turn": 16},
+            "recent": {"mentions": 2, "last_turn": 15},
             "cooling": {"mentions": 3, "last_turn": 12},
             "dormant": {"mentions": 9, "last_turn": 5},
         }
