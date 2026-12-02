@@ -9,6 +9,7 @@ import json
 import queue
 import threading
 import time
+import uuid
 import tkinter as tk
 from tkinter import messagebox, ttk
 from dataclasses import dataclass, asdict
@@ -105,6 +106,12 @@ class Chatbot:
         self.context_lock = threading.Lock()
         self.worker: threading.Thread | None = None
         self.socket_thread: threading.Thread | None = None
+        self.request_lock = threading.Lock()
+        self.send_lock = threading.Lock()
+        self.pending_requests: dict[str, dict[str, Any]] = {}
+        self.instance_info: dict[str, Any] = {}
+        self.discovered: dict[str, Any] = {}
+        self.active_subscriptions = {"Twitch": ["ChatMessage", "StreamOnline", "StreamOffline"]}
 
     def start(self):
         if self.worker and self.worker.is_alive():
@@ -136,6 +143,13 @@ class Chatbot:
                     enable_multithread=True,
                 )
                 hello = json.loads(self.ws.recv())
+                if not isinstance(hello, dict) or hello.get("request") != "Hello":
+                    raise RuntimeError("Streamer.bot did not send the expected Hello handshake.")
+                self.instance_info = hello.get("info") or {}
+                if isinstance(self.instance_info, dict):
+                    version = self.instance_info.get("version", "unknown version")
+                    instance = self.instance_info.get("name", "Streamer.bot")
+                    self.log(f"Handshake received from {instance} {version}")
                 auth_info = hello.get("authentication") or {}
                 if auth_info and not self.settings.stream_password:
                     raise RuntimeError(
@@ -150,23 +164,30 @@ class Chatbot:
                     authentication = base64.b64encode(
                         hashlib.sha256((secret + challenge).encode("utf-8")).digest()
                     ).decode("ascii")
-                    self._send({
+                    auth_response = self._handshake_request({
                         "request": "Authenticate",
-                        "id": "ollama-auth",
                         "authentication": authentication,
                     })
-                    auth_response = json.loads(self.ws.recv())
                     if auth_response.get("status") != "ok":
-                        raise RuntimeError("Streamer.bot authentication was not accepted")
-                self._send({
+                        raise RuntimeError(
+                            f"Streamer.bot authentication failed: {auth_response.get('error', 'request rejected')}"
+                        )
+                elif auth_info and not self.settings.stream_password:
+                    raise RuntimeError("Streamer.bot requires a WebSocket password.")
+
+                subscription = self._handshake_request({
                     "request": "Subscribe",
-                    "id": "ollama-subscribe",
-                    "events": {"Twitch": ["ChatMessage", "StreamOnline", "StreamOffline"]},
+                    "events": self.active_subscriptions,
                 })
+                if subscription.get("status") != "ok":
+                    raise RuntimeError(
+                        f"Streamer.bot rejected event subscriptions: {subscription.get('error', 'unknown error')}"
+                    )
                 self.connected.set()
                 retry_delay = 2
                 self.status("Connected")
-                self.log("Connected to Streamer.bot WebSocket")
+                self.log("Connected to Streamer.bot WebSocket; event subscriptions acknowledged")
+                threading.Thread(target=self._discover_capabilities, daemon=True).start()
                 while not self.stop_event.is_set():
                     try:
                         raw = self.ws.recv()
@@ -181,9 +202,9 @@ class Chatbot:
                             self.log("Ignored an unexpected non-object message from Streamer.bot")
                             continue
                         try:
-                            self._handle_event(packet)
+                            self._dispatch_packet(packet)
                         except (AttributeError, TypeError, ValueError, KeyError) as exc:
-                            self.log(f"Ignored malformed Streamer.bot event: {exc}")
+                            self.log(f"Ignored malformed Streamer.bot packet: {exc}")
                     except websocket.WebSocketTimeoutException:
                         continue
             except Exception as exc:
@@ -200,6 +221,7 @@ class Chatbot:
                 except Exception:
                     pass
                 self.ws = None
+                self._fail_pending_requests("Streamer.bot disconnected")
         self.status("Disconnected")
 
     def _send(self, payload: dict[str, Any]):
@@ -207,10 +229,122 @@ class Chatbot:
         if not ws:
             raise ConnectionError("Streamer.bot WebSocket is not open")
         try:
-            ws.send(json.dumps(payload))
+            with self.send_lock:
+                ws.send(json.dumps(payload))
         except (websocket.WebSocketException, OSError) as exc:
             self.connected.clear()
             raise ConnectionError(f"Could not send request to Streamer.bot: {exc}") from exc
+
+    def _handshake_request(self, payload: dict[str, Any], timeout: float = 8.0) -> dict[str, Any]:
+        """Send a request before the normal receive loop starts (Hello/auth/Subscribe)."""
+        request_id = f"nr5-{uuid.uuid4().hex}"
+        self._send({**payload, "id": request_id})
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            ws = self.ws
+            if ws is None:
+                raise ConnectionError("Streamer.bot disconnected during handshake")
+            ws.settimeout(max(0.1, min(1.0, deadline - time.monotonic())))
+            try:
+                raw = ws.recv()
+            except websocket.WebSocketTimeoutException:
+                continue
+            response = json.loads(raw)
+            if isinstance(response, dict) and str(response.get("id", "")) == request_id:
+                return response
+            if isinstance(response, dict) and response.get("event"):
+                self._handle_event(response)
+        raise TimeoutError(f"Streamer.bot did not answer {payload.get('request')} within {timeout:g} seconds")
+
+    def request(self, request_name: str, *, timeout: float = 10.0, **payload: Any) -> dict[str, Any]:
+        """Issue a correlated WebSocket request while the reader thread is active."""
+        if not self.connected.is_set():
+            raise ConnectionError("Streamer.bot is not connected")
+        request_id = f"nr5-{uuid.uuid4().hex}"
+        waiter = {"event": threading.Event(), "response": None}
+        with self.request_lock:
+            self.pending_requests[request_id] = waiter
+        try:
+            self._send({"request": request_name, "id": request_id, **payload})
+            if not waiter["event"].wait(timeout):
+                raise TimeoutError(f"Streamer.bot request {request_name} timed out after {timeout:g} seconds")
+            response = waiter["response"]
+            if not isinstance(response, dict):
+                raise RuntimeError(f"Streamer.bot returned an invalid response to {request_name}")
+            if response.get("status") == "error":
+                raise RuntimeError(str(response.get("error") or f"Streamer.bot rejected {request_name}"))
+            return response
+        finally:
+            with self.request_lock:
+                self.pending_requests.pop(request_id, None)
+
+    def _fail_pending_requests(self, reason: str):
+        with self.request_lock:
+            pending = list(self.pending_requests.values())
+            self.pending_requests.clear()
+        for waiter in pending:
+            waiter["response"] = {"status": "error", "error": reason}
+            waiter["event"].set()
+
+    def _dispatch_packet(self, packet: dict[str, Any]):
+        request_id = str(packet.get("id", ""))
+        if request_id:
+            with self.request_lock:
+                waiter = self.pending_requests.get(request_id)
+            if waiter is not None:
+                waiter["response"] = packet
+                waiter["event"].set()
+                return
+        if packet.get("event"):
+            self._handle_event(packet)
+        elif packet.get("request"):
+            self.log(f"Received uncorrelated Streamer.bot response: {packet.get('request')}")
+
+    def _discover_capabilities(self):
+        """Discover capabilities from the connected instance instead of guessing."""
+        for name in ("GetInfo", "GetEvents", "GetBroadcaster", "GetActions", "GetCommands", "GetCodeTriggers"):
+            if not self.connected.is_set() or self.stop_event.is_set():
+                return
+            try:
+                result = self.request(name, timeout=8)
+                self.discovered[name] = result
+                if name == "GetInfo":
+                    info = result.get("info") or {}
+                    if isinstance(info, dict):
+                        self.instance_info = info
+                        self.log(f"Streamer.bot API ready — {info.get('name', 'Streamer.bot')} {info.get('version', '')}".strip())
+                elif name == "GetEvents":
+                    events = result.get("events") or {}
+                    count = sum(len(items) for items in events.values() if isinstance(items, list)) if isinstance(events, dict) else 0
+                    self.log(f"Discovered {count} subscribable event types across {len(events)} categories")
+                elif name == "GetActions":
+                    self.log(f"Discovered {len(result.get('actions') or [])} Streamer.bot actions")
+                elif name == "GetCommands":
+                    self.log(f"Discovered {len(result.get('commands') or [])} configured commands")
+                elif name == "GetCodeTriggers":
+                    self.log(f"Discovered {len(result.get('triggers') or [])} code triggers")
+                elif name == "GetBroadcaster":
+                    platforms = result.get("connected") or []
+                    self.log(f"Connected Streamer.bot platforms: {', '.join(map(str, platforms)) or 'none reported'}")
+            except Exception as exc:
+                self.log(f"Streamer.bot capability discovery: {name} unavailable ({exc})")
+
+    def get_active_viewers(self) -> dict[str, Any]:
+        return self.request("GetActiveViewers")
+
+    def get_twitch_emotes(self) -> dict[str, Any]:
+        return self.request("TwitchGetEmotes")
+
+    def get_youtube_emotes(self) -> dict[str, Any]:
+        return self.request("YouTubeGetEmotes")
+
+    def get_global_variables(self, persisted: bool = False) -> dict[str, Any]:
+        return self.request("GetGlobals", persisted=bool(persisted))
+
+    def get_viewer_globals(self, user_id: str, persisted: bool = False) -> dict[str, Any]:
+        if not str(user_id).strip():
+            raise ValueError("A viewer ID is required")
+        return self.request("TwitchGetUserGlobals", userId=str(user_id), persisted=bool(persisted))
 
     def _handle_event(self, event: dict[str, Any]):
         if not isinstance(event, dict):
@@ -364,16 +498,14 @@ class Chatbot:
         if not self.connected.is_set():
             self.log("Generated a reply, but Streamer.bot is disconnected")
             return
-        # Send through Streamer.bot's authenticated Twitch bot connection.
+        # Wait for Streamer.bot to acknowledge the SendMessage request.
         try:
-            self._send({
-                "request": "SendMessage",
-                "id": f"ollama-reply-{int(time.time() * 1000)}",
-                "platform": "twitch",
-                "bot": True,
-                "internal": False,
-                "message": answer,
-            })
+            result = self.request(
+                "SendMessage", timeout=10, platform="twitch",
+                bot=True, internal=False, message=answer,
+            )
+            if result.get("status") != "ok":
+                raise RuntimeError(str(result.get("error") or "Streamer.bot did not confirm the message"))
         except Exception as exc:
             self.log(f"Reply generated but could not be sent to Twitch: {exc}")
             return
