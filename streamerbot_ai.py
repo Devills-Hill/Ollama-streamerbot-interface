@@ -2394,6 +2394,7 @@ class App(tk.Tk):
     def refresh_memory_view(self):
         topics = {}
         event_summaries = []
+        event_type_counts = {}
         topic_threads = {}
         chat_rhythm = {}
         topic_turn = 0
@@ -2404,6 +2405,7 @@ class App(tk.Tk):
             topic_turn = snapshot.get("stream_topic_turn", 0)
             chat_rhythm = snapshot.get("chat_rhythm", {})
             event_summaries = snapshot.get("recent_stream_event_context", [])
+            event_type_counts = snapshot.get("stream_event_type_counts", {})
         lines = [
             "Conversation memory: rolling recent-message context (see Generation tab).",
             "",
@@ -2431,6 +2433,10 @@ class App(tk.Tk):
         lines.append("- Freshness advances only when a viewer message addresses Number 5; cooling/dormant topics are not sent to Ollama.")
         if not topic_threads:
             lines.append("- No topic threads retained.")
+        lines.extend(["", "Stream event tally (since StreamOnline; event types/counts only):"])
+        lines.extend(f"- {name}: {count}" for name, count in sorted(event_type_counts.items()))
+        if not event_type_counts:
+            lines.append("- No event types tallied; enable event awareness and subscribe to events.")
         lines.extend(["", "Recent event summaries:"])
         lines.extend(f"- {item}" for item in event_summaries)
         if not event_summaries:
