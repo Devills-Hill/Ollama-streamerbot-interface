@@ -139,6 +139,28 @@ class WebSocketRequestTests(unittest.TestCase):
             self.bot.request("GetInfo", timeout=0.1)
         self.assertEqual(self.bot.pending_requests, {})
 
+    def test_dispatch_does_not_resolve_request_from_old_generation(self):
+        waiter = {"event": threading.Event(), "response": None, "generation": 2}
+        self.bot.connection_generation = 3
+        with self.bot.request_lock:
+            self.bot.pending_requests["old-request"] = waiter
+
+        self.bot._dispatch_packet({"id": "old-request", "request": "Subscribe", "status": "ok"})
+
+        self.assertFalse(waiter["event"].is_set())
+        self.assertIsNone(waiter["response"])
+
+    def test_request_rejects_generation_changed_before_send(self):
+        self.bot.connected.set()
+        self.bot.connection_generation = 5
+        sent = []
+        self.bot._send = sent.append
+
+        with self.assertRaisesRegex(ConnectionError, "connection changed"):
+            self.bot.request("Subscribe", timeout=0.1, _connection_generation=4, events={})
+
+        self.assertEqual(sent, [])
+
 
 if __name__ == "__main__":
     unittest.main()
