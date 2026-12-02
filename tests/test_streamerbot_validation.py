@@ -835,3 +835,43 @@ class WonderContributionTests(unittest.TestCase):
         self.assertIn('"wonder": "Let genuine amazement show', source)
         self.assertIn("without stretching the analogy", source)
         self.assertIn("If you are unsure the connection is accurate", source)
+
+
+class PersonalityMomentumTests(unittest.TestCase):
+    def test_explicit_cue_starts_stream_local_mood_momentum(self):
+        self.assertEqual(
+            Chatbot.advance_personality_state("Let's go, huge win!"),
+            ("excited", 3),
+        )
+
+    def test_same_mood_is_reinforced_and_neutral_turns_fade_it(self):
+        state, remaining = Chatbot.advance_personality_state("That's amazing!", "thoughtful", 0)
+        self.assertEqual((state, remaining), ("excited", 3))
+        state, remaining = Chatbot.advance_personality_state("Another huge win!", state, remaining)
+        self.assertEqual((state, remaining), ("excited", 3))
+        for expected in (2, 1, 0):
+            state, remaining = Chatbot.advance_personality_state("The map looks nice", state, remaining)
+            self.assertEqual(remaining, expected)
+        self.assertEqual(state, "thoughtful")
+
+    def test_new_emotional_cue_replaces_previous_mood(self):
+        self.assertEqual(
+            Chatbot.advance_personality_state("I'm feeling down", "excited", 2),
+            ("sad", 3),
+        )
+
+    def test_fixed_personality_state_overrides_momentum(self):
+        self.assertEqual(
+            Chatbot.advance_personality_state("Huge win!", "sad", 3, configured="playful"),
+            ("playful", 0),
+        )
+
+    def test_invalid_carry_duration_is_rejected(self):
+        with self.assertRaises(ValueError):
+            Chatbot.advance_personality_state("hello", carry_turns=0)
+
+    def test_mood_momentum_does_not_store_message_text(self):
+        source = Path(streamerbot_ai.__file__).read_text(encoding="utf-8")
+        self.assertIn("self.current_personality_state = state", source)
+        self.assertIn("self.personality_state_remaining_turns = remaining", source)
+        self.assertNotIn("self.last_personality_message", source)
