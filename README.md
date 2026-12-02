@@ -271,3 +271,8 @@ The client also exposes an explicit read-only `GetCredits` request and a privacy
 ### Personality settings recovery
 
 Personality controls are saved in the normal application settings file. On startup, the application validates the saved personality state, preset, response length, intensity, six trait values and humour level. An invalid personality field is reset to its safe default independently, preserving unrelated valid settings in the same file. Owner character instructions are retained when they are valid text.
+
+
+### Structured per-viewer editor
+
+The Memory tab includes a structured editor for a single viewer record. Enter the viewer's numeric Twitch user ID, load the record, and edit the preferred name, interests and personal community jokes (one item per line). Saving validates the updated store and preserves all other viewer records. The full JSON editor remains available for bulk inspection and editing. Keep entries non-sensitive; channel rules are the operator's disclosure mechanism.
