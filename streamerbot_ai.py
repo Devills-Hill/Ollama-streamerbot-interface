@@ -1246,23 +1246,14 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
         return self.request("YouTubeGetEmotes")
 
     def get_info(self) -> dict[str, Any]:
-        """Fetch and validate Streamer.bot instance metadata on demand."""
-        response = self.request("GetInfo")
-        info = response.get("info")
-        if not isinstance(info, dict):
-            raise ValueError("Streamer.bot GetInfo response did not contain valid instance metadata.")
-        return dict(info)
+        """Fetch instance metadata through the same validator used by capability discovery."""
+        response = self.validate_discovery_response("GetInfo", self.request("GetInfo"))
+        return dict(response["info"])
 
     def get_broadcaster(self) -> dict[str, Any]:
-        """Fetch broadcaster/platform context without assuming any platform is connected."""
-        response = self.request("GetBroadcaster")
-        connected = response.get("connected")
-        if connected is not None and (
-            not isinstance(connected, list)
-            or any(not isinstance(platform, str) or not platform.strip() for platform in connected)
-        ):
-            raise ValueError("Streamer.bot GetBroadcaster response contained an invalid connected-platform list.")
-        return response
+        """Fetch broadcaster/platform context through the shared discovery validator."""
+        return self.validate_discovery_response("GetBroadcaster", self.request("GetBroadcaster"))
+
 
     @staticmethod
     def build_get_globals_payload(persisted: bool = False) -> dict[str, Any]:
@@ -1328,6 +1319,12 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
     def get_global_variable(self, name: str, persisted: bool = False) -> dict[str, Any]:
         return self.request("GetGlobal", **self.build_get_global_payload(name, persisted))
 
+    def get_global_value(self, name: str, persisted: bool = False) -> str | int | float | bool | None:
+        """Fetch one named global and return only its validated, safe scalar value."""
+        variable = str(name or "").strip()
+        response = self.get_global_variable(variable, persisted)
+        return self.validate_global_response(response, variable)
+
     @staticmethod
     def parse_global_allowlist(raw: str) -> list[str]:
         """Parse a small owner-selected list; never enumerate all global values implicitly."""
@@ -1382,7 +1379,7 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
         names = self.parse_global_allowlist(self.settings.streamerbot_global_allowlist_json)
         selected: dict[str, str | int | float | bool] = {}
         for name in names:
-            value = self.validate_global_response(self.get_global_variable(name), name)
+            value = self.get_global_value(name)
             if value is not None:
                 selected[name] = value
         return selected
