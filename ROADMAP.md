@@ -152,7 +152,7 @@ The current application uses the WebSocket for a narrow subscription to chat and
 - [x] **Live community context:** add an explicit GetActiveViewers request path that immediately reduces the response to anonymous aggregate counts (total, subscribed, moderators, broadcasters); no names, IDs or viewer records are retained or returned by the summary helper (tests added, execution/live verification pending).
 - [ ] **Commands and triggers:** support discovery using GetCommands and GetCodeTriggers.
 - [ ] **Emotes:** support TwitchGetEmotes and YouTubeGetEmotes for context-aware chat responses where useful.
-- [ ] **Global variables:** support GetGlobals and GetGlobal for explicitly selected Streamer.bot globals.
+- [x] **Global variables:** add GetGlobal retrieval for an explicit owner allowlist (maximum 30 names), rejecting secret-like names and reducing results to bounded scalar values; no automatic enumeration, polling, persistence or prompt injection (tests added, execution pending).\n  - [ ] Add a reviewed UI editor and opt-in prompt bridge for selected global context.
 - [ ] **Per-viewer variables:** support TwitchGetUserGlobals and TwitchGetUserGlobal for configured viewer context/memory integrations.
 - [ ] **User context:** support GetUserPronouns only when enabled and useful, respecting missing/unavailable data.
 - [ ] **Credits:** optionally read GetCredits for stream milestones/community context; keep test/reset operations out of normal bot behaviour.
@@ -419,3 +419,8 @@ Subscription replacement now computes per-category additions and removals and se
 ### Phase 4 progress — privacy-light active viewer summary
 
 Added an explicit GetActiveViewers summary helper. It validates the successful response and immediately reduces the returned viewer list to aggregate total, subscribed, moderator and broadcaster counts. The summary contains no display names, logins, IDs, groups or per-viewer records; malformed entries are ignored and unsuccessful/malformed responses fail closed. This helper is opt-in at call time and does not automatically poll viewers, retain a snapshot, or inject viewer lists into prompts. Regression tests cover aggregation, identity exclusion, malformed responses and request dispatch. Test execution and live-instance verification remain outstanding.
+
+
+### Phase 4 progress — explicit global-variable context foundation
+
+Added an owner-configured JSON allowlist for up to 30 exact Streamer.bot global variable names. The client issues individual GetGlobal requests only for those names, rejects secret-like names, deduplicates entries, and returns only bounded scalar values; nested values, oversized values, URLs and email-like strings are excluded. This does not enumerate GetGlobals, poll automatically, persist returned values, or inject them into Ollama. A reviewed UI editor and opt-in prompt bridge remain planned. Regression tests cover allowlist validation, value sanitization, exact request selection and fail-closed response handling; test execution and live-instance verification remain outstanding.
