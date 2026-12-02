@@ -223,8 +223,10 @@ The following WebSocket foundation has been added on `develop`, but remains **pe
 - Discovers GetInfo, GetEvents, GetBroadcaster, GetActions, GetCommands, and GetCodeTriggers after connecting.
 - Adds request helpers for active viewers, Twitch/YouTube emotes, global variables, viewer globals, and Twitch pronouns.
 - Waits for the SendMessage acknowledgement before reporting a reply as sent.
+- Adds a configurable JSON event-subscription editor with live UnSubscribe/Subscribe application, rollback on rejected replacement, and persisted preferences restored on reconnect.
+- Expands Activity-log discovery output with supported event categories and discovered action/command/code-trigger names.
 
-The event selection is still the conservative three-event default, and discovery summaries currently appear in the Activity log. A configurable subscription/diagnostics UI, event normalization, safe action allowlisting, and live-instance tests are still outstanding. Do not mark the related roadmap items complete until those tests have been run.
+The default event selection remains the conservative three-event set, but the Streamer.bot tab now includes a JSON subscription editor and buttons to refresh discovery and apply subscriptions live. Applying a replacement set sends UnSubscribe followed by Subscribe, attempts to restore the previous set if the replacement is rejected, and persists the new preferences for reconnects. Discovery logs include event categories and the names of discovered actions, commands, and code triggers. This is an initial configuration interface, not yet the planned point-and-click event browser or full diagnostics panel. Event normalization, safe action allowlisting, and live-instance tests remain outstanding. Do not mark the related roadmap items complete until those tests have been run.
 
 ## Scope notes
 
