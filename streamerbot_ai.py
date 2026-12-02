@@ -1998,7 +1998,7 @@ class App(tk.Tk):
         converters = {
             "temperature": float, "top_p": float, "top_k": int,
             "repeat_penalty": float, "num_ctx": int, "num_predict": int,
-            "context_messages": int, "stream_memory_max_topics": int, "action_cooldown_seconds": int,
+            "context_messages": int, "stream_memory_max_topics": int, "viewer_memory_retention_days": int, "action_cooldown_seconds": int,
             "event_dedup_window_seconds": int, "max_pending_replies": int,
             "event_reaction_cooldown_seconds": int, "event_reaction_max_per_hour": int,
         }
