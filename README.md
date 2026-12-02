@@ -343,4 +343,4 @@ GetCredits summaries validate the response and bound each supported event list b
 
 ### Validated convenience request helpers
 
-Direct GetInfo and GetBroadcaster calls now share the same strict validators used during capability discovery. The GetGlobal scalar helper validates the documented nested `variable` object, exact echoed variable name and sanitized scalar value before returning it; the owner-allowlisted prompt bridge uses this scalar-only path.
+Direct GetInfo and GetBroadcaster calls now share the same strict validators used during capability discovery. GetGlobals responses are validated as a bounded name-keyed object; every nested record must echo its key and contain a safe scalar, and optional counts/timestamps are checked. The GetGlobal scalar helper validates the documented nested `variable` object, exact echoed variable name and sanitized scalar value before returning it; the owner-allowlisted prompt bridge uses this scalar-only path.
