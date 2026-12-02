@@ -605,3 +605,8 @@ The GetActiveViewers aggregate validator now checks the optional documented `cou
 ### Validated emote and pronoun request helpers
 
 The explicit Twitch and YouTube emote helpers now validate the documented shared emote-catalog shape and return only bounded emote names/types. Provider image URLs, IDs and arbitrary metadata are discarded before the response reaches callers; malformed or oversized catalogs fail closed. The explicit Twitch pronoun helper now validates the response status, optional returned login, required user-found flag and bounded plain pronoun value, then returns only the minimal hint fields. A response for a different login or malformed pronoun data is rejected. Regression tests cover both platform emote helpers, metadata minimization, malformed catalogs, pronoun lookup scoping and invalid values; tests have been added but not executed.
+
+
+### Case-insensitive broadcaster platform matching
+
+The outbound SendMessage guard now compares both the connected-platform list and broadcaster-account keys case-insensitively. This avoids rejecting a valid target when a Streamer.bot response uses different casing, while still requiring the requested platform to be present in both discovered collections when those collections are available. A regression test covers uppercase discovery values with a lowercase Twitch send target; execution and live-instance verification remain pending.
