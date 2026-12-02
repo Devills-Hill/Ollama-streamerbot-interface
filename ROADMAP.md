@@ -183,7 +183,8 @@ The current application uses the WebSocket for a narrow subscription to chat and
 
 - [ ] Recognize returning viewers using the configurable viewer-memory system.
 - [ ] Build recurring community jokes from appropriate, explicitly retained context.
-- [ ] Track ongoing conversation topics across a stream and allow Number 5 to follow up naturally.
+- [x] Feed bounded recurring-topic keywords and mention counts into reply prompts when temporary stream memory is enabled; encourage relevant natural follow-ups while discouraging forced callbacks/repeated jokes (regression tests added, execution pending).
+- [ ] Track richer ongoing conversation threads across a stream beyond keyword recurrence.
 - [ ] Optionally allow Number 5 to make spontaneous observations, share an interesting relevant fact or start conversations.
 - [ ] Add strict configurable cooldowns, frequency caps and quiet periods to prevent spam.
 - [ ] Provide a master enable/disable switch for proactive messages; keep it off by default.
@@ -302,3 +303,8 @@ The reply queue now carries the stable Twitch user ID independently of the displ
 ### Viewer memory management and privacy safeguards
 
 The Memory tab now supports deleting one viewer's record by numeric Twitch user ID, in addition to JSON-based inspection/editing and delete-all. Record validation rejects obvious email addresses, URLs, credentials, contact details, and selected sensitive-data cues; the permitted fields and record lengths remain bounded. Focused regression tests cover these rejections and valid community details. These safeguards are deliberately conservative pattern checks, not a guarantee that every sensitive detail can be detected. Automated tests have not been executed and the UI has not been runtime-tested.
+
+
+### Phase 5 progress — recurring topic continuity
+
+The existing default-off temporary stream topic memory now passes bounded keyword recurrence counts into the next reply prompt. Prompt guidance encourages Number 5 to connect a current message to a recurring topic only when relevant, and to avoid forced callbacks or repetitive jokes. It still stores no raw message text or usernames, and it resets at stream boundaries. Tests cover prompt inclusion of recurrence counts, absence of raw chat text in the topic summary, and no context injection while the feature is disabled. Test execution and live-stream behaviour remain unverified.
