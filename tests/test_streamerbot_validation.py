@@ -750,3 +750,23 @@ class ChatRhythmTests(unittest.TestCase):
         self.assertFalse(Chatbot.proactive_eligible(
             True, True, True, 900, 300, True, False, [], 1000, 900, 2, "quiet", True
         ))
+
+
+class ContributionStyleTests(unittest.TestCase):
+    def test_questions_prioritize_answering_before_follow_up(self):
+        self.assertEqual(Chatbot.classify_contribution_style("How does a black hole form?"),
+                         "answer_and_explore")
+
+    def test_distress_gets_supportive_mode(self):
+        self.assertEqual(Chatbot.classify_contribution_style("I've had a really rough day"),
+                         "supportive")
+
+    def test_celebration_and_playfulness_are_recognized(self):
+        self.assertEqual(Chatbot.classify_contribution_style("Let's go, huge win!"), "celebratory")
+        self.assertEqual(Chatbot.classify_contribution_style("lol that was unexpected"), "playful")
+
+    def test_neutral_message_uses_conversational_mode(self):
+        self.assertEqual(Chatbot.classify_contribution_style("The new map looks great"), "conversational")
+
+    def test_empty_input_is_safe(self):
+        self.assertEqual(Chatbot.classify_contribution_style(""), "conversational")
