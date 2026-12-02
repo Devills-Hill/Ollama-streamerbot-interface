@@ -2380,10 +2380,10 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             raise RuntimeError("No Ollama model is selected. Choose a model in the Ollama tab and reconnect.")
         if not self.settings.ollama_url.startswith(("http://", "https://")):
             raise RuntimeError("Ollama URL must start with http:// or https://.")
+        viewer_event_context = self._recent_viewer_event_context(viewer_id)
         with self.context_lock:
             history = list(self.context)
             event_context = list(self.stream_event_context[-6:])
-            viewer_event_context = self._recent_viewer_event_context(viewer_id)
             event_type_counts = dict(self.stream_event_type_counts)
             stream_topics = sorted(self.stream_topic_counts.items(), key=lambda item: (-item[1], item[0]))
             stream_thread_summaries = self.summarize_stream_threads(
