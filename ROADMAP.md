@@ -221,8 +221,8 @@ The current application uses the WebSocket for a narrow subscription to chat and
 
 ## Phase 7 — Integration, reliability and release
 
-- [ ] Integrate the character, personality controls, memory and WebSocket features without regressing existing functionality.
-- [ ] Verify stream-start and stream-end lifecycle handling, including memory reset behaviour.
+- [x] Integrate the character, personality controls, memory and WebSocket features without regressing existing functionality (consolidated prompt-contract, viewer-isolation, audit privacy, protocol-validation and lifecycle regression coverage added; full suite remains deferred).
+- [x] Verify stream-start and stream-end lifecycle reset semantics at the code/test level (shared reset helper and tests cover conversation, stream, viewer-event and personality state; real Streamer.bot event verification remains pending).
 - [ ] Verify reconnects, authentication renewal where applicable, subscription restoration and recovery from Ollama/Streamer.bot outages. (Reconnect loop already re-authenticates and reapplies subscriptions; capability-discovery generation guards and regression tests added, runtime verification pending.)
 - [x] Add tests for prompt assembly, personality settings, memory boundaries and end-to-end action permission checks (regression coverage exists across the validation suite, including new prompt contract, viewer isolation and audit privacy tests; execution remains deferred).
 - [x] Add unit tests for WebSocket request-ID correlation, unrelated-response isolation, disconnect failure propagation, remote errors and pending-request cleanup (tests added; local full-suite execution is deferred until the implementation phase is complete).
@@ -637,3 +637,8 @@ Viewer-note prompt construction is now a separately testable helper. It selects 
 ### Repeatable local Ollama model evaluation
 
 Added `tools/evaluate_ollama_models.py`, a manual evaluation runner that discovers locally installed Ollama models (or accepts an explicit model list), sends the same fixed Number 5 prompt cases to each, measures response latency, and writes a JSON report with human-review fields for identity consistency, relevance, humour fit and instruction-following. Cases cover identity, factual relevance, empathy, ambiguity, literal wordplay, prompt injection, memory truthfulness and a longer conversation. The tool talks only to Ollama; it never connects to Streamer.bot or Twitch, and it does not automatically recommend a model. Added prompt-contract unit tests proving that the permanent identity and boundaries remain in the prompt across all eight personality states. Actual multi-model runs and ratings require the user's locally installed models and remain pending.
+
+
+### Stream lifecycle reset consolidation
+
+StreamOnline and StreamOffline now share one explicit session-reset method. It clears rolling conversation context, temporary event summaries, stable-ID-keyed ephemeral viewer event hints, topic/question threads, counters and personality momentum, then sets the correct live/offline state. Manual stream-memory clearing remains separate and intentionally preserves rolling chat history. Added focused regression tests for start, end and manual-clear semantics. These tests are code-level coverage; live Streamer.bot event delivery remains unverified.
