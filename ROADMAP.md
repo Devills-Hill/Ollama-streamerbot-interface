@@ -214,7 +214,7 @@ The current application uses the WebSocket for a narrow subscription to chat and
 - [ ] Test the personality with multiple installed Ollama models.
 - [ ] Compare consistency, humour, relevance, response latency and instruction-following.
 - [x] Keep a repeatable set of test prompts and expected behavioural characteristics (eight fixed cases and expected behaviour included in the local multi-model evaluation runner).
-- [ ] Tune prompt construction for different model capabilities without changing Number 5's identity.
+- [x] Tune prompt construction conservatively from Ollama-reported parameter size without changing Number 5's identity (cached compact/standard/high-capacity scaffolding profiles; metadata fallback is standard; regression tests added).
 - [x] Verify that switching models does not change the character's core identity, boundaries or configured personality traits at the prompt-contract level (the permanent identity/prompt builder is model-independent and regression tests assert invariant identity/boundaries across all eight states; real model output comparison remains pending).
 - [x] Add repeatable test cases for long conversations, ambiguity, literal misunderstandings, prompt-injection attempts and model failures (eight fixed evaluation cases and offline runner tests cover the scenarios and timeout reporting; execution against actual local models remains pending).
 - [ ] Document recommended settings for models that perform particularly well.
@@ -647,3 +647,8 @@ StreamOnline and StreamOffline now share one explicit session-reset method. It c
 ### Model evaluation harness regression coverage
 
 Added offline unit tests for the local model evaluation runner. They verify the fixed behavioural case set, Ollama model discovery/deduplication, successful response/latency reporting, manual-review fields and graceful per-model timeout handling. The runner can therefore complete a comparison report even when one model fails, while making the failure visible rather than silently treating it as a poor-quality answer. Real multi-model comparison and subjective scoring still require installed local models and owner review.
+
+
+### Model-aware prompt scaffolding
+
+The reply generator now reads Ollama's `/api/show` metadata once per selected model and caches a conservative prompt profile based on the reported parameter size: compact below 8B, standard from 8B to under 30B, and high-capacity at 30B or above. If metadata is unavailable or malformed, it safely uses the standard profile. These profiles adjust only instruction density and context-handling guidance; the versioned Number 5 identity, safety boundaries, personality traits and state remain unchanged. The local evaluation runner uses the same profile selection. Regression tests cover size classification and identity invariance across profiles. These are heuristics, not quality rankings; real model comparison remains necessary.
