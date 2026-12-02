@@ -117,7 +117,7 @@ The current application uses the WebSocket for a narrow subscription to chat and
 - [x] Use GetActions to discover available Streamer.bot actions (cached and supplied to action picker; tests added, live verification pending).
 - [x] Use GetCommands to discover configured chat commands (cached and summarized in activity log; tests added, live verification pending).
 - [x] Use GetCodeTriggers to discover available code triggers (cached and summarized in activity log; tests added, live verification pending).
-- [x] Present discovered capabilities in the application and refresh them after reconnecting (event catalog and action picker are interactive; a consolidated dashboard now summarizes instance/version, connected platforms, event catalog, active subscriptions, actions, commands, code triggers and request errors; reconnect triggers fresh discovery; dashboard regression tests added, runtime/live verification pending).
+- [x] Present discovered capabilities in the application and refresh them after reconnecting (event catalog and action picker are interactive; a consolidated dashboard summarizes instance/version, connected platforms, event catalog, active subscriptions, actions, commands, code triggers, per-request supported/unsupported/unauthorized status and request errors; reconnect triggers fresh discovery; dashboard regression tests added, runtime/live verification pending).
 - [x] Handle unavailable requests or features gracefully when a Streamer.bot version does not support them (each discovery request fails independently and later discovery continues; tests added).
 
 ### 4.3 Configurable event subscriptions
