@@ -555,8 +555,10 @@ class Chatbot:
                 raise ValueError(f"Action {action_id}: argument {name!r} is not one of its allowed values.")
         return values
 
-    def execute_allowed_action(self, action_id: str, arguments: dict[str, Any] | None = None) -> dict[str, Any]:
-        """Execute an allowlisted action using only its saved, user-authored arguments."""
+    def execute_allowed_action(self, action_id: str, arguments: dict[str, Any] | None = None, *, confirmed: bool = False) -> dict[str, Any]:
+        """Execute an allowlisted action only after an explicit UI confirmation."""
+        if not confirmed:
+            raise PermissionError("Explicit user confirmation is required before executing any Streamer.bot action.")
         if not self.settings.action_execution_enabled:
             raise PermissionError("Streamer.bot action execution is disabled by the global safety switch.")
         allowed = self.parse_action_allowlist(self.settings.action_allowlist_json)
@@ -767,6 +769,7 @@ class App(tk.Tk):
         "Action allowlist JSON": "A JSON array containing only exact action IDs copied from the GetActions discovery result. Keep the global action switch off until you have reviewed every allowed action in Streamer.bot.",
         "Action argument defaults JSON": "Optional fixed arguments for allowed actions, keyed by exact action ID. These values are configured by you and are never generated from viewer text or Ollama.",
         "Action argument schemas JSON": "Optional per-action validation rules keyed by exact action ID. Each argument supports type (string, integer, number, boolean), required, min/max for numbers, min_length/max_length for strings, and enum for allowed scalar values. If a schema is supplied, every configured default must match it; required arguments must have defaults.",
+        "Run selected action": "Runs exactly one selected, enabled, allowlisted action. Every run requires a fresh confirmation showing the action name, ID, and fixed arguments. The global execution switch must also be enabled.",
         "Action cooldown seconds": "Minimum delay between executions of the same allowlisted action. This is a per-action safety limit.",
         "System prompt": "Core behavior and style instructions sent to the model on every request. Keep it focused and concise; it defines the bot's persona and safety boundaries.",
         "Context messages": "Number of individual chat messages retained in the rolling context window, counting both viewer messages and bot replies. A larger value gives the model more conversation history but uses more context tokens. Context is cleared when Streamer.bot reports the stream going offline or online.",
@@ -781,6 +784,7 @@ class App(tk.Tk):
         self.fields: dict[str, tk.Variable] = {}
         self.bot: Chatbot | None = None
         self.events: queue.Queue[tuple[str, str]] = queue.Queue()
+        self.action_runs_in_progress: set[str] = set()
         self._build()
         self.after(150, self._drain_events)
         self.refresh_models()
@@ -844,6 +848,7 @@ class App(tk.Tk):
         action_buttons.pack(fill="x")
         ttk.Button(action_buttons, text="Add selected to allowlist", command=self.add_selected_actions).pack(side="left")
         ttk.Button(action_buttons, text="Remove selected from allowlist", command=self.remove_selected_actions).pack(side="left", padx=6)
+        ttk.Button(action_buttons, text="Run selected action…", command=self.run_selected_action).pack(side="left", padx=6)
         self.action_enabled_var = tk.BooleanVar(value=self.settings.action_execution_enabled)
         safety = ttk.Frame(connection)
         safety.pack(fill="x", pady=4)
@@ -1011,6 +1016,64 @@ class App(tk.Tk):
         except ValueError as exc:
             messagebox.showerror("Invalid allowlist", str(exc))
 
+    def run_selected_action(self):
+        if not self.bot or not self.bot.connected.is_set():
+            self.log("Connect to Streamer.bot before running an action.")
+            return
+        selected = self._selected_action_ids()
+        if len(selected) != 1:
+            self.log("Select exactly one discovered action to run.")
+            return
+        action_id = selected[0]
+        if action_id in self.action_runs_in_progress:
+            self.log("That action is already running.")
+            return
+        if not self.save_settings():
+            return
+        self.bot.settings = self.settings
+        if not self.settings.action_execution_enabled:
+            messagebox.showwarning("Action execution disabled", "Enable the global action execution switch and save settings before running an action.")
+            return
+        try:
+            allowed = Chatbot.parse_action_allowlist(self.settings.action_allowlist_json)
+            if action_id not in allowed:
+                raise PermissionError("This action is not in the saved allowlist.")
+            discovered = self.bot.discovered.get("GetActions", {}).get("actions", [])
+            action = next((item for item in discovered if isinstance(item, dict) and str(item.get("id", "")) == action_id), None)
+            if action is None:
+                raise PermissionError("This action is no longer present in the latest GetActions discovery result.")
+            if action.get("enabled") is False:
+                raise PermissionError("Streamer.bot reports this action is disabled.")
+            defaults = Chatbot.parse_action_argument_defaults(self.settings.action_argument_defaults_json)
+            schemas = Chatbot.parse_action_argument_schemas(self.settings.action_argument_schemas_json)
+            action_args = Chatbot.validate_action_argument_values(action_id, defaults, schemas)
+        except (ValueError, PermissionError) as exc:
+            messagebox.showerror("Action cannot run", str(exc))
+            return
+
+        action_name = str(action.get("name") or action_id)
+        preview = json.dumps(action_args, indent=2, ensure_ascii=False)
+        warning = (
+            f"Run this Streamer.bot action?\n\n"
+            f"Action: {action_name}\nID: {action_id}\n\n"
+            f"Fixed arguments:\n{preview}\n\n"
+            "Actions can control your stream, OBS, or moderation depending on how they are configured. "
+            "Only continue if you have reviewed this action in Streamer.bot."
+        )
+        if not messagebox.askyesno("Confirm Streamer.bot action", warning, icon="warning"):
+            self.log(f"Cancelled action execution: {action_name}")
+            return
+
+        self.action_runs_in_progress.add(action_id)
+        def task():
+            try:
+                self.bot.execute_allowed_action(action_id, confirmed=True)
+                result_message = f"Streamer.bot acknowledged the DoAction request for {action_name}."
+            except Exception as exc:
+                result_message = f"Action {action_name} failed: {exc}"
+            self.events.put(("action_result", json.dumps({"action_id": action_id, "message": result_message})))
+        threading.Thread(target=task, daemon=True).start()
+
     def refresh_streamerbot_capabilities(self):
         if not self.bot or not self.bot.connected.is_set():
             self.log("Connect to Streamer.bot before refreshing capabilities.")
@@ -1115,6 +1178,10 @@ class App(tk.Tk):
                         enabled = action.get("enabled", "unknown")
                         self.action_tree.insert("", "end", values=(name, action_id, str(enabled)))
                     self.log(f"Loaded {len(actions)} discovered action(s) into the action picker")
+                elif kind == "action_result":
+                    result = json.loads(value)
+                    self.action_runs_in_progress.discard(result.get("action_id", ""))
+                    self.log(result.get("message", "Action execution finished."))
                 elif kind == "models":
                     models = json.loads(value)
                     self.model_combo.configure(values=models)
