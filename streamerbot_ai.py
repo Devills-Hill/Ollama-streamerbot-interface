@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import base64
+from collections import deque
 import hashlib
 import json
 import math
@@ -261,6 +262,8 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
         self.last_chat_activity = time.monotonic()
         self.stream_is_live = False
         self.reply_in_progress = False
+        self.chat_activity_lock = threading.Lock()
+        self.chat_activity_times: deque[float] = deque(maxlen=500)
         self.worker: threading.Thread | None = None
         self.reply_thread: threading.Thread | None = None
         self.lifecycle_lock = threading.Lock()
@@ -754,6 +757,45 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             except Exception as exc:
                 self.log(f"Streamer.bot capability discovery: {name} unavailable ({exc})")
 
+    def record_chat_activity(self, now: float | None = None) -> None:
+        """Track anonymous message timestamps only; no usernames or message text are retained."""
+        stamp = time.monotonic() if now is None else float(now)
+        with self.chat_activity_lock:
+            self.chat_activity_times.append(stamp)
+            cutoff = stamp - 300
+            while self.chat_activity_times and self.chat_activity_times[0] < cutoff:
+                self.chat_activity_times.popleft()
+        self.last_chat_activity = stamp
+
+    def chat_rhythm_snapshot(self, now: float | None = None) -> dict[str, Any]:
+        """Summarize recent chat pace without retaining message content or viewer identities."""
+        current = time.monotonic() if now is None else float(now)
+        with self.chat_activity_lock:
+            recent = [stamp for stamp in self.chat_activity_times if current - stamp <= 300]
+        last_minute = sum(current - stamp <= 60 for stamp in recent)
+        last_twenty = sum(current - stamp <= 20 for stamp in recent)
+        last_five = len(recent)
+        if last_minute >= 21:
+            pace = "very busy"
+        elif last_minute >= 9:
+            pace = "busy"
+        elif last_minute >= 2:
+            pace = "steady"
+        else:
+            pace = "quiet"
+        return {
+            "pace": pace,
+            "messages_last_20_seconds": last_twenty,
+            "messages_last_minute": last_minute,
+            "messages_last_5_minutes": last_five,
+            "conversation_active": last_twenty >= 3,
+        }
+
+    def clear_chat_rhythm(self) -> None:
+        with self.chat_activity_lock:
+            self.chat_activity_times.clear()
+        self.last_chat_activity = time.monotonic()
+
     def diagnostics_snapshot(self) -> dict[str, Any]:
         """Return a read-only, secret-free snapshot of current WebSocket state."""
         catalog = self.discovered.get("GetEvents", {}).get("events", {})
@@ -784,6 +826,7 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             "recent_stream_event_context": list(self.stream_event_context[-6:]),
             "stream_topics": dict(self.stream_topic_counts),
             "stream_topic_threads": {topic: dict(details) for topic, details in self.stream_topic_threads.items()},
+            "chat_rhythm": self.chat_rhythm_snapshot(),
         }
 
     def get_active_viewers(self) -> dict[str, Any]:
@@ -1283,6 +1326,7 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
         data = normalized.data
         if "streamoffline" in event_name or str(data.get("type", "")).lower() == "offline":
             self.stream_is_live = False
+            self.clear_chat_rhythm()
             with self.context_lock:
                 self.context.clear()
                 self.stream_event_context.clear()
@@ -1294,7 +1338,7 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             return
         if "streamonline" in event_name:
             self.stream_is_live = True
-            self.last_chat_activity = time.monotonic()
+            self.clear_chat_rhythm()
             with self.context_lock:
                 self.context.clear()
                 self.stream_event_context.clear()
@@ -1320,7 +1364,6 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
         else:
             raise TypeError("chat message field must be text or an object")
         text = str(data.get("text") or message_text or "").strip()
-        self.last_chat_activity = time.monotonic()
         chatter = data.get("user") or data.get("chatter") or {}
         if not isinstance(chatter, dict):
             raise TypeError("chat user field must be an object")
@@ -1329,6 +1372,7 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
         bot_login = self.settings.bot_login.strip().lstrip("@").lower()
         if not text or not bot_login or login == bot_login:
             return
+        self.record_chat_activity()
 
         bot = "@" + bot_login
         mentioned = bot in text.lower()
@@ -1373,11 +1417,11 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
                            quiet_seconds: float, quiet_required: int,
                            queue_empty: bool, reply_busy: bool,
                            recent_sends: list[float], now: float,
-                           cooldown: int, hourly_cap: int) -> bool:
+                           cooldown: int, hourly_cap: int, chat_pace: str = "quiet") -> bool:
         recent = [stamp for stamp in recent_sends if now - stamp < 3600]
         return bool(
             enabled and connected and stream_live and queue_empty and not reply_busy
-            and quiet_seconds >= quiet_required
+            and quiet_seconds >= quiet_required and chat_pace not in {"busy", "very busy"}
             and (not recent or now - recent[-1] >= cooldown)
             and len(recent) < hourly_cap
         )
@@ -1394,6 +1438,7 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
                     now - self.last_chat_activity, self.settings.proactive_quiet_period_seconds,
                     self.reply_queue.empty(), self.reply_in_progress, list(self.proactive_times), now,
                     self.settings.proactive_cooldown_seconds, self.settings.proactive_max_per_hour,
+                    self.chat_rhythm_snapshot(now).get("pace", "quiet"),
                 )
             if not eligible:
                 continue
