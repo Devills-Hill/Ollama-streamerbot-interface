@@ -875,3 +875,31 @@ class PersonalityMomentumTests(unittest.TestCase):
         self.assertIn("self.current_personality_state = state", source)
         self.assertIn("self.personality_state_remaining_turns = remaining", source)
         self.assertNotIn("self.last_personality_message", source)
+
+
+class VoiceSignatureTests(unittest.TestCase):
+    def test_literal_play_detects_selected_everyday_idioms(self):
+        for message, expected in (
+            ("Let's break the ice before the game", "break the ice"),
+            ("That explanation was a piece of cake", "piece of cake"),
+            ("Hold your horses, I am still loading", "hold your horses"),
+        ):
+            with self.subTest(message=message):
+                self.assertEqual(Chatbot.detect_literal_play_opportunity(message), expected)
+
+    def test_literal_play_is_suppressed_for_support_and_celebration(self):
+        self.assertIsNone(Chatbot.detect_literal_play_opportunity(
+            "I'm feeling under the weather", "supportive"
+        ))
+        self.assertIsNone(Chatbot.detect_literal_play_opportunity(
+            "We broke the ice and won!", "celebratory"
+        ))
+
+    def test_no_literal_play_for_unmatched_or_empty_messages(self):
+        self.assertIsNone(Chatbot.detect_literal_play_opportunity("The stream starts soon"))
+        self.assertIsNone(Chatbot.detect_literal_play_opportunity(""))
+
+    def test_voice_signature_avoids_forced_catchphrases(self):
+        identity = Chatbot.CHARACTER_IDENTITY
+        self.assertIn("Vary your wording naturally", identity)
+        self.assertIn("A verbal quirk is optional seasoning", identity)
