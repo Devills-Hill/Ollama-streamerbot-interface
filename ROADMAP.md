@@ -149,7 +149,7 @@ The current application uses the WebSocket for a narrow subscription to chat and
 - [ ] **Actions:** use DoAction by discovered action ID or name, with optional arguments.
 - [ ] **Code triggers:** support ExecuteCodeTrigger with configured trigger names and validated arguments.
 - [ ] **Broadcaster and instance context:** support GetBroadcaster and GetInfo.
-- [ ] **Live community context:** support GetActiveViewers when enabled and appropriate.
+- [x] **Live community context:** add an explicit GetActiveViewers request path that immediately reduces the response to anonymous aggregate counts (total, subscribed, moderators, broadcasters); no names, IDs or viewer records are retained or returned by the summary helper (tests added, execution/live verification pending).
 - [ ] **Commands and triggers:** support discovery using GetCommands and GetCodeTriggers.
 - [ ] **Emotes:** support TwitchGetEmotes and YouTubeGetEmotes for context-aware chat responses where useful.
 - [ ] **Global variables:** support GetGlobals and GetGlobal for explicitly selected Streamer.bot globals.
@@ -414,3 +414,8 @@ Event subscription preferences are stored in the normal settings file when appli
 ### Phase 4 progress — incremental event subscription updates
 
 Subscription replacement now computes per-category additions and removals and sends only the changed event names through UnSubscribe and Subscribe. Unchanged events remain subscribed, and identical configurations produce no WebSocket requests. If either operation fails, the client attempts compensating requests to remove partially added events and restore removed events, while preserving the previous in-memory active set unless the complete update is acknowledged. Regression tests cover incremental payloads, no-op updates and rollback. Automated test execution and live-instance verification remain outstanding.
+
+
+### Phase 4 progress — privacy-light active viewer summary
+
+Added an explicit GetActiveViewers summary helper. It validates the successful response and immediately reduces the returned viewer list to aggregate total, subscribed, moderator and broadcaster counts. The summary contains no display names, logins, IDs, groups or per-viewer records; malformed entries are ignored and unsuccessful/malformed responses fail closed. This helper is opt-in at call time and does not automatically poll viewers, retain a snapshot, or inject viewer lists into prompts. Regression tests cover aggregation, identity exclusion, malformed responses and request dispatch. Test execution and live-instance verification remain outstanding.
