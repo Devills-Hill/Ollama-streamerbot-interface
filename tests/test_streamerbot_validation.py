@@ -275,3 +275,18 @@ class ViewerMemoryIsolationTests(unittest.TestCase):
     def test_viewer_record_lookup_rejects_non_numeric_ids(self):
         raw = '{"123": {"preferred_name": "Ada"}}'
         self.assertEqual(Chatbot.viewer_memory_for_user(raw, "ada"), {})
+
+
+class ViewerMemoryPrivacyTests(unittest.TestCase):
+    def test_viewer_notes_reject_contact_and_sensitive_details(self):
+        for value in ("email me at ada@example.com", "https://example.com", "my phone number is 5551234567", "password is hunter2", "my diagnosis is asthma"):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                Chatbot.parse_viewer_memory(json.dumps({"123": {"interests": [value]}}))
+
+    def test_viewer_notes_accept_non_sensitive_community_details(self):
+        self.assertEqual(
+            Chatbot.parse_viewer_memory(json.dumps({
+                "123": {"preferred_name": "Ada", "interests": ["robotics"], "community_jokes": ["beep boop"]}
+            })),
+            {"123": {"preferred_name": "Ada", "interests": ["robotics"], "community_jokes": ["beep boop"]}},
+        )
