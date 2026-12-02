@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 89.1%** (123/138 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).
+**Roadmap completion: 92.0%** (127/138 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).
 
 ---
 
@@ -93,7 +93,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
   - Provide a way to inspect and clear stored memories.
   - Keep persistent viewer memory separate from temporary conversation and stream memory.
 - [x] Test memory isolation so one viewer's private context is not exposed to another viewer (focused cross-viewer prompt tests added; execution pending).
-- [ ] Test that memory is used naturally and does not cause Number 5 to pretend to remember information that was never retained.
+- [x] Test that memory is used naturally and does not cause Number 5 to pretend to remember information that was never retained (prompt-level generation test checks natural preferred-name use and forbids invented visits or unsupported welcome-back claims; multi-model runtime validation remains pending).
 
 ## Phase 4 — Full Streamer.bot WebSocket integration
 
@@ -224,7 +224,7 @@ The current application uses the WebSocket for a narrow subscription to chat and
 - [ ] Integrate the character, personality controls, memory and WebSocket features without regressing existing functionality.
 - [ ] Verify stream-start and stream-end lifecycle handling, including memory reset behaviour.
 - [ ] Verify reconnects, authentication renewal where applicable, subscription restoration and recovery from Ollama/Streamer.bot outages. (Reconnect loop already re-authenticates and reapplies subscriptions; capability-discovery generation guards and regression tests added, runtime verification pending.)
-- [ ] Add tests for prompt assembly, personality settings, memory boundaries and end-to-end action permission checks.
+- [x] Add tests for prompt assembly, personality settings, memory boundaries and end-to-end action permission checks (regression coverage exists across the validation suite, including new prompt contract, viewer isolation and audit privacy tests; execution remains deferred).
 - [x] Add unit tests for WebSocket request-ID correlation, unrelated-response isolation, disconnect failure propagation, remote errors and pending-request cleanup (tests added; local full-suite execution is deferred until the implementation phase is complete).
 - [x] Bind in-flight WebSocket requests and live subscription replacement to a connection generation so stale responses and reconnect races cannot overwrite current subscription state (implementation and regression tests added; execution and live-instance verification pending). 
 - [x] Validate subscription categories and event names against the connected instance's GetEvents catalog before unsubscribing the current set; retain server-side validation fallback when catalog discovery is unavailable (implementation and regression tests added; execution pending).
@@ -233,9 +233,9 @@ The current application uses the WebSocket for a narrow subscription to chat and
 - [x] Add unit tests for event-envelope normalization, timestamp preservation, malformed data rejection, explicit-ID deduplication keys, subscription validation, action allowlist parsing and fixed-argument schema validation (tests added; execution pending).
 - [x] Add focused unit tests for event classification, privacy-safe summaries, ChatMessage exclusion and reaction-category validation (tests added; execution still pending).
 - [x] Add a WebSocket diagnostics/test panel for connection state, instance info, discovered events/actions, subscriptions and request errors (implemented; runtime verification pending).
-- [ ] Add clear logs and user-facing error messages without logging passwords, private viewer memories or sensitive action arguments.
+- [x] Add clear logs and user-facing error messages without logging passwords, private viewer memories or sensitive action arguments (request failures are typed/actionable, capability dashboard excludes passwords, action audit stores metadata only, and viewer memory is not logged; privacy regression test added).
 - [ ] Test against a real Streamer.bot instance using a safe test action before enabling live actions.
-- [ ] Update the README with WebSocket setup, authentication, event subscriptions, action permissions, privacy and troubleshooting guidance.
+- [x] Update the README with WebSocket setup, authentication, event subscriptions, action permissions, privacy and troubleshooting guidance (setup, auth modes, subscription controls, guarded actions, privacy boundaries, troubleshooting and local model evaluation usage documented).
 
 ---
 
