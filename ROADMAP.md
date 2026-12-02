@@ -147,13 +147,13 @@ The current application uses the WebSocket for a narrow subscription to chat and
 
 ### 4.6 Safe action execution and permissions
 
-- [x] Add a persisted explicit allowlist of Streamer.bot action IDs (initial JSON configuration).
+- [ ] Add a persisted explicit allowlist of Streamer.bot action IDs (initial JSON configuration; implemented, pending runtime verification).
 - [ ] Let the user select allowed actions from the discovered GetActions list and configure safe argument schemas/defaults.
 - [ ] Never let raw viewer messages or model-generated text directly choose arbitrary action IDs, action names, code triggers or arguments.
 - [ ] Validate every action request against the allowlist, argument schema, cooldown and permission policy before sending it. (ID allowlist, enabled-state check and per-action cooldown are implemented; argument schemas remain outstanding.)
 - [ ] Require explicit confirmation or disable high-impact actions (for example scene changes, stream controls or moderation) unless the user deliberately configures them.
 - [ ] Log action requests and outcomes, with sensitive arguments redacted.
-- [x] Add a global kill switch, defaulting to off, that blocks all guarded action execution.
+- [ ] Add a global kill switch, defaulting to off, that blocks all guarded action execution (implemented, pending runtime verification).
 - [ ] Distinguish an accepted WebSocket request from a completed downstream action; report only what the protocol confirms.
 
 ### 4.7 Event-to-personality and memory bridge
