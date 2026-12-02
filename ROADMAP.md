@@ -71,7 +71,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
   - Define limits and behaviour when the context window fills.
 - [x] **Stream memory** (optional, default-off temporary topic keyword memory; bounded, inspectable, manually clearable, and reset at stream boundaries; runtime verification pending)
   - Track useful topics, events, conversations and funny moments during the current stream.
-  - Retain context for ongoing topics and recurring jokes during that stream.
+  - Retain context for ongoing topics during that stream; globally shared running jokes are separately owner-curated, while personal viewer jokes remain isolated.
   - Reset stream-specific memory when the stream ends.
 - [ ] **Viewer memory**
   - [x] Add a separate owner-managed local JSON store/editor keyed by numeric Twitch user IDs, restricted to preferred name/interests/community jokes, bounded and owner-only on disk.
@@ -182,7 +182,7 @@ The current application uses the WebSocket for a narrow subscription to chat and
 ## Phase 5 — Community personality and optional proactive behaviour
 
 - [ ] Recognize returning viewers using the configurable viewer-memory system.
-- [ ] Build recurring community jokes from appropriate, explicitly retained context.
+- [x] Support recurring community jokes through a separate owner-curated, community-wide list (up to 30 validated short entries) injected as untrusted context for all viewers; only use relevant callbacks and never infer/add jokes automatically. Personal viewer-specific jokes remain isolated to that viewer. Regression tests added, execution pending.
 - [x] Feed bounded recurring-topic keywords and mention counts into reply prompts when temporary stream memory is enabled; encourage relevant natural follow-ups while discouraging forced callbacks/repeated jokes (regression tests added, execution pending).
 - [ ] Track richer ongoing conversation threads across a stream beyond keyword recurrence.
 - [ ] Optionally allow Number 5 to make spontaneous observations, share an interesting relevant fact or start conversations.
@@ -308,3 +308,8 @@ The Memory tab now supports deleting one viewer's record by numeric Twitch user 
 ### Phase 5 progress — recurring topic continuity
 
 The existing default-off temporary stream topic memory now passes bounded keyword recurrence counts into the next reply prompt. Prompt guidance encourages Number 5 to connect a current message to a recurring topic only when relevant, and to avoid forced callbacks or repetitive jokes. It still stores no raw message text or usernames, and it resets at stream boundaries. Tests cover prompt inclusion of recurrence counts, absence of raw chat text in the topic summary, and no context injection while the feature is disabled. Test execution and live-stream behaviour remain unverified.
+
+
+### Phase 5 progress — owner-curated community jokes
+
+The Memory tab now has a separate community-wide running-jokes editor, distinct from each viewer's private notes. The owner can explicitly enter up to 30 short, validated jokes. They are included as untrusted context in replies to any viewer, with prompt guidance to use them only when relevant, avoid forced callbacks or embarrassing viewers, and never invent or add entries automatically. Empty list disables this context. Personal jokes in viewer records remain scoped to the matching viewer. Regression tests cover validation, deduplication, sensitive-content rejection, prompt inclusion and empty-list behaviour. Test execution and live-stream behaviour remain unverified.
