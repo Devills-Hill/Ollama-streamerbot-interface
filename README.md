@@ -18,6 +18,16 @@ A local Twitch chat assistant built with Python, Tkinter, Ollama, and Streamer.b
 - Keeps a rolling conversation context and clears it on stream online/offline events.
 - Stores settings locally in `~/.config/ollama-streamerbot-interface/settings.json`.
 
+## Tests
+
+Run the unit tests from the repository root with:
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+The current event tests cover event classification, free-text/raw-payload exclusion, ChatMessage exclusion, and reaction-category validation. They do not replace runtime testing against a real Streamer.bot instance.
+
 ## Requirements
 
 - Python 3.10+
