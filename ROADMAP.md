@@ -77,7 +77,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
   - [ ] Add content safeguards and tests for viewer isolation, retention, deletion and prompt boundaries.
   - Channel-rules disclosure/acceptance is the operator's chosen notice mechanism; no separate in-chat opt-in command or consent handshake is planned.
   - Optionally remember useful, non-sensitive details about regular viewers, such as preferred names, interests and recurring community jokes.
-  - Make viewer memory opt-in/configurable, inspectable, editable and deletable.
+  - Provide transparent owner controls to inspect, edit and delete viewer memory.
   - Avoid storing sensitive personal information.
 - [ ] **Memory controls**
   - [x] Add owner-managed viewer-note reload, validated save, and delete-all confirmation in the Memory tab.
@@ -286,3 +286,8 @@ A separate `viewer_memory.json` store and Memory-tab JSON editor have been added
 ### Viewer memory policy decision
 
 The channel owner has specified that viewers must accept the channel rules before entering the stream and before chatting, and wants those rules to serve as the disclosure/acceptance mechanism for limited viewer memory. Therefore, the app will not add a separate `!consent` command or per-viewer consent handshake. Persistent memory remains owner-managed, limited to non-sensitive community details, keyed by stable Twitch user ID, and isolated so only that viewer's own notes can be included in their reply context. This product decision does not make a legal determination about consent; the channel owner remains responsible for the wording and operation of their rules.
+
+
+### Viewer memory integration progress
+
+The reply queue now carries the stable Twitch user ID independently of the display name. ID extraction accepts numeric IDs from the Twitch user's event object or supported top-level ID fields; it never falls back to login/display name and rejects non-Twitch event sources. Before an Ollama request, the app reads the local viewer store and selects only the exact matching ID's record. That record is added as explicitly untrusted, owner-curated context for that viewer's reply only. Missing IDs or unavailable/invalid files result in no viewer memory context. The owner has chosen channel-rules disclosure/acceptance instead of a separate in-chat opt-in command; no consent handshake is planned. Regression tests cover exact-record selection, unknown IDs, numeric ID extraction and refusal to use names/platform IDs from other sources. Tests and live UI/runtime behavior have not been executed/verified. Per-viewer controls, retention settings, stronger content validation, and deeper isolation/prompt tests remain planned.
