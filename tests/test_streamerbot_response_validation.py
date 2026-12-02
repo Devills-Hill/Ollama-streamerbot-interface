@@ -58,6 +58,31 @@ class StreamerbotResponseValidationTests(unittest.TestCase):
             "stream_title",
         ))
 
+
+    def test_credits_summary_reduces_valid_records_to_counts(self):
+        response = {"status": "ok", "events": {
+            "follows": [{"userName": "alice", "userId": "123"}],
+            "subs": [{"userName": "bob"}],
+            "unknownCategory": [{"secret": "ignored"}],
+        }}
+        summary = Chatbot.summarize_credits(response)
+        self.assertEqual(summary, {"follows": 1, "subs": 1})
+        self.assertNotIn("alice", repr(summary))
+        self.assertNotIn("123", repr(summary))
+
+    def test_credits_summary_rejects_malformed_or_oversized_records(self):
+        invalid = [
+            {"status": "error", "events": {}},
+            {"status": "ok", "events": []},
+            {"status": "ok", "events": {"follows": "bad"}},
+            {"status": "ok", "events": {"follows": [None]}},
+            {"status": "ok", "events": {"follows": [{}] * 100001}},
+        ]
+        for response in invalid:
+            with self.subTest(response=str(response)[:80]):
+                with self.assertRaises(ValueError):
+                    Chatbot.summarize_credits(response)
+
     def test_global_response_does_not_accept_non_string_echo(self):
         self.assertIsNone(Chatbot.validate_global_response(
             {"status": "ok", "variable": 123, "value": "wrong"}, "stream_title"
