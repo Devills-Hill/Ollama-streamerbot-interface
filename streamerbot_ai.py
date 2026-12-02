@@ -1111,6 +1111,25 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
     def get_youtube_emotes(self) -> dict[str, Any]:
         return self.request("YouTubeGetEmotes")
 
+    def get_info(self) -> dict[str, Any]:
+        """Fetch and validate Streamer.bot instance metadata on demand."""
+        response = self.request("GetInfo")
+        info = response.get("info")
+        if not isinstance(info, dict):
+            raise ValueError("Streamer.bot GetInfo response did not contain valid instance metadata.")
+        return dict(info)
+
+    def get_broadcaster(self) -> dict[str, Any]:
+        """Fetch broadcaster/platform context without assuming any platform is connected."""
+        response = self.request("GetBroadcaster")
+        connected = response.get("connected")
+        if connected is not None and (
+            not isinstance(connected, list)
+            or any(not isinstance(platform, str) or not platform.strip() for platform in connected)
+        ):
+            raise ValueError("Streamer.bot GetBroadcaster response contained an invalid connected-platform list.")
+        return response
+
     def get_global_variables(self, persisted: bool = False) -> dict[str, Any]:
         return self.request("GetGlobals", persisted=bool(persisted))
 
