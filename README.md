@@ -414,3 +414,5 @@ The reply generator now reads Ollama's `/api/show` metadata once per selected mo
 ### Streamer.bot Twitch chat event handling
 
 The WebSocket client follows the documented Twitch.ChatMessage event shape: message text and user data are read from the top-level `data.text` and `data.user` fields. For reply events, the directly replied-to author (`reply.userLogin`) takes precedence over the thread-root author (`reply.threadUserLogin`), so nested replies to Number 5 are still recognized. Synthetic test messages and Streamer.bot-internal messages are ignored using the documented `isTest` and `meta.isTest` / `meta.internal` flags. Mention/reply-only behaviour remains unchanged for ordinary viewer messages.
+
+The shared WebSocket request layer also validates every correlated response against Streamer.bot's documented `status: "ok" | "error"` contract. Missing or unknown status values are rejected as malformed rather than being cached as a supported request or passed on as a successful response.
