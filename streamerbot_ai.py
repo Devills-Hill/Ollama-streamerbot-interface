@@ -2179,10 +2179,12 @@ class App(tk.Tk):
         event_summaries = []
         topic_threads = {}
         chat_rhythm = {}
+        topic_turn = 0
         if self.bot:
             snapshot = self.bot.diagnostics_snapshot()
             topics = snapshot.get("stream_topics", {})
             topic_threads = snapshot.get("stream_topic_threads", {})
+            topic_turn = snapshot.get("stream_topic_turn", 0)
             chat_rhythm = snapshot.get("chat_rhythm", {})
             event_summaries = snapshot.get("recent_stream_event_context", [])
         lines = [
@@ -2203,10 +2205,13 @@ class App(tk.Tk):
         if not topics:
             lines.append("- No topic keywords retained.")
         lines.extend(["", "Ongoing topic threads (keyword-only):"])
+        thread_summaries = Chatbot.summarize_stream_threads(topic_threads, topic_turn, limit=8)
         lines.extend(
-            f"- {topic} — {details.get('mentions', 0)} mention(s), last active turn {details.get('last_turn', 0)}"
-            for topic, details in topic_threads.items()
+            f"- {item['topic']} — {item['mentions']} mention(s); {item['status']} "
+            f"({item['age_turns']} addressed turn(s) ago)"
+            for item in thread_summaries
         )
+        lines.append("- Freshness advances only when a viewer message addresses Number 5; cooling/dormant topics are not sent to Ollama.")
         if not topic_threads:
             lines.append("- No topic threads retained.")
         lines.extend(["", "Recent event summaries:"])
