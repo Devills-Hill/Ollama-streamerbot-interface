@@ -184,3 +184,33 @@ class ActionValidationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class StreamMemoryTests(unittest.TestCase):
+    def test_topic_extraction_keeps_generic_keywords_only(self):
+        self.assertEqual(
+            Chatbot.extract_stream_topics("I love building custom keyboards and playing Minecraft"),
+            ["love", "building", "custom", "keyboards", "playing", "minecraft"],
+        )
+
+    def test_topic_extraction_skips_contact_details_and_sensitive_cues(self):
+        self.assertEqual(Chatbot.extract_stream_topics("email me at test@example.com about keyboards"), [])
+        self.assertEqual(Chatbot.extract_stream_topics("my phone number is 555-123-4567"), [])
+        self.assertEqual(Chatbot.extract_stream_topics("my diagnosis is asthma"), [])
+
+    def test_topic_extraction_deduplicates_and_limits_keywords(self):
+        topics = Chatbot.extract_stream_topics("Minecraft minecraft keyboards keyboards streaming streaming")
+        self.assertEqual(topics, ["minecraft", "keyboards", "streaming"])
+
+    def test_stream_memory_is_separate_and_bounded(self):
+        bot = Chatbot(Settings(stream_memory_enabled=True, stream_memory_max_topics=2), lambda _: None)
+        bot._remember_stream_topics("building keyboards")
+        bot._remember_stream_topics("building robots")
+        self.assertEqual(set(bot.stream_topic_counts), {"building", "keyboards"})
+        bot.clear_stream_memory()
+        self.assertEqual(bot.stream_topic_counts, {})
+
+    def test_stream_memory_disabled_by_default(self):
+        bot = Chatbot(Settings(), lambda _: None)
+        bot._remember_stream_topics("building keyboards")
+        self.assertEqual(bot.stream_topic_counts, {})
