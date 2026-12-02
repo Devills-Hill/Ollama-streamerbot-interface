@@ -83,7 +83,8 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 - [ ] **Memory controls**
   - [x] Add owner-managed viewer-note reload, validated save, and delete-all confirmation in the Memory tab.
   - [x] Add per-viewer deletion by numeric ID alongside JSON inspect/edit; (runtime verification pending).
-  - [ ] Add retention settings and richer per-viewer editing UI.
+  - [x] Add configurable inactivity retention for the owner-managed viewer-notes store (0 disables expiry; 1–3650 days deletes the entire store after that period without a save; tests added, execution pending).
+  - [ ] Add richer per-viewer editing UI.
   - Configure memory features and retention limits.
   - Provide a way to inspect and clear stored memories.
   - Keep persistent viewer memory separate from temporary conversation and stream memory.
