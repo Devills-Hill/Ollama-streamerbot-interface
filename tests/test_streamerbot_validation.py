@@ -56,6 +56,52 @@ class PersonalitySettingsPersistenceTests(unittest.TestCase):
         self.assertEqual(loaded.num_ctx, 4096)
 
 
+
+class CapabilityDiscoveryTests(unittest.TestCase):
+    def test_discovers_and_caches_all_documented_capability_catalogs(self):
+        logs = []
+        action_updates = []
+        bot = Chatbot(Settings(), logs.append, lambda _: None,
+                      actions_callback=action_updates.append)
+        bot.connected.set()
+        bot.connection_generation = 7
+        bot.request = Mock(side_effect=[
+            {"status": "ok", "info": {"name": "Streamer.bot", "version": "1.0"}},
+            {"status": "ok", "events": {"Twitch": ["ChatMessage"]}},
+            {"status": "ok", "connected": ["Twitch"]},
+            {"status": "ok", "actions": [{"id": "a1", "name": "Welcome"}]},
+            {"status": "ok", "commands": [{"name": "!hello"}]},
+            {"status": "ok", "triggers": [{"name": "CustomTrigger"}]},
+        ])
+        bot._discover_capabilities(7)
+        expected = ("GetInfo", "GetEvents", "GetBroadcaster", "GetActions",
+                    "GetCommands", "GetCodeTriggers")
+        self.assertEqual(tuple(bot.discovered), expected)
+        self.assertEqual(bot.instance_info["version"], "1.0")
+        self.assertEqual(action_updates, [[{"id": "a1", "name": "Welcome"}]])
+        self.assertTrue(any("CustomTrigger" in line for line in logs))
+        self.assertEqual(bot.request.call_count, len(expected))
+
+    def test_unavailable_capability_does_not_stop_later_discovery(self):
+        logs = []
+        bot = Chatbot(Settings(), logs.append, lambda _: None)
+        bot.connected.set()
+        bot.connection_generation = 2
+        bot.request = Mock(side_effect=[
+            RuntimeError("unsupported"),
+            {"status": "ok", "events": {}},
+            {"status": "ok", "connected": []},
+            {"status": "ok", "actions": []},
+            {"status": "ok", "commands": []},
+            {"status": "ok", "triggers": []},
+        ])
+        bot._discover_capabilities(2)
+        self.assertNotIn("GetInfo", bot.discovered)
+        self.assertIn("GetEvents", bot.discovered)
+        self.assertIn("GetCodeTriggers", bot.discovered)
+        self.assertTrue(any("GetInfo unavailable" in line for line in logs))
+
+
 class CharacterFoundationTests(unittest.TestCase):
     def test_identity_is_model_independent_and_versioned(self):
         first = Chatbot.build_character_prompt(viewer_message="hello")
