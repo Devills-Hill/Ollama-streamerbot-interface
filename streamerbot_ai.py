@@ -259,6 +259,17 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
         self.last_request_error_at = ""
 
     @staticmethod
+    def validate_viewer_note_text(value: str) -> None:
+        """Reject obvious contact, credential, and sensitive personal data in curated notes."""
+        if re.search(r"(?:[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}|https?://|www\.)", value, re.IGNORECASE):
+            raise ValueError("Viewer notes must not contain email addresses or URLs.")
+        if re.search(r"\b(?:password|passphrase|secret|phone number|mobile number|street address|home address|email address|diagnosis|medical condition|bank account|credit card|social security|national id)\b", value, re.IGNORECASE):
+            raise ValueError("Viewer notes must not contain credentials, contact details, or sensitive personal information.")
+        digits = re.sub(r"\D", "", value)
+        if len(digits) >= 8:
+            raise ValueError("Viewer notes must not contain phone numbers or other long numeric identifiers.")
+
+    @staticmethod
     def viewer_memory_for_user(raw: str, user_id: str | None) -> dict[str, Any]:
         """Return only the owner-curated record for one stable Twitch user ID."""
         if not isinstance(user_id, str) or not user_id.isdigit():
@@ -304,6 +315,7 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
                 raise ValueError(f"Viewer {user_id}: preferred_name must be text of at most 40 characters.")
             cleaned_record: dict[str, Any] = {}
             if preferred.strip():
+                Chatbot.validate_viewer_note_text(preferred)
                 cleaned_record["preferred_name"] = preferred.strip()
             for field in ("interests", "community_jokes"):
                 items = record.get(field, [])
@@ -312,6 +324,8 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
                 ):
                     raise ValueError(f"Viewer {user_id}: {field} must be a list of up to 20 short text items.")
                 if items:
+                    for item in items:
+                        Chatbot.validate_viewer_note_text(item)
                     cleaned_record[field] = list(dict.fromkeys(item.strip() for item in items))
             if cleaned_record:
                 cleaned[user_id] = cleaned_record
@@ -1593,6 +1607,10 @@ class App(tk.Tk):
         ttk.Button(viewer_buttons, text="Save viewer notes", command=self.save_viewer_memory).pack(side="left")
         ttk.Button(viewer_buttons, text="Reload", command=self.reload_viewer_memory).pack(side="left", padx=6)
         ttk.Button(viewer_buttons, text="Delete all viewer notes", command=self.clear_viewer_memory).pack(side="left")
+        ttk.Label(viewer_buttons, text="Viewer ID:").pack(side="left", padx=(12, 3))
+        self.viewer_memory_id_var = tk.StringVar()
+        ttk.Entry(viewer_buttons, textvariable=self.viewer_memory_id_var, width=18).pack(side="left")
+        ttk.Button(viewer_buttons, text="Delete this viewer", command=self.delete_selected_viewer_memory).pack(side="left", padx=6)
         Tooltip(self.viewer_memory_editor, "Owner-managed local notes keyed by stable Twitch user ID. Only the matching user's record is included in that user's reply context. No automatic extraction from chat; keep notes non-sensitive. Your channel rules provide the notice mechanism; this editor does not verify acceptance.")
         self.refresh_memory_view()
 
@@ -1742,6 +1760,30 @@ class App(tk.Tk):
         except (OSError, ValueError) as exc:
             messagebox.showerror("Invalid viewer notes", str(exc))
             return False
+
+    def delete_selected_viewer_memory(self):
+        user_id = self.viewer_memory_id_var.get().strip()
+        if not user_id.isdigit():
+            messagebox.showerror("Invalid viewer ID", "Enter the numeric Twitch user ID to delete.")
+            return
+        if not messagebox.askyesno("Delete viewer notes", f"Permanently delete notes for Twitch user ID {user_id}?"):
+            return
+        try:
+            records = Chatbot.parse_viewer_memory(VIEWER_MEMORY_FILE.read_text(encoding="utf-8"))
+            if user_id not in records:
+                messagebox.showinfo("Viewer not found", "No notes exist for that Twitch user ID.")
+                return
+            del records[user_id]
+            APP_DIR.mkdir(parents=True, exist_ok=True)
+            VIEWER_MEMORY_FILE.write_text(json.dumps(records, indent=2, ensure_ascii=False), encoding="utf-8")
+            VIEWER_MEMORY_FILE.chmod(0o600)
+            self.viewer_memory_editor.delete("1.0", "end")
+            self.viewer_memory_editor.insert("1.0", json.dumps(records, indent=2, ensure_ascii=False))
+            self.log(f"Deleted viewer notes for Twitch user ID {user_id}.")
+        except FileNotFoundError:
+            messagebox.showinfo("Viewer memory empty", "There are no stored viewer notes.")
+        except (OSError, ValueError) as exc:
+            messagebox.showerror("Could not delete viewer notes", str(exc))
 
     def clear_viewer_memory(self):
         if not messagebox.askyesno("Delete all viewer notes", "Permanently delete every locally stored viewer note?"):
