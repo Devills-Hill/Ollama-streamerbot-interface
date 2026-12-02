@@ -98,10 +98,11 @@ class Tooltip:
 
 
 class Chatbot:
-    def __init__(self, settings: Settings, log, status):
+    def __init__(self, settings: Settings, log, status, actions_callback=None):
         self.settings = settings
         self.log = log
         self.status = status
+        self.actions_callback = actions_callback
         self.ws = None
         self.stop_event = threading.Event()
         self.connected = threading.Event()
@@ -334,6 +335,9 @@ class Chatbot:
             try:
                 result = self.request(name, timeout=8)
                 self.discovered[name] = result
+                if name == "GetActions" and self.actions_callback:
+                    actions = result.get("actions") or []
+                    self.actions_callback([item for item in actions if isinstance(item, dict)])
                 if name == "GetInfo":
                     info = result.get("info") or {}
                     if isinstance(info, dict):
@@ -695,6 +699,22 @@ class App(tk.Tk):
         self._entry(connection, "Bot login", "bot_login", self.settings.bot_login)
         self._text_area(connection, "Event subscriptions JSON", "stream_events_json", self.settings.stream_events_json)
         self._text_area(connection, "Action allowlist JSON", "action_allowlist_json", self.settings.action_allowlist_json)
+        action_frame = ttk.LabelFrame(connection, text="Discovered Streamer.bot actions", padding=6)
+        action_frame.pack(fill="both", expand=True, pady=(6, 4))
+        ttk.Label(action_frame, text="Refresh capabilities to load action IDs. Select actions below, then add or remove them from the allowlist.").pack(anchor="w")
+        columns = ("name", "id", "enabled")
+        self.action_tree = ttk.Treeview(action_frame, columns=columns, show="headings", height=7, selectmode="extended")
+        self.action_tree.heading("name", text="Action")
+        self.action_tree.heading("id", text="Action ID")
+        self.action_tree.heading("enabled", text="Enabled")
+        self.action_tree.column("name", width=210, stretch=True)
+        self.action_tree.column("id", width=290, stretch=True)
+        self.action_tree.column("enabled", width=70, anchor="center", stretch=False)
+        self.action_tree.pack(fill="both", expand=True, pady=4)
+        action_buttons = ttk.Frame(action_frame)
+        action_buttons.pack(fill="x")
+        ttk.Button(action_buttons, text="Add selected to allowlist", command=self.add_selected_actions).pack(side="left")
+        ttk.Button(action_buttons, text="Remove selected from allowlist", command=self.remove_selected_actions).pack(side="left", padx=6)
         self.action_enabled_var = tk.BooleanVar(value=self.settings.action_execution_enabled)
         safety = ttk.Frame(connection)
         safety.pack(fill="x", pady=4)
@@ -813,6 +833,45 @@ class App(tk.Tk):
             messagebox.showerror("Invalid setting", str(exc))
             return False
 
+    def queue_discovered_actions(self, actions):
+        self.events.put(("actions", json.dumps(actions)))
+
+    def _selected_action_ids(self):
+        selected_ids = []
+        for item in self.action_tree.selection():
+            values = self.action_tree.item(item, "values")
+            if len(values) > 1 and values[1]:
+                selected_ids.append(str(values[1]))
+        return selected_ids
+
+    def add_selected_actions(self):
+        try:
+            current = Chatbot.parse_action_allowlist(self.action_allowlist_widget.get("1.0", "end").strip())
+            selected = self._selected_action_ids()
+            if not selected:
+                self.log("Select one or more discovered actions first.")
+                return
+            merged = list(dict.fromkeys(current + selected))
+            self.action_allowlist_widget.delete("1.0", "end")
+            self.action_allowlist_widget.insert("1.0", json.dumps(merged, indent=2))
+            self.log(f"Added {len(merged) - len(current)} action ID(s) to the allowlist. Save settings to persist.")
+        except ValueError as exc:
+            messagebox.showerror("Invalid allowlist", str(exc))
+
+    def remove_selected_actions(self):
+        try:
+            current = Chatbot.parse_action_allowlist(self.action_allowlist_widget.get("1.0", "end").strip())
+            selected = set(self._selected_action_ids())
+            if not selected:
+                self.log("Select one or more discovered actions first.")
+                return
+            updated = [action_id for action_id in current if action_id not in selected]
+            self.action_allowlist_widget.delete("1.0", "end")
+            self.action_allowlist_widget.insert("1.0", json.dumps(updated, indent=2))
+            self.log(f"Removed {len(current) - len(updated)} action ID(s) from the allowlist. Save settings to persist.")
+        except ValueError as exc:
+            messagebox.showerror("Invalid allowlist", str(exc))
+
     def refresh_streamerbot_capabilities(self):
         if not self.bot or not self.bot.connected.is_set():
             self.log("Connect to Streamer.bot before refreshing capabilities.")
@@ -884,7 +943,7 @@ class App(tk.Tk):
                 return
             if not self.settings.model:
                 raise ValueError("No Ollama model selected. Click Refresh models and choose an installed model first.")
-            self.bot = Chatbot(self.settings, self.log, self.set_status)
+            self.bot = Chatbot(self.settings, self.log, self.set_status, self.queue_discovered_actions)
             self.bot.start()
             self.connect_button.configure(text="Disconnect")
         except Exception as exc:
@@ -907,6 +966,16 @@ class App(tk.Tk):
                     self.log_text.configure(state="disabled")
                 elif kind == "status":
                     self.status_var.set(value)
+                elif kind == "actions":
+                    actions = json.loads(value)
+                    for item in self.action_tree.get_children():
+                        self.action_tree.delete(item)
+                    for action in actions:
+                        action_id = str(action.get("id") or "")
+                        name = str(action.get("name") or "(unnamed action)")
+                        enabled = action.get("enabled", "unknown")
+                        self.action_tree.insert("", "end", values=(name, action_id, str(enabled)))
+                    self.log(f"Loaded {len(actions)} discovered action(s) into the action picker")
                 elif kind == "models":
                     models = json.loads(value)
                     self.model_combo.configure(values=models)
