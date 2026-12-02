@@ -73,15 +73,15 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 - [ ] **Viewer memory**
   - [x] Add a separate owner-managed local JSON store/editor keyed by numeric Twitch user IDs, restricted to preferred name/interests/community jokes, bounded and owner-only on disk.
   - [x] Use the matching viewer's retained notes as context only for that same viewer's replies; never expose another viewer's record.
-  - [ ] Add owner controls to inspect, edit and delete individual viewer records.
-  - [ ] Add content safeguards and tests for viewer isolation, retention, deletion and prompt boundaries.
+  - [x] Add an owner control to delete one viewer record by numeric Twitch user ID; JSON editor supports inspection and editing (UI/runtime verification pending).
+  - [x] Reject obvious contact details, credentials, and sensitive personal-data cues from viewer-note fields; add validation tests (execution pending).\n  - [ ] Add deeper automated tests for prompt assembly, viewer isolation, retention and deletion.
   - Channel-rules disclosure/acceptance is the operator's chosen notice mechanism; no separate in-chat opt-in command or consent handshake is planned.
   - Optionally remember useful, non-sensitive details about regular viewers, such as preferred names, interests and recurring community jokes.
   - Provide transparent owner controls to inspect, edit and delete viewer memory.
   - Avoid storing sensitive personal information.
 - [ ] **Memory controls**
   - [x] Add owner-managed viewer-note reload, validated save, and delete-all confirmation in the Memory tab.
-  - [ ] Add per-viewer inspect/edit/delete controls and retention settings.
+  - [x] Add per-viewer deletion by numeric ID alongside JSON inspect/edit; (runtime verification pending).\n  - [ ] Add retention settings and richer per-viewer editing UI.
   - Configure memory features and retention limits.
   - Provide a way to inspect and clear stored memories.
   - Keep persistent viewer memory separate from temporary conversation and stream memory.
@@ -291,3 +291,8 @@ The channel owner has specified that viewers must accept the channel rules befor
 ### Viewer memory integration progress
 
 The reply queue now carries the stable Twitch user ID independently of the display name. ID extraction accepts numeric IDs from the Twitch user's event object or supported top-level ID fields; it never falls back to login/display name and rejects non-Twitch event sources. Before an Ollama request, the app reads the local viewer store and selects only the exact matching ID's record. That record is added as explicitly untrusted, owner-curated context for that viewer's reply only. Missing IDs or unavailable/invalid files result in no viewer memory context. The owner has chosen channel-rules disclosure/acceptance instead of a separate in-chat opt-in command; no consent handshake is planned. Regression tests cover exact-record selection, unknown IDs, numeric ID extraction and refusal to use names/platform IDs from other sources. Tests and live UI/runtime behavior have not been executed/verified. Per-viewer controls, retention settings, stronger content validation, and deeper isolation/prompt tests remain planned.
+
+
+### Viewer memory management and privacy safeguards
+
+The Memory tab now supports deleting one viewer's record by numeric Twitch user ID, in addition to JSON-based inspection/editing and delete-all. Record validation rejects obvious email addresses, URLs, credentials, contact details, and selected sensitive-data cues; the permitted fields and record lengths remain bounded. Focused regression tests cover these rejections and valid community details. These safeguards are deliberately conservative pattern checks, not a guarantee that every sensitive detail can be detected. Automated tests have not been executed and the UI has not been runtime-tested.
