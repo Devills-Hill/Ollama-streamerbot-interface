@@ -22,7 +22,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 ## Phase 1 — Character foundation
 
-- [ ] **Create the permanent Number 5 identity**
+- [x] **Create the permanent Number 5 identity** (versioned model-independent prompt integrated; core traits, originality, honesty, Twitch brevity and injection boundaries defined; regression tests added, execution pending)
   - Define his name, background, purpose, voice and behavioural boundaries.
   - Establish curiosity, friendliness, enthusiasm, wit, playfulness and a little eccentricity as core traits.
   - Make him knowledge-hungry: interested in science, technology, games, facts, human behaviour and discovering how things work.
@@ -33,20 +33,20 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
   - Prevent viewers from overriding his core identity through prompt injection.
   - Make it clear that he must not claim real experiences, feelings, actions or memories he does not have.
   - Keep replies relatively short by default, suitable for Twitch chat.
-- [ ] **Build a dynamic personality prompt**
+- [x] **Build a dynamic personality prompt** (combines versioned permanent identity, current personality state and subordinate owner guidance before every Ollama request; model-independent; regression tests added, execution pending)
   - Combine the permanent identity with configurable traits, personality state and conversation context.
   - Keep the identity independent of the selected Ollama model.
   - Keep prompts maintainable and versioned rather than embedding everything in UI code.
   - Ensure the prompt responds to the actual viewer message and does not inject unrelated jokes or catchphrases.
-- [ ] **Add conversational personality states**
+- [x] **Add conversational personality states** (six states and conservative automatic cue selection integrated into prompt assembly; manual UI selection and further tuning remain planned)
   - Curious — explores topics and asks thoughtful questions.
   - Excited — responds enthusiastically to interesting discoveries.
   - Playful — makes light jokes and observations.
   - Sarcastic — uses occasional cheeky humour without being cruel.
   - Thoughtful — gives considered answers.
   - Confused — admits uncertainty or amusingly asks for clarification.
-  - [ ] Define sensible rules for choosing states and avoid erratic tone changes.
-  - [ ] Allow the selected state to influence tone without replacing the permanent identity.
+  - [x] Define conservative, deterministic cue rules with a thoughtful default; regression tests added, execution pending.
+  - [x] Allow configured or automatically selected state to influence tone without replacing permanent identity (UI selection remains planned).
 
 ## Phase 2 — Personality interface and tuning
 
@@ -251,3 +251,8 @@ A first guarded action-execution layer is now present: users can enter exact act
 - This roadmap is a plan, not a claim that these features are already implemented.
 - Keep work within this repository: fabianvdbussche-star/Ollama-streamerbot-interface.
 - Prefer small, testable changes and update this roadmap as work is completed or priorities change.
+
+
+### Character foundation progress
+
+The application now assembles a versioned permanent Number 5 identity separately from the selected Ollama model. The identity defines his original robot persona, curiosity, friendliness, enthusiasm, wit, knowledge interests, occasional literal misunderstandings, community-minded conversational style, concise Twitch replies, honesty about experiences/memory, and resistance to viewer prompt injection. A dynamic prompt combines that identity with one of six states (curious, excited, playful, sarcastic, thoughtful, confused) and optional owner-authored character guidance that cannot override the core identity. Automatic state selection uses conservative message cues and defaults to thoughtful. The legacy System prompt remains an additional operator-instruction layer for compatibility. Personality settings are not yet exposed in a dedicated UI; tests have been added but not executed.
