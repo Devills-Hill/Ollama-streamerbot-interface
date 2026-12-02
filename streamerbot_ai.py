@@ -356,6 +356,8 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
         self.pending_requests: dict[str, dict[str, Any]] = {}
         self.instance_info: dict[str, Any] = {}
         self.discovered: dict[str, Any] = {}
+        # Per-connection request support cache: supported, unsupported, or unauthorized.
+        self.request_capabilities: dict[str, str] = {}
         self.active_subscriptions = self.parse_subscriptions(settings.stream_events_json)
         self.action_last_run: dict[str, float] = {}
         self.code_trigger_last_run: dict[str, float] = {}
@@ -716,6 +718,9 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
                 )
                 self.connection_generation += 1
                 connection_generation = self.connection_generation
+                with self.request_lock:
+                    self.request_capabilities.clear()
+                    self.discovered.clear()
                 hello = json.loads(self.ws.recv())
                 if not isinstance(hello, dict) or hello.get("request") != "Hello":
                     raise RuntimeError("Streamer.bot did not send the expected Hello handshake.")
@@ -836,11 +841,37 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
                 self._handle_event(response)
         raise TimeoutError(f"Streamer.bot did not answer {payload.get('request')} within {timeout:g} seconds")
 
+    @staticmethod
+    def classify_request_capability_failure(response: dict[str, Any]) -> str | None:
+        """Classify definitive API rejections; transient failures must not poison capability state."""
+        if not isinstance(response, dict):
+            return None
+        status = str(response.get("status") or "").casefold()
+        code = str(response.get("code") or response.get("errorCode") or "").casefold()
+        message = " ".join(str(response.get(key) or "") for key in ("error", "message", "reason")).casefold()
+        combined = f"{status} {code} {message}"
+        if any(token in combined for token in ("unauthor", "forbidden", "permission denied", "access denied", "not permitted")):
+            return "unauthorized"
+        if any(token in combined for token in ("unsupported", "not supported", "unknown request", "request not found", "invalid request")):
+            return "unsupported"
+        return None
+
+    def request_capability_snapshot(self) -> dict[str, str]:
+        """Return a copy so UI/diagnostics cannot mutate the live capability cache."""
+        with self.request_lock:
+            return dict(self.request_capabilities)
+
     def request(self, request_name: str, *, timeout: float = 10.0, _connection_generation: int | None = None, **payload: Any) -> dict[str, Any]:
-        """Issue a correlated request and reject responses from superseded sessions."""
+        """Issue a correlated request and reject known unsupported/unauthorized operations locally."""
         generation = self.connection_generation if _connection_generation is None else _connection_generation
         if not self.connected.is_set() or generation != self.connection_generation:
             raise ConnectionError("Streamer.bot connection changed before the request could be sent")
+        with self.request_lock:
+            known_capability = self.request_capabilities.get(request_name)
+        if known_capability == "unsupported":
+            raise RuntimeError(f"Streamer.bot request {request_name} is known to be unsupported by this connection")
+        if known_capability == "unauthorized":
+            raise PermissionError(f"Streamer.bot request {request_name} is not authorized on this connection")
         request_id = f"nr5-{uuid.uuid4().hex}"
         waiter = {"event": threading.Event(), "response": None, "generation": generation}
         with self.request_lock:
@@ -855,7 +886,18 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             if not isinstance(response, dict):
                 raise RuntimeError(f"Streamer.bot returned an invalid response to {request_name}")
             if response.get("status") == "error":
-                raise RuntimeError(str(response.get("error") or f"Streamer.bot rejected {request_name}"))
+                capability = self.classify_request_capability_failure(response)
+                if capability:
+                    with self.request_lock:
+                        self.request_capabilities[request_name] = capability
+                message = str(response.get("error") or response.get("message") or f"Streamer.bot rejected {request_name}")
+                if capability == "unauthorized":
+                    raise PermissionError(f"Streamer.bot request {request_name} is unauthorized: {message}")
+                if capability == "unsupported":
+                    raise RuntimeError(f"Streamer.bot request {request_name} is unsupported: {message}")
+                raise RuntimeError(message)
+            with self.request_lock:
+                self.request_capabilities[request_name] = "supported"
             self.last_request_error = ""
             self.last_request_error_at = ""
             return response
