@@ -410,3 +410,7 @@ Added offline unit tests for the local model evaluation runner. They verify the 
 ### Model-aware prompt scaffolding
 
 The reply generator now reads Ollama's `/api/show` metadata once per selected model and caches a conservative prompt profile based on the reported parameter size: compact below 8B, standard from 8B to under 30B, and high-capacity at 30B or above. If metadata is unavailable or malformed, it safely uses the standard profile. These profiles adjust only instruction density and context-handling guidance; the versioned Number 5 identity, safety boundaries, personality traits and state remain unchanged. The local evaluation runner uses the same profile selection. Regression tests cover size classification and identity invariance across profiles. These are heuristics, not quality rankings; real model comparison remains necessary.
+
+### Streamer.bot Twitch chat event handling
+
+The WebSocket client follows the documented Twitch.ChatMessage event shape: message text and user data are read from the top-level `data.text` and `data.user` fields. For reply events, the directly replied-to author (`reply.userLogin`) takes precedence over the thread-root author (`reply.threadUserLogin`), so nested replies to Number 5 are still recognized. Synthetic test messages and Streamer.bot-internal messages are ignored using the documented `isTest` and `meta.isTest` / `meta.internal` flags. Mention/reply-only behaviour remains unchanged for ordinary viewer messages.
