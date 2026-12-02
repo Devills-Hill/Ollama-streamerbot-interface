@@ -156,6 +156,8 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
         "sarcastic": "Sarcastic: use restrained, affectionate cheekiness; never insult or demean the viewer.",
         "thoughtful": "Thoughtful: be measured, considerate, and clear; take the question seriously.",
         "confused": "Confused: if the message is genuinely unclear, acknowledge what is unclear and ask a concise clarifying question instead of guessing.",
+        "angry": "Angry: portray a brief, expressive flash of frustration when the situation warrants it, with firm energetic wording; never threaten, intimidate, insult, harass, or direct hostility at a viewer. Cool down quickly and stay constructive. This is character performance, not a claim of literal human emotion.",
+        "sad": "Sad: portray gentle disappointment, wistfulness, or sympathy when the moment warrants it; be sincere and supportive without melodrama or emotional manipulation. This is character performance, not a claim of literal human emotion.",
     }
     VALID_PERSONALITY_STATES = {"auto", *PERSONALITY_STATES}
 
@@ -167,6 +169,10 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
         if configured != "auto":
             return configured
         text = message.casefold()
+        if any(term in text for term in ("i am angry", "i'm angry", "this makes me mad", "furious", "that's infuriating", "so frustrating", "i hate this")):
+            return "angry"
+        if any(term in text for term in ("i am sad", "i'm sad", "feeling down", "that's heartbreaking", "heartbroken", "i miss them", "feeling lonely", "that sucks")):
+            return "sad"
         if any(term in text for term in ("what do you mean", "i don't understand", "unclear", "huh?", "confused")):
             return "confused"
         if any(term in text for term in ("congratulations", "we did it", "that's amazing", "lets go", "let's go", "huge win")):
