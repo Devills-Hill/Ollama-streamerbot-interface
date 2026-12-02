@@ -481,8 +481,13 @@ class Chatbot:
             for name, spec in fields.items():
                 if not isinstance(name, str) or not name.strip() or not isinstance(spec, dict):
                     raise ValueError("Each schema argument must have a name and an object definition.")
+                unknown_keys = set(spec) - {"type", "required", "min", "max", "min_length", "max_length", "enum"}
+                if unknown_keys:
+                    raise ValueError(f"Schema {action_id}.{name} has unsupported keys: {', '.join(sorted(unknown_keys))}")
                 if spec.get("type") not in allowed_types:
                     raise ValueError(f"Schema {action_id}.{name} must use string, integer, number, or boolean.")
+                if (("min" in spec or "max" in spec) and spec["type"] not in {"integer", "number"}):
+                    raise ValueError(f"Schema {action_id}.{name}: min/max are only valid for numeric types.")
                 if "required" in spec and not isinstance(spec["required"], bool):
                     raise ValueError(f"Schema {action_id}.{name}: required must be boolean.")
                 for bound in ("min", "max", "min_length", "max_length"):
@@ -494,8 +499,20 @@ class Chatbot:
                     raise ValueError(f"Schema {action_id}.{name}: max_length must be a non-negative integer for strings.")
                 if "min" in spec and "max" in spec and spec["min"] > spec["max"]:
                     raise ValueError(f"Schema {action_id}.{name}: min cannot exceed max.")
-                if "enum" in spec and (not isinstance(spec["enum"], list) or not spec["enum"] or any(isinstance(v, (dict, list)) or v is None for v in spec["enum"])):
-                    raise ValueError(f"Schema {action_id}.{name}: enum must be a non-empty list of scalar values.")
+                if "enum" in spec:
+                    choices = spec["enum"]
+                    if not isinstance(choices, list) or not choices or any(isinstance(v, (dict, list)) or v is None for v in choices):
+                        raise ValueError(f"Schema {action_id}.{name}: enum must be a non-empty list of scalar values.")
+                    for choice in choices:
+                        kind = spec["type"]
+                        valid_choice = (
+                            (kind == "string" and isinstance(choice, str)) or
+                            (kind == "boolean" and isinstance(choice, bool)) or
+                            (kind == "integer" and isinstance(choice, int) and not isinstance(choice, bool)) or
+                            (kind == "number" and isinstance(choice, (int, float)) and not isinstance(choice, bool) and math.isfinite(choice))
+                        )
+                        if not valid_choice:
+                            raise ValueError(f"Schema {action_id}.{name}: every enum choice must match type {kind}.")
                 parsed_fields[name] = dict(spec)
             parsed[action_id.strip()] = parsed_fields
         return parsed
