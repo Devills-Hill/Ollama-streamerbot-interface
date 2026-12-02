@@ -147,13 +147,13 @@ The current application uses the WebSocket for a narrow subscription to chat and
 
 ### 4.6 Safe action execution and permissions
 
-- [ ] Create an explicit allowlist of Streamer.bot actions Number 5 is permitted to execute.
+- [x] Add a persisted explicit allowlist of Streamer.bot action IDs (initial JSON configuration).
 - [ ] Let the user select allowed actions from the discovered GetActions list and configure safe argument schemas/defaults.
 - [ ] Never let raw viewer messages or model-generated text directly choose arbitrary action IDs, action names, code triggers or arguments.
-- [ ] Validate every action request against the allowlist, argument schema, cooldown and permission policy before sending it.
+- [ ] Validate every action request against the allowlist, argument schema, cooldown and permission policy before sending it. (ID allowlist, enabled-state check and per-action cooldown are implemented; argument schemas remain outstanding.)
 - [ ] Require explicit confirmation or disable high-impact actions (for example scene changes, stream controls or moderation) unless the user deliberately configures them.
 - [ ] Log action requests and outcomes, with sensitive arguments redacted.
-- [ ] Keep a global kill switch to disable all model-initiated Streamer.bot actions.
+- [x] Add a global kill switch, defaulting to off, that blocks all guarded action execution.
 - [ ] Distinguish an accepted WebSocket request from a completed downstream action; report only what the protocol confirms.
 
 ### 4.7 Event-to-personality and memory bridge
@@ -203,7 +203,7 @@ The current application uses the WebSocket for a narrow subscription to chat and
 
 1. Complete and runtime-verify the WebSocket protocol/client foundation and capability discovery.
 2. Add configurable event subscriptions, event normalization, and a diagnostics/test UI.
-3. Add safe, user-configured action allowlisting and validated action/code-trigger execution.
+3. Complete the safe action interface with a point-and-click picker, argument schemas, high-impact confirmations, and validated action/code-trigger execution.
 4. Add selected Streamer.bot event awareness and integrate useful context with stream memory.
 5. Build Number 5's permanent character identity and dynamic prompt.
 6. Add the Personality tab, controls, tooltips, and local preview chat.
@@ -226,7 +226,9 @@ The following WebSocket foundation has been added on `develop`, but remains **pe
 - Adds a configurable JSON event-subscription editor with live UnSubscribe/Subscribe application, rollback on rejected replacement, and persisted preferences restored on reconnect.
 - Expands Activity-log discovery output with supported event categories and discovered action/command/code-trigger names.
 
-The default event selection remains the conservative three-event set, but the Streamer.bot tab now includes a JSON subscription editor and buttons to refresh discovery and apply subscriptions live. Applying a replacement set sends UnSubscribe followed by Subscribe, attempts to restore the previous set if the replacement is rejected, and persists the new preferences for reconnects. Discovery logs include event categories and the names of discovered actions, commands, and code triggers. This is an initial configuration interface, not yet the planned point-and-click event browser or full diagnostics panel. Event normalization, safe action allowlisting, and live-instance tests remain outstanding. Do not mark the related roadmap items complete until those tests have been run.
+The default event selection remains the conservative three-event set, but the Streamer.bot tab now includes a JSON subscription editor and buttons to refresh discovery and apply subscriptions live. Applying a replacement set sends UnSubscribe followed by Subscribe, attempts to restore the previous set if the replacement is rejected, and persists the new preferences for reconnects. Discovery logs include event categories and the names of discovered actions, commands, and code triggers. This is an initial configuration interface, not yet the planned point-and-click event browser or full diagnostics panel.
+
+A first guarded action-execution layer is now present: users can enter exact action IDs in a persisted allowlist, enable a master switch that defaults off, and set a per-action cooldown. The execution method checks the global switch, allowlist membership, latest GetActions discovery, and Streamer.bot's enabled flag before issuing DoAction. It deliberately rejects custom arguments for now, so only zero-argument actions can be run. There is not yet a point-and-click action picker, argument schema editor, confirmation workflow for high-impact actions, model-to-action decision bridge, or verified action-completion tracking. No model-generated action execution is wired in. Runtime testing against the user's live Streamer.bot instance remains outstanding. Do not mark the related roadmap items complete until those tests have been run.
 
 ## Scope notes
 
