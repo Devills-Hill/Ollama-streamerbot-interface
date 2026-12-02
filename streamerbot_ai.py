@@ -57,6 +57,10 @@ class Settings:
     def save(self) -> None:
         APP_DIR.mkdir(parents=True, exist_ok=True)
         CONFIG_FILE.write_text(json.dumps(asdict(self), indent=2), encoding="utf-8")
+        try:
+            CONFIG_FILE.chmod(0o600)
+        except OSError:
+            pass
 
 
 class Tooltip:
@@ -108,7 +112,8 @@ class Chatbot:
         self.stop_event.clear()
         self.worker = threading.Thread(target=self._run_socket, daemon=True)
         self.worker.start()
-        threading.Thread(target=self._reply_worker, daemon=True).start()
+        self.reply_thread = threading.Thread(target=self._reply_worker, daemon=True)
+        self.reply_thread.start()
 
     def stop(self):
         self.stop_event.set()
@@ -121,6 +126,7 @@ class Chatbot:
         self.status("Disconnected")
 
     def _run_socket(self):
+        retry_delay = 2
         while not self.stop_event.is_set():
             try:
                 self.status("Connecting to Streamer.bot…")
@@ -158,21 +164,35 @@ class Chatbot:
                     "events": {"Twitch": ["ChatMessage", "StreamOnline", "StreamOffline"]},
                 })
                 self.connected.set()
+                retry_delay = 2
                 self.status("Connected")
                 self.log("Connected to Streamer.bot WebSocket")
                 while not self.stop_event.is_set():
                     try:
                         raw = self.ws.recv()
-                        if raw:
-                            self._handle_event(json.loads(raw))
+                        if not raw:
+                            raise ConnectionError("Streamer.bot closed the WebSocket connection")
+                        try:
+                            packet = json.loads(raw)
+                        except (json.JSONDecodeError, TypeError):
+                            self.log("Ignored an invalid JSON message from Streamer.bot")
+                            continue
+                        if not isinstance(packet, dict):
+                            self.log("Ignored an unexpected non-object message from Streamer.bot")
+                            continue
+                        try:
+                            self._handle_event(packet)
+                        except (AttributeError, TypeError, ValueError, KeyError) as exc:
+                            self.log(f"Ignored malformed Streamer.bot event: {exc}")
                     except websocket.WebSocketTimeoutException:
                         continue
             except Exception as exc:
                 self.connected.clear()
                 if not self.stop_event.is_set():
-                    self.log(f"Streamer.bot connection error: {exc}")
-                    self.status("Reconnecting in 5 seconds…")
-                    self.stop_event.wait(5)
+                    self.log(f"Streamer.bot connection error ({type(exc).__name__}): {exc}")
+                    self.status(f"Reconnecting in {retry_delay} seconds…")
+                    self.stop_event.wait(retry_delay)
+                    retry_delay = min(retry_delay * 2, 30)
             finally:
                 try:
                     if self.ws:
@@ -183,17 +203,26 @@ class Chatbot:
         self.status("Disconnected")
 
     def _send(self, payload: dict[str, Any]):
-        if not self.ws:
-            raise RuntimeError("Streamer.bot is not connected")
-        self.ws.send(json.dumps(payload))
+        ws = self.ws
+        if not ws or not self.connected.is_set():
+            raise ConnectionError("Streamer.bot is not connected")
+        try:
+            ws.send(json.dumps(payload))
+        except (websocket.WebSocketException, OSError) as exc:
+            self.connected.clear()
+            raise ConnectionError(f"Could not send request to Streamer.bot: {exc}") from exc
 
     def _handle_event(self, event: dict[str, Any]):
+        if not isinstance(event, dict):
+            raise TypeError("event payload must be an object")
         event_meta = event.get("event") or {}
         if isinstance(event_meta, dict):
             event_name = f"{event_meta.get('source', '')}.{event_meta.get('type', '')}".lower()
         else:
             event_name = str(event_meta).lower()
         data = event.get("data") or {}
+        if not isinstance(data, dict):
+            raise TypeError("event data must be an object")
         if "streamoffline" in event_name or (
             str(data.get("type", "")).lower() == "offline"
         ):
@@ -210,16 +239,28 @@ class Chatbot:
             return
 
         message = data.get("message") or {}
-        text = str(data.get("text") or message.get("text") or message.get("message") or "").strip()
+        if isinstance(message, str):
+            message_text = message
+            reply = data.get("reply") or {}
+        elif isinstance(message, dict):
+            message_text = message.get("text") or message.get("message") or ""
+            reply = data.get("reply") or message.get("reply") or {}
+        else:
+            raise TypeError("chat message field must be text or an object")
+        text = str(data.get("text") or message_text or "").strip()
         chatter = data.get("user") or data.get("chatter") or {}
+        if not isinstance(chatter, dict):
+            raise TypeError("chat user field must be an object")
         login = str(chatter.get("login") or chatter.get("userName") or data.get("username") or "").lower()
         display = str(chatter.get("name") or chatter.get("displayName") or chatter.get("display_name") or login or "Viewer")
-        if not text or login == self.settings.bot_login.lower():
+        bot_login = self.settings.bot_login.strip().lstrip("@").lower()
+        if not text or not bot_login or login == bot_login:
             return
 
-        bot = "@" + self.settings.bot_login.lower().lstrip("@")
+        bot = "@" + bot_login
         mentioned = bot in text.lower()
-        reply = data.get("reply") or message.get("reply") or {}
+        if not isinstance(reply, dict):
+            reply = {}
         reply_login = str(
             reply.get("threadUserLogin") or reply.get("userLogin")
             or reply.get("parentUserLogin") or reply.get("parent_user_login") or ""
@@ -245,6 +286,10 @@ class Chatbot:
                 self.reply_queue.task_done()
 
     def _generate(self, username: str, prompt: str) -> str:
+        if not self.settings.model.strip():
+            raise RuntimeError("No Ollama model is selected. Choose a model in the Ollama tab and reconnect.")
+        if not self.settings.ollama_url.startswith(("http://", "https://")):
+            raise RuntimeError("Ollama URL must start with http:// or https://.")
         with self.context_lock:
             history = list(self.context)
         messages = [{"role": "system", "content": self.settings.system_prompt}]
@@ -261,14 +306,50 @@ class Chatbot:
             "num_ctx": self.settings.num_ctx,
             "num_predict": self.settings.num_predict,
         }
-        response = requests.post(
-            self.settings.ollama_url.rstrip("/") + "/api/chat",
-            json={"model": self.settings.model, "messages": messages,
-                  "stream": False, "options": options},
-            timeout=self.settings.request_timeout,
-        )
-        response.raise_for_status()
-        answer = str(response.json().get("message", {}).get("content", "")).strip()
+        try:
+            response = requests.post(
+                self.settings.ollama_url.rstrip("/") + "/api/chat",
+                json={"model": self.settings.model, "messages": messages,
+                      "stream": False, "options": options},
+                timeout=self.settings.request_timeout,
+            )
+            response.raise_for_status()
+        except requests.Timeout as exc:
+            raise RuntimeError(
+                f"Ollama did not respond within {self.settings.request_timeout} seconds. "
+                "Try a smaller model, shorter context, or a longer timeout."
+            ) from exc
+        except requests.ConnectionError as exc:
+            raise RuntimeError(
+                "Cannot reach Ollama. Check that Ollama is running and the Ollama URL is correct."
+            ) from exc
+        except requests.HTTPError as exc:
+            detail = ""
+            try:
+                detail = response.json().get("error", "")
+            except (ValueError, AttributeError):
+                detail = response.text[:300]
+            if response.status_code == 404:
+                raise RuntimeError(
+                    f"Ollama could not find model '{self.settings.model}'. Refresh models and select an installed model."
+                ) from exc
+            raise RuntimeError(
+                f"Ollama returned HTTP {response.status_code}: {detail or response.reason}"
+            ) from exc
+        try:
+            payload = response.json()
+        except ValueError as exc:
+            raise RuntimeError("Ollama returned invalid JSON instead of a chat response.") from exc
+        if not isinstance(payload, dict):
+            raise RuntimeError("Ollama returned an unexpected response format.")
+        if payload.get("error"):
+            raise RuntimeError(f"Ollama error: {payload['error']}")
+        message = payload.get("message") or {}
+        if not isinstance(message, dict):
+            raise RuntimeError("Ollama response did not contain a valid message object.")
+        answer = str(message.get("content", "")).strip()
+        if not answer:
+            raise RuntimeError("Ollama returned an empty reply. Try again or check the model log.")
         if answer:
             with self.context_lock:
                 self.context.extend([
@@ -284,14 +365,18 @@ class Chatbot:
             self.log("Generated a reply, but Streamer.bot is disconnected")
             return
         # Send through Streamer.bot's authenticated Twitch bot connection.
-        self._send({
-            "request": "SendMessage",
-            "id": f"ollama-reply-{int(time.time() * 1000)}",
-            "platform": "twitch",
-            "bot": True,
-            "internal": False,
-            "message": answer,
-        })
+        try:
+            self._send({
+                "request": "SendMessage",
+                "id": f"ollama-reply-{int(time.time() * 1000)}",
+                "platform": "twitch",
+                "bot": True,
+                "internal": False,
+                "message": answer,
+            })
+        except Exception as exc:
+            self.log(f"Reply generated but could not be sent to Twitch: {exc}")
+            return
         self.log(f"Bot: {answer}")
 
 
@@ -416,9 +501,36 @@ class App(tk.Tk):
         for key, var in self.fields.items():
             raw = var.get()
             values[key] = converters[key](raw) if key in converters else raw
-        values["model"] = self.model_var.get()
+        values["model"] = self.model_var.get().strip()
         values["system_prompt"] = self.prompt_widget.get("1.0", "end").strip()
-        return Settings(**{**asdict(self.settings), **values})
+        candidate = Settings(**{**asdict(self.settings), **values})
+        self._validate_settings(candidate)
+        return candidate
+
+    @staticmethod
+    def _validate_settings(settings: Settings):
+        if not settings.ollama_url.startswith(("http://", "https://")):
+            raise ValueError("Ollama URL must start with http:// or https://.")
+        if not settings.stream_url.startswith(("ws://", "wss://")):
+            raise ValueError("Streamer.bot URL must start with ws:// or wss://.")
+        if not settings.bot_login.strip():
+            raise ValueError("Bot Twitch login cannot be empty.")
+        if not 0 <= settings.temperature <= 2:
+            raise ValueError("Temperature must be between 0 and 2.")
+        if not 0 < settings.top_p <= 1:
+            raise ValueError("Top P must be greater than 0 and at most 1.")
+        if settings.top_k < 0:
+            raise ValueError("Top K cannot be negative.")
+        if not 0.1 <= settings.repeat_penalty <= 3:
+            raise ValueError("Repeat penalty must be between 0.1 and 3.")
+        if settings.num_ctx < 256:
+            raise ValueError("Context size must be at least 256 tokens.")
+        if not 1 <= settings.num_predict <= 32768:
+            raise ValueError("Max reply tokens must be between 1 and 32768.")
+        if not 1 <= settings.context_messages <= 200:
+            raise ValueError("Context messages must be between 1 and 200.")
+        if not 5 <= settings.request_timeout <= 600:
+            raise ValueError("Request timeout must be between 5 and 600 seconds.")
 
     def save_settings(self):
         try:
@@ -439,8 +551,16 @@ class App(tk.Tk):
                 response.raise_for_status()
                 models = [m.get("name", "") for m in response.json().get("models", [])]
                 self.events.put(("models", json.dumps(models)))
+            except requests.Timeout:
+                self.events.put(("log", "Ollama model discovery timed out. Check that Ollama is running and try again."))
+            except requests.ConnectionError:
+                self.events.put(("log", "Cannot connect to Ollama. Start Ollama and verify the URL, then refresh models."))
+            except requests.HTTPError as exc:
+                self.events.put(("log", f"Ollama model discovery failed (HTTP {exc.response.status_code})."))
+            except (ValueError, KeyError, TypeError) as exc:
+                self.events.put(("log", f"Ollama returned an invalid model list: {exc}"))
             except Exception as exc:
-                self.events.put(("log", f"Could not load Ollama models: {exc}"))
+                self.events.put(("log", f"Unexpected error while discovering Ollama models: {type(exc).__name__}: {exc}"))
         threading.Thread(target=task, daemon=True).start()
 
     def test_ollama(self):
@@ -488,6 +608,8 @@ class App(tk.Tk):
                     self.log(f"Found {len(models)} Ollama model(s)")
         except queue.Empty:
             pass
+        except tk.TclError:
+            return
         self.after(150, self._drain_events)
 
 
