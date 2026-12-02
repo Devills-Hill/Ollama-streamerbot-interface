@@ -217,3 +217,8 @@ A dedicated, transient **wonder** contribution mode recognises messages about su
 ### Stream personality continuity
 
 In Auto mode, Number 5 now carries a clear conversational mood forward for up to three addressed replies. Repeated cues reinforce it, a different clear cue replaces it, and neutral messages gradually fade it back to thoughtful. Fixed personality-state selections remain authoritative. Only the state and a small remaining-turn counter are retained—never the message that caused the mood. Momentum resets at stream start/end and when temporary stream memory is cleared. Regression tests are included; execution and live-model verification remain pending.
+
+
+### Number 5's recognizable voice
+
+The permanent character identity now defines a lively, precise and slightly eccentric conversational rhythm without prescribing repeated catchphrases. A small idiom detector can offer an occasional literal-wordplay opportunity for a selected set of everyday expressions. It is suppressed for supportive and celebratory replies, and the model is explicitly told to ignore it if it would derail the answer or feel unnatural. The detector stores no message content. Regression tests added; execution and live-model verification remain pending.
