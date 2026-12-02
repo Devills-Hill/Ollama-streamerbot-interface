@@ -139,6 +139,8 @@ class Chatbot:
         self.event_reaction_times: list[float] = []
         self.event_reaction_lock = threading.Lock()
         self.worker: threading.Thread | None = None
+        self.reply_thread: threading.Thread | None = None
+        self.lifecycle_lock = threading.Lock()
         self.socket_thread: threading.Thread | None = None
         self.connection_generation = 0
         self.request_lock = threading.Lock()
@@ -174,13 +176,18 @@ class Chatbot:
         return cleaned
 
     def start(self):
-        if self.worker and self.worker.is_alive():
-            return
-        self.stop_event.clear()
-        self.worker = threading.Thread(target=self._run_socket, daemon=True)
-        self.worker.start()
-        self.reply_thread = threading.Thread(target=self._reply_worker, daemon=True)
-        self.reply_thread.start()
+        """Start one socket supervisor and at most one reply consumer."""
+        with self.lifecycle_lock:
+            if self.worker and self.worker.is_alive():
+                return
+            self.stop_event.clear()
+            self.worker = threading.Thread(target=self._run_socket, daemon=True)
+            self.worker.start()
+            # A reply may still be generating when Stop is pressed. Reuse that
+            # consumer after Start rather than creating a second queue consumer.
+            if not self.reply_thread or not self.reply_thread.is_alive():
+                self.reply_thread = threading.Thread(target=self._reply_worker, daemon=True)
+                self.reply_thread.start()
 
     def stop(self):
         self.stop_event.set()
