@@ -37,6 +37,9 @@ class Settings:
     stream_url: str = "ws://127.0.0.1:8080/"
     stream_password: str = ""
     stream_events_json: str = '{"Twitch": ["ChatMessage", "StreamOnline", "StreamOffline"]}'
+    action_allowlist_json: str = "[]"
+    action_execution_enabled: bool = False
+    action_cooldown_seconds: int = 30
     bot_login: str = BOT_LOGIN_DEFAULT
     system_prompt: str = (
         "You are a friendly, entertaining Twitch chat participant. "
@@ -113,6 +116,7 @@ class Chatbot:
         self.instance_info: dict[str, Any] = {}
         self.discovered: dict[str, Any] = {}
         self.active_subscriptions = self.parse_subscriptions(settings.stream_events_json)
+        self.action_last_run: dict[str, float] = {}
 
     @staticmethod
     def parse_subscriptions(raw: str) -> dict[str, list[str]]:
@@ -415,6 +419,42 @@ class Chatbot:
         total = sum(len(events) for events in subscriptions.values())
         self.log(f"Active subscriptions updated: {total} event(s) across {len(subscriptions)} category(s)")
 
+    @staticmethod
+    def parse_action_allowlist(raw: str) -> list[str]:
+        try:
+            value = json.loads(raw)
+        except (json.JSONDecodeError, TypeError) as exc:
+            raise ValueError(f"Action allowlist must be valid JSON: {exc}") from exc
+        if not isinstance(value, list) or any(not isinstance(item, str) or not item.strip() for item in value):
+            raise ValueError("Action allowlist must be a JSON array of Streamer.bot action IDs.")
+        return list(dict.fromkeys(item.strip() for item in value))
+
+    def execute_allowed_action(self, action_id: str, arguments: dict[str, Any] | None = None) -> dict[str, Any]:
+        """Execute only an explicitly allowlisted action; never accept arbitrary action names."""
+        if not self.settings.action_execution_enabled:
+            raise PermissionError("Streamer.bot action execution is disabled by the global safety switch.")
+        allowed = self.parse_action_allowlist(self.settings.action_allowlist_json)
+        if not action_id or action_id not in allowed:
+            raise PermissionError("This Streamer.bot action ID is not allowlisted.")
+        discovered = self.discovered.get("GetActions", {}).get("actions", [])
+        action = next((item for item in discovered if isinstance(item, dict)
+                       and str(item.get("id", "")) == action_id), None)
+        if action is None:
+            raise PermissionError("The action ID was not found in the latest GetActions discovery result.")
+        if action.get("enabled") is False:
+            raise PermissionError("Streamer.bot reports this action is disabled.")
+        cooldown = max(1, int(self.settings.action_cooldown_seconds))
+        now = time.monotonic()
+        remaining = cooldown - (now - self.action_last_run.get(action_id, 0.0))
+        if remaining > 0:
+            raise PermissionError(f"Action cooldown active; retry in {remaining:.1f} seconds.")
+        if arguments is not None and not isinstance(arguments, dict):
+            raise ValueError("Action arguments must be a JSON object.")
+        result = self.request("DoAction", timeout=15, action={"id": action_id}, args=arguments or {})
+        self.action_last_run[action_id] = now
+        self.log(f"Allowlisted Streamer.bot action accepted: {action.get('name', action_id)}")
+        return result
+
     def _handle_event(self, event: dict[str, Any]):
         if not isinstance(event, dict):
             raise TypeError("event payload must be an object")
@@ -595,6 +635,8 @@ class App(tk.Tk):
         "WebSocket password": "Password configured for the Streamer.bot WebSocket server. Streamer.bot requires authentication for SendMessage; enable WebSocket authentication and enter the same password here. The app performs the challenge-response handshake automatically.",
         "Bot login": "Your bot's Twitch login, without the @. Messages from this account are ignored to prevent response loops. Only explicit mentions or replies to this account trigger a response.",
         "Event subscriptions JSON": "Choose exactly which Streamer.bot events this app receives. Use a JSON object whose keys are event categories and whose values are lists of event names. GetEvents in the Activity log shows what your connected Streamer.bot version supports. Keep subscriptions focused: high-volume events can create unnecessary traffic.",
+        "Action allowlist JSON": "A JSON array containing only exact action IDs copied from the GetActions discovery result. Keep the global action switch off until you have reviewed every allowed action in Streamer.bot.",
+        "Action cooldown seconds": "Minimum delay between executions of the same allowlisted action. This is a per-action safety limit.",
         "System prompt": "Core behavior and style instructions sent to the model on every request. Keep it focused and concise; it defines the bot's persona and safety boundaries.",
         "Context messages": "Number of individual chat messages retained in the rolling context window, counting both viewer messages and bot replies. A larger value gives the model more conversation history but uses more context tokens. Context is cleared when Streamer.bot reports the stream going offline or online.",
     }
@@ -652,6 +694,14 @@ class App(tk.Tk):
         self._entry(connection, "WebSocket password", "stream_password", self.settings.stream_password, secret=True)
         self._entry(connection, "Bot login", "bot_login", self.settings.bot_login)
         self._text_area(connection, "Event subscriptions JSON", "stream_events_json", self.settings.stream_events_json)
+        self._text_area(connection, "Action allowlist JSON", "action_allowlist_json", self.settings.action_allowlist_json)
+        self.action_enabled_var = tk.BooleanVar(value=self.settings.action_execution_enabled)
+        safety = ttk.Frame(connection)
+        safety.pack(fill="x", pady=4)
+        ttk.Checkbutton(safety, text="Enable allowlisted Streamer.bot action execution",
+                        variable=self.action_enabled_var).pack(side="left")
+        Tooltip(safety, "Master kill switch. Off by default. When off, no action can execute even if its ID is allowlisted.")
+        self._entry(connection, "Action cooldown seconds", "action_cooldown_seconds", self.settings.action_cooldown_seconds)
         ws_tools = ttk.Frame(connection)
         ws_tools.pack(fill="x", pady=(4, 8))
         ttk.Button(ws_tools, text="Refresh capabilities", command=self.refresh_streamerbot_capabilities).pack(side="left")
@@ -701,6 +751,8 @@ class App(tk.Tk):
             self.prompt_widget = text
         elif key == "stream_events_json":
             self.events_widget = text
+        elif key == "action_allowlist_json":
+            self.action_allowlist_widget = text
         Tooltip(text, self.TOOLTIPS.get(label, ""))
 
     def _read_settings(self) -> Settings:
@@ -708,7 +760,7 @@ class App(tk.Tk):
         converters = {
             "temperature": float, "top_p": float, "top_k": int,
             "repeat_penalty": float, "num_ctx": int, "num_predict": int,
-            "context_messages": int,
+            "context_messages": int, "action_cooldown_seconds": int,
         }
         for key, var in self.fields.items():
             raw = var.get()
@@ -716,7 +768,10 @@ class App(tk.Tk):
         values["model"] = self.model_var.get().strip()
         values["system_prompt"] = self.prompt_widget.get("1.0", "end").strip()
         values["stream_events_json"] = self.events_widget.get("1.0", "end").strip()
+        values["action_allowlist_json"] = self.action_allowlist_widget.get("1.0", "end").strip()
+        values["action_execution_enabled"] = self.action_enabled_var.get()
         Chatbot.parse_subscriptions(values["stream_events_json"])
+        Chatbot.parse_action_allowlist(values["action_allowlist_json"])
         candidate = Settings(**{**asdict(self.settings), **values})
         self._validate_settings(candidate)
         return candidate
@@ -743,6 +798,8 @@ class App(tk.Tk):
             raise ValueError("Max reply tokens must be between 1 and 32768.")
         if not 1 <= settings.context_messages <= 200:
             raise ValueError("Context messages must be between 1 and 200.")
+        if not 1 <= settings.action_cooldown_seconds <= 86400:
+            raise ValueError("Action cooldown must be between 1 and 86400 seconds.")
         if not 5 <= settings.request_timeout <= 600:
             raise ValueError("Request timeout must be between 5 and 600 seconds.")
 
