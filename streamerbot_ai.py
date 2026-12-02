@@ -1436,22 +1436,27 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
 
     @staticmethod
     def summarize_credits(response: dict[str, Any]) -> dict[str, int]:
-        """Reduce credits to event-category counts; discard all names and identities."""
+        """Validate credits records and reduce them to counts without retaining identities."""
         if not isinstance(response, dict) or response.get("status") != "ok":
-            return {}
+            raise ValueError("Streamer.bot did not return a successful credits response.")
         events = response.get("events")
-        if not isinstance(events, dict):
-            return {}
+        if not isinstance(events, dict) or len(events) > 64:
+            raise ValueError("Streamer.bot credits response contains an invalid event collection.")
         allowed = (
             "follows", "cheers", "subs", "resubs", "giftsubs", "giftbombs",
             "raided", "rewardredemptions", "goalcontributions", "gameupdates",
             "pyramids", "hypetrains",
         )
-        summary = {}
+        summary: dict[str, int] = {}
         for category in allowed:
             records = events.get(category)
-            if isinstance(records, list):
-                summary[category] = min(len(records), 100000)
+            if records is None:
+                continue
+            if not isinstance(records, list) or len(records) > 100000:
+                raise ValueError(f"Streamer.bot credits response contains an invalid {category} list.")
+            if any(not isinstance(record, dict) for record in records):
+                raise ValueError(f"Streamer.bot credits response contains an invalid {category} record.")
+            summary[category] = len(records)
         return summary
 
     def send_message(self, message: str, *, platform: str | None = None,
