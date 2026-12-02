@@ -355,7 +355,7 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
         self.active_subscriptions = self.parse_subscriptions(settings.stream_events_json)
         self.action_last_run: dict[str, float] = {}
         self.code_trigger_last_run: dict[str, float] = {}
-        self.emote_catalog_cache: dict[str, set[str]] = {}
+        self.emote_catalog_cache: dict[str, dict[str, Any]] = {}
         self.emote_catalog_generation = -1
         self.emote_catalog_lock = threading.Lock()
         self.action_audit_file = APP_DIR / "action_audit.jsonl"
