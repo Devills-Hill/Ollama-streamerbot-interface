@@ -1462,12 +1462,66 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
         response = self.request("TwitchGetUserGlobal", **payload)
         return self.validate_twitch_user_global_response(response, variable)
 
+    @staticmethod
+    def validate_twitch_user_globals_response(
+        response: dict[str, Any], expected_variable: str
+    ) -> dict[str, Any]:
+        """Validate TwitchGetUserGlobals while retaining only documented owner-facing fields."""
+        if not isinstance(response, dict) or response.get("status") != "ok":
+            raise ValueError("Streamer.bot returned an unsuccessful cross-viewer user-global response.")
+        if (not isinstance(expected_variable, str) or not expected_variable.strip()
+                or len(expected_variable) > 100):
+            raise ValueError("The requested Twitch user-global name is invalid.")
+        variables = response.get("variables")
+        if not isinstance(variables, list) or len(variables) > 100000:
+            raise ValueError("Streamer.bot returned an invalid cross-viewer user-global list.")
+        clean = []
+        seen_users = set()
+        for entry in variables:
+            if not isinstance(entry, dict):
+                raise ValueError("Streamer.bot returned an invalid cross-viewer user-global entry.")
+            name = entry.get("name")
+            user_id = entry.get("userId")
+            login = entry.get("userLogin")
+            display_name = entry.get("userName")
+            platform = entry.get("platform")
+            if name != expected_variable:
+                raise ValueError("Streamer.bot returned a different cross-viewer user-global variable.")
+            if not isinstance(user_id, str) or not user_id.isdigit() or len(user_id) > 32:
+                raise ValueError("Streamer.bot returned an invalid user ID in user-global data.")
+            if not isinstance(login, str) or not re.fullmatch(r"[A-Za-z0-9_]{1,25}", login):
+                raise ValueError("Streamer.bot returned an invalid user login in user-global data.")
+            if not isinstance(display_name, str) or not display_name.strip() or len(display_name) > 100:
+                raise ValueError("Streamer.bot returned an invalid display name in user-global data.")
+            if not isinstance(platform, str) or platform.casefold() != "twitch":
+                raise ValueError("Streamer.bot returned a non-Twitch user-global record.")
+            if user_id in seen_users:
+                raise ValueError("Streamer.bot returned duplicate users for a Twitch user-global variable.")
+            seen_users.add(user_id)
+            if "value" not in entry:
+                raise ValueError("Streamer.bot user-global record is missing its value.")
+            value = Chatbot.sanitize_global_value(entry.get("value"))
+            if value is None:
+                raise ValueError("Streamer.bot returned an unsupported cross-viewer user-global value.")
+            clean_entry = {
+                "name": expected_variable, "userId": user_id, "userLogin": login,
+                "userName": display_name, "platform": "twitch", "value": value,
+            }
+            last_write = entry.get("lastWrite")
+            if last_write is not None:
+                if not isinstance(last_write, str) or len(last_write) > 80:
+                    raise ValueError("Streamer.bot returned an invalid cross-viewer user-global timestamp.")
+                clean_entry["lastWrite"] = last_write
+            clean.append(clean_entry)
+        return {"status": "ok", "variables": clean, "count": len(clean)}
+
     def get_twitch_user_globals(self, variable: str, persisted: bool = False) -> dict[str, Any]:
         """Fetch one named Twitch user-global across users; never call implicitly."""
         # This API returns user IDs/logins/names alongside values. Keep it an
         # explicit owner-invoked primitive; never feed its response to prompts.
         payload = self.build_twitch_user_globals_payload(variable, persisted)
-        return self.request("TwitchGetUserGlobals", **payload)
+        response = self.request("TwitchGetUserGlobals", **payload)
+        return self.validate_twitch_user_globals_response(response, variable)
 
     def get_credits(self) -> dict[str, Any]:
         """Fetch the current credits data only when explicitly requested."""
