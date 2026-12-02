@@ -1415,10 +1415,52 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             self.log(f"Selected global context unavailable; continuing without it: {exc}")
             return ""
 
+    @staticmethod
+    def validate_twitch_user_global_response(
+        response: dict[str, Any], expected_variable: str | None = None
+    ) -> dict[str, Any]:
+        """Validate and minimize a TwitchGetUserGlobal response from the documented API shape."""
+        if not isinstance(response, dict) or response.get("status") != "ok":
+            raise ValueError("Streamer.bot returned an unsuccessful Twitch user-global response.")
+
+        def validate_entry(entry: Any, expected_name: str | None = None) -> dict[str, Any]:
+            if not isinstance(entry, dict):
+                raise ValueError("Streamer.bot returned an invalid Twitch user-global entry.")
+            name = entry.get("name")
+            if not isinstance(name, str) or not name.strip() or len(name) > 100:
+                raise ValueError("Streamer.bot returned an invalid Twitch user-global name.")
+            if expected_name is not None and name != expected_name:
+                raise ValueError("Streamer.bot returned a different Twitch user-global variable.")
+            if "value" not in entry:
+                raise ValueError("Streamer.bot Twitch user-global entry is missing its value.")
+            value = Chatbot.sanitize_global_value(entry.get("value"))
+            if value is None:
+                raise ValueError("Streamer.bot Twitch user-global value is not a supported safe scalar.")
+            result = {"name": name, "value": value}
+            last_write = entry.get("lastWrite")
+            if last_write is not None:
+                if not isinstance(last_write, str) or len(last_write) > 80:
+                    raise ValueError("Streamer.bot returned an invalid Twitch user-global timestamp.")
+                result["lastWrite"] = last_write
+            return result
+
+        if expected_variable is not None:
+            variable = response.get("variable")
+            return {"status": "ok", "variable": validate_entry(variable, expected_variable)}
+        variables = response.get("variables")
+        if not isinstance(variables, list) or len(variables) > 1000:
+            raise ValueError("Streamer.bot returned an invalid Twitch user-global list.")
+        clean = [validate_entry(entry) for entry in variables]
+        names = [entry["name"].casefold() for entry in clean]
+        if len(names) != len(set(names)):
+            raise ValueError("Streamer.bot returned duplicate Twitch user-global names.")
+        return {"status": "ok", "variables": clean, "count": len(clean)}
+
     def get_viewer_globals(self, user_id: str, persisted: bool = False,
                            variable: str | None = None) -> dict[str, Any]:
         payload = self.build_twitch_user_global_payload(user_id, persisted, variable)
-        return self.request("TwitchGetUserGlobal", **payload)
+        response = self.request("TwitchGetUserGlobal", **payload)
+        return self.validate_twitch_user_global_response(response, variable)
 
     def get_twitch_user_globals(self, variable: str, persisted: bool = False) -> dict[str, Any]:
         """Fetch one named Twitch user-global across users; never call implicitly."""
