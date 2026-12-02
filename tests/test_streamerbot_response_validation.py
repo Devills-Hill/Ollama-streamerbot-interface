@@ -1,0 +1,68 @@
+"""Regression tests for privacy-safe Streamer.bot response validation."""
+
+import unittest
+
+from streamerbot_ai import Chatbot
+
+
+class StreamerbotResponseValidationTests(unittest.TestCase):
+    def test_active_viewer_summary_counts_without_returning_identities(self):
+        response = {
+            "status": "ok",
+            "viewers": [
+                {"id": "123", "login": "alice", "role": "moderator", "subscribed": True},
+                {"id": "456", "login": "bob", "role": "viewer", "subscribed": False},
+                {"id": "789", "login": "host", "role": "broadcaster", "subscribed": True},
+            ],
+        }
+        summary = Chatbot.summarize_active_viewers(response)
+        self.assertEqual(summary, {
+            "total": 3, "subscribed": 2, "moderators": 1, "broadcasters": 1,
+        })
+        self.assertNotIn("alice", repr(summary))
+        self.assertNotIn("123", repr(summary))
+
+    def test_active_viewer_summary_rejects_malformed_records(self):
+        invalid_responses = [
+            {"status": "error", "viewers": []},
+            {"status": "ok", "viewers": "not-a-list"},
+            {"status": "ok", "viewers": [None]},
+            {"status": "ok", "viewers": [{"role": 42}]},
+            {"status": "ok", "viewers": [{"subscribed": "yes"}]},
+        ]
+        for response in invalid_responses:
+            with self.subTest(response=response):
+                with self.assertRaises(ValueError):
+                    Chatbot.summarize_active_viewers(response)
+
+    def test_active_viewer_summary_rejects_unbounded_response(self):
+        with self.assertRaises(ValueError):
+            Chatbot.summarize_active_viewers({"status": "ok", "viewers": [{}] * 100001})
+
+    def test_global_response_requires_matching_name_and_safe_scalar(self):
+        self.assertEqual(
+            Chatbot.validate_global_response(
+                {"status": "ok", "variable": "stream_title", "value": "Live now"},
+                "stream_title",
+            ),
+            "Live now",
+        )
+        self.assertIsNone(Chatbot.validate_global_response(
+            {"status": "ok", "variable": "other", "value": "leak"}, "stream_title"
+        ))
+        self.assertIsNone(Chatbot.validate_global_response(
+            {"status": "error", "variable": "stream_title", "value": "ignored"}, "stream_title"
+        ))
+        self.assertIsNone(Chatbot.validate_global_response(
+            {"status": "ok", "variable": "stream_title", "value": {"nested": "data"}},
+            "stream_title",
+        ))
+
+    def test_global_response_does_not_accept_non_string_echo(self):
+        self.assertIsNone(Chatbot.validate_global_response(
+            {"status": "ok", "variable": 123, "value": "wrong"}, "stream_title"
+        ))
+
+
+if __name__ == "__main__":
+    unittest.main()
