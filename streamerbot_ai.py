@@ -1400,7 +1400,7 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             self.stream_topic_turn = 0
             self.stream_event_context.clear()
             self.stream_event_counts.clear()
-                self.stream_event_type_counts.clear()
+            self.stream_event_type_counts.clear()
 
     @staticmethod
     def increment_event_type_count(
@@ -1450,6 +1450,7 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
                 self.context.clear()
                 self.stream_event_context.clear()
                 self.stream_event_counts.clear()
+                self.stream_event_type_counts.clear()
                 self.stream_topic_counts.clear()
                 self.stream_topic_threads.clear()
                 self.stream_topic_turn = 0
