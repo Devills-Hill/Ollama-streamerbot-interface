@@ -70,11 +70,18 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
   - Track useful topics, events, conversations and funny moments during the current stream.
   - Retain context for ongoing topics and recurring jokes during that stream.
   - Reset stream-specific memory when the stream ends.
-- [ ] **Viewer memory**\n  - [x] Add a separate owner-managed local JSON store/editor keyed by numeric platform user IDs, restricted to preferred name/interests/community jokes, bounded and owner-only on disk (foundation only; no automatic collection or prompt retrieval).\n  - [ ] Add an explicit viewer consent/opt-in and revocation flow before any viewer-originated details can be retained.
+- [ ] **Viewer memory**
+  - [x] Add a separate owner-managed local JSON store/editor keyed by numeric Twitch user IDs, restricted to preferred name/interests/community jokes, bounded and owner-only on disk.
+  - [x] Use the matching viewer's retained notes as context only for that same viewer's replies; never expose another viewer's record.
+  - [ ] Add owner controls to inspect, edit and delete individual viewer records.
+  - [ ] Add content safeguards and tests for viewer isolation, retention, deletion and prompt boundaries.
+  - Channel-rules disclosure/acceptance is the operator's chosen notice mechanism; no separate in-chat opt-in command or consent handshake is planned.
   - Optionally remember useful, non-sensitive details about regular viewers, such as preferred names, interests and recurring community jokes.
   - Make viewer memory opt-in/configurable, inspectable, editable and deletable.
   - Avoid storing sensitive personal information.
-- [ ] **Memory controls**\n  - [x] Add owner-managed viewer-note reload, validated save, and delete-all confirmation in the Memory tab (per-viewer controls and consent flow remain planned).
+- [ ] **Memory controls**
+  - [x] Add owner-managed viewer-note reload, validated save, and delete-all confirmation in the Memory tab.
+  - [ ] Add per-viewer inspect/edit/delete controls and retention settings.
   - Configure memory features and retention limits.
   - Provide a way to inspect and clear stored memories.
   - Keep persistent viewer memory separate from temporary conversation and stream memory.
@@ -273,4 +280,9 @@ The existing rolling conversation context is now documented and retained as the 
 
 ### Owner-managed viewer notes foundation
 
-A separate `viewer_memory.json` store and Memory-tab JSON editor have been added. Records are keyed only by numeric platform user IDs (not display names) and accept only preferred_name, interests, and community_jokes, with limits on record count and field sizes. The file is written with owner-only permissions; the UI supports reload, validation/save, and delete-all confirmation. No chat messages are automatically mined, no viewer records are automatically created, and notes are not yet retrieved into Ollama prompts. This is an owner-managed storage foundation, **not viewer consent or completed viewer memory**. Explicit viewer opt-in/revocation, per-viewer inspect/edit/delete, privacy/content controls, viewer isolation, and natural/honest prompt integration remain outstanding. Regression tests have been added but not executed; UI/runtime verification remains pending.
+A separate `viewer_memory.json` store and Memory-tab JSON editor have been added. Records are keyed only by numeric platform user IDs (not display names) and accept only preferred_name, interests, and community_jokes, with limits on record count and field sizes. The file is written with owner-only permissions; the UI supports reload, validation/save, and delete-all confirmation. No chat messages are automatically mined, no viewer records are automatically created, and notes are not yet retrieved into Ollama prompts. This is an owner-managed storage foundation, **not viewer consent or completed viewer memory**. Per-viewer inspect/edit/delete, retention settings, stronger content safeguards, viewer-isolation tests, and runtime verification remain outstanding. The operator has chosen to rely on channel-rules disclosure/acceptance rather than a separate in-chat opt-in command; no consent handshake will be added. Regression tests have been added but not executed; UI/runtime verification remains pending.
+
+
+### Viewer memory policy decision
+
+The channel owner has specified that viewers must accept the channel rules before entering the stream and before chatting, and wants those rules to serve as the disclosure/acceptance mechanism for limited viewer memory. Therefore, the app will not add a separate `!consent` command or per-viewer consent handshake. Persistent memory remains owner-managed, limited to non-sensitive community details, keyed by stable Twitch user ID, and isolated so only that viewer's own notes can be included in their reply context. This product decision does not make a legal determination about consent; the channel owner remains responsible for the wording and operation of their rules.
