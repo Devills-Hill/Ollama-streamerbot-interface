@@ -1393,7 +1393,9 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
 
     def get_pronoun_prompt_context(self, user_login: str) -> str:
         """Fetch pronouns only for an explicitly enabled, addressed Twitch reply."""
-        if not self.settings.pronoun_context_enabled or not self.connected.is_set():
+        login = str(user_login or "").strip().casefold()
+        if (not self.settings.pronoun_context_enabled or not self.connected.is_set()
+                or not re.fullmatch(r"[a-z0-9_]{1,25}", login)):
             return ""
         try:
             return self.format_pronoun_prompt_context(self.get_user_pronouns(user_login))
