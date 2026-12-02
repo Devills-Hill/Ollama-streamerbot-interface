@@ -147,7 +147,7 @@ The current application uses the WebSocket for a narrow subscription to chat and
 
 - [ ] Implement a reusable request layer for supported WebSocket API requests, with typed payload builders and response validation.
 - [x] **Messaging:** add a validated SendMessage helper for Twitch, Kick and YouTube with owner-configured platform, bot and internal flags; check the broadcaster's connected-platform catalog when available, enforce non-empty/500-character message bounds, and require an explicit successful acknowledgement (regression tests added; inbound chat processing remains Twitch-based, execution/live verification pending).
-- [ ] **Actions:** use DoAction by discovered action ID or name, with optional arguments.
+- [x] **Actions:** use DoAction by exact discovered action ID with owner-configured fixed scalar arguments; execution requires a fresh UI confirmation, explicit allowlist, latest discovery match, enabled action, validated schema, cooldown and default-off global switch. Runtime-supplied arguments are rejected; acknowledgements are distinguished from downstream completion (regression tests added; execution/live verification pending).
 - [x] **Code triggers:** implement ExecuteCodeTrigger with exact discovered eventName identifier matching, owner allowlist, fixed owner-configured scalar arguments, optional typed/range/length/enum schemas, per-trigger cooldown, explicit confirmation, default-off kill switch, and privacy-conscious audit records (regression tests added; execution and live-instance verification pending).
 - [x] **Broadcaster and instance context:** add explicit GetBroadcaster and GetInfo helpers with response-shape validation; connected-platform discovery remains cached and refreshed on reconnect (regression tests added; execution/live verification pending).
 - [x] **Live community context:** add an explicit GetActiveViewers request path that immediately reduces the response to anonymous aggregate counts (total, subscribed, moderators, broadcasters); no names, IDs or viewer records are retained or returned by the summary helper (tests added, execution/live verification pending).
@@ -164,14 +164,14 @@ The current application uses the WebSocket for a narrow subscription to chat and
 
 ### 4.6 Safe action execution and permissions
 
-- [ ] Add a persisted explicit allowlist of Streamer.bot action IDs (initial JSON configuration; implemented, pending runtime verification).
-- [ ] Let the user select allowed actions from the discovered GetActions list and configure safe argument schemas/defaults. (Action selection/removal UI, fixed scalar defaults, and optional per-action type/required/range/length/enum validation are implemented; runtime verification remains outstanding.)
+- [x] Add a persisted explicit allowlist of Streamer.bot action IDs (implemented; runtime verification pending).
+- [x] Let the user select allowed actions from the discovered GetActions list and configure safe argument schemas/defaults (action selection/removal UI, fixed scalar defaults, and optional per-action type/required/range/length/enum validation implemented; runtime verification pending).
 - [x] Never let raw viewer messages or model-generated text directly choose arbitrary action IDs, action names, code triggers or arguments (manual action and code-trigger APIs accept only explicit owner confirmation and fixed saved defaults; runtime/model-supplied arguments are rejected).
 - [x] Validate every action request against the allowlist, argument schema, cooldown and permission policy before sending it. (Actions and code triggers each have independent allowlists, fixed argument schemas/defaults, cooldowns and default-off execution switches; code triggers are checked against the latest GetCodeTriggers discovery result. Runtime verification remains outstanding.)
-- [ ] Require explicit confirmation or disable high-impact actions (for example scene changes, stream controls or moderation) unless the user deliberately configures them. (Implemented conservatively: every manual action run requires a fresh UI confirmation showing action name, ID and fixed arguments; the execution API rejects unconfirmed calls. Runtime verification remains outstanding.)
-- [ ] Log action requests and outcomes, with sensitive arguments redacted. (Implemented: owner-only JSONL audit log records UTC timestamp, action ID/name, requested/acknowledged/failed-or-unconfirmed outcome, and response ID; configured argument values are never written. Runtime verification remains outstanding.)
-- [ ] Add a global kill switch, defaulting to off, that blocks all guarded action execution (implemented, pending runtime verification).
-- [ ] Distinguish an accepted WebSocket request from a completed downstream action; report only what the protocol confirms.
+- [x] Require explicit confirmation or disable high-impact actions (implemented conservatively: every manual action run requires a fresh UI confirmation showing action name, ID and fixed arguments; the execution API rejects unconfirmed calls; runtime verification pending).
+- [x] Log action requests and outcomes, with sensitive arguments redacted (owner-only JSONL audit records timestamp, action ID/name, request/acknowledgement/failure outcome and response ID; configured argument values are never written; runtime verification pending).
+- [x] Add a global kill switch, defaulting to off, that blocks all guarded action execution (implemented; runtime verification pending).
+- [x] Distinguish an accepted WebSocket request from a completed downstream action; report only what the protocol confirms (implemented; regression tests added; live verification pending).
 
 ### 4.7 Event-to-personality and memory bridge
 
@@ -508,3 +508,8 @@ The temporary stream-memory switch now independently enables the privacy-reduced
 ### Phase 4 progress — explicit broadcaster and instance context requests
 
 Added on-demand GetInfo and GetBroadcaster helpers alongside the existing post-connect discovery. GetInfo returns only a validated instance metadata object; GetBroadcaster preserves the response while validating any supplied connected-platform list. Unsupported requests and transport errors continue through the shared correlated request layer and fail with the existing actionable request error path. Regression tests were added for valid and malformed response shapes; test execution and live-instance verification remain pending.
+
+
+### Phase 4 progress — guarded DoAction execution
+
+Completed the guarded DoAction path using the exact action ID from the latest GetActions discovery result. The owner selects actions into a persisted allowlist and configures fixed scalar defaults plus optional type, required, numeric-bound, string-length and enum schemas. Every invocation requires a fresh explicit confirmation, an enabled action, the default-off execution switch and a per-action cooldown. Runtime-supplied arguments are rejected; the request uses only the saved owner-authored defaults. The audit log records request/acknowledgement/failure metadata without argument values, and UI/log wording does not imply downstream completion from a WebSocket acknowledgement. Regression tests are present; consolidated test execution and live Streamer.bot verification remain pending.
