@@ -102,6 +102,51 @@ class CapabilityDiscoveryTests(unittest.TestCase):
         self.assertTrue(any("GetInfo unavailable" in line for line in logs))
 
 
+class CapabilityDashboardTests(unittest.TestCase):
+    def test_dashboard_summarizes_discovered_capabilities_and_subscriptions(self):
+        rendered = Chatbot.format_capability_dashboard({
+            "connection": "connected",
+            "instance": {"name": "Streamer.bot", "version": "1.0.2"},
+            "connected_platforms": ["Twitch", "YouTube"],
+            "event_catalog": {"Twitch": ["ChatMessage", "Follow"]},
+            "subscriptions": {"Twitch": ["ChatMessage"]},
+            "actions": [{"id": "action-1", "name": "Welcome", "enabled": True}],
+            "commands": ["!hello"],
+            "code_triggers": ["OnCustomEvent"],
+            "last_request_error": "",
+        })
+        for expected in (
+            "Connection: connected", "Streamer.bot (1.0.2)",
+            "Twitch, YouTube", "Twitch: 2 event(s)",
+            "ACTIVE SUBSCRIPTIONS", "ChatMessage", "Welcome [ID: action-1",
+            "!hello", "OnCustomEvent",
+        ):
+            with self.subTest(expected=expected):
+                self.assertIn(expected, rendered)
+
+    def test_dashboard_handles_missing_catalogs_and_bounds_long_lists(self):
+        rendered = Chatbot.format_capability_dashboard({
+            "connection": "disconnected",
+            "event_catalog": {},
+            "actions": [{"id": str(i), "name": f"Action {i}"} for i in range(35)],
+            "commands": [],
+            "code_triggers": [],
+        })
+        self.assertIn("Not available; connect and refresh capabilities.", rendered)
+        self.assertIn("Action 29", rendered)
+        self.assertNotIn("Action 30 [", rendered)
+        self.assertIn("and 5 more", rendered)
+        self.assertIn("None discovered", rendered)
+
+    def test_dashboard_does_not_render_websocket_password(self):
+        rendered = Chatbot.format_capability_dashboard({
+            "connection": "connected",
+            "instance": {"name": "Streamer.bot", "version": "1"},
+            "event_catalog": {},
+        })
+        self.assertNotIn("password", rendered.casefold())
+
+
 class CharacterFoundationTests(unittest.TestCase):
     def test_identity_is_model_independent_and_versioned(self):
         first = Chatbot.build_character_prompt(viewer_message="hello")
