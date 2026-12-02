@@ -111,14 +111,14 @@ The current application uses the WebSocket for a narrow subscription to chat and
 
 ### 4.2 Discover the connected Streamer.bot instance
 
-- [ ] Use GetInfo to identify the connected Streamer.bot instance and version.
-- [ ] Use GetEvents to discover the events supported by the actual connected instance; do not rely solely on a hardcoded event list.
-- [ ] Use GetBroadcaster to discover connected platforms and broadcaster/bot account information.
-- [ ] Use GetActions to discover available Streamer.bot actions.
-- [ ] Use GetCommands to discover configured chat commands.
-- [ ] Use GetCodeTriggers to discover available code triggers.
-- [ ] Present discovered capabilities in the application and refresh them after reconnecting.
-- [ ] Handle unavailable requests or features gracefully when a Streamer.bot version does not support them.
+- [x] Use GetInfo to identify the connected Streamer.bot instance and version (cached on connection and logged; tests added, live verification pending).
+- [x] Use GetEvents to discover the events supported by the actual connected instance; do not rely solely on a hardcoded event list (catalog feeds subscription browser and validation; tests added, live verification pending).
+- [x] Use GetBroadcaster to discover connected platforms and broadcaster/bot account information (connected platform names logged; tests added, live verification pending).
+- [x] Use GetActions to discover available Streamer.bot actions (cached and supplied to action picker; tests added, live verification pending).
+- [x] Use GetCommands to discover configured chat commands (cached and summarized in activity log; tests added, live verification pending).
+- [x] Use GetCodeTriggers to discover available code triggers (cached and summarized in activity log; tests added, live verification pending).
+- [x] Present discovered capabilities in the application and refresh them after reconnecting (event catalog and action picker are interactive; other catalogs are cached and summarized in the Activity log; reconnect triggers fresh discovery; a consolidated capability dashboard remains a usability improvement).
+- [x] Handle unavailable requests or features gracefully when a Streamer.bot version does not support them (each discovery request fails independently and later discovery continues; tests added).
 
 ### 4.3 Configurable event subscriptions
 
@@ -462,3 +462,8 @@ Reviewed the Personality tab controls and ensured the preset, automatic/manual s
 ### Phase 3 progress — structured per-viewer editor
 
 Added a structured Memory-tab editor for one numeric Twitch user ID. The owner can load and edit a preferred name, interests and personal community jokes without hand-editing the full JSON document. Saving validates the entire resulting store, preserves other viewer records, retains the existing sensitive-content checks and writes through the existing owner-only file path. Runtime/UI verification and automated test execution remain outstanding.
+
+
+### Phase 4 progress — capability discovery regression coverage
+
+Verified the current connection lifecycle discovers GetInfo, GetEvents, GetBroadcaster, GetActions, GetCommands and GetCodeTriggers, caches successful responses and refreshes on a new connection. Discovery failures are isolated per request so an unsupported feature does not block the remaining catalogs. Added regression tests for the full discovery set, action-picker callback, instance metadata, code-trigger discovery and graceful continuation after an unsupported request. A consolidated capability dashboard and live-instance verification remain outstanding.
