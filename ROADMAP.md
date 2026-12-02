@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 79.7%** (110/138 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort). (110/138 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).
+**Roadmap completion: 79.7%** (110/138 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort). (110/138 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort). (110/138 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).
 
 ---
 
@@ -578,6 +578,10 @@ Twitch emote catalog responses are now validated and reduced to bounded name/typ
 
 GetCredits summary handling now requires a successful response, validates the event collection and each supported category list, enforces per-category bounds, and immediately reduces valid records to aggregate counts. Names, IDs and arbitrary record fields never leave the summarizer. Malformed/oversized data is rejected instead of being mistaken for an empty result. Regression coverage added; full suite/live verification remain pending.
 
+
+### Phase 4 progress — validated documented GetGlobal response shape
+
+Corrected GetGlobal validation to match the official WebSocket response: `variable` is an object containing `name`, `value` and optional metadata, not a flat string plus top-level value. The scalar-only helper now validates the nested name and value and discards all other fields. Regression tests now cover the documented shape, mismatched names, malformed values and rejection of the obsolete flat shape. Full suite and live-instance verification remain pending.
 
 ### Phase 4 progress — shared validators for direct request helpers
 
