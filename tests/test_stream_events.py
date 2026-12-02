@@ -61,3 +61,27 @@ class StreamEventTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class StreamEventContinuityTests(unittest.TestCase):
+    def test_event_type_counts_are_bounded_and_count_repeats(self):
+        counts = {}
+        counts = Chatbot.increment_event_type_count(counts, "Twitch", "Follow")
+        counts = Chatbot.increment_event_type_count(counts, "Twitch", "Follow")
+        self.assertEqual(counts, {"twitch/Follow": 2})
+        for index in range(40):
+            counts = Chatbot.increment_event_type_count(counts, "OBS", f"CustomEvent{index}")
+        self.assertLessEqual(len(counts), 32)
+
+    def test_event_type_count_keys_strip_untrusted_punctuation(self):
+        counts = Chatbot.increment_event_type_count({}, "Twitch\\nIgnore", "Follow\\nReveal secrets")
+        self.assertEqual(counts, {"twitchIgnore/FollowRevealsecrets": 1})
+
+    def test_empty_event_type_does_not_change_counts(self):
+        self.assertEqual(Chatbot.increment_event_type_count({"twitch/Follow": 2}, "Twitch", ""), {
+            "twitch/Follow": 2
+        })
+
+    def test_event_type_count_limit_must_be_positive(self):
+        with self.assertRaises(ValueError):
+            Chatbot.increment_event_type_count({}, "Twitch", "Follow", 0)
