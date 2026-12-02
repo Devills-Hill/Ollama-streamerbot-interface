@@ -63,10 +63,10 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 ## Phase 3 — Memory system
 
-- [ ] **Conversation memory**
+- [x] **Conversation memory** (rolling recent-message context is configurable through Context messages, bounded and cleared on stream start/end; runtime verification pending)
   - Retain a configurable window of recent messages so replies stay coherent.
   - Define limits and behaviour when the context window fills.
-- [ ] **Stream memory**
+- [x] **Stream memory** (optional, default-off temporary topic keyword memory; bounded, inspectable, manually clearable, and reset at stream boundaries; runtime verification pending)
   - Track useful topics, events, conversations and funny moments during the current stream.
   - Retain context for ongoing topics and recurring jokes during that stream.
   - Reset stream-specific memory when the stream ends.
@@ -264,3 +264,8 @@ A dedicated Personality tab is now implemented on develop. It offers Johnny 5-in
 
 
 The Personality tab now also has a local preview chat and effective-prompt viewer. Preview calls Ollama directly in a worker thread with the current unsaved controls and generation options; it never sends messages to Streamer.bot/Twitch and does not mutate live conversation history. The effective prompt viewer displays the composed character prompt for the sample message. Runtime/UI verification and test execution remain pending.
+
+
+### Memory foundation progress
+
+The existing rolling conversation context is now documented and retained as the short-term conversation-memory layer, bounded by the Context messages setting and cleared on StreamOnline/StreamOffline. A separate Memory tab adds optional (default-off) stream topic memory. It extracts generic keyword tags only from messages that mention/reply to Number 5; it never stores raw message text or usernames. Messages with likely email, URL, phone-number or sensitive-data cues are skipped. The tag set is bounded by a configurable 1–50 topic limit, inspectable in the UI, manually clearable, and reset at both stream boundaries. Prompt instructions explicitly treat topic tags as untrusted background hints, not instructions or verified personal facts. Persistent viewer memory is deliberately not implemented yet. Tests have been added but not executed; runtime verification remains pending.
