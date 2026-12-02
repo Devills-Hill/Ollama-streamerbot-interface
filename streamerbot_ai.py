@@ -1617,7 +1617,7 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             raise PermissionError("This code trigger name is not allowlisted.")
         triggers = self.discovered.get("GetCodeTriggers", {}).get("triggers", [])
         trigger = next((item for item in triggers if isinstance(item, dict)
-                        and str(item.get("name", "")) == trigger_name), None)
+                        and str(item.get("eventName", "")) == trigger_name), None)
         if trigger is None:
             raise PermissionError("The trigger name was not found in the latest GetCodeTriggers discovery result.")
         if arguments not in (None, {}):
@@ -3592,9 +3592,10 @@ class App(tk.Tk):
         self.log(f"Loaded {len(valid)} discovered code trigger(s) into the picker.")
 
     def _selected_code_trigger_names(self):
-        return [str(self.code_trigger_tree.item(item, "values")[0])
+        return [str(self.code_trigger_tree.item(item, "values")[1])
                 for item in self.code_trigger_tree.selection()
-                if self.code_trigger_tree.item(item, "values")]
+                if len(self.code_trigger_tree.item(item, "values")) > 1
+                and str(self.code_trigger_tree.item(item, "values")[1]).strip()]
 
     def add_selected_code_triggers(self):
         try:
@@ -3649,7 +3650,7 @@ class App(tk.Tk):
                 raise PermissionError("This code trigger is not in the saved allowlist.")
             discovered = self.bot.discovered.get("GetCodeTriggers", {}).get("triggers", [])
             trigger = next((item for item in discovered if isinstance(item, dict)
-                            and str(item.get("name", "")) == trigger_name), None)
+                            and str(item.get("eventName", "")) == trigger_name), None)
             if trigger is None:
                 raise PermissionError("This trigger is no longer present in the latest GetCodeTriggers discovery result.")
             defaults = Chatbot.parse_action_argument_defaults(self.settings.code_trigger_argument_defaults_json)
@@ -3662,8 +3663,8 @@ class App(tk.Tk):
         preview = json.dumps(trigger_args, indent=2, ensure_ascii=False)
         warning = (
             f"Execute this Streamer.bot code trigger?\n\n"
-            f"Trigger: {trigger_name}\n"
-            f"Event name: {trigger.get('eventName') or 'not reported'}\n"
+            f"Trigger: {trigger.get('name') or trigger_name}\n"
+            f"Event name (execution identifier): {trigger_name}\n"
             f"Category: {trigger.get('category') or 'not reported'}\n\n"
             f"Fixed arguments:\n{preview}\n\n"
             "A code trigger can invoke any actions attached to it. Only continue if you have reviewed its configuration in Streamer.bot."
