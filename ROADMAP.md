@@ -201,16 +201,16 @@ The current application uses the WebSocket for a narrow subscription to chat and
 
 ## Suggested implementation order
 
-1. Character identity and dynamic prompt.
-2. Personality tab, controls, tooltips and preview chat.
-3. Conversation and stream memory.
-4. Viewer memory with privacy controls.
-5. WebSocket protocol/client foundation, discovery and request correlation.
-6. Configurable event subscriptions and event normalization.
-7. Safe action execution and useful request capabilities.
-8. Streamer.bot event awareness and memory integration.
-9. Community features and optional proactive messages.
-10. Model evaluation, testing and documentation.
+1. Complete and runtime-verify the WebSocket protocol/client foundation and capability discovery.
+2. Add configurable event subscriptions, event normalization, and a diagnostics/test UI.
+3. Add safe, user-configured action allowlisting and validated action/code-trigger execution.
+4. Add selected Streamer.bot event awareness and integrate useful context with stream memory.
+5. Build Number 5's permanent character identity and dynamic prompt.
+6. Add the Personality tab, controls, tooltips, and local preview chat.
+7. Add conversation and stream memory, then optional viewer memory with privacy controls.
+8. Add community features and optional proactive messages with strict rate limits.
+9. Evaluate multiple Ollama models and tune prompt behaviour.
+10. Complete integration, regression tests, setup/privacy documentation, and release checks.
 
 ## Current implementation progress
 
