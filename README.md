@@ -354,3 +354,6 @@ The identity-free active-viewer summary now also checks Streamer.bot's optional 
 ### Validated emote and pronoun requests
 
 The explicit Twitch and YouTube emote request helpers validate the shared Streamer.bot emote-catalog response and return only bounded emote names and types. Image URLs, provider IDs and unrelated metadata are removed before callers receive the result. The explicit Twitch pronoun helper validates the response status, returned login when supplied, user-found flag and bounded pronoun text, then returns only the minimal pronoun fields. Malformed catalogs, mismatched logins and invalid pronoun values fail closed. These lookups remain explicit/feature-gated; pronouns are not inferred or stored.
+
+
+The outbound SendMessage platform guard normalizes discovered connected-platform names and broadcaster-account keys case-insensitively before checking the configured target.
