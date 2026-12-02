@@ -237,3 +237,8 @@ The Memory tab supports up to 30 optional milestone rules tied to observed Strea
 ### First milestones and recurring traditions
 
 Owner-curated event-count rules distinguish a first configured milestone from an established recurring tradition. For example, a rule every 10 follows labels the 10th observed follow as the first milestone and the 20th as recurring tradition milestone #2; the current aggregate count is shown separately. This is based only on observed event counts—not unique viewers, individual participation, or proof that the same people returned. The latest reached interval is optional reply context, not an announcement queue, and it never sends a message by itself.
+
+
+### Privacy-light question-topic continuity
+
+When temporary stream memory is enabled, Number 5 can retain a small index of generic keyword themes from explicit questions that addressed him. Each entry stores only a bounded keyword key, an occurrence count and the addressed-turn position; it never stores the original question, username or viewer ID. Recent themes may help recognise a clearly related follow-up. This is deliberately **not** an unresolved-question tracker: a question may already have been answered, and keyword overlap does not prove two messages are the same question. The prompt forbids claiming that an old question is unanswered or inventing missing conversation history. Themes age out after six addressed turns and reset with stream memory.
