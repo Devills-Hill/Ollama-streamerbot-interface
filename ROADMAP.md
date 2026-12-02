@@ -117,7 +117,7 @@ The current application uses the WebSocket for a narrow subscription to chat and
 - [x] Use GetActions to discover available Streamer.bot actions (cached and supplied to action picker; tests added, live verification pending).
 - [x] Use GetCommands to discover configured chat commands (cached and summarized in activity log; tests added, live verification pending).
 - [x] Use GetCodeTriggers to discover available code triggers (cached and summarized in activity log; tests added, live verification pending).
-- [x] Present discovered capabilities in the application and refresh them after reconnecting (event catalog and action picker are interactive; other catalogs are cached and summarized in the Activity log; reconnect triggers fresh discovery; a consolidated capability dashboard remains a usability improvement).
+- [x] Present discovered capabilities in the application and refresh them after reconnecting (event catalog and action picker are interactive; a consolidated dashboard now summarizes instance/version, connected platforms, event catalog, active subscriptions, actions, commands, code triggers and request errors; reconnect triggers fresh discovery; dashboard regression tests added, runtime/live verification pending).
 - [x] Handle unavailable requests or features gracefully when a Streamer.bot version does not support them (each discovery request fails independently and later discovery continues; tests added).
 
 ### 4.3 Configurable event subscriptions
@@ -467,3 +467,8 @@ Added a structured Memory-tab editor for one numeric Twitch user ID. The owner c
 ### Phase 4 progress — capability discovery regression coverage
 
 Verified the current connection lifecycle discovers GetInfo, GetEvents, GetBroadcaster, GetActions, GetCommands and GetCodeTriggers, caches successful responses and refreshes on a new connection. Discovery failures are isolated per request so an unsupported feature does not block the remaining catalogs. Added regression tests for the full discovery set, action-picker callback, instance metadata, code-trigger discovery and graceful continuation after an unsupported request. A consolidated capability dashboard and live-instance verification remain outstanding.
+
+
+### Phase 4 progress — consolidated capability dashboard
+
+The Streamer.bot tab now presents a readable capability dashboard rather than requiring the owner to interpret a raw diagnostics JSON dump. It summarizes connection state, instance name/version, connected platforms, per-category event counts and a bounded event-name preview, active subscriptions, discovered actions with IDs/enabled state, commands, code triggers and the latest request error. Long action lists are capped with an overflow count. The dashboard uses the existing discovery cache and refresh control; it does not issue extra WebSocket requests or expose the configured WebSocket password. Regression tests cover populated and incomplete catalogs and bounded rendering. GUI and live-instance verification remain outstanding.
