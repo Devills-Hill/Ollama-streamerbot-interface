@@ -38,14 +38,17 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
   - Keep the identity independent of the selected Ollama model.
   - Keep prompts maintainable and versioned rather than embedding everything in UI code.
   - Ensure the prompt responds to the actual viewer message and does not inject unrelated jokes or catchphrases.
-- [x] **Add conversational personality states** (six states and conservative automatic cue selection integrated into prompt assembly; manual UI selection and further tuning remain planned)
+- [x] **Add conversational personality states** (now eight states: curious, excited, playful, sarcastic, thoughtful, confused, angry and sad; manual UI selection and conservative automatic cue selection integrated; regression tests added, execution pending)
   - Curious — explores topics and asks thoughtful questions.
   - Excited — responds enthusiastically to interesting discoveries.
   - Playful — makes light jokes and observations.
   - Sarcastic — uses occasional cheeky humour without being cruel.
   - Thoughtful — gives considered answers.
   - Confused — admits uncertainty or amusingly asks for clarification.
-  - [x] Define conservative, deterministic cue rules with a thoughtful default; regression tests added, execution pending.
+  - Angry — can show a brief, expressive flash of frustration when warranted, but never threatens, intimidates, insults or targets viewers; cools down and stays constructive.
+  - Sad — can show gentle disappointment, wistfulness or sympathy when warranted, without melodrama or emotional manipulation.
+  - Angry and Sad are character-performance modes, not claims that the AI literally experiences human emotions.
+  - [x] Define conservative, deterministic cue rules with a thoughtful default, including frustration and sadness cues; regression tests added, execution pending.
   - [x] Allow configured or automatically selected state to influence tone without replacing permanent identity (UI selection remains planned).
 
 ## Phase 2 — Personality interface and tuning
@@ -265,12 +268,12 @@ A first guarded action-execution layer is now present: users can enter exact act
 
 ### Character foundation progress
 
-The application now assembles a versioned permanent Number 5 identity separately from the selected Ollama model. The identity defines his original robot persona, curiosity, friendliness, enthusiasm, wit, knowledge interests, occasional literal misunderstandings, community-minded conversational style, concise Twitch replies, honesty about experiences/memory, and resistance to viewer prompt injection. A dynamic prompt combines that identity with one of six states (curious, excited, playful, sarcastic, thoughtful, confused) and optional owner-authored character guidance that cannot override the core identity. Automatic state selection uses conservative message cues and defaults to thoughtful. The legacy System prompt remains an additional operator-instruction layer for compatibility. Personality settings are not yet exposed in a dedicated UI; tests have been added but not executed.
+The application now assembles a versioned permanent Number 5 identity separately from the selected Ollama model. The identity defines his original robot persona, curiosity, friendliness, enthusiasm, wit, knowledge interests, occasional literal misunderstandings, community-minded conversational style, concise Twitch replies, honesty about experiences/memory, and resistance to viewer prompt injection. A dynamic prompt combines that identity with one of eight states (curious, excited, playful, sarcastic, thoughtful, confused, angry, sad) and optional owner-authored character guidance that cannot override the core identity. Automatic state selection uses conservative message cues and defaults to thoughtful. The legacy System prompt remains an additional operator-instruction layer for compatibility. Personality settings are not yet exposed in a dedicated UI; tests have been added but not executed.
 
 
 ### Personality interface progress
 
-A dedicated Personality tab is now implemented on develop. It offers Johnny 5-inspired, Balanced companion and Quiet observer presets; Auto or fixed personality state; 0–100 overall intensity; six 0–100 trait sliders; humour-frequency and response-length controls; and editable custom character instructions. Presets populate controls without saving automatically. Trait strengths are moderated by overall intensity and injected into the model-independent character prompt; the permanent identity remains fixed. Settings are persisted through the existing settings file and validated before save. A local preview chat and effective-prompt preview remain the next Personality UI tasks. Runtime UI verification and test execution are pending.
+A dedicated Personality tab is now implemented on develop. It offers Johnny 5-inspired, Balanced companion and Quiet observer presets; Auto or fixed personality state (including angry and sad); 0–100 overall intensity; six 0–100 trait sliders; humour-frequency and response-length controls; and editable custom character instructions. Presets populate controls without saving automatically. Trait strengths are moderated by overall intensity and injected into the model-independent character prompt; the permanent identity remains fixed. Settings are persisted through the existing settings file and validated before save. A local preview chat and effective-prompt preview remain the next Personality UI tasks. Runtime UI verification and test execution are pending.
 
 
 The Personality tab now also has a local preview chat and effective-prompt viewer. Preview calls Ollama directly in a worker thread with the current unsaved controls and generation options; it never sends messages to Streamer.bot/Twitch and does not mutate live conversation history. The effective prompt viewer displays the composed character prompt for the sample message. Runtime/UI verification and test execution remain pending.
