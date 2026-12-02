@@ -131,6 +131,10 @@ class Chatbot:
                 )
                 hello = json.loads(self.ws.recv())
                 auth_info = hello.get("authentication") or {}
+                if auth_info and not self.settings.stream_password:
+                    raise RuntimeError(
+                        "Streamer.bot authentication is enabled. Enter the WebSocket password in the Streamer.bot tab."
+                    )
                 if self.settings.stream_password and auth_info:
                     salt = auth_info.get("salt", "")
                     challenge = auth_info.get("challenge", "")
@@ -449,6 +453,8 @@ class App(tk.Tk):
             return
         try:
             self.save_settings()
+            if not self.settings.model:
+                raise ValueError("No Ollama model selected. Click Refresh models and choose an installed model first.")
             self.bot = Chatbot(self.settings, self.log, self.set_status)
             self.bot.start()
             self.connect_button.configure(text="Disconnect")
