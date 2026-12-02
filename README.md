@@ -110,3 +110,8 @@ Live subscription replacement is serialized within the client and bound to the c
 ### Event subscription presets
 
 After connecting and refreshing capabilities, the Streamer.bot tab offers **Chat Only**, **Community**, **Stream Awareness**, and **OBS Awareness** presets. A preset uses only event names reported by the connected instance's GetEvents catalog; unsupported events are omitted. Selecting a preset only fills the JSON editor—it does not save settings or change live subscriptions. Review the selection, then use Save settings or Apply subscriptions when ready. The default remains the conservative chat and stream start/end set.
+
+
+### Point-and-click event browser
+
+The Streamer.bot settings tab includes a discovered-event browser. Load it after refreshing capabilities, click individual event rows to toggle their selection, then choose **Use browser selection** to copy the chosen categories/events into the JSON editor. The browser initializes its checkmarks from the current editor contents. It does not save settings or alter live subscriptions by itself; review the JSON and explicitly save or apply it.
