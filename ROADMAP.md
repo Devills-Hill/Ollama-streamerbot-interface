@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 79.7%** (110/138 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).
+**Roadmap completion: 86.2%** (119/138 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).
 
 ---
 
@@ -101,14 +101,14 @@ The current application uses the WebSocket for a narrow subscription to chat and
 
 ### 4.1 Connection, authentication and protocol
 
-- [ ] Verify the connection and authentication handshake against the current official Streamer.bot WebSocket protocol.
-- [ ] Support configurable host, port, endpoint, TLS (ws:// and wss://) and authentication options.
-- [ ] Handle authentication modes correctly, including privileged-request authentication and enforced authentication.
-- [ ] Implement unique request IDs and a pending-request/response correlation mechanism.
-- [ ] Handle successful responses, error responses, timeouts, unknown IDs and disconnects without confusing event packets with request responses.
-- [ ] Wait for and verify Subscribe acknowledgements before reporting subscriptions as active.
-- [ ] Add clean unsubscribe and reconnect/resubscribe behaviour.
-- [ ] Add connection diagnostics and show Streamer.bot instance/version information where available.
+- [x] Verify the connection and authentication handshake against the current official Streamer.bot WebSocket protocol (challenge-response and Hello handling checked against the current official documentation; live verification pending).
+- [x] Support configurable host, port, endpoint, TLS (ws:// and wss://) and authentication options (editable full WebSocket URL supports host/port/path and both schemes; optional/enforced authentication behaviour implemented; live verification pending).
+- [x] Handle authentication modes correctly, including privileged-request authentication and enforced authentication (optional-auth servers permit non-privileged requests without a password; configured passwords trigger challenge-response; enforced mode rejects unauthenticated sessions).
+- [x] Implement unique request IDs and a pending-request/response correlation mechanism (generation-bound waiters and UUID request IDs; regression coverage added).
+- [x] Handle successful responses, error responses, timeouts, unknown IDs and disconnects without confusing event packets with request responses (unmatched handshake responses now fail explicitly; normal responses correlate by ID and events dispatch separately).
+- [x] Wait for and verify Subscribe acknowledgements before reporting subscriptions as active (connection status changes only after successful acknowledgement).
+- [x] Add clean unsubscribe and reconnect/resubscribe behaviour (incremental UnSubscribe/Subscribe, rollback attempt and saved subscriptions reapplied on each authenticated session; live verification pending).
+- [x] Add connection diagnostics and show Streamer.bot instance/version information where available (capability dashboard and request-state diagnostics implemented; runtime verification pending).
 
 ### 4.2 Discover the connected Streamer.bot instance
 
@@ -146,7 +146,7 @@ The current application uses the WebSocket for a narrow subscription to chat and
 
 ### 4.5 WebSocket requests and capabilities
 
-- [ ] Implement a reusable request layer for supported WebSocket API requests, with typed payload builders and response validation.
+- [x] Implement a reusable request layer for supported WebSocket API requests, with typed payload builders and response validation (shared correlation/capability layer, typed builders and strict response validators for supported helpers; additional API coverage remains capability-dependent).
 - [x] **Messaging:** add a validated SendMessage helper for Twitch, Kick and YouTube with owner-configured platform, bot and internal flags; check the broadcaster's connected-platform catalog when available, enforce non-empty/500-character message bounds, and require an explicit successful acknowledgement (regression tests added; inbound chat processing remains Twitch-based, execution/live verification pending).
 - [x] **Actions:** use DoAction by exact discovered action ID with owner-configured fixed scalar arguments; execution requires a fresh UI confirmation, explicit allowlist, latest discovery match, enabled action, validated schema, cooldown and default-off global switch. Runtime-supplied arguments are rejected; acknowledgements are distinguished from downstream completion (regression tests added; execution/live verification pending).
 - [x] **Code triggers:** implement ExecuteCodeTrigger with exact discovered eventName identifier matching, owner allowlist, fixed owner-configured scalar arguments, optional typed/range/length/enum schemas, per-trigger cooldown, explicit confirmation, default-off kill switch, and privacy-conscious audit records (regression tests added; execution and live-instance verification pending).
@@ -620,3 +620,10 @@ The connection runner now validates the initial Hello packet before trusting ins
 ### Correlated request envelope safeguards
 
 The shared request method now validates request identifiers and finite bounded timeouts before checking connection state or creating a pending request. It rejects payload attempts to override the generated correlation ID or API request name, preventing accidental or caller-controlled request misrouting. Regression tests cover valid envelopes, malformed names, invalid timeouts and reserved-field overrides; tests and live-instance verification remain pending.
+
+
+### WebSocket authentication mode correction
+
+The client now follows Streamer.bot's documented authentication modes: when the server advertises authentication and a password is configured, it performs the SHA-256 challenge-response before subscribing. When authentication is enabled but not enforced and no password is configured, it can still connect for non-privileged requests; the log clearly warns that privileged operations such as SendMessage will be unavailable. A server configured to enforce authentication will reject the unauthenticated connection, as intended. This avoids treating optional authentication as globally mandatory. The official configuration and authentication guides were checked; live-instance verification remains pending.
+
+Handshake processing also now fails explicitly if it receives an unrelated response packet while waiting for Authenticate or Subscribe, rather than silently discarding that response. Interleaved event packets continue to be dispatched normally. Regression tests cover the authentication modes and unexpected handshake responses; tests have not been executed.
