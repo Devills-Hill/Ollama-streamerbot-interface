@@ -212,6 +212,20 @@ The current application uses the WebSocket for a narrow subscription to chat and
 9. Community features and optional proactive messages.
 10. Model evaluation, testing and documentation.
 
+## Current implementation progress
+
+The following WebSocket foundation has been added on `develop`, but remains **pending runtime verification against the user's live Streamer.bot instance**:
+
+- Reads and validates the WebSocket `Hello` handshake and captures instance metadata.
+- Performs the documented SHA-256/base64 challenge-response authentication when authentication is enabled.
+- Uses unique request IDs, a pending-request registry, response correlation, timeouts, and disconnect failure handling.
+- Waits for the Subscribe response before setting the connection to Connected; reconnects repeat the subscription.
+- Discovers GetInfo, GetEvents, GetBroadcaster, GetActions, GetCommands, and GetCodeTriggers after connecting.
+- Adds request helpers for active viewers, Twitch/YouTube emotes, global variables, viewer globals, and Twitch pronouns.
+- Waits for the SendMessage acknowledgement before reporting a reply as sent.
+
+The event selection is still the conservative three-event default, and discovery summaries currently appear in the Activity log. A configurable subscription/diagnostics UI, event normalization, safe action allowlisting, and live-instance tests are still outstanding. Do not mark the related roadmap items complete until those tests have been run.
+
 ## Scope notes
 
 - This roadmap is a plan, not a claim that these features are already implemented.
