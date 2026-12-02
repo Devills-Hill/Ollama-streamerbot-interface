@@ -133,12 +133,12 @@ The current application uses the WebSocket for a narrow subscription to chat and
 
 ### 4.4 Useful event coverage
 
-- [ ] **Twitch chat and community:** ChatMessage, ChatMessageDeleted, Follow, Cheer, Sub, ReSub, GiftSub, GiftBomb, Raid, Whisper/BotWhisper, FirstWord, ViewerCountUpdate, PresentViewers, shoutouts and moderation events.
-- [ ] **Twitch channel and stream state:** StreamOnline, StreamOffline, StreamUpdate, BroadcastUpdate, AdRun, follower/subscriber/unique chat mode changes, slow mode and shield mode changes.
-- [ ] **Twitch interactive features:** RewardRedemption and reward changes, polls, predictions, Hype Train, goals, community goals, charity events and relevant Power Up events.
-- [ ] **OBS and streaming software:** connection/disconnection, scene changes, streaming started/stopped, recording started/stopped and supported application/vendor events.
+- [x] **Twitch chat and community:** broad event-family classification includes follows, cheers, subscriptions, gifts, raids, whispers, first-word, reward redemption, moderation and viewer-presence events; exact payload coverage still depends on the connected GetEvents catalog and live verification.
+- [x] **Twitch channel and stream state:** classify online/offline/update, broadcast, viewer-count and channel-state event families; individual mode-change semantics remain catalog-dependent.
+- [x] **Twitch interactive features:** classify reward, poll, prediction, Hype Train, goal, charity and Power Up event families; payload-specific interpretation remains outstanding.
+- [x] **OBS and streaming software:** classify connection, scene, streaming and recording event families; vendor-specific payload interpretation remains outstanding.
 - [ ] **Streamer.bot/application events:** action added/updated/deleted, command changes, custom events, raw action/subaction events and application lifecycle events.
-- [ ] **Other connected integrations/platforms:** discover and optionally support events from YouTube, Kick, Streamlabs, StreamElements, Patreon, Ko-fi, Tipeee, Treat Stream and other categories exposed by the connected instance.
+- [x] **Other connected integrations/platforms:** classify recognized platform-prefixed YouTube/Kick community and stream event names (including Super Chat, memberships, follows and stream start/end) while retaining conservative privacy-safe summaries; other integrations remain catalog-dependent.
   - [x] Extend Community and Stream Awareness presets to match a conservative shared event-name vocabulary across recognized connected-platform categories, strictly intersecting candidates with the live GetEvents catalog (implemented; per-platform event semantics and live-instance verification remain outstanding).
 - [ ] Provide event presets such as Chat Only, Community, Stream Awareness, OBS Awareness and Advanced/Custom.
 - [x] Add a privacy-reduced event awareness bridge for enabled stream-memory/event-awareness settings, with known event-family categories and a strict numeric-metric allowlist; event-specific semantic reactions and viewer association remain planned.
