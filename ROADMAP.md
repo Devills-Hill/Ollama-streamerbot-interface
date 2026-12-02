@@ -56,8 +56,8 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 - [x] Add individual sliders for curiosity, humour, enthusiasm, sarcasm, friendliness and eccentricity.
 - [x] Add editable custom character instructions (kept subordinate to permanent identity and safety boundaries).
 - [x] Add response-length and humour-frequency controls.
-- [ ] Add a **personality preview chat** so the character can be tested without sending messages to Twitch.
-- [ ] Show the effective prompt or a safe preview of the active personality configuration.
+- [x] Add a **personality preview chat** using the configured local Ollama endpoint directly; preview requests do not touch Streamer.bot, Twitch, or live conversation history (implementation added; runtime/UI verification pending).
+- [x] Show the effective character prompt for the sample preview message (local UI preview; runtime/UI verification pending).
 - [ ] Save personality settings persistently and validate them when loading.
 - [ ] Ensure settings and personality controls have clear explanatory tooltips.
 
@@ -261,3 +261,6 @@ The application now assembles a versioned permanent Number 5 identity separately
 ### Personality interface progress
 
 A dedicated Personality tab is now implemented on develop. It offers Johnny 5-inspired, Balanced companion and Quiet observer presets; Auto or fixed personality state; 0–100 overall intensity; six 0–100 trait sliders; humour-frequency and response-length controls; and editable custom character instructions. Presets populate controls without saving automatically. Trait strengths are moderated by overall intensity and injected into the model-independent character prompt; the permanent identity remains fixed. Settings are persisted through the existing settings file and validated before save. A local preview chat and effective-prompt preview remain the next Personality UI tasks. Runtime UI verification and test execution are pending.
+
+
+The Personality tab now also has a local preview chat and effective-prompt viewer. Preview calls Ollama directly in a worker thread with the current unsaved controls and generation options; it never sends messages to Streamer.bot/Twitch and does not mutate live conversation history. The effective prompt viewer displays the composed character prompt for the sample message. Runtime/UI verification and test execution remain pending.
