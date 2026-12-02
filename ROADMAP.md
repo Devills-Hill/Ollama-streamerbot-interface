@@ -115,7 +115,7 @@ The current application uses the WebSocket for a narrow subscription to chat and
 - [ ] Support Subscribe and UnSubscribe, including partial subscription changes.
 - [x] Parse the standard event envelope (timeStamp, event.source, event.type, data) robustly (implemented; runtime verification pending).
 - [x] Normalize event payloads into structured internal events while retaining source/type and relevant original data for diagnostics (implemented; runtime verification pending).
-- [ ] Add event filtering, deduplication where appropriate, and configurable event-volume controls.
+- [x] Add event filtering, deduplication where appropriate, and configurable event-volume controls (stable-ID deduplication and bounded reply queue implemented; runtime verification pending).
 - [ ] Avoid subscribing to every event by default; offer sensible presets and explain high-volume subscriptions.
 
 ### 4.4 Useful event coverage
@@ -225,6 +225,7 @@ The following WebSocket foundation has been added on `develop`, but remains **pe
 - Waits for the SendMessage acknowledgement before reporting a reply as sent.
 - Adds a configurable JSON event-subscription editor with live UnSubscribe/Subscribe application, rollback on rejected replacement, and persisted preferences restored on reconnect.
 - Normalizes incoming event envelopes into a `NormalizedEvent` record with original timestamp, safely parsed timestamp when recognized, source, event type, structured data, and the untouched raw packet. Unknown timestamp formats are retained; existing ChatMessage mention/reply handling and StreamOnline/StreamOffline context resets now consume normalized events. Runtime verification remains outstanding.
+- Adds optional duplicate suppression keyed only by explicit event/message IDs, with a configurable 1–3600 second window, plus a bounded mention/reply queue configurable from 1–500 entries. Events without stable IDs are not heuristically deduplicated; queue overflow skips and logs the newest trigger. Settings apply when the next connection is created. Runtime verification remains outstanding.
 - Expands Activity-log discovery output with supported event categories and discovered action/command/code-trigger names.
 
 The default event selection remains the conservative three-event set, but the Streamer.bot tab now includes a JSON subscription editor and buttons to refresh discovery and apply subscriptions live. Applying a replacement set sends UnSubscribe followed by Subscribe, attempts to restore the previous set if the replacement is rejected, and persists the new preferences for reconnects. Discovery logs include event categories and the names of discovered actions, commands, and code triggers. This is an initial configuration interface, not yet the planned point-and-click event browser or full diagnostics panel.
