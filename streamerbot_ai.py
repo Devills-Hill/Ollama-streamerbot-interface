@@ -264,6 +264,7 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
         self.reply_in_progress = False
         self.chat_activity_lock = threading.Lock()
         self.chat_activity_times: deque[float] = deque(maxlen=500)
+        self.viewer_reply_times: deque[float] = deque(maxlen=200)
         self.worker: threading.Thread | None = None
         self.reply_thread: threading.Thread | None = None
         self.lifecycle_lock = threading.Lock()
@@ -767,14 +768,25 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
                 self.chat_activity_times.popleft()
         self.last_chat_activity = stamp
 
+    def record_viewer_reply(self, now: float | None = None) -> None:
+        """Record reply metadata timing only; discard all message/user identifiers."""
+        stamp = time.monotonic() if now is None else float(now)
+        with self.chat_activity_lock:
+            self.viewer_reply_times.append(stamp)
+            cutoff = stamp - 300
+            while self.viewer_reply_times and self.viewer_reply_times[0] < cutoff:
+                self.viewer_reply_times.popleft()
+
     def chat_rhythm_snapshot(self, now: float | None = None) -> dict[str, Any]:
         """Summarize recent chat pace without retaining message content or viewer identities."""
         current = time.monotonic() if now is None else float(now)
         with self.chat_activity_lock:
             recent = [stamp for stamp in self.chat_activity_times if current - stamp <= 300]
+            viewer_replies = [stamp for stamp in self.viewer_reply_times if current - stamp <= 300]
         last_minute = sum(current - stamp <= 60 for stamp in recent)
         last_twenty = sum(current - stamp <= 20 for stamp in recent)
         last_five = len(recent)
+        replies_last_30 = sum(current - stamp <= 30 for stamp in viewer_replies)
         if last_minute >= 21:
             pace = "very busy"
         elif last_minute >= 9:
@@ -788,12 +800,15 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             "messages_last_20_seconds": last_twenty,
             "messages_last_minute": last_minute,
             "messages_last_5_minutes": last_five,
-            "conversation_active": last_twenty >= 3,
+            "conversation_active": last_twenty >= 3 or replies_last_30 >= 2,
+            "viewer_replies_last_30_seconds": replies_last_30,
+            "viewer_conversation_active": replies_last_30 >= 2,
         }
 
     def clear_chat_rhythm(self) -> None:
         with self.chat_activity_lock:
             self.chat_activity_times.clear()
+            self.viewer_reply_times.clear()
         self.last_chat_activity = time.monotonic()
 
     def diagnostics_snapshot(self) -> dict[str, Any]:
@@ -1382,7 +1397,10 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             reply.get("threadUserLogin") or reply.get("userLogin")
             or reply.get("parentUserLogin") or reply.get("parent_user_login") or ""
         ).lower()
-        is_reply_to_bot = reply_login == self.settings.bot_login.lower()
+        is_reply_to_bot = reply_login == bot_login
+        is_reply_to_viewer = bool(reply_login and reply_login != bot_login)
+        if is_reply_to_viewer:
+            self.record_viewer_reply()
         if mentioned or is_reply_to_bot:
             self._remember_stream_topics(text)
             self._remember_stream_thread(text)
@@ -1417,11 +1435,13 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
                            quiet_seconds: float, quiet_required: int,
                            queue_empty: bool, reply_busy: bool,
                            recent_sends: list[float], now: float,
-                           cooldown: int, hourly_cap: int, chat_pace: str = "quiet") -> bool:
+                           cooldown: int, hourly_cap: int, chat_pace: str = "quiet",
+                           viewer_conversation_active: bool = False) -> bool:
         recent = [stamp for stamp in recent_sends if now - stamp < 3600]
         return bool(
             enabled and connected and stream_live and queue_empty and not reply_busy
             and quiet_seconds >= quiet_required and chat_pace not in {"busy", "very busy"}
+            and not viewer_conversation_active
             and (not recent or now - recent[-1] >= cooldown)
             and len(recent) < hourly_cap
         )
@@ -1439,6 +1459,7 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
                     self.reply_queue.empty(), self.reply_in_progress, list(self.proactive_times), now,
                     self.settings.proactive_cooldown_seconds, self.settings.proactive_max_per_hour,
                     self.chat_rhythm_snapshot(now).get("pace", "quiet"),
+                    self.chat_rhythm_snapshot(now).get("viewer_conversation_active", False),
                 )
             if not eligible:
                 continue
@@ -1544,7 +1565,11 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             "content": (
                 "Anonymous recent chat rhythm (aggregate counts only): "
                 f"{rhythm['pace']} pace; {rhythm['messages_last_20_seconds']} messages in 20 seconds; "
-                f"{rhythm['messages_last_minute']} in one minute. "
+                f"{rhythm['messages_last_minute']} in one minute; "
+                f"{rhythm['viewer_replies_last_30_seconds']} viewer-to-viewer replies in 30 seconds; "
+                f"viewer conversation active: {rhythm['viewer_conversation_active']}. "
+                "The current message explicitly addressed Number 5 (mention or reply-to-bot trigger), so answer it. "
+                "Do not jump into viewer-to-viewer reply chains unless the current message also addresses Number 5. "
                 "Adapt naturally: keep replies especially brief during busy chat, avoid adding follow-up questions "
                 "that compete with active conversations, and be more conversational when chat is quiet. "
                 "This is only a rough aggregate, not a measure of any individual viewer's interest or welcome."
@@ -2132,6 +2157,8 @@ class App(tk.Tk):
             f"- Messages in last minute: {chat_rhythm.get('messages_last_minute', 0)}",
             f"- Messages in last 5 minutes: {chat_rhythm.get('messages_last_5_minutes', 0)}",
             f"- Active conversation signal: {'yes' if chat_rhythm.get('conversation_active') else 'no'}",
+            f"- Viewer-to-viewer replies in last 30 seconds: {chat_rhythm.get('viewer_replies_last_30_seconds', 0)}",
+            f"- Viewer-to-viewer conversation active: {'yes' if chat_rhythm.get('viewer_conversation_active') else 'no'}",
             "",
             "Temporary stream topics:",
         ]
