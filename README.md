@@ -332,3 +332,8 @@ Streamer.bot capability discovery validates the response shapes for instance met
 ### Emote context validation
 
 Streamer.bot Twitch emote catalogs are validated and reduced to bounded name/type metadata before caching. Image URLs, IDs and arbitrary provider fields are discarded; only emotes actually present in the current addressed message can be included in the prompt. Malformed or oversized catalogs are ignored safely.
+
+
+### Credits response minimization
+
+GetCredits summaries validate the response and bound each supported event list before reducing it to category counts. Viewer names, IDs and record payloads are never retained in the summary; malformed or oversized lists are rejected rather than silently presented as empty credits.
