@@ -99,10 +99,17 @@ class CommunityMilestoneTests(unittest.TestCase):
             '[{"event":"twitch/Follow","every":10,"note":"A little community celebration!"}]'
         )
         self.assertEqual(Chatbot.active_community_milestones(rules, {"twitch/Follow": 9}), [])
-        active = Chatbot.active_community_milestones(rules, {"twitch/Follow": 23})
-        self.assertEqual(len(active), 1)
-        self.assertIn("at least 20 observed event(s)", active[0])
-        self.assertIn("A little community celebration!", active[0])
+        first = Chatbot.active_community_milestones(rules, {"twitch/Follow": 10})
+        self.assertEqual(len(first), 1)
+        self.assertIn("first configured milestone", first[0])
+        self.assertIn("10 observed event(s)", first[0])
+
+        recurring = Chatbot.active_community_milestones(rules, {"twitch/Follow": 23})
+        self.assertEqual(len(recurring), 1)
+        self.assertIn("20 observed event(s)", recurring[0])
+        self.assertIn("recurring tradition milestone #2", recurring[0])
+        self.assertIn("23 currently observed", recurring[0])
+        self.assertIn("A little community celebration!", recurring[0])
 
     def test_milestone_rules_reject_invalid_types_and_sensitive_notes(self):
         for raw in (
