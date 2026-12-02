@@ -1701,10 +1701,10 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             "role": "system",
             "content": (
                 character_prompt
-                + f"\\n\\nStream personality continuity: this state has {remaining} addressed reply turn(s) of gentle carry-over remaining. "
+                + f"\n\nStream personality continuity: this state has {remaining} addressed reply turn(s) of gentle carry-over remaining. "
                 + "Let the mood evolve naturally and fade when the conversation moves on. This is a lightweight conversational tone, "
                 + "not a claim of literal human emotion; never force a mood onto an unrelated or serious message. "
-                + "\\n\\nAdditional operator instructions:\\n" + self.settings.system_prompt
+                + "\n\nAdditional operator instructions:\n" + self.settings.system_prompt
             ),
         }]
         contribution_style = self.classify_contribution_style(prompt)
