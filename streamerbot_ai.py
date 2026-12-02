@@ -250,6 +250,21 @@ class Chatbot:
             raise ValueError(f"No events for the {preset} preset were found in this instance's GetEvents catalog.")
         return selected
 
+    @staticmethod
+    def event_catalog_rows(catalog: Any) -> list[tuple[str, str]]:
+        """Return safe (category, event name) pairs from a GetEvents catalog."""
+        rows: list[tuple[str, str]] = []
+        if not isinstance(catalog, dict):
+            return rows
+        for category, entries in catalog.items():
+            if not isinstance(category, str) or not category.strip() or not isinstance(entries, list):
+                continue
+            for entry in entries:
+                name = entry if isinstance(entry, str) else entry.get("name") if isinstance(entry, dict) else None
+                if isinstance(name, str) and name.strip():
+                    rows.append((category.strip(), name.strip()))
+        return list(dict.fromkeys(rows))
+
     def start(self):
         """Start one socket supervisor and at most one reply consumer."""
         with self.lifecycle_lock:
@@ -1231,6 +1246,20 @@ class App(tk.Tk):
         self._entry(connection, "WebSocket password", "stream_password", self.settings.stream_password, secret=True)
         self._entry(connection, "Bot login", "bot_login", self.settings.bot_login)
         self._text_area(connection, "Event subscriptions JSON", "stream_events_json", self.settings.stream_events_json)
+        browser_frame = ttk.LabelFrame(connection, text="Discovered event browser", padding=6)
+        browser_frame.pack(fill="both", expand=True, pady=(4, 5))
+        ttk.Label(browser_frame, text="Connect and refresh capabilities, then load the catalog. Click an event to toggle it.").pack(anchor="w")
+        self.event_tree = ttk.Treeview(browser_frame, columns=("selection",), show="tree headings", height=9)
+        self.event_tree.heading("#0", text="Category / event")
+        self.event_tree.heading("selection", text="Subscribed")
+        self.event_tree.column("#0", width=330, stretch=True)
+        self.event_tree.column("selection", width=85, anchor="center", stretch=False)
+        self.event_tree.pack(fill="both", expand=True, pady=4)
+        self.event_tree.bind("<ButtonRelease-1>", self._toggle_event_tree_item)
+        browser_buttons = ttk.Frame(browser_frame)
+        browser_buttons.pack(fill="x")
+        ttk.Button(browser_buttons, text="Load discovered events", command=self.load_event_catalog).pack(side="left")
+        ttk.Button(browser_buttons, text="Use browser selection", command=self.use_event_browser_selection).pack(side="left", padx=6)
         preset_frame = ttk.Frame(connection)
         preset_frame.pack(fill="x", pady=(2, 5))
         ttk.Label(preset_frame, text="Subscription presets (fill editor only):").pack(side="left")
@@ -1548,6 +1577,57 @@ class App(tk.Tk):
             self._render_diagnostics({"message": "No Streamer.bot client has been started."})
             return
         self._render_diagnostics(self.bot.diagnostics_snapshot())
+
+    def load_event_catalog(self):
+        """Load the latest discovered GetEvents catalog into the browser."""
+        catalog = (self.bot.discovered.get("GetEvents") or {}).get("events") if self.bot else None
+        rows = Chatbot.event_catalog_rows(catalog)
+        if not rows:
+            messagebox.showinfo("Events unavailable", "Connect to Streamer.bot and refresh capabilities before loading its event catalog.")
+            return
+        try:
+            current = Chatbot.parse_subscriptions(self.events_widget.get("1.0", "end").strip())
+        except ValueError:
+            current = {}
+        selected = {(category.casefold(), event.casefold())
+                    for category, events in current.items() for event in events}
+        for item in self.event_tree.get_children():
+            self.event_tree.delete(item)
+        categories = {}
+        for category, event in rows:
+            if category not in categories:
+                categories[category] = self.event_tree.insert("", "end", text=category, values=("",), open=True)
+            is_selected = (category.casefold(), event.casefold()) in selected
+            self.event_tree.insert(categories[category], "end", text=event,
+                                   values=("✓" if is_selected else "",),
+                                   tags=("selected" if is_selected else "unselected",))
+        self.event_tree.tag_configure("selected", foreground="#16803c")
+        self.log(f"Loaded {len(rows)} events across {len(categories)} categories into the event browser.")
+
+    def _toggle_event_tree_item(self, event):
+        item = self.event_tree.identify_row(event.y)
+        if not item or not self.event_tree.parent(item):
+            return
+        values = self.event_tree.item(item, "values")
+        selected = bool(values and values[0] == "✓")
+        self.event_tree.item(item, values=("" if selected else "✓",),
+                             tags=("unselected" if selected else "selected",))
+
+    def use_event_browser_selection(self):
+        subscriptions = {}
+        for category_id in self.event_tree.get_children():
+            category = self.event_tree.item(category_id, "text")
+            chosen = [self.event_tree.item(item, "text")
+                      for item in self.event_tree.get_children(category_id)
+                      if self.event_tree.item(item, "values") and self.event_tree.item(item, "values")[0] == "✓"]
+            if chosen:
+                subscriptions[category] = chosen
+        if not subscriptions:
+            messagebox.showinfo("No events selected", "Select at least one event in the browser first.")
+            return
+        self.events_widget.delete("1.0", "end")
+        self.events_widget.insert("1.0", json.dumps(subscriptions, indent=2))
+        self.log("Event browser selection copied to the JSON editor; review and apply it when ready.")
 
     def apply_event_preset(self, preset: str):
         """Populate the subscription editor; saving/applying remains a separate user action."""
