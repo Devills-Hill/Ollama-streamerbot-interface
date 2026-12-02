@@ -6,6 +6,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import math
 import queue
 import threading
 import time
@@ -38,6 +39,7 @@ class Settings:
     stream_password: str = ""
     stream_events_json: str = '{"Twitch": ["ChatMessage", "StreamOnline", "StreamOffline"]}'
     action_allowlist_json: str = "[]"
+    action_argument_defaults_json: str = "{}"
     action_execution_enabled: bool = False
     action_cooldown_seconds: int = 30
     bot_login: str = BOT_LOGIN_DEFAULT
@@ -433,8 +435,35 @@ class Chatbot:
             raise ValueError("Action allowlist must be a JSON array of Streamer.bot action IDs.")
         return list(dict.fromkeys(item.strip() for item in value))
 
+    @staticmethod
+    def parse_action_argument_defaults(raw: str) -> dict[str, dict[str, Any]]:
+        """Parse fixed, user-authored scalar arguments keyed by exact action ID."""
+        try:
+            value = json.loads(raw)
+        except (json.JSONDecodeError, TypeError) as exc:
+            raise ValueError(f"Action argument defaults must be valid JSON: {exc}") from exc
+        if not isinstance(value, dict):
+            raise ValueError("Action argument defaults must be a JSON object keyed by action ID.")
+        parsed: dict[str, dict[str, Any]] = {}
+        for action_id, args in value.items():
+            if not isinstance(action_id, str) or not action_id.strip():
+                raise ValueError("Each action argument entry must use a non-empty action ID.")
+            if not isinstance(args, dict):
+                raise ValueError(f"Arguments for action {action_id!r} must be a JSON object.")
+            clean_args: dict[str, Any] = {}
+            for name, argument in args.items():
+                if not isinstance(name, str) or not name.strip():
+                    raise ValueError(f"Action {action_id!r} contains an empty argument name.")
+                if isinstance(argument, (dict, list)) or argument is None:
+                    raise ValueError(f"Argument {name!r} for action {action_id!r} must be a string, number, or boolean.")
+                if isinstance(argument, float) and not math.isfinite(argument):
+                    raise ValueError(f"Argument {name!r} for action {action_id!r} must be finite.")
+                clean_args[name] = argument
+            parsed[action_id.strip()] = clean_args
+        return parsed
+
     def execute_allowed_action(self, action_id: str, arguments: dict[str, Any] | None = None) -> dict[str, Any]:
-        """Execute only an explicitly allowlisted action; never accept arbitrary action names."""
+        """Execute an allowlisted action using only its saved, user-authored arguments."""
         if not self.settings.action_execution_enabled:
             raise PermissionError("Streamer.bot action execution is disabled by the global safety switch.")
         allowed = self.parse_action_allowlist(self.settings.action_allowlist_json)
@@ -453,8 +482,10 @@ class Chatbot:
         if remaining > 0:
             raise PermissionError(f"Action cooldown active; retry in {remaining:.1f} seconds.")
         if arguments not in (None, {}):
-            raise PermissionError("Custom action arguments are not enabled yet; only zero-argument allowlisted actions are supported.")
-        result = self.request("DoAction", timeout=15, action={"id": action_id}, args={})
+            raise PermissionError("Runtime-supplied arguments are not accepted; configure fixed defaults in the Streamer.bot tab.")
+        configured = self.parse_action_argument_defaults(self.settings.action_argument_defaults_json)
+        action_args = configured.get(action_id, {})
+        result = self.request("DoAction", timeout=15, action={"id": action_id}, args=action_args)
         self.action_last_run[action_id] = now
         self.log(f"Allowlisted Streamer.bot action accepted: {action.get('name', action_id)}")
         return result
@@ -640,6 +671,7 @@ class App(tk.Tk):
         "Bot login": "Your bot's Twitch login, without the @. Messages from this account are ignored to prevent response loops. Only explicit mentions or replies to this account trigger a response.",
         "Event subscriptions JSON": "Choose exactly which Streamer.bot events this app receives. Use a JSON object whose keys are event categories and whose values are lists of event names. GetEvents in the Activity log shows what your connected Streamer.bot version supports. Keep subscriptions focused: high-volume events can create unnecessary traffic.",
         "Action allowlist JSON": "A JSON array containing only exact action IDs copied from the GetActions discovery result. Keep the global action switch off until you have reviewed every allowed action in Streamer.bot.",
+        "Action argument defaults JSON": "Optional fixed arguments for allowed actions, keyed by exact action ID. Example: {\\"ACTION-ID\\": {\\"message\\": \\"Hello\\", \\"count\\": 1}}. Values must be strings, numbers, or booleans. These are configured by you and are never generated from viewer text or by Ollama. Leave an action out or use an empty object for no arguments.",
         "Action cooldown seconds": "Minimum delay between executions of the same allowlisted action. This is a per-action safety limit.",
         "System prompt": "Core behavior and style instructions sent to the model on every request. Keep it focused and concise; it defines the bot's persona and safety boundaries.",
         "Context messages": "Number of individual chat messages retained in the rolling context window, counting both viewer messages and bot replies. A larger value gives the model more conversation history but uses more context tokens. Context is cleared when Streamer.bot reports the stream going offline or online.",
@@ -699,6 +731,7 @@ class App(tk.Tk):
         self._entry(connection, "Bot login", "bot_login", self.settings.bot_login)
         self._text_area(connection, "Event subscriptions JSON", "stream_events_json", self.settings.stream_events_json)
         self._text_area(connection, "Action allowlist JSON", "action_allowlist_json", self.settings.action_allowlist_json)
+        self._text_area(connection, "Action argument defaults JSON", "action_argument_defaults_json", self.settings.action_argument_defaults_json)
         action_frame = ttk.LabelFrame(connection, text="Discovered Streamer.bot actions", padding=6)
         action_frame.pack(fill="both", expand=True, pady=(6, 4))
         ttk.Label(action_frame, text="Refresh capabilities to load action IDs. Select actions below, then add or remove them from the allowlist.").pack(anchor="w")
@@ -773,6 +806,8 @@ class App(tk.Tk):
             self.events_widget = text
         elif key == "action_allowlist_json":
             self.action_allowlist_widget = text
+        elif key == "action_argument_defaults_json":
+            self.action_argument_defaults_widget = text
         Tooltip(text, self.TOOLTIPS.get(label, ""))
 
     def _read_settings(self) -> Settings:
@@ -789,9 +824,11 @@ class App(tk.Tk):
         values["system_prompt"] = self.prompt_widget.get("1.0", "end").strip()
         values["stream_events_json"] = self.events_widget.get("1.0", "end").strip()
         values["action_allowlist_json"] = self.action_allowlist_widget.get("1.0", "end").strip()
+        values["action_argument_defaults_json"] = self.action_argument_defaults_widget.get("1.0", "end").strip()
         values["action_execution_enabled"] = self.action_enabled_var.get()
         Chatbot.parse_subscriptions(values["stream_events_json"])
         Chatbot.parse_action_allowlist(values["action_allowlist_json"])
+        Chatbot.parse_action_argument_defaults(values["action_argument_defaults_json"])
         candidate = Settings(**{**asdict(self.settings), **values})
         self._validate_settings(candidate)
         return candidate
