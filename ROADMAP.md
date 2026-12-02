@@ -627,3 +627,8 @@ The shared request method now validates request identifiers and finite bounded t
 The client now follows Streamer.bot's documented authentication modes: when the server advertises authentication and a password is configured, it performs the SHA-256 challenge-response before subscribing. When authentication is enabled but not enforced and no password is configured, it can still connect for non-privileged requests; the log clearly warns that privileged operations such as SendMessage will be unavailable. A server configured to enforce authentication will reject the unauthenticated connection, as intended. This avoids treating optional authentication as globally mandatory. The official configuration and authentication guides were checked; live-instance verification remains pending.
 
 Handshake processing also now fails explicitly if it receives an unrelated response packet while waiting for Authenticate or Subscribe, rather than silently discarding that response. Interleaved event packets continue to be dispatched normally. Regression tests cover the authentication modes and unexpected handshake responses; tests have not been executed.
+
+
+### Viewer-memory prompt isolation
+
+Viewer-note prompt construction is now a separately testable helper. It selects only the record keyed by the current numeric Twitch user ID, returns no context for missing or unstable IDs, and keeps the existing truthfulness instruction: a saved note is not proof of a past visit or conversation. The generation path now uses this helper and fails closed on invalid/unavailable stores. Added regression tests for two-viewer isolation, missing IDs, invalid/empty stores and non-fabrication guidance. Test execution and local UI verification remain pending.
