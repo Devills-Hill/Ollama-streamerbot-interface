@@ -59,6 +59,48 @@ class StreamerbotResponseValidationTests(unittest.TestCase):
         ))
 
 
+    def test_twitch_user_global_response_validates_single_variable(self):
+        valid = {"status": "ok", "variable": {
+            "name": "points", "value": 42, "lastWrite": "2026-12-03T10:00:00Z",
+            "userName": "must be discarded",
+        }}
+        self.assertEqual(Chatbot.validate_twitch_user_global_response(valid, "points"), {
+            "status": "ok", "variable": {
+                "name": "points", "value": 42, "lastWrite": "2026-12-03T10:00:00Z",
+            },
+        })
+        for invalid in (
+            {"status": "error", "variable": {"name": "points", "value": 42}},
+            {"status": "ok", "variable": {"name": "other", "value": 42}},
+            {"status": "ok", "variable": {"name": "points"}},
+            {"status": "ok", "variable": {"name": "points", "value": {"nested": "unsafe"}}},
+            {"status": "ok", "variable": {"name": "points", "value": 42, "lastWrite": 123}},
+        ):
+            with self.subTest(response=invalid):
+                with self.assertRaises(ValueError):
+                    Chatbot.validate_twitch_user_global_response(invalid, "points")
+
+    def test_twitch_user_global_response_validates_and_bounds_all_variables(self):
+        response = {"status": "ok", "variables": [
+            {"name": "points", "value": 42, "userId": "123"},
+            {"name": "rank", "value": "gold"},
+        ], "count": 2}
+        self.assertEqual(Chatbot.validate_twitch_user_global_response(response), {
+            "status": "ok", "variables": [
+                {"name": "points", "value": 42},
+                {"name": "rank", "value": "gold"},
+            ], "count": 2,
+        })
+        invalid = [
+            {"status": "ok", "variables": "not-list"},
+            {"status": "ok", "variables": [{"name": "points", "value": 1}, {"name": "POINTS", "value": 2}]},
+            {"status": "ok", "variables": [{"name": "points", "value": []}]},
+        ]
+        for item in invalid:
+            with self.subTest(response=item):
+                with self.assertRaises(ValueError):
+                    Chatbot.validate_twitch_user_global_response(item)
+
     def test_credits_summary_helper_uses_only_aggregate_result(self):
         chatbot = object.__new__(Chatbot)
         chatbot.get_credits = lambda: {"status": "ok", "events": {
