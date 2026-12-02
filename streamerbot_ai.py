@@ -39,6 +39,9 @@ class Settings:
     stream_url: str = "ws://127.0.0.1:8080/"
     stream_password: str = ""
     stream_events_json: str = '{"Twitch": ["ChatMessage", "StreamOnline", "StreamOffline"]}'
+    deduplicate_events: bool = True
+    event_dedup_window_seconds: int = 10
+    max_pending_replies: int = 25
     action_allowlist_json: str = "[]"
     action_argument_defaults_json: str = "{}"
     action_argument_schemas_json: str = "{}"
@@ -121,7 +124,9 @@ class Chatbot:
         self.ws = None
         self.stop_event = threading.Event()
         self.connected = threading.Event()
-        self.reply_queue: queue.Queue[tuple[str, str]] = queue.Queue()
+        self.reply_queue: queue.Queue[tuple[str, str]] = queue.Queue(maxsize=max(1, settings.max_pending_replies))
+        self.recent_event_ids: dict[str, float] = {}
+        self.event_dedupe_lock = threading.Lock()
         self.context: list[dict[str, str]] = []
         self.context_lock = threading.Lock()
         self.worker: threading.Thread | None = None
@@ -670,8 +675,46 @@ class Chatbot:
             raw=packet,
         )
 
+    @staticmethod
+    def _stable_event_key(normalized: NormalizedEvent) -> str | None:
+        """Return a key only when Streamer.bot supplies an explicit stable event/message ID."""
+        data = normalized.data
+        message = data.get("message")
+        candidates = [
+            data.get("eventId"), data.get("event_id"), data.get("messageId"),
+            data.get("message_id"), data.get("id"),
+        ]
+        if isinstance(message, dict):
+            candidates.extend((message.get("id"), message.get("messageId"), message.get("message_id")))
+        stable_id = next((str(value).strip() for value in candidates
+                          if value is not None and str(value).strip()), "")
+        if not stable_id:
+            return None
+        identity = f"{normalized.source.lower()}|{normalized.event_type.lower()}|{stable_id}"
+        return hashlib.sha256(identity.encode("utf-8")).hexdigest()
+
+    def _is_duplicate_event(self, normalized: NormalizedEvent) -> bool:
+        if not self.settings.deduplicate_events:
+            return False
+        key = self._stable_event_key(normalized)
+        if key is None:
+            return False
+        now = time.monotonic()
+        window = max(1, int(self.settings.event_dedup_window_seconds))
+        with self.event_dedupe_lock:
+            expired = [item for item, expiry in self.recent_event_ids.items() if expiry <= now]
+            for item in expired:
+                self.recent_event_ids.pop(item, None)
+            expiry = self.recent_event_ids.get(key)
+            if expiry is not None and expiry > now:
+                return True
+            self.recent_event_ids[key] = now + window
+            return False
+
     def _handle_event(self, event: dict[str, Any]):
         normalized = self.normalize_event(event)
+        if self._is_duplicate_event(normalized):
+            return
         event_name = f"{normalized.source}.{normalized.event_type}".lower()
         data = normalized.data
         if "streamoffline" in event_name or str(data.get("type", "")).lower() == "offline":
@@ -716,8 +759,13 @@ class Chatbot:
         ).lower()
         is_reply_to_bot = reply_login == self.settings.bot_login.lower()
         if mentioned or is_reply_to_bot:
-            self.reply_queue.put((display, text))
-            self.log(f"Triggered by {display}: {text}")
+            try:
+                self.reply_queue.put_nowait((display, text))
+                self.log(f"Triggered by {display}: {text}")
+            except queue.Full:
+                self.log(
+                    f"Reply queue is full ({self.reply_queue.maxsize}); skipped a new trigger from {display}."
+                )
 
     def _reply_worker(self):
         while not self.stop_event.is_set():
@@ -841,6 +889,9 @@ class App(tk.Tk):
         "WebSocket password": "Password configured for the Streamer.bot WebSocket server. Streamer.bot requires authentication for SendMessage; enable WebSocket authentication and enter the same password here. The app performs the challenge-response handshake automatically.",
         "Bot login": "Your bot's Twitch login, without the @. Messages from this account are ignored to prevent response loops. Only explicit mentions or replies to this account trigger a response.",
         "Event subscriptions JSON": "Choose exactly which Streamer.bot events this app receives. Use a JSON object whose keys are event categories and whose values are lists of event names. GetEvents in the Activity log shows what your connected Streamer.bot version supports. Keep subscriptions focused: high-volume events can create unnecessary traffic.",
+        "Deduplicate events": "Ignore repeated deliveries when an event contains a stable event or message ID. Events without an explicit ID are not deduplicated, avoiding unreliable guesses based on message text.",
+        "Event deduplication window seconds": "How long a previously seen event/message ID is remembered. Duplicate IDs received within this window are ignored.",
+        "Maximum pending replies": "Maximum number of mention/reply triggers waiting for Ollama. When the queue is full, newer triggers are skipped instead of allowing an unlimited backlog.",
         "Action allowlist JSON": "A JSON array containing only exact action IDs copied from the GetActions discovery result. Keep the global action switch off until you have reviewed every allowed action in Streamer.bot.",
         "Action argument defaults JSON": "Optional fixed arguments for allowed actions, keyed by exact action ID. These values are configured by you and are never generated from viewer text or Ollama.",
         "Action argument schemas JSON": "Optional per-action validation rules keyed by exact action ID. Each argument supports type (string, integer, number, boolean), required, min/max for numbers, min_length/max_length for strings, and enum for allowed scalar values. If a schema is supplied, every configured default must match it; required arguments must have defaults.",
@@ -904,6 +955,17 @@ class App(tk.Tk):
         self._entry(connection, "WebSocket password", "stream_password", self.settings.stream_password, secret=True)
         self._entry(connection, "Bot login", "bot_login", self.settings.bot_login)
         self._text_area(connection, "Event subscriptions JSON", "stream_events_json", self.settings.stream_events_json)
+        self.deduplicate_events_var = tk.BooleanVar(value=self.settings.deduplicate_events)
+        dedupe_row = ttk.Frame(connection)
+        dedupe_row.pack(fill="x", pady=3)
+        dedupe_check = ttk.Checkbutton(dedupe_row, text="Deduplicate events with stable IDs",
+                                       variable=self.deduplicate_events_var)
+        dedupe_check.pack(side="left")
+        Tooltip(dedupe_check, self.TOOLTIPS["Deduplicate events"])
+        self._entry(connection, "Event deduplication window seconds", "event_dedup_window_seconds",
+                    self.settings.event_dedup_window_seconds)
+        self._entry(connection, "Maximum pending replies", "max_pending_replies",
+                    self.settings.max_pending_replies)
         self._text_area(connection, "Action allowlist JSON", "action_allowlist_json", self.settings.action_allowlist_json)
         self._text_area(connection, "Action argument defaults JSON", "action_argument_defaults_json", self.settings.action_argument_defaults_json)
         self._text_area(connection, "Action argument schemas JSON", "action_argument_schemas_json", self.settings.action_argument_schemas_json)
@@ -994,6 +1056,7 @@ class App(tk.Tk):
             "temperature": float, "top_p": float, "top_k": int,
             "repeat_penalty": float, "num_ctx": int, "num_predict": int,
             "context_messages": int, "action_cooldown_seconds": int,
+            "event_dedup_window_seconds": int, "max_pending_replies": int,
         }
         for key, var in self.fields.items():
             raw = var.get()
@@ -1005,6 +1068,7 @@ class App(tk.Tk):
         values["action_argument_defaults_json"] = self.action_argument_defaults_widget.get("1.0", "end").strip()
         values["action_argument_schemas_json"] = self.action_argument_schemas_widget.get("1.0", "end").strip()
         values["action_execution_enabled"] = self.action_enabled_var.get()
+        values["deduplicate_events"] = self.deduplicate_events_var.get()
         Chatbot.parse_subscriptions(values["stream_events_json"])
         Chatbot.parse_action_allowlist(values["action_allowlist_json"])
         defaults = Chatbot.parse_action_argument_defaults(values["action_argument_defaults_json"])
@@ -1037,6 +1101,10 @@ class App(tk.Tk):
             raise ValueError("Max reply tokens must be between 1 and 32768.")
         if not 1 <= settings.context_messages <= 200:
             raise ValueError("Context messages must be between 1 and 200.")
+        if not 1 <= settings.event_dedup_window_seconds <= 3600:
+            raise ValueError("Event deduplication window must be between 1 and 3600 seconds.")
+        if not 1 <= settings.max_pending_replies <= 500:
+            raise ValueError("Maximum pending replies must be between 1 and 500.")
         if not 1 <= settings.action_cooldown_seconds <= 86400:
             raise ValueError("Action cooldown must be between 1 and 86400 seconds.")
         if not 5 <= settings.request_timeout <= 600:
