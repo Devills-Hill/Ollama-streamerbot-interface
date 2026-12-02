@@ -734,6 +734,13 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
                 clean_auth[key] = value
         return clean_info, clean_auth
 
+    @staticmethod
+    def authentication_mode(authentication: dict[str, str], password: str) -> str:
+        """Choose the documented optional-auth mode without assuming auth is globally enforced."""
+        if not authentication:
+            return "disabled"
+        return "authenticated" if isinstance(password, str) and bool(password) else "privileged-only"
+
     def _run_socket(self):
         retry_delay = 2
         while not self.stop_event.is_set():
@@ -758,11 +765,8 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
                 version = self.instance_info.get("version", "unknown version")
                 instance = self.instance_info.get("name", "Streamer.bot")
                 self.log(f"Handshake received from {instance} {version}")
-                if auth_info and not self.settings.stream_password:
-                    raise RuntimeError(
-                        "Streamer.bot authentication is enabled. Enter the WebSocket password in the Streamer.bot tab."
-                    )
-                if self.settings.stream_password and auth_info:
+                auth_mode = self.authentication_mode(auth_info, self.settings.stream_password)
+                if auth_mode == "authenticated":
                     salt = auth_info.get("salt", "")
                     challenge = auth_info.get("challenge", "")
                     secret = base64.b64encode(
@@ -779,8 +783,11 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
                         raise RuntimeError(
                             f"Streamer.bot authentication failed: {auth_response.get('error', 'request rejected')}"
                         )
-                elif auth_info and not self.settings.stream_password:
-                    raise RuntimeError("Streamer.bot requires a WebSocket password.")
+                elif auth_mode == "privileged-only":
+                    self.log(
+                        "Streamer.bot authentication is enabled but no password is configured; "
+                        "continuing without authentication. Privileged requests such as SendMessage will be unavailable."
+                    )
 
                 subscription = self._handshake_request({
                     "request": "Subscribe",
@@ -867,6 +874,12 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
                 return response
             if isinstance(response, dict) and response.get("event"):
                 self._handle_event(response)
+                continue
+            if isinstance(response, dict) and (response.get("id") or response.get("status")):
+                raise RuntimeError(
+                    "Streamer.bot returned an unrelated response during the "
+                    f"{payload.get('request')} handshake; refusing to discard a response packet."
+                )
         raise TimeoutError(f"Streamer.bot did not answer {payload.get('request')} within {timeout:g} seconds")
 
     @staticmethod
