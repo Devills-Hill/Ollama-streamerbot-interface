@@ -11,6 +11,7 @@ import queue
 import threading
 import time
 import uuid
+from datetime import datetime, timezone
 import tkinter as tk
 from tkinter import messagebox, ttk
 from dataclasses import dataclass, asdict
@@ -121,6 +122,7 @@ class Chatbot:
         self.discovered: dict[str, Any] = {}
         self.active_subscriptions = self.parse_subscriptions(settings.stream_events_json)
         self.action_last_run: dict[str, float] = {}
+        self.action_audit_file = APP_DIR / "action_audit.jsonl"
 
     @staticmethod
     def parse_subscriptions(raw: str) -> dict[str, list[str]]:
@@ -555,6 +557,25 @@ class Chatbot:
                 raise ValueError(f"Action {action_id}: argument {name!r} is not one of its allowed values.")
         return values
 
+    def _audit_action(self, action_id: str, action_name: str, outcome: str, request_id: str = "", error_type: str = ""):
+        """Append a privacy-conscious action audit record; never store argument values."""
+        record = {
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "action_id": action_id,
+            "action_name": action_name,
+            "outcome": outcome,
+            "request_id": request_id,
+        }
+        if error_type:
+            record["error_type"] = error_type
+        try:
+            APP_DIR.mkdir(parents=True, exist_ok=True)
+            with self.action_audit_file.open("a", encoding="utf-8") as audit:
+                audit.write(json.dumps(record, ensure_ascii=False) + "\n")
+            self.action_audit_file.chmod(0o600)
+        except OSError as exc:
+            self.log(f"Could not write Streamer.bot action audit log: {type(exc).__name__}")
+
     def execute_allowed_action(self, action_id: str, arguments: dict[str, Any] | None = None, *, confirmed: bool = False) -> dict[str, Any]:
         """Execute an allowlisted action only after an explicit UI confirmation."""
         if not confirmed:
@@ -581,9 +602,18 @@ class Chatbot:
         configured = self.parse_action_argument_defaults(self.settings.action_argument_defaults_json)
         schemas = self.parse_action_argument_schemas(self.settings.action_argument_schemas_json)
         action_args = self.validate_action_argument_values(action_id, configured, schemas)
-        result = self.request("DoAction", timeout=15, action={"id": action_id}, args=action_args)
+        action_name = str(action.get("name") or action_id)
+        self._audit_action(action_id, action_name, "requested")
+        try:
+            result = self.request("DoAction", timeout=15, action={"id": action_id}, args=action_args)
+        except Exception as exc:
+            self._audit_action(action_id, action_name, "failed_or_unconfirmed", error_type=type(exc).__name__)
+            raise
         self.action_last_run[action_id] = now
-        self.log(f"Allowlisted Streamer.bot action accepted: {action.get('name', action_id)}")
+        response_status = str(result.get("status") or "response_received")
+        request_id = str(result.get("id") or "")
+        self._audit_action(action_id, action_name, "acknowledged" if response_status == "ok" else "response_received", request_id=request_id)
+        self.log(f"Streamer.bot acknowledged the DoAction request for {action_name}; downstream completion is not confirmed.")
         return result
 
     def _handle_event(self, event: dict[str, Any]):
