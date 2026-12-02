@@ -242,3 +242,8 @@ Owner-curated event-count rules distinguish a first configured milestone from an
 ### Privacy-light question-topic continuity
 
 When temporary stream memory is enabled, Number 5 can retain a small index of generic keyword themes from explicit questions that addressed him. Each entry stores only a bounded keyword key, an occurrence count and the addressed-turn position; it never stores the original question, username or viewer ID. Recent themes may help recognise a clearly related follow-up. This is deliberately **not** an unresolved-question tracker: a question may already have been answered, and keyword overlap does not prove two messages are the same question. The prompt forbids claiming that an old question is unanswered or inventing missing conversation history. Themes age out after six addressed turns and reset with stream memory.
+
+
+### Durable Streamer.bot event subscriptions
+
+Event subscriptions are saved with the application settings. Applying a selection while connected replaces the active subscriptions only after Streamer.bot acknowledges the new Subscribe request; if the operation fails, the client attempts to restore the previous set. Editing subscriptions while disconnected saves them for the next connection. On each new WebSocket session—including reconnects—the client subscribes using the saved configuration after the connection/authentication handshake. The default subscription set remains intentionally small; use the discovered event browser or catalog-backed presets to enable more events. Live reconnect verification is still required.
