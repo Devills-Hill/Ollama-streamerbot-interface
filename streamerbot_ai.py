@@ -1189,14 +1189,69 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             raise ValueError("Streamer.bot GetBroadcaster response contained an invalid connected-platform list.")
         return response
 
-    def get_global_variables(self, persisted: bool = False) -> dict[str, Any]:
-        return self.request("GetGlobals", persisted=bool(persisted))
+    @staticmethod
+    def build_get_globals_payload(persisted: bool = False) -> dict[str, Any]:
+        """Build the explicit GetGlobals request payload."""
+        return {"persisted": bool(persisted)}
 
-    def get_global_variable(self, name: str, persisted: bool = False) -> dict[str, Any]:
+    @staticmethod
+    def build_get_global_payload(name: str, persisted: bool = False) -> dict[str, Any]:
+        """Validate and build a single named global lookup."""
         variable = str(name or "").strip()
         if not variable or len(variable) > 100:
             raise ValueError("A global variable name of 1–100 characters is required")
-        return self.request("GetGlobal", variable=variable, persisted=bool(persisted))
+        return {"variable": variable, "persisted": bool(persisted)}
+
+    @staticmethod
+    def build_twitch_user_global_payload(user_id: str, persisted: bool = False,
+                                         variable: str | None = None) -> dict[str, Any]:
+        """Build a stable-ID-scoped Twitch user-global request."""
+        stable_id = str(user_id or "").strip()
+        if not re.fullmatch(r"[0-9]{1,32}", stable_id):
+            raise ValueError("A numeric Twitch user ID is required")
+        payload: dict[str, Any] = {"userId": stable_id, "persisted": bool(persisted)}
+        if variable is not None:
+            name = str(variable).strip()
+            if not name or len(name) > 100:
+                raise ValueError("A user-global variable name of 1–100 characters is required")
+            payload["variable"] = name
+        return payload
+
+    @staticmethod
+    def build_twitch_user_globals_payload(variable: str, persisted: bool = False) -> dict[str, Any]:
+        """Build a cross-viewer request for exactly one named Twitch user-global."""
+        name = str(variable or "").strip()
+        if not name or len(name) > 100:
+            raise ValueError("A Twitch user-global variable name of 1–100 characters is required")
+        return {"variable": name, "persisted": bool(persisted)}
+
+    @staticmethod
+    def build_user_pronouns_payload(user_login: str) -> dict[str, Any]:
+        """Build a Twitch-only pronoun lookup for a validated login."""
+        login = str(user_login or "").strip().casefold()
+        if not re.fullmatch(r"[a-z0-9_]{1,25}", login):
+            raise ValueError("A valid Twitch login (1–25 letters, numbers or underscores) is required")
+        return {"platform": "twitch", "userLogin": login}
+
+    @staticmethod
+    def build_send_message_payload(message: str, platform: str,
+                                   bot: bool = True, internal: bool = False) -> dict[str, Any]:
+        """Validate and build a platform-aware, bounded SendMessage payload."""
+        target = str(platform or "").strip().casefold()
+        if target not in {"twitch", "kick", "youtube"}:
+            raise ValueError("SendMessage platform must be twitch, kick or youtube.")
+        text = str(message or "").strip()
+        if not text:
+            raise ValueError("A non-empty chat message is required.")
+        if len(text) > 500:
+            raise ValueError("Chat message exceeds the 500-character safety limit.")
+        return {"platform": target, "bot": bool(bot), "internal": bool(internal), "message": text}
+
+    def get_global_variables(self, persisted: bool = False) -> dict[str, Any]:
+        return self.request("GetGlobals", **self.build_get_globals_payload(persisted))
+
+    def get_global_variable(self, name: str, persisted: bool = False) -> dict[str, Any]:
+        return self.request("GetGlobal", **self.build_get_global_payload(name, persisted))
 
     @staticmethod
     def parse_global_allowlist(raw: str) -> list[str]:
@@ -1285,27 +1340,15 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
 
     def get_viewer_globals(self, user_id: str, persisted: bool = False,
                            variable: str | None = None) -> dict[str, Any]:
-        stable_id = str(user_id or "").strip()
-        if not re.fullmatch(r"[0-9]{1,32}", stable_id):
-            raise ValueError("A numeric Twitch user ID is required")
-        payload: dict[str, Any] = {"userId": stable_id, "persisted": bool(persisted)}
-        if variable is not None:
-            name = str(variable).strip()
-            if not name or len(name) > 100:
-                raise ValueError("A user-global variable name of 1–100 characters is required")
-            payload["variable"] = name
+        payload = self.build_twitch_user_global_payload(user_id, persisted, variable)
         return self.request("TwitchGetUserGlobal", **payload)
 
     def get_twitch_user_globals(self, variable: str, persisted: bool = False) -> dict[str, Any]:
         """Fetch one named Twitch user-global across users; never call implicitly."""
-        name = str(variable or "").strip()
-        if not name:
-            raise ValueError("A Twitch user-global variable name is required")
-        if len(name) > 100:
-            raise ValueError("Twitch user-global variable name is too long")
         # This API returns user IDs/logins/names alongside values. Keep it an
         # explicit owner-invoked primitive; never feed its response to prompts.
-        return self.request("TwitchGetUserGlobals", variable=name, persisted=bool(persisted))
+        payload = self.build_twitch_user_globals_payload(variable, persisted)
+        return self.request("TwitchGetUserGlobals", **payload)
 
     def get_credits(self) -> dict[str, Any]:
         """Fetch the current credits data only when explicitly requested."""
@@ -1334,25 +1377,19 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
     def send_message(self, message: str, *, platform: str | None = None,
                      bot: bool | None = None, internal: bool | None = None) -> dict[str, Any]:
         """Send a bounded non-empty message through Streamer.bot's platform-aware API."""
-        target = str(platform or self.settings.send_platform).strip().casefold()
-        if target not in {"twitch", "kick", "youtube"}:
-            raise ValueError("SendMessage platform must be twitch, kick, or youtube.")
-        text = str(message or "").strip()
-        if not text:
-            raise ValueError("A non-empty chat message is required.")
-        if len(text) > 500:
-            raise ValueError("Chat message exceeds the 500-character safety limit.")
+        payload = self.build_send_message_payload(
+            message,
+            platform or self.settings.send_platform,
+            self.settings.send_as_bot if bot is None else bool(bot),
+            self.settings.send_internal if internal is None else bool(internal),
+        )
+        target = payload["platform"]
         connected = (self.discovered.get("GetBroadcaster") or {}).get("connected") or []
         if isinstance(connected, list) and connected:
             connected_names = {str(item).strip().casefold() for item in connected}
             if target not in connected_names:
                 raise ConnectionError(f"Streamer.bot does not report {target} as a connected broadcaster platform.")
-        result = self.request(
-            "SendMessage", timeout=10, platform=target,
-            bot=self.settings.send_as_bot if bot is None else bool(bot),
-            internal=self.settings.send_internal if internal is None else bool(internal),
-            message=text,
-        )
+        result = self.request("SendMessage", timeout=10, **payload)
         if not isinstance(result, dict) or result.get("status") != "ok":
             raise RuntimeError("Streamer.bot did not acknowledge the SendMessage request.")
         return result
@@ -1441,10 +1478,7 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
         )
 
     def get_user_pronouns(self, user_login: str) -> dict[str, Any]:
-        login = str(user_login or "").strip().casefold()
-        if not re.fullmatch(r"[a-z0-9_]{1,25}", login):
-            raise ValueError("A valid Twitch login (1–25 letters, numbers or underscores) is required")
-        return self.request("GetUserPronouns", platform="twitch", userLogin=login)
+        return self.request("GetUserPronouns", **self.build_user_pronouns_payload(user_login))
 
     def get_pronoun_prompt_context(self, user_login: str) -> str:
         """Fetch pronouns only for an explicitly enabled, addressed Twitch reply."""
