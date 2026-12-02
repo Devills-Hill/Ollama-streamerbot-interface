@@ -3,7 +3,7 @@
 import json
 import unittest
 
-from streamerbot_ai import Chatbot
+from streamerbot_ai import Chatbot, Settings
 
 
 class CharacterFoundationTests(unittest.TestCase):
@@ -241,3 +241,37 @@ class ViewerMemoryValidationTests(unittest.TestCase):
             Chatbot.parse_viewer_memory(many)
         with self.assertRaises(ValueError):
             Chatbot.parse_viewer_memory('{"42": {"notes": "anything"}}')
+
+
+class ViewerMemoryIsolationTests(unittest.TestCase):
+    def test_only_exact_matching_twitch_user_record_is_returned(self):
+        raw = json.dumps({
+            "111": {"preferred_name": "Ada", "interests": ["robotics"]},
+            "222": {"preferred_name": "Lin", "interests": ["music"]},
+        })
+        self.assertEqual(Chatbot.viewer_memory_for_user(raw, "111")["preferred_name"], "Ada")
+        self.assertEqual(Chatbot.viewer_memory_for_user(raw, "222")["preferred_name"], "Lin")
+        self.assertEqual(Chatbot.viewer_memory_for_user(raw, "333"), {})
+        self.assertEqual(Chatbot.viewer_memory_for_user(raw, None), {})
+
+    def test_twitch_id_extraction_never_uses_login_or_display_name(self):
+        self.assertEqual(
+            Chatbot.extract_twitch_user_id("Twitch", {"id": "12345", "login": "ada"}, {}),
+            "12345",
+        )
+        self.assertEqual(
+            Chatbot.extract_twitch_user_id("Twitch", {"login": "ada", "name": "Ada"}, {}),
+            None,
+        )
+        self.assertEqual(
+            Chatbot.extract_twitch_user_id("YouTube", {"id": "12345"}, {}),
+            None,
+        )
+        self.assertEqual(
+            Chatbot.extract_twitch_user_id("Twitch", {}, {"userId": 67890}),
+            "67890",
+        )
+
+    def test_viewer_record_lookup_rejects_non_numeric_ids(self):
+        raw = '{"123": {"preferred_name": "Ada"}}'
+        self.assertEqual(Chatbot.viewer_memory_for_user(raw, "ada"), {})
