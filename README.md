@@ -357,3 +357,8 @@ The explicit Twitch and YouTube emote request helpers validate the shared Stream
 
 
 The outbound SendMessage platform guard normalizes discovered connected-platform names and broadcaster-account keys case-insensitively before checking the configured target.
+
+
+### WebSocket handshake validation
+
+On connection, the app validates the initial Streamer.bot Hello packet before using instance or authentication metadata. It accepts an authentication-disabled handshake or requires valid bounded salt/challenge strings when authentication is advertised. Invalid JSON, unexpected Hello shapes, malformed metadata and oversized challenge values stop the connection before an authentication response is generated.
