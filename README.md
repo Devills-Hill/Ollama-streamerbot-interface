@@ -276,3 +276,7 @@ Personality controls are saved in the normal application settings file. On start
 ### Structured per-viewer editor
 
 The Memory tab includes a structured editor for a single viewer record. Enter the viewer's numeric Twitch user ID, load the record, and edit the preferred name, interests and personal community jokes (one item per line). Saving validates the updated store and preserves all other viewer records. The full JSON editor remains available for bulk inspection and editing. Keep entries non-sensitive; channel rules are the operator's disclosure mechanism.
+
+### Streamer.bot capability dashboard
+
+The Streamer.bot tab includes a consolidated capability dashboard. After connecting and refreshing capabilities, it summarizes the Streamer.bot instance/version, connected platforms, the discovered event catalog (with bounded event-name previews), active subscriptions, available actions and their IDs/enabled state, configured chat commands, code triggers, and the latest request error. Long lists are capped for readability. The dashboard reads the existing discovery cache and does not make additional WebSocket calls or display the configured WebSocket password. GUI and live-instance verification remain pending.
