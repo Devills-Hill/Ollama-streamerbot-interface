@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 79.7%** (110/138 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort). (110/138 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort). (110/138 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort). (110/138 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort). (110/138 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).
+**Roadmap completion: 79.7%** (110/138 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort). (110/138 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort). (110/138 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort). (110/138 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort). (110/138 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort). (110/138 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).
 
 ---
 
@@ -595,3 +595,8 @@ Corrected GetGlobal validation to match the official WebSocket response: `variab
 ### Phase 4 progress — shared validators for direct request helpers
 
 Direct GetInfo and GetBroadcaster helpers now use the same response validators as background capability discovery, preventing weaker validation on manual refresh paths. Added a scalar-only GetGlobal convenience helper that validates the echoed variable name and sanitizes the value; the owner-allowlisted prompt bridge now uses that path rather than handling raw responses itself. Regression tests added; full suite/live verification remain pending.
+
+
+### Phase 4 progress — active-viewer count integrity
+
+The GetActiveViewers aggregate validator now checks the optional documented `count` against the bounded viewer list and rejects mismatched, boolean, non-integer and negative values. Aggregate output remains identity-free. Added regression coverage; full suite and live Streamer.bot verification remain deferred.
