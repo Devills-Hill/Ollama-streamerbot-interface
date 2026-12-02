@@ -1341,8 +1341,9 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             try:
                 stat = VIEWER_MEMORY_FILE.stat()
                 if self.viewer_memory_is_expired(stat.st_mtime, self.settings.viewer_memory_retention_days):
+                    VIEWER_MEMORY_FILE.unlink(missing_ok=True)
                     viewer_record = {}
-                    self.log("Viewer memory expired by the configured inactivity retention period; not using it.")
+                    self.log("Viewer memory expired by the configured inactivity retention period and was deleted.")
                 else:
                     raw_viewer_memory = VIEWER_MEMORY_FILE.read_text(encoding="utf-8")
                     viewer_record = self.viewer_memory_for_user(raw_viewer_memory, viewer_id)
