@@ -1604,5 +1604,50 @@ class BroadcasterAndInstanceRequestTests(unittest.TestCase):
             bot.get_broadcaster()
 
 
+
+
+class StreamerBotRequestInputValidationTests(unittest.TestCase):
+    def test_twitch_user_global_requires_numeric_stable_id(self):
+        bot = Chatbot(Settings(), Mock(), Mock())
+        bot.request = Mock(return_value={"status": "ok"})
+        for invalid in ("", "viewer_login", "123;delete", "-123", "12 34"):
+            with self.subTest(user_id=invalid), self.assertRaises(ValueError):
+                bot.get_viewer_globals(invalid)
+        bot.get_viewer_globals("123456", persisted=True, variable="community_score")
+        bot.request.assert_called_once_with(
+            "TwitchGetUserGlobal",
+            userId="123456",
+            persisted=True,
+            variable="community_score",
+        )
+
+    def test_twitch_user_global_rejects_invalid_variable_name(self):
+        bot = Chatbot(Settings(), Mock(), Mock())
+        bot.request = Mock(return_value={"status": "ok"})
+        for variable in ("", "x" * 101):
+            with self.subTest(variable_length=len(variable)), self.assertRaises(ValueError):
+                bot.get_viewer_globals("123456", variable=variable)
+        bot.request.assert_not_called()
+
+    def test_global_lookup_enforces_name_length(self):
+        bot = Chatbot(Settings(), Mock(), Mock())
+        bot.request = Mock(return_value={"status": "ok"})
+        with self.assertRaises(ValueError):
+            bot.get_global_variable("x" * 101)
+        bot.get_global_variable("StreamTitle")
+        bot.request.assert_called_once_with("GetGlobal", variable="StreamTitle", persisted=False)
+
+    def test_pronouns_helper_validates_twitch_login_syntax(self):
+        bot = Chatbot(Settings(), Mock(), Mock())
+        bot.request = Mock(return_value={"status": "ok"})
+        for invalid in ("bad login", "x" * 26, "viewer!", "éclair"):
+            with self.subTest(login=invalid), self.assertRaises(ValueError):
+                bot.get_user_pronouns(invalid)
+        bot.get_user_pronouns("Viewer_Login")
+        bot.request.assert_called_once_with(
+            "GetUserPronouns", platform="twitch", userLogin="viewer_login",
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
