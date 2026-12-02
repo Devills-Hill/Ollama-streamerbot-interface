@@ -61,7 +61,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 - [x] Add response-length and humour-frequency controls.
 - [x] Add a **personality preview chat** using the configured local Ollama endpoint directly; preview requests do not touch Streamer.bot, Twitch, or live conversation history (implementation added; runtime/UI verification pending).
 - [x] Show the effective character prompt for the sample preview message (local UI preview; runtime/UI verification pending).
-- [ ] Save personality settings persistently and validate them when loading.
+- [x] Save personality settings persistently and validate them when loading (all personality fields round-trip; invalid enum/range/type values fall back individually to safe defaults without discarding unrelated settings; regression tests added, execution pending).
 - [ ] Ensure settings and personality controls have clear explanatory tooltips.
 
 ## Phase 3 — Memory system
@@ -447,3 +447,8 @@ Added separate WebSocket helpers for TwitchGetUserGlobal (a single viewer's vari
 ### Phase 4 progress — explicit user pronoun request primitive
 
 Added regression coverage for the existing Twitch-scoped GetUserPronouns helper, including required-login validation and exact request payload. The helper remains explicit-call only: pronouns are not automatically fetched, inferred, stored, or inserted into prompts. An opt-in integration that has a trustworthy Twitch login and a clear conversational use remains outstanding.
+
+
+### Phase 2 progress — personality settings persistence and recovery
+
+Personality state, preset, intensity, all six traits, response length, humour level and owner instructions save with the main settings file; loading now validates every personality enum and numeric range. Invalid personality fields fall back individually to defaults, preserving unrelated valid connection and generation settings instead of discarding the entire configuration. Added round-trip and malformed-settings regression tests. Automated test execution and GUI restart verification remain outstanding.
