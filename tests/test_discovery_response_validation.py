@@ -53,6 +53,27 @@ class DiscoveryResponseValidationTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     Chatbot.validate_discovery_response(name, response)
 
+
+    def test_direct_metadata_helpers_share_discovery_validation(self):
+        chatbot = object.__new__(Chatbot)
+        chatbot.request = lambda name: {
+            "status": "ok",
+            "info": {"name": "Streamer.bot", "version": "1.0"},
+        } if name == "GetInfo" else {"status": "ok", "connected": ["twitch"]}
+        self.assertEqual(chatbot.get_info(), {"name": "Streamer.bot", "version": "1.0"})
+        self.assertEqual(chatbot.get_broadcaster()["connected"], ["twitch"])
+
+    def test_direct_metadata_helpers_reject_invalid_success_payloads(self):
+        chatbot = object.__new__(Chatbot)
+        chatbot.request = lambda name: (
+            {"status": "ok", "info": {"version": 123}}
+            if name == "GetInfo" else {"status": "ok", "connected": ["x" * 41]}
+        )
+        with self.assertRaises(ValueError):
+            chatbot.get_info()
+        with self.assertRaises(ValueError):
+            chatbot.get_broadcaster()
+
     def test_rejects_invalid_broadcaster_platform_list(self):
         for connected in ("twitch", ["", "twitch"], [1], ["x" * 41]):
             with self.subTest(connected=connected):
