@@ -50,12 +50,12 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 ## Phase 2 — Personality interface and tuning
 
-- [ ] **Add a dedicated Personality tab** to the application.
-- [ ] Add selectable personality presets, starting with a Johnny 5-inspired preset.
-- [ ] Add a personality-intensity control.
-- [ ] Add individual toggles/sliders for curiosity, humour, enthusiasm, sarcasm, friendliness and eccentricity.
-- [ ] Add editable custom character instructions.
-- [ ] Add response-length and humour controls.
+- [x] **Add a dedicated Personality tab** to the application (persistent controls for presets, state, intensity, six traits, response length, humour frequency and custom instructions; runtime/UI verification pending).
+- [x] Add selectable personality presets, starting with a Johnny 5-inspired preset (Johnny 5-inspired, Balanced companion and Quiet observer).
+- [x] Add a personality-intensity control (0–100, scales trait strengths).
+- [x] Add individual sliders for curiosity, humour, enthusiasm, sarcasm, friendliness and eccentricity.
+- [x] Add editable custom character instructions (kept subordinate to permanent identity and safety boundaries).
+- [x] Add response-length and humour-frequency controls.
 - [ ] Add a **personality preview chat** so the character can be tested without sending messages to Twitch.
 - [ ] Show the effective prompt or a safe preview of the active personality configuration.
 - [ ] Save personality settings persistently and validate them when loading.
@@ -256,3 +256,8 @@ A first guarded action-execution layer is now present: users can enter exact act
 ### Character foundation progress
 
 The application now assembles a versioned permanent Number 5 identity separately from the selected Ollama model. The identity defines his original robot persona, curiosity, friendliness, enthusiasm, wit, knowledge interests, occasional literal misunderstandings, community-minded conversational style, concise Twitch replies, honesty about experiences/memory, and resistance to viewer prompt injection. A dynamic prompt combines that identity with one of six states (curious, excited, playful, sarcastic, thoughtful, confused) and optional owner-authored character guidance that cannot override the core identity. Automatic state selection uses conservative message cues and defaults to thoughtful. The legacy System prompt remains an additional operator-instruction layer for compatibility. Personality settings are not yet exposed in a dedicated UI; tests have been added but not executed.
+
+
+### Personality interface progress
+
+A dedicated Personality tab is now implemented on develop. It offers Johnny 5-inspired, Balanced companion and Quiet observer presets; Auto or fixed personality state; 0–100 overall intensity; six 0–100 trait sliders; humour-frequency and response-length controls; and editable custom character instructions. Presets populate controls without saving automatically. Trait strengths are moderated by overall intensity and injected into the model-independent character prompt; the permanent identity remains fixed. Settings are persisted through the existing settings file and validated before save. A local preview chat and effective-prompt preview remain the next Personality UI tasks. Runtime UI verification and test execution are pending.
