@@ -250,3 +250,8 @@ Event subscriptions are saved with the application settings. Applying a selectio
 
 
 Subscription changes are incremental: the client sends UnSubscribe only for removed event types and Subscribe only for newly added types, leaving unchanged subscriptions untouched. Re-applying an identical set sends no requests. If an update fails, compensating requests attempt to restore the previous subscription set; the UI's active-set state is updated only after the full change is acknowledged. This is best-effort rollback across a WebSocket protocol and still requires live-instance testing.
+
+
+### Privacy-light active viewer context
+
+The WebSocket client exposes an explicit GetActiveViewers summary helper for owner-controlled use. It returns only aggregate totals (active viewers, subscribed viewers, moderators and broadcasters), never viewer names, logins or IDs. It does not poll automatically, persist the result, or inject viewer lists into Number 5's prompts. The raw protocol request remains available to the client layer, so callers should prefer the summary helper whenever only community-scale counts are needed. Runtime verification is pending.
