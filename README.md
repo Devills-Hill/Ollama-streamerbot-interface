@@ -202,3 +202,8 @@ Added a curiosity contribution mode for non-question messages about science, spa
 
 
 Number 5 also has a curiosity contribution mode for non-question messages about science, space, technology, robotics, engineering, computing, nature and discovery. It encourages one concise, reliable insight or surprising connection only when the model is confident; otherwise it can express a specific curiosity or ask one relevant open question. Direct questions are still answered first, and empathy or celebration takes priority when appropriate. This is transient classification, not another chat-memory store.
+
+
+## Learning and corrections in conversation
+
+Number 5 can recognise possible explanations and corrections in a message that already addresses him. He is guided to acknowledge corrections without defensiveness, reconsider earlier statements, connect explanations to the current discussion, and distinguish a viewer's claim from verified fact. When uncertain, he should say so rather than pretend certainty. This is conversational learning only: no new persistent fact store is created, and the information remains limited to the existing bounded conversation context. Regression tests cover correction, explanation, ordinary-chat and precedence cues.
