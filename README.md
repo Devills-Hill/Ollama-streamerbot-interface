@@ -312,3 +312,8 @@ WebSocket request handling now records successful request support and definitive
 
 
 The capability dashboard also reports the current connection's known WebSocket request states (supported, unsupported, or unauthorized). Requests not yet attempted are shown as unconfirmed; transient errors do not become permanent capability failures, and the cache is refreshed on reconnect.
+
+
+### Typed WebSocket request payloads
+
+Streamer.bot request helpers use reusable payload builders for global variables, Twitch user-global lookups, Twitch pronouns and outbound messages. These validate stable numeric viewer IDs, bounded variable names, Twitch login syntax, platform selection and message length before sending. Cross-viewer global retrieval remains an explicit owner-invoked operation; its identity-bearing response is never injected into the character prompt or persistent viewer memory.
