@@ -83,6 +83,7 @@ class Settings:
     stream_memory_max_topics: int = 12
     viewer_memory_retention_days: int = 0
     community_jokes_json: str = "[]"
+    community_milestones_json: str = "[]"
     request_timeout: int = 90
 
     @classmethod
