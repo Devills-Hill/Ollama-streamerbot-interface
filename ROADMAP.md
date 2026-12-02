@@ -139,6 +139,7 @@ The current application uses the WebSocket for a narrow subscription to chat and
 - [ ] **OBS and streaming software:** connection/disconnection, scene changes, streaming started/stopped, recording started/stopped and supported application/vendor events.
 - [ ] **Streamer.bot/application events:** action added/updated/deleted, command changes, custom events, raw action/subaction events and application lifecycle events.
 - [ ] **Other connected integrations/platforms:** discover and optionally support events from YouTube, Kick, Streamlabs, StreamElements, Patreon, Ko-fi, Tipeee, Treat Stream and other categories exposed by the connected instance.
+  - [x] Extend Community and Stream Awareness presets to match a conservative shared event-name vocabulary across recognized connected-platform categories, strictly intersecting candidates with the live GetEvents catalog (implemented; per-platform event semantics and live-instance verification remain outstanding).
 - [ ] Provide event presets such as Chat Only, Community, Stream Awareness, OBS Awareness and Advanced/Custom.
 - [ ] Map selected events to Number 5's awareness and memory only when the user enables them.
 
@@ -476,3 +477,8 @@ Expanded the Community preset to include additional available chat/community sig
 ### Phase 4 progress — consolidated capability dashboard
 
 The Streamer.bot tab now presents a readable capability dashboard rather than requiring the owner to interpret a raw diagnostics JSON dump. It summarizes connection state, instance name/version, connected platforms, per-category event counts and a bounded event-name preview, active subscriptions, discovered actions with IDs/enabled state, commands, code triggers and the latest request error. Long action lists are capped with an overflow count. The dashboard uses the existing discovery cache and refresh control; it does not issue extra WebSocket requests or expose the configured WebSocket password. Regression tests cover populated and incomplete catalogs and bounded rendering. GUI and live-instance verification remain outstanding.
+
+
+### Phase 4 progress — catalog-backed cross-platform event presets
+
+Community and Stream Awareness presets now consider a conservative shared vocabulary of common chat, community and stream lifecycle events across recognized connected-platform categories (Twitch, YouTube, Kick, Streamlabs, StreamElements, Patreon, Ko-fi, Tipeee/Tipeee Stream and Treat Stream). This does not assume that every integration exposes the same events: each candidate must exactly match the connected instance's GetEvents catalog before it can be selected. OBS Awareness continues to use the instance's OBS catalog, and the default subscription remains narrow. Per-platform payload semantics, event-specific awareness/reactions and live-instance verification remain outstanding. Automated test execution is intentionally deferred to the project's planned consolidated testing phase.
