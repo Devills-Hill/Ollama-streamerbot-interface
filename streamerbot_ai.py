@@ -1538,6 +1538,18 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             "role": "system",
             "content": character_prompt + "\n\nAdditional operator instructions:\n" + self.settings.system_prompt,
         }]
+        rhythm = self.chat_rhythm_snapshot()
+        messages.append({
+            "role": "system",
+            "content": (
+                "Anonymous recent chat rhythm (aggregate counts only): "
+                f"{rhythm['pace']} pace; {rhythm['messages_last_20_seconds']} messages in 20 seconds; "
+                f"{rhythm['messages_last_minute']} in one minute. "
+                "Adapt naturally: keep replies especially brief during busy chat, avoid adding follow-up questions "
+                "that compete with active conversations, and be more conversational when chat is quiet. "
+                "This is only a rough aggregate, not a measure of any individual viewer's interest or welcome."
+            ),
+        })
         if self.settings.stream_memory_enabled and stream_threads:
             messages.append({
                 "role": "system",
@@ -2104,13 +2116,22 @@ class App(tk.Tk):
         topics = {}
         event_summaries = []
         topic_threads = {}
+        chat_rhythm = {}
         if self.bot:
             snapshot = self.bot.diagnostics_snapshot()
             topics = snapshot.get("stream_topics", {})
             topic_threads = snapshot.get("stream_topic_threads", {})
+            chat_rhythm = snapshot.get("chat_rhythm", {})
             event_summaries = snapshot.get("recent_stream_event_context", [])
         lines = [
             "Conversation memory: rolling recent-message context (see Generation tab).",
+            "",
+            "Community chat rhythm (anonymous aggregate):",
+            f"- Pace: {chat_rhythm.get('pace', 'unknown')}",
+            f"- Messages in last 20 seconds: {chat_rhythm.get('messages_last_20_seconds', 0)}",
+            f"- Messages in last minute: {chat_rhythm.get('messages_last_minute', 0)}",
+            f"- Messages in last 5 minutes: {chat_rhythm.get('messages_last_5_minutes', 0)}",
+            f"- Active conversation signal: {'yes' if chat_rhythm.get('conversation_active') else 'no'}",
             "",
             "Temporary stream topics:",
         ]
