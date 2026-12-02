@@ -2670,6 +2670,18 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             self.stream_is_live = bool(is_live)
 
     @staticmethod
+    def is_eligible_chat_message(data: Any) -> bool:
+        """Ignore synthetic/test and Streamer.bot-internal chat events."""
+        if not isinstance(data, dict):
+            return False
+        metadata = data.get("meta")
+        if isinstance(metadata, dict) and (
+            metadata.get("isTest") is True or metadata.get("internal") is True
+        ):
+            return False
+        return data.get("isTest") is not True
+
+    @staticmethod
     def reply_target_login(reply: Any) -> str:
         """Return the author of the directly replied-to message, not the thread root."""
         if not isinstance(reply, dict):
@@ -2688,6 +2700,8 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             return
         event_name = f"{normalized.source}.{normalized.event_type}".lower()
         data = normalized.data
+        if "chatmessage" in event_name and not self.is_eligible_chat_message(data):
+            return
         if "streamoffline" in event_name or str(data.get("type", "")).lower() == "offline":
             self.reset_stream_session_state(False)
             self.clear_chat_rhythm()
