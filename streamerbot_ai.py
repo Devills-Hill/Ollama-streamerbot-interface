@@ -986,10 +986,27 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
                     raise ValueError("Streamer.bot code-trigger entry is missing its eventName identifier.")
         elif request_name == "GetBroadcaster":
             connected = response.get("connected", [])
+            platforms = response.get("platforms", {})
             if (not isinstance(connected, list) or len(connected) > 32
                     or any(not isinstance(item, str) or not item.strip() or len(item) > 40
                            for item in connected)):
                 raise ValueError("Streamer.bot GetBroadcaster response contains an invalid connected-platform list.")
+            if not isinstance(platforms, dict) or len(platforms) > 32:
+                raise ValueError("Streamer.bot GetBroadcaster response contains an invalid platforms object.")
+            connected_names = {item.casefold() for item in connected}
+            for platform, account in platforms.items():
+                if (not isinstance(platform, str) or not re.fullmatch(r"[a-zA-Z0-9_-]{1,40}", platform)
+                        or not isinstance(account, dict)):
+                    raise ValueError("Streamer.bot GetBroadcaster response contains an invalid platform account.")
+                if connected and platform.casefold() not in connected_names:
+                    raise ValueError("Streamer.bot GetBroadcaster platforms do not match its connected list.")
+                for key, value in account.items():
+                    if not isinstance(key, str) or len(key) > 80:
+                        raise ValueError("Streamer.bot GetBroadcaster response contains an invalid account field.")
+                    if value is not None and not isinstance(value, (str, int, float, bool)):
+                        raise ValueError("Streamer.bot GetBroadcaster response contains an invalid account value.")
+                    if isinstance(value, str) and len(value) > 500:
+                        raise ValueError("Streamer.bot GetBroadcaster response contains an oversized account value.")
         else:
             raise ValueError(f"No discovery response validator is defined for {request_name}.")
         return response
@@ -1596,11 +1613,15 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             self.settings.send_internal if internal is None else bool(internal),
         )
         target = payload["platform"]
-        connected = (self.discovered.get("GetBroadcaster") or {}).get("connected") or []
-        if isinstance(connected, list) and connected:
-            connected_names = {str(item).strip().casefold() for item in connected}
-            if target not in connected_names:
+        broadcaster = self.discovered.get("GetBroadcaster") or {}
+        connected = broadcaster.get("connected")
+        if isinstance(connected, list):
+            connected_names = {item.casefold() for item in connected if isinstance(item, str)}
+            if connected_names and target not in connected_names:
                 raise ConnectionError(f"Streamer.bot does not report {target} as a connected broadcaster platform.")
+            platforms = broadcaster.get("platforms")
+            if isinstance(platforms, dict) and platforms and target not in platforms:
+                raise ConnectionError(f"Streamer.bot has no {target} broadcaster account configured.")
         result = self.request("SendMessage", timeout=10, **payload)
         if not isinstance(result, dict) or result.get("status") != "ok":
             raise RuntimeError("Streamer.bot did not acknowledge the SendMessage request.")
