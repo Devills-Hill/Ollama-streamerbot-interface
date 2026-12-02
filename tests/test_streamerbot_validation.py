@@ -770,3 +770,21 @@ class ContributionStyleTests(unittest.TestCase):
 
     def test_empty_input_is_safe(self):
         self.assertEqual(Chatbot.classify_contribution_style(""), "conversational")
+
+
+class CuriosityContributionTests(unittest.TestCase):
+    def test_science_and_technology_topics_select_curiosity_mode(self):
+        for message in ("I love robotics", "Space is fascinating", "Let's talk about quantum physics",
+                        "I built a computer"):
+            with self.subTest(message=message):
+                self.assertEqual(Chatbot.classify_contribution_style(message), "curiosity")
+
+    def test_questions_still_prioritize_direct_answers(self):
+        self.assertEqual(Chatbot.classify_contribution_style("Why are black holes so interesting?"),
+                         "answer_and_explore")
+
+    def test_support_and_celebration_take_priority_over_topic_keywords(self):
+        self.assertEqual(Chatbot.classify_contribution_style("I'm worried about this robot"),
+                         "supportive")
+        self.assertEqual(Chatbot.classify_contribution_style("Huge win for science!"),
+                         "celebratory")
