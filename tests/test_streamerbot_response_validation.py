@@ -39,6 +39,18 @@ class StreamerbotResponseValidationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             Chatbot.summarize_active_viewers({"status": "ok", "viewers": [{}] * 100001})
 
+    def test_active_viewer_summary_checks_optional_count_consistency(self):
+        valid = {"status": "ok", "viewers": [{}, {}], "count": 2}
+        self.assertEqual(Chatbot.summarize_active_viewers(valid), {
+            "total": 2, "subscribed": 0, "moderators": 0, "broadcasters": 0,
+        })
+        for count in (1, 3, True, "2", -1):
+            with self.subTest(count=count):
+                with self.assertRaises(ValueError):
+                    Chatbot.summarize_active_viewers({
+                        "status": "ok", "viewers": [{}, {}], "count": count,
+                    })
+
     def test_get_broadcaster_accepts_documented_platforms_and_connected_accounts(self):
         response = {
             "status": "ok",
