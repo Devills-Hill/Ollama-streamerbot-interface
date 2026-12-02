@@ -36,10 +36,9 @@ Ollama is expected at `http://127.0.0.1:11434`. Use **Refresh models** to discov
 
 1. Enable the Streamer.bot WebSocket server in its Servers/Clients settings.
 2. Enter the WebSocket address and port in the app (default: `ws://127.0.0.1:8080/`).
-3. Create an action named **Ollama Chatbot Reply** (or change the name in the app).
-4. Add a Twitch **Send Message** sub-action to that action.
-5. Configure it to send the action argument named `message`, using Streamer.bot's argument/variable picker.
-6. Set the action name and your bot's Twitch login in the app, save, then connect.
+3. Enable WebSocket authentication and set a password. Streamer.bot requires authentication for its `SendMessage` request.
+4. Enter that password in the app, along with your bot's Twitch login.
+5. Save settings and connect. The app performs Streamer.bot's challenge-response authentication automatically and sends replies through the Twitch bot account.
 
 The app subscribes to Twitch ChatMessage, StreamOnline, and StreamOffline events. It ignores messages from the bot account itself. A reply is generated only for a message containing the configured bot login as an @mention or a reply whose parent user login matches the bot.
 
@@ -47,7 +46,8 @@ The app subscribes to Twitch ChatMessage, StreamOnline, and StreamOffline events
 
 - The app uses models already available to your Ollama server; it does not download models.
 - The WebSocket password is stored in your local settings file. Keep that file private.
-- Streamer.bot event payloads can vary by version. If reply metadata differs on your installation, inspect the Activity log and adapt the event parser.
+- The app uses Streamer.bot's authenticated SendMessage request to send replies as the connected Twitch bot account.
+- Streamer.bot's chat event contains a user object, message text, and reply thread metadata; the app checks the reply's parent login against your bot login.
 - Conversation context is held in memory and cleared on stream online/offline events.
 
 ## Troubleshooting
