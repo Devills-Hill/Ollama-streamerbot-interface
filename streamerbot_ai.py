@@ -1405,7 +1405,7 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
                     and self.reply_queue.empty()
                     and not self.reply_in_progress
                 )
-                if answer and self.connected.is_set() and self.stream_is_live and still_quiet:
+                if answer and self.settings.proactive_enabled and self.connected.is_set() and self.stream_is_live and still_quiet:
                     self._send_reply(answer)
                 elif answer:
                     self.log("Discarded proactive message because chat activity resumed or the stream ended.")
