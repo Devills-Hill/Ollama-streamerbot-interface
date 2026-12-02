@@ -2,6 +2,11 @@
 
 import json
 import unittest
+import tempfile
+from pathlib import Path
+from unittest.mock import Mock, patch
+
+import streamerbot_ai
 
 from streamerbot_ai import Chatbot, Settings
 
@@ -290,3 +295,76 @@ class ViewerMemoryPrivacyTests(unittest.TestCase):
             })),
             {"123": {"preferred_name": "Ada", "interests": ["robotics"], "community_jokes": ["beep boop"]}},
         )
+
+
+class ViewerMemoryPromptTests(unittest.TestCase):
+    def _ollama_response(self):
+        response = Mock()
+        response.raise_for_status.return_value = None
+        response.json.return_value = {"message": {"content": "Hello there!"}}
+        return response
+
+    def test_generate_includes_only_current_viewer_record(self):
+        with tempfile.TemporaryDirectory() as directory:
+            memory_file = Path(directory) / "viewer_memory.json"
+            memory_file.write_text(json.dumps({
+                "111": {"preferred_name": "Ada", "interests": ["robotics"]},
+                "222": {"preferred_name": "Lin", "interests": ["music"]},
+            }), encoding="utf-8")
+            bot = Chatbot(Settings(model="test-model"), lambda _: None, lambda _: None)
+            with patch.object(streamerbot_ai, "VIEWER_MEMORY_FILE", memory_file), \
+                 patch("streamerbot_ai.requests.post", return_value=self._ollama_response()) as post:
+                bot._generate("Ada", "hello Number 5", "111")
+            messages = post.call_args.kwargs["json"]["messages"]
+            viewer_context = [item["content"] for item in messages
+                              if "owner-curated notes belong only" in item["content"]]
+            self.assertEqual(len(viewer_context), 1)
+            self.assertIn('"preferred_name": "Ada"', viewer_context[0])
+            self.assertNotIn("Lin", viewer_context[0])
+            self.assertNotIn("music", viewer_context[0])
+
+    def test_generate_does_not_add_viewer_context_without_stable_id(self):
+        with tempfile.TemporaryDirectory() as directory:
+            memory_file = Path(directory) / "viewer_memory.json"
+            memory_file.write_text(
+                '{"111": {"preferred_name": "Ada"}}', encoding="utf-8"
+            )
+            bot = Chatbot(Settings(model="test-model"), lambda _: None, lambda _: None)
+            with patch.object(streamerbot_ai, "VIEWER_MEMORY_FILE", memory_file), \
+                 patch("streamerbot_ai.requests.post", return_value=self._ollama_response()) as post:
+                bot._generate("Ada", "hello Number 5", None)
+            messages = post.call_args.kwargs["json"]["messages"]
+            self.assertFalse(any(
+                "owner-curated notes belong only" in item["content"] for item in messages
+            ))
+
+    def test_invalid_viewer_store_fails_closed_without_memory_context(self):
+        with tempfile.TemporaryDirectory() as directory:
+            memory_file = Path(directory) / "viewer_memory.json"
+            memory_file.write_text("{invalid json", encoding="utf-8")
+            logs = []
+            bot = Chatbot(Settings(model="test-model"), logs.append, lambda _: None)
+            with patch.object(streamerbot_ai, "VIEWER_MEMORY_FILE", memory_file), \
+                 patch("streamerbot_ai.requests.post", return_value=self._ollama_response()) as post:
+                bot._generate("Ada", "hello Number 5", "111")
+            messages = post.call_args.kwargs["json"]["messages"]
+            self.assertFalse(any(
+                "owner-curated notes belong only" in item["content"] for item in messages
+            ))
+            self.assertTrue(any("Viewer memory unavailable" in line for line in logs))
+
+
+class ViewerMemoryDeletionTests(unittest.TestCase):
+    def test_delete_one_viewer_preserves_every_other_record(self):
+        raw = json.dumps({
+            "111": {"preferred_name": "Ada"},
+            "222": {"preferred_name": "Lin"},
+        })
+        self.assertEqual(
+            Chatbot.remove_viewer_memory_record(raw, "111"),
+            {"222": {"preferred_name": "Lin"}},
+        )
+
+    def test_delete_requires_numeric_twitch_id(self):
+        with self.assertRaises(ValueError):
+            Chatbot.remove_viewer_memory_record('{"111": {"preferred_name": "Ada"}}', "ada")
