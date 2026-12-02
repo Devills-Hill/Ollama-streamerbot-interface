@@ -1076,6 +1076,41 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             payload["variable"] = str(variable)
         return self.request("TwitchGetUserGlobal", **payload)
 
+    def get_twitch_user_globals(self, variable: str, persisted: bool = False) -> dict[str, Any]:
+        """Fetch one named Twitch user-global across users; never call implicitly."""
+        name = str(variable or "").strip()
+        if not name:
+            raise ValueError("A Twitch user-global variable name is required")
+        if len(name) > 100:
+            raise ValueError("Twitch user-global variable name is too long")
+        # This API returns user IDs/logins/names alongside values. Keep it an
+        # explicit owner-invoked primitive; never feed its response to prompts.
+        return self.request("TwitchGetUserGlobals", variable=name, persisted=bool(persisted))
+
+    def get_credits(self) -> dict[str, Any]:
+        """Fetch the current credits data only when explicitly requested."""
+        return self.request("GetCredits")
+
+    @staticmethod
+    def summarize_credits(response: dict[str, Any]) -> dict[str, int]:
+        """Reduce credits to event-category counts; discard all names and identities."""
+        if not isinstance(response, dict) or response.get("status") != "ok":
+            return {}
+        events = response.get("events")
+        if not isinstance(events, dict):
+            return {}
+        allowed = (
+            "follows", "cheers", "subs", "resubs", "giftsubs", "giftbombs",
+            "raided", "rewardredemptions", "goalcontributions", "gameupdates",
+            "pyramids", "hypetrains",
+        )
+        summary = {}
+        for category in allowed:
+            records = events.get(category)
+            if isinstance(records, list):
+                summary[category] = min(len(records), 100000)
+        return summary
+
     def get_user_pronouns(self, user_login: str) -> dict[str, Any]:
         if not str(user_login).strip():
             raise ValueError("A Twitch login is required")
