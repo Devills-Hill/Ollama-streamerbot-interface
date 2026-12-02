@@ -929,6 +929,68 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             self.viewer_reply_times.clear()
         self.last_chat_activity = time.monotonic()
 
+    @staticmethod
+    def format_capability_dashboard(snapshot: dict[str, Any]) -> str:
+        """Render a concise, secret-free overview of discovered Streamer.bot capabilities."""
+        if not isinstance(snapshot, dict):
+            return "No capability information is available."
+        lines = [
+            "STREAMER.BOT CAPABILITY DASHBOARD",
+            f"Connection: {snapshot.get('connection', 'unknown')}",
+        ]
+        info = snapshot.get("instance") if isinstance(snapshot.get("instance"), dict) else {}
+        instance_name = str(info.get("name") or "Unknown instance")
+        version = str(info.get("version") or "version not reported")
+        lines.extend([f"Instance: {instance_name} ({version})", ""])
+        platforms = snapshot.get("connected_platforms", [])
+        if isinstance(platforms, list):
+            lines.append("Connected platforms: " + (", ".join(map(str, platforms[:12])) or "none reported"))
+        else:
+            lines.append("Connected platforms: not discovered")
+        lines.append("")
+        catalog = snapshot.get("event_catalog", {})
+        lines.append("EVENT CATALOG")
+        if isinstance(catalog, dict) and catalog:
+            for category, names in sorted(catalog.items(), key=lambda item: str(item[0]).casefold()):
+                valid_names = [str(name) for name in names] if isinstance(names, list) else []
+                preview = ", ".join(valid_names[:12]) or "no event names"
+                suffix = f" (+{len(valid_names) - 12} more)" if len(valid_names) > 12 else ""
+                lines.append(f"- {category}: {len(valid_names)} event(s) — {preview}{suffix}")
+        else:
+            lines.append("- Not available; connect and refresh capabilities.")
+        subscriptions = snapshot.get("subscriptions", {})
+        lines.extend(["", "ACTIVE SUBSCRIPTIONS"])
+        if isinstance(subscriptions, dict) and subscriptions:
+            for category, names in sorted(subscriptions.items(), key=lambda item: str(item[0]).casefold()):
+                valid_names = [str(name) for name in names] if isinstance(names, list) else []
+                lines.append(f"- {category}: {', '.join(valid_names) or 'none'}")
+        else:
+            lines.append("- None")
+        for heading, key, field in (
+            ("ACTIONS", "actions", "name"),
+            ("CHAT COMMANDS", "commands", None),
+            ("CODE TRIGGERS", "code_triggers", None),
+        ):
+            values = snapshot.get(key, [])
+            lines.extend(["", heading])
+            if not isinstance(values, list) or not values:
+                lines.append("- None discovered")
+                continue
+            if field:
+                names = [
+                    f"{item.get(field, 'Unnamed')} [ID: {item.get('id', 'unknown')}; enabled: {item.get('enabled', 'unknown')}]"
+                    for item in values if isinstance(item, dict)
+                ]
+            else:
+                names = [str(item) for item in values]
+            lines.extend(f"- {name}" for name in names[:30])
+            if len(names) > 30:
+                lines.append(f"- … and {len(names) - 30} more")
+        error = str(snapshot.get("last_request_error") or "").strip()
+        if error:
+            lines.extend(["", f"Last request error ({snapshot.get('last_request_error_at', 'time unknown')}): {error}"])
+        return "\n".join(lines)
+
     def diagnostics_snapshot(self) -> dict[str, Any]:
         """Return a read-only, secret-free snapshot of current WebSocket state."""
         catalog = self.discovered.get("GetEvents", {}).get("events", {})
@@ -944,6 +1006,7 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             "connection": "connected" if self.connected.is_set() else "disconnected",
             "websocket_endpoint": self.settings.stream_url,
             "instance": self.instance_info if isinstance(self.instance_info, dict) else {},
+            "connected_platforms": list((self.discovered.get("GetBroadcaster") or {}).get("connected") or []),
             "subscriptions": {key: list(value) for key, value in self.active_subscriptions.items()},
             "event_catalog": event_names,
             "actions": [
@@ -2679,9 +2742,9 @@ class App(tk.Tk):
         ttk.Button(ws_tools, text="Apply subscriptions", command=self.apply_streamerbot_subscriptions).pack(side="left", padx=8)
         ttk.Label(connection, text="Default: Twitch chat + stream start/end. Use Refresh capabilities to discover the event names supported by your instance.").pack(anchor="w", pady=(0, 4))
 
-        diagnostics_frame = ttk.LabelFrame(connection, text="WebSocket diagnostics", padding=6)
+        diagnostics_frame = ttk.LabelFrame(connection, text="Capability dashboard", padding=6)
         diagnostics_frame.pack(fill="both", expand=True, pady=(4, 6))
-        ttk.Button(diagnostics_frame, text="Refresh diagnostics", command=self.refresh_diagnostics).pack(anchor="w")
+        ttk.Button(diagnostics_frame, text="Refresh dashboard", command=self.refresh_diagnostics).pack(anchor="w")
         self.diagnostics_text = tk.Text(diagnostics_frame, height=10, wrap="word", state="disabled")
         self.diagnostics_text.pack(fill="both", expand=True, pady=(4, 0))
         self._render_diagnostics({"message": "Connect to Streamer.bot, then refresh diagnostics."})
@@ -3264,7 +3327,7 @@ class App(tk.Tk):
     def _render_diagnostics(self, snapshot):
         if not hasattr(self, "diagnostics_text"):
             return
-        rendered = snapshot.get("message") or json.dumps(snapshot, indent=2, ensure_ascii=False, default=str)
+        rendered = snapshot.get("message") or Chatbot.format_capability_dashboard(snapshot)
         self.diagnostics_text.configure(state="normal")
         self.diagnostics_text.delete("1.0", "end")
         self.diagnostics_text.insert("1.0", rendered)
