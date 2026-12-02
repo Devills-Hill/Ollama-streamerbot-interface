@@ -1432,7 +1432,7 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
         while len(remaining) > max_chars:
             window = remaining[:max_chars + 1]
             # Prefer a whitespace boundary so normal words are not broken.
-            boundaries = list(re.finditer(r"\\s+", window))
+            boundaries = list(re.finditer(r"\s+", window))
             if boundaries and boundaries[-1].start() > 0:
                 boundary = boundaries[-1]
                 cut = boundary.start()
