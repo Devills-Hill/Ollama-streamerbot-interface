@@ -1262,10 +1262,12 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
         return self.request("GetActiveViewers")
 
     def get_twitch_emotes(self) -> dict[str, Any]:
-        return self.request("TwitchGetEmotes")
+        """Fetch Twitch emotes and discard image URLs and provider-specific metadata."""
+        return self.validate_emote_response(self.request("TwitchGetEmotes"))
 
     def get_youtube_emotes(self) -> dict[str, Any]:
-        return self.request("YouTubeGetEmotes")
+        """Fetch YouTube emotes through the same bounded, metadata-only validator."""
+        return self.validate_emote_response(self.request("YouTubeGetEmotes"))
 
     def get_info(self) -> dict[str, Any]:
         """Fetch instance metadata through the same validator used by capability discovery."""
@@ -1735,8 +1737,36 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             "or speculate about it): " + value
         )
 
+    @staticmethod
+    def validate_user_pronouns_response(
+        response: dict[str, Any], expected_login: str = ""
+    ) -> dict[str, Any]:
+        """Validate GetUserPronouns and retain only the minimal pronoun hint."""
+        if not isinstance(response, dict) or response.get("status") != "ok":
+            raise ValueError("Streamer.bot returned an unsuccessful GetUserPronouns response.")
+        returned_login = response.get("userLogin")
+        expected = str(expected_login or "").strip().casefold()
+        if returned_login is not None:
+            if (not isinstance(returned_login, str)
+                    or not re.fullmatch(r"[a-z0-9_]{1,25}", returned_login)
+                    or (expected and returned_login.casefold() != expected)):
+                raise ValueError("Streamer.bot returned a pronoun response for a different Twitch login.")
+        pronoun = response.get("pronoun")
+        if not isinstance(pronoun, dict) or not isinstance(pronoun.get("userFound"), bool):
+            raise ValueError("Streamer.bot returned a malformed Twitch pronoun record.")
+        clean_pronoun: dict[str, Any] = {"userFound": pronoun["userFound"]}
+        if pronoun["userFound"]:
+            value = pronoun.get("pronounsPlain") or pronoun.get("pronouns")
+            if (not isinstance(value, str) or not value.strip() or len(value.strip()) > 40
+                    or not re.fullmatch(r"[A-Za-z][A-Za-z /_-]{0,39}", value.strip())):
+                raise ValueError("Streamer.bot returned an invalid Twitch pronoun value.")
+            clean_pronoun["pronounsPlain"] = value.strip()
+        return {"status": "ok", "pronoun": clean_pronoun}
+
     def get_user_pronouns(self, user_login: str) -> dict[str, Any]:
-        return self.request("GetUserPronouns", **self.build_user_pronouns_payload(user_login))
+        payload = self.build_user_pronouns_payload(user_login)
+        response = self.request("GetUserPronouns", **payload)
+        return self.validate_user_pronouns_response(response, payload["userLogin"])
 
     def get_pronoun_prompt_context(self, user_login: str) -> str:
         """Fetch pronouns only for an explicitly enabled, addressed Twitch reply."""
