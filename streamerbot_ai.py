@@ -296,6 +296,7 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
         self.stream_event_type_counts: dict[str, int] = {}
         self.stream_topic_counts: dict[str, int] = {}
         self.stream_topic_threads: dict[str, dict[str, int]] = {}
+        self.stream_question_threads: dict[str, dict[str, int]] = {}
         self.stream_topic_turn = 0
         self.event_reaction_times: list[float] = []
         self.event_reaction_lock = threading.Lock()
@@ -936,6 +937,7 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             "recent_stream_event_context": list(self.stream_event_context[-6:]),
             "stream_topics": dict(self.stream_topic_counts),
             "stream_topic_threads": {topic: dict(details) for topic, details in self.stream_topic_threads.items()},
+            "stream_question_threads": {topic: dict(details) for topic, details in self.stream_question_threads.items()},
             "stream_topic_turn": self.stream_topic_turn,
             "chat_rhythm": self.chat_rhythm_snapshot(),
         }
@@ -1425,6 +1427,58 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
         ))
         return summaries[:max(0, int(limit))]
 
+    @staticmethod
+    def is_question_like(message: str) -> bool:
+        text = str(message or "").strip().casefold()
+        if not text:
+            return False
+        return text.endswith("?") or bool(re.match(
+            r"^(?:what|why|how|when|where|who|which|can|could|would|should|is|are|am|do|does|did|will|has|have)\\b",
+            text,
+        )) or any(cue in text for cue in ("anyone know", "can someone explain", "i wonder if"))
+
+    @staticmethod
+    def summarize_question_threads(
+        threads: dict[str, dict[str, int]], current_turn: int, limit: int = 4,
+    ) -> list[dict[str, Any]]:
+        """Summarize recent question themes without claiming they remain unanswered."""
+        summaries = []
+        for topic, details in threads.items():
+            age = max(0, int(current_turn) - int(details.get("last_turn", 0)))
+            if age > 6:
+                continue
+            summaries.append({
+                "topic": topic,
+                "occurrences": max(0, int(details.get("occurrences", 0))),
+                "age_turns": age,
+                "status": "active" if age <= 2 else "recent",
+            })
+        summaries.sort(key=lambda item: (
+            0 if item["status"] == "active" else 1, item["age_turns"],
+            -item["occurrences"], item["topic"],
+        ))
+        return summaries[:max(0, int(limit))]
+
+    def _remember_stream_question(self, message: str):
+        """Keep only keyword themes from explicit questions; never store the question itself."""
+        if not self.settings.stream_memory_enabled or not self.is_question_like(message):
+            return
+        topics = self.extract_stream_topics(message)
+        if len(topics) < 2:
+            return
+        key = " + ".join(sorted(set(topics))[:3])
+        with self.context_lock:
+            thread = self.stream_question_threads.setdefault(
+                key, {"occurrences": 0, "last_turn": 0}
+            )
+            thread["occurrences"] += 1
+            thread["last_turn"] = self.stream_topic_turn
+            ranked = sorted(
+                self.stream_question_threads.items(),
+                key=lambda item: (-item[1]["last_turn"], -item[1]["occurrences"], item[0]),
+            )[:8]
+            self.stream_question_threads = dict(ranked)
+
     def _remember_stream_topics(self, message: str):
         if not self.settings.stream_memory_enabled:
             return
@@ -1449,6 +1503,7 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             self.personality_state_remaining_turns = 0
             self.stream_topic_counts.clear()
             self.stream_topic_threads.clear()
+            self.stream_question_threads.clear()
             self.stream_topic_turn = 0
             self.stream_event_context.clear()
             self.stream_event_counts.clear()
@@ -1505,6 +1560,7 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
                 self.stream_event_type_counts.clear()
                 self.stream_topic_counts.clear()
                 self.stream_topic_threads.clear()
+                self.stream_question_threads.clear()
                 self.stream_topic_turn = 0
                 self.current_personality_state = "thoughtful"
                 self.personality_state_remaining_turns = 0
@@ -1566,6 +1622,7 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
         if mentioned or is_reply_to_bot:
             self._remember_stream_topics(text)
             self._remember_stream_thread(text)
+            self._remember_stream_question(text)
             viewer_id = self.extract_twitch_user_id(normalized.source, chatter, data)
             try:
                 self.reply_queue.put_nowait((display, text, viewer_id))
@@ -1769,6 +1826,9 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             )
             stream_threads = [item for item in stream_thread_summaries
                               if item["status"] in {"active", "recent"}]
+            question_threads = self.summarize_question_threads(
+                self.stream_question_threads, self.stream_topic_turn, limit=4
+            )
         with self.context_lock:
             state, remaining = self.advance_personality_state(
                 prompt, self.current_personality_state,
@@ -1882,6 +1942,24 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
                         f"- {item['topic']}: {item['mentions']} mentions; {item['status']} "
                         f"({item['age_turns']} addressed turns ago)"
                         for item in stream_threads
+                    )
+                ),
+            })
+        if self.settings.stream_memory_enabled and question_threads:
+            messages.append({
+                "role": "system",
+                "content": (
+                    "These are recent question-topic themes from messages that explicitly addressed Number 5. "
+                    "Only generic keywords, occurrence counts and addressed-turn recency are retained; the original "
+                    "questions and viewer identities are not. This is a lightweight topic index, NOT an unresolved-"
+                    "question list: a question may already have been answered, and keyword overlap does not prove "
+                    "two messages ask the same thing. Use a theme only if the current message clearly connects. "
+                    "Answer the current message on its own merits; never claim an old question is unanswered, "
+                    "promise a follow-up, or invent missing conversation history.\\n"
+                    + "\\n".join(
+                        f"- {item['topic']}: {item['occurrences']} question-theme occurrence(s); "
+                        f"{item['status']} ({item['age_turns']} addressed turn(s) ago)"
+                        for item in question_threads
                     )
                 ),
             })
@@ -2471,12 +2549,14 @@ class App(tk.Tk):
         event_summaries = []
         event_type_counts = {}
         topic_threads = {}
+        question_threads = {}
         chat_rhythm = {}
         topic_turn = 0
         if self.bot:
             snapshot = self.bot.diagnostics_snapshot()
             topics = snapshot.get("stream_topics", {})
             topic_threads = snapshot.get("stream_topic_threads", {})
+            question_threads = snapshot.get("stream_question_threads", {})
             topic_turn = snapshot.get("stream_topic_turn", 0)
             chat_rhythm = snapshot.get("chat_rhythm", {})
             event_summaries = snapshot.get("recent_stream_event_context", [])
@@ -2508,6 +2588,16 @@ class App(tk.Tk):
         lines.append("- Freshness advances only when a viewer message addresses Number 5; cooling/dormant topics are not sent to Ollama.")
         if not topic_threads:
             lines.append("- No topic threads retained.")
+        lines.extend(["", "Recent question themes (keyword-only; not an unanswered-question tracker):"])
+        question_summaries = Chatbot.summarize_question_threads(question_threads, topic_turn, limit=8)
+        lines.extend(
+            f"- {item['topic']} — {item['occurrences']} occurrence(s); {item['status']} "
+            f"({item['age_turns']} addressed turn(s) ago)"
+            for item in question_summaries
+        )
+        lines.append("- A recorded question theme does not mean a question remains unanswered.")
+        if not question_threads:
+            lines.append("- No question themes retained.")
         lines.extend(["", "Stream event tally (since StreamOnline; event types/counts only):"])
         lines.extend(f"- {name}: {count}" for name, count in sorted(event_type_counts.items()))
         if not event_type_counts:
