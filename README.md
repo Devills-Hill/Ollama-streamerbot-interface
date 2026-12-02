@@ -232,3 +232,8 @@ When Streamer.bot event awareness is enabled, Number 5 now receives a bounded ta
 ## Owner-curated stream traditions
 
 The Memory tab supports up to 30 optional milestone rules tied to observed Streamer.bot event counts. Each rule specifies a source/event key, a count interval and a short owner-written note—for example, a small celebration every 10 follows. A rule becomes eligible as the tally reaches its interval, but it never sends a message by itself: it is only optional context for a reply when event awareness is enabled. Notes are validated, event counts remain aggregate, and Number 5 is instructed not to force celebrations, invent details or attribute events to individual viewers. Regression tests added; execution and live-instance verification remain pending.
+
+
+### First milestones and recurring traditions
+
+Owner-curated event-count rules distinguish a first configured milestone from an established recurring tradition. For example, a rule every 10 follows labels the 10th observed follow as the first milestone and the 20th as recurring tradition milestone #2; the current aggregate count is shown separately. This is based only on observed event counts—not unique viewers, individual participation, or proof that the same people returned. The latest reached interval is optional reply context, not an announcement queue, and it never sends a message by itself.
