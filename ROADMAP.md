@@ -551,3 +551,8 @@ Added reusable, independently testable payload builders for GetGlobals/GetGlobal
 ### Phase 4 progress — strict privacy-safe response validation
 
 Hardened the active-viewer summary to reject malformed or excessively large viewer lists and invalid role/subscription fields before reducing records to anonymous aggregate counts. Added a reusable GetGlobal response validator that requires a successful response, an exact requested-variable echo and a sanitized scalar value before selected globals can enter the prompt bridge. Regression tests cover malformed payloads, response mismatch, bounds and identity removal. These are implementation changes only; full tests and live Streamer.bot verification remain deferred.
+
+
+### Phase 4 progress — capability discovery response validation
+
+Added strict response-shape validation for GetInfo, GetEvents, GetBroadcaster, GetActions, GetCommands and GetCodeTriggers. Discovery results are validated before they are cached or exposed to UI callbacks. Catalog/list sizes and text fields are bounded, malformed descriptors are rejected, and code-trigger entries must carry their actual eventName identifier. Invalid discovery results remain unavailable rather than being treated as an empty successful capability list. Regression tests cover valid and malformed response shapes. Full test execution and live-instance verification remain deferred.
