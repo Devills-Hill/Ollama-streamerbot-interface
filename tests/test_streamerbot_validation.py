@@ -1,0 +1,98 @@
+"""Validation and normalization tests for the Streamer.bot integration."""
+
+import unittest
+
+from streamerbot_ai import Chatbot
+
+
+class SubscriptionTests(unittest.TestCase):
+    def test_parses_and_deduplicates_subscription_names(self):
+        self.assertEqual(
+            Chatbot.parse_subscriptions('{"Twitch": ["ChatMessage", "Follow", "Follow"], "OBS": ["SceneChanged"]}'),
+            {"Twitch": ["ChatMessage", "Follow"], "OBS": ["SceneChanged"]},
+        )
+
+    def test_rejects_invalid_subscription_shapes(self):
+        for raw in ('[]', '"Twitch"', '{"Twitch": "ChatMessage"}', '{"Twitch": [1]}', '{}'):
+            with self.subTest(raw=raw), self.assertRaises(ValueError):
+                Chatbot.parse_subscriptions(raw)
+
+
+class EventNormalizationTests(unittest.TestCase):
+    def test_normalizes_standard_event_envelope(self):
+        normalized = Chatbot.normalize_event({
+            "timeStamp": "2026-01-02T03:04:05Z",
+            "event": {"source": "Twitch", "type": "Follow"},
+            "data": {"count": 1},
+        })
+        self.assertEqual(normalized.source, "Twitch")
+        self.assertEqual(normalized.event_type, "Follow")
+        self.assertEqual(normalized.data, {"count": 1})
+        self.assertIsNotNone(normalized.parsed_timestamp)
+        self.assertEqual(normalized.timestamp, "2026-01-02T03:04:05Z")
+
+    def test_preserves_unknown_timestamp_and_legacy_event_name(self):
+        normalized = Chatbot.normalize_event({
+            "timestamp": "not-a-date",
+            "event": "Follow",
+            "data": {},
+        })
+        self.assertEqual(normalized.event_type, "Follow")
+        self.assertEqual(normalized.timestamp, "not-a-date")
+        self.assertIsNone(normalized.parsed_timestamp)
+
+    def test_rejects_malformed_event_data(self):
+        with self.assertRaises(TypeError):
+            Chatbot.normalize_event({"event": {"source": "Twitch", "type": "Follow"}, "data": []})
+
+    def test_deduplication_key_requires_explicit_id(self):
+        plain = Chatbot.normalize_event({"event": {"source": "Twitch", "type": "Follow"}, "data": {"userName": "viewer"}})
+        identified = Chatbot.normalize_event({"event": {"source": "Twitch", "type": "Follow"}, "data": {"eventId": "evt-123"}})
+        self.assertIsNone(Chatbot._stable_event_key(plain))
+        self.assertEqual(Chatbot._stable_event_key(identified), Chatbot._stable_event_key(identified))
+        self.assertNotEqual(
+            Chatbot._stable_event_key(identified),
+            Chatbot._stable_event_key(Chatbot.normalize_event({
+                "event": {"source": "Twitch", "type": "Follow"}, "data": {"eventId": "evt-456"}
+            })),
+        )
+
+
+class ActionValidationTests(unittest.TestCase):
+    def test_allowlist_requires_string_ids_and_deduplicates(self):
+        self.assertEqual(Chatbot.parse_action_allowlist('["abc", "def", "abc"]'), ["abc", "def"])
+        with self.assertRaises(ValueError):
+            Chatbot.parse_action_allowlist('["abc", 42]')
+
+    def test_schema_enforces_required_types_ranges_and_enum(self):
+        schemas = Chatbot.parse_action_argument_schemas(
+            '{"action-1": {"count": {"type": "integer", "required": true, "min": 1, "max": 5}, '
+            '"mode": {"type": "string", "enum": ["safe", "test"]}}}'
+        )
+        self.assertEqual(
+            Chatbot.validate_action_argument_values(
+                "action-1", {"action-1": {"count": 3, "mode": "safe"}}, schemas
+            ),
+            {"count": 3, "mode": "safe"},
+        )
+        invalid = [
+            {"count": 0, "mode": "safe"},
+            {"count": 3, "mode": "unsafe"},
+            {"count": True, "mode": "safe"},
+        ]
+        for values in invalid:
+            with self.subTest(values=values), self.assertRaises(ValueError):
+                Chatbot.validate_action_argument_values("action-1", {"action-1": values}, schemas)
+
+    def test_schema_requires_defaults_and_rejects_unknown_arguments(self):
+        schemas = Chatbot.parse_action_argument_schemas(
+            '{"action-1": {"requiredValue": {"type": "string", "required": true}}}'
+        )
+        with self.assertRaises(ValueError):
+            Chatbot.validate_action_argument_values("action-1", {}, schemas)
+        with self.assertRaises(ValueError):
+            Chatbot.validate_action_argument_values("action-1", {"action-1": {"extra": "no"}}, schemas)
+
+
+if __name__ == "__main__":
+    unittest.main()
