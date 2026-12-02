@@ -207,3 +207,8 @@ Number 5 also has a curiosity contribution mode for non-question messages about 
 ## Learning and corrections in conversation
 
 Number 5 can recognise possible explanations and corrections in a message that already addresses him. He is guided to acknowledge corrections without defensiveness, reconsider earlier statements, connect explanations to the current discussion, and distinguish a viewer's claim from verified fact. When uncertain, he should say so rather than pretend certainty. This is conversational learning only: no new persistent fact store is created, and the information remains limited to the existing bounded conversation context. Regression tests cover correction, explanation, ordinary-chat and precedence cues.
+
+
+### A sense of wonder
+
+A dedicated, transient **wonder** contribution mode recognises messages about surprising or beautiful connections. It encourages Number 5 to link a subject to one unexpectedly related everyday object, natural pattern or scientific idea, explaining the connection simply and vividly. He must not stretch analogies, stack trivia or present uncertain connections as facts. Direct questions, empathy and celebration keep priority. Regression tests are included; execution and live-model verification remain pending.
