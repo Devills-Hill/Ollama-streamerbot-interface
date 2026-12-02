@@ -2610,6 +2610,22 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             )
         self.log(f"Stream awareness updated [{category}]: {normalized.source or 'Streamer.bot'} {normalized.event_type}")
 
+    def reset_stream_session_state(self, is_live: bool) -> None:
+        """Reset all ephemeral conversation, stream, event and personality state at a lifecycle boundary."""
+        with self.context_lock:
+            self.context.clear()
+            self.stream_event_context.clear()
+            self.viewer_event_context.clear()
+            self.stream_event_counts.clear()
+            self.stream_event_type_counts.clear()
+            self.stream_topic_counts.clear()
+            self.stream_topic_threads.clear()
+            self.stream_question_threads.clear()
+            self.stream_topic_turn = 0
+            self.current_personality_state = "thoughtful"
+            self.personality_state_remaining_turns = 0
+            self.stream_is_live = bool(is_live)
+
     def _handle_event(self, event: dict[str, Any]):
         normalized = self.normalize_event(event)
         if self._is_duplicate_event(normalized):
@@ -2617,37 +2633,13 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
         event_name = f"{normalized.source}.{normalized.event_type}".lower()
         data = normalized.data
         if "streamoffline" in event_name or str(data.get("type", "")).lower() == "offline":
-            self.stream_is_live = False
+            self.reset_stream_session_state(False)
             self.clear_chat_rhythm()
-            with self.context_lock:
-                self.context.clear()
-                self.stream_event_context.clear()
-                self.viewer_event_context.clear()
-                self.stream_event_counts.clear()
-                self.stream_event_type_counts.clear()
-                self.stream_topic_counts.clear()
-                self.stream_topic_threads.clear()
-                self.stream_question_threads.clear()
-                self.stream_topic_turn = 0
-                self.current_personality_state = "thoughtful"
-                self.personality_state_remaining_turns = 0
             self.log("Stream ended — conversation and stream memory cleared")
             return
         if "streamonline" in event_name:
-            self.stream_is_live = True
+            self.reset_stream_session_state(True)
             self.clear_chat_rhythm()
-            with self.context_lock:
-                self.context.clear()
-                self.stream_event_context.clear()
-                self.viewer_event_context.clear()
-                self.stream_event_counts.clear()
-                self.stream_event_type_counts.clear()
-                self.stream_topic_counts.clear()
-                self.stream_topic_threads.clear()
-                self.stream_question_threads.clear()
-                self.stream_topic_turn = 0
-                self.current_personality_state = "thoughtful"
-                self.personality_state_remaining_turns = 0
             self._remember_stream_event(normalized)
             self.log("Stream started — fresh conversation and stream awareness context")
             return
