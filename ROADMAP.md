@@ -160,7 +160,7 @@ The current application uses the WebSocket for a narrow subscription to chat and
 - [x] **User context:** support GetUserPronouns only when enabled and useful, respecting missing/unavailable data (default-off UI switch; lookup only for addressed Twitch replies; validated short pronoun label only; missing data/request failures omitted; no storage; regression tests added, execution/live verification pending).
   - [x] Add an explicit Twitch-scoped GetUserPronouns request helper with Twitch login syntax validation.
   - [x] Add an opt-in prompt bridge using the current speaker's Twitch login; never pass the login or full response to Ollama, and never persist pronouns.
-- [x] **Credits:** explicit read-only GetCredits request plus an identity-free summary of bounded event-category counts; TestCredits/ClearCredits are not exposed through normal bot behaviour (tests added, execution/live verification pending).
+- [x] **Credits:** explicit read-only GetCredits request plus `get_credits_summary()`, which validates and returns only identity-free bounded event-category counts; raw results remain available only through the explicit owner-requested helper. TestCredits/ClearCredits are not exposed through normal bot behaviour (tests added, execution/live verification pending).
 - [x] Keep request methods capability-aware: cache successful request support and definitive unsupported/unauthorized responses per WebSocket connection, reject repeat known failures locally, distinguish permission errors, and leave transient failures retryable. Regression tests added; consolidated test execution and live-instance verification remain pending.
 
 ### 4.6 Safe action execution and permissions
