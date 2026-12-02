@@ -1431,6 +1431,10 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
         """Fetch the current credits data only when explicitly requested."""
         return self.request("GetCredits")
 
+    def get_credits_summary(self) -> dict[str, int]:
+        """Fetch credits and immediately return identity-free category counts."""
+        return self.summarize_credits(self.get_credits())
+
     @staticmethod
     def summarize_credits(response: dict[str, Any]) -> dict[str, int]:
         """Validate credits records and reduce them to counts without retaining identities."""
