@@ -652,3 +652,13 @@ Added offline unit tests for the local model evaluation runner. They verify the 
 ### Model-aware prompt scaffolding
 
 The reply generator now reads Ollama's `/api/show` metadata once per selected model and caches a conservative prompt profile based on the reported parameter size: compact below 8B, standard from 8B to under 30B, and high-capacity at 30B or above. If metadata is unavailable or malformed, it safely uses the standard profile. These profiles adjust only instruction density and context-handling guidance; the versioned Number 5 identity, safety boundaries, personality traits and state remain unchanged. The local evaluation runner uses the same profile selection. Regression tests cover size classification and identity invariance across profiles. These are heuristics, not quality rankings; real model comparison remains necessary.
+
+### Streamer.bot protocol documentation audit
+
+Reviewed the current official WebSocket authentication, request/response, subscription, request reference and Twitch.ChatMessage event schemas. The SHA-256/base64 challenge-response sequence, optional-versus-enforced authentication model, correlated request IDs, Subscribe/UnSubscribe payload structure, SendMessage payload and Twitch chat envelope are consistent with the documented protocol. Live-instance verification is still required.
+
+The audit found and corrected two Twitch chat edge cases:
+- When replying inside an existing thread, the directly replied-to message author (`reply.userLogin`) must take precedence over the thread-root author (`reply.threadUserLogin`). Otherwise a reply directly to Number 5 can be missed when the thread root belongs to another viewer.
+- Synthetic test messages and Streamer.bot-internal chat messages are now ignored using the documented top-level and `meta` flags, preventing test/internal traffic from triggering chatbot replies.
+
+Added regression coverage for direct reply-target precedence, thread-root fallback, malformed reply metadata, and test/internal chat filtering. Tests have not been executed; live protocol verification remains pending.
