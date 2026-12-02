@@ -161,6 +161,39 @@ class WebSocketRequestTests(unittest.TestCase):
 
         self.assertEqual(sent, [])
 
+    def test_subscription_catalog_accepts_supported_names_case_insensitively(self):
+        Chatbot.validate_subscriptions_against_catalog(
+            {"Twitch": ["ChatMessage", "Follow"]},
+            {"Twitch": ["chatmessage", "follow", "Raid"]},
+        )
+
+    def test_subscription_catalog_rejects_unknown_category_before_unsubscribe(self):
+        self.bot.connected.set()
+        self.bot.discovered["GetEvents"] = {"events": {"Twitch": ["ChatMessage"]}}
+        sent = []
+        self.bot.request = lambda name, **kwargs: sent.append(name) or {"status": "ok"}
+
+        with self.assertRaisesRegex(ValueError, "Unknown Streamer.bot event category"):
+            self.bot.apply_subscriptions({"YouTube": ["Message"]})
+
+        self.assertEqual(sent, [])
+
+    def test_subscription_catalog_rejects_unknown_event_before_unsubscribe(self):
+        self.bot.connected.set()
+        self.bot.discovered["GetEvents"] = {"events": {"Twitch": ["ChatMessage", "Follow"]}}
+        sent = []
+        self.bot.request = lambda name, **kwargs: sent.append(name) or {"status": "ok"}
+
+        with self.assertRaisesRegex(ValueError, "Unsupported Streamer.bot event"):
+            self.bot.apply_subscriptions({"Twitch": ["NotARealEvent"]})
+
+        self.assertEqual(sent, [])
+
+    def test_subscription_catalog_allows_server_validation_when_unavailable(self):
+        Chatbot.validate_subscriptions_against_catalog(
+            {"Twitch": ["FutureEvent"]}, None
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
