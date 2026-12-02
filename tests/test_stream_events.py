@@ -3,7 +3,7 @@
 import unittest
 from datetime import datetime, timezone
 
-from streamerbot_ai import Chatbot, NormalizedEvent
+from streamerbot_ai import Chatbot, NormalizedEvent, Settings
 
 
 def event(source, event_type, data=None):
@@ -120,3 +120,8 @@ class CommunityMilestoneTests(unittest.TestCase):
             '[{"event":"twitch/Follow","every":5,"note":"Community tradition"}]'
         )
         self.assertEqual(Chatbot.active_community_milestones(rules, {"twitch/Raid": 50}), [])
+
+
+class CommunityMilestoneSettingsTests(unittest.TestCase):
+    def test_milestone_rules_have_a_backward_compatible_empty_default(self):
+        self.assertEqual(Settings().community_milestones_json, "[]")
