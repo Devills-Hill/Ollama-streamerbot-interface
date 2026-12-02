@@ -95,3 +95,8 @@ MIT
 ### Reconnect lifecycle protection
 
 Capability discovery is tied to the connection generation that started it. If the socket disconnects or a newer connection supersedes it while a discovery request is in flight, the old discovery worker discards its result and stops before issuing further requests. This prevents stale instance metadata and action/event catalogs from replacing information discovered from the current Streamer.bot session. The reconnect loop still performs a fresh Hello/authentication/Subscribe sequence and starts a new discovery pass after each successful connection. Unit tests cover stale workers before a request and a connection change during a request; execution remains pending.
+
+
+### Worker lifecycle
+
+The start/stop lifecycle now guards startup with a lock and reuses an existing reply consumer if it is still alive. This matters when an Ollama generation is in progress as Stop is pressed: restarting the socket supervisor will not create a second thread consuming the same reply queue. Focused tests cover reusing a live reply worker and creating one when none exists. These tests have been added but not executed yet.
