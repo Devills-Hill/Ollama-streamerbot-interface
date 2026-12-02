@@ -304,3 +304,8 @@ The event-awareness classifier now strips recognized platform prefixes (Twitch, 
 ### Streamer.bot application-event awareness
 
 Added a separate privacy-reduced `application` event family for Streamer.bot action/command changes, custom and raw action/subaction signals, and application lifecycle notifications. These are treated as awareness metadata, never as chat messages or execution instructions. The shared event summary still excludes action/command names, arguments, free text, identities and raw payloads; only the existing bounded numeric metric allowlist is retained. Exact subscribable event names are validated against the connected GetEvents catalog. Live-instance verification remains outstanding.
+
+
+### Capability-aware WebSocket requests
+
+WebSocket request handling now records successful request support and definitive unsupported/unauthorized responses for the current connection. Repeated known unsupported or permission-denied requests are rejected locally with explicit errors; transient failures are not cached and can be retried. The cache resets on reconnect so a changed Streamer.bot instance or permission configuration can be rediscovered. This does not bypass Streamer.bot permissions or assume that a request exists: live capability discovery remains authoritative.
