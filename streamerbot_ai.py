@@ -47,6 +47,10 @@ class Settings:
     event_reaction_categories_json: str = '["community"]'
     event_reaction_cooldown_seconds: int = 120
     event_reaction_max_per_hour: int = 2
+    proactive_enabled: bool = False
+    proactive_quiet_period_seconds: int = 300
+    proactive_cooldown_seconds: int = 900
+    proactive_max_per_hour: int = 2
     event_dedup_window_seconds: int = 10
     max_pending_replies: int = 25
     action_allowlist_json: str = "[]"
@@ -251,6 +255,12 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
         self.stream_topic_turn = 0
         self.event_reaction_times: list[float] = []
         self.event_reaction_lock = threading.Lock()
+        self.proactive_thread: threading.Thread | None = None
+        self.proactive_lock = threading.Lock()
+        self.proactive_times: list[float] = []
+        self.last_chat_activity = time.monotonic()
+        self.stream_is_live = False
+        self.reply_in_progress = False
         self.worker: threading.Thread | None = None
         self.reply_thread: threading.Thread | None = None
         self.lifecycle_lock = threading.Lock()
@@ -499,6 +509,9 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             if not self.reply_thread or not self.reply_thread.is_alive():
                 self.reply_thread = threading.Thread(target=self._reply_worker, daemon=True)
                 self.reply_thread.start()
+            if not self.proactive_thread or not self.proactive_thread.is_alive():
+                self.proactive_thread = threading.Thread(target=self._proactive_worker, daemon=True)
+                self.proactive_thread.start()
 
     def stop(self):
         self.stop_event.set()
@@ -1267,6 +1280,7 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
         event_name = f"{normalized.source}.{normalized.event_type}".lower()
         data = normalized.data
         if "streamoffline" in event_name or str(data.get("type", "")).lower() == "offline":
+            self.stream_is_live = False
             with self.context_lock:
                 self.context.clear()
                 self.stream_event_context.clear()
@@ -1277,6 +1291,8 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             self.log("Stream ended — conversation and stream memory cleared")
             return
         if "streamonline" in event_name:
+            self.stream_is_live = True
+            self.last_chat_activity = time.monotonic()
             with self.context_lock:
                 self.context.clear()
                 self.stream_event_context.clear()
@@ -1302,6 +1318,7 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
         else:
             raise TypeError("chat message field must be text or an object")
         text = str(data.get("text") or message_text or "").strip()
+        self.last_chat_activity = time.monotonic()
         chatter = data.get("user") or data.get("chatter") or {}
         if not isinstance(chatter, dict):
             raise TypeError("chat user field must be an object")
