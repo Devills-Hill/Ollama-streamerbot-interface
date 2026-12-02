@@ -1015,7 +1015,7 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             return value if math.isfinite(value) and abs(value) <= 10**12 else None
         if isinstance(value, str):
             cleaned = value.strip()
-            if not cleaned or len(cleaned) > 160 or re.search(r"(?:https?://|www\\.|[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,})", cleaned, re.IGNORECASE):
+            if not cleaned or len(cleaned) > 160 or re.search(r"(?:https?://|www\.|[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,})", cleaned, re.IGNORECASE):
                 return None
             return cleaned
         return None
