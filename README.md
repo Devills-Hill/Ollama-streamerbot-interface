@@ -128,3 +128,8 @@ A dedicated Personality tab now exposes three presets (Johnny 5-inspired, Balanc
 
 
 The Personality tab also includes a local preview chat and effective-prompt viewer. Preview requests call the configured local Ollama endpoint directly on a background thread, using current unsaved personality controls; they do not call Streamer.bot, alter chat history, or send anything to Twitch. The effective-prompt viewer shows the composed character instructions for the sample message.
+
+
+### Memory: short-term conversation and temporary stream topics
+
+The rolling conversation context remains configurable through **Context messages** and is sent only with the current stream's replies. A separate **Memory** tab adds optional temporary stream topic memory (off by default). When enabled, it extracts generic keyword tags only from messages that mention or reply to Number 5; it never stores the raw message or username. Messages containing likely email addresses, URLs, phone numbers, or sensitive-data cues are skipped. Topic tags are bounded by a configurable maximum, appear in a local inspectable memory view, and are cleared on StreamOnline/StreamOffline. The memory view can also be cleared manually without changing the rolling conversation window. These tags are untrusted background hints, not verified personal facts or instructions. Persistent viewer memory is not implemented.
