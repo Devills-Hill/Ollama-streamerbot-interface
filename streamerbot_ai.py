@@ -2539,6 +2539,24 @@ class App(tk.Tk):
         self.viewer_memory_id_var = tk.StringVar()
         ttk.Entry(viewer_buttons, textvariable=self.viewer_memory_id_var, width=18).pack(side="left")
         ttk.Button(viewer_buttons, text="Delete this viewer", command=self.delete_selected_viewer_memory).pack(side="left", padx=6)
+        editor_frame = ttk.LabelFrame(viewer_frame, text="Edit one viewer record", padding=6)
+        editor_frame.pack(fill="x", pady=(8, 2))
+        ttk.Label(editor_frame, text="Enter a numeric Twitch user ID above, then load or save only that viewer's notes. One interest or joke per line.").pack(anchor="w")
+        name_row = ttk.Frame(editor_frame)
+        name_row.pack(fill="x", pady=3)
+        ttk.Label(name_row, text="Preferred name", width=18).pack(side="left")
+        self.viewer_preferred_name_var = tk.StringVar()
+        ttk.Entry(name_row, textvariable=self.viewer_preferred_name_var).pack(side="left", fill="x", expand=True)
+        ttk.Label(editor_frame, text="Interests (one per line)").pack(anchor="w")
+        self.viewer_interests_widget = tk.Text(editor_frame, height=3, wrap="word")
+        self.viewer_interests_widget.pack(fill="x", pady=(0, 4))
+        ttk.Label(editor_frame, text="Personal community jokes (one per line)").pack(anchor="w")
+        self.viewer_jokes_widget = tk.Text(editor_frame, height=3, wrap="word")
+        self.viewer_jokes_widget.pack(fill="x", pady=(0, 4))
+        editor_buttons = ttk.Frame(editor_frame)
+        editor_buttons.pack(fill="x")
+        ttk.Button(editor_buttons, text="Load selected record", command=self.load_selected_viewer_memory).pack(side="left")
+        ttk.Button(editor_buttons, text="Save selected record", command=self.save_selected_viewer_memory).pack(side="left", padx=6)
         Tooltip(self.viewer_memory_editor, "Owner-managed local notes keyed by stable Twitch user ID. Only the matching user's record is included in that user's reply context. No automatic extraction from chat; keep notes non-sensitive. Your channel rules provide the notice mechanism; this editor does not verify acceptance.")
         community_frame = ttk.LabelFrame(memory, text="Owner-curated community-wide running jokes", padding=6)
         community_frame.pack(fill="both", expand=True, pady=(8, 4))
@@ -2712,6 +2730,54 @@ class App(tk.Tk):
     def reload_viewer_memory(self):
         self.viewer_memory_editor.delete("1.0", "end")
         self.viewer_memory_editor.insert("1.0", self.load_viewer_memory_text())
+
+    def _viewer_memory_records_from_editor(self):
+        return Chatbot.parse_viewer_memory(self.viewer_memory_editor.get("1.0", "end").strip())
+
+    def load_selected_viewer_memory(self):
+        user_id = self.viewer_memory_id_var.get().strip()
+        if not user_id.isdigit():
+            messagebox.showerror("Invalid viewer ID", "Enter the numeric Twitch user ID first.")
+            return False
+        try:
+            records = self._viewer_memory_records_from_editor()
+            record = records.get(user_id, {})
+            self.viewer_preferred_name_var.set(record.get("preferred_name", ""))
+            self.viewer_interests_widget.delete("1.0", "end")
+            self.viewer_interests_widget.insert("1.0", "\n".join(record.get("interests", [])))
+            self.viewer_jokes_widget.delete("1.0", "end")
+            self.viewer_jokes_widget.insert("1.0", "\n".join(record.get("community_jokes", [])))
+            self.log(f"Loaded owner-managed notes for Twitch user ID {user_id} into the editor.")
+            return True
+        except ValueError as exc:
+            messagebox.showerror("Invalid viewer notes", str(exc))
+            return False
+
+    def save_selected_viewer_memory(self):
+        user_id = self.viewer_memory_id_var.get().strip()
+        if not user_id.isdigit() or not (1 <= len(user_id) <= 32):
+            messagebox.showerror("Invalid viewer ID", "Enter a numeric Twitch user ID of at most 32 digits.")
+            return False
+        try:
+            records = self._viewer_memory_records_from_editor()
+            interests = [line.strip() for line in self.viewer_interests_widget.get("1.0", "end").splitlines() if line.strip()]
+            jokes = [line.strip() for line in self.viewer_jokes_widget.get("1.0", "end").splitlines() if line.strip()]
+            candidate = dict(records)
+            candidate[user_id] = {
+                "preferred_name": self.viewer_preferred_name_var.get().strip(),
+                "interests": interests,
+                "community_jokes": jokes,
+            }
+            validated = Chatbot.parse_viewer_memory(json.dumps(candidate, ensure_ascii=False))
+            self.viewer_memory_editor.delete("1.0", "end")
+            self.viewer_memory_editor.insert("1.0", json.dumps(validated, indent=2, ensure_ascii=False))
+            if self.save_viewer_memory():
+                self.log(f"Saved structured viewer notes for Twitch user ID {user_id}.")
+                return True
+            return False
+        except (ValueError, TypeError) as exc:
+            messagebox.showerror("Invalid viewer notes", str(exc))
+            return False
 
     def save_viewer_memory(self):
         try:
