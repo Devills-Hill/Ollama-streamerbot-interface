@@ -610,3 +610,8 @@ The explicit Twitch and YouTube emote helpers now validate the documented shared
 ### Case-insensitive broadcaster platform matching
 
 The outbound SendMessage guard now compares both the connected-platform list and broadcaster-account keys case-insensitively. This avoids rejecting a valid target when a Streamer.bot response uses different casing, while still requiring the requested platform to be present in both discovered collections when those collections are available. A regression test covers uppercase discovery values with a lowercase Twitch send target; execution and live-instance verification remain pending.
+
+
+### WebSocket Hello handshake validation
+
+The connection runner now validates the initial Hello packet before trusting instance metadata or constructing an authentication response. Instance name/version fields are bounded strings; authentication metadata must be an object and, when present, must contain bounded non-empty salt and challenge strings. Malformed JSON and malformed handshake fields fail with explicit errors before authentication or subscription. The validator returns only the fields needed by the connection flow. Regression tests cover authenticated/unauthenticated handshakes and malformed or oversized fields; execution and live-instance verification remain pending.
