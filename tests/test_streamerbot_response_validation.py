@@ -226,6 +226,71 @@ class StreamerbotResponseValidationTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     Chatbot.validate_twitch_user_globals_response(response, "points")
 
+    def test_emote_helpers_validate_and_minimize_twitch_and_youtube_catalogs(self):
+        chatbot = object.__new__(Chatbot)
+        raw = {"status": "ok", "emotes": {
+            "userEmotes": [{"name": "WaveHi", "type": "global", "imageUrl": "https://secret/image"}],
+            "bttvEmotes": [], "ffzEmotes": [], "sevenTvEmotes": [],
+        }, "providerMetadata": "discard"}
+        calls = []
+        chatbot.request = lambda name: (calls.append(name) or raw)
+        expected = {"status": "ok", "emotes": {
+            "userEmotes": [{"name": "WaveHi", "type": "global"}],
+            "bttvEmotes": [], "ffzEmotes": [], "sevenTvEmotes": [],
+        }}
+        self.assertEqual(chatbot.get_twitch_emotes(), expected)
+        self.assertEqual(chatbot.get_youtube_emotes(), expected)
+        self.assertEqual(calls, ["TwitchGetEmotes", "YouTubeGetEmotes"])
+        self.assertNotIn("imageUrl", repr(expected))
+
+    def test_emote_helpers_reject_malformed_catalogs(self):
+        chatbot = object.__new__(Chatbot)
+        chatbot.request = lambda name: {"status": "ok", "emotes": {"userEmotes": "invalid"}}
+        with self.assertRaises(ValueError):
+            chatbot.get_twitch_emotes()
+        with self.assertRaises(ValueError):
+            chatbot.get_youtube_emotes()
+
+    def test_user_pronouns_validator_keeps_only_validated_minimal_hint(self):
+        response = {
+            "status": "ok", "userLogin": "Alice",
+            "pronoun": {"userFound": True, "pronounsPlain": "she/her", "providerId": "discard"},
+            "unrelated": "discard",
+        }
+        self.assertEqual(Chatbot.validate_user_pronouns_response(response, "alice"), {
+            "status": "ok", "pronoun": {"userFound": True, "pronounsPlain": "she/her"},
+        })
+        self.assertEqual(Chatbot.validate_user_pronouns_response({
+            "status": "ok", "userLogin": "alice", "pronoun": {"userFound": False},
+        }, "alice"), {"status": "ok", "pronoun": {"userFound": False}})
+        self.assertIn("she/her", Chatbot.format_pronoun_prompt_context(
+            Chatbot.validate_user_pronouns_response(response, "alice")
+        ))
+
+    def test_user_pronouns_validator_rejects_malformed_or_wrong_user_responses(self):
+        invalid = [
+            {"status": "error", "pronoun": {"userFound": False}},
+            {"status": "ok", "userLogin": "bob", "pronoun": {"userFound": True, "pronounsPlain": "she/her"}},
+            {"status": "ok", "pronoun": {"userFound": "yes", "pronounsPlain": "she/her"}},
+            {"status": "ok", "pronoun": {"userFound": True, "pronounsPlain": "https://bad.example"}},
+            {"status": "ok", "pronoun": {"userFound": True, "pronounsPlain": "x" * 41}},
+            {"status": "ok", "pronoun": []},
+        ]
+        for response in invalid:
+            with self.subTest(response=response):
+                with self.assertRaises(ValueError):
+                    Chatbot.validate_user_pronouns_response(response, "alice")
+
+    def test_get_user_pronouns_validates_request_and_response(self):
+        chatbot = object.__new__(Chatbot)
+        chatbot.request = lambda name, **kwargs: {
+            "status": "ok", "userLogin": kwargs["userLogin"],
+            "pronoun": {"userFound": True, "pronounsPlain": "they/them", "private": "discard"},
+        }
+        self.assertEqual(chatbot.get_user_pronouns("Alice"), {
+            "status": "ok", "pronoun": {"userFound": True, "pronounsPlain": "they/them"},
+        })
+
     def test_credits_summary_helper_uses_only_aggregate_result(self):
         chatbot = object.__new__(Chatbot)
         chatbot.get_credits = lambda: {"status": "ok", "events": {
