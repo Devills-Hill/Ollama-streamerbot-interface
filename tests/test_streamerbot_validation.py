@@ -987,3 +987,57 @@ class SubscriptionPersistenceTests(unittest.TestCase):
             bot.active_subscriptions,
             {"Twitch": ["ChatMessage", "StreamOnline", "StreamOffline"]},
         )
+
+
+class IncrementalSubscriptionTests(unittest.TestCase):
+    def make_connected_bot(self):
+        bot = Chatbot(Settings(), lambda _: None, lambda _: None)
+        bot.connected.set()
+        bot.connection_generation = 7
+        bot.discovered = {"GetEvents": {"events": {
+            "Twitch": ["ChatMessage", "Follow", "Cheer", "Raid"],
+            "OBS": ["SceneChanged"],
+        }}}
+        bot.active_subscriptions = {"Twitch": ["ChatMessage", "Follow"], "OBS": ["SceneChanged"]}
+        return bot
+
+    def test_only_added_and_removed_events_are_sent(self):
+        bot = self.make_connected_bot()
+        bot.request = Mock(return_value={"status": "ok"})
+        bot.apply_subscriptions({"Twitch": ["ChatMessage", "Cheer"], "OBS": ["SceneChanged"]})
+        self.assertEqual(
+            [(call.args[0], call.kwargs["events"]) for call in bot.request.call_args_list],
+            [
+                ("UnSubscribe", {"Twitch": ["Follow"]}),
+                ("Subscribe", {"Twitch": ["Cheer"]}),
+            ],
+        )
+        self.assertEqual(
+            bot.active_subscriptions,
+            {"Twitch": ["ChatMessage", "Cheer"], "OBS": ["SceneChanged"]},
+        )
+
+    def test_identical_subscription_set_sends_no_requests(self):
+        bot = self.make_connected_bot()
+        bot.request = Mock()
+        bot.apply_subscriptions({"Twitch": ["ChatMessage", "Follow"], "OBS": ["SceneChanged"]})
+        bot.request.assert_not_called()
+
+    def test_failed_addition_rolls_back_removed_and_partially_added_events(self):
+        bot = self.make_connected_bot()
+        bot.request = Mock(side_effect=[
+            {"status": "ok"},
+            {"status": "error", "error": "subscribe failed"},
+            {"status": "ok"},
+            {"status": "ok"},
+        ])
+        with self.assertRaisesRegex(RuntimeError, "subscribe failed"):
+            bot.apply_subscriptions({"Twitch": ["ChatMessage", "Cheer"], "OBS": ["SceneChanged"]})
+        self.assertEqual(
+            [call.args[0] for call in bot.request.call_args_list],
+            ["UnSubscribe", "Subscribe", "UnSubscribe", "Subscribe"],
+        )
+        self.assertEqual(
+            bot.active_subscriptions,
+            {"Twitch": ["ChatMessage", "Follow"], "OBS": ["SceneChanged"]},
+        )
