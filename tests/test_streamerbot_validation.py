@@ -382,3 +382,24 @@ class ViewerMemoryRetentionTests(unittest.TestCase):
         for days in (-1, True, 1.5):
             with self.subTest(days=days), self.assertRaises(ValueError):
                 Chatbot.viewer_memory_is_expired(0, days, now=100)
+
+
+class EmotionalPersonalityStateTests(unittest.TestCase):
+    def test_angry_and_sad_are_available_and_prompted(self):
+        for state in ("angry", "sad"):
+            with self.subTest(state=state):
+                self.assertIn(state, Chatbot.VALID_PERSONALITY_STATES)
+                prompt = Chatbot.build_character_prompt(configured_state=state)
+                self.assertIn(f"Current personality state: {state}.", prompt)
+                self.assertIn("not a claim of literal human emotion", prompt)
+
+    def test_automatic_state_selection_recognizes_frustration_and_sadness(self):
+        self.assertEqual(Chatbot.choose_personality_state("I'm furious about this"), "angry")
+        self.assertEqual(Chatbot.choose_personality_state("I'm feeling down today"), "sad")
+
+    def test_angry_state_is_non_abusive_and_constructive(self):
+        guidance = Chatbot.PERSONALITY_STATES["angry"].casefold()
+        self.assertIn("never threaten", guidance)
+        self.assertIn("never", guidance)
+        self.assertIn("constructive", guidance)
+
