@@ -55,6 +55,7 @@ class Settings:
     event_dedup_window_seconds: int = 10
     max_pending_replies: int = 25
     action_allowlist_json: str = "[]"
+    streamerbot_global_allowlist_json: str = "[]"
     action_argument_defaults_json: str = "{}"
     action_argument_schemas_json: str = "{}"
     action_execution_enabled: bool = False
@@ -979,6 +980,60 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
         if not str(name).strip():
             raise ValueError("A global variable name is required")
         return self.request("GetGlobal", variable=str(name), persisted=bool(persisted))
+
+    @staticmethod
+    def parse_global_allowlist(raw: str) -> list[str]:
+        """Parse a small owner-selected list; never enumerate all global values implicitly."""
+        try:
+            values = json.loads(raw)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("Streamer.bot global allowlist must be valid JSON.") from exc
+        if not isinstance(values, list) or len(values) > 30:
+            raise ValueError("Streamer.bot global allowlist must be a JSON list of at most 30 names.")
+        names: list[str] = []
+        seen: set[str] = set()
+        for value in values:
+            if not isinstance(value, str) or not value.strip() or len(value.strip()) > 100:
+                raise ValueError("Each selected global name must be a non-empty string of at most 100 characters.")
+            name = value.strip()
+            if re.search(r"(?:password|passwd|secret|token|api.?key|credential)", name, re.IGNORECASE):
+                raise ValueError("Secret-like global names cannot be added to reply context.")
+            folded = name.casefold()
+            if folded not in seen:
+                names.append(name)
+                seen.add(folded)
+        return names
+
+    @staticmethod
+    def sanitize_global_value(value: Any) -> str | int | float | bool | None:
+        """Keep selected global context scalar, finite, and tightly bounded."""
+        if isinstance(value, bool):
+            return value
+        if isinstance(value, int):
+            return value if abs(value) <= 10**12 else None
+        if isinstance(value, float):
+            return value if math.isfinite(value) and abs(value) <= 10**12 else None
+        if isinstance(value, str):
+            cleaned = value.strip()
+            if not cleaned or len(cleaned) > 160 or re.search(r"(?:https?://|www\\.|[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,})", cleaned, re.IGNORECASE):
+                return None
+            return cleaned
+        return None
+
+    def get_selected_global_context(self) -> dict[str, str | int | float | bool]:
+        """Fetch only owner-allowlisted globals and return bounded scalar values."""
+        names = self.parse_global_allowlist(self.settings.streamerbot_global_allowlist_json)
+        selected: dict[str, str | int | float | bool] = {}
+        for name in names:
+            response = self.get_global_variable(name)
+            if not isinstance(response, dict) or response.get("status") != "ok":
+                continue
+            if response.get("variable", name) != name or "value" not in response:
+                continue
+            value = self.sanitize_global_value(response.get("value"))
+            if value is not None:
+                selected[name] = value
+        return selected
 
     def get_viewer_globals(self, user_id: str, persisted: bool = False,
                            variable: str | None = None) -> dict[str, Any]:
