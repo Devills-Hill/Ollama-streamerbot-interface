@@ -1529,3 +1529,48 @@ class EmoteContextTests(unittest.TestCase):
         bot.settings.emote_context_enabled = True
         self.assertEqual(bot.get_emote_prompt_context("Kappa!"), "")
         bot.request.assert_not_called()
+
+
+class EventStreamMemoryBridgeTests(unittest.TestCase):
+    def test_stream_memory_opt_in_records_only_safe_event_metadata(self):
+        bot = Chatbot(Settings(stream_memory_enabled=True), Mock(), Mock())
+        event = Chatbot.normalize_event({
+            "timeStamp": "2026-12-02T20:00:00Z",
+            "event": {"source": "Twitch", "type": "Follow"},
+            "data": {
+                "count": 12,
+                "userName": "PrivateViewer",
+                "message": "viewer supplied free text must never be retained",
+            },
+        })
+        bot._remember_stream_event(event)
+        self.assertEqual(bot.stream_event_counts, {"community": 1})
+        self.assertEqual(bot.stream_event_type_counts, {"twitch/Follow": 1})
+        self.assertEqual(len(bot.stream_event_context), 1)
+        summary = bot.stream_event_context[0]
+        self.assertIn("Twitch/Follow", summary)
+        self.assertIn("count=12", summary)
+        self.assertNotIn("PrivateViewer", summary)
+        self.assertNotIn("free text", summary)
+
+    def test_stream_event_memory_stays_disabled_when_both_features_are_off(self):
+        bot = Chatbot(Settings(), Mock(), Mock())
+        event = Chatbot.normalize_event({
+            "event": {"source": "OBS", "type": "SceneChanged"},
+            "data": {"count": 1},
+        })
+        bot._remember_stream_event(event)
+        self.assertEqual(bot.stream_event_context, [])
+        self.assertEqual(bot.stream_event_counts, {})
+        self.assertEqual(bot.stream_event_type_counts, {})
+
+    def test_stream_online_clears_previous_question_topics(self):
+        bot = Chatbot(Settings(stream_memory_enabled=True), Mock(), Mock())
+        bot.stream_question_threads["old + topic"] = {"occurrences": 2, "last_turn": 1}
+        bot._handle_event({
+            "event": {"source": "Twitch", "type": "StreamOnline"},
+            "data": {},
+        })
+        self.assertEqual(bot.stream_question_threads, {})
+        self.assertEqual(bot.stream_topic_turn, 0)
+        self.assertTrue(bot.stream_is_live)
