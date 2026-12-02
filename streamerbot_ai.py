@@ -204,8 +204,8 @@ class Chatbot:
 
     def _send(self, payload: dict[str, Any]):
         ws = self.ws
-        if not ws or not self.connected.is_set():
-            raise ConnectionError("Streamer.bot is not connected")
+        if not ws:
+            raise ConnectionError("Streamer.bot WebSocket is not open")
         try:
             ws.send(json.dumps(payload))
         except (websocket.WebSocketException, OSError) as exc:
