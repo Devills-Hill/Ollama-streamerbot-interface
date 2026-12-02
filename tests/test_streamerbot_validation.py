@@ -1451,3 +1451,43 @@ class CodeTriggerExecutionSafetyTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 bot.execute_allowed_code_trigger("Approved Trigger", confirmed=True)
             bot.request.assert_not_called()
+
+
+
+class SendMessagePlatformTests(unittest.TestCase):
+    def test_send_message_uses_configured_platform_and_options(self):
+        settings = Settings(send_platform="kick", send_as_bot=False, send_internal=True)
+        bot = Chatbot(settings, Mock(), Mock())
+        bot.discovered["GetBroadcaster"] = {"connected": ["Twitch", "Kick"]}
+        bot.request = Mock(return_value={"status": "ok", "id": "send-1"})
+        result = bot.send_message("Hello Kick chat")
+        self.assertEqual(result["status"], "ok")
+        bot.request.assert_called_once_with(
+            "SendMessage", timeout=10, platform="kick",
+            bot=False, internal=True, message="Hello Kick chat",
+        )
+
+    def test_send_message_rejects_invalid_platform_empty_or_oversized_text(self):
+        bot = Chatbot(Settings(), Mock(), Mock())
+        bot.request = Mock(return_value={"status": "ok"})
+        with self.assertRaises(ValueError):
+            bot.send_message("hello", platform="discord")
+        with self.assertRaises(ValueError):
+            bot.send_message("   ")
+        with self.assertRaises(ValueError):
+            bot.send_message("x" * 501)
+        bot.request.assert_not_called()
+
+    def test_send_message_rejects_platform_not_reported_connected(self):
+        bot = Chatbot(Settings(send_platform="youtube"), Mock(), Mock())
+        bot.discovered["GetBroadcaster"] = {"connected": ["Twitch"]}
+        bot.request = Mock(return_value={"status": "ok"})
+        with self.assertRaises(ConnectionError):
+            bot.send_message("Hello YouTube")
+        bot.request.assert_not_called()
+
+    def test_send_message_requires_success_acknowledgement(self):
+        bot = Chatbot(Settings(), Mock(), Mock())
+        bot.request = Mock(return_value={"status": "error"})
+        with self.assertRaises(RuntimeError):
+            bot.send_message("Hello Twitch")
