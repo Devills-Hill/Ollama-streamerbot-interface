@@ -615,3 +615,8 @@ The outbound SendMessage guard now compares both the connected-platform list and
 ### WebSocket Hello handshake validation
 
 The connection runner now validates the initial Hello packet before trusting instance metadata or constructing an authentication response. Instance name/version fields are bounded strings; authentication metadata must be an object and, when present, must contain bounded non-empty salt and challenge strings. Malformed JSON and malformed handshake fields fail with explicit errors before authentication or subscription. The validator returns only the fields needed by the connection flow. Regression tests cover authenticated/unauthenticated handshakes and malformed or oversized fields; execution and live-instance verification remain pending.
+
+
+### Correlated request envelope safeguards
+
+The shared request method now validates request identifiers and finite bounded timeouts before checking connection state or creating a pending request. It rejects payload attempts to override the generated correlation ID or API request name, preventing accidental or caller-controlled request misrouting. Regression tests cover valid envelopes, malformed names, invalid timeouts and reserved-field overrides; tests and live-instance verification remain pending.
