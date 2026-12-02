@@ -85,3 +85,38 @@ class StreamEventContinuityTests(unittest.TestCase):
     def test_event_type_count_limit_must_be_positive(self):
         with self.assertRaises(ValueError):
             Chatbot.increment_event_type_count({}, "Twitch", "Follow", 0)
+
+
+class CommunityMilestoneTests(unittest.TestCase):
+    def test_milestone_rules_validate_and_deduplicate(self):
+        raw = '[{"event":"twitch/Follow","every":10,"note":"Celebrate our community!"},{"event":"Twitch/Follow","every":10,"note":"duplicate"}]'
+        rules = Chatbot.parse_community_milestones(raw)
+        self.assertEqual(len(rules), 1)
+        self.assertEqual(rules[0]["event"], "twitch/Follow")
+
+    def test_milestones_activate_only_after_configured_count(self):
+        rules = Chatbot.parse_community_milestones(
+            '[{"event":"twitch/Follow","every":10,"note":"A little community celebration!"}]'
+        )
+        self.assertEqual(Chatbot.active_community_milestones(rules, {"twitch/Follow": 9}), [])
+        active = Chatbot.active_community_milestones(rules, {"twitch/Follow": 23})
+        self.assertEqual(len(active), 1)
+        self.assertIn("at least 20 observed event(s)", active[0])
+        self.assertIn("A little community celebration!", active[0])
+
+    def test_milestone_rules_reject_invalid_types_and_sensitive_notes(self):
+        for raw in (
+            '[{"event":"twitch/Follow","every":0,"note":"hello"}]',
+            '[{"event":"twitch/Follow","every":10.5,"note":"hello"}]',
+            '[{"event":"bad event/Follow","every":10,"note":"hello"}]',
+            '[{"event":"twitch/Follow","every":10,"note":"my password is secret"}]',
+            '[{"event":"twitch/Follow","every":10,"note":"hello","extra":true}]',
+        ):
+            with self.subTest(raw=raw), self.assertRaises(ValueError):
+                Chatbot.parse_community_milestones(raw)
+
+    def test_milestones_do_not_activate_for_unmatched_event(self):
+        rules = Chatbot.parse_community_milestones(
+            '[{"event":"twitch/Follow","every":5,"note":"Community tradition"}]'
+        )
+        self.assertEqual(Chatbot.active_community_milestones(rules, {"twitch/Raid": 50}), [])
