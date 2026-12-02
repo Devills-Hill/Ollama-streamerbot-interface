@@ -788,3 +788,27 @@ class CuriosityContributionTests(unittest.TestCase):
                          "supportive")
         self.assertEqual(Chatbot.classify_contribution_style("Huge win for science!"),
                          "celebratory")
+
+
+class LearningSignalTests(unittest.TestCase):
+    def test_detects_possible_corrections(self):
+        for message in ("Actually, that is a different kind of star",
+                        "You got that wrong", "Correction: it is called a neutron star"):
+            with self.subTest(message=message):
+                self.assertEqual(Chatbot.classify_learning_signal(message), "possible_correction")
+
+    def test_detects_explanations_and_teaching(self):
+        for message in ("It works by converting energy", "The reason is gravity",
+                        "For example, this process happens when pressure increases"):
+            with self.subTest(message=message):
+                self.assertEqual(Chatbot.classify_learning_signal(message), "possible_explanation")
+
+    def test_ordinary_chat_is_not_misclassified_as_learning(self):
+        self.assertEqual(Chatbot.classify_learning_signal("That game was really fun"), "none")
+        self.assertEqual(Chatbot.classify_learning_signal(""), "none")
+
+    def test_correction_takes_precedence_over_explanation_cue(self):
+        self.assertEqual(
+            Chatbot.classify_learning_signal("Actually, the reason is different"),
+            "possible_correction",
+        )
