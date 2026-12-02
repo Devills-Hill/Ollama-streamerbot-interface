@@ -181,7 +181,7 @@ The current application uses the WebSocket for a narrow subscription to chat and
 
 ## Phase 5 — Community personality and optional proactive behaviour
 
-- [ ] Recognize returning viewers using the configurable viewer-memory system.
+- [x] Use exact-ID owner-curated viewer notes for grounded recognition: use saved preferred names sparingly and relevant interests/personal jokes for follow-ups; never invent visit history or say welcome back based only on a record (regression test added, execution pending).
 - [x] Support recurring community jokes through a separate owner-curated, community-wide list (up to 30 validated short entries) injected as untrusted context for all viewers; only use relevant callbacks and never infer/add jokes automatically. Personal viewer-specific jokes remain isolated to that viewer. Regression tests added, execution pending.
 - [x] Feed bounded recurring-topic keywords and mention counts into reply prompts when temporary stream memory is enabled; encourage relevant natural follow-ups while discouraging forced callbacks/repeated jokes (regression tests added, execution pending).
 - [ ] Track richer ongoing conversation threads across a stream beyond keyword recurrence.
@@ -313,3 +313,8 @@ The existing default-off temporary stream topic memory now passes bounded keywor
 ### Phase 5 progress — owner-curated community jokes
 
 The Memory tab now has a separate community-wide running-jokes editor, distinct from each viewer's private notes. The owner can explicitly enter up to 30 short, validated jokes. They are included as untrusted context in replies to any viewer, with prompt guidance to use them only when relevant, avoid forced callbacks or embarrassing viewers, and never invent or add entries automatically. Empty list disables this context. Personal jokes in viewer records remain scoped to the matching viewer. Regression tests cover validation, deduplication, sensitive-content rejection, prompt inclusion and empty-list behaviour. Test execution and live-stream behaviour remain unverified.
+
+
+### Phase 5 progress — grounded returning-viewer recognition
+
+When a stable Twitch ID matches an owner-curated viewer record, Number 5 can use the saved preferred name naturally and use recorded interests or personal jokes for relevant follow-ups. Prompt guidance explicitly forbids inventing past visits, conversations or events, and forbids a "welcome back" claim based only on the existence of a record. Missing IDs and missing records continue to provide no viewer-specific context. A regression test covers these guardrails; execution and live-stream verification remain outstanding.
