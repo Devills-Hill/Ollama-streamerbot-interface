@@ -367,3 +367,10 @@ On connection, the app validates the initial Streamer.bot Hello packet before us
 ### Correlated request envelope safeguards
 
 The shared WebSocket request layer validates API request identifiers and finite timeouts (greater than zero and no more than 120 seconds) before sending. Callers cannot override the generated request ID or request name through payload fields, preserving response correlation. Invalid envelopes are rejected locally before a pending-request entry is created or any packet is sent.
+
+
+### WebSocket authentication mode correction
+
+The client now follows Streamer.bot's documented authentication modes: when the server advertises authentication and a password is configured, it performs the SHA-256 challenge-response before subscribing. When authentication is enabled but not enforced and no password is configured, it can still connect for non-privileged requests; the log clearly warns that privileged operations such as SendMessage will be unavailable. A server configured to enforce authentication will reject the unauthenticated connection, as intended. This avoids treating optional authentication as globally mandatory. The official configuration and authentication guides were checked; live-instance verification remains pending.
+
+Handshake processing also now fails explicitly if it receives an unrelated response packet while waiting for Authenticate or Subscribe, rather than silently discarding that response. Interleaved event packets continue to be dispatched normally. Regression tests cover the authentication modes and unexpected handshake responses; tests have not been executed.
