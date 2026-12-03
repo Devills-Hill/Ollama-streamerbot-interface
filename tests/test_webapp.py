@@ -118,5 +118,58 @@ class WebReadinessEndpointTests(unittest.TestCase):
         self.assertEqual(body, b'{"status": "not_ready"}')
 
 
+class WebRuntimeControlTests(unittest.TestCase):
+    def _server(self):
+        server = ThreadingHTTPServer(("127.0.0.1", 0), webapp.Handler)
+        worker = threading.Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        self.addCleanup(worker.join, 2)
+        return f"http://127.0.0.1:{server.server_port}"
+
+    def test_runtime_status_requires_authentication(self):
+        base = self._server()
+        with self.assertRaises(urllib.error.HTTPError) as caught:
+            urllib.request.urlopen(base + "/api/v1/runtime", timeout=2)
+        self.assertEqual(caught.exception.code, 401)
+
+    def test_authenticated_start_endpoint_starts_headless_runtime(self):
+        base = self._server()
+        runtime = __import__("unittest").mock.Mock()
+        runtime.snapshot.return_value = {"running": True, "connected": False}
+        request = urllib.request.Request(
+            base + "/api/v1/runtime/start",
+            data=b"",
+            method="POST",
+            headers={"Authorization": "Bearer " + webapp.TOKEN},
+        )
+        with patch("webapp.get_runtime", return_value=runtime):
+            with urllib.request.urlopen(request, timeout=2) as response:
+                self.assertEqual(response.status, 202)
+                self.assertTrue(json.loads(response.read())["started"])
+        runtime.start.assert_called_once()
+
+    def test_authenticated_stop_endpoint_stops_existing_runtime(self):
+        base = self._server()
+        runtime = __import__("unittest").mock.Mock()
+        runtime.snapshot.return_value = {"running": False}
+        original = webapp.RUNTIME
+        webapp.RUNTIME = runtime
+        try:
+            request = urllib.request.Request(
+                base + "/api/v1/runtime/stop",
+                data=b"",
+                method="POST",
+                headers={"Authorization": "Bearer " + webapp.TOKEN},
+            )
+            with urllib.request.urlopen(request, timeout=2) as response:
+                self.assertEqual(response.status, 200)
+                self.assertTrue(json.loads(response.read())["stopped"])
+            runtime.stop.assert_called_once()
+        finally:
+            webapp.RUNTIME = original
+
+
 if __name__ == "__main__":
     unittest.main()
