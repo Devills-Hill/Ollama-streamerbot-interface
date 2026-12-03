@@ -1,8 +1,40 @@
 # Saint Prototypr NR5
 
-A local Twitch chat companion with a curious, witty, Johnny 5-inspired personality. It runs in a Python desktop app, uses llama.cpp for local GGUF inference, and connects to Twitch through the Streamer.bot WebSocket API.
+A local Twitch chat companion with a curious, witty, Johnny 5-inspired personality. The existing desktop app uses llama.cpp and Streamer.bot; a Docker-based browser control plane is being developed as its replacement.
 
 > **Current status:** Active development. The roadmap tracks implementation and remaining live-instance verification.
+
+## Docker and browser dashboard (new deployment path)
+
+The Docker deployment is being built as the replacement for the desktop installer. It avoids installing the application's Python dependencies on the host. GPU inference still requires a compatible existing NVIDIA driver and NVIDIA Container Toolkit; the project does not install or modify drivers.
+
+### First run
+
+1. Install Docker Engine and the Docker Compose plugin, plus NVIDIA Container Toolkit for GPU inference. Configure the toolkit for Docker and verify that Docker can see the GPU.
+2. Copy the example environment file and edit it:
+   ```bash
+   cp .env.example .env
+   nvidia-smi --query-gpu=name,uuid --format=csv
+   ```
+   Set `NVIDIA_GPU_UUID` to the **RTX 2070 SUPER** UUID, never the Quadro P4000 UUID. Set `MODEL_FILE` to a GGUF filename that will be placed in `./models/`.
+3. Put your GGUF model in the `models` directory.
+4. Start the services:
+   ```bash
+   docker compose up -d --build
+   docker compose logs backend
+   ```
+5. Copy the first-run web token printed by the backend and open [http://127.0.0.1:8000](http://127.0.0.1:8000).
+
+The dashboard is bound to localhost. Its API requires the first-run token, which is stored in the persistent `nr5-data` volume with restrictive file permissions. The inference service has no published host port and receives only the configured GPU UUID. The Quadro P4000 is not passed to llama.cpp. Streamer.bot remains on the host; the backend uses `host.docker.internal` (mapped to the host gateway on Linux) for its connection diagnostic.
+
+To stop or update:
+```bash
+docker compose down
+docker compose up -d --build
+```
+Settings in the `nr5-data` volume and model files in `./models` persist across container rebuilds. Back up the volume before changing or deleting deployment data.
+
+**Migration status:** this is the first Docker control-plane foundation, not yet a complete port of the desktop chatbot. The browser currently provides service diagnostics and a limited personality-settings editor. It does not yet run the Twitch chat loop, connect to Streamer.bot's WebSocket API, expose viewer-memory controls, preview personality generations, or provide the full GGUF Model Manager/action/subscription interfaces. The existing desktop app remains the feature-complete implementation while those capabilities are migrated. Do not enable live actions through this preliminary dashboard.
 
 ## Guided installation (Linux)
 
