@@ -204,6 +204,15 @@ def estimate_model_suitability(filename: str, file_size: int | None, context_tok
             "estimated_usable_vram_gib": round(usable, 2), "warning": warning}
 
 
+def _sha256_file(path: Path) -> str:
+    """Hash a potentially multi-gigabyte GGUF incrementally without loading it into RAM."""
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(CHUNK_SIZE), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def _trusted_download_url(value: str) -> bool:
     """Accept only HTTPS URLs on Hugging Face's documented file/CDN host families."""
     try:
@@ -281,7 +290,7 @@ def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
         partial.unlink(missing_ok=True)
         offset = 0
     if expected_size is not None and offset == expected_size and offset:
-        digest = hashlib.sha256(partial.read_bytes()).hexdigest()
+        digest = _sha256_file(partial)
         with partial.open("rb") as check:
             if check.read(4) != b"GGUF":
                 partial.unlink(missing_ok=True)
