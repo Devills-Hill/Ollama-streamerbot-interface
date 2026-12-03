@@ -54,6 +54,41 @@ class HeadlessRuntimeTests(unittest.TestCase):
         }, 0)
         runtime._queue_reply.assert_called_once()
 
+    def test_mention_requires_exact_bot_login_token(self):
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        runtime.stream_live.set()
+        runtime._queue_reply = Mock()
+        for message in (
+            "hello @saint_prototype_nr5_extra",
+            "email me@saint_prototype_nr5",
+        ):
+            runtime._handle_event({
+                "source": "Twitch", "type": "ChatMessage",
+                "data": {"user": {"login": "viewer"}, "message": {"text": message}},
+            }, 0)
+        runtime._queue_reply.assert_not_called()
+        runtime._handle_event({
+            "source": "Twitch", "type": "ChatMessage",
+            "data": {"user": {"login": "viewer"}, "message": {"text": "hello @saint_prototype_nr5!"}},
+        }, 0)
+        runtime._queue_reply.assert_called_once()
+
+    def test_thread_root_reply_target_does_not_count_as_direct_reply(self):
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        runtime.stream_live.set()
+        runtime._queue_reply = Mock()
+        runtime._handle_event({
+            "source": "Twitch", "type": "ChatMessage",
+            "data": {
+                "user": {"login": "viewer"},
+                "message": {"text": "I agree"},
+                "reply": {"threadUserLogin": "saint_prototype_nr5"},
+            },
+        }, 0)
+        runtime._queue_reply.assert_not_called()
+
     def test_ignores_test_and_internal_messages(self):
         runtime = self.make_runtime()
         runtime.connected.set()
