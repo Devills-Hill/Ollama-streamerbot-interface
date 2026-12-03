@@ -1111,3 +1111,9 @@ The supplied container traceback proves the running `/app/model_manager.py` is o
 - [x] Recheck the reply queue before sending, so optional messages cannot jump ahead of queued viewer replies.
 - [x] Add a regression test for pending reply backlog.
 - [ ] Execute the runtime test suite and verify on the running Docker deployment. No GitHub Actions used.
+
+
+### Paste-triggered Hugging Face inspection
+
+- [x] Wire the Model Manager input's paste event to immediately inspect a pasted Hugging Face repository or GGUF file URL; preserve manual inspection and add Enter-key submission. Previously, pasting only populated the field and gave no visible action unless the separate Inspect button was clicked.
+- [ ] Rebuild/recreate the Docker backend and verify paste-triggered inspection in the live dashboard. Source change committed; browser/runtime verification remains pending. No GitHub Actions were used.
