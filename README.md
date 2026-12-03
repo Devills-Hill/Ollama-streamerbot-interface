@@ -34,7 +34,7 @@ docker compose up -d --build
 ```
 Settings in the `nr5-data` volume and model files in `./models` persist across container rebuilds. Back up the volume before changing or deleting deployment data.
 
-**Migration status:** this is the first Docker control-plane foundation, not yet a complete port of the desktop chatbot. The browser currently provides service diagnostics and a limited personality-settings editor. It does not yet run the Twitch chat loop, connect to Streamer.bot's WebSocket API, expose viewer-memory controls, preview personality generations, or provide the full GGUF Model Manager/action/subscription interfaces. The existing desktop app remains the feature-complete implementation while those capabilities are migrated. Do not enable live actions through this preliminary dashboard.
+**Migration status:** this is the first Docker control-plane foundation, not yet a complete port of the desktop chatbot. The browser currently provides service diagnostics and a personality-settings editor for presets, all eight states, intensity, humour frequency, response length and the six core traits. It does not yet run the Twitch chat loop, connect to Streamer.bot's WebSocket API, expose viewer-memory controls, preview personality generations, or provide the full GGUF Model Manager/action/subscription interfaces. The existing desktop app remains the feature-complete implementation while those capabilities are migrated. Do not enable live actions through this preliminary dashboard.
 
 ## Guided installation (Linux)
 
