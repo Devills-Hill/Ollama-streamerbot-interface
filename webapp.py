@@ -540,6 +540,12 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(503, {"error": "Stored viewer memory is invalid or unreadable"})
         elif self.path == "/api/v1/models/download":
             self.send_json(200, {"download": model_download_snapshot()})
+        elif self.path == "/api/v1/streamerbot/capabilities":
+            with RUNTIME_LOCK:
+                runtime = RUNTIME
+            self.send_json(200, runtime.capability_snapshot() if runtime else {
+                "status": "disconnected", "capabilities": {},
+            })
         elif self.path.startswith("/api/v1/models/search"):
             query = parse_qs(urlparse(self.path).query).get("q", [""])[0]
             try:
@@ -550,7 +556,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(404, {"error": "Unknown API endpoint"})
 
     def do_POST(self):
-        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/viewers", "/api/v1/personality/preview", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/cancel"}:
+        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/viewers", "/api/v1/personality/preview", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh"}:
             self.send_json(404, {"error": "Unknown API endpoint"})
             return
         if not self.authorized():
@@ -596,6 +602,13 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/api/v1/models/download":
                 start_model_download(payload)
                 self.send_json(202, {"started": True, "download": model_download_snapshot()})
+                return
+            if self.path == "/api/v1/streamerbot/capabilities/refresh":
+                if payload != {}:
+                    raise ValueError("Capability refresh request body must be an empty object.")
+                runtime = get_runtime()
+                runtime.refresh_capabilities()
+                self.send_json(202, {"refresh_requested": True, **runtime.capability_snapshot()})
                 return
             if self.path == "/api/v1/models/cancel":
                 if payload != {}:
