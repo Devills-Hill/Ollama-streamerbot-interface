@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import logging
+import logging.handlers
 import math
 import re
 import os
@@ -388,5 +389,14 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"))
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    log_path = DATA_DIR / "runtime.log"
+    file_handler = logging.handlers.RotatingFileHandler(
+        log_path, maxBytes=1_000_000, backupCount=3, encoding="utf-8"
+    )
+    os.chmod(log_path, 0o600)
+    logging.basicConfig(
+        level=os.environ.get("LOG_LEVEL", "INFO"),
+        handlers=[logging.StreamHandler(), file_handler],
+    )
     ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()
