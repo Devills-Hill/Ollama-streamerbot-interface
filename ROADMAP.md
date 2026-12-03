@@ -1156,3 +1156,11 @@ The target Docker host successfully started the dashboard-selected `Qwen3.5-9B-Q
 ### Live inference model-discovery check — December 2026
 
 The operator verified backend-to-llama.cpp model discovery from inside `saint-nr5-web`: `GET http://llama:8080/v1/models` returned HTTP 200 and listed `/models/Qwen3.5-9B-Q4_K_M.gguf` with GGUF `Q4_K - Medium` quantization, 8,953,803,264 parameters, and a loaded context size of 4,096 tokens. This confirms service networking and model registration; successful chat-completion generation through the dashboard preview remains the next verification step. No GitHub Actions were used.
+
+
+### Personality preview local-inference timeout correction — December 2026
+
+- [x] Correct the preview's fixed 45-second timeout to use the validated owner-configurable \`inference_timeout\` setting (5–120 seconds), defaulting to 90 seconds for slower local GPUs and first-token latency.
+- [x] Distinguish local llama.cpp preview timeouts and request failures from Hugging Face Model Manager failures. Preview timeouts now return HTTP 504 with a local-inference-specific message; other preview transport failures return a local-inference-specific HTTP 502.
+- [x] Add regression coverage for the default preview timeout and configured timeout propagation.
+- [ ] Rebuild the running Docker backend and verify an actual preview generation against the loaded GGUF model. Source and regression tests committed; target-host runtime verification remains pending. No GitHub Actions were used.
