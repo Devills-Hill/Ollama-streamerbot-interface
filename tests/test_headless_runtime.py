@@ -40,12 +40,13 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime = self.make_runtime()
         runtime.connected.set()
         runtime._generate_and_send_inner = Mock(return_value="Hello from Number 5!")
-        reply = runtime.generate_command_reply("Say hello")
+        reply = runtime.generate_command_reply("Say hello", viewer_id="123456")
         self.assertEqual(reply, "Hello from Number 5!")
         runtime._generate_and_send_inner.assert_called_once()
         args, kwargs = runtime._generate_and_send_inner.call_args
         self.assertEqual(args[1], "Say hello")
         self.assertIs(kwargs["send_to_chat"], False)
+        self.assertEqual(kwargs["viewer_id"], "123456")
         self.assertFalse(runtime.snapshot()["generation_active"])
 
     def test_command_reply_rejects_disconnected_runtime(self):
