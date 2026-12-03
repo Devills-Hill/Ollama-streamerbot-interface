@@ -129,6 +129,20 @@ class ModelManagerTests(unittest.TestCase):
             self.assertEqual(Path(result).read_bytes(), payload)
             self.assertFalse((Path(directory) / ".model.gguf.part").exists())
 
+    @patch("model_manager.requests.get")
+    def test_completed_partial_can_finalize_after_http_416(self, get):
+        payload = b"GGUF-complete"
+        response = self._response([], len(payload), status=416,
+                                  content_range=f"bytes */{len(payload)}")
+        get.return_value = response
+        with tempfile.TemporaryDirectory() as directory:
+            partial = Path(directory) / ".model.gguf.part"
+            partial.write_bytes(payload)
+            result = download_gguf("owner/model", "model.gguf", directory,
+                                   revision="a" * 40, resume=True)
+            self.assertEqual(Path(result).read_bytes(), payload)
+            self.assertFalse(partial.exists())
+
     @patch("model_manager.shutil.disk_usage")
     @patch("model_manager.requests.get")
     def test_nested_download_preserves_repository_folder(self, get, disk_usage):
