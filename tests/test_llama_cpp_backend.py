@@ -1,0 +1,60 @@
+"""Regression tests for the llama.cpp inference adapter and GPU isolation."""
+import unittest
+from unittest.mock import Mock, patch
+
+import streamerbot_ai
+
+
+class LlamaCppBackendTests(unittest.TestCase):
+    def test_extracts_openai_compatible_assistant_text(self):
+        payload = {"choices": [{"message": {"role": "assistant", "content": "  Hello!  "}}]}
+        self.assertEqual(streamerbot_ai.llama_response_text(payload), "Hello!")
+
+    def test_rejects_malformed_chat_response(self):
+        for payload in ({}, {"choices": []}, {"choices": [{"message": {"content": None}}]}):
+            with self.subTest(payload=payload):
+                with self.assertRaises(ValueError):
+                    streamerbot_ai.llama_response_text(payload)
+
+    @patch("streamerbot_ai.requests.post")
+    def test_chat_completion_uses_openai_endpoint_and_maps_generation_options(self, post):
+        response = Mock()
+        response.json.return_value = {"choices": [{"message": {"content": "ok"}}]}
+        post.return_value = response
+        result = streamerbot_ai.llama_chat_completion(
+            "http://127.0.0.1:8081/v1/", "number5.gguf",
+            [{"role": "user", "content": "hello"}],
+            {"temperature": 0.6, "top_p": 0.8, "top_k": 32,
+             "repeat_penalty": 1.15, "num_predict": 96, "num_ctx": 4096},
+            30,
+        )
+        self.assertEqual(result["choices"][0]["message"]["content"], "ok")
+        args, kwargs = post.call_args
+        self.assertEqual(args[0], "http://127.0.0.1:8081/v1/chat/completions")
+        self.assertEqual(kwargs["json"]["max_tokens"], 96)
+        self.assertEqual(kwargs["json"]["top_k"], 32)
+        self.assertNotIn("num_ctx", kwargs["json"])
+        self.assertEqual(kwargs["timeout"], 30)
+
+    def test_gpu_selection_returns_only_rtx_2070_super(self):
+        devices = [
+            {"index": "0", "name": "NVIDIA Quadro P4000", "memory_mib": "8192", "uuid": "GPU-p4000"},
+            {"index": "1", "name": "NVIDIA GeForce RTX 2070 SUPER", "memory_mib": "8192", "uuid": "GPU-2070"},
+        ]
+        self.assertEqual(streamerbot_ai.App.select_inference_gpu(devices)["uuid"], "GPU-2070")
+
+    def test_gpu_selection_never_falls_back_to_p4000(self):
+        devices = [
+            {"index": "0", "name": "NVIDIA Quadro P4000", "memory_mib": "8192", "uuid": "GPU-p4000"},
+        ]
+        self.assertIsNone(streamerbot_ai.App.select_inference_gpu(devices))
+
+    def test_gpu_selection_fails_closed_when_no_matching_card(self):
+        self.assertIsNone(streamerbot_ai.App.select_inference_gpu([]))
+        self.assertIsNone(streamerbot_ai.App.select_inference_gpu([
+            {"name": "NVIDIA GeForce RTX 3080", "uuid": "GPU-other"}
+        ]))
+
+
+if __name__ == "__main__":
+    unittest.main()
