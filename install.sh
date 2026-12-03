@@ -18,27 +18,27 @@ fi
 
 command -v "$PYTHON_BIN" >/dev/null 2>&1 || fail "Could not find $PYTHON_BIN. Install Python 3.10 or newer first."
 
-"$PYTHON_BIN" - <<'PY' || exit 1
-import sys
-if sys.version_info < (3, 10):
-    print(f"Error: Python 3.10+ is required (found {sys.version.split()[0]}).", file=sys.stderr)
-    raise SystemExit(1)
-print(f"Using Python {sys.version.split()[0]}")
-PY
+if ! "$PYTHON_BIN" -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 1)' >/dev/null 2>&1; then
+  fail "Python 3.10 or newer is required."
+fi
+"$PYTHON_BIN" -c 'import sys; print(f"Using Python {sys.version.split()[0]}")'
 
-"$PYTHON_BIN" - <<'PY' || {
+if ! "$PYTHON_BIN" -c 'import tkinter' >/dev/null 2>&1; then
   printf '\nTkinter is missing. Install the OS package for your distribution, then run this script again:\n' >&2
-  case "$( . /etc/os-release 2>/dev/null; printf '%s' "${ID:-}" )" in
+  OS_ID=""
+  if [[ -r /etc/os-release ]]; then
+    . /etc/os-release
+    OS_ID="${ID:-}"
+  fi
+  case "$OS_ID" in
     arch|manjaro) printf '  sudo pacman -S --needed tk\n' >&2 ;;
     debian|ubuntu|linuxmint) printf '  sudo apt install python3-tk python3-venv\n' >&2 ;;
     fedora) printf '  sudo dnf install python3-tkinter tk\n' >&2 ;;
     *) printf '  Install your distribution\x27s Python Tkinter/Tk package.\n' >&2 ;;
   esac
   exit 1
-}
-import tkinter
-print("Tkinter is available")
-PY
+fi
+printf 'Tkinter is available\n'
 
 [[ -f requirements.txt ]] || fail "requirements.txt was not found. Run this installer from the project checkout."
 
