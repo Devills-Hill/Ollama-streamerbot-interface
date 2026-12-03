@@ -1,6 +1,6 @@
 # Saint Prototypr NR5 — Roadmap
 
-This roadmap tracks the evolution of **saint_prototypr_nr5** into a distinctive, Johnny 5-inspired Twitch chat personality.
+This roadmap tracks the evolution of **saint_prototype_nr5** into a distinctive, Johnny 5-inspired Twitch chat personality.
 
 The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and eccentricity—while creating an original character rather than copying film dialogue.
 
