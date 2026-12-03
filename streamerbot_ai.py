@@ -3695,6 +3695,8 @@ class App(tk.Tk):
         self._entry(generation, "Top K", "top_k", self.settings.top_k)
         self._entry(generation, "Repeat penalty", "repeat_penalty", self.settings.repeat_penalty)
         self._entry(generation, "Context size", "num_ctx", self.settings.num_ctx)
+        if self.fields.get("num_ctx"):
+            self.fields["num_ctx"].trace_add("write", lambda *_: self.update_model_suitability())
         self._entry(generation, "Max reply tokens", "num_predict", self.settings.num_predict)
         self._entry(generation, "Context messages", "context_messages", self.settings.context_messages)
         self._text_area(generation, "System prompt", "system_prompt", self.settings.system_prompt)
@@ -5171,6 +5173,14 @@ class App(tk.Tk):
         if selected:
             self.model_download_folder_var.set(str(Path(selected).expanduser().resolve()))
 
+    def _model_manager_context_tokens(self) -> int:
+        try:
+            raw = self.fields.get("num_ctx")
+            value = int(raw.get()) if raw is not None else int(self.settings.num_ctx)
+            return value if 256 <= value <= 131072 else int(self.settings.num_ctx)
+        except (TypeError, ValueError, tk.TclError):
+            return int(self.settings.num_ctx)
+
     def install_selected_model(self):
         if self.model_download_active:
             return
@@ -5188,7 +5198,7 @@ class App(tk.Tk):
                                  f"This repository is {repo_details.get('access', 'restricted')}. The manager only installs public repositories.")
             return
         suitability = estimate_model_suitability(filename, selected_row.get("size"),
-                                                   context_tokens=self.settings.num_ctx)
+                                                   context_tokens=self._model_manager_context_tokens())
         destination = Path(self.model_download_folder_var.get()).expanduser()
         try:
             destination.mkdir(parents=True, exist_ok=True)
@@ -5256,7 +5266,7 @@ class App(tk.Tk):
         row = next((item for item in self.model_file_rows if item.get("path") == label), None)
         if not row:
             return
-        estimate = estimate_model_suitability(label, row.get("size"), self.settings.num_ctx)
+        estimate = estimate_model_suitability(label, row.get("size"), self._model_manager_context_tokens())
         size = f"{estimate['file_gib']:.2f} GiB" if estimate["file_gib"] is not None else "unknown size"
         self.model_suitability_var.set(
             f"RTX 2070 SUPER estimate: {estimate['level'].upper()} | {estimate['quantization']} | "
