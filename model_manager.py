@@ -404,7 +404,6 @@ def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
                 if total is not None and next_received > total:
                     # Do not let a server that lies about Content-Length or range
                     # metadata fill the model volume beyond the advertised size.
-                    partial.unlink(missing_ok=True)
                     raise IOError(
                         f"Download exceeded the advertised size of {total:,} bytes."
                     )
@@ -435,7 +434,8 @@ def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
     except DownloadCancelled:
         raise
     except Exception as exc:
-        if isinstance(exc, ValueError) and "SHA-256" in str(exc):
+        if ((isinstance(exc, ValueError) and "SHA-256" in str(exc))
+                or (isinstance(exc, OSError) and "exceeded the advertised size" in str(exc))):
             partial.unlink(missing_ok=True)
         # Keep a valid prefix only when the server can resume; malformed files are removed.
         elif partial.exists() and partial.stat().st_size >= 4:
