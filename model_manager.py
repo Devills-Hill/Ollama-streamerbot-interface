@@ -213,7 +213,8 @@ def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
     repo_path = validate_repo_path(filename)
     destination = Path(destination_dir).expanduser().resolve()
     destination.mkdir(parents=True, exist_ok=True)
-    target = destination / Path(repo_path).name
+    target = destination.joinpath(*repo_path.split("/"))
+    target.parent.mkdir(parents=True, exist_ok=True)
     if target.exists():
         raise FileExistsError(f"Model already exists: {target}")
     if expected_sha256 and not re.fullmatch(r"[0-9a-fA-F]{64}", expected_sha256):
@@ -222,7 +223,7 @@ def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
     if not revision or not re.fullmatch(r"[0-9a-fA-F]{7,64}", revision):
         raise ValueError("A resolved repository revision is required.")
     url = f"https://{HF_HOST}/{quote(repo_id, safe='/')}/resolve/{quote(revision, safe='')}/{quote(repo_path, safe='/')}"
-    partial = destination / ("." + target.name + ".part")
+    partial = target.parent / ("." + target.name + ".part")
     if partial.is_symlink():
         raise ValueError("Refusing to follow a symbolic link at the partial-download path.")
     offset = partial.stat().st_size if resume and partial.exists() else 0
