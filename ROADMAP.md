@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 97.4%** (148/152 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).
+**Roadmap completion: 97.4%** (148/152 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort). (148/152 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).
 
 ---
 
@@ -760,3 +760,10 @@ Implemented all five remaining Model Manager roadmap features: hardware-aware su
 ### Arch Linux Python 3.14 installer recovery
 
 The first real installation report showed that Arch Linux's standard `python -m venv` path can fail while bootstrapping pip through `ensurepip`. The installer now installs Arch's `python-virtualenv` package when system prerequisites are accepted, attempts the standard `venv` path first, and falls back to `python -m virtualenv` when needed. Existing incomplete environments are preserved under a timestamped `.venv.incomplete.*` name instead of being silently reused or deleted. Pip bootstrap, upgrade and requirements-install failures now produce separate actionable messages. This is a code-level recovery path; it has not yet been exercised on the reported PC, so rerun the updated installer to confirm locally.
+
+
+### Dependency-first Linux installer and driver preservation
+
+A real Arch Linux install exposed two weaknesses: the wizard attempted to create the Python environment before all system prerequisites were installed, and a failed `ensurepip` bootstrap left a partial `.venv` that was then mistakenly reused. The installer now installs the named system prerequisites first (including Python virtual-environment tooling, Tkinter, Git, CMake, C/C++ build tools and the Arch CUDA Toolkit), then validates Python/Tkinter and creates the app environment. On Arch it prefers the installed `virtualenv` command, preserves broken environments under timestamped `.venv.incomplete.*` names, and installs the Python requirements only after environment creation succeeds.
+
+The Arch package command deliberately uses `pacman -S --needed` rather than a full `-Syu` system upgrade, so this installer does not upgrade unrelated packages or intentionally install/replace NVIDIA driver packages. CMake mirror 404 responses are treated as mirror fallback noise when Pacman ultimately completes the transaction successfully. The GPU check remains read-only. README installation guidance was updated. Installer execution on the user's PC, CUDA package dependency compatibility with the already-installed driver stack, and a complete llama.cpp build remain unverified; do not mark runtime verification complete.
