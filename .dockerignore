@@ -11,3 +11,4 @@ models
 data
 tests
 *.gguf
+backups
