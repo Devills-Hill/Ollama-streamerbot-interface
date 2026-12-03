@@ -345,16 +345,17 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         try:
             response = connection.request("DoAction", timeout=15, action={"id": action_id}, args={})
         except Exception:
-            # Do not consume the cooldown when Streamer.bot rejects or fails
-            # the request; remove only our own reservation.
+            # A timeout/disconnect is ambiguous: Streamer.bot may have executed
+            # the action before its acknowledgement was lost. Retain a full
+            # cooldown from the failure point rather than risk a duplicate action.
             with self._action_lock:
                 self._actions_in_flight.discard(action_id)
-                if self.action_last_run.get(action_id) == now:
-                    self.action_last_run.pop(action_id, None)
+                self.action_last_run[action_id] = time.monotonic()
             raise
         else:
             with self._action_lock:
                 self._actions_in_flight.discard(action_id)
+                self.action_last_run[action_id] = time.monotonic()
         self._log("Streamer.bot acknowledged the allowlisted action request.")
         return response
 
