@@ -360,7 +360,7 @@ def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
     remaining = int(raw_length) if raw_length is not None else None
     if offset:
         content_range = response.headers.get("Content-Range", "")
-        match = re.fullmatch(r"bytes (\\d+)-(\\d+)/(\\d+)", content_range)
+        match = re.fullmatch(r"bytes (\d+)-(\d+)/(\d+)", content_range)
         if not match:
             response.close()
             partial.unlink(missing_ok=True)
