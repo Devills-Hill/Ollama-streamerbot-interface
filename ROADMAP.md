@@ -796,6 +796,8 @@ The Arch package command deliberately uses `pacman -S --needed` rather than a fu
 
 The RTX 2070 SUPER remains inference-only and the Quadro P4000 remains reserved for transcoding. GPU assignment must be explicit and fail closed if the RTX UUID cannot be identified. The application must not silently fall back to another GPU.
 
+A first UI-independent domain extraction is now in `personality.py`: the original character identity, eight personality states, state selection/momentum and prompt builder live in a Tkinter-free `PersonalityEngine`. The legacy `Chatbot` inherits this class, preserving the existing method interface. A standalone regression test module covers state detection, explicit overrides, momentum, prompt boundaries and invalid configuration; tests have not been run. This is only the personality slice of the extraction—Streamer.bot transport, event lifecycle, inference orchestration, memory and action services remain coupled to the legacy application and the headless-runtime checklist item stays unchecked.
+
 Streamer.bot remains an existing host service unless a separate supported deployment is deliberately designed; the container must connect to its WebSocket without exposing that server publicly. The browser UI is local-only by default. Existing local-only inference privacy, owner-only memory controls, per-viewer isolation, mention/reply-only chat behaviour and default-off guarded actions must survive the migration.
 
 Docker removes the need to install the application's Python dependencies on the host, but NVIDIA GPU passthrough still requires a compatible host NVIDIA driver and NVIDIA Container Toolkit. Project setup must not modify the driver.
