@@ -122,7 +122,10 @@ PY
 
 echo "Starting Docker services and importing safe legacy settings..."
 bash docker-up.sh
-docker compose cp "$TEMP_SETTINGS" backend:/data/settings.json
+# Write through the running app user so the settings file remains owned by
+# the unprivileged container account (docker compose cp would create a root-owned
+# file that appuser cannot later update when its mode is 0600).
+docker compose exec -T backend python -c 'import json,os,sys,tempfile; data=sys.stdin.read(); json.loads(data); fd,path=tempfile.mkstemp(prefix=".settings-migrate-",dir="/data"); handle=os.fdopen(fd,"w",encoding="utf-8"); handle.write(data); handle.close(); os.chmod(path,0o600); os.replace(path,"/data/settings.json")' < "$TEMP_SETTINGS"
 
 echo "Migration complete."
 echo "Legacy passwords, action permissions, local paths and GPU settings were deliberately not imported."
