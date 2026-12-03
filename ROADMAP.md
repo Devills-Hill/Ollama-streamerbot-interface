@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 97.4%** (148/152 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort). (148/152 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).
+**Roadmap completion: 87.1%** (148/170 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).
 
 ---
 
@@ -767,3 +767,35 @@ The first real installation report showed that Arch Linux's standard `python -m 
 A real Arch Linux install exposed two weaknesses: the wizard attempted to create the Python environment before all system prerequisites were installed, and a failed `ensurepip` bootstrap left a partial `.venv` that was then mistakenly reused. The installer now installs the named system prerequisites first (including Python virtual-environment tooling, Tkinter, Git, CMake and C/C++ build tools; the Arch CUDA Toolkit is installed only when its `opencl-nvidia` userspace dependency is already present), then validates Python/Tkinter and creates the app environment. On Arch it prefers the installed `virtualenv` command, preserves broken environments under timestamped `.venv.incomplete.*` names, and installs the Python requirements only after environment creation succeeds.
 
 The Arch package command deliberately uses `pacman -S --needed` rather than a full `-Syu` system upgrade, so this installer does not upgrade unrelated packages or NVIDIA driver packages. Because Arch's CUDA Toolkit package depends on `opencl-nvidia`, the wizard installs the toolkit only if that userspace driver component is already present; otherwise it skips CUDA rather than adding a driver component against the user's instruction. CMake mirror 404 responses are treated as mirror fallback noise when Pacman ultimately completes the transaction successfully. The GPU check remains read-only. README installation guidance was updated. Installer execution on the user's PC, the CUDA Toolkit path when `opencl-nvidia` is absent, and a complete llama.cpp build remain unverified; do not mark runtime verification complete.
+
+
+## Phase 9 — Docker deployment and browser-based control panel
+
+**Architecture decision:** make the browser UI the primary operator interface and Docker Compose the supported deployment path. Retain the existing Python application logic where practical, but separate it from Tkinter so it can run as a headless backend. Do not discard existing character, memory, Streamer.bot, model-management, privacy or action-safety behaviour during the migration.
+
+- [ ] Define the container architecture and service boundaries (web/API backend, llama.cpp inference service, persistent data/model volumes, and optional reverse proxy).
+- [ ] Extract chatbot/domain logic from the Tkinter application into UI-independent modules so it can run headlessly.
+- [ ] Add a backend application service with a documented, versioned HTTP API.
+- [ ] Add authenticated real-time browser updates for chat activity, connection state, logs and generation status.
+- [ ] Build the browser dashboard for overall health, Streamer.bot connection, llama.cpp status and recent activity.
+- [ ] Build web settings pages for Twitch identity, Streamer.bot WebSocket, inference, generation and privacy controls.
+- [ ] Port the Personality tab and personality preview into the web UI, preserving all existing personality states and tuning controls.
+- [ ] Port memory inspection and owner controls into the web UI, preserving per-viewer isolation and existing privacy boundaries.
+- [ ] Port the GGUF Model Manager into the web UI, including search, metadata, suitability estimates, download progress, cancellation and resume.
+- [ ] Port Streamer.bot capability discovery, event subscriptions, diagnostics and guarded action controls into the web UI.
+- [ ] Add a Dockerfile for the backend and a production-ready web frontend build served by the application or a dedicated web service.
+- [ ] Add Docker Compose configuration for the backend and llama.cpp, with health checks, restart policies and explicit service dependencies.
+- [ ] Persist settings, viewer memory, audit logs and downloaded GGUF models in named volumes or clearly documented host mounts.
+- [ ] Restrict llama.cpp container GPU access to the RTX 2070 SUPER by stable GPU UUID; never expose or select the Quadro P4000 for inference.
+- [ ] Document host prerequisites, including Docker Engine/Compose and NVIDIA Container Toolkit for GPU inference; never install, upgrade or replace NVIDIA drivers from project setup scripts.
+- [ ] Configure the container to reach Streamer.bot running on the host safely, with documented host networking/address handling and no public WebSocket exposure.
+- [ ] Bind the web UI to localhost by default and add explicit authentication/secure configuration before allowing LAN access.
+- [ ] Replace the desktop-only installation guide with a one-command Docker Compose setup, upgrade, backup and recovery guide; keep a clear migration path for existing local settings and models.
+
+### Docker/web migration constraints
+
+The RTX 2070 SUPER remains inference-only and the Quadro P4000 remains reserved for transcoding. GPU assignment must be explicit and fail closed if the RTX UUID cannot be identified. The application must not silently fall back to another GPU.
+
+Streamer.bot remains an existing host service unless a separate supported deployment is deliberately designed; the container must connect to its WebSocket without exposing that server publicly. The browser UI is local-only by default. Existing local-only inference privacy, owner-only memory controls, per-viewer isolation, mention/reply-only chat behaviour and default-off guarded actions must survive the migration.
+
+Docker removes the need to install the application's Python dependencies on the host, but NVIDIA GPU passthrough still requires a compatible host NVIDIA driver and NVIDIA Container Toolkit. Project setup must not modify the driver.
