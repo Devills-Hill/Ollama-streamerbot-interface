@@ -436,7 +436,7 @@ class Chatbot(PersonalityEngine, StreamerBotProtocol, ViewerMemory):
                     or generation != self.connection_generation):
                 return
             try:
-                result = self.request(name, timeout=8)
+                result = self.request(name, timeout=8, _connection_generation=generation)
                 self.validate_discovery_response(name, result)
                 if (not self.connected.is_set() or self.stop_event.is_set()
                         or generation != self.connection_generation):
