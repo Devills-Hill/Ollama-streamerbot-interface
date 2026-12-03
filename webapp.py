@@ -204,6 +204,14 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/healthz":
             self.send_json(200, {"status": "ok"})
             return
+        if self.path == "/readyz":
+            # Readiness requires the configured inference service to answer its
+            # model-list endpoint; Streamer.bot is intentionally not a startup gate.
+            if llama_check().get("connected"):
+                self.send_json(200, {"status": "ready"})
+            else:
+                self.send_json(503, {"status": "not_ready"})
+            return
         if self.path in {"/", "/index.html"}:
             try:
                 body = (Path(__file__).parent / "web" / "index.html").read_bytes()
