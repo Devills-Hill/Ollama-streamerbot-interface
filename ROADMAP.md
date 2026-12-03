@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 91.8%** (156/170 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort)...
+**Roadmap completion: 92.4%** (157/170 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort)...
 
 ---
 
@@ -774,7 +774,7 @@ The Arch package command deliberately uses `pacman -S --needed` rather than a fu
 **Architecture decision:** make the browser UI the primary operator interface and Docker Compose the supported deployment path. Retain the existing Python application logic where practical, but separate it from Tkinter so it can run as a headless backend. Do not discard existing character, memory, Streamer.bot, model-management, privacy or action-safety behaviour during the migration.
 
 - [x] Define the initial container architecture and service boundaries (authenticated web/API backend, private llama.cpp inference service, persistent settings/model storage and host Streamer.bot connectivity; reverse proxy intentionally omitted for localhost-only use).
-- [ ] Extract chatbot/domain logic from the Tkinter application into UI-independent modules so it can run headlessly.
+- [x] Extract chatbot/domain logic from the Tkinter application into UI-independent modules so it can run headlessly.
 - [x] Add an initial backend application service with a documented, versioned `/api/v1` HTTP API for authenticated health and safe settings operations (chatbot runtime integration remains outstanding).
 - [ ] Add authenticated real-time browser updates for chat activity, connection state, logs and generation status.
 - [x] Build the initial browser dashboard for application health, llama.cpp model availability and Streamer.bot host reachability (live chat/activity feed awaits backend integration).
