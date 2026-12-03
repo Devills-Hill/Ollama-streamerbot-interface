@@ -6,7 +6,7 @@ A local Twitch chat companion with a curious, witty, Johnny 5-inspired personali
 
 ## Guided installation (Linux)
 
-The guided installer walks through local setup: operating-system prerequisites, the Python app environment, NVIDIA GPU detection, an optional CUDA build of llama.cpp, Streamer.bot configuration and first launch. Once the app is open, its built-in Model Manager can search, choose and download public GGUF models from Hugging Face.
+The guided installer installs the system prerequisites first (Python tooling, Tkinter, Git, CMake, C/C++ build tools and the CUDA Toolkit on Arch Linux), then creates the Python app environment, checks NVIDIA GPUs without changing their drivers, offers a llama.cpp build, and guides Streamer.bot configuration and first launch. Once the app is open, its built-in Model Manager can search, choose and download public GGUF models from Hugging Face.
 
 From the project directory:
 
@@ -22,7 +22,7 @@ The wizard:
 5. Explains how to choose a GGUF model in the app and connect Streamer.bot and the Twitch bot account.
 6. Offers to launch the application.
 
-The installer does not silently install NVIDIA drivers/CUDA, choose or download a model, configure Streamer.bot, or enable live actions. Those steps depend on your hardware, model choice and channel configuration. It never selects the Quadro P4000 for inference. If you prefer to do the steps manually, the sections below provide the configuration details.
+The installer never installs, upgrades, removes or replaces NVIDIA driver packages. On Arch Linux it installs the CUDA Toolkit as a separate prerequisite, without running a full system upgrade. It does not choose or download a model, configure Streamer.bot, or enable live actions. Those steps depend on your hardware, model choice and channel configuration. It never selects the Quadro P4000 for inference. If you prefer to do the steps manually, the sections below provide the configuration details.
 
 To start the app later:
 
