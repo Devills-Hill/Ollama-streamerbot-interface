@@ -94,17 +94,12 @@ def _json_get(url: str, *, params=None, timeout=15):
 def get_model_details(repo_id: str, timeout: float = 15) -> dict:
     repo_id = validate_repo_id(repo_id)
     model_url = f"{HF_API}/models/{quote(repo_id, safe='/')}"
-    try:
-        # Request sizes and LFS hashes when the Hub supports the blobs flag.
-        data = _json_get(model_url, params={"blobs": "true"}, timeout=timeout)
-    except requests.HTTPError as exc:
-        # Some Hub deployments/repositories reject the optional metadata flag.
-        # Retry the canonical model-info endpoint without it: siblings still
-        # contain file names, so inspection and downloads can proceed without
-        # catalogue size/hash preflight rather than failing completely.
-        if getattr(getattr(exc, "response", None), "status_code", None) != 400:
-            raise
-        data = _json_get(model_url, timeout=timeout)
+    # Use the canonical model-info endpoint without optional blob metadata.
+    # Hugging Face's REST response reliably supplies the immutable revision and
+    # sibling filenames; file sizes are enriched separately from the repository
+    # tree. This avoids making inspection depend on an optional query flag that
+    # can be rejected with HTTP 400 by the Hub.
+    data = _json_get(model_url, timeout=timeout)
     if not isinstance(data, dict):
         raise ValueError("Hugging Face returned invalid model metadata.")
     gated = data.get("gated", False)
@@ -184,15 +179,18 @@ def _tree_page(repo_id: str, revision: str, timeout: float):
 
 
 def list_gguf_files(repo_id: str, timeout: float = 15, *, details: dict | None = None) -> list[dict]:
-    """Return GGUF siblings from model metadata, including blob sizes and LFS hashes."""
+    """Return GGUF files, enriching canonical model-info siblings from the repo tree."""
     details = details if details is not None else get_model_details(repo_id, timeout)
     revision = details.get("sha")
-    if not revision:
+    if not isinstance(revision, str) or not re.fullmatch(r"[0-9a-fA-F]{7,64}", revision):
         raise ValueError("Could not resolve a stable repository revision.")
     siblings = details.get("siblings")
     if not isinstance(siblings, list):
         raise ValueError("Hugging Face did not return repository file metadata.")
-    files = []
+
+    # The model-info endpoint is the source of truth for the file names. Its
+    # default response intentionally omits per-file sizes and LFS metadata.
+    files_by_path = {}
     for item in siblings:
         if not isinstance(item, dict):
             continue
@@ -201,22 +199,62 @@ def list_gguf_files(repo_id: str, timeout: float = 15, *, details: dict | None =
             safe_path = validate_repo_path(path)
         except ValueError:
             continue
-        size = item.get("size")
         lfs = item.get("lfs") if isinstance(item.get("lfs"), dict) else {}
+        size = item.get("size")
         if not isinstance(size, int) or isinstance(size, bool) or size <= 0:
             size = lfs.get("size")
         if not isinstance(size, int) or isinstance(size, bool) or size <= 0:
             size = None
-        oid = lfs.get("sha256") or lfs.get("oid")
-        checksum = None
-        if isinstance(oid, str):
-            checksum = oid.split(":", 1)[1].lower() if oid.startswith("sha256:") else oid.lower()
-            if not re.fullmatch(r"[0-9a-f]{64}", checksum):
-                checksum = None
-        files.append({"filename": safe_path.rsplit("/", 1)[-1], "path": safe_path,
-                      "size": size, "sha256": checksum, "revision": revision})
-    return sorted(files, key=lambda row: row["path"].casefold())
+        files_by_path[safe_path] = {
+            "filename": safe_path.rsplit("/", 1)[-1],
+            "path": safe_path,
+            "size": size,
+            "sha256": _lfs_sha256(lfs),
+            "revision": revision,
+        }
 
+    # The tree endpoint provides byte sizes and LFS object IDs. If it is
+    # temporarily unavailable or rejects an optional tree query, retain the
+    # valid sibling catalogue: inspection and file selection must still work,
+    # with an honest "size unknown" estimate rather than a generic 502.
+    needs_metadata = not files_by_path or any(row["size"] is None for row in files_by_path.values())
+    if needs_metadata:
+        try:
+            tree_rows = _tree_page(repo_id, revision, timeout)
+        except (requests.RequestException, ValueError, LookupError):
+            tree_rows = []
+        for item in tree_rows:
+            if not isinstance(item, dict):
+                continue
+            path = item.get("path") or item.get("rfilename")
+            try:
+                safe_path = validate_repo_path(path)
+            except ValueError:
+                continue
+            lfs = item.get("lfs") if isinstance(item.get("lfs"), dict) else {}
+            size = item.get("size")
+            if not isinstance(size, int) or isinstance(size, bool) or size <= 0:
+                size = lfs.get("size")
+            if not isinstance(size, int) or isinstance(size, bool) or size <= 0:
+                size = None
+            previous = files_by_path.get(safe_path, {})
+            files_by_path[safe_path] = {
+                "filename": safe_path.rsplit("/", 1)[-1],
+                "path": safe_path,
+                "size": size if size is not None else previous.get("size"),
+                "sha256": _lfs_sha256(lfs) or previous.get("sha256"),
+                "revision": revision,
+            }
+    return sorted(files_by_path.values(), key=lambda row: row["path"].casefold())
+
+
+def _lfs_sha256(lfs: dict) -> str | None:
+    """Normalize Hugging Face LFS OIDs to a validated SHA-256 hex digest."""
+    oid = lfs.get("sha256") or lfs.get("oid")
+    if not isinstance(oid, str):
+        return None
+    checksum = oid.split(":", 1)[1].lower() if oid.startswith("sha256:") else oid.lower()
+    return checksum if re.fullmatch(r"[0-9a-f]{64}", checksum) else None
 
 def estimate_model_suitability(filename: str, file_size: int | None, context_tokens: int = 4096,
                                system_ram_gib: float | None = None, vram_gib: float = 8.0) -> dict:
