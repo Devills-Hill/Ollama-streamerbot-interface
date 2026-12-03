@@ -614,6 +614,41 @@ class WebRuntimeControlTests(unittest.TestCase):
             "Viewer their pp measures out at 18 cm long make a joke!", viewer_id="123456",
         )
 
+    def test_command_reply_still_sends_when_active_viewer_lookup_fails(self):
+        base = self._server()
+        runtime = Mock()
+        runtime.snapshot.return_value = {"running": True}
+        runtime.resolve_twitch_user_id.side_effect = LookupError(
+            "Viewer is not in Streamer.bot active-viewer list."
+        )
+        runtime.generate_command_reply.return_value = "A silly reply"
+        request = urllib.request.Request(
+            base + "/api/v1/runtime/reply",
+            data=json.dumps({
+                "message": "ExampleUser their pp measures out at 18 cm long make a joke!",
+                "viewer_name": "ExampleUser",
+                "pp_measurement": 18,
+            }).encode("utf-8"),
+            method="POST",
+            headers={
+                "Authorization": "Bearer " + webapp.TOKEN,
+                "Content-Type": "application/json",
+            },
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with patch.object(webapp, "RUNTIME", runtime), \\
+                 patch.object(webapp, "VIEWER_MEMORY_FILE", root / "viewer_memory.json"), \\
+                 patch.object(webapp, "DATA_DIR", root), \\
+                 patch.object(webapp, "append_audit_event"):
+                with urllib.request.urlopen(request, timeout=2) as response:
+                    self.assertEqual(response.status, 200)
+                    self.assertEqual(json.loads(response.read())["reply"], "A silly reply")
+                self.assertEqual(webapp.read_viewer_memory(), {})
+        runtime.generate_command_reply.assert_called_once_with(
+            "ExampleUser their pp measures out at 18 cm long make a joke!", viewer_id=None,
+        )
+
     def test_command_reply_records_invoking_viewers_generated_stat_and_passes_viewer_id(self):
         base = self._server()
         runtime = Mock()
