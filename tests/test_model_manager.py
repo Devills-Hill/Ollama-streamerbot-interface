@@ -130,6 +130,18 @@ class ModelManagerTests(unittest.TestCase):
             self.assertFalse((Path(directory) / ".model.gguf.part").exists())
 
     @patch("model_manager.shutil.disk_usage")
+    @patch("model_manager.requests.get")
+    def test_nested_download_preserves_repository_folder(self, get, disk_usage):
+        payload = b"GGUF-nested-model"
+        get.return_value = self._response([payload], len(payload))
+        disk_usage.return_value = Mock(free=1000)
+        with tempfile.TemporaryDirectory() as directory:
+            result = download_gguf("owner/model", "quantized/model.gguf", directory,
+                                   expected_size=len(payload), revision="a" * 40)
+            self.assertEqual(Path(result), Path(directory) / "quantized" / "model.gguf")
+            self.assertEqual(Path(result).read_bytes(), payload)
+
+    @patch("model_manager.shutil.disk_usage")
     @patch("model_manager.get_model_details")
     @patch("model_manager.requests.get")
     def test_checksum_mismatch_removes_partial(self, get, details, disk_usage):
