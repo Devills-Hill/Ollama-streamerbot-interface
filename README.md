@@ -20,7 +20,7 @@ The Docker deployment is being built as the replacement for the desktop installe
 3. Put your GGUF model in the `models` directory.
 4. Start the services:
    ```bash
-   docker compose up -d --build
+   bash docker-up.sh
    docker compose logs backend
    ```
 5. Copy the first-run web token printed by the backend and open [http://127.0.0.1:8000](http://127.0.0.1:8000).
