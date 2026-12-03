@@ -104,25 +104,53 @@ def get_token() -> str:
         if len(configured) < 24:
             raise RuntimeError("WEB_UI_TOKEN must contain at least 24 characters.")
         return configured
+    if TOKEN_FILE.is_symlink():
+        raise RuntimeError("The web UI token path must not be a symbolic link.")
     if TOKEN_FILE.exists():
-        return TOKEN_FILE.read_text(encoding="utf-8").strip()
+        token = TOKEN_FILE.read_text(encoding="utf-8").strip()
+        if len(token) < 24:
+            raise RuntimeError("The stored web UI token is empty or too short; replace it securely before starting.")
+        try:
+            TOKEN_FILE.chmod(0o600)
+        except OSError as exc:
+            raise RuntimeError("Could not secure permissions on the stored web UI token.") from exc
+        return token
     token = secrets.token_urlsafe(36)
-    fd = os.open(TOKEN_FILE, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        fd = os.open(TOKEN_FILE, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600)
+    except FileExistsError:
+        if TOKEN_FILE.is_symlink():
+            raise RuntimeError("The web UI token path must not be a symbolic link.")
+        token = TOKEN_FILE.read_text(encoding="utf-8").strip()
+        if len(token) < 24:
+            raise RuntimeError("The stored web UI token is empty or too short; replace it securely before starting.")
+        TOKEN_FILE.chmod(0o600)
+        return token
     with os.fdopen(fd, "w", encoding="utf-8") as handle:
-        handle.write(token + "\n")
+        handle.write(token + "\\n")
     LOG.warning("First-run web UI token (shown once): %s", token)
     return token
-
 
 TOKEN = get_token()
 
 
-def read_settings() -> dict:
+def read_settings(*, strict: bool = False) -> dict:
+    """Read settings without hiding corruption from an update operation."""
     try:
         raw = json.loads(SETTINGS_FILE.read_text(encoding="utf-8"))
-        return raw if isinstance(raw, dict) else {}
-    except (OSError, ValueError):
+    except FileNotFoundError:
         return {}
+    except (OSError, ValueError) as exc:
+        if strict:
+            raise ValueError("Stored settings are unreadable or invalid; refusing to overwrite them.") from exc
+        LOG.warning("Settings could not be loaded safely: %s", type(exc).__name__)
+        return {}
+    if not isinstance(raw, dict):
+        if strict:
+            raise ValueError("Stored settings are not a JSON object; refusing to overwrite them.")
+        LOG.warning("Settings file is not a JSON object; using safe defaults until it is repaired.")
+        return {}
+    return raw
 
 
 def safe_settings() -> dict:
@@ -133,7 +161,7 @@ def safe_settings() -> dict:
 def validate_settings(payload: object) -> dict:
     if not isinstance(payload, dict) or len(payload) > len(SAFE_SETTINGS):
         raise ValueError("Settings payload must be a small JSON object.")
-    current = read_settings()
+    current = read_settings(strict=True)
     for key, value in payload.items():
         expected = SAFE_SETTINGS.get(key)
         if expected is None:
@@ -254,6 +282,7 @@ MODEL_DOWNLOAD_CANCEL = None
 
 RUNTIME = None
 RUNTIME_LOCK = threading.RLock()
+SETTINGS_LOCK = threading.RLock()
 
 
 def get_runtime():
@@ -706,8 +735,11 @@ class Handler(BaseHTTPRequestHandler):
                 append_audit_event("viewer_memory_saved", {"viewer_id_hash": hashlib.sha256(payload["user_id"].encode()).hexdigest()[:16]})
                 self.send_json(200, {"saved": True, "viewers": viewers})
                 return
-            settings = validate_settings(payload)
-            atomic_save_settings(settings)
+            # Merge and replace under one lock so concurrent partial updates cannot
+            # overwrite one another's settings changes.
+            with SETTINGS_LOCK:
+                settings = validate_settings(payload)
+                atomic_save_settings(settings)
             append_audit_event("settings_updated", {"keys": sorted(payload.keys())})
             self.send_json(200, {"saved": True, "settings": safe_settings()})
         except PermissionError as exc:
