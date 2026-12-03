@@ -658,7 +658,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         with self._lock:
             history_limit = settings.get("context_messages", 20)
             history_limit = history_limit if isinstance(history_limit, int) and not isinstance(history_limit, bool) else 20
-            history = list(self.conversation_history[-max(0, min(200, history_limit)):]) if history_limit else []
+            history_keep = min(200, max(2, history_limit))
+            if history_keep % 2:
+                history_keep -= 1
+            history = list(self.conversation_history[-history_keep:]) if history_limit > 0 else []
             topic_summary = sorted(self.stream_topic_counts.items(), key=lambda item: (-item[1], item[0]))[:8]
             event_summary = list(self.stream_event_context[-8:])
         if settings.get("stream_memory_enabled") and (topic_summary or event_summary):
@@ -722,7 +725,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     {"role": "user", "content": viewer_text[:1000]},
                     {"role": "assistant", "content": answer[:1000]},
                 ])
-                self.conversation_history = self.conversation_history[-min(200, history_limit):]
+                history_keep = min(200, max(2, history_limit))
+                if history_keep % 2:
+                    history_keep -= 1
+                self.conversation_history = self.conversation_history[-history_keep:]
             else:
                 self.conversation_history.clear()
         self._log(f"Number 5 sent a reply in {len(chunks)} chat message chunk(s).")
