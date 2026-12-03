@@ -11,7 +11,7 @@ class PersonalityEngineTests(unittest.TestCase):
             "how does a GPU work?": "curious",
             "that's amazing, we did it": "excited",
             "lol that was a good joke": "playful",
-            "roast me, kidding": "sarcastic" if False else "playful",
+            "roast me, kidding": "playful",
             "I don't understand this": "confused",
             "I'm angry about this": "angry",
             "I'm sad and feeling down": "sad",
@@ -20,6 +20,10 @@ class PersonalityEngineTests(unittest.TestCase):
         for message, expected in cases.items():
             with self.subTest(message=message):
                 self.assertEqual(PersonalityEngine.detect_personality_state(message), expected)
+
+    def test_all_eight_states_are_available_even_when_not_auto_detected(self):
+        self.assertEqual(len(PersonalityEngine.PERSONALITY_STATES), 8)
+        self.assertEqual(PersonalityEngine.choose_personality_state("neutral message", "sarcastic"), "sarcastic")
 
     def test_explicit_state_overrides_automatic_detection(self):
         self.assertEqual(
