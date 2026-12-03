@@ -432,8 +432,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 self._log(f"Proactive message skipped: {type(exc).__name__}")
 
     def _generate_proactive(self, settings: dict[str, Any]) -> str:
-        topics = sorted(self.stream_topic_counts.items(), key=lambda item: (-item[1], item[0]))[:6]
-        events = list(self.stream_event_context[-4:])
+        with self._lock:
+            topics = sorted(self.stream_topic_counts.items(), key=lambda item: (-item[1], item[0]))[:6]
+            events = list(self.stream_event_context[-4:])
         if not topics and not events:
             return ""
         context = [f"Recurring stream topic: {topic} ({count} mentions)" for topic, count in topics]
