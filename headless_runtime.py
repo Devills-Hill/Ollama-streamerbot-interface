@@ -907,7 +907,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     self._generation_active = False
                     self._current_viewer = ""
 
-    def generate_command_reply(self, viewer_text: str, display: str = "Streamer.bot command") -> str:
+    def generate_command_reply(
+        self, viewer_text: str, display: str = "Streamer.bot command",
+        viewer_id: str | None = None,
+    ) -> str:
         """Generate a command response through the live chat pipeline without sending it."""
         message = str(viewer_text or "").strip()
         if not message or len(message) > 500:
@@ -925,7 +928,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             try:
                 reply = self._generate_and_send_inner(
                     str(display)[:40], message, settings, generation,
-                    viewer_id=None, send_to_chat=False,
+                    viewer_id=viewer_id, send_to_chat=False,
                 )
                 if not reply:
                     raise RuntimeError("Number 5 did not generate a reply.")
