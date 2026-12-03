@@ -49,7 +49,12 @@ def validate_gguf_filename(filename: str) -> str:
 
 
 def _json_get(url: str, *, params=None, timeout=15):
-    response = requests.get(url, params=params, headers={"Accept": "application/json"}, timeout=timeout)
+    response = requests.get(
+        url, params=params, headers={"Accept": "application/json"},
+        timeout=timeout, allow_redirects=False,
+    )
+    if 300 <= response.status_code < 400:
+        raise ValueError("Hugging Face API returned an unexpected redirect.")
     if response.status_code == 404:
         raise LookupError("Repository or model revision is unavailable (not found or access revoked).")
     response.raise_for_status()
@@ -113,9 +118,14 @@ def _tree_page(repo_id: str, revision: str, timeout: float):
     rows = []
     for _ in range(100):
         if url in seen:
-            break
+            raise ValueError("Hugging Face repeated a repository pagination URL.")
         seen.add(url)
-        response = requests.get(url, params=params, headers={"Accept": "application/json"}, timeout=timeout)
+        response = requests.get(
+            url, params=params, headers={"Accept": "application/json"},
+            timeout=timeout, allow_redirects=False,
+        )
+        if 300 <= response.status_code < 400:
+            raise ValueError("Hugging Face repository API returned an unexpected redirect.")
         response.raise_for_status()
         payload = response.json()
         if not isinstance(payload, list):
@@ -123,12 +133,18 @@ def _tree_page(repo_id: str, revision: str, timeout: float):
         rows.extend(payload)
         next_url = response.links.get("next", {}).get("url")
         if not next_url:
-            break
-        parsed = urlparse(next_url)
-        if parsed.scheme != "https" or parsed.hostname != HF_HOST:
+            return rows
+        try:
+            parsed = urlparse(next_url)
+            port = parsed.port
+        except ValueError as exc:
+            raise ValueError("Hugging Face returned an invalid pagination URL.") from exc
+        if (parsed.scheme != "https" or parsed.hostname != HF_HOST
+                or parsed.username or parsed.password or parsed.fragment
+                or (port is not None and port != 443)):
             raise ValueError("Hugging Face returned an untrusted pagination URL.")
         url, params = next_url, None
-    return rows
+    raise ValueError("Hugging Face repository listing exceeded the 100-page safety limit.")
 
 
 def list_gguf_files(repo_id: str, timeout: float = 15) -> list[dict]:
