@@ -12,12 +12,13 @@ import os
 import queue
 import re
 import subprocess
+import shutil
 import threading
 import time
 import uuid
 from datetime import datetime, timezone
 import tkinter as tk
-from tkinter import messagebox, ttk
+from tkinter import filedialog, messagebox, ttk
 from dataclasses import dataclass, asdict
 from pathlib import Path
 from typing import Any
@@ -3463,7 +3464,16 @@ class App(tk.Tk):
         ttk.Button(gpu_buttons, text="Refresh GPU telemetry", command=self.refresh_gpu_telemetry).pack(side="left")
         self._entry(general, "llama-server executable", "llama_server_executable",
                     self.settings.llama_server_executable)
-        self._entry(general, "GGUF model file path", "llama_model_path", self.settings.llama_model_path)
+        model_path_row = self._row(general, "GGUF model file path")
+        self.model_path_var = tk.StringVar(value=self.settings.llama_model_path)
+        self.fields["llama_model_path"] = self.model_path_var
+        ttk.Entry(model_path_row, textvariable=self.model_path_var).pack(side="left", fill="x", expand=True)
+        ttk.Button(model_path_row, text="Browse…", command=self.browse_gguf_model).pack(side="left", padx=(6, 0))
+        setup_frame = ttk.LabelFrame(general, text="Local llama.cpp setup check", padding=8)
+        setup_frame.pack(fill="x", pady=(2, 8))
+        self.setup_status_var = tk.StringVar(value="Check prerequisites before starting the local server.")
+        ttk.Label(setup_frame, textvariable=self.setup_status_var, wraplength=760).pack(anchor="w")
+        ttk.Button(setup_frame, text="Check setup", command=self.check_llama_setup).pack(anchor="w", pady=(5, 0))
         server_buttons = ttk.Frame(general)
         server_buttons.pack(fill="x", pady=(2, 8))
         self.server_status_var = tk.StringVar(value="llama-server is not managed by this app.")
@@ -4691,6 +4701,51 @@ class App(tk.Tk):
             except (FileNotFoundError, subprocess.SubprocessError, OSError, RuntimeError) as exc:
                 self.events.put(("gpu_telemetry", f"GPU telemetry unavailable: {type(exc).__name__}: {exc}"))
         threading.Thread(target=task, daemon=True).start()
+
+    @staticmethod
+    def inspect_llama_setup(executable: str, model_path: str,
+                            gpu_devices: list[dict[str, str]]) -> list[str]:
+        """Return actionable local setup diagnostics without launching anything."""
+        findings: list[str] = []
+        exe = str(executable or "").strip()
+        resolved = shutil.which(exe) if exe and not Path(exe).is_absolute() else exe
+        if not resolved or not Path(resolved).is_file():
+            findings.append("llama-server executable not found; install/build llama.cpp with CUDA and set its executable path.")
+        elif not os.access(resolved, os.X_OK):
+            findings.append("llama-server exists but is not executable; check file permissions.")
+        model = Path(str(model_path or "").strip()).expanduser()
+        if not str(model_path or "").strip() or not model.is_absolute() or not model.is_file():
+            findings.append("Select an existing GGUF model using its absolute file path.")
+        elif model.suffix.casefold() != ".gguf":
+            findings.append("The selected model file does not have a .gguf extension; verify it is a GGUF model.")
+        gpu = App.select_inference_gpu(gpu_devices)
+        if not gpu:
+            findings.append("RTX 2070 SUPER not detected; inference startup is blocked and the P4000 will not be used.")
+        if not findings:
+            findings.append("Ready: executable, GGUF file and RTX 2070 SUPER detected. Server startup will bind to localhost.")
+        return findings
+
+    def browse_gguf_model(self):
+        path = filedialog.askopenfilename(
+            title="Select a local GGUF model",
+            filetypes=(("GGUF model", "*.gguf"), ("All files", "*.*")),
+        )
+        if path:
+            self.model_path_var.set(str(Path(path).resolve()))
+            self.log("Selected GGUF model path. Save settings to persist it.")
+
+    def check_llama_setup(self):
+        if not self.save_settings():
+            return
+        try:
+            devices = self.detect_nvidia_gpus()
+        except Exception:
+            devices = []
+        findings = App.inspect_llama_setup(
+            self.settings.llama_server_executable, self.settings.llama_model_path, devices
+        )
+        self.setup_status_var.set("\n".join(f"• {item}" for item in findings))
+        self.log("llama.cpp setup check: " + " | ".join(findings))
 
     @staticmethod
     def build_llama_server_command(executable: str, model_path: str, gpu_uuid: str,
