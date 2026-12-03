@@ -13,6 +13,13 @@ class LlamaRuntimeTests(unittest.TestCase):
             "Hello chat!",
         )
 
+    def test_rejects_empty_user_facing_content_even_when_reasoning_is_present(self):
+        payload = {"choices": [{"finish_reason": "length", "message": {
+            "content": "", "reasoning_content": "private reasoning trace"
+        }}]}
+        with self.assertRaisesRegex(ValueError, "no user-facing assistant text"):
+            llama_response_text(payload)
+
     def test_rejects_malformed_response_envelopes(self):
         for payload in (None, {}, {"choices": []}, {"choices": [{"message": {}}]}):
             with self.subTest(payload=payload), self.assertRaises(ValueError):
@@ -36,6 +43,7 @@ class LlamaRuntimeTests(unittest.TestCase):
         self.assertEqual(args[0], "http://127.0.0.1:8081/v1/chat/completions")
         self.assertEqual(kwargs["json"]["model"], "nr5-model")
         self.assertEqual(kwargs["json"]["temperature"], 0.6)
+        self.assertEqual(kwargs["json"]["reasoning_effort"], "none")
         self.assertEqual(kwargs["timeout"], 12)
 
     @patch("llama_runtime.requests.post")
