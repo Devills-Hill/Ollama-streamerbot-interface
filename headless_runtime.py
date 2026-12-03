@@ -50,6 +50,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self.connection: StreamerBotConnection | None = None
         self._background_shutdown = threading.Event()
         self._lock = threading.RLock()
+        self._inference_lock = threading.Lock()
         self._logs: list[str] = []
         self._last_error = ""
         self._handled_events = 0
@@ -536,7 +537,19 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             if not eligible or not has_context:
                 continue
             try:
-                answer = self._generate_proactive(settings)
+                # Serialize proactive inference with addressed replies. Without this
+                # lock, the proactive worker could start a second model generation
+                # while the reply worker was already using the same llama.cpp server.
+                with self._inference_lock:
+                    with self._lock:
+                        if self.stop_event.is_set() or generation != self.session_generation:
+                            continue
+                        self._generation_active = True
+                    try:
+                        answer = self._generate_proactive(settings)
+                    finally:
+                        with self._lock:
+                            self._generation_active = False
                 with self._lock:
                     still_quiet = (generation == self.session_generation
                                    and activity == self.last_chat_activity
@@ -738,15 +751,16 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self, display: str, viewer_text: str, settings: dict[str, Any], generation: int,
         viewer_id: str | None = None,
     ) -> None:
-        with self._lock:
-            self._generation_active = True
-            self._current_viewer = str(display)[:40]
-        try:
-            self._generate_and_send_inner(display, viewer_text, settings, generation, viewer_id)
-        finally:
+        with self._inference_lock:
             with self._lock:
-                self._generation_active = False
-                self._current_viewer = ""
+                self._generation_active = True
+                self._current_viewer = str(display)[:40]
+            try:
+                self._generate_and_send_inner(display, viewer_text, settings, generation, viewer_id)
+            finally:
+                with self._lock:
+                    self._generation_active = False
+                    self._current_viewer = ""
 
     def _generate_and_send_inner(
         self, display: str, viewer_text: str, settings: dict[str, Any], generation: int,
