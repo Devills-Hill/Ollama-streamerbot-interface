@@ -402,8 +402,8 @@ def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
     if expected_sha256 and not re.fullmatch(r"[0-9a-fA-F]{64}", expected_sha256):
         raise ValueError("Expected SHA-256 checksum is malformed.")
     revision = revision or get_model_details(repo_id)["sha"]
-    if not revision or not re.fullmatch(r"[0-9a-fA-F]{7,64}", revision):
-        raise ValueError("A resolved repository revision is required.")
+    if not revision or not re.fullmatch(r"[A-Za-z0-9._-]{1,128}", revision):
+        raise ValueError("A valid repository revision is required.")
     url = f"https://{HF_HOST}/{quote(repo_id, safe='/')}/resolve/{quote(revision, safe='')}/{quote(repo_path, safe='/')}"
     partial = target.parent / ("." + target.name + ".part")
     if partial.is_symlink():
