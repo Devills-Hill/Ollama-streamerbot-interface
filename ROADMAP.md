@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 95.0%** (189/199 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).
+**Roadmap completion: 94.6%** (189/199 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).
 
 ---
 
@@ -1095,3 +1095,10 @@ The supplied container traceback proves the running `/app/model_manager.py` is o
 - [x] Validate an existing persistent-volume model's resolved path, regular-file status and GGUF magic before starting llama-server; reject symlinks and paths escaping `/models`.
 - [x] Validate a host-staged model's GGUF signature before importing it into the persistent volume.
 - [ ] Run shell syntax checks and exercise valid, truncated, non-GGUF and symlink model-path cases on the target Docker host. No GitHub Actions were used.
+
+
+### Inference container model freshness
+
+- [x] Force-recreate only the llama inference service after validating the selected GGUF. Compose cannot detect changes to model bytes inside a named volume, so a plain `up -d` could leave the old model loaded after the file was replaced.
+- [x] Stop any existing llama inference service when no valid model is available, including before rejecting an invalid host-staged GGUF, so a stale model is not left serving behind the dashboard.
+- [ ] Verify model replacement, missing-model shutdown, and invalid-staged-model shutdown on the target Docker host. Shell/Docker execution remains pending; no GitHub Actions were used.
