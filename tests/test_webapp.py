@@ -57,6 +57,14 @@ class WebSettingsTests(unittest.TestCase):
             with self.subTest(payload=payload), self.assertRaises(ValueError):
                 webapp.validate_settings(payload)
 
+    def test_connection_and_runtime_settings_are_validated(self):
+        merged = webapp.validate_settings({"bot_login": "saint_prototype_nr5", "stream_url": "ws://host.docker.internal:8080/", "stream_memory_enabled": True, "proactive_enabled": False, "num_ctx": 4096})
+        self.assertEqual(merged["stream_url"], "ws://host.docker.internal:8080/")
+        self.assertTrue(merged["stream_memory_enabled"])
+        for payload in ({"bot_login": "bad login"}, {"stream_url": "https://example.com"}, {"stream_url": "ws://user:pass@example.com/"}, {"temperature": float("nan")}, {"top_p": float("inf")}):
+            with self.subTest(payload=payload), self.assertRaises(ValueError):
+                webapp.validate_settings(payload)
+
     def test_atomic_save_round_trips_validated_settings(self):
         merged = webapp.validate_settings({"personality_preset": "Quiet observer"})
         webapp.atomic_save_settings(merged)
