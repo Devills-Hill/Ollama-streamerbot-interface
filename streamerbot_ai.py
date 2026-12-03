@@ -5183,7 +5183,7 @@ class App(tk.Tk):
             return
         if not messagebox.askyesno(
             "Confirm model download",
-            f"Download this public GGUF file?\\n\\nRepository: {repo_id}\\nFile: {filename}\\n"
+            f"Download this public GGUF file?\n\nRepository: {repo_id}\nFile: {filename}\n"
             f"Destination: {destination}\\n\\nLarge model files may be several gigabytes.",
             icon="warning",
         ):
@@ -5192,8 +5192,11 @@ class App(tk.Tk):
         self.model_download_button.configure(state="disabled")
         self.model_search_button.configure(state="disabled")
         self.model_download_status_var.set("Starting download…")
+        last_progress = [0]
         def progress(received, total):
-            self.events.put(("model_download_progress", (received, total)))
+            if received - last_progress[0] >= 8 * 1024 * 1024 or (total is not None and received >= total):
+                last_progress[0] = received
+                self.events.put(("model_download_progress", (received, total)))
         def task():
             try:
                 path = download_gguf(repo_id, filename, destination, progress=progress)
