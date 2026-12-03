@@ -3,6 +3,8 @@
 import json
 import unittest
 import tempfile
+import threading
+import time
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -1379,6 +1381,64 @@ class AdditionalStreamerbotRequestTests(unittest.TestCase):
 
 
 
+class ActionExecutionSafetyTests(unittest.TestCase):
+    def make_bot(self, directory):
+        settings = Settings(
+            action_execution_enabled=True,
+            action_allowlist_json='["approved-action"]',
+            action_cooldown_seconds=1,
+        )
+        bot = Chatbot(settings, Mock(), Mock())
+        bot.connected.set()
+        bot.discovered["GetActions"] = {"status": "ok", "actions": [
+            {"id": "approved-action", "name": "Harmless test", "enabled": True},
+        ]}
+        bot.action_audit_file = Path(directory) / "action_audit.jsonl"
+        bot.request = Mock(return_value={"status": "ok", "id": "request-1"})
+        return bot
+
+    def test_action_requires_positive_enabled_state_and_successful_discovery(self):
+        with tempfile.TemporaryDirectory() as directory:
+            bot = self.make_bot(directory)
+            bot.discovered["GetActions"]["actions"][0].pop("enabled")
+            with self.assertRaises(PermissionError):
+                bot.execute_allowed_action("approved-action", confirmed=True)
+            bot.request.assert_not_called()
+
+    def test_action_timeout_retains_cooldown(self):
+        with tempfile.TemporaryDirectory() as directory:
+            bot = self.make_bot(directory)
+            bot.request.side_effect = TimeoutError("acknowledgement lost")
+            with self.assertRaises(TimeoutError):
+                bot.execute_allowed_action("approved-action", confirmed=True)
+            bot.request.side_effect = None
+            with self.assertRaises(PermissionError):
+                bot.execute_allowed_action("approved-action", confirmed=True)
+            bot.request.assert_called_once()
+
+    def test_concurrent_action_execution_is_serialized_per_action(self):
+        with tempfile.TemporaryDirectory() as directory:
+            bot = self.make_bot(directory)
+            entered = threading.Event()
+            release = threading.Event()
+            def slow_request(*args, **kwargs):
+                entered.set()
+                release.wait(timeout=2)
+                return {"status": "ok", "id": "request-1"}
+            bot.request.side_effect = slow_request
+            first = threading.Thread(target=lambda: bot.execute_allowed_action("approved-action", confirmed=True))
+            first.start()
+            self.assertTrue(entered.wait(timeout=1))
+            try:
+                with self.assertRaises(PermissionError):
+                    bot.execute_allowed_action("approved-action", confirmed=True)
+            finally:
+                release.set()
+                first.join(timeout=2)
+            self.assertFalse(first.is_alive())
+            bot.request.assert_called_once()
+
+
 class CodeTriggerExecutionSafetyTests(unittest.TestCase):
     def make_bot(self, directory):
         settings = Settings(
@@ -1439,6 +1499,17 @@ class CodeTriggerExecutionSafetyTests(unittest.TestCase):
             with self.assertRaises(PermissionError):
                 bot.execute_allowed_code_trigger("approved_event", confirmed=True)
             bot.request.assert_not_called()
+
+    def test_code_trigger_timeout_retains_cooldown(self):
+        with tempfile.TemporaryDirectory() as directory, patch.object(streamerbot_ai, "APP_DIR", Path(directory)):
+            bot = self.make_bot(directory)
+            bot.request.side_effect = TimeoutError("acknowledgement lost")
+            with self.assertRaises(TimeoutError):
+                bot.execute_allowed_code_trigger("approved_event", confirmed=True)
+            bot.request.side_effect = None
+            with self.assertRaises(PermissionError):
+                bot.execute_allowed_code_trigger("approved_event", confirmed=True)
+            bot.request.assert_called_once()
 
     def test_code_trigger_validates_fixed_argument_schema_before_request(self):
         with tempfile.TemporaryDirectory() as directory, patch.object(streamerbot_ai, "APP_DIR", Path(directory)):
