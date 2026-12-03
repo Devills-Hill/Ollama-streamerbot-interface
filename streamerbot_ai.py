@@ -13,6 +13,7 @@ import queue
 import re
 import subprocess
 import shutil
+import sys
 import threading
 import time
 import uuid
@@ -3461,6 +3462,10 @@ class App(tk.Tk):
         ttk.Button(row, text="Refresh models", command=self.refresh_models).pack(side="left")
         self.llama_test_button = ttk.Button(row, text="Test inference", command=self.test_llama_cpp)
         self.llama_test_button.pack(side="left", padx=8)
+        self.eval_button = ttk.Button(row, text="Evaluate loaded models", command=self.start_model_evaluation)
+        self.eval_button.pack(side="left", padx=8)
+        self.eval_stop_button = ttk.Button(row, text="Stop evaluation", command=self.stop_model_evaluation, state="disabled")
+        self.eval_stop_button.pack(side="left")
 
         gpu_frame = ttk.LabelFrame(general, text="GPU allocation and telemetry", padding=8)
         gpu_frame.pack(fill="x", pady=(0, 8))
@@ -4824,6 +4829,7 @@ class App(tk.Tk):
                              args=(self.llama_server_process,), daemon=True).start()
         except (OSError, ValueError) as exc:
             self.llama_server_process = None
+        self.model_evaluation_process = None
             self.server_button.configure(state="normal")
             messagebox.showerror("Could not start llama-server", str(exc))
 
@@ -4867,6 +4873,16 @@ class App(tk.Tk):
     def on_close(self):
         if self.bot and self.bot.worker and self.bot.worker.is_alive():
             self.bot.stop()
+        evaluation = self.model_evaluation_process
+        if evaluation and evaluation.poll() is None:
+            try:
+                evaluation.terminate()
+                evaluation.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                evaluation.kill()
+                evaluation.wait(timeout=2)
+            except OSError:
+                pass
         process = self.llama_server_process
         if process and process.poll() is None:
             try:
@@ -4924,6 +4940,72 @@ class App(tk.Tk):
             except Exception as exc:
                 self.events.put(("log", f"Unexpected error while discovering llama.cpp models: {type(exc).__name__}: {exc}"))
         threading.Thread(target=task, daemon=True).start()
+
+    def start_model_evaluation(self):
+        if self.model_evaluation_process and self.model_evaluation_process.poll() is None:
+            self.log("A model evaluation is already running.")
+            return
+        try:
+            if not self.save_settings():
+                return
+            parsed = urlsplit(self.settings.ollama_url.strip())
+            if parsed.scheme != "http" or parsed.hostname not in ("127.0.0.1", "localhost", "::1"):
+                raise ValueError("Model evaluation is restricted to a local http:// llama.cpp endpoint.")
+            output = filedialog.asksaveasfilename(
+                title="Save llama.cpp model evaluation report",
+                defaultextension=".json",
+                filetypes=(("JSON report", "*.json"),),
+                initialfile="number5_model_evaluation.json",
+            )
+            if not output:
+                return
+            script = Path(__file__).resolve().parent / "tools" / "evaluate_llama_cpp_models.py"
+            if not script.is_file():
+                raise FileNotFoundError(f"Evaluation runner not found: {script}")
+            command = [
+                sys.executable, str(script), "--url", self.settings.ollama_url,
+                "--output", str(Path(output).expanduser().resolve()),
+                "--temperature", str(self.settings.temperature),
+                "--top-p", str(self.settings.top_p),
+                "--top-k", str(self.settings.top_k),
+                "--repeat-penalty", str(self.settings.repeat_penalty),
+                "--max-tokens", str(self.settings.num_predict),
+            ]
+            self.eval_button.configure(state="disabled")
+            self.eval_stop_button.configure(state="normal")
+            self.log("Starting local multi-model evaluation. This may take a while; human review is required.")
+        except Exception as exc:
+            messagebox.showerror("Could not start model evaluation", str(exc))
+            return
+
+        def run():
+            process = None
+            try:
+                process = subprocess.Popen(
+                    command, cwd=str(Path(__file__).resolve().parent),
+                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                    text=True, encoding="utf-8", errors="replace", bufsize=1,
+                )
+                self.model_evaluation_process = process
+                assert process.stdout is not None
+                for line in process.stdout:
+                    self.events.put(("evaluation_log", line.rstrip()))
+                code = process.wait()
+                self.events.put(("evaluation_exit", (process, code)))
+            except Exception as exc:
+                self.events.put(("evaluation_log", f"Could not run evaluation: {exc}"))
+                self.events.put(("evaluation_exit", (process, -1)))
+
+        threading.Thread(target=run, daemon=True).start()
+
+    def stop_model_evaluation(self):
+        process = self.model_evaluation_process
+        if process and process.poll() is None:
+            self.log("Stopping model evaluation…")
+            try:
+                process.terminate()
+            except OSError as exc:
+                self.log(f"Could not stop evaluation process: {exc}")
 
     def test_llama_cpp(self):
         if not self.save_settings():
@@ -5014,6 +5096,15 @@ class App(tk.Tk):
                     self.preview_output.delete("1.0", "end")
                     self.preview_output.insert("1.0", value)
                     self.preview_output.configure(state="disabled")
+                elif kind == "evaluation_log":
+                    self.log(f"[model evaluation] {value}")
+                elif kind == "evaluation_exit":
+                    process, code = value
+                    if self.model_evaluation_process is process:
+                        self.model_evaluation_process = None
+                        self.eval_button.configure(state="normal")
+                        self.eval_stop_button.configure(state="disabled")
+                    self.log("Model evaluation finished." if code == 0 else f"Model evaluation exited with code {code}. Check the log/report for details.")
                 elif kind == "llama_test_result":
                     result = json.loads(value)
                     self.llama_test_button.configure(state="normal")
