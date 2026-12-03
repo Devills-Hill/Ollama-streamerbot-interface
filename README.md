@@ -89,7 +89,7 @@ If Streamer.bot is on another computer, use that computer's reachable LAN addres
 
 ## How Number 5 behaves
 
-- Replies only when a viewer mentions `@saint_prototypr_nr5` or directly replies to that account.
+- Replies only when a viewer mentions `@saint_prototype_nr5` or directly replies to that account.
 - Uses a persistent, model-independent character identity. Changing llama.cpp models does not replace his personality.
 - Includes eight conversational states: curious, excited, playful, sarcastic, thoughtful, confused, angry and sad.
 - Keeps a bounded conversation context and clears stream-session context at stream boundaries.
@@ -137,7 +137,7 @@ This includes settings, owner-managed viewer memory and the action audit log.
 
 **The bot does not reply**
 - Confirm the configured bot login matches the Twitch account.
-- The trigger must mention `@saint_prototypr_nr5` or be a direct reply to that account.
+- The trigger must mention `@saint_prototype_nr5` or be a direct reply to that account.
 - Check the Activity log and WebSocket diagnostics for rejected events or send errors.
 
 **The installer reports missing Tkinter**
