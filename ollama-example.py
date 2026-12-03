@@ -44,7 +44,7 @@ def main() -> int:
         # token is the invoking username; detect the same RNG value embedded
         # in the joke text so no second random roll can desynchronise memory.
         match = re.search(
-            r"\\bmeasures?\\s+out\\s+at\\s+(\\d{1,2})\\s*cm\\b",
+            r"\bmeasures?\s+out\s+at\s+(\d{1,2})\s*cm\b",
             message,
             flags=re.IGNORECASE,
         )
