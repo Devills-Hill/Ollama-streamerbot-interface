@@ -261,6 +261,14 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         with self._lock:
             return {"status": self.capability_status, "capabilities": dict(self.capabilities)}
 
+    @staticmethod
+    def _bounded_int_setting(settings: dict[str, Any], key: str, default: int,
+                              minimum: int, maximum: int) -> int:
+        value = settings.get(key, default)
+        if isinstance(value, bool) or not isinstance(value, int):
+            return default
+        return max(minimum, min(maximum, value))
+
     def _reset_stream_context(self) -> None:
         """Clear all non-persistent chat context at a stream or transport boundary."""
         with self._lock:
@@ -355,8 +363,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             "milestone": "A stream milestone! Please record one celebratory beep. Beep! 🤖",
         }
         now = time.monotonic()
-        cooldown = max(1, min(86400, int(settings.get("event_reaction_cooldown_seconds", 120))))
-        cap = max(0, min(100, int(settings.get("event_reaction_max_per_hour", 2))))
+        cooldown = self._bounded_int_setting(settings, "event_reaction_cooldown_seconds", 120, 1, 86400)
+        cap = self._bounded_int_setting(settings, "event_reaction_max_per_hour", 2, 0, 60)
         with self._lock:
             self.event_reaction_times = [stamp for stamp in self.event_reaction_times if now - stamp < 3600]
             if cap == 0 or (self.event_reaction_times and now - self.event_reaction_times[-1] < cooldown):
@@ -417,9 +425,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             with self._lock:
                 self.proactive_times = [stamp for stamp in self.proactive_times if now - stamp < 3600]
                 quiet = now - self.last_chat_activity if self.last_chat_activity else 0
-                quiet_required = max(1, min(86400, int(settings.get("proactive_quiet_period_seconds", 300))))
-                cooldown = max(1, min(86400, int(settings.get("proactive_cooldown_seconds", 900))))
-                cap = max(0, min(100, int(settings.get("proactive_max_per_hour", 2))))
+                quiet_required = self._bounded_int_setting(settings, "proactive_quiet_period_seconds", 300, 60, 86400)
+                cooldown = self._bounded_int_setting(settings, "proactive_cooldown_seconds", 900, 60, 86400)
+                cap = self._bounded_int_setting(settings, "proactive_max_per_hour", 2, 0, 12)
                 eligible = self.proactive_eligible(
                     settings.get("proactive_enabled") is True, self.connected.is_set(),
                     self.stream_live.is_set(), quiet, quiet_required,
