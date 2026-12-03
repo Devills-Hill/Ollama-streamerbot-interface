@@ -244,6 +244,9 @@ def start_model_download(payload: object) -> None:
     details = get_model_details(repo_id)
     if details.get("access") != "public":
         raise ValueError("Only public Hugging Face repositories can be downloaded.")
+    MODEL_DIR.mkdir(parents=True, exist_ok=True)
+    if size is not None and shutil.disk_usage(MODEL_DIR).free < int(size * 1.05):
+        raise ValueError("Insufficient free disk space for this GGUF and a small safety margin.")
     with MODEL_DOWNLOAD_LOCK:
         if MODEL_DOWNLOAD_THREAD and MODEL_DOWNLOAD_THREAD.is_alive():
             raise RuntimeError("A model download is already running.")
