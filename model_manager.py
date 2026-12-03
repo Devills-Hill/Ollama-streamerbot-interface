@@ -180,7 +180,7 @@ def estimate_model_suitability(filename: str, file_size: int | None, context_tok
     """Conservative fit heuristic for RTX 2070 SUPER; never guarantees a model will fit."""
     name = str(filename or "").upper()
     match = re.search(r"(IQ[1-4](?:_[A-Z0-9]+)?|Q[2-8](?:_[A-Z0-9]+)?|BF16|F16|F32)", name)
-    quant = match.group(1) if match else "unknown quantization")
+    quant = match.group(1) if match else "unknown quantization"
     if system_ram_gib is None:
         try:
             # Prefer currently available memory on Linux; fall back to physical total elsewhere.
