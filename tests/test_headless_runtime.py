@@ -65,6 +65,15 @@ class HeadlessRuntimeTests(unittest.TestCase):
             runtime._handle_event({"source": "Twitch", "type": "ChatMessage", "data": data}, 0)
         runtime._generate_and_send.assert_not_called()
 
+    def test_stale_session_events_are_ignored_before_mutating_runtime_state(self):
+        runtime = self.make_runtime()
+        runtime.session_generation = 1
+        runtime._handle_event({
+            "source": "Twitch", "type": "StreamOnline", "data": {},
+        }, 0)
+        self.assertFalse(runtime.stream_live.is_set())
+        self.assertEqual(runtime.snapshot()["handled_events"], 0)
+
     def test_stream_boundaries_invalidate_pending_session_generation_and_clear_context(self):
         runtime = self.make_runtime()
         runtime._handle_event({"source": "Twitch", "type": "StreamOnline", "data": {}}, 0)
