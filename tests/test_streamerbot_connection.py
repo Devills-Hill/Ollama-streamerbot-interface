@@ -80,6 +80,28 @@ class StreamerBotConnectionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             connection.request("GetInfo", timeout=float("inf"))
 
+    def test_capability_discovery_validates_and_returns_read_only_catalogs(self):
+        connection = self.make_connection()
+        connection.connected.set()
+        responses = {
+            "GetInfo": {"status": "ok", "info": {"name": "Streamer.bot", "version": "1.0"}},
+            "GetEvents": {"status": "ok", "events": {"Twitch": ["ChatMessage"]}},
+            "GetBroadcaster": {"status": "ok", "connected": ["Twitch"], "platforms": {"Twitch": {"name": "Channel"}}},
+            "GetActions": {"status": "ok", "actions": [{"id": "safe-id", "name": "Safe"}]},
+            "GetCommands": {"status": "ok", "commands": []},
+            "GetCodeTriggers": {"status": "ok", "triggers": [{"eventName": "OnTest"}]},
+        }
+        connection.request = Mock(side_effect=lambda name, **kwargs: responses[name])
+        result = connection.discover_capabilities()
+        self.assertEqual(result["GetActions"]["actions"][0]["id"], "safe-id")
+        self.assertEqual(result["GetEvents"]["events"]["Twitch"], ["ChatMessage"])
+        self.assertEqual(connection.request.call_count, 6)
+
+    def test_capability_discovery_refuses_disconnected_transport(self):
+        connection = self.make_connection()
+        with self.assertRaises(ConnectionError):
+            connection.discover_capabilities()
+
     def test_start_is_idempotent(self):
         connection = self.make_connection()
         worker = Mock()
