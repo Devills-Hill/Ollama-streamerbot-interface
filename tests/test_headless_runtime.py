@@ -201,6 +201,18 @@ class HeadlessRuntimeTests(unittest.TestCase):
             self.assertTrue(send_done.wait(1))
         send.assert_called_once()
 
+    def test_proactive_messages_require_quiet_stream_and_rate_limit_headroom(self):
+        eligible = HeadlessChatbotRuntime.proactive_eligible
+        args = (True, True, True, 600, 300, True, False, [], 1000, 900, 2)
+        self.assertTrue(eligible(*args))
+        self.assertFalse(eligible(*((False,) + args[1:])))
+        self.assertFalse(eligible(*args[:2], False, *args[3:]))
+        self.assertFalse(eligible(*args[:3], 10, *args[4:]))
+        self.assertFalse(eligible(*args[:5], False, *args[6:]))
+        self.assertFalse(eligible(*args[:6], True, *args[7:]))
+        self.assertFalse(eligible(*args[:7], [500], *args[8:]))
+        self.assertFalse(eligible(*args[:7], [100, 200], *args[8:-1], 2))
+
     def test_event_category_classifier_ignores_unknown_events(self):
         self.assertEqual(HeadlessChatbotRuntime._event_category("TwitchFollow"), "community")
         self.assertEqual(HeadlessChatbotRuntime._event_category("HypeTrainLevelUp"), "milestone")
