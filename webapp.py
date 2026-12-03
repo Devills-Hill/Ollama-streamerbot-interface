@@ -500,7 +500,7 @@ def start_model_download_url(payload: object) -> None:
     from model_manager import validate_repo_path
     path = validate_repo_path(path)
     with MODEL_DOWNLOAD_LOCK:
-        if MODEL_DOWNLOAD["status"] == "downloading" or (MODEL_DOWNLOAD_THREAD and MODEL_DOWNLOAD_THREAD.is_alive()):
+        if MODEL_DOWNLOAD["status"] == "downloading":
             raise RuntimeError("A model download is already running.")
         cancel_event = threading.Event()
         MODEL_DOWNLOAD_CANCEL = cancel_event
