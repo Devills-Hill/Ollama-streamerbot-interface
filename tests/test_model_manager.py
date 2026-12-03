@@ -151,7 +151,7 @@ class ModelManagerTests(unittest.TestCase):
         event = threading.Event()
         first = self._response([b"GGUF-", b"ignored"], len(payload))
         second = self._response([b"rest-of-model"], len(payload) - len(b"GGUF-"),
-                                status=206, content_range=f"bytes {len(b'GGUF-part')}-{len(payload)-1}/{len(payload)}")
+                                status=206, content_range=f"bytes {len(b'GGUF-')}-{len(payload)-1}/{len(payload)}")
         get.side_effect = [first, second]
         details.return_value = {"sha": "a" * 40}
         disk_usage.return_value = Mock(free=1000)
