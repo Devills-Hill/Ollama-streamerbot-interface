@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import hashlib
+import ipaddress
 import logging
 import logging.handlers
 import math
@@ -43,6 +44,9 @@ MODEL_DIR = Path(os.environ.get("MODEL_DIR", "/models"))
 TOKEN_FILE = DATA_DIR / "web-ui-token"
 HOST = os.environ.get("WEB_HOST", "0.0.0.0")
 PORT = int(os.environ.get("WEB_PORT", "8000"))
+WEB_AUTH_MODE = os.environ.get("WEB_AUTH_MODE", "lan").strip().lower()
+if WEB_AUTH_MODE not in {"lan", "token"}:
+    raise RuntimeError("WEB_AUTH_MODE must be either lan or token.")
 LLAMA_URL = validate_local_llama_url(os.environ.get("LLAMA_BASE_URL", "http://llama:8080/v1"), allowed_hosts={"llama"}).rstrip("/")
 STREAMERBOT_HOST = os.environ.get("STREAMERBOT_HOST", "host.docker.internal")
 STREAMERBOT_PORT = int(os.environ.get("STREAMERBOT_PORT", "8080"))
@@ -711,6 +715,12 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def authorized(self) -> bool:
+        if WEB_AUTH_MODE == "lan":
+            try:
+                address = ipaddress.ip_address(self.client_address[0])
+                return address.is_private or address.is_loopback
+            except ValueError:
+                return False
         supplied = self.headers.get("Authorization", "")
         return secrets.compare_digest(supplied, "Bearer " + TOKEN)
 
@@ -740,6 +750,9 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
             self.wfile.write(body)
+            return
+        if self.path == "/api/v1/access":
+            self.send_json(200, {"mode": WEB_AUTH_MODE})
             return
         if not self.path.startswith("/api/"):
             self.send_error(404)
