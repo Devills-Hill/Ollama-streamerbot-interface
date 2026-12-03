@@ -74,6 +74,28 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertFalse(runtime.stream_live.is_set())
         self.assertGreater(runtime.session_generation, generation)
 
+    def test_viewer_notes_are_included_only_for_matching_stable_id(self):
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        runtime.stream_live.set()
+        runtime.connection = Mock()
+        with tempfile.TemporaryDirectory() as directory:
+            runtime.viewer_memory_file = Path(directory) / "viewer_memory.json"
+            runtime.viewer_memory_file.write_text(
+                '{"123456":{"preferred_name":"Ada","interests":["robotics"]}}',
+                encoding="utf-8",
+            )
+            settings = {"viewer_memory_enabled": True}
+            with patch("headless_runtime.llama_chat_completion", return_value={"choices": [{"message": {"content": "Hello"}}]}) as completion, \
+                 patch("headless_runtime.llama_response_text", return_value="Hello"), \
+                 patch.object(runtime, "_model_id", return_value="nr5-model"):
+                runtime._generate_and_send_inner("Ada", "hello", settings, 0, "123456")
+                matching_prompt = completion.call_args.args[2][0]["content"]
+                self.assertIn('"preferred_name": "Ada"', matching_prompt)
+                runtime._generate_and_send_inner("Other", "hello", settings, 0, "999999")
+                unrelated_prompt = completion.call_args.args[2][0]["content"]
+                self.assertNotIn('"preferred_name": "Ada"', unrelated_prompt)
+
     def test_generation_status_is_cleared_even_when_inference_fails(self):
         runtime = self.make_runtime()
         with patch.object(runtime, "_generate_and_send_inner", side_effect=RuntimeError("offline")):
