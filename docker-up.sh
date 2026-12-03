@@ -63,7 +63,10 @@ else:
     MODEL_PATH="$(realpath -m "models/$MODEL_FILE")"
     MODEL_ROOT="$(realpath -m models)"
     if [[ "$MODEL_PATH" == "$MODEL_ROOT/"* && -f "$MODEL_PATH" ]]; then
-      [[ "$(head -c 4 -- "$MODEL_PATH")" == "GGUF" ]] || fail "Selected host model is not a valid GGUF file (missing GGUF signature): $MODEL_FILE"
+      if [[ "$(head -c 4 -- "$MODEL_PATH")" != "GGUF" ]]; then
+        docker compose --profile inference stop llama >/dev/null 2>&1 || true
+        fail "Selected host model is not a valid GGUF file (missing GGUF signature): $MODEL_FILE"
+      fi
       info "Importing existing GGUF into the persistent models volume..."
       # Stream the host file into the named model volume as appuser. A docker cp
       # staging file in /tmp would duplicate multi-gigabyte GGUFs in the container
@@ -100,10 +103,15 @@ finally:
 fi
 
 if [[ "$MODEL_AVAILABLE" -eq 1 ]]; then
-  info "Starting the RTX-pinned llama.cpp inference profile..."
-  docker compose --profile inference up -d
+  info "Starting the RTX-pinned llama.cpp inference profile with the selected model..."
+  # Compose cannot detect that bytes inside a named volume changed. Recreate
+  # llama-server so it never keeps serving a model loaded before a replacement.
+  docker compose --profile inference up -d --force-recreate llama
 else
-  info "No valid GGUF is available at MODEL_FILE in the persistent models volume; the browser Model Manager is ready for first download."
+  # Do not leave an old model serving when the configured model is missing or
+  # invalid. The dashboard remains available for the first model download.
+  docker compose --profile inference stop llama >/dev/null 2>&1 || true
+  info "No valid GGUF is available at MODEL_FILE in the persistent models volume; inference is stopped and the browser Model Manager is ready for first download."
 fi
 
 printf '\nOpen http://127.0.0.1:%s after startup.\n' "$(read_env WEB_PORT)"
