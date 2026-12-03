@@ -907,3 +907,12 @@ The desktop capability worker also now passes its captured connection generation
 ### Deep bug review — stale transport callback isolation
 
 The Docker runtime's Streamer.bot callbacks previously had no transport identity. A delayed callback from an old WebSocket object could therefore be tagged with the current stream generation, enqueue stale events, or report a stale disconnect after a restart. Each runtime connection now receives a monotonically increasing transport generation captured by its event/status callbacks. Stale callbacks are discarded, and event queue insertion validates the transport generation atomically with the session-generation snapshot. Event-memory writes, reaction reservations, chat activity updates and stream lifecycle transitions also recheck the session generation at their mutation boundary. Added regression coverage proving an old connection cannot disconnect the current session or enqueue events into it.
+
+### Deep bug review — transport-session and resumable-download integrity
+
+A further review found two boundary defects:
+
+- The Docker Streamer.bot transport reused one connection object across reconnects. A capability-discovery loop could therefore begin on one WebSocket session and continue issuing later discovery requests after reconnect, potentially mixing catalogs from two different sessions. The transport now assigns a generation to each socket, binds requests and discovery batches to that generation, serializes the socket send against generation changes, and refuses to publish a stale discovery result. Regression tests cover stale requests and reconnects between discovery endpoints.
+- Resumable GGUF downloads previously accepted a Content-Range header based only on a string prefix. A malformed or inconsistent range could append bytes from the wrong offset or incorrectly treat a partial response as a complete new download. Resume responses now validate the exact start/end/total tuple, the response length and expected repository size; unsolicited HTTP 206 responses are rejected. Added tests for inconsistent ranges and unsolicited partial responses.
+
+Roadmap completion remains 97.7% (170/174); these are reliability and integrity fixes within implemented features. Regression tests have been added but not executed in this environment. No GitHub Actions were used.
