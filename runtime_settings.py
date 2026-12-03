@@ -111,9 +111,10 @@ class Settings:
     request_timeout: int = 90
 
     @classmethod
-    def load(cls) -> "Settings":
+    def load(cls, config_file: Path | None = None) -> "Settings":
+        settings_path = config_file or CONFIG_FILE
         try:
-            raw = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
+            raw = json.loads(settings_path.read_text(encoding="utf-8"))
             if not isinstance(raw, dict):
                 return cls()
             defaults = cls()
@@ -192,12 +193,14 @@ class Settings:
         except (OSError, ValueError, TypeError, AttributeError):
             return cls()
 
-    def save(self) -> None:
-        APP_DIR.mkdir(parents=True, exist_ok=True)
+    def save(self, config_file: Path | None = None, app_dir: Path | None = None) -> None:
+        settings_dir = app_dir or APP_DIR
+        settings_path = config_file or (settings_dir / "settings.json")
+        settings_dir.mkdir(parents=True, exist_ok=True)
         temporary_path: Path | None = None
         try:
             with tempfile.NamedTemporaryFile(
-                mode="w", encoding="utf-8", dir=APP_DIR,
+                mode="w", encoding="utf-8", dir=settings_dir,
                 prefix=".settings-", suffix=".tmp", delete=False,
             ) as temporary:
                 temporary_path = Path(temporary.name)
@@ -207,7 +210,7 @@ class Settings:
                 temporary_path.chmod(0o600)
             except OSError:
                 pass
-            os.replace(temporary_path, CONFIG_FILE)
+            os.replace(temporary_path, settings_path)
             temporary_path = None
         finally:
             if temporary_path is not None:
