@@ -211,6 +211,7 @@ The current application uses the WebSocket for a narrow subscription to chat and
 
 ## Phase 6 — Model evaluation and quality
 
+- [x] Bound GGUF downloads against Hugging Face's advertised/catalogue size before and during streaming; reject mismatched Content-Length and stop oversized bodies immediately, deleting invalid partials. Regression tests added for both cases; execution pending.
 - [ ] Test the personality with multiple locally loaded llama.cpp GGUF models.
 - [ ] Compare consistency, humour, relevance, response latency and instruction-following across GGUF quantizations.
 - [x] Replace Ollama inference with llama.cpp's OpenAI-compatible API and pin inference to the RTX 2070 SUPER only (stable GPU UUID, process-scoped CUDA_VISIBLE_DEVICES, Quadro P4000 excluded; launch command and regression tests added; tests and live hardware verification pending).
