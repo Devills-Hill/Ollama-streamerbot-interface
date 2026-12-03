@@ -4188,9 +4188,11 @@ class App(tk.Tk):
 
     @staticmethod
     def valid_gpu_selection(value: Any) -> bool:
+        if not isinstance(value, str):
+            return False
         if value in {"auto", "-1"}:
             return True
-        return isinstance(value, str) and bool(re.fullmatch(r"GPU-[A-Za-z0-9-]+(?:,GPU-[A-Za-z0-9-]+)*", value))
+        return bool(re.fullmatch(r"GPU-[A-Za-z0-9-]+(?:,GPU-[A-Za-z0-9-]+)*", value))
 
     @staticmethod
     def parse_nvidia_smi_output(output: str) -> list[dict[str, str]]:
