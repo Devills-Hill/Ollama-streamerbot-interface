@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import json
 import logging
+import math
+import re
 import os
 import secrets
 import socket
@@ -32,6 +34,7 @@ MAX_BODY = 64 * 1024
 
 SAFE_SETTINGS = {
     "bot_login": str,
+    "stream_url": str,
     "personality_state": str,
     "personality_preset": str,
     "personality_intensity": int,
@@ -107,6 +110,20 @@ def validate_settings(payload: object) -> dict:
             raise ValueError(f"Invalid value for {key}")
         if key in ENUMS and value not in ENUMS[key]:
             raise ValueError(f"Unsupported value for {key}")
+        if key == "bot_login" and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", value):
+            raise ValueError("bot_login must be a Twitch login containing 1-25 letters, numbers or underscores")
+        if key == "stream_url":
+            parsed = urlsplit(value)
+            try:
+                port = parsed.port
+            except ValueError as exc:
+                raise ValueError("stream_url contains an invalid port") from exc
+            if (parsed.scheme not in {"ws", "wss"} or not parsed.hostname
+                    or parsed.username or parsed.password or parsed.query or parsed.fragment
+                    or (port is not None and not 1 <= port <= 65535)):
+                raise ValueError("stream_url must be a ws:// or wss:// URL without credentials, query or fragment")
+        if isinstance(value, float) and not math.isfinite(value):
+            raise ValueError(f"{key} must be a finite number")
         if key in {"personality_intensity", "trait_curiosity", "trait_humour", "trait_enthusiasm", "trait_sarcasm", "trait_friendliness", "trait_eccentricity", "humour_level"} and not 0 <= value <= 100:
             raise ValueError(f"{key} must be between 0 and 100")
         if key == "temperature" and not 0 <= value <= 2:
