@@ -3358,7 +3358,7 @@ Your core identity and boundaries remain the same regardless of which llama.cpp 
 
 class App(tk.Tk):
     TOOLTIPS = {
-        "llama.cpp URL": "Base URL of your local llama.cpp server. The default is the standard local llama.cpp address. The app calls /api/tags to discover installed models and /api/chat to generate replies.",
+        "llama.cpp URL": "Base URL of your local llama.cpp server. The default is http://127.0.0.1:8081/v1. The app calls /models to discover the loaded GGUF model and /chat/completions to generate replies.",
         "Model": "Select one of the models returned by llama.cpp. Use Refresh models after pulling or deleting a model. The selected model is saved in your local settings.",
         "NVIDIA GPU": "Choose which NVIDIA GPU(s) llama.cpp may see. This configures the llama.cpp server through CUDA_VISIBLE_DEVICES; it does not change a running server. Apply the copied setting to the llama.cpp systemd service and restart it. UUIDs are used because numeric device order can change.",
         "Temperature": "Controls randomness. Lower values make answers more predictable; higher values make them more varied and creative. Typical chat range: 0.5–0.9.",
