@@ -103,12 +103,24 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 "recent_logs": list(self._logs[-30:]),
             }
 
+    @staticmethod
+    def _notify(callback: Callable[..., None], *args: Any) -> None:
+        """Prevent consumer callbacks from terminating runtime worker threads."""
+        try:
+            callback(*args)
+        except Exception:
+            # UI/logging failures must not break queue processing or lifecycle.
+            pass
+
     def _log(self, message: str) -> None:
         safe = str(message)[:500]
         with self._lock:
             self._logs.append(safe)
             self._logs = self._logs[-100:]
-        self.on_log(safe)
+        self._notify(self.on_log, safe)
+
+    def _status(self, status: str) -> None:
+        self._notify(self.on_status, status)
 
     def start(self) -> None:
         # The HTTP control plane is threaded; serialize lifecycle transitions so
@@ -150,7 +162,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self._reset_stream_context()
         self._ensure_background_workers()
         self.connection.start()
-        self.on_status("Starting")
+        self._status("Starting")
 
     def stop(self) -> None:
         with self._lifecycle_lock:
@@ -176,7 +188,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         # These daemon workers persist across Stop/Start. A slow inference may still
         # be unwinding; reusing the same worker prevents duplicate workers on restart.
         self._reset_stream_context()
-        self.on_status("Stopped")
+        self._status("Stopped")
 
     def _connection_status(self, status: str, connection_generation: int | None = None) -> None:
         with self._lock:
@@ -204,7 +216,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             if (connection_generation is not None
                     and connection_generation != self._connection_generation):
                 return
-        self.on_status(status)
+        self._status(status)
 
     def _ensure_background_workers(self) -> None:
         """Start at most one reply worker and one proactive worker for this runtime."""
