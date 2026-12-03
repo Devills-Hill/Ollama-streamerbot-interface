@@ -362,10 +362,13 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             self.event_reaction_times.append(now)
             generation = self.session_generation
         def send() -> None:
-            if self._send_runtime_message(templates[category], generation):
-                with self._lock:
-                    self._event_reactions_sent += 1
-                self._log(f"Optional {category} event reaction sent.")
+            try:
+                if self._send_runtime_message(templates[category], generation):
+                    with self._lock:
+                        self._event_reactions_sent += 1
+                    self._log(f"Optional {category} event reaction sent.")
+            except Exception as exc:
+                self._log(f"Optional event reaction failed: {type(exc).__name__}")
         threading.Thread(target=send, name="nr5-event-reaction", daemon=True).start()
 
     def _send_runtime_message(self, answer: str, generation: int) -> bool:
@@ -576,11 +579,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             return
         with self._lock:
             self._chat_messages_seen += 1
-        if not mentioned and not replied_to_bot:
-            return
-        viewer_id = self.extract_twitch_user_id(source, chatter, data)
-        self._generate_and_send(display, text, settings, generation, viewer_id)
-        
+        mentioned = ("@" + bot_login) in text.casefold()
         replied_to_bot = self._reply_target_login(reply) == bot_login
         if mentioned or replied_to_bot:
             viewer_id = self.extract_twitch_user_id(source, chatter, data)
