@@ -38,6 +38,30 @@ class LlamaRuntimeTests(unittest.TestCase):
         self.assertEqual(kwargs["json"]["temperature"], 0.6)
         self.assertEqual(kwargs["timeout"], 12)
 
+    @patch("llama_runtime.requests.post")
+    def test_completion_allows_only_explicitly_trusted_internal_host(self, post):
+        response = Mock()
+        response.json.return_value = {"choices": [{"message": {"content": "Ready"}}]}
+        post.return_value = response
+        llama_chat_completion(
+            "http://llama:8080/v1",
+            "nr5-model",
+            [{"role": "user", "content": "Hello"}],
+            {},
+            5,
+            allowed_hosts={"llama"},
+        )
+        self.assertEqual(post.call_args.args[0], "http://llama:8080/v1/chat/completions")
+        with self.assertRaises(ValueError):
+            llama_chat_completion(
+                "http://untrusted-host/v1",
+                "nr5-model",
+                [{"role": "user", "content": "Hello"}],
+                {},
+                5,
+                allowed_hosts={"llama"},
+            )
+
     def test_completion_rejects_remote_inference_endpoint(self):
         with self.assertRaises(ValueError):
             llama_chat_completion(
