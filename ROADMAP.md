@@ -1014,3 +1014,8 @@ This is a reliability correction within existing proactive-chat scope. Roadmap c
 - The six navigation views now use source-level hidden states for every non-Overview panel, so the page is genuinely sectioned before the tab controller runs. The top navigation is sticky, visually distinct, responsive, keyboard-navigable, and exposes selected-tab state to assistive technology; browser/runtime verification is still pending.
 
 Replaced the single long dashboard page with six actual navigation sections: Overview, Personality, Streamer.bot, Models, Memory and System. Sections are independently shown/hidden, navigation adapts to narrow screens with horizontal scrolling, the active tab is retained for the browser session, and the shared status notice remains visible regardless of the current section. Existing control IDs, settings payloads and API calls are preserved. Browser interaction and responsive-layout verification remain pending; no GitHub Actions were used.
+
+### Hugging Face GGUF transfer encoding and resume integrity
+
+The GGUF downloader now explicitly requests identity encoding from Hugging Face and its trusted CDN redirects. Model files are binary artifacts whose catalogue size, SHA-256 and HTTP byte ranges must refer to the exact bytes written to disk; transparent HTTP compression can otherwise make transfer lengths and resumed offsets disagree with those integrity checks. Added a regression assertion that the download request disables content encoding. Tests have not been executed here. No GitHub Actions were used.
+
