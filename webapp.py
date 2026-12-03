@@ -22,13 +22,15 @@ from urllib.parse import urlsplit
 
 import requests
 
+from runtime_settings import validate_local_llama_url
+
 LOG = logging.getLogger("saint-web")
 DATA_DIR = Path(os.environ.get("APP_DATA_DIR", "/data"))
 SETTINGS_FILE = DATA_DIR / "settings.json"
 TOKEN_FILE = DATA_DIR / "web-ui-token"
 HOST = os.environ.get("WEB_HOST", "0.0.0.0")
 PORT = int(os.environ.get("WEB_PORT", "8000"))
-LLAMA_URL = os.environ.get("LLAMA_BASE_URL", "http://llama:8080/v1").rstrip("/")
+LLAMA_URL = validate_local_llama_url(os.environ.get("LLAMA_BASE_URL", "http://llama:8080/v1"), allowed_hosts={"llama"}).rstrip("/")
 STREAMERBOT_HOST = os.environ.get("STREAMERBOT_HOST", "host.docker.internal")
 STREAMERBOT_PORT = int(os.environ.get("STREAMERBOT_PORT", "8080"))
 MAX_BODY = 64 * 1024
