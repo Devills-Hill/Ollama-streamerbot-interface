@@ -46,6 +46,14 @@ def llama_response_text(payload: Any) -> str:
     return message["content"].strip()
 
 
+def llama_smoke_test(base_url: str, model: str, options: dict[str, Any],
+                       timeout: float = 30) -> str:
+    """Generate one harmless local completion to verify model inference end-to-end."""
+    payload = [{"role": "user", "content": "For a connection check, reply with a short greeting."}]
+    response = llama_chat_completion(base_url, model, payload, options, timeout)
+    return llama_response_text(response)
+
+
 def llama_chat_completion(base_url: str, model: str, messages: list[dict[str, str]],
                           options: dict[str, Any], timeout: float) -> dict[str, Any]:
     """Call llama.cpp's OpenAI-compatible chat-completion endpoint."""
@@ -3451,7 +3459,8 @@ class App(tk.Tk):
         row = ttk.Frame(general)
         row.pack(fill="x", pady=(2, 10))
         ttk.Button(row, text="Refresh models", command=self.refresh_models).pack(side="left")
-        ttk.Button(row, text="Test llama.cpp", command=self.test_llama_cpp).pack(side="left", padx=8)
+        self.llama_test_button = ttk.Button(row, text="Test inference", command=self.test_llama_cpp)
+        self.llama_test_button.pack(side="left", padx=8)
 
         gpu_frame = ttk.LabelFrame(general, text="GPU allocation and telemetry", padding=8)
         gpu_frame.pack(fill="x", pady=(0, 8))
@@ -4917,8 +4926,35 @@ class App(tk.Tk):
         threading.Thread(target=task, daemon=True).start()
 
     def test_llama_cpp(self):
-        self.refresh_models()
-        self.log("Checking llama.cpp OpenAI-compatible model endpoint…")
+        if not self.save_settings():
+            return
+        model = self.settings.model.strip()
+        if not model:
+            self.log("Choose a model from Refresh models before testing inference.")
+            return
+        self.llama_test_button.configure(state="disabled")
+        self.log(f"Running a local inference smoke test with model {model!r}…")
+
+        def task():
+            try:
+                reply = llama_smoke_test(
+                    self.settings.ollama_url, model,
+                    {
+                        "temperature": self.settings.temperature,
+                        "top_p": self.settings.top_p,
+                        "top_k": self.settings.top_k,
+                        "repeat_penalty": self.settings.repeat_penalty,
+                        "num_predict": min(self.settings.num_predict, 48),
+                    },
+                    timeout=30,
+                )
+                result = {"ok": True, "model": model, "reply": reply[:500]}
+            except Exception as exc:
+                result = {"ok": False, "model": model,
+                          "error": f"{type(exc).__name__}: {str(exc)[:400]}"}
+            self.events.put(("llama_test_result", json.dumps(result)))
+
+        threading.Thread(target=task, daemon=True).start()
 
     def toggle_connection(self):
         if self.bot and self.bot.worker and self.bot.worker.is_alive():
@@ -4978,6 +5014,13 @@ class App(tk.Tk):
                     self.preview_output.delete("1.0", "end")
                     self.preview_output.insert("1.0", value)
                     self.preview_output.configure(state="disabled")
+                elif kind == "llama_test_result":
+                    result = json.loads(value)
+                    self.llama_test_button.configure(state="normal")
+                    if result.get("ok"):
+                        self.log(f"llama.cpp inference OK ({result['model']}): {result['reply']}")
+                    else:
+                        self.log(f"llama.cpp inference failed ({result.get('model', 'selected model')}): {result.get('error', 'unknown error')}")
                 elif kind == "models":
                     models = json.loads(value)
                     self.model_combo.configure(values=models)
