@@ -1226,3 +1226,12 @@ The Docker web application now starts the chatbot runtime supervisor automatical
 - [x] Leave Twitch bot login, loaded model ID, Streamer.bot WebSocket URL, chat output platform, personality, custom instructions, event subscriptions, deduplication, memory toggles, proactive/event reactions and guarded-action settings untouched.
 - [x] Update the confirmation and success text to state the exact 10-field scope.
 - [ ] Rebuild and verify that only the 10 values reset while all unrelated persisted settings remain unchanged. No GitHub Actions used.
+
+### Streamer.bot event subscription selector
+
+- [x] Replace the raw JSON event-subscription editor with grouped checkboxes and short explanations.
+- [x] Populate the available event names from the connected Streamer.bot `GetEvents` catalog, including categories exposed by installed integrations.
+- [x] Keep the existing JSON settings format behind the selector so selected events are saved by the existing runtime settings action.
+- [x] Preserve existing saved selections when the catalog is refreshed.
+- [ ] Verify catalog rendering, checkbox persistence after reload, and required Twitch ChatMessage/StreamOnline/StreamOffline subscriptions against the target Streamer.bot installation.
+- Note: the event list is dynamically complete for the event sources and events returned by the connected Streamer.bot instance; unavailable integrations or event sources cannot be listed until Streamer.bot exposes them.
