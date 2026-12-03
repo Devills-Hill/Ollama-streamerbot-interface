@@ -153,9 +153,11 @@ class ModelManagerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             partial = Path(directory) / ".model.gguf.part"
             partial.write_bytes(payload)
-            result = download_gguf("owner/model", "model.gguf", directory,
-                                   revision="a" * 40, resume=True)
-            self.assertEqual(Path(result).read_bytes(), payload)
+            with patch.object(Path, "read_bytes", side_effect=AssertionError("must hash incrementally")):
+                result = download_gguf("owner/model", "model.gguf", directory,
+                                       revision="a" * 40, resume=True)
+            with Path(result).open("rb") as handle:
+                self.assertEqual(handle.read(), payload)
             self.assertFalse(partial.exists())
 
     @patch("model_manager.shutil.disk_usage")
