@@ -395,11 +395,23 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             )
         return bool(chunks)
 
+    @staticmethod
+    def proactive_eligible(
+        enabled: bool, connected: bool, stream_live: bool, quiet_seconds: float,
+        quiet_required: int, queue_empty: bool, generation_active: bool,
+        recent_sends: list[float], now: float, cooldown: int, hourly_cap: int,
+    ) -> bool:
+        recent = [stamp for stamp in recent_sends if now - stamp < 3600]
+        return bool(
+            enabled and connected and stream_live and queue_empty and not generation_active
+            and quiet_seconds >= quiet_required and hourly_cap > 0 and len(recent) < hourly_cap
+            and (not recent or now - recent[-1] >= cooldown)
+        )
+
     def _proactive_worker(self) -> None:
         while not self.stop_event.wait(5):
             settings = self.settings_provider()
-            if (settings.get("proactive_enabled") is not True or not self.connected.is_set()
-                    or not self.stream_live.is_set() or self._generation_active or not self.event_queue.empty()):
+            if settings.get("proactive_enabled") is not True:
                 continue
             now = time.monotonic()
             with self._lock:
@@ -408,8 +420,12 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 quiet_required = max(1, min(86400, int(settings.get("proactive_quiet_period_seconds", 300))))
                 cooldown = max(1, min(86400, int(settings.get("proactive_cooldown_seconds", 900))))
                 cap = max(0, min(100, int(settings.get("proactive_max_per_hour", 2))))
-                eligible = (quiet >= quiet_required and cap > 0 and len(self.proactive_times) < cap
-                            and (not self.proactive_times or now - self.proactive_times[-1] >= cooldown))
+                eligible = self.proactive_eligible(
+                    settings.get("proactive_enabled") is True, self.connected.is_set(),
+                    self.stream_live.is_set(), quiet, quiet_required,
+                    self.event_queue.empty(), self._generation_active,
+                    list(self.proactive_times), now, cooldown, cap,
+                )
                 generation = self.session_generation
                 activity = self.last_chat_activity
                 has_context = bool(self.stream_topic_counts or self.stream_event_context)
