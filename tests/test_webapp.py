@@ -173,6 +173,23 @@ class WebRuntimeControlTests(unittest.TestCase):
             webapp.RUNTIME = original
 
 
+class WebPersonalityPreviewTests(unittest.TestCase):
+    def test_preview_uses_loaded_local_model_and_shared_personality(self):
+        with patch("webapp.llama_check", return_value={"models": ["nr5-local"]}), \
+             patch("webapp.llama_chat_completion", return_value={"choices": [{"message": {"content": "Curious beep!"}}]}) as completion, \
+             patch("webapp.llama_response_text", return_value="Curious beep!"):
+            result = webapp.preview_personality({"message": "How do robots learn?"})
+        self.assertEqual(result, {"preview": "Curious beep!", "model": "nr5-local"})
+        self.assertEqual(completion.call_args.args[0], webapp.LLAMA_URL)
+        self.assertEqual(completion.call_args.args[1], "nr5-local")
+        self.assertIn("Current personality state:", completion.call_args.args[2][0]["content"])
+
+    def test_preview_rejects_empty_or_unbounded_input(self):
+        for payload in ({}, {"message": ""}, {"message": "x" * 501}):
+            with self.subTest(payload=payload), self.assertRaises(ValueError):
+                webapp.preview_personality(payload)
+
+
 class WebViewerMemoryTests(unittest.TestCase):
     def _server(self):
         server = ThreadingHTTPServer(("127.0.0.1", 0), webapp.Handler)
