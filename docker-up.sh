@@ -46,8 +46,35 @@ if [[ -n "$MODEL_FILE" ]]; then
     MODEL_ROOT="$(realpath -m models)"
     if [[ "$MODEL_PATH" == "$MODEL_ROOT/"* && -f "$MODEL_PATH" ]]; then
       info "Importing existing GGUF into the persistent models volume..."
-      docker compose cp "$MODEL_PATH" backend:/tmp/nr5-import.gguf
-      docker compose exec -T backend python -c 'import shutil,sys; from pathlib import Path; target=Path("/models")/sys.argv[1]; target.parent.mkdir(parents=True,exist_ok=True); shutil.copy2("/tmp/nr5-import.gguf",target)' "$MODEL_FILE"
+      # Stream the host file into the named model volume as appuser. A docker cp
+      # staging file in /tmp would duplicate multi-gigabyte GGUFs in the container
+      # writable layer and could also preserve host-only restrictive permissions.
+      docker compose exec -T backend python -c '
+import os, sys, tempfile
+from pathlib import Path
+root = Path("/models").resolve()
+relative = Path(sys.argv[1])
+if relative.is_absolute() or ".." in relative.parts:
+    raise SystemExit("Unsafe model path")
+target = root / relative
+target.parent.mkdir(parents=True, exist_ok=True)
+parent = target.parent.resolve()
+if not parent.is_relative_to(root):
+    raise SystemExit("Model path escapes the mounted volume")
+fd, temporary = tempfile.mkstemp(prefix=".model-import-", dir=parent)
+try:
+    with os.fdopen(fd, "wb") as output:
+        while True:
+            chunk = sys.stdin.buffer.read(8 * 1024 * 1024)
+            if not chunk:
+                break
+            output.write(chunk)
+    os.chmod(temporary, 0o644)
+    os.replace(temporary, target)
+finally:
+    if os.path.exists(temporary):
+        os.unlink(temporary)
+' "$MODEL_FILE" < "$MODEL_PATH"
       MODEL_AVAILABLE=1
     fi
   fi
