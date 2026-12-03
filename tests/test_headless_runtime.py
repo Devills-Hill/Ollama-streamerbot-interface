@@ -58,8 +58,8 @@ class HeadlessRuntimeTests(unittest.TestCase):
                 '{"123456":{"pp_measurements":[5,12,28]},"999999":{"pp_measurements":[30]}}',
                 encoding="utf-8",
             )
-            with patch("headless_runtime.llama_chat_completion", return_value={"choices": [{"message": {"content": "A joke"}}]}) as infer, \\
-                 patch("headless_runtime.llama_response_text", return_value="A joke"), \\
+            with patch("headless_runtime.llama_chat_completion", return_value={"choices": [{"message": {"content": "A joke"}}]}) as infer, \
+                 patch("headless_runtime.llama_response_text", return_value="A joke"), \
                  patch.object(runtime, "_model_id", return_value="nr5-model"):
                 runtime._generate_and_send_inner(
                     "Viewer", "tell me my stats", {"viewer_memory_enabled": False},
@@ -584,8 +584,8 @@ class HeadlessRuntimeTests(unittest.TestCase):
                 "Viewer", "old context question", {}, runtime.session_generation,
             )
         )
-        with patch("headless_runtime.llama_chat_completion", side_effect=slow_inference), \\
-             patch("headless_runtime.llama_response_text", return_value="stale reply"), \\
+        with patch("headless_runtime.llama_chat_completion", side_effect=slow_inference), \
+             patch("headless_runtime.llama_response_text", return_value="stale reply"), \
              patch.object(runtime, "_model_id", return_value="nr5-model"):
             worker.start()
             self.assertTrue(entered.wait(timeout=1))
