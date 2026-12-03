@@ -1063,6 +1063,12 @@ The supplied container traceback proves the running `/app/model_manager.py` is o
 
 
 
+### Resumed-download completion confirmation
+
+- [x] Remove the local-size-only fast path that promoted a completed `.part` file without contacting Hugging Face. A resumed file at the expected size now requests the terminal byte range and is finalized only when the server confirms the remote total with HTTP 416; published SHA-256 validation remains enforced when available.
+- [x] Strengthen the HTTP 416 regression test to cover a catalogue-known expected size and assert that the byte-range confirmation is actually requested.
+- [ ] Execute downloader regression tests and verify resume behaviour against a live Hugging Face transfer. No GitHub Actions were used.
+
 ### GGUF catalogue filtering
 
 - [x] Filter both model-info sibling results and repository-tree enrichment to files whose paths end in `.gguf` (case-insensitive), so README, configuration, tokenizer, and unrelated binary files cannot appear as downloadable model choices.
