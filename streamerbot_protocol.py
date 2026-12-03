@@ -3,7 +3,20 @@ from __future__ import annotations
 
 import json
 import re
+from dataclasses import dataclass
+from datetime import datetime, timezone
 from typing import Any
+
+@dataclass(frozen=True)
+class NormalizedEvent:
+    """Consistent representation of a Streamer.bot event envelope."""
+    timestamp: Any
+    parsed_timestamp: datetime | None
+    source: str
+    event_type: str
+    data: dict[str, Any]
+    raw: dict[str, Any]
+
 
 class StreamerBotProtocol:
     @staticmethod
@@ -155,3 +168,48 @@ class StreamerBotProtocol:
                 if isinstance(name, str) and name.strip():
                     rows.append((category.strip(), name.strip()))
         return list(dict.fromkeys(rows))
+
+    @staticmethod
+    def normalize_event(packet: dict[str, Any]) -> NormalizedEvent:
+        """Normalize Streamer.bot's standard event envelope without discarding its raw data."""
+        if not isinstance(packet, dict):
+            raise TypeError("event packet must be an object")
+        metadata = packet.get("event") or {}
+        if isinstance(metadata, dict):
+            source = str(metadata.get("source") or "").strip()
+            event_type = str(metadata.get("type") or "").strip()
+        elif isinstance(metadata, str):
+            # Retain compatibility with older/non-standard event packets.
+            source, event_type = "", metadata.strip()
+        else:
+            raise TypeError("event metadata must be an object or string")
+
+        data = packet.get("data")
+        if data is None:
+            data = {}
+        if not isinstance(data, dict):
+            raise TypeError("event data must be an object")
+
+        raw_timestamp = packet.get("timeStamp", packet.get("timestamp"))
+        parsed_timestamp = None
+        try:
+            if isinstance(raw_timestamp, (int, float)) and not isinstance(raw_timestamp, bool):
+                parsed_timestamp = datetime.fromtimestamp(raw_timestamp, tz=timezone.utc)
+            elif isinstance(raw_timestamp, str) and raw_timestamp.strip():
+                parsed_timestamp = datetime.fromisoformat(
+                    raw_timestamp.strip().replace("Z", "+00:00")
+                )
+        except (OverflowError, OSError, TypeError, ValueError):
+            # Keep the original timestamp even when its format is unfamiliar.
+            parsed_timestamp = None
+
+        return NormalizedEvent(
+            timestamp=raw_timestamp,
+            parsed_timestamp=parsed_timestamp,
+            source=source,
+            event_type=event_type,
+            data=data,
+            raw=packet,
+        )
+
+    @staticmethod
