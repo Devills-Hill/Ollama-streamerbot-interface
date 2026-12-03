@@ -367,6 +367,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(runtime.conversation_history, [])
         self.assertEqual(runtime.stream_topic_counts, {})
         self.assertEqual(runtime.stream_event_context, [])
+        self.assertEqual(runtime.last_chat_activity, 123.0)
 
     def test_owner_clear_invalidates_inflight_inference_before_it_can_send(self):
         runtime = self.make_runtime()
@@ -397,7 +398,6 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertFalse(worker.is_alive())
         runtime.connection.request.assert_not_called()
         self.assertEqual(runtime.conversation_history, [])
-        self.assertEqual(runtime.last_chat_activity, 123.0)
 
     def test_stream_memory_keeps_only_generic_keywords_and_is_bounded(self):
         runtime = self.make_runtime()
