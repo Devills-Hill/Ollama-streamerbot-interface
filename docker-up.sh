@@ -39,12 +39,31 @@ docker compose up -d --build backend
 
 MODEL_AVAILABLE=0
 if [[ -n "$MODEL_FILE" ]]; then
-  if docker compose exec -T backend python -c 'import sys; from pathlib import Path; p=Path("/models")/sys.argv[1]; print("yes" if p.is_file() else "no")' "$MODEL_FILE" 2>/dev/null | grep -qx yes; then
+  if docker compose exec -T backend python -c '
+import sys
+from pathlib import Path
+root = Path("/models").resolve()
+relative = Path(sys.argv[1])
+if relative.is_absolute() or ".." in relative.parts:
+    raise SystemExit("Unsafe model path")
+candidate = root / relative
+try:
+    resolved = candidate.resolve(strict=True)
+except OSError:
+    print("no")
+    raise SystemExit(0)
+if candidate.is_symlink() or not resolved.is_relative_to(root) or not resolved.is_file():
+    print("no")
+else:
+    with resolved.open("rb") as model:
+        print("yes" if resolved.stat().st_size >= 4 and model.read(4) == b"GGUF" else "no")
+' "$MODEL_FILE" 2>/dev/null | grep -qx yes; then
     MODEL_AVAILABLE=1
   else
     MODEL_PATH="$(realpath -m "models/$MODEL_FILE")"
     MODEL_ROOT="$(realpath -m models)"
     if [[ "$MODEL_PATH" == "$MODEL_ROOT/"* && -f "$MODEL_PATH" ]]; then
+      [[ "$(head -c 4 -- "$MODEL_PATH")" == "GGUF" ]] || fail "Selected host model is not a valid GGUF file (missing GGUF signature): $MODEL_FILE"
       info "Importing existing GGUF into the persistent models volume..."
       # Stream the host file into the named model volume as appuser. A docker cp
       # staging file in /tmp would duplicate multi-gigabyte GGUFs in the container
@@ -84,7 +103,7 @@ if [[ "$MODEL_AVAILABLE" -eq 1 ]]; then
   info "Starting the RTX-pinned llama.cpp inference profile..."
   docker compose --profile inference up -d
 else
-  info "No GGUF selected in the persistent models volume; the browser Model Manager is ready for first download."
+  info "No valid GGUF is available at MODEL_FILE in the persistent models volume; the browser Model Manager is ready for first download."
 fi
 
 printf '\nOpen http://127.0.0.1:%s after startup.\n' "$(read_env WEB_PORT)"
