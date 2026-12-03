@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 87.1%** (148/170 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).
+**Roadmap completion: 91.2%** (155/170 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort)..
 
 ---
 
@@ -773,23 +773,23 @@ The Arch package command deliberately uses `pacman -S --needed` rather than a fu
 
 **Architecture decision:** make the browser UI the primary operator interface and Docker Compose the supported deployment path. Retain the existing Python application logic where practical, but separate it from Tkinter so it can run as a headless backend. Do not discard existing character, memory, Streamer.bot, model-management, privacy or action-safety behaviour during the migration.
 
-- [ ] Define the container architecture and service boundaries (web/API backend, llama.cpp inference service, persistent data/model volumes, and optional reverse proxy).
+- [x] Define the initial container architecture and service boundaries (authenticated web/API backend, private llama.cpp inference service, persistent settings/model storage and host Streamer.bot connectivity; reverse proxy intentionally omitted for localhost-only use).
 - [ ] Extract chatbot/domain logic from the Tkinter application into UI-independent modules so it can run headlessly.
 - [ ] Add a backend application service with a documented, versioned HTTP API.
 - [ ] Add authenticated real-time browser updates for chat activity, connection state, logs and generation status.
-- [ ] Build the browser dashboard for overall health, Streamer.bot connection, llama.cpp status and recent activity.
+- [x] Build the initial browser dashboard for application health, llama.cpp model availability and Streamer.bot host reachability (live chat/activity feed awaits backend integration).
 - [ ] Build web settings pages for Twitch identity, Streamer.bot WebSocket, inference, generation and privacy controls.
 - [ ] Port the Personality tab and personality preview into the web UI, preserving all existing personality states and tuning controls.
 - [ ] Port memory inspection and owner controls into the web UI, preserving per-viewer isolation and existing privacy boundaries.
 - [ ] Port the GGUF Model Manager into the web UI, including search, metadata, suitability estimates, download progress, cancellation and resume.
 - [ ] Port Streamer.bot capability discovery, event subscriptions, diagnostics and guarded action controls into the web UI.
-- [ ] Add a Dockerfile for the backend and a production-ready web frontend build served by the application or a dedicated web service.
+- [x] Add the backend Dockerfile and serve the initial browser dashboard from the application container (frontend remains intentionally small during migration; production hardening remains).
 - [ ] Add Docker Compose configuration for the backend and llama.cpp, with health checks, restart policies and explicit service dependencies.
 - [ ] Persist settings, viewer memory, audit logs and downloaded GGUF models in named volumes or clearly documented host mounts.
-- [ ] Restrict llama.cpp container GPU access to the RTX 2070 SUPER by stable GPU UUID; never expose or select the Quadro P4000 for inference.
-- [ ] Document host prerequisites, including Docker Engine/Compose and NVIDIA Container Toolkit for GPU inference; never install, upgrade or replace NVIDIA drivers from project setup scripts.
-- [ ] Configure the container to reach Streamer.bot running on the host safely, with documented host networking/address handling and no public WebSocket exposure.
-- [ ] Bind the web UI to localhost by default and add explicit authentication/secure configuration before allowing LAN access.
+- [x] Restrict llama.cpp container GPU access to the explicitly configured NVIDIA GPU UUID through Compose device reservation and NVIDIA_VISIBLE_DEVICES; deployment requires the owner to supply the RTX 2070 SUPER UUID, never the Quadro P4000.
+- [x] Document Docker Engine/Compose and NVIDIA Container Toolkit prerequisites; setup does not install, upgrade or replace NVIDIA drivers.
+- [x] Configure host-gateway name resolution for the existing host Streamer.bot service and document the expected WebSocket port; no Streamer.bot port is published by Compose (actual WebSocket client migration remains outstanding).
+- [x] Bind the published web UI port to 127.0.0.1 by default and require a first-run random bearer token (or a configured token of at least 24 characters); LAN exposure is not enabled.
 - [ ] Replace the desktop-only installation guide with a one-command Docker Compose setup, upgrade, backup and recovery guide; keep a clear migration path for existing local settings and models.
 
 ### Docker/web migration constraints
@@ -799,3 +799,12 @@ The RTX 2070 SUPER remains inference-only and the Quadro P4000 remains reserved 
 Streamer.bot remains an existing host service unless a separate supported deployment is deliberately designed; the container must connect to its WebSocket without exposing that server publicly. The browser UI is local-only by default. Existing local-only inference privacy, owner-only memory controls, per-viewer isolation, mention/reply-only chat behaviour and default-off guarded actions must survive the migration.
 
 Docker removes the need to install the application's Python dependencies on the host, but NVIDIA GPU passthrough still requires a compatible host NVIDIA driver and NVIDIA Container Toolkit. Project setup must not modify the driver.
+
+
+### Initial Docker web control-plane foundation
+
+Added an initial Docker deployment foundation on the develop branch: a Python standard-library HTTP server, a browser dashboard, a backend Dockerfile, Compose services for the web control plane and CUDA-enabled llama.cpp, persistent application data and model mounts, host-gateway resolution for Streamer.bot, and a localhost-only published web port. The llama.cpp service is restricted to the owner-supplied NVIDIA GPU UUID using both Compose GPU device reservation and NVIDIA_VISIBLE_DEVICES; the owner must select the RTX 2070 SUPER UUID. The Quadro P4000 is not a fallback.
+
+The first-run web token is generated randomly, stored with mode 0600 in the persistent data volume, and logged once for local setup. API endpoints require bearer authentication. The initial API exposes health diagnostics and a strict allowlist of non-secret settings; password fields, action allowlists and action-execution switches are not exposed. Settings writes are validated and atomically persisted. Offline regression tests were added for settings allowlisting, type/range validation and file permissions.
+
+This is deliberately a migration foundation, not a complete replacement for the desktop runtime. The current web service does not yet host the chatbot event loop or connect to Streamer.bot's WebSocket API; the Streamer.bot status panel currently checks host TCP reachability only. Real-time updates, full settings, personality preview, memory controls, Model Manager, capability discovery and guarded action UI remain outstanding. The legacy desktop app is retained until those capabilities are ported. Docker image pulls, Compose validation, container startup, NVIDIA GPU passthrough, model inference, browser UI and Streamer.bot live connectivity have not been tested in this environment.
