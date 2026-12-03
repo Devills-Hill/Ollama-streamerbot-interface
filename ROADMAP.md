@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 91.0% (233/256 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).**
+**Roadmap completion: NaN% (0/0 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).**
 
 ---
 
@@ -1217,3 +1217,11 @@ The Docker web application now starts the chatbot runtime supervisor automatical
 - [x] Explicitly label the values in prompt context and dashboard memory documentation as fictional RNG joke stats, never real or inferred body measurements.
 - [x] Add regression coverage for range validation, five-entry retention, viewer-ID propagation and owner-edit preservation.
 - [ ] Execute the automated tests and verify a real command invocation, prompt recall and per-viewer isolation on the target Docker deployment. No GitHub Actions used.
+
+
+### Streamer.bot tab — restore defaults control
+
+- [x] Add a clearly labelled Restore Streamer.bot defaults control covering connection, inference/runtime, memory/event, proactive/reaction and guarded-action settings.
+- [x] Restore and persist the documented UI defaults in one validated settings update; reset guarded action execution to off and clear its allowlist.
+- [x] Require confirmation before replacing saved values and explicitly warn that a custom WebSocket host/port will be replaced by the standard default URL.
+- [ ] Rebuild the backend/dashboard and verify reset, persistence after reload, and reconnection with the restored or re-entered WebSocket URL. No GitHub Actions used.
