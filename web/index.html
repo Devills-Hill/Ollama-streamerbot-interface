@@ -9,7 +9,7 @@
 *{box-sizing:border-box}body{margin:0}header{padding:24px max(22px,calc((100vw - 1100px)/2));background:#191f2b;border-bottom:1px solid #30394a}
 main{max-width:1100px;margin:28px auto;padding:0 22px}.muted{color:#9aa8bb}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
 .card{background:#191f2b;border:1px solid #30394a;border-radius:14px;padding:20px;margin-bottom:16px}
-h1{margin:0;font-size:1.55rem}h2{font-size:1.05rem;margin-top:0}.status{font-weight:650}.ok{color:#55d6a0}.bad{color:#ff8585}
+h1{margin:0;font-size:1.55rem}h2{font-size:1.05rem;margin-top:0}.status{font-weight:650}.ok{color:#55d6a0}.bad{color:#ff8585}.loading{color:#f5c46b}
 input,select,button,textarea{font:inherit;border-radius:8px;padding:10px;border:1px solid #46536a;background:#111722;color:inherit}
 input,textarea{width:100%;margin:6px 0 12px}textarea{min-height:90px;background:#111722;color:inherit;border:1px solid #46536a;border-radius:8px;padding:10px}button{cursor:pointer;background:#315fba;border:0;font-weight:650}button.secondary{background:#30394a}
 label{display:block;color:#b9c5d5;font-size:.9rem}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
@@ -30,7 +30,7 @@ small{color:#9aa8bb}#notice{min-height:1.5em;color:#f5c46b;margin:10px 0}.tabs{p
 <div id="notice" role="status" aria-live="polite"></div>
 <div class="row" data-tab-section="overview" style="justify-content:space-between" role="tabpanel" aria-labelledby="tab-overview"><h2>System overview</h2><button class="secondary" id="refresh">Refresh</button></div>
 <div class="grid" data-tab-section="overview" role="tabpanel" aria-labelledby="tab-overview">
-<section class="card"><h2>llama.cpp</h2><div id="llama-status" class="status">Checking…</div><pre id="models" class="muted"></pre></section>
+<section class="card"><h2>llama.cpp</h2><div id="llama-status" class="status">Checking…</div><pre id="models" class="muted">Checking whether the model is fully loaded…</pre><small>Readiness is confirmed by llama.cpp's /health endpoint, not just by the server accepting connections. Status refreshes automatically.</small></section>
 <section class="card"><h2>Streamer.bot</h2><div id="sb-status" class="status">Checking…</div><p class="muted" id="sb-target"></p><small>Streamer.bot is reached through the configured WebSocket endpoint.</small></section>
 <section class="card"><h2>Application</h2><div id="runtime-status" class="status">Chatbot stopped</div><p class="muted" id="runtime-details">Start Number 5 after Streamer.bot and llama.cpp are available.</p><pre id="runtime-logs" class="muted"></pre><div class="row"><button id="runtime-start">Start chatbot</button><button class="secondary" id="runtime-stop">Stop chatbot</button></div></section>
 </div>
@@ -72,7 +72,16 @@ async function api(path,options={}){
 function activateTab(name){const allowed=["overview","personality","streamerbot","models","memory","system"];const active=allowed.includes(name)?name:"overview";document.querySelectorAll("[data-tab-section]").forEach(section=>{section.hidden=section.dataset.tabSection!==active});document.querySelectorAll("[data-tab-button]").forEach(button=>{const selected=button.dataset.tabButton===active;button.classList.toggle("active",selected);button.setAttribute("aria-selected",String(selected));button.tabIndex=selected?0:-1});sessionStorage.setItem("nr5-active-tab",active)}
 document.querySelectorAll("[data-tab-button]").forEach((button,index,buttons)=>{button.addEventListener("click",()=>activateTab(button.dataset.tabButton));button.addEventListener("keydown",event=>{if(!["ArrowLeft","ArrowRight","Home","End"].includes(event.key))return;event.preventDefault();const next=event.key==="Home"?0:event.key==="End"?buttons.length-1:(index+(event.key==="ArrowRight"?1:buttons.length-1))%buttons.length;buttons[next].focus();activateTab(buttons[next].dataset.tabButton)})});
 function status(id,connected){$(id).textContent=connected?"Connected":"Unavailable";$(id).className="status "+(connected?"ok":"bad")}
-async function refresh(){try{const data=await api("/api/v1/health");status("llama-status",data.llama.connected);$("models").textContent=data.llama.models.length?data.llama.models.join("\n"):(data.llama.error||"No models loaded");status("sb-status",data.streamerbot.connected);$("sb-target").textContent=data.streamerbot.target;await refreshRuntime()}catch(e){$("notice").textContent=e.message}}
+function renderLlamaStatus(llama){
+ const state=llama.state|| (llama.connected?"ready":"unavailable");
+ const labels={ready:"Fully loaded · Ready for inference",loading:"Loading model weights…",starting:"Starting llama.cpp…",checking:"Waiting for llama.cpp health check…",degraded:"Server responding · Model not confirmed",unavailable:"Unavailable"};
+ const node=$("llama-status");node.textContent=labels[state]||"Unavailable";node.className="status "+(state==="ready"?"ok":(["loading","starting","checking"].includes(state)?"loading":"bad"));
+ const lines=[];if(llama.models&&llama.models.length)lines.push("Loaded model: "+llama.models.join(", "));
+ if(llama.detail)lines.push(llama.detail);
+ if(state==="loading")lines.push("The model is not ready yet. This panel will update automatically; no manual refresh is needed.");
+ $("models").textContent=lines.join("\n")||"Waiting for model status…";
+}
+async function refresh(){try{const data=await api("/api/v1/health");renderLlamaStatus(data.llama);status("sb-status",data.streamerbot.connected);$("sb-target").textContent=data.streamerbot.target;await refreshRuntime()}catch(e){$("notice").textContent=e.message}}
 function renderModelDownload(download){if(!download)return;const total=download.total||0;const done=download.downloaded||0;$("model-progress").value=total?Math.min(100,done/total*100):0;$("model-download-status").textContent=download.status==="downloading"?`Downloading ${download.path} · ${(done/1048576).toFixed(1)} MiB / ${total?(total/1048576).toFixed(1)+" MiB":"unknown"}`:download.status==="completed"?`Completed: ${download.result}\nThe GGUF is ready below. Select it under Downloaded models and click Set as active model.`:download.status==="failed"?download.error:download.status==="cancelled"?"Download cancelled; a valid partial file is retained for resume.":download.status;$("model-cancel").disabled=download.status!=="downloading";$("model-download").disabled=download.status==="downloading"||!selectedModelDetails||selectedModelDetails.access!=="public"||!modelFiles.length;if(download.status==="completed"&&download.result&&download.result!==lastCompletedDownload){lastCompletedDownload=download.result;refreshModelFiles()}}
 let streamerBotEventCatalog={};
 const EVENT_CATEGORY_VISIBILITY_KEY="nr5-event-category-visibility-v1";
@@ -214,7 +223,7 @@ async function unlockDashboard(){
   $("login-error").textContent="";
   // Authentication is complete. Optional panels must never block dashboard access.
   void refresh();void refreshViewers();void refreshCapabilities();void refreshModelFiles();
-  if(runtimePoll===null){runtimePoll=true;connectRuntimeEvents()}
+  if(runtimePoll===null){runtimePoll=true;connectRuntimeEvents();window.setInterval(()=>{if(accessToken)void refresh()},4000)}
  }catch(error){
   $("login-error").textContent=error.message||"Could not authenticate with the backend.";
   accessToken="";sessionStorage.removeItem("nr5-token");
