@@ -73,6 +73,30 @@ class ModelManagerTests(unittest.TestCase):
         get.assert_called_once()
         self.assertFalse(get.call_args.kwargs["allow_redirects"])
 
+    @patch("model_manager._tree_page")
+    @patch("model_manager.get_model_details")
+    def test_list_gguf_files_reuses_resolved_details(self, get_details, tree):
+        get_details.return_value = {"id": "owner/model", "sha": "a" * 40}
+        tree.return_value = [{"type": "file", "path": "model.gguf", "size": 123}]
+        resolved = {"id": "owner/model", "sha": "b" * 40}
+        rows = list_gguf_files("owner/model", details=resolved)
+        get_details.assert_not_called()
+        tree.assert_called_once_with("owner/model", "b" * 40, 15)
+        self.assertEqual(rows[0]["revision"], "b" * 40)
+
+    @patch("model_manager.time.sleep")
+    @patch("model_manager.requests.get")
+    def test_hugging_face_api_retries_rate_limit_once(self, get, sleep):
+        limited = Mock(status_code=429, headers={"Retry-After": "0"})
+        limited.close.return_value = None
+        success = Mock(status_code=200)
+        success.json.return_value = []
+        success.raise_for_status.return_value = None
+        get.side_effect = [limited, success]
+        self.assertEqual(search_gguf_models("model"), [])
+        self.assertEqual(get.call_count, 2)
+        sleep.assert_called_once_with(0.0)
+
     @patch("model_manager._json_get")
     def test_model_details_expose_license_and_access(self, get):
         get.return_value = {
