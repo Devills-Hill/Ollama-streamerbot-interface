@@ -1196,3 +1196,8 @@ The operator verified backend-to-llama.cpp model discovery from inside `saint-nr
 - [x] Add a drop-in Python command-line client that preserves the existing `ollama-example.py %username% ...` argument pattern, prints only the generated reply to standard output, and sends diagnostics to standard error.
 - [x] Add runtime regression tests for command reply generation, disconnected-state rejection, and input validation.
 - [ ] Execute the automated tests, rebuild the Docker backend, and verify a real Streamer.bot command end-to-end on the target host. No GitHub Actions used.
+
+
+### Phase 3/4 progress — automatic runtime startup and stream-end memory lifecycle
+
+The Docker web application now starts the chatbot runtime supervisor automatically when the backend process launches. The supervisor initiates the Streamer.bot WebSocket connection and retains its existing reconnect behaviour, so it can wait for Streamer.bot if that application starts later. Manual Start/Stop controls remain available; an initialization failure is logged without preventing the dashboard from starting. StreamOffline already invalidates pending work and clears temporary conversation history, stream topics, event summaries and stream-local timers immediately rather than waiting for midnight. Persistent owner-curated viewer memory is intentionally retained. Added regression tests for automatic startup, non-fatal startup failure and preservation of viewer notes during stream-end cleanup; tests and live deployment verification remain pending.
