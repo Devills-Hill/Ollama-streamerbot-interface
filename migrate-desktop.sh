@@ -66,7 +66,9 @@ if not isinstance(settings.get("bot_login"), str) or not re.fullmatch(r"[A-Za-z0
 url = settings.get("stream_url")
 try:
     parsed = urlsplit(url) if isinstance(url, str) else None
-    if parsed and parsed.scheme in {"ws", "wss"} and parsed.hostname:
+    if (parsed and parsed.scheme in {"ws", "wss"} and parsed.hostname
+            and not parsed.username and not parsed.password and not parsed.query and not parsed.fragment
+            and (parsed.port is None or 1 <= parsed.port <= 65535)):
         if parsed.hostname in {"localhost", "127.0.0.1", "::1"}:
             netloc = "host.docker.internal" + (f":{parsed.port}" if parsed.port else "")
             settings["stream_url"] = urlunsplit((parsed.scheme, netloc, parsed.path, "", ""))
