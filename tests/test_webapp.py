@@ -442,6 +442,7 @@ class WebViewerMemoryTests(unittest.TestCase):
             with patch.object(webapp, "DATA_DIR", root), patch.object(webapp, "AUDIT_FILE", audit_path):
                 webapp.append_audit_event("settings_updated", {"keys": ["bot_login", "temperature"]})
                 webapp.append_audit_event("viewer_memory_saved", {"viewer_id_hash": "0123456789abcdef"})
+                webapp.append_audit_event("stream_context_cleared")
             self.assertEqual(audit_path.stat().st_mode & 0o777, 0o600)
             lines = [json.loads(line) for line in audit_path.read_text(encoding="utf-8").splitlines()]
             self.assertEqual(lines[0]["metadata"]["keys"], ["bot_login", "temperature"])
