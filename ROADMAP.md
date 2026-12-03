@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 90.6% (242/267 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).**
+**Roadmap completion: 90.4% (245/271 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).**
 
 ---
 
@@ -1251,3 +1251,11 @@ The Docker web application now starts the chatbot runtime supervisor automatical
 - [x] Align the live addressed-chat and optional proactive inference fallbacks with the dashboard's documented 90-second default; an omitted persisted timeout must not silently revert to 45 seconds.
 - [x] Add a regression test asserting that addressed replies pass 90 seconds to llama.cpp when no explicit timeout is configured.
 - [ ] Execute the runtime test suite, rebuild the backend and verify an actual @mention and Streamer.bot command against the loaded GGUF model. The observed deployment failure was a 45-second llama.cpp read timeout; target-host verification remains pending. No GitHub Actions used.
+
+### llama.cpp model loading and readiness visibility — December 2026
+
+- [x] Use llama.cpp's `/health` endpoint as the authoritative loaded-model signal; do not label the inference service Connected merely because `/v1/models` responds.
+- [x] Distinguish model loading, server startup, ready, degraded and unavailable states in the overview, with the loaded model ID and a short explanation.
+- [x] Refresh inference readiness automatically every four seconds so the dashboard shows when the model is genuinely ready without manual refreshing.
+- [x] Add offline regression tests for loading (HTTP 503), fully ready, server-not-started and health/model-list disagreement states.
+- [ ] Rebuild the backend and verify the loading-to-ready transition against the selected Qwen3.5 GGUF on the target RTX 2070 SUPER. llama.cpp does not expose a dependable percentage for model loading here, so the dashboard reports truthful phases rather than inventing a progress percentage.
