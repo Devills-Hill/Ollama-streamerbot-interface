@@ -13,6 +13,29 @@ import streamerbot_ai
 from streamerbot_ai import Chatbot, Settings
 
 
+class DesktopLifecycleTests(unittest.TestCase):
+    def test_stop_waits_for_in_progress_start_transition(self):
+        bot = Chatbot(Settings(), lambda _: None, lambda _: None)
+        entered = threading.Event()
+        finished = threading.Event()
+
+        def stop():
+            entered.set()
+            bot.stop()
+            finished.set()
+
+        bot.lifecycle_lock.acquire()
+        try:
+            worker = threading.Thread(target=stop)
+            worker.start()
+            self.assertTrue(entered.wait(1))
+            self.assertFalse(bot.stop_event.is_set())
+        finally:
+            bot.lifecycle_lock.release()
+        worker.join(timeout=2)
+        self.assertTrue(finished.is_set())
+        self.assertTrue(bot.stop_event.is_set())
+
 
 class PersonalitySettingsPersistenceTests(unittest.TestCase):
     def test_personality_settings_round_trip(self):
