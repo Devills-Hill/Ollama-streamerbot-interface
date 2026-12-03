@@ -230,6 +230,78 @@ class WebModelDownloadValidationTests(unittest.TestCase):
             webapp.start_model_download(payload)
 
 
+class WebDownloadedModelSelectionTests(unittest.TestCase):
+    def test_library_lists_only_regular_files_with_gguf_signature(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "nested").mkdir()
+            (root / "nested" / "valid.gguf").write_bytes(b"GGUFmodel-data")
+            (root / "invalid.gguf").write_bytes(b"not-a-gguf")
+            (root / ".partial.gguf.part").write_bytes(b"GGUFpartial")
+            (root / "link.gguf").symlink_to(root / "nested" / "valid.gguf")
+            with patch.object(webapp, "MODEL_DIR", root):
+                self.assertEqual(webapp.list_downloaded_models(), [{
+                    "path": "nested/valid.gguf", "size": len(b"GGUFmodel-data"),
+                }])
+
+    def test_owner_can_select_and_clear_a_valid_downloaded_model(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            models = root / "models"
+            data = root / "data"
+            models.mkdir()
+            (models / "Qwen3.5-9B-Q4_K_M.gguf").write_bytes(b"GGUFmodel-data")
+            selection_file = data / "model-selection.json"
+            with patch.object(webapp, "MODEL_DIR", models), \
+                 patch.object(webapp, "DATA_DIR", data), \
+                 patch.object(webapp, "MODEL_SELECTION_FILE", selection_file):
+                result = webapp.save_model_selection({"path": "Qwen3.5-9B-Q4_K_M.gguf"})
+                self.assertEqual(result["selection"], "Qwen3.5-9B-Q4_K_M.gguf")
+                self.assertEqual(webapp.current_model_selection(), result["selection"])
+                self.assertEqual(selection_file.stat().st_mode & 0o777, 0o600)
+                self.assertEqual(webapp.save_model_selection({"path": ""}), {"selection": ""})
+                self.assertEqual(webapp.current_model_selection(), "")
+
+    def test_model_selection_rejects_invalid_files_and_path_traversal(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            models = root / "models"
+            models.mkdir()
+            (models / "bad.gguf").write_bytes(b"not-gguf")
+            outside = root / "outside.gguf"
+            outside.write_bytes(b"GGUFexternal")
+            (models / "escape.gguf").symlink_to(outside)
+            with patch.object(webapp, "MODEL_DIR", models), \
+                 patch.object(webapp, "DATA_DIR", root / "data"), \
+                 patch.object(webapp, "MODEL_SELECTION_FILE", root / "data" / "model-selection.json"):
+                for path in ("bad.gguf", "escape.gguf", "../outside.gguf"):
+                    with self.subTest(path=path), self.assertRaises(ValueError):
+                        webapp.save_model_selection({"path": path})
+
+    def test_completed_download_is_not_blocked_by_a_thread_still_unwinding(self):
+        class StubThread:
+            def __init__(self, *args, **kwargs):
+                self.started = False
+            def start(self):
+                self.started = True
+
+        previous_download = webapp.MODEL_DOWNLOAD
+        try:
+            state = {"status": "completed", "repo_id": "owner/model", "path": "model.gguf",
+                     "downloaded": 4, "total": 4, "error": "", "result": "model.gguf"}
+            with patch.object(webapp, "MODEL_DOWNLOAD", state), \
+                 patch.object(webapp, "MODEL_DOWNLOAD_THREAD", Mock(is_alive=lambda: True)), \
+                 patch("webapp.threading.Thread", StubThread):
+                webapp.start_model_download_url({
+                    "url": "https://huggingface.co/owner/model/resolve/main/model.gguf",
+                })
+                self.assertEqual(state["status"], "downloading")
+                self.assertIsInstance(webapp.MODEL_DOWNLOAD_THREAD, StubThread)
+                self.assertTrue(webapp.MODEL_DOWNLOAD_THREAD.started)
+        finally:
+            webapp.MODEL_DOWNLOAD = previous_download
+
+
 class WebModelServiceFailureTests(unittest.TestCase):
     def _server(self):
         server = ThreadingHTTPServer(("127.0.0.1", 0), webapp.Handler)
