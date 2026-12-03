@@ -17,13 +17,8 @@ echo "Backing up the nr5-data volume..."
 docker compose exec -T backend python -c 'import sys,tarfile; archive=tarfile.open(fileobj=sys.stdout.buffer, mode="w|gz"); archive.add("/data", arcname="."); archive.close()' > "$BACKUP_DIR/data.tar.gz"
 chmod 600 "$BACKUP_DIR/data.tar.gz"
 
-echo "Backing up local GGUF model files..."
-if [[ -d "$ROOT_DIR/models" ]]; then
-  tar -czf "$BACKUP_DIR/models.tar.gz" -C "$ROOT_DIR" models
-else
-  mkdir -p "$ROOT_DIR/models"
-  tar -czf "$BACKUP_DIR/models.tar.gz" -C "$ROOT_DIR" models
-fi
+echo "Backing up the nr5-models volume..."
+docker compose exec -T backend python -c 'import sys,tarfile; archive=tarfile.open(fileobj=sys.stdout.buffer, mode="w|gz"); archive.add("/models", arcname="."); archive.close()' > "$BACKUP_DIR/models.tar.gz"
 chmod 600 "$BACKUP_DIR/models.tar.gz"
 
 if [[ -f "$ROOT_DIR/.env" ]]; then
