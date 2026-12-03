@@ -129,6 +129,18 @@ class ModelManagerTests(unittest.TestCase):
             self.assertEqual(Path(result).read_bytes(), payload)
             self.assertFalse((Path(directory) / ".model.gguf.part").exists())
 
+    def test_nested_download_rejects_symlink_escape(self):
+        with tempfile.TemporaryDirectory() as root:
+            base = Path(root)
+            destination = base / "models"
+            outside = base / "outside"
+            destination.mkdir()
+            outside.mkdir()
+            (destination / "quantized").symlink_to(outside, target_is_directory=True)
+            with self.assertRaisesRegex(ValueError, "outside the chosen download folder"):
+                download_gguf("owner/model", "quantized/model.gguf", destination,
+                              revision="a" * 40)
+
     @patch("model_manager.requests.get")
     def test_completed_partial_can_finalize_after_http_416(self, get):
         payload = b"GGUF-complete"
