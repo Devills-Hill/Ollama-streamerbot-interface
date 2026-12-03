@@ -1175,3 +1175,9 @@ The operator verified backend-to-llama.cpp model discovery from inside `saint-nr
 
 - [x] Align the browser's initial inference-timeout field and missing-setting fallback with the backend's documented 90-second default; existing persisted owner settings continue to take precedence.
 - [ ] Rebuild the dashboard container and verify the field displays 90 seconds when no persisted value exists. Source correction committed; target-browser verification pending. No GitHub Actions were used.
+
+### Runtime stream-reset AttributeError correction
+
+- [x] Remove a stale call to the nonexistent `reset_personality_momentum()` method from `HeadlessChatbotRuntime._reset_stream_context()`. The runtime already resets all implemented stream-local state directly; personality cue selection is stateless in the current `PersonalityEngine`, so the stale call caused an `AttributeError` during runtime startup/stream resets.
+- [x] Add a regression test covering conversation history, topic/event summaries, activity timestamps, and proactive/event-reaction cooldown state across a stream-context reset.
+- [ ] Rebuild the backend and verify the runtime starts without the AttributeError, then confirm the WebSocket handshake reaches Connected and subscriptions are acknowledged. Automated test execution and target-host verification remain pending; no GitHub Actions used.
