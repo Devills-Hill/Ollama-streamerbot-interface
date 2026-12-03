@@ -155,7 +155,6 @@ class HeadlessRuntimeTests(unittest.TestCase):
             return {"status": "ok"}
 
         runtime.connection.request.side_effect = slow_request
-        errors = []
         first = __import__("threading").Thread(
             target=lambda: runtime.execute_allowed_action("safe-action-id", "RUN safe-action-id")
         )
