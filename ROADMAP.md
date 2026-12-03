@@ -918,3 +918,7 @@ A further review found two boundary defects:
 Roadmap completion remains 97.7% (170/174); these are reliability and integrity fixes within implemented features. Regression tests have been added but not executed in this environment. No GitHub Actions were used.
 
 A related Hugging Face catalogue review found that repository pagination could silently stop after a repeated URL or the 100-page bound and return an incomplete model file list. API requests also followed redirects implicitly, and pagination validation did not reject credential-bearing or nonstandard-port URLs. Catalogue requests now reject redirects, pagination links are restricted to HTTPS on the exact Hugging Face host and standard port, repeated links fail closed, and exhausting the page limit raises an explicit error. Added regression tests for API redirects and untrusted pagination ports.
+
+The transport-session fix was tightened during review: socket creation and teardown now update the socket reference and generation while holding the same send lock used by requests. This makes the generation check and socket selection atomic, so a request cannot pass the generation check and then accidentally select a replacement socket.
+
+The download review also caught and corrected a regex escaping issue in the new Content-Range validator before finalizing the change. The range parser now matches numeric byte offsets as intended. No validation result is being claimed until the tests are actually run.
