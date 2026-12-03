@@ -5184,7 +5184,7 @@ class App(tk.Tk):
         if not messagebox.askyesno(
             "Confirm model download",
             f"Download this public GGUF file?\n\nRepository: {repo_id}\nFile: {filename}\n"
-            f"Destination: {destination}\\n\\nLarge model files may be several gigabytes.",
+            f"Destination: {destination}\n\nLarge model files may be several gigabytes.",
             icon="warning",
         ):
             return
