@@ -1,6 +1,7 @@
 """Offline tests for the Docker headless chatbot orchestration."""
 
 import tempfile
+import time
 import threading
 import unittest
 from unittest.mock import Mock, patch
@@ -263,6 +264,33 @@ class HeadlessRuntimeTests(unittest.TestCase):
             release_request.set()
             first.join(timeout=2)
         self.assertFalse(first.is_alive())
+        runtime.connection.request.assert_called_once()
+
+    def test_action_timeout_retains_cooldown_to_prevent_duplicate_execution(self):
+        runtime = self.make_runtime()
+        settings = {
+            "action_execution_enabled": True,
+            "action_allowlist_json": '["safe-action-id"]',
+            "action_cooldown_seconds": 1,
+        }
+        runtime.settings_provider = lambda: settings
+        runtime.capability_status = "ready"
+        runtime.capabilities = {"GetActions": {"status": "ok", "actions": [
+            {"id": "safe-action-id", "name": "Harmless test", "enabled": True},
+        ]}}
+        runtime.connection = Mock()
+        runtime.connection.connected = threading.Event()
+        runtime.connection.connected.set()
+
+        def delayed_timeout(*args, **kwargs):
+            time.sleep(1.1)
+            raise TimeoutError("acknowledgement lost")
+
+        runtime.connection.request.side_effect = delayed_timeout
+        with self.assertRaises(TimeoutError):
+            runtime.execute_allowed_action("safe-action-id", "RUN safe-action-id")
+        with self.assertRaises(PermissionError):
+            runtime.execute_allowed_action("safe-action-id", "RUN safe-action-id")
         runtime.connection.request.assert_called_once()
 
     def test_actions_reject_unallowlisted_or_disabled_execution(self):
