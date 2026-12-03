@@ -3442,12 +3442,17 @@ class App(tk.Tk):
         ttk.Button(row, text="Refresh models", command=self.refresh_models).pack(side="left")
         ttk.Button(row, text="Test llama.cpp", command=self.test_ollama).pack(side="left", padx=8)
 
-        gpu_frame = ttk.LabelFrame(general, text="Inference GPU — RTX 2070 SUPER only", padding=8)
+        gpu_frame = ttk.LabelFrame(general, text="GPU allocation and telemetry", padding=8)
         gpu_frame.pack(fill="x", pady=(0, 8))
         self.gpu_status_var = tk.StringVar(value="Detecting RTX 2070 SUPER…")
         ttk.Label(gpu_frame, textvariable=self.gpu_status_var, wraplength=760).pack(anchor="w")
-        ttk.Button(gpu_frame, text="Detect RTX 2070 SUPER and copy safe llama-server command",
-                   command=self.copy_llama_server_command).pack(anchor="w", pady=(6, 0))
+        self.gpu_telemetry_var = tk.StringVar(value="GPU utilization and VRAM telemetry not yet refreshed.")
+        ttk.Label(gpu_frame, textvariable=self.gpu_telemetry_var, wraplength=760).pack(anchor="w", pady=(5, 0))
+        gpu_buttons = ttk.Frame(gpu_frame)
+        gpu_buttons.pack(fill="x", pady=(6, 0))
+        ttk.Button(gpu_buttons, text="Refresh GPU telemetry", command=self.refresh_gpu_telemetry).pack(side="left")
+        ttk.Button(gpu_buttons, text="Detect RTX 2070 SUPER and copy safe llama-server command",
+                   command=self.copy_llama_server_command).pack(side="left", padx=8)
         self.refresh_nvidia_gpus()
 
         self._entry(generation, "Temperature", "temperature", self.settings.temperature)
@@ -4187,6 +4192,27 @@ class App(tk.Tk):
         return devices
 
     @staticmethod
+    def parse_nvidia_gpu_telemetry(output: str) -> list[dict[str, str]]:
+        """Parse bounded nvidia-smi utilization and VRAM fields for every NVIDIA card."""
+        devices = []
+        for line in str(output or "").splitlines():
+            parts = [part.strip() for part in line.split(",", 5)]
+            if len(parts) != 6 or not parts[0].isdigit() or not parts[5].startswith("GPU-"):
+                continue
+            def safe_metric(value: str, suffix: str = "") -> str:
+                if value.isdigit():
+                    return value + suffix
+                return "N/A"
+            devices.append({
+                "index": parts[0], "name": parts[1],
+                "gpu_utilization": safe_metric(parts[2], "%"),
+                "memory_used_mib": safe_metric(parts[3]),
+                "memory_total_mib": safe_metric(parts[4]),
+                "uuid": parts[5],
+            })
+        return devices
+
+    @staticmethod
     def _validate_settings(settings: Settings):
         if not App.valid_gpu_selection(settings.ollama_gpu_selection):
             raise ValueError("Choose automatic GPU selection, CPU only, or a detected NVIDIA GPU selection.")
@@ -4617,6 +4643,34 @@ class App(tk.Tk):
             "Quadro P4000 is excluded from llama.cpp."
         )
 
+    def refresh_gpu_telemetry(self):
+        def task():
+            try:
+                result = subprocess.run(
+                    ["nvidia-smi", "--query-gpu=index,name,utilization.gpu,memory.used,memory.total,uuid",
+                     "--format=csv,noheader,nounits"],
+                    capture_output=True, text=True, timeout=5, check=True,
+                )
+                devices = App.parse_nvidia_gpu_telemetry(result.stdout)
+                if not devices:
+                    raise RuntimeError("nvidia-smi returned no valid GPU telemetry rows.")
+                lines = []
+                for device in devices:
+                    name = device["name"]
+                    role = "AI inference GPU" if "RTX 2070 SUPER" in name.upper() else (
+                        "Reserved transcoding GPU" if "P4000" in name.upper() else "Other NVIDIA GPU"
+                    )
+                    used = device["memory_used_mib"]
+                    total = device["memory_total_mib"]
+                    memory = f"{used}/{total} MiB VRAM" if used != "N/A" and total != "N/A" else "VRAM unavailable"
+                    lines.append(
+                        f"{name} — {role}: GPU {device['gpu_utilization']}, {memory}"
+                    )
+                self.events.put(("gpu_telemetry", "\n".join(lines)))
+            except (FileNotFoundError, subprocess.SubprocessError, OSError, RuntimeError) as exc:
+                self.events.put(("gpu_telemetry", f"GPU telemetry unavailable: {type(exc).__name__}: {exc}"))
+        threading.Thread(target=task, daemon=True).start()
+
     def copy_llama_server_command(self):
         self.refresh_nvidia_gpus()
         gpu_uuid = self.settings.llama_cpp_gpu_uuid
@@ -4731,6 +4785,8 @@ class App(tk.Tk):
                     if self.model_var.get() not in models and models:
                         self.model_var.set(models[0])
                     self.log(f"Found {len(models)} llama.cpp model(s)")
+                elif kind == "gpu_telemetry":
+                    self.gpu_telemetry_var.set(value)
         except queue.Empty:
             pass
         except tk.TclError:
