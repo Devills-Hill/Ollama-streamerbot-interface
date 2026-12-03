@@ -125,7 +125,7 @@ def main() -> int:
         print("No loaded llama.cpp models found. Start llama-server with a GGUF model or pass --models.", file=sys.stderr)
         return 2
     options = {"temperature": 0.75, "top_p": 0.9, "top_k": 40, "repeat_penalty": 1.1,
-               "num_ctx": 8192, "num_predict": 180}
+               "num_predict": 180}
     results = []
     for model in models:
         profile = discover_model_profile(args.url, model, args.timeout)
