@@ -203,21 +203,41 @@ $("viewer-refresh").onclick=refreshViewers;
 $("viewer-save").onclick=async()=>{try{const id=$("viewer-id").value.trim();const record={preferred_name:$("viewer-name").value.trim(),interests:$("viewer-interests").value.split(",").map(x=>x.trim()).filter(Boolean),community_jokes:$("viewer-jokes").value.split(",").map(x=>x.trim()).filter(Boolean)};await api("/api/v1/viewers",{method:"POST",body:JSON.stringify({user_id:id,record})});$("notice").textContent="Viewer notes saved.";await refreshViewers()}catch(e){$("notice").textContent=e.message}};
 $("viewer-delete").onclick=async()=>{try{const id=$("viewer-delete-id").value.trim();await api("/api/v1/viewers/"+encodeURIComponent(id),{method:"DELETE"});$("notice").textContent="Viewer record deleted.";await refreshViewers()}catch(e){$("notice").textContent=e.message}};
 $("reset-streamerbot-defaults").onclick=async()=>{
- if(!window.confirm("Restore and save all Streamer.bot connection, runtime and guarded-action settings to their defaults? A custom WebSocket URL will be replaced."))return;
+ if(!window.confirm("Restore ONLY the 14 listed Streamer.bot connection and inference fields to defaults? All other settings will remain unchanged."))return;
  const defaults={
-  bot_login:"saint_prototype_nr5",stream_url:"ws://host.docker.internal:8080/",stream_events_json:'{"Twitch":["ChatMessage","StreamOnline","StreamOffline"]}',send_platform:"twitch",inference_timeout:90,model:"",custom_instructions:"",
-  temperature:0.75,top_p:0.9,top_k:40,repeat_penalty:1.1,num_ctx:4096,num_predict:180,context_messages:20,max_pending_replies:25,
-  deduplicate_events:true,event_dedup_window_seconds:10,stream_memory_enabled:false,stream_memory_max_topics:12,viewer_memory_enabled:false,
-  proactive_enabled:false,proactive_quiet_period_seconds:300,proactive_cooldown_seconds:900,proactive_max_per_hour:2,
-  event_reactions_enabled:false,event_reaction_categories_json:'["community"]',event_reaction_cooldown_seconds:120,event_reaction_max_per_hour:2,
-  action_execution_enabled:false,action_allowlist_json:"[]",action_cooldown_seconds:60
+  bot_login:"saint_prototype_nr5",
+  model:"",
+  stream_url:"ws://host.docker.internal:8080/",
+  send_platform:"twitch",
+  inference_timeout:90,
+  temperature:0.75,
+  top_p:0.9,
+  top_k:40,
+  repeat_penalty:1.1,
+  num_ctx:4096,
+  num_predict:180,
+  context_messages:20,
+  max_pending_replies:25,
+  stream_memory_max_topics:12
  };
  try{
   await api("/api/v1/settings",{method:"POST",body:JSON.stringify(defaults)});
-  await loadSettings();
-  $("action-select").value="";$("action-confirmation").value="";$("action-result").textContent="Guarded action settings restored; execution is disabled.";
-  $("notice").textContent="Streamer.bot connection, runtime and action settings restored and saved to defaults.";
- }catch(e){$("notice").textContent="Could not restore defaults: "+e.message}
+  $("bot-login").value=defaults.bot_login;
+  $("model-id").value=defaults.model;
+  $("stream-url").value=defaults.stream_url;
+  $("send-platform").value=defaults.send_platform;
+  $("inference-timeout").value=defaults.inference_timeout;
+  $("temperature").value=defaults.temperature;
+  $("top-p").value=defaults.top_p;
+  $("top-k").value=defaults.top_k;
+  $("repeat-penalty").value=defaults.repeat_penalty;
+  $("num-ctx").value=defaults.num_ctx;
+  $("num-predict").value=defaults.num_predict;
+  $("context-messages").value=defaults.context_messages;
+  $("max-pending-replies").value=defaults.max_pending_replies;
+  $("stream-memory-max-topics").value=defaults.stream_memory_max_topics;
+  $("notice").textContent="The 14 selected Streamer.bot connection and inference fields were restored. All other settings were left unchanged.";
+ }catch(e){$("notice").textContent="Could not restore selected defaults: "+e.message}
 };
 $("save-runtime").onclick=async()=>{try{const payload={bot_login:$("bot-login").value.trim(),stream_url:$("stream-url").value.trim(),stream_events_json:$("stream-events-json").value,send_platform:$("send-platform").value,inference_timeout:Number($("inference-timeout").value),custom_instructions:$("custom-instructions").value,temperature:Number($("temperature").value),top_p:Number($("top-p").value),top_k:Number($("top-k").value),repeat_penalty:Number($("repeat-penalty").value),num_ctx:Number($("num-ctx").value),num_predict:Number($("num-predict").value),context_messages:Number($("context-messages").value),max_pending_replies:Number($("max-pending-replies").value),deduplicate_events:$("deduplicate-events").checked,event_dedup_window_seconds:Number($("event-dedup-window").value),stream_memory_enabled:$("stream-memory").checked,stream_memory_max_topics:Number($("stream-memory-max-topics").value),viewer_memory_enabled:$("viewer-memory-enabled").checked,proactive_quiet_period_seconds:Number($("proactive-quiet").value),proactive_cooldown_seconds:Number($("proactive-cooldown").value),proactive_max_per_hour:Number($("proactive-hourly-cap").value),event_reactions_enabled:$("event-reactions-enabled").checked,event_reaction_categories_json:$("event-reaction-categories").value,event_reaction_cooldown_seconds:Number($("event-reaction-cooldown").value),event_reaction_max_per_hour:Number($("event-reaction-hourly-cap").value),action_execution_enabled:$("action-execution-enabled").checked,action_allowlist_json:$("action-allowlist-json").value,action_cooldown_seconds:Number($("action-cooldown").value),proactive_enabled:$("proactive-enabled").checked};payload.model=$("model-id").value.trim();await api("/api/v1/settings",{method:"POST",body:JSON.stringify(payload)});$("notice").textContent="Saved. Updated settings are used by the next chatbot start."}catch(e){$("notice").textContent=e.message}};
 $("save").onclick=async()=>{try{await api("/api/v1/settings",{method:"POST",body:JSON.stringify({personality_preset:$("preset").value,personality_state:$("state").value,personality_intensity:Number($("intensity").value),humour_level:Number($("humour").value),response_length:$("response-length").value,trait_curiosity:Number($("trait_curiosity").value),trait_humour:Number($("trait_humour").value),trait_enthusiasm:Number($("trait_enthusiasm").value),trait_sarcasm:Number($("trait_sarcasm").value),trait_friendliness:Number($("trait_friendliness").value),trait_eccentricity:Number($("trait_eccentricity").value)})});$("notice").textContent="Saved. Settings are persisted in the Docker data volume."}catch(e){$("notice").textContent=e.message}};
