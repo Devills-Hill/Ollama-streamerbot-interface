@@ -19,7 +19,10 @@ def llama_response_text(payload: Any) -> str:
     message = choices[0].get("message")
     if not isinstance(message, dict) or not isinstance(message.get("content"), str):
         raise ValueError("Response is missing textual choices[0].message.content.")
-    return message["content"].strip()
+    content = message["content"].strip()
+    if not content:
+        raise ValueError("Model returned no user-facing assistant text. Check its reasoning settings and token limit.")
+    return content
 
 
 def build_model_evaluation_command(script_path: str, python_executable: str,
@@ -66,6 +69,9 @@ def llama_chat_completion(base_url: str, model: str, messages: list[dict[str, st
         "top_k": options.get("top_k", 40),
         "repeat_penalty": options.get("repeat_penalty", 1.1),
         "max_tokens": options.get("num_predict", 180),
+        # Number 5 needs a user-facing reply, not a long hidden reasoning trace.
+        # llama.cpp supports this per-request for hybrid reasoning models.
+        "reasoning_effort": "none",
     }
     response = requests.post(base_url.rstrip("/") + "/chat/completions",
                              json=payload, timeout=timeout)
