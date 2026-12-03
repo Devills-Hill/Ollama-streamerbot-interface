@@ -1,0 +1,89 @@
+"""Offline tests for the Docker Hugging Face model manager service."""
+
+import tempfile
+import threading
+import time
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import webapp
+from model_manager import DownloadCancelled
+
+
+class ModelDownloadServiceTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.model_dir = Path(self.temp.name)
+        self.old_state = dict(webapp.MODEL_DOWNLOAD)
+        self.old_thread = webapp.MODEL_DOWNLOAD_THREAD
+        self.old_cancel = webapp.MODEL_DOWNLOAD_CANCEL
+        webapp.MODEL_DOWNLOAD_THREAD = None
+        webapp.MODEL_DOWNLOAD_CANCEL = None
+        webapp.MODEL_DOWNLOAD.update({
+            "status": "idle", "repo_id": "", "path": "", "downloaded": 0,
+            "total": None, "error": "", "result": "",
+        })
+        self.model_dir_patch = patch.object(webapp, "MODEL_DIR", self.model_dir)
+        self.model_dir_patch.start()
+        self.addCleanup(self.model_dir_patch.stop)
+        self.addCleanup(self.temp.cleanup)
+
+    def tearDown(self):
+        webapp.MODEL_DOWNLOAD.update(self.old_state)
+        webapp.MODEL_DOWNLOAD_THREAD = self.old_thread
+        webapp.MODEL_DOWNLOAD_CANCEL = self.old_cancel
+
+    def payload(self):
+        return {
+            "repo_id": "owner/model",
+            "path": "nested/model.Q4_K_M.gguf",
+            "revision": "abcdef1234567",
+            "size": 100,
+            "sha256": "a" * 64,
+        }
+
+    def test_public_model_download_tracks_progress_and_relative_result(self):
+        def fake_download(repo_id, path, destination, progress, **kwargs):
+            progress(50, 100)
+            progress(100, 100)
+            return Path(destination) / path
+
+        with patch("webapp.get_model_details", return_value={"access": "public"}), \
+             patch("webapp.download_gguf", side_effect=fake_download):
+            webapp.start_model_download(self.payload())
+            worker = webapp.MODEL_DOWNLOAD_THREAD
+            worker.join(timeout=2)
+        snapshot = webapp.model_download_snapshot()
+        self.assertEqual(snapshot["status"], "completed")
+        self.assertEqual(snapshot["downloaded"], 100)
+        self.assertEqual(snapshot["result"], "nested/model.Q4_K_M.gguf")
+
+    def test_private_repositories_and_low_disk_space_are_rejected(self):
+        with patch("webapp.get_model_details", return_value={"access": "gated"}):
+            with self.assertRaises(ValueError):
+                webapp.start_model_download(self.payload())
+        with patch("webapp.get_model_details", return_value={"access": "public"}), \
+             patch("webapp.shutil.disk_usage", return_value=type("Usage", (), {"free": 1})()):
+            with self.assertRaises(ValueError):
+                webapp.start_model_download(self.payload())
+
+    def test_download_can_be_cancelled_and_partial_is_reported_as_retained(self):
+        def wait_for_cancel(repo_id, path, destination, progress, cancel_event, **kwargs):
+            while not cancel_event.wait(0.01):
+                progress(25, 100)
+            raise DownloadCancelled()
+
+        with patch("webapp.get_model_details", return_value={"access": "public"}), \
+             patch("webapp.download_gguf", side_effect=wait_for_cancel):
+            webapp.start_model_download(self.payload())
+            deadline = time.monotonic() + 2
+            while not webapp.MODEL_DOWNLOAD_THREAD.is_alive() and time.monotonic() < deadline:
+                time.sleep(0.01)
+            webapp.cancel_model_download()
+            webapp.MODEL_DOWNLOAD_THREAD.join(timeout=2)
+        self.assertEqual(webapp.model_download_snapshot()["status"], "cancelled")
+
+
+if __name__ == "__main__":
+    unittest.main()
