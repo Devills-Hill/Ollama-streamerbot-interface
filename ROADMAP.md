@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 94.6%** (191/202 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).
+**Roadmap completion: 94.2%** (194/206 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort)..
 
 ---
 
@@ -1102,3 +1102,11 @@ The supplied container traceback proves the running `/app/model_manager.py` is o
 - [x] Force-recreate only the llama inference service after validating the selected GGUF. Compose cannot detect changes to model bytes inside a named volume, so a plain `up -d` could leave the old model loaded after the file was replaced.
 - [x] Stop any existing llama inference service when no valid model is available, including before rejecting an invalid host-staged GGUF, so a stale model is not left serving behind the dashboard.
 - [ ] Verify model replacement, missing-model shutdown, and invalid-staged-model shutdown on the target Docker host. Shell/Docker execution remains pending; no GitHub Actions were used.
+
+
+### Proactive chat respects pending addressed replies
+
+- [x] Prevent optional proactive generation while addressed replies are waiting in the reply queue.
+- [x] Recheck the reply queue before sending, so optional messages cannot jump ahead of queued viewer replies.
+- [x] Add a regression test for pending reply backlog.
+- [ ] Execute the runtime test suite and verify on the running Docker deployment. No GitHub Actions used.
