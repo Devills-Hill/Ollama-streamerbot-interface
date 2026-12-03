@@ -396,6 +396,57 @@ def start_model_download(payload: object) -> None:
     MODEL_DOWNLOAD_THREAD.start()
 
 
+def start_model_download_url(payload: object) -> None:
+    """Download a user-supplied public Hugging Face resolve URL without catalogue API calls."""
+    global MODEL_DOWNLOAD_THREAD, MODEL_DOWNLOAD_CANCEL
+    if not isinstance(payload, dict) or set(payload) != {"url"} or not isinstance(payload["url"], str):
+        raise ValueError("Paste one direct Hugging Face .gguf file URL.")
+    parsed = urlparse(payload["url"].strip())
+    try:
+        port = parsed.port
+    except ValueError as exc:
+        raise ValueError("Invalid Hugging Face URL port.") from exc
+    parts = [part for part in parsed.path.split("/") if part]
+    if (parsed.scheme != "https" or parsed.hostname != "huggingface.co"
+            or parsed.username or parsed.password or parsed.query or parsed.fragment
+            or (port is not None and port != 443)
+            or len(parts) < 5 or parts[2] != "resolve"
+            or not parts[-1].casefold().endswith(".gguf")):
+        raise ValueError("Use a direct https://huggingface.co/owner/model/resolve/revision/file.gguf URL.")
+    repo_id = normalize_hf_repo_reference("/".join(parts[:2]))
+    revision = parts[3]
+    if not re.fullmatch(r"[A-Za-z0-9._-]{1,128}", revision):
+        raise ValueError("The URL contains an invalid repository revision.")
+    path = "/".join(parts[4:])
+    from model_manager import validate_repo_path
+    path = validate_repo_path(path)
+    with MODEL_DOWNLOAD_LOCK:
+        if MODEL_DOWNLOAD["status"] == "downloading" or (MODEL_DOWNLOAD_THREAD and MODEL_DOWNLOAD_THREAD.is_alive()):
+            raise RuntimeError("A model download is already running.")
+        cancel_event = threading.Event()
+        MODEL_DOWNLOAD_CANCEL = cancel_event
+        MODEL_DOWNLOAD.update({"status":"downloading","repo_id":repo_id,"path":path,
+                               "downloaded":0,"total":None,"error":"","result":""})
+    def progress(downloaded, total):
+        with MODEL_DOWNLOAD_LOCK:
+            MODEL_DOWNLOAD["downloaded"] = int(downloaded)
+            MODEL_DOWNLOAD["total"] = total
+    def worker():
+        try:
+            target = download_gguf(repo_id, path, MODEL_DIR, progress=progress,
+                                   cancel_event=cancel_event, revision=revision,
+                                   expected_size=None, expected_sha256=None, resume=True)
+            with MODEL_DOWNLOAD_LOCK:
+                MODEL_DOWNLOAD.update({"status":"completed","result":str(target.relative_to(MODEL_DIR.resolve()))})
+        except DownloadCancelled:
+            with MODEL_DOWNLOAD_LOCK: MODEL_DOWNLOAD["status"] = "cancelled"
+        except Exception as exc:
+            with MODEL_DOWNLOAD_LOCK:
+                MODEL_DOWNLOAD.update({"status":"failed","error":f"{type(exc).__name__}: {exc}"[:300]})
+    MODEL_DOWNLOAD_THREAD = threading.Thread(target=worker, name="nr5-gguf-direct-download", daemon=True)
+    MODEL_DOWNLOAD_THREAD.start()
+
+
 def cancel_model_download() -> None:
     with MODEL_DOWNLOAD_LOCK:
         if not MODEL_DOWNLOAD_THREAD or not MODEL_DOWNLOAD_THREAD.is_alive() or MODEL_DOWNLOAD_CANCEL is None:
@@ -679,7 +730,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(404, {"error": "Unknown API endpoint"})
 
     def do_POST(self):
-        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/personality/preview", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute"}:
+        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/personality/preview", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute"}:
             self.send_json(404, {"error": "Unknown API endpoint"})
             return
         if not self.authorized():
@@ -731,6 +782,10 @@ class Handler(BaseHTTPRequestHandler):
                         item["filename"], item["size"], context_tokens=context,
                     )
                 self.send_json(200, {"details": details, "files": files})
+                return
+            if self.path == "/api/v1/models/download-url":
+                start_model_download_url(payload)
+                self.send_json(202, {"started": True, "download": model_download_snapshot()})
                 return
             if self.path == "/api/v1/models/download":
                 start_model_download(payload)
