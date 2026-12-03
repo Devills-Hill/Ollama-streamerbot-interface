@@ -165,6 +165,11 @@ def estimate_model_suitability(filename: str, file_size: int | None, context_tok
     name = str(filename or "").upper()
     match = re.search(r"Q([2-8])(?:_[A-Z0-9]+)?", name)
     quant = f"Q{match.group(1)}" if match else "unknown quantization"
+    if system_ram_gib is None:
+        try:
+            system_ram_gib = (os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")) / (1024 ** 3)
+        except (AttributeError, OSError, ValueError):
+            system_ram_gib = None
     size_gib = file_size / (1024 ** 3) if isinstance(file_size, int) and file_size > 0 else None
     # Reserve ~1.5 GiB for CUDA/runtime and KV cache at 4K; larger contexts need more.
     kv_reserve = 1.0 + max(0, context_tokens - 4096) / 4096 * 0.5
@@ -183,7 +188,8 @@ def estimate_model_suitability(filename: str, file_size: int | None, context_tok
     if system_ram_gib is not None and size_gib is not None and system_ram_gib < size_gib * 1.25:
         warning += " Available system RAM appears low for CPU-offloaded weights."
     return {"level": level, "quantization": quant, "file_gib": round(size_gib, 2) if size_gib is not None else None,
-            "context_tokens": context_tokens, "estimated_kv_reserve_gib": round(kv_reserve, 2),
+            "context_tokens": context_tokens, "system_ram_gib": round(system_ram_gib, 1) if system_ram_gib is not None else None,
+            "estimated_kv_reserve_gib": round(kv_reserve, 2),
             "estimated_usable_vram_gib": round(usable, 2), "warning": warning}
 
 
