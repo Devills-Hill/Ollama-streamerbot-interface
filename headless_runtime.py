@@ -135,7 +135,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     raise RuntimeError("The previous chatbot session is still shutting down; retry shortly.")
                 return
         settings = self.settings_provider()
-        url = str(settings.get("stream_url") or "ws://host.docker.internal:8080/")
+        streamerbot_host = os.environ.get("STREAMERBOT_HOST", "host.docker.internal").strip() or "host.docker.internal"
+        streamerbot_port = int(os.environ.get("STREAMERBOT_PORT", "8080"))
+        url = str(settings.get("stream_url") or f"ws://{streamerbot_host}:{streamerbot_port}/")
         raw_subscriptions = settings.get(
             "stream_events_json",
             '{"Twitch":["ChatMessage","StreamOnline","StreamOffline"]}',
