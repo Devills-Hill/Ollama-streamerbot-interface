@@ -36,7 +36,8 @@ class LlamaCppBackendTests(unittest.TestCase):
                  "repeat_penalty": 1.08, "num_predict": 155},
             )
             self.assertEqual(command[0], "/usr/bin/python3")
-            self.assertEqual(command[1], str(script.resolve()))
+            self.assertEqual(command[1], "-u")
+            self.assertEqual(command[2], str(script.resolve()))
             self.assertIn("--url", command)
             self.assertIn("http://127.0.0.1:8081/v1", command)
             self.assertIn("--output", command)
