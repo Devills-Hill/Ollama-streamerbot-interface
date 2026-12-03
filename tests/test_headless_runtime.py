@@ -85,7 +85,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
             )
         self.assertEqual(infer.call_args.kwargs["timeout"], 90)
 
-    def test_command_reply_uses_shared_generation_without_sending_to_chat(self):
+    def test_command_reply_uses_shared_generation_and_sends_to_chat(self):
         runtime = self.make_runtime()
         runtime.connected.set()
         runtime._generate_and_send_inner = Mock(return_value="Hello from Number 5!")
@@ -94,7 +94,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime._generate_and_send_inner.assert_called_once()
         args, kwargs = runtime._generate_and_send_inner.call_args
         self.assertEqual(args[1], "Say hello")
-        self.assertIs(kwargs["send_to_chat"], False)
+        self.assertIs(kwargs["send_to_chat"], True)
         self.assertEqual(kwargs["viewer_id"], "123456")
         self.assertFalse(runtime.snapshot()["generation_active"])
 
