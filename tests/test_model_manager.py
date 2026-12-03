@@ -221,6 +221,31 @@ class ModelManagerTests(unittest.TestCase):
                 download_gguf("owner/model", "model.gguf", directory, revision="a" * 40)
         response.close.assert_called_once()
 
+    @patch("model_manager.shutil.disk_usage")
+    @patch("model_manager.requests.get")
+    def test_download_rejects_content_length_that_disagrees_with_catalogue_size(self, get, disk_usage):
+        response = self._response([b"GGUF-model"], 9)
+        get.return_value = response
+        disk_usage.return_value = Mock(free=1000)
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaisesRegex(IOError, "does not match the expected model size"):
+                download_gguf("owner/model", "model.gguf", directory,
+                              expected_size=100, revision="a" * 40)
+            self.assertFalse((Path(directory) / ".model.gguf.part").exists())
+        response.close.assert_called_once()
+
+    @patch("model_manager.shutil.disk_usage")
+    @patch("model_manager.requests.get")
+    def test_download_stops_and_removes_partial_when_body_exceeds_advertised_size(self, get, disk_usage):
+        response = self._response([b"GGUF-model-is-larger-than-header"], 5)
+        get.return_value = response
+        disk_usage.return_value = Mock(free=1000)
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaisesRegex(IOError, "exceeded the advertised size"):
+                download_gguf("owner/model", "model.gguf", directory, revision="a" * 40)
+            self.assertEqual(list(Path(directory).iterdir()), [])
+        response.close.assert_called_once()
+
     @patch("model_manager.requests.get")
     def test_download_rejects_untrusted_redirect_before_following_it(self, get):
         response = self._response([], 0, status=302)
