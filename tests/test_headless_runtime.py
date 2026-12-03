@@ -359,10 +359,44 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime.stream_topic_counts["robotics"] = 2
         runtime.stream_event_context.append("Twitch/Follow")
         runtime.last_chat_activity = 123.0
+        runtime._queue_reply("Viewer", "old prompt", {}, runtime.session_generation, "123")
+        generation = runtime.session_generation
         runtime.clear_stream_context()
+        self.assertEqual(runtime.session_generation, generation + 1)
+        self.assertEqual(runtime.reply_queue.qsize(), 0)
         self.assertEqual(runtime.conversation_history, [])
         self.assertEqual(runtime.stream_topic_counts, {})
         self.assertEqual(runtime.stream_event_context, [])
+
+    def test_owner_clear_invalidates_inflight_inference_before_it_can_send(self):
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        runtime.stream_live.set()
+        runtime.connection = Mock()
+        entered = threading.Event()
+        release = threading.Event()
+
+        def slow_inference(*args, **kwargs):
+            entered.set()
+            release.wait(timeout=2)
+            return {"choices": [{"message": {"content": "stale reply"}}]}
+
+        worker = threading.Thread(
+            target=lambda: runtime._generate_and_send_inner(
+                "Viewer", "old context question", {}, runtime.session_generation,
+            )
+        )
+        with patch("headless_runtime.llama_chat_completion", side_effect=slow_inference), \\
+             patch("headless_runtime.llama_response_text", return_value="stale reply"), \\
+             patch.object(runtime, "_model_id", return_value="nr5-model"):
+            worker.start()
+            self.assertTrue(entered.wait(timeout=1))
+            runtime.clear_stream_context()
+            release.set()
+            worker.join(timeout=2)
+        self.assertFalse(worker.is_alive())
+        runtime.connection.request.assert_not_called()
+        self.assertEqual(runtime.conversation_history, [])
         self.assertEqual(runtime.last_chat_activity, 123.0)
 
     def test_stream_memory_keeps_only_generic_keywords_and_is_bounded(self):
