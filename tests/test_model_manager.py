@@ -309,7 +309,7 @@ class ModelManagerTests(unittest.TestCase):
                               revision="a" * 40)
 
     @patch("model_manager.requests.get")
-    def test_completed_partial_can_finalize_after_http_416(self, get):
+    def test_completed_partial_requires_remote_range_confirmation_before_finalizing(self, get):
         payload = b"GGUF-complete"
         response = self._response([], len(payload), status=416,
                                   content_range=f"bytes */{len(payload)}")
@@ -318,8 +318,11 @@ class ModelManagerTests(unittest.TestCase):
             partial = Path(directory) / ".model.gguf.part"
             partial.write_bytes(payload)
             with patch.object(Path, "read_bytes", side_effect=AssertionError("must hash incrementally")):
-                result = download_gguf("owner/model", "model.gguf", directory,
-                                       revision="a" * 40, resume=True)
+                result = download_gguf(
+                    "owner/model", "model.gguf", directory,
+                    expected_size=len(payload), revision="a" * 40, resume=True,
+                )
+            self.assertEqual(get.call_args.kwargs["headers"]["Range"], f"bytes={len(payload)}-")
             with Path(result).open("rb") as handle:
                 self.assertEqual(handle.read(), payload)
             self.assertFalse(partial.exists())
