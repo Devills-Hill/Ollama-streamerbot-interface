@@ -3590,11 +3590,13 @@ class App(tk.Tk):
         notebook = ttk.Notebook(self)
         notebook.grid(row=1, column=0, sticky="nsew", padx=12, pady=(0, 10))
         general = ttk.Frame(notebook, padding=14)
+        model_manager = ttk.Frame(notebook, padding=14)
         generation = ttk.Frame(notebook, padding=14)
         personality = ttk.Frame(notebook, padding=14)
         memory = ttk.Frame(notebook, padding=14)
         connection = ttk.Frame(notebook, padding=14)
         notebook.add(general, text="llama.cpp")
+        notebook.add(model_manager, text="Model Manager")
         notebook.add(generation, text="Generation")
         notebook.add(personality, text="Personality")
         notebook.add(memory, text="Memory")
@@ -3613,7 +3615,7 @@ class App(tk.Tk):
         self.eval_stop_button = ttk.Button(row, text="Stop evaluation", command=self.stop_model_evaluation, state="disabled")
         self.eval_stop_button.pack(side="left")
 
-        model_manager_frame = ttk.LabelFrame(general, text="Model Manager — browse and install GGUF models", padding=8)
+        model_manager_frame = ttk.LabelFrame(model_manager, text="Browse and install GGUF models", padding=8)
         model_manager_frame.pack(fill="x", pady=(0, 8))
         ttk.Label(model_manager_frame, text=(
             "Search public Hugging Face GGUF repositories, choose a quantization, and download it locally. "
