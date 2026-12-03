@@ -44,6 +44,15 @@ class ModelManagerTests(unittest.TestCase):
         self.assertEqual(rows[0]["downloads"], 120)
         self.assertEqual(rows[1]["downloads"], 0)
 
+    @patch("model_manager.requests.get")
+    def test_unavailable_repository_is_reported_distinctly(self, get):
+        response = Mock()
+        response.status_code = 404
+        response.raise_for_status.side_effect = AssertionError("404 should be translated before raise_for_status")
+        get.return_value = response
+        with self.assertRaisesRegex(LookupError, "unavailable"):
+            get_model_details("owner/missing")
+
     @patch("model_manager._json_get")
     def test_model_details_expose_license_and_access(self, get):
         get.return_value = {
