@@ -173,6 +173,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     self.capabilities = {}
                     self.capability_status = "not_loaded"
                 self._discard_queued_events()
+                self._discard_queued_replies()
                 self._reset_stream_context()
         self.on_status(status)
 
@@ -235,10 +236,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         if connection is None or not connection.connected.is_set():
             self.capability_status = "disconnected"
             return
-        if self.capability_thread and self.capability_thread.is_alive():
-            self._capability_refresh_pending = True
-            return
-        self.capability_status = "refreshing"
+        with self._lock:
+            if self.capability_thread and self.capability_thread.is_alive():
+                self._capability_refresh_pending = True
+                return
+            self.capability_status = "refreshing"
 
         def discover() -> None:
             try:
@@ -250,10 +252,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                         self.capability_status = "ready" if successful == len(result) else ("partial" if successful else "failed")
                     self._log(f"Streamer.bot capability discovery completed ({successful}/{len(result)} endpoints available).")
             except Exception as exc:
-                with self._lock:
-                    self.capability_status = "failed"
-                    self._last_error = f"{type(exc).__name__}: {exc}"[:300]
-                self._log(f"Streamer.bot capability discovery failed: {type(exc).__name__}")
+                if connection is self.connection and connection.connected.is_set():
+                    with self._lock:
+                        self.capability_status = "failed"
+                        self._last_error = f"{type(exc).__name__}: {exc}"[:300]
+                    self._log(f"Streamer.bot capability discovery failed: {type(exc).__name__}")
             finally:
                 with self._lock:
                     if self.capability_thread is threading.current_thread():
@@ -268,10 +271,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                         and connection.connected.is_set() and not self.stop_event.is_set()):
                     self.refresh_capabilities()
 
-        self.capability_thread = threading.Thread(
-            target=discover, name="nr5-capability-discovery", daemon=True
-        )
-        self.capability_thread.start()
+        with self._lock:
+            self.capability_thread = threading.Thread(
+                target=discover, name="nr5-capability-discovery", daemon=True
+            )
+            self.capability_thread.start()
 
     def execute_allowed_action(self, action_id: str, confirmation: str) -> dict[str, Any]:
         """Run one explicitly allowlisted, discovered Streamer.bot action with no caller arguments."""
@@ -290,15 +294,20 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             raise ValueError("The action allowlist must be a JSON array of exact action IDs.")
         if action_id not in allowlist:
             raise PermissionError("This action ID is not in the owner-managed allowlist.")
-        capabilities = self.capability_snapshot()["capabilities"]
+        capability_state = self.capability_snapshot()
+        if capability_state["status"] not in {"ready", "partial"}:
+            raise PermissionError("Wait for a successful, current Streamer.bot capability discovery before running actions.")
+        capabilities = capability_state["capabilities"]
         actions_response = capabilities.get("GetActions", {})
-        actions = actions_response.get("actions", []) if isinstance(actions_response, dict) else []
+        if not isinstance(actions_response, dict) or actions_response.get("status") != "ok":
+            raise PermissionError("Streamer.bot action discovery is unavailable; refusing to execute an action.")
+        actions = actions_response.get("actions", [])
         action = next((item for item in actions if isinstance(item, dict)
                        and str(item.get("id", "")) == action_id), None)
         if action is None:
             raise PermissionError("The action ID is not present in the latest Streamer.bot discovery result.")
-        if action.get("enabled") is False:
-            raise PermissionError("Streamer.bot reports this action as disabled.")
+        if action.get("enabled") is not True:
+            raise PermissionError("Streamer.bot has not positively confirmed that this action is enabled.")
         cooldown = settings.get("action_cooldown_seconds", 60)
         if isinstance(cooldown, bool) or not isinstance(cooldown, int) or not 1 <= cooldown <= 3600:
             raise ValueError("Action cooldown must be between 1 and 3600 seconds.")
@@ -649,7 +658,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             return ""
         return str(
             reply.get("userLogin") or reply.get("parentUserLogin")
-            or reply.get("parent_user_login") or reply.get("threadUserLogin") or ""
+            or reply.get("parent_user_login") or ""
         ).strip().casefold()
 
     @staticmethod
@@ -729,7 +738,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             return
         with self._lock:
             self._chat_messages_seen += 1
-        mentioned = ("@" + bot_login) in text.casefold()
+        mentioned = bool(re.search(
+            r"(?<![A-Za-z0-9_])@" + re.escape(bot_login) + r"(?![A-Za-z0-9_])",
+            text, re.IGNORECASE,
+        ))
         replied_to_bot = self._reply_target_login(reply) == bot_login
         if mentioned or replied_to_bot:
             viewer_id = self.extract_twitch_user_id(source, chatter, data)
