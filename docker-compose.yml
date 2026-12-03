@@ -27,6 +27,7 @@ services:
       STREAMERBOT_PASSWORD: ${STREAMERBOT_PASSWORD:-}
       LLAMA_MODEL: ${LLAMA_MODEL:-}
       MODEL_DIR: /models
+      WEB_AUTH_MODE: ${WEB_AUTH_MODE:-lan}
     ports:
       - "0.0.0.0:${WEB_PORT:-8000}:8000"
     extra_hosts:
