@@ -170,6 +170,29 @@ class ModelManagerTests(unittest.TestCase):
             self.assertEqual(Path(result), Path(directory) / "quantized" / "model.gguf")
             self.assertEqual(Path(result).read_bytes(), payload)
 
+    @patch("model_manager.requests.get")
+    def test_download_rejects_untrusted_redirect_before_following_it(self, get):
+        response = self._response([], 0, status=302)
+        response.headers["Location"] = "http://127.0.0.1:8080/private"
+        get.return_value = response
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaisesRegex(ValueError, "untrusted host"):
+                download_gguf("owner/model", "model.gguf", directory, revision="a" * 40)
+        get.assert_called_once()
+        self.assertFalse((Path(directory) / ".model.gguf.part").exists())
+
+    @patch("model_manager.requests.get")
+    def test_download_follows_only_trusted_https_redirects(self, get):
+        redirect = self._response([], 0, status=302)
+        redirect.headers["Location"] = "https://cdn-lfs.huggingface.co/model.gguf"
+        final = self._response([b"GGUF-redirected"], len(b"GGUF-redirected"))
+        get.side_effect = [redirect, final]
+        with tempfile.TemporaryDirectory() as directory:
+            result = download_gguf("owner/model", "model.gguf", directory, revision="a" * 40)
+            self.assertEqual(Path(result).read_bytes(), b"GGUF-redirected")
+        self.assertEqual(get.call_count, 2)
+        self.assertTrue(all(call.kwargs["allow_redirects"] is False for call in get.call_args_list))
+
     @patch("model_manager.shutil.disk_usage")
     @patch("model_manager.get_model_details")
     @patch("model_manager.requests.get")
