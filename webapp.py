@@ -272,7 +272,7 @@ def start_model_download(payload: object) -> None:
             )
             with MODEL_DOWNLOAD_LOCK:
                 MODEL_DOWNLOAD["status"] = "completed"
-                MODEL_DOWNLOAD["result"] = str(target)
+                MODEL_DOWNLOAD["result"] = str(target.relative_to(MODEL_DIR.resolve()))
         except DownloadCancelled:
             with MODEL_DOWNLOAD_LOCK:
                 MODEL_DOWNLOAD["status"] = "cancelled"
