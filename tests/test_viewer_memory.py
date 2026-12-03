@@ -75,6 +75,13 @@ class ViewerMemoryTests(unittest.TestCase):
             with self.subTest(values=values), self.assertRaises(ValueError):
                 ViewerMemory.parse_viewer_memory(json.dumps({"1001": {"pp_measurements": values}}))
 
+    def test_fictional_command_history_context_is_available_without_profile_notes(self):
+        raw = '{"1001":{"preferred_name":"Ada","pp_measurements":[4,17,23]}}'
+        context = ViewerMemory.format_pp_measurement_context(raw, "1001")
+        self.assertIn('"pp_measurements": [4, 17, 23]', context)
+        self.assertIn("fictional community-command RNG joke history", context)
+        self.assertEqual(ViewerMemory.format_pp_measurement_context(raw, "1002"), "")
+
     def test_extracts_only_stable_twitch_user_ids(self):
         self.assertEqual(
             ViewerMemory.extract_twitch_user_id("Twitch", {"id": "12345"}, {}),
