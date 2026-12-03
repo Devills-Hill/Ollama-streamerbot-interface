@@ -1,5 +1,6 @@
 """Offline regression tests for the Docker web control plane."""
 import importlib
+import json
 import os
 import tempfile
 import threading
@@ -7,7 +8,7 @@ import unittest
 import urllib.request
 from http.server import ThreadingHTTPServer
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 _TEMP = tempfile.TemporaryDirectory(prefix="nr5-web-tests-")
 os.environ["APP_DATA_DIR"] = _TEMP.name
@@ -136,7 +137,7 @@ class WebRuntimeControlTests(unittest.TestCase):
 
     def test_authenticated_start_endpoint_starts_headless_runtime(self):
         base = self._server()
-        runtime = __import__("unittest").mock.Mock()
+        runtime = Mock()
         runtime.snapshot.return_value = {"running": True, "connected": False}
         request = urllib.request.Request(
             base + "/api/v1/runtime/start",
