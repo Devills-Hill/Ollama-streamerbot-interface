@@ -56,6 +56,12 @@ The installer is currently for Linux. On other platforms, install Python 3.10+ w
 
 Ollama's default local address is `http://127.0.0.1:11434`. Start Ollama and make sure at least one model is installed before opening the app. Use **Refresh models** in the app to discover them.
 
+### NVIDIA GPU selection
+
+The **Ollama** tab can detect NVIDIA cards with `nvidia-smi` and select automatic scheduling, one GPU, all detected NVIDIA GPUs, or CPU-only mode. It stores stable GPU UUIDs rather than relying on device numbering.
+
+The selection is applied to the **Ollama server**, not to individual chatbot requests. Choose a GPU, save/copy the setting, then apply the copied `CUDA_VISIBLE_DEVICES` systemd override and restart Ollama as described by the app. A running Ollama service cannot be reassigned by the chatbot. If you choose all GPUs, Ollama decides whether to keep a model on one card or spread it across available cards based on memory requirements.
+
 ## Connect Streamer.bot
 
 1. Open Streamer.bot and enable its **WebSocket Server**.
@@ -95,7 +101,7 @@ This includes settings, owner-managed viewer memory and the action audit log.
 
 | Area | What it controls |
 | --- | --- |
-| **Main** | Ollama model, generation settings, connection status and activity log. |
+| **Ollama / Generation** | Model selection, NVIDIA GPU selection, generation settings and context limits. |
 | **Streamer.bot** | WebSocket connection, event subscriptions, capability discovery, chat output and guarded manual execution. |
 | **Personality** | Presets, personality state/intensity, traits, response length, humour and preview chat. |
 | **Memory** | Temporary stream memory, owner-managed viewer notes and community running jokes. |
