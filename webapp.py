@@ -670,6 +670,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(200, {"models": search_gguf_models(query, limit=20)})
             except (ValueError, LookupError) as exc:
                 self.send_json(400, {"error": str(exc)[:240]})
+            except requests.RequestException as exc:
+                LOG.warning("Hugging Face model search failed: %s", type(exc).__name__)
+                self.send_json(502, {"error": "Hugging Face model service is temporarily unavailable."})
         else:
             self.send_json(404, {"error": "Unknown API endpoint"})
 
@@ -784,6 +787,9 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(200, {"saved": True, "settings": safe_settings()})
         except PermissionError as exc:
             self.send_json(403, {"error": str(exc)[:240]})
+        except requests.RequestException as exc:
+            LOG.warning("Hugging Face model request failed: %s", type(exc).__name__)
+            self.send_json(502, {"error": "Hugging Face model service is temporarily unavailable."})
         except (ConnectionError, TimeoutError) as exc:
             self.send_json(503, {"error": str(exc)[:240]})
         except (ValueError, TypeError, LookupError, RuntimeError, json.JSONDecodeError) as exc:
