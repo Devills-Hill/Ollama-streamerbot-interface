@@ -26,12 +26,9 @@ if [[ ! -f "$ROOT_DIR/.env" ]]; then
   exit 1
 fi
 
-echo "Restoring GGUF files..."
-mkdir -p "$ROOT_DIR"
-tar -xzf "$BACKUP_DIR/models.tar.gz" -C "$ROOT_DIR"
-
-echo "Restoring the nr5-data named volume..."
+echo "Restoring the nr5-data and nr5-models named volumes..."
 docker compose run --rm -i -T --no-deps backend python -c 'import os,shutil,sys,tarfile; root="/data"; [shutil.rmtree(os.path.join(root,n)) if os.path.isdir(os.path.join(root,n)) and not os.path.islink(os.path.join(root,n)) else os.unlink(os.path.join(root,n)) for n in os.listdir(root)]; archive=tarfile.open(fileobj=sys.stdin.buffer, mode="r|gz"); archive.extractall(root, filter="data"); archive.close()' < "$BACKUP_DIR/data.tar.gz"
+docker compose run --rm -i -T --no-deps backend python -c 'import os,shutil,sys,tarfile; root="/models"; [shutil.rmtree(os.path.join(root,n)) if os.path.isdir(os.path.join(root,n)) and not os.path.islink(os.path.join(root,n)) else os.unlink(os.path.join(root,n)) for n in os.listdir(root)]; archive=tarfile.open(fileobj=sys.stdin.buffer, mode="r|gz"); archive.extractall(root, filter="data"); archive.close()' < "$BACKUP_DIR/models.tar.gz"
 
 echo "Starting the restored deployment..."
 bash docker-up.sh
