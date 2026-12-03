@@ -167,16 +167,18 @@ class Chatbot(PersonalityEngine, StreamerBotProtocol, ViewerMemory):
                 self.proactive_thread.start()
 
     def stop(self):
-        self.stop_event.set()
-        self.connected.clear()
-        self.stream_is_live = False
-        self.invalidate_pending_replies()
-        try:
-            if self.ws:
-                self.ws.close()
-        except Exception:
-            pass
-        self.status("Disconnected")
+        """Stop the socket supervisor without racing a concurrent Start transition."""
+        with self.lifecycle_lock:
+            self.stop_event.set()
+            self.connected.clear()
+            self.stream_is_live = False
+            self.invalidate_pending_replies()
+            try:
+                if self.ws:
+                    self.ws.close()
+            except Exception:
+                pass
+            self.status("Disconnected")
 
     def _run_socket(self):
         retry_delay = 2
