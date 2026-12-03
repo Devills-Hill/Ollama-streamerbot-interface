@@ -6,6 +6,7 @@ import os
 import re
 import shutil
 import threading
+import time
 from pathlib import Path
 from typing import Callable
 from urllib.parse import quote, urljoin, urlparse
@@ -48,11 +49,37 @@ def validate_gguf_filename(filename: str) -> str:
     return value
 
 
+def _api_get(url: str, *, params=None, timeout=15):
+    """GET Hugging Face metadata with bounded retries for transient service failures."""
+    last_error = None
+    for attempt in range(3):
+        try:
+            response = requests.get(
+                url, params=params, headers={"Accept": "application/json"},
+                timeout=timeout, allow_redirects=False,
+            )
+        except (requests.ConnectionError, requests.Timeout) as exc:
+            last_error = exc
+            if attempt == 2:
+                raise
+            time.sleep(0.5 * (attempt + 1))
+            continue
+        if response.status_code not in {429, 500, 502, 503, 504} or attempt == 2:
+            return response
+        retry_after = response.headers.get("Retry-After", "")
+        try:
+            delay = min(3.0, max(0.0, float(retry_after)))
+        except (TypeError, ValueError):
+            delay = 0.5 * (attempt + 1)
+        response.close()
+        time.sleep(delay)
+    if last_error:
+        raise last_error
+    raise requests.RequestException("Hugging Face API request failed after retries.")
+
+
 def _json_get(url: str, *, params=None, timeout=15):
-    response = requests.get(
-        url, params=params, headers={"Accept": "application/json"},
-        timeout=timeout, allow_redirects=False,
-    )
+    response = _api_get(url, params=params, timeout=timeout)
     if 300 <= response.status_code < 400:
         raise ValueError("Hugging Face API returned an unexpected redirect.")
     if response.status_code == 404:
@@ -120,10 +147,7 @@ def _tree_page(repo_id: str, revision: str, timeout: float):
         if url in seen:
             raise ValueError("Hugging Face repeated a repository pagination URL.")
         seen.add(url)
-        response = requests.get(
-            url, params=params, headers={"Accept": "application/json"},
-            timeout=timeout, allow_redirects=False,
-        )
+        response = _api_get(url, params=params, timeout=timeout)
         if 300 <= response.status_code < 400:
             raise ValueError("Hugging Face repository API returned an unexpected redirect.")
         response.raise_for_status()
@@ -147,8 +171,10 @@ def _tree_page(repo_id: str, revision: str, timeout: float):
     raise ValueError("Hugging Face repository listing exceeded the 100-page safety limit.")
 
 
-def list_gguf_files(repo_id: str, timeout: float = 15) -> list[dict]:
-    details = get_model_details(repo_id, timeout)
+def list_gguf_files(repo_id: str, timeout: float = 15, *, details: dict | None = None) -> list[dict]:
+    # Reuse the already-resolved repository metadata when the caller has it;
+    # inspecting one repository should not make the same metadata request twice.
+    details = details if details is not None else get_model_details(repo_id, timeout)
     revision = details["sha"]
     if not revision:
         raise ValueError("Could not resolve a stable repository revision.")
