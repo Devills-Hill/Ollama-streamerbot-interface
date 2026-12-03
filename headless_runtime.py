@@ -581,6 +581,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             return
         event_name = (source + "." + event_type).casefold()
         with self._lock:
+            # The consumer's queue check can race a disconnect/reconnect. Recheck
+            # here so an event from the previous transport generation cannot
+            # resurrect an old stream state or mutate the new session's context.
+            if generation != self.session_generation:
+                return
             self._handled_events += 1
         if "streamonline" in event_name:
             self._reset_stream_context()
