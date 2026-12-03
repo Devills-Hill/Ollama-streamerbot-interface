@@ -1,5 +1,7 @@
 """Regression tests for the llama.cpp inference adapter and GPU isolation."""
 import unittest
+import tempfile
+from pathlib import Path
 from unittest.mock import Mock, patch
 
 import streamerbot_ai
@@ -23,6 +25,46 @@ class LlamaCppBackendTests(unittest.TestCase):
         )
 
     @patch("streamerbot_ai.llama_chat_completion")
+    def test_evaluation_command_uses_local_url_and_persisted_sampling_options(self):
+        with tempfile.TemporaryDirectory() as directory:
+            script = Path(directory) / "evaluate.py"
+            script.write_text("# local test runner", encoding="utf-8")
+            output = Path(directory) / "report.json"
+            command = streamerbot_ai.build_model_evaluation_command(
+                str(script), "/usr/bin/python3", "http://127.0.0.1:8081/v1", str(output),
+                {"temperature": 0.6, "top_p": 0.88, "top_k": 32,
+                 "repeat_penalty": 1.08, "num_predict": 155},
+            )
+            self.assertEqual(command[0], "/usr/bin/python3")
+            self.assertEqual(command[1], str(script.resolve()))
+            self.assertIn("--url", command)
+            self.assertIn("http://127.0.0.1:8081/v1", command)
+            self.assertIn("--output", command)
+            self.assertIn(str(output.resolve()), command)
+            self.assertEqual(command[command.index("--temperature") + 1], "0.6")
+            self.assertEqual(command[command.index("--max-tokens") + 1], "155")
+
+    def test_evaluation_command_rejects_nonlocal_and_credentialed_urls(self):
+        with tempfile.TemporaryDirectory() as directory:
+            script = Path(directory) / "evaluate.py"
+            script.write_text("# test", encoding="utf-8")
+            for url in ("http://192.168.1.5:8081/v1",
+                        "https://127.0.0.1:8081/v1",
+                        "http://user:pass@localhost:8081/v1",
+                        "http://localhost:8081/v1?token=x"):
+                with self.subTest(url=url), self.assertRaises(ValueError):
+                    streamerbot_ai.build_model_evaluation_command(
+                        str(script), "python", url, str(Path(directory) / "report.json"), {}
+                    )
+
+    def test_evaluation_command_requires_existing_runner(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaises(FileNotFoundError):
+                streamerbot_ai.build_model_evaluation_command(
+                    str(Path(directory) / "missing.py"), "python",
+                    "http://localhost:8081/v1", str(Path(directory) / "report.json"), {}
+                )
+
     def test_smoke_test_rejects_malformed_model_response(self, completion):
         completion.return_value = {"choices": []}
         with self.assertRaises(ValueError):
