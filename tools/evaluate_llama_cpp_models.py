@@ -11,6 +11,7 @@ import argparse
 import json
 import sys
 import time
+import statistics
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -106,6 +107,29 @@ def run_case(base_url: str, model: str, case: dict[str, Any], timeout: float,
         }
 
 
+def summarize_model_results(models: list[str], results: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """Summarize objective run status and timing without scoring subjective quality."""
+    summaries: dict[str, dict[str, Any]] = {}
+    for model in models:
+        rows = [item for item in results if item.get("model") == model]
+        successful = [item for item in rows if not item.get("error")]
+        latencies = [float(item["latency_seconds"]) for item in successful
+                     if isinstance(item.get("latency_seconds"), (int, float))]
+        summaries[model] = {
+            "cases_total": len(rows),
+            "cases_completed": len(successful),
+            "cases_failed": len(rows) - len(successful),
+            "latency_seconds": {
+                "mean": round(statistics.mean(latencies), 3) if latencies else None,
+                "median": round(statistics.median(latencies), 3) if latencies else None,
+                "min": round(min(latencies), 3) if latencies else None,
+                "max": round(max(latencies), 3) if latencies else None,
+            },
+            "human_quality_review": "manual; no automatic quality score or ranking",
+        }
+    return summaries
+
+
 def build_generation_options(temperature: float = 0.75, top_p: float = 0.9,
                             top_k: int = 40, repeat_penalty: float = 1.1,
                             max_tokens: int = 180) -> dict[str, Any]:
@@ -168,6 +192,7 @@ def main() -> int:
         "generated_at": datetime.now(timezone.utc).isoformat(), "llama_cpp_url": args.url,
         "models": models, "case_count": len(EVALUATION_CASES), "result_count": len(results),
         "generation_options": options, "results": results,
+        "model_summary": summarize_model_results(models, results),
         "review_guidance": (
             "Review each response against expected_behaviour. Fill human_review scores manually; "
             "latency is measured locally and is not a quality score. No model is recommended automatically."
@@ -176,6 +201,11 @@ def main() -> int:
     output = Path(args.output).expanduser()
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+    for model, summary in report["model_summary"].items():
+        timing = summary["latency_seconds"]
+        median = "n/a" if timing["median"] is None else f"{timing['median']:.2f}s"
+        print(f"Summary {model}: {summary['cases_completed']}/{summary['cases_total']} completed, "
+              f"{summary['cases_failed']} failed, median latency {median}; quality review is manual.")
     print(f"Saved {len(results)} results to {output}")
     print("Human review is required for consistency, relevance, humour fit, and instruction-following.")
     return 0 if all(item["error"] is None for item in results) else 1
