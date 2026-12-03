@@ -997,3 +997,9 @@ The protocol normalizer used `packet.get("event") or {}`, which silently convert
 ### Deep review follow-up — correlated request completion race
 
 The WebSocket request dispatcher and disconnect cleanup could both complete the same pending request concurrently. The dispatcher looked up a waiter under the request lock but wrote its response after releasing the lock, while disconnect cleanup also wrote outside the lock. A late response could therefore overwrite the disconnect error (or a successful response could be replaced by a disconnect), making request outcomes nondeterministic. Pending waiters now have an explicit completed state; response delivery and disconnect failure mark that state atomically under the same lock, and the first terminal outcome wins. Added regression tests for both orderings. Roadmap checklist progress remains 174/178 (97.8%). Tests have not been executed. No GitHub Actions were used.
+
+### Deep review follow-up — proactive chat activity race
+
+A final outbound-path review found that proactive generation checked whether the stream was quiet before sending, but the activity snapshot was not carried into the send helper. A viewer could begin chatting in the gap between generation and transmission, allowing a stale proactive line to interrupt the conversation. The send helper now accepts the activity snapshot and checks it against the current chat-activity marker before each outgoing chunk; proactive sends are cancelled if that marker changes. Added a regression test that verifies no SendMessage request is issued for a stale quiet-period snapshot.
+
+This is a reliability correction within existing proactive-chat scope. Roadmap checklist progress remains 174/178 (97.8%). Tests have been added but not executed; no GitHub Actions were used.
