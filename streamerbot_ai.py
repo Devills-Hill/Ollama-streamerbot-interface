@@ -5207,6 +5207,8 @@ class App(tk.Tk):
             f"Repository: {repo_id}\nFile: {filename}\n"
             f"License: {repo_details.get('license', 'Not declared')}\n"
             f"Access: {repo_details.get('access', 'unknown')}\n"
+            f"System RAM detected: {suitability.get('system_ram_gib') or 'unknown'} GiB\n"
+            f"Published SHA-256: {'available' if selected_row.get('sha256') else 'not provided by repository'}\n"
             f"Estimate: {suitability['warning']}\nDestination: {destination}\n\n"
             "Fit is approximate; context/KV cache and system RAM affect actual requirements.",
             icon="warning",
@@ -5255,7 +5257,9 @@ class App(tk.Tk):
         self.model_suitability_var.set(
             f"RTX 2070 SUPER estimate: {estimate['level'].upper()} | {estimate['quantization']} | "
             f"{size} | context {estimate['context_tokens']} | estimated KV reserve "
-            f"{estimate['estimated_kv_reserve_gib']:.2f} GiB. {estimate['warning']}"
+            f"{estimate['estimated_kv_reserve_gib']:.2f} GiB | system RAM "
+            f"{estimate.get('system_ram_gib') if estimate.get('system_ram_gib') is not None else 'unknown'} GiB. "
+            f"{estimate['warning']}"
         )
 
     def start_model_evaluation(self):
@@ -5448,7 +5452,9 @@ class App(tk.Tk):
                     details = self.selected_model_details
                     self.model_details_var.set(
                         f"{value['repo']} | Access: {details.get('access', 'unknown')} | "
-                        f"License: {details.get('license', 'Not declared')} | Downloads: {details.get('downloads', 0):,}"
+                        f"License: {details.get('license', 'Not declared')} | Downloads: {details.get('downloads', 0):,}\n"
+                        f"{details.get('description') or 'No model-card description published.'}\n"
+                        f"Model card metadata: {json.dumps(details.get('card', {}), ensure_ascii=False)[:900]}"
                     )
                     labels = []
                     for item in self.model_file_rows:
