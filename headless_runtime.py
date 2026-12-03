@@ -204,8 +204,12 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                         self.capability_thread = None
                     refresh_pending = self._capability_refresh_pending
                     self._capability_refresh_pending = False
-                if (refresh_pending or (connection is self.connection and connection.connected.is_set()
-                        and not self.stop_event.is_set() and self.capability_status == "failed")):
+                # Only coalesce an explicit refresh requested while discovery was in
+                # flight. A failed discovery must not immediately retry forever: an
+                # unsupported/unavailable Streamer.bot API would otherwise create a
+                # tight request loop. The operator or next reconnect can retry.
+                if (refresh_pending and connection is self.connection
+                        and connection.connected.is_set() and not self.stop_event.is_set()):
                     self.refresh_capabilities()
 
         self.capability_thread = threading.Thread(
