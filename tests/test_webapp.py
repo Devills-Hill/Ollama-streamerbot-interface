@@ -173,5 +173,63 @@ class WebRuntimeControlTests(unittest.TestCase):
             webapp.RUNTIME = original
 
 
+class WebViewerMemoryTests(unittest.TestCase):
+    def _server(self):
+        server = ThreadingHTTPServer(("127.0.0.1", 0), webapp.Handler)
+        worker = threading.Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        self.addCleanup(worker.join, 2)
+        return f"http://127.0.0.1:{server.server_port}"
+
+    def test_owner_can_save_inspect_and_delete_viewer_notes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            memory_file = root / "viewer_memory.json"
+            with patch.object(webapp, "VIEWER_MEMORY_FILE", memory_file), patch.object(webapp, "DATA_DIR", root):
+                base = self._server()
+                body = json.dumps({
+                    "user_id": "123456",
+                    "record": {"preferred_name": "Ada", "interests": ["robotics"]},
+                }).encode()
+                save_request = urllib.request.Request(
+                    base + "/api/v1/viewers",
+                    data=body,
+                    method="POST",
+                    headers={"Authorization": "Bearer " + webapp.TOKEN, "Content-Type": "application/json"},
+                )
+                with urllib.request.urlopen(save_request, timeout=2) as response:
+                    self.assertEqual(response.status, 200)
+                    self.assertTrue(json.loads(response.read())["saved"])
+                self.assertEqual(memory_file.stat().st_mode & 0o777, 0o600)
+                get_request = urllib.request.Request(
+                    base + "/api/v1/viewers",
+                    headers={"Authorization": "Bearer " + webapp.TOKEN},
+                )
+                with urllib.request.urlopen(get_request, timeout=2) as response:
+                    self.assertEqual(json.loads(response.read())["viewers"]["123456"]["preferred_name"], "Ada")
+                delete_request = urllib.request.Request(
+                    base + "/api/v1/viewers/123456",
+                    method="DELETE",
+                    headers={"Authorization": "Bearer " + webapp.TOKEN},
+                )
+                with urllib.request.urlopen(delete_request, timeout=2) as response:
+                    self.assertTrue(json.loads(response.read())["deleted"])
+                self.assertEqual(webapp.read_viewer_memory(), {})
+
+    def test_viewer_memory_api_rejects_sensitive_notes_and_non_numeric_ids(self):
+        with self.assertRaises(ValueError):
+            webapp.update_viewer_memory({
+                "user_id": "viewer-login",
+                "record": {"preferred_name": "Ada"},
+            })
+        with self.assertRaises(ValueError):
+            webapp.update_viewer_memory({
+                "user_id": "123456",
+                "record": {"preferred_name": "ada@example.com"},
+            })
+
+
 if __name__ == "__main__":
     unittest.main()
