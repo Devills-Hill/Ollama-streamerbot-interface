@@ -159,7 +159,7 @@ class Settings:
                 candidate.custom_character_instructions = defaults.custom_character_instructions
             if not App.valid_gpu_selection(candidate.ollama_gpu_selection):
                 candidate.ollama_gpu_selection = defaults.ollama_gpu_selection
-            if candidate.ollama_url == "http://127.0.0.1:8081/v1":
+            if candidate.ollama_url == "http://127.0.0.1:11434":
                 candidate.ollama_url = defaults.ollama_url
             if not isinstance(candidate.llama_cpp_gpu_uuid, str) or not re.fullmatch(r"GPU-[A-Za-z0-9-]+", candidate.llama_cpp_gpu_uuid):
                 candidate.llama_cpp_gpu_uuid = ""
@@ -4594,6 +4594,11 @@ class App(tk.Tk):
         )
         return App.parse_nvidia_smi_output(result.stdout)
 
+    @staticmethod
+    def select_inference_gpu(devices: list[dict[str, str]]) -> dict[str, str] | None:
+        """Return only the RTX 2070 SUPER; never fall back to another NVIDIA card."""
+        return next((d for d in devices if "RTX 2070 SUPER" in d.get("name", "").upper()), None)
+
     def refresh_nvidia_gpus(self):
         try:
             devices = self.detect_nvidia_gpus()
@@ -4601,7 +4606,7 @@ class App(tk.Tk):
             self.settings.llama_cpp_gpu_uuid = ""
             self.gpu_status_var.set("GPU detection unavailable. Inference launch is blocked to protect the transcoding GPU.")
             return
-        target = next((d for d in devices if "RTX 2070 SUPER" in d["name"].upper()), None)
+        target = App.select_inference_gpu(devices)
         if not target:
             self.settings.llama_cpp_gpu_uuid = ""
             self.gpu_status_var.set("RTX 2070 SUPER not detected. GPU launch is blocked; Quadro P4000 is never selected.")
@@ -4622,7 +4627,7 @@ class App(tk.Tk):
             return
         command = (
             f"CUDA_VISIBLE_DEVICES={gpu_uuid} llama-server --host 127.0.0.1 --port 8081 "
-            "--model /absolute/path/to/model.gguf --n-gpu-layers 99 --ctx-size {self.settings.num_ctx} --device CUDA0"
+            f"--model /absolute/path/to/model.gguf --n-gpu-layers 99 --ctx-size {self.settings.num_ctx} --device CUDA0"
         )
         self.clipboard_clear()
         self.clipboard_append(command)
