@@ -72,7 +72,7 @@ case "$OS_ID" in
     ;;
 esac
 
-info "The system dependency step includes Python tooling, Tkinter, Git, CMake, C/C++ build tools and the CUDA Toolkit."
+info "The system dependency step installs Python tooling, Tkinter, Git, CMake and C/C++ build tools; CUDA Toolkit is added only when it will not pull in a missing NVIDIA driver component."
 info "NVIDIA display/compute drivers are NOT installed, upgraded, removed or replaced."
 if ask_yes_no "Install/update all listed system dependencies now?"; then
   "${PKG_CMD[@]}" || fail "System dependency installation failed. Resolve the package-manager error, then rerun ./install.sh."
@@ -171,13 +171,13 @@ else
   fi
 fi
 
+if [[ "$BUILD_LLAMA" == "1" ]] && ! command -v nvcc >/dev/null 2>&1; then
+  warn "CUDA compiler nvcc was not found. $CUDA_HINT"
+  warn "Skipping the llama.cpp CUDA build; install a toolkit compatible with your existing driver, then rerun this step."
+  BUILD_LLAMA=0
+fi
+
 if [[ "$BUILD_LLAMA" == "1" ]]; then
-  if ! command -v nvcc >/dev/null 2>&1; then
-    warn "CUDA compiler nvcc was not found. $CUDA_HINT"
-    warn "Skipping the llama.cpp CUDA build; install a toolkit compatible with your existing driver, then rerun this step."
-    BUILD_LLAMA=0
-  fi
-  if [[ "$BUILD_LLAMA" == "1" ]]; then
   for tool in git cmake; do command -v "$tool" >/dev/null 2>&1 || fail "$tool is required to build llama.cpp."; done
   SRC_DIR="${HOME}/.local/src/llama.cpp"
   BUILD_DIR="$SRC_DIR/build"
@@ -197,7 +197,7 @@ if [[ "$BUILD_LLAMA" == "1" ]]; then
   LLAMA_BIN="$BUILD_DIR/bin/llama-server"
   [[ -x "$LLAMA_BIN" ]] || fail "Build completed but llama-server was not found at $LLAMA_BIN."
   info "Built llama-server: $LLAMA_BIN"
-  printf '%s\n' "$LLAMA_BIN" > "$ROOT_DIR/.llama-server-path"
+  printf '%s\\n' "$LLAMA_BIN" > "$ROOT_DIR/.llama-server-path"
 else
   warn "Skipped llama.cpp build. Install a CUDA-enabled llama-server yourself, then set its executable path in the app."
 fi
