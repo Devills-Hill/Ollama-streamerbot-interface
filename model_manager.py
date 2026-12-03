@@ -163,9 +163,9 @@ def estimate_model_suitability(filename: str, file_size: int | None, context_tok
                                system_ram_gib: float | None = None, vram_gib: float = 8.0) -> dict:
     """Conservative fit heuristic for RTX 2070 SUPER; never guarantees a model will fit."""
     name = str(filename or "").upper()
-    match = re.search(r"Q([2-8])(?:_[A-Z0-9]+)?|IQ([1-4])(?:_[A-Z0-9]+)?|(F16|BF16|F32)", name)
-    quant = (f"Q{match.group(1)}" if match and match.group(1) else
-             f"IQ{match.group(2)}" if match and match.group(2) else
+    match = re.search(r"IQ([1-4])(?:_[A-Z0-9]+)?|Q([2-8])(?:_[A-Z0-9]+)?|(F16|BF16|F32)", name)
+    quant = (f"IQ{match.group(1)}" if match and match.group(1) else
+             f"Q{match.group(2)}" if match and match.group(2) else
              match.group(3) if match else "unknown quantization")
     if system_ram_gib is None:
         try:
