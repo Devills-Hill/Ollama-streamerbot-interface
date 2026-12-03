@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$ROOT_DIR"
+if [[ $# -ne 1 ]]; then
+  echo "Usage: bash restore.sh /path/to/backup-directory" >&2
+  exit 2
+fi
+BACKUP_DIR="$(cd "$1" && pwd)"
+[[ -f "$BACKUP_DIR/data.tar.gz" && -f "$BACKUP_DIR/models.tar.gz" ]] || {
+  echo "Backup must contain data.tar.gz and models.tar.gz." >&2
+  exit 1
+}
+
+echo "Stopping the current deployment..."
+docker compose down
+
+if [[ -f "$BACKUP_DIR/.env" ]]; then
+  install -m 600 "$BACKUP_DIR/.env" "$ROOT_DIR/.env"
+  echo "Restored .env (GPU UUID, model filename and service secrets)."
+fi
+
+echo "Restoring GGUF files..."
+mkdir -p "$ROOT_DIR"
+tar -xzf "$BACKUP_DIR/models.tar.gz" -C "$ROOT_DIR"
+
+echo "Restoring the nr5-data named volume..."
+docker compose run --rm -i -T --no-deps backend python -c 'import os,shutil,sys,tarfile; root="/data"; [shutil.rmtree(os.path.join(root,n)) if os.path.isdir(os.path.join(root,n)) and not os.path.islink(os.path.join(root,n)) else os.unlink(os.path.join(root,n)) for n in os.listdir(root)]; archive=tarfile.open(fileobj=sys.stdin.buffer, mode="r|gz"); archive.extractall(root, filter="data"); archive.close()' < "$BACKUP_DIR/data.tar.gz"
+
+echo "Starting the restored deployment..."
+docker compose up -d
+echo "Restore complete. Check: docker compose ps && docker compose logs backend"
