@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Saint Prototype NR5</title>
+<style>
+:root{color-scheme:dark;font:16px/1.5 system-ui,sans-serif;background:#10141c;color:#edf2f7}
+*{box-sizing:border-box}body{margin:0}header{padding:24px max(22px,calc((100vw - 1100px)/2));background:#191f2b;border-bottom:1px solid #30394a}
+main{max-width:1100px;margin:28px auto;padding:0 22px}.muted{color:#9aa8bb}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+.card{background:#191f2b;border:1px solid #30394a;border-radius:14px;padding:20px;margin-bottom:16px}
+h1{margin:0;font-size:1.55rem}h2{font-size:1.05rem;margin-top:0}.status{font-weight:650}.ok{color:#55d6a0}.bad{color:#ff8585}
+input,select,button{font:inherit;border-radius:8px;padding:10px;border:1px solid #46536a;background:#111722;color:inherit}
+input{width:100%;margin:6px 0 12px}button{cursor:pointer;background:#315fba;border:0;font-weight:650}button.secondary{background:#30394a}
+label{display:block;color:#b9c5d5;font-size:.9rem}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#b9c5d5}.hidden{display:none}
+small{color:#9aa8bb}#notice{min-height:1.5em;color:#f5c46b}
+</style>
+</head>
+<body>
+<header><h1>Saint Prototype NR5</h1><div class="muted">Local stream companion · Docker control panel</div></header>
+<main>
+<section class="card" id="login">
+<h2>Unlock dashboard</h2><p class="muted">Enter the web UI token from the first-run container log. The token stays in this browser session.</p>
+<label for="token">Access token</label><input id="token" type="password" autocomplete="current-password">
+<button id="unlock">Connect</button><div id="login-error" class="bad"></div>
+</section>
+<div id="dashboard" class="hidden">
+<div class="row" style="justify-content:space-between"><h2>System overview</h2><button class="secondary" id="refresh">Refresh</button></div>
+<div class="grid">
+<section class="card"><h2>llama.cpp</h2><div id="llama-status" class="status">Checking…</div><pre id="models" class="muted"></pre></section>
+<section class="card"><h2>Streamer.bot</h2><div id="sb-status" class="status">Checking…</div><p class="muted" id="sb-target"></p><small>Streamer.bot remains installed on the host.</small></section>
+<section class="card"><h2>Application</h2><div class="status ok">Web control plane online</div><p class="muted">Feature migration is incremental. Existing desktop runtime remains separate for now.</p></section>
+</div>
+<section class="card"><h2>Personality controls</h2>
+<p class="muted">These settings are stored in the shared application data volume. Full personality preview and runtime wiring are part of the migration work.</p>
+<div class="grid">
+<div><label for="preset">Preset</label><select id="preset"><option>Johnny 5-inspired</option><option>Balanced companion</option><option>Quiet observer</option></select></div>
+<div><label for="state">Personality state</label><select id="state"><option value="auto">Automatic</option><option>curious</option><option>excited</option><option>playful</option><option>sarcastic</option><option>thoughtful</option><option>confused</option><option>angry</option><option>sad</option></select></div>
+<div><label for="intensity">Intensity (0–100)</label><input id="intensity" type="number" min="0" max="100"></div>
+<div><label for="humour">Humour (0–100)</label><input id="humour" type="number" min="0" max="100"></div>
+</div>
+<button id="save">Save personality</button><div id="notice"></div>
+</section>
+<section class="card"><h2>Security and deployment</h2><p class="muted">The dashboard API requires a bearer token. Compose binds the web port to 127.0.0.1. Inference and the Streamer.bot WebSocket are not exposed as public ports. The inference container is restricted to the configured RTX 2070 SUPER UUID.</p></section>
+</div>
+</main>
+<script>
+let accessToken="";
+const $=id=>document.getElementById(id);
+async function api(path,options={}){const response=await fetch(path,{...options,headers:{"Authorization":"Bearer "+accessToken,"Content-Type":"application/json",...(options.headers||{})}});const data=await response.json();if(!response.ok)throw new Error(data.error||response.statusText);return data}
+function status(id,connected){$(id).textContent=connected?"Connected":"Unavailable";$(id).className="status "+(connected?"ok":"bad")}
+async function refresh(){try{const data=await api("/api/health");status("llama-status",data.llama.connected);$("models").textContent=data.llama.models.length?data.llama.models.join("\n"):(data.llama.error||"No models loaded");status("sb-status",data.streamerbot.connected);$("sb-target").textContent=data.streamerbot.target}catch(e){$("notice").textContent=e.message}}
+async function loadSettings(){const {settings}=await api("/api/settings");$("preset").value=settings.personality_preset||"Johnny 5-inspired";$("state").value=settings.personality_state||"auto";$("intensity").value=settings.personality_intensity??75;$("humour").value=settings.humour_level??60}
+$("unlock").onclick=async()=>{accessToken=$("token").value.trim();try{await loadSettings();$("login").classList.add("hidden");$("dashboard").classList.remove("hidden");sessionStorage.setItem("nr5-token",accessToken);await refresh()}catch(e){$("login-error").textContent=e.message;accessToken=""}};
+$("refresh").onclick=refresh;
+$("save").onclick=async()=>{try{await api("/api/settings",{method:"POST",body:JSON.stringify({personality_preset:$("preset").value,personality_state:$("state").value,personality_intensity:Number($("intensity").value),humour_level:Number($("humour").value)})});$("notice").textContent="Saved. Settings are persisted in the Docker data volume."}catch(e){$("notice").textContent=e.message}};
+const remembered=sessionStorage.getItem("nr5-token");if(remembered){$("token").value=remembered;$("unlock").click()}
+</script>
+</body>
+</html>
