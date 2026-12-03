@@ -958,3 +958,9 @@ A control-plane review found that Hugging Face network failures during model sea
 ### Streamer.bot malformed-event isolation
 
 A transport reliability review found that one malformed event envelope could raise during normalization and escape into the WebSocket reconnect loop, disconnecting an otherwise healthy Streamer.bot session. The connection now drops only the malformed event, logs a generic diagnostic without echoing payload contents, and continues the session. A regression test verifies the callback is not invoked and the malformed event is reported. Test execution and live Streamer.bot verification remain pending. No GitHub Actions were used.
+
+### Deep bug review — callback isolation from the WebSocket lifecycle
+
+The Streamer.bot transport invoked application-provided event, status and logging callbacks directly. An exception in a UI/runtime callback could therefore escape into the transport loop and trigger an unnecessary reconnect; even a logging callback failure while handling a malformed event could terminate event dispatch. Callback invocation is now isolated behind guarded helpers, so consumer-side failures cannot tear down the WebSocket session or make Stop raise. Added regression tests for failing event, logger and status callbacks.
+
+These are reliability fixes within existing roadmap scope. The implementation checklist remains 97.8% (174/178); automated tests have been added but not executed, and live Streamer.bot verification remains pending. No GitHub Actions were used.
