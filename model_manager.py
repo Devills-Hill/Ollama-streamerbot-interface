@@ -163,11 +163,24 @@ def estimate_model_suitability(filename: str, file_size: int | None, context_tok
                                system_ram_gib: float | None = None, vram_gib: float = 8.0) -> dict:
     """Conservative fit heuristic for RTX 2070 SUPER; never guarantees a model will fit."""
     name = str(filename or "").upper()
-    match = re.search(r"Q([2-8])(?:_[A-Z0-9]+)?", name)
-    quant = f"Q{match.group(1)}" if match else "unknown quantization"
+    match = re.search(r"Q([2-8])(?:_[A-Z0-9]+)?|IQ([1-4])(?:_[A-Z0-9]+)?|(F16|BF16|F32)", name)
+    quant = (f"Q{match.group(1)}" if match and match.group(1) else
+             f"IQ{match.group(2)}" if match and match.group(2) else
+             match.group(3) if match else "unknown quantization")
     if system_ram_gib is None:
         try:
-            system_ram_gib = (os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")) / (1024 ** 3)
+            # Prefer currently available memory on Linux; fall back to physical total elsewhere.
+            available_kib = None
+            try:
+                for line in Path("/proc/meminfo").read_text(encoding="ascii").splitlines():
+                    if line.startswith("MemAvailable:"):
+                        available_kib = int(line.split()[1])
+                        break
+            except (OSError, ValueError, IndexError):
+                pass
+            system_ram_gib = (available_kib / (1024 ** 2)) if available_kib is not None else (
+                os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / (1024 ** 3)
+            )
         except (AttributeError, OSError, ValueError):
             system_ram_gib = None
     size_gib = file_size / (1024 ** 3) if isinstance(file_size, int) and file_size > 0 else None
