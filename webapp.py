@@ -27,6 +27,7 @@ from runtime_settings import validate_local_llama_url
 from llama_runtime import llama_chat_completion, llama_response_text
 from personality import PersonalityEngine
 from viewer_memory import ViewerMemory
+from streamerbot_protocol import StreamerBotProtocol
 
 LOG = logging.getLogger("saint-web")
 DATA_DIR = Path(os.environ.get("APP_DATA_DIR", "/data"))
@@ -43,6 +44,9 @@ MAX_BODY = 64 * 1024
 SAFE_SETTINGS = {
     "bot_login": str,
     "stream_url": str,
+    "stream_events_json": str,
+    "send_platform": str,
+    "inference_timeout": (int, float),
     "model": str,
     "custom_instructions": str,
     "personality_state": str,
@@ -71,6 +75,7 @@ ENUMS = {
     "personality_state": {"auto", "curious", "excited", "playful", "sarcastic", "thoughtful", "confused", "angry", "sad"},
     "personality_preset": {"Johnny 5-inspired", "Balanced companion", "Quiet observer"},
     "response_length": {"concise", "balanced", "detailed"},
+    "send_platform": {"twitch", "youtube", "kick"},
 }
 
 
@@ -121,6 +126,12 @@ def validate_settings(payload: object) -> dict:
             raise ValueError(f"Invalid value for {key}")
         if key in ENUMS and value not in ENUMS[key]:
             raise ValueError(f"Unsupported value for {key}")
+        if key == "stream_events_json":
+            if len(value) > 4000:
+                raise ValueError("stream_events_json is too large")
+            StreamerBotProtocol.parse_subscriptions(value)
+        if key == "inference_timeout" and not 5 <= value <= 120:
+            raise ValueError("inference_timeout must be between 5 and 120 seconds")
         if key == "model" and (not value.strip() or len(value) > 200):
             raise ValueError("model must be non-empty text of at most 200 characters")
         if key == "custom_instructions" and len(value) > 4000:
