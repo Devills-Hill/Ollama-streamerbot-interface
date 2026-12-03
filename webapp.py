@@ -616,7 +616,12 @@ def update_viewer_memory(payload: object) -> dict:
         raise ValueError("Viewer record must be an object.")
     with VIEWER_MEMORY_LOCK:
         records = read_viewer_memory()
-        records[user_id] = record
+        existing = records.get(user_id, {})
+        updated = dict(record)
+        # Structured owner edits must not erase the automatically tracked command history.
+        if "pp_measurements" not in updated and "pp_measurements" in existing:
+            updated["pp_measurements"] = existing["pp_measurements"]
+        records[user_id] = updated
         return save_viewer_memory(records)
 
 
