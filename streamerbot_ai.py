@@ -1784,6 +1784,7 @@ class Chatbot(PersonalityEngine, StreamerBotProtocol):
         self.log(f"Streamer.bot acknowledged ExecuteCodeTrigger for {trigger_name}; downstream completion is not confirmed.")
         return result
 
+    @staticmethod
     def _stable_event_key(normalized: NormalizedEvent) -> str | None:
         """Return a key only when Streamer.bot supplies an explicit stable event/message ID."""
         data = normalized.data
