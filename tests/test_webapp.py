@@ -2,7 +2,10 @@
 import importlib
 import os
 import tempfile
+import threading
 import unittest
+import urllib.request
+from http.server import ThreadingHTTPServer
 from pathlib import Path
 from unittest.mock import patch
 
@@ -59,6 +62,22 @@ class WebSettingsTests(unittest.TestCase):
         webapp.atomic_save_settings(merged)
         self.assertEqual(webapp.read_settings()["personality_preset"], "Quiet observer")
         self.assertEqual(webapp.SETTINGS_FILE.stat().st_mode & 0o777, 0o600)
+
+
+class WebHealthEndpointTests(unittest.TestCase):
+    def test_healthz_is_public_minimal_liveness_only(self):
+        server = ThreadingHTTPServer(("127.0.0.1", 0), webapp.Handler)
+        worker = threading.Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{server.server_port}/healthz", timeout=2) as response:
+                self.assertEqual(response.status, 200)
+                self.assertEqual(response.headers.get("Cache-Control"), "no-store")
+                self.assertEqual(response.read(), b'{"status": "ok"}')
+        finally:
+            server.shutdown()
+            server.server_close()
+            worker.join(timeout=2)
 
 
 if __name__ == "__main__":
