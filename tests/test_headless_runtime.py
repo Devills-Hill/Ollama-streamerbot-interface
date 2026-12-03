@@ -49,6 +49,27 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(kwargs["viewer_id"], "123456")
         self.assertFalse(runtime.snapshot()["generation_active"])
 
+    def test_command_reply_includes_only_its_viewers_fictional_history_when_profile_notes_off(self):
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        with tempfile.TemporaryDirectory() as directory:
+            runtime.viewer_memory_file = Path(directory) / "viewer_memory.json"
+            runtime.viewer_memory_file.write_text(
+                '{"123456":{"pp_measurements":[5,12,28]},"999999":{"pp_measurements":[30]}}',
+                encoding="utf-8",
+            )
+            with patch("headless_runtime.llama_chat_completion", return_value={"choices": [{"message": {"content": "A joke"}}]}) as infer, \\
+                 patch("headless_runtime.llama_response_text", return_value="A joke"), \\
+                 patch.object(runtime, "_model_id", return_value="nr5-model"):
+                runtime._generate_and_send_inner(
+                    "Viewer", "tell me my stats", {"viewer_memory_enabled": False},
+                    runtime.session_generation, viewer_id="123456", send_to_chat=False,
+                )
+        system_prompt = infer.call_args.args[2][0]["content"]
+        self.assertIn("[5, 12, 28]", system_prompt)
+        self.assertIn("fictional community-command RNG joke history", system_prompt)
+        self.assertNotIn("[30]", system_prompt)
+
     def test_command_reply_rejects_disconnected_runtime(self):
         runtime = self.make_runtime()
         with self.assertRaises(ConnectionError):
