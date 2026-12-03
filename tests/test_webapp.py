@@ -275,6 +275,18 @@ class WebViewerMemoryTests(unittest.TestCase):
                     self.assertTrue(json.loads(response.read())["deleted"])
                 self.assertEqual(webapp.read_viewer_memory(), {})
 
+    def test_audit_log_is_private_and_contains_only_minimized_metadata(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            audit_path = root / "audit.jsonl"
+            with patch.object(webapp, "DATA_DIR", root), patch.object(webapp, "AUDIT_FILE", audit_path):
+                webapp.append_audit_event("settings_updated", {"keys": ["bot_login", "temperature"]})
+                webapp.append_audit_event("viewer_memory_saved", {"viewer_id_hash": "0123456789abcdef"})
+            self.assertEqual(audit_path.stat().st_mode & 0o777, 0o600)
+            lines = [json.loads(line) for line in audit_path.read_text(encoding="utf-8").splitlines()]
+            self.assertEqual(lines[0]["metadata"]["keys"], ["bot_login", "temperature"])
+            self.assertNotIn("secret", audit_path.read_text(encoding="utf-8"))
+
     def test_viewer_memory_api_rejects_sensitive_notes_and_non_numeric_ids(self):
         with self.assertRaises(ValueError):
             webapp.update_viewer_memory({
