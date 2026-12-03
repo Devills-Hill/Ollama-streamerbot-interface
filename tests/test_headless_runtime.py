@@ -36,6 +36,43 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertTrue(runtime.connected.is_set())
         runtime.on_status.assert_called_once_with("Connected")
 
+    def test_resolve_twitch_user_id_matches_login_case_insensitively(self):
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        runtime.connection = Mock()
+        runtime.connection.request.return_value = {
+            "viewers": [
+                {"id": "123456", "type": "twitch", "login": "ExampleUser", "display": "ExampleUser"},
+                {"id": "777", "type": "kick", "login": "exampleuser", "display": "ExampleUser"},
+            ],
+        }
+        self.assertEqual(runtime.resolve_twitch_user_id("EXAMPLEUSER"), "123456")
+        runtime.connection.request.assert_called_once_with("GetActiveViewers", timeout=8)
+
+    def test_resolve_twitch_user_id_matches_unique_display_name(self):
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        runtime.connection = Mock()
+        runtime.connection.request.return_value = {
+            "viewers": [{"id": "123456", "type": "twitch", "login": "exampleuser", "display": "ExampleUser"}],
+        }
+        self.assertEqual(runtime.resolve_twitch_user_id("ExampleUser"), "123456")
+
+    def test_resolve_twitch_user_id_rejects_missing_or_ambiguous_viewers(self):
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        runtime.connection = Mock()
+        runtime.connection.request.return_value = {
+            "viewers": [
+                {"id": "123", "type": "twitch", "login": "first", "display": "Shared"},
+                {"id": "456", "type": "twitch", "login": "second", "display": "Shared"},
+            ],
+        }
+        with self.assertRaises(LookupError):
+            runtime.resolve_twitch_user_id("unknown")
+        with self.assertRaises(LookupError):
+            runtime.resolve_twitch_user_id("Shared")
+
     def test_command_reply_uses_shared_generation_without_sending_to_chat(self):
         runtime = self.make_runtime()
         runtime.connected.set()
