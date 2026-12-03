@@ -105,9 +105,9 @@ class StreamerBotConnectionTests(unittest.TestCase):
             return responses[name]
 
         connection.request = Mock(side_effect=request)
-        result = connection.discover_capabilities()
+        with self.assertRaisesRegex(ConnectionError, "connection changed"):
+            connection.discover_capabilities()
         self.assertEqual(connection.request.call_count, 1)
-        self.assertEqual(result, {})
         self.assertEqual(connection.discovered, {})
 
     def test_capability_discovery_validates_and_returns_read_only_catalogs(self):
