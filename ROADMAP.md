@@ -710,3 +710,8 @@ Added an **Evaluate loaded models** control to the llama.cpp tab. It asks for a 
 ### Objective evaluation summaries and responsive progress
 
 The evaluation report now includes a per-model summary with case totals, successful and failed counts, and mean/median/minimum/maximum latency for successful completions. Models with no successful responses report null latency values rather than fabricated zeros. Console summaries make these objective results visible while explicitly leaving personality quality scores and model ranking to human review. The GUI launches the Python runner with unbuffered output so its progress reader can update the Activity log as each case finishes. Focused summary tests were added; they have not been run.
+
+
+### Evaluation report durability
+
+The local GGUF evaluation runner now atomically checkpoints its JSON report after every completed case. The report carries an explicit `in_progress` or `completed` status and refreshes the per-model completed/failed and latency summary as results arrive. If the GUI's Stop control terminates the child process, the last complete checkpoint remains valid JSON and preserves finished responses for review; a temporary file is replaced atomically to avoid partial/corrupt reports. Regression tests were added for checkpoint metadata and atomic output. Tests remain unexecuted, consistent with the implementation-first phase.
