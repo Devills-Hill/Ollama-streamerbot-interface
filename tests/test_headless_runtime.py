@@ -74,6 +74,50 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertFalse(runtime.stream_live.is_set())
         self.assertGreater(runtime.session_generation, generation)
 
+    def test_actions_require_global_switch_allowlist_confirmation_and_cooldown(self):
+        runtime = self.make_runtime()
+        settings = {
+            "action_execution_enabled": True,
+            "action_allowlist_json": '["safe-action-id"]',
+            "action_cooldown_seconds": 60,
+        }
+        runtime.settings_provider = lambda: settings
+        runtime.capabilities = {
+            "GetActions": {"status": "ok", "actions": [
+                {"id": "safe-action-id", "name": "Harmless test", "enabled": True},
+            ]},
+        }
+        runtime.connection = Mock()
+        runtime.connection.connected = __import__("threading").Event()
+        runtime.connection.connected.set()
+        runtime.connection.request.return_value = {"status": "ok"}
+        with self.assertRaises(PermissionError):
+            runtime.execute_allowed_action("safe-action-id", "wrong")
+        response = runtime.execute_allowed_action("safe-action-id", "RUN safe-action-id")
+        self.assertEqual(response["status"], "ok")
+        runtime.connection.request.assert_called_once_with(
+            "DoAction", timeout=15, action={"id": "safe-action-id"}, args={},
+        )
+        with self.assertRaises(PermissionError):
+            runtime.execute_allowed_action("safe-action-id", "RUN safe-action-id")
+
+    def test_actions_reject_unallowlisted_or_disabled_execution(self):
+        runtime = self.make_runtime()
+        runtime.settings_provider = lambda: {
+            "action_execution_enabled": False,
+            "action_allowlist_json": '["other-id"]',
+            "action_cooldown_seconds": 60,
+        }
+        with self.assertRaises(PermissionError):
+            runtime.execute_allowed_action("safe-action-id", "RUN safe-action-id")
+        runtime.settings_provider = lambda: {
+            "action_execution_enabled": True,
+            "action_allowlist_json": '["other-id"]',
+            "action_cooldown_seconds": 60,
+        }
+        with self.assertRaises(PermissionError):
+            runtime.execute_allowed_action("safe-action-id", "RUN safe-action-id")
+
     def test_viewer_notes_are_included_only_for_matching_stable_id(self):
         runtime = self.make_runtime()
         runtime.connected.set()
