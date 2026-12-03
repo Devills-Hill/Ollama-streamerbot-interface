@@ -105,6 +105,12 @@ class ModelManagerTests(unittest.TestCase):
         self.assertEqual(rows[0]["revision"], "b" * 40)
         tree.assert_called_once_with("owner/model", "b" * 40, 15)
 
+    def test_suitability_handles_unknown_quantization_without_crashing(self):
+        result = estimate_model_suitability("custom-model.gguf", 4 * 1024 ** 3,
+                                            system_ram_gib=16)
+        self.assertEqual(result["quantization"], "unknown quantization")
+        self.assertIn("Quantization could not be inferred", result["warning"])
+
     def test_suitability_accounts_for_context_and_quantization(self):
         size = int(4.5 * 1024 ** 3)
         low = estimate_model_suitability("model-Q4_K_M.gguf", size, 4096)
