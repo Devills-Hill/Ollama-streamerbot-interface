@@ -229,6 +229,28 @@ class Settings:
                 value = getattr(candidate, field)
                 if not 0 <= value <= 100:
                     setattr(candidate, field, getattr(defaults, field))
+            numeric_ranges = {
+                "temperature": (0.0, 2.0), "top_p": (0.0, 1.0),
+                "top_k": (0, 1000), "repeat_penalty": (0.5, 2.0),
+                "num_ctx": (256, 131072), "num_predict": (1, 8192),
+                "event_reaction_cooldown_seconds": (0, 86400),
+                "event_reaction_max_per_hour": (0, 100),
+                "proactive_quiet_period_seconds": (1, 86400),
+                "proactive_cooldown_seconds": (1, 86400),
+                "proactive_max_per_hour": (0, 100),
+                "event_dedup_window_seconds": (0, 3600),
+                "max_pending_replies": (1, 1000),
+                "action_cooldown_seconds": (0, 86400),
+                "code_trigger_cooldown_seconds": (0, 86400),
+                "context_messages": (0, 200),
+                "stream_memory_max_topics": (1, 100),
+                "viewer_memory_retention_days": (0, 3650),
+                "request_timeout": (1, 600),
+            }
+            for field, (minimum, maximum) in numeric_ranges.items():
+                value = getattr(candidate, field)
+                if not minimum <= value <= maximum:
+                    setattr(candidate, field, getattr(defaults, field))
             if not App.valid_gpu_selection(candidate.ollama_gpu_selection):
                 candidate.ollama_gpu_selection = defaults.ollama_gpu_selection
             if candidate.ollama_url == "http://127.0.0.1:11434":
