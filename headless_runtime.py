@@ -823,6 +823,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             return
         settings = self.settings_provider()
         with self._lock:
+            if generation != self.session_generation:
+                return
             self.last_chat_activity = time.monotonic()
         self._remember_stream_context(text, expected_generation=generation)
         bot_login = str(settings.get("bot_login") or "saint_prototype_nr5").strip().lstrip("@").casefold()
@@ -831,6 +833,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         if not bot_login or login == bot_login:
             return
         with self._lock:
+            if generation != self.session_generation:
+                return
             self._chat_messages_seen += 1
         mentioned = bool(re.search(
             r"(?<![A-Za-z0-9_])@" + re.escape(bot_login) + r"(?![A-Za-z0-9_])",
