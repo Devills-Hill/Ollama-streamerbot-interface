@@ -58,7 +58,7 @@ class StreamerBotConnectionTests(unittest.TestCase):
         connection.connected.set()
         sent = []
 
-        def send(payload):
+        def send(payload, **kwargs):
             sent.append(payload)
             connection._dispatch_packet({
                 "id": payload["id"],
@@ -79,6 +79,36 @@ class StreamerBotConnectionTests(unittest.TestCase):
             connection.request("GetInfo", id="spoofed")
         with self.assertRaises(ValueError):
             connection.request("GetInfo", timeout=float("inf"))
+
+    def test_request_refuses_to_cross_websocket_generation(self):
+        connection = self.make_connection()
+        connection.connected.set()
+        connection._socket_generation = 3
+        connection._send = Mock()
+        with self.assertRaisesRegex(ConnectionError, "connection changed"):
+            connection.request("GetActions", timeout=1, _connection_generation=2)
+        connection._send.assert_not_called()
+
+    def test_discovery_stops_when_transport_reconnects_between_endpoints(self):
+        connection = self.make_connection()
+        connection.connected.set()
+        connection._socket_generation = 5
+        responses = {
+            "GetInfo": {"status": "ok", "info": {"name": "Streamer.bot", "version": "1.0"}},
+            "GetEvents": {"status": "ok", "events": {"Twitch": ["ChatMessage"]}},
+        }
+
+        def request(name, **kwargs):
+            self.assertEqual(kwargs.get("_connection_generation"), 5)
+            if name == "GetInfo":
+                connection._socket_generation = 6
+            return responses[name]
+
+        connection.request = Mock(side_effect=request)
+        result = connection.discover_capabilities()
+        self.assertEqual(connection.request.call_count, 1)
+        self.assertEqual(result, {})
+        self.assertEqual(connection.discovered, {})
 
     def test_capability_discovery_validates_and_returns_read_only_catalogs(self):
         connection = self.make_connection()
