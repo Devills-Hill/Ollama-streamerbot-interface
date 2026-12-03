@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 """Drop-in Streamer.bot command client for Saint Prototype NR5.
 
-Pass the invoking Twitch user ID and the exact RNG result so the backend can
-remember the last five fictional command stats for that viewer:
-    ollama-example.py --viewer-id %userId% --measurement %randomNumber% %username% tell a joke about their score!
+For the PP joke command, pass the invoking username and RNG result in the
+message. The dashboard resolves the username to a stable Twitch ID over its
+existing Streamer.bot WebSocket connection:
+    ollama-example.py %username% their pp measures out at %randomNumber% cm long make a joke about it!
 """
 
 import argparse
 import json
 import os
+import re
 import sys
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -37,6 +39,22 @@ def main() -> int:
     body = {"message": message}
     if args.viewer_id:
         body.update({"viewer_id": args.viewer_id, "pp_measurement": args.measurement})
+    elif len(args.message) >= 2:
+        # Keep the existing Streamer.bot argument string unchanged. The first
+        # token is the invoking username; detect the same RNG value embedded
+        # in the joke text so no second random roll can desynchronise memory.
+        match = re.search(
+            r"\\bmeasures?\\s+out\\s+at\\s+(\\d{1,2})\\s*cm\\b",
+            message,
+            flags=re.IGNORECASE,
+        )
+        if match:
+            measurement = int(match.group(1))
+            if 1 <= measurement <= 30:
+                body.update({
+                    "viewer_name": args.message[0].strip().lstrip("@"),
+                    "pp_measurement": measurement,
+                })
     payload = json.dumps(body).encode("utf-8")
     headers = {"Content-Type": "application/json"}
     token = os.environ.get("SAINT_API_TOKEN", "").strip()
