@@ -61,7 +61,7 @@ def build_model_evaluation_command(script_path: str, python_executable: str,
         raise FileNotFoundError(f"Evaluation runner not found: {script}")
     output = Path(output_path).expanduser().resolve()
     return [
-        str(python_executable), str(script), "--url", base_url.strip(),
+        str(python_executable), "-u", str(script), "--url", base_url.strip(),
         "--output", str(output),
         "--temperature", str(options.get("temperature", 0.75)),
         "--top-p", str(options.get("top_p", 0.9)),
