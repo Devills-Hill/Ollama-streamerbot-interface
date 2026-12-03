@@ -63,6 +63,7 @@ The installer is currently for Linux. On other platforms, install Python 3.10+ w
 5. Click **Check setup**. The app reports actionable issues with the executable, model file and RTX 2070 SUPER detection without launching anything.
 6. Click **Start llama-server (RTX 2070 SUPER)**. The app launches the process with the RTX UUID in `CUDA_VISIBLE_DEVICES` and uses `CUDA0` inside that isolated process. Use **Stop managed server** to stop it. The app also stops a server it started when the application closes.
 7. Press **Refresh models** and select the loaded model.
+8. Click **Test inference** to send a short prompt to the selected local model and confirm that generation—not just the HTTP model-list endpoint—works. The result appears in the activity log.
 
 **GPU isolation is deliberate:** the managed server sees only the RTX 2070 SUPER. The Quadro P4000 is not a selectable fallback and is not visible to the llama.cpp process. The environment variable is process-scoped, so unrelated transcoding applications retain their normal GPU visibility. If the RTX 2070 SUPER cannot be identified, server startup is blocked. The managed server binds to loopback only; it will not expose the inference API to your LAN.
 
