@@ -31,11 +31,22 @@ import websocket
 from model_manager import (DownloadCancelled, download_gguf, estimate_model_suitability,
                             get_model_details, list_gguf_files, search_gguf_models)
 from personality import PersonalityEngine
-from runtime_settings import Settings, validate_local_llama_url
+from runtime_settings import Settings as RuntimeSettings, validate_local_llama_url
 
 APP_DIR = Path.home() / ".config" / "ollama-streamerbot-interface"
 CONFIG_FILE = APP_DIR / "settings.json"
 VIEWER_MEMORY_FILE = APP_DIR / "viewer_memory.json"
+
+
+class Settings(RuntimeSettings):
+    """Desktop compatibility adapter; the base settings model remains Tkinter-free."""
+
+    @classmethod
+    def load(cls) -> "Settings":
+        return RuntimeSettings.load.__func__(cls, config_file=CONFIG_FILE)
+
+    def save(self) -> None:
+        RuntimeSettings.save(self, config_file=CONFIG_FILE, app_dir=APP_DIR)
 BOT_LOGIN_DEFAULT = "saint_prototype_nr5"
 
 
