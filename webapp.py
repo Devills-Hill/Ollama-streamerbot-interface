@@ -722,7 +722,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not isinstance(payload, dict) or set(payload) != {"repo_id"} or not isinstance(payload["repo_id"], str):
                     raise ValueError("Model details request requires one repo_id string.")
                 details = get_model_details(payload["repo_id"])
-                files = list_gguf_files(payload["repo_id"]) if details.get("access") == "public" else []
+                files = list_gguf_files(payload["repo_id"], details=details) if details.get("access") == "public" else []
                 context = safe_settings().get("num_ctx", 4096)
                 for item in files:
                     item["suitability"] = estimate_model_suitability(
@@ -788,7 +788,7 @@ class Handler(BaseHTTPRequestHandler):
         except PermissionError as exc:
             self.send_json(403, {"error": str(exc)[:240]})
         except requests.RequestException as exc:
-            LOG.warning("Hugging Face model request failed: %s", type(exc).__name__)
+            LOG.warning("Hugging Face model request failed: %s (status=%s)", type(exc).__name__, getattr(getattr(exc, "response", None), "status_code", "n/a"))
             self.send_json(502, {"error": "Hugging Face model service is temporarily unavailable."})
         except (ConnectionError, TimeoutError) as exc:
             self.send_json(503, {"error": str(exc)[:240]})
