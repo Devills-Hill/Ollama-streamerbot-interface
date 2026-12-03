@@ -76,6 +76,9 @@ SAFE_SETTINGS = {
     "context_messages": int,
     "stream_memory_enabled": bool,
     "viewer_memory_enabled": bool,
+    "action_execution_enabled": bool,
+    "action_allowlist_json": str,
+    "action_cooldown_seconds": int,
     "proactive_enabled": bool,
 }
 ENUMS = {
@@ -133,6 +136,19 @@ def validate_settings(payload: object) -> dict:
             raise ValueError(f"Invalid value for {key}")
         if key in ENUMS and value not in ENUMS[key]:
             raise ValueError(f"Unsupported value for {key}")
+        if key == "action_allowlist_json":
+            if len(value) > 4000:
+                raise ValueError("action_allowlist_json is too large")
+            try:
+                action_ids = json.loads(value)
+            except json.JSONDecodeError as exc:
+                raise ValueError("action_allowlist_json must be valid JSON") from exc
+            if (not isinstance(action_ids, list) or len(action_ids) > 100
+                    or any(not isinstance(item, str) or not item or len(item) > 128 for item in action_ids)
+                    or len(set(action_ids)) != len(action_ids)):
+                raise ValueError("action_allowlist_json must be a unique array of exact action IDs")
+        if key == "action_cooldown_seconds" and not 1 <= value <= 3600:
+            raise ValueError("action_cooldown_seconds must be between 1 and 3600")
         if key == "stream_events_json":
             if len(value) > 4000:
                 raise ValueError("stream_events_json is too large")
@@ -295,7 +311,8 @@ def cancel_model_download() -> None:
 def append_audit_event(event: str, metadata: dict | None = None) -> None:
     if event not in {
         "settings_updated", "runtime_started", "runtime_stopped",
-        "viewer_memory_saved", "viewer_memory_deleted",
+        "viewer_memory_saved", "viewer_memory_deleted", "action_execution_requested",
+        "action_execution_completed", "action_execution_failed",
     }:
         raise ValueError("Unsupported audit event.")
     safe_metadata = metadata or {}
@@ -556,7 +573,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(404, {"error": "Unknown API endpoint"})
 
     def do_POST(self):
-        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/viewers", "/api/v1/personality/preview", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh"}:
+        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/viewers", "/api/v1/personality/preview", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute"}:
             self.send_json(404, {"error": "Unknown API endpoint"})
             return
         if not self.authorized():
@@ -602,6 +619,22 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/api/v1/models/download":
                 start_model_download(payload)
                 self.send_json(202, {"started": True, "download": model_download_snapshot()})
+                return
+            if self.path == "/api/v1/actions/execute":
+                if not isinstance(payload, dict) or set(payload) != {"action_id", "confirmation"}:
+                    raise ValueError("Action execution requires exactly action_id and confirmation.")
+                action_id = payload["action_id"]
+                if not isinstance(action_id, str):
+                    raise ValueError("action_id must be text.")
+                action_hash = hashlib.sha256(action_id.encode("utf-8")).hexdigest()[:16]
+                append_audit_event("action_execution_requested", {"action_id_hash": action_hash})
+                try:
+                    result = get_runtime().execute_allowed_action(action_id, payload["confirmation"])
+                except Exception:
+                    append_audit_event("action_execution_failed", {"action_id_hash": action_hash})
+                    raise
+                append_audit_event("action_execution_completed", {"action_id_hash": action_hash})
+                self.send_json(200, {"executed": True, "response": result})
                 return
             if self.path == "/api/v1/streamerbot/capabilities/refresh":
                 if payload != {}:
