@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 92.5%** (210/227 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort). (197/210 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).
+**Roadmap completion: 92.5%** (211/228 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort). (210/227 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort). (197/210 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).
 
 ---
 
@@ -1146,4 +1146,5 @@ The supplied container traceback proves the running `/app/model_manager.py` is o
 - [x] Add a minimal access-mode discovery endpoint so the browser selects the correct flow before showing the dashboard.
 - [x] Make Docker Compose default to LAN mode for this home-network deployment while allowing token mode through `WEB_AUTH_MODE`.
 - [x] Add regression coverage for private, loopback, public and invalid client addresses, and token-mode enforcement.
+- [x] Fix malformed escaped newline characters in the dashboard script that caused a JavaScript parse error and prevented automatic LAN-mode initialization; remove all remaining `\\n$(` sequences.
 - [ ] Rebuild and verify from a second LAN device; confirm public addresses remain denied and token mode still works on the target Docker host. Runtime verification pending; no GitHub Actions used.
