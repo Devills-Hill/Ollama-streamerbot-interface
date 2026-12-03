@@ -1034,3 +1034,8 @@ The backend Compose port mapping was still bound to 127.0.0.1, which makes the d
 ### Hugging Face GGUF repository listing compatibility
 
 The repository tree request combined `expand=true` with a 1000-entry page limit. Hugging Face documents expanded listings as limited to 50 entries per page, while the 1000-entry page size applies to non-expanded listings. Expanded metadata is not used by the GGUF manager, so the request now omits `expand` and retains recursive listing with a 1000-entry page size. Added a regression test for the exact query parameters. This addresses the upstream HTTP 400 observed during repository inspection. Tests and live repository inspection have not been run here. No GitHub Actions were used.
+
+
+### Replace fragile repository-tree inspection with model file metadata
+
+The previous inspection path depended on a second `/tree/{revision}` request, which repeatedly returned HTTP 400 for a real public GGUF repository. Repository inspection now requests the documented model-info file metadata (`blobs=true`) in the initial model metadata call and derives GGUF paths, byte sizes and LFS SHA-256 values from its `siblings` entries. This removes the failing tree endpoint and the extra network round trip, while retaining revision pinning, safe relative-path validation and checksum extraction. Regression tests cover the metadata query and nested GGUF sibling parsing. Tests and live inspection have not been run here. No GitHub Actions were used.
