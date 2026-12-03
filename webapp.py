@@ -129,7 +129,10 @@ def validate_settings(payload: object) -> dict:
         if key == "stream_events_json":
             if len(value) > 4000:
                 raise ValueError("stream_events_json is too large")
-            StreamerBotProtocol.parse_subscriptions(value)
+            subscriptions = StreamerBotProtocol.parse_subscriptions(value)
+            twitch_events = {name.casefold() for name in subscriptions.get("Twitch", [])}
+            if not {"chatmessage", "streamonline", "streamoffline"}.issubset(twitch_events):
+                raise ValueError("Twitch subscriptions must include ChatMessage, StreamOnline and StreamOffline.")
         if key == "inference_timeout" and not 5 <= value <= 120:
             raise ValueError("inference_timeout must be between 5 and 120 seconds")
         if key == "model" and (not value.strip() or len(value) > 200):
