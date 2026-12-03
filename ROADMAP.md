@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 97.3%** (178/183 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).
+**Roadmap completion: 97.3%** (178/183 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort). (178/183 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).
 
 ---
 
@@ -1055,3 +1055,9 @@ The upstream error-log sanitizer also now collapses actual whitespace correctly 
 - [x] Make tree metadata enrichment best-effort. If the tree endpoint rejects a query or is temporarily unavailable, retain the valid sibling GGUF catalogue with unknown sizes rather than failing the entire inspection request. This preserves repository selection and download capability while making suitability estimates explicitly uncertain.
 - [x] Add regression coverage for canonical model-info requests, tree metadata enrichment, HTTP 400 fallback, and tree-only file discovery.
 - [ ] Execute the model-manager and web-app test suites and verify inspection plus a real resumable download from the running Docker container. Automated tests are added but have not been executed; live Hugging Face and container verification remain pending.
+
+
+### Live Docker diagnosis — stale backend image
+
+The supplied container traceback proves the running `/app/model_manager.py` is older than the current `develop` source: it still calls the repository-tree path using the obsolete `expand=true&limit=1000` query and propagates the HTTP 400. The current source omits `expand`, builds the selectable GGUF catalogue from the successful model-info siblings, and treats tree metadata enrichment as best-effort. The direct Hugging Face model-info requests both returned HTTP 200 for `nace-ai/Qwen3.5-9B-GGUF`, confirming repository access and search are not the cause. Rebuild/recreate the backend image, then verify the source inside the running container before retrying the UI. Live deployment verification remains pending; no GitHub Actions were used.
+
