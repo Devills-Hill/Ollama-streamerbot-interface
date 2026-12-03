@@ -756,3 +756,7 @@ The Model Manager now resolves Hugging Face repository metadata to the current d
 ### Model Manager safety and usability expansion
 
 Implemented all five remaining Model Manager roadmap features: hardware-aware suitability guidance (including context/KV-cache and available system RAM), model-card/license/access presentation, cancellable resumable downloads, optional Hugging Face LFS SHA-256 verification, and nested-path/default-branch support using a resolved commit SHA. Only public repositories are downloadable; gated/private and inaccessible repositories fail closed. Suitability is a heuristic, not a benchmark or load guarantee. Added targeted offline regression coverage; tests, actual large-file resume against Hugging Face, live UI checks and RTX 2070 SUPER load-fit verification remain pending.
+
+### Arch Linux Python 3.14 installer recovery
+
+The first real installation report showed that Arch Linux's standard `python -m venv` path can fail while bootstrapping pip through `ensurepip`. The installer now installs Arch's `python-virtualenv` package when system prerequisites are accepted, attempts the standard `venv` path first, and falls back to `python -m virtualenv` when needed. Existing incomplete environments are preserved under a timestamped `.venv.incomplete.*` name instead of being silently reused or deleted. Pip bootstrap, upgrade and requirements-install failures now produce separate actionable messages. This is a code-level recovery path; it has not yet been exercised on the reported PC, so rerun the updated installer to confirm locally.
