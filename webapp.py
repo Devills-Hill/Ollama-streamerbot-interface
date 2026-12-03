@@ -8,6 +8,7 @@ explicit Start/Stop controls for the headless addressed-chat runtime.
 from __future__ import annotations
 
 import json
+import hashlib
 import logging
 import logging.handlers
 import math
@@ -20,6 +21,7 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from datetime import datetime, timezone
 from urllib.parse import urlsplit
 
 import requests
@@ -34,6 +36,7 @@ LOG = logging.getLogger("saint-web")
 DATA_DIR = Path(os.environ.get("APP_DATA_DIR", "/data"))
 SETTINGS_FILE = DATA_DIR / "settings.json"
 VIEWER_MEMORY_FILE = DATA_DIR / "viewer_memory.json"
+AUDIT_FILE = DATA_DIR / "audit.jsonl"
 TOKEN_FILE = DATA_DIR / "web-ui-token"
 HOST = os.environ.get("WEB_HOST", "0.0.0.0")
 PORT = int(os.environ.get("WEB_PORT", "8000"))
@@ -205,6 +208,37 @@ def get_runtime():
                 on_log=lambda message: LOG.info("runtime: %s", message),
             )
         return RUNTIME
+
+
+def append_audit_event(event: str, metadata: dict | None = None) -> None:
+    if event not in {
+        "settings_updated", "runtime_started", "runtime_stopped",
+        "viewer_memory_saved", "viewer_memory_deleted",
+    }:
+        raise ValueError("Unsupported audit event.")
+    safe_metadata = metadata or {}
+    if not isinstance(safe_metadata, dict) or len(safe_metadata) > 12:
+        raise ValueError("Audit metadata must be a small object.")
+    record = {
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "event": event,
+        "metadata": safe_metadata,
+    }
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    if AUDIT_FILE.exists() and AUDIT_FILE.stat().st_size > 5_000_000:
+        rotated = DATA_DIR / "audit.jsonl.1"
+        rotated.unlink(missing_ok=True)
+        os.replace(AUDIT_FILE, rotated)
+        os.chmod(rotated, 0o600)
+    fd = os.open(AUDIT_FILE, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+    try:
+        os.fchmod(fd, 0o600)
+        with os.fdopen(fd, "a", encoding="utf-8") as handle:
+            fd = -1
+            handle.write(json.dumps(record, ensure_ascii=False) + "\\n")
+    finally:
+        if fd >= 0:
+            os.close(fd)
 
 
 def read_viewer_memory() -> dict:
@@ -436,6 +470,7 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 runtime = get_runtime()
                 runtime.start()
+                append_audit_event("runtime_started")
                 self.send_json(202, {"started": True, "runtime": runtime.snapshot()})
             except (ValueError, RuntimeError) as exc:
                 self.send_json(400, {"error": str(exc)[:240]})
@@ -445,6 +480,7 @@ class Handler(BaseHTTPRequestHandler):
                 runtime = RUNTIME
             if runtime:
                 runtime.stop()
+            append_audit_event("runtime_stopped")
             self.send_json(200, {"stopped": True, "runtime": runtime.snapshot() if runtime else {"running": False}})
             return
         try:
@@ -457,10 +493,12 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if self.path == "/api/v1/viewers":
                 viewers = update_viewer_memory(payload)
+                append_audit_event("viewer_memory_saved", {"viewer_id_hash": hashlib.sha256(payload["user_id"].encode()).hexdigest()[:16]})
                 self.send_json(200, {"saved": True, "viewers": viewers})
                 return
             settings = validate_settings(payload)
             atomic_save_settings(settings)
+            append_audit_event("settings_updated", {"keys": sorted(payload.keys())})
             self.send_json(200, {"saved": True, "settings": safe_settings()})
         except (ValueError, TypeError, json.JSONDecodeError) as exc:
             self.send_json(400, {"error": str(exc)[:240]})
@@ -476,6 +514,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         try:
             viewers = delete_viewer_memory(match.group(1))
+            append_audit_event("viewer_memory_deleted", {"viewer_id_hash": hashlib.sha256(match.group(1).encode()).hexdigest()[:16]})
             self.send_json(200, {"deleted": True, "viewers": viewers})
         except (ValueError, TypeError) as exc:
             self.send_json(400, {"error": str(exc)[:240]})
