@@ -257,7 +257,7 @@ class Settings:
             ) as temporary:
                 temporary_path = Path(temporary.name)
                 temporary.write(json.dumps(asdict(self), indent=2))
-                temporary.write("\\n")
+                temporary.write("\n")
             try:
                 temporary_path.chmod(0o600)
             except OSError:
