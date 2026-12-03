@@ -153,6 +153,7 @@ class ModelManagerTests(unittest.TestCase):
                 revision="a" * 40,
             )
             self.assertEqual(Path(result).read_bytes(), payload)
+            self.assertEqual(get.call_args.kwargs["headers"].get("Accept-Encoding"), "identity")
             self.assertFalse((Path(directory) / ".model.gguf.part").exists())
 
     def test_nested_download_rejects_symlink_escape(self):
