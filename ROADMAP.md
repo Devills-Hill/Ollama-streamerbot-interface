@@ -741,7 +741,7 @@ Expanded `install.sh` from a Python-dependency bootstrapper into an interactive 
 ## Model Manager
 
 - [x] Add an in-app Hugging Face GGUF catalogue with repository search and quantization/file selection (implementation added; UI/runtime verification pending).
-- [x] Download selected public GGUF files into an owner-chosen local folder with disk-space checks, progress reporting, atomic completion and partial-file cleanup (implementation and offline regression tests added; tests and live download verification pending).
+- [x] Download selected public GGUF files into an owner-chosen local folder with disk-space checks, progress reporting, atomic completion, invalid-partial cleanup and valid partial retention for resume (implementation and offline regression tests added; tests and live download verification pending).
 - [x] Add model suitability guidance for the RTX 2070 SUPER's 8 GB VRAM, including filename-derived quantization, context/KV-cache reserve and detected available system RAM; warn before downloading impractical choices (heuristic only; runtime fit still needs verification).
 - [x] Display model-card description/metadata and license/access information before installation; distinguish public, gated/private and unavailable repositories (only public downloads are enabled).
 - [x] Add safe download cancellation and resumable HTTP range transfers; retain valid partial files and resume in the same destination when the server supports ranges.
