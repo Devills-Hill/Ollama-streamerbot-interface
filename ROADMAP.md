@@ -1235,3 +1235,12 @@ The Docker web application now starts the chatbot runtime supervisor automatical
 - [x] Preserve existing saved selections when the catalog is refreshed.
 - [ ] Verify catalog rendering, checkbox persistence after reload, and required Twitch ChatMessage/StreamOnline/StreamOffline subscriptions against the target Streamer.bot installation.
 - Note: the event list is dynamically complete for the event sources and events returned by the connected Streamer.bot instance; unavailable integrations or event sources cannot be listed until Streamer.bot exposes them.
+
+### System tab — event category visibility
+
+- [x] Add checkbox controls in the System tab for each event-source category discovered from Streamer.bot.
+- [x] Checked categories remain visible in the event subscription selector; unchecked categories are hidden from that selector.
+- [x] Store visibility preferences in the current browser so they persist across dashboard reloads.
+- [x] Keep hidden categories' existing event subscriptions intact when changing checkboxes in visible categories.
+- [x] Document that category visibility is a UI preference and does not unsubscribe or change event handling.
+- [ ] Verify category visibility and persistence in the target browser with the connected Streamer.bot event catalog.
