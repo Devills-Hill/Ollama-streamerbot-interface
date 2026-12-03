@@ -309,7 +309,7 @@ def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
         match = re.fullmatch(r"bytes \*/(\d+)", content_range)
         response.close()
         if match and offset == int(match.group(1)) and (expected_size is None or offset == expected_size):
-            digest = hashlib.sha256(partial.read_bytes()).hexdigest()
+            digest = _sha256_file(partial)
             with partial.open("rb") as check:
                 if check.read(4) != b"GGUF":
                     partial.unlink(missing_ok=True)
