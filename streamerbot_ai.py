@@ -5150,6 +5150,7 @@ class App(tk.Tk):
         repo_id = self.model_repo_var.get().split("  —  ", 1)[0].strip()
         if not repo_id:
             return
+        self.model_details_var.set(f"Loading model card, access and license metadata for {repo_id}…")
         self.model_download_status_var.set(f"Loading repository metadata and GGUF files from {repo_id}…")
         self.model_file_combo.configure(state="disabled")
         def task():
@@ -5502,6 +5503,9 @@ class App(tk.Tk):
                 elif kind == "model_manager_error":
                     self.model_search_button.configure(state="normal")
                     self.model_file_combo.configure(state="readonly")
+                    self.model_details_var.set(
+                        "Repository unavailable or metadata could not be read: " + str(value)
+                    )
                     self.model_download_status_var.set(value)
                     self.log(value)
                 elif kind == "gpu_telemetry":
