@@ -1,6 +1,7 @@
 """Offline tests for the Docker headless chatbot orchestration."""
 
 import tempfile
+import threading
 import unittest
 from unittest.mock import Mock, patch
 from pathlib import Path
