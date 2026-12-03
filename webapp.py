@@ -966,8 +966,14 @@ class Handler(BaseHTTPRequestHandler):
                         self.send_json(503, {"error": str(exc)[:240]})
                         return
                     except (LookupError, RuntimeError, ValueError) as exc:
-                        self.send_json(422, {"error": f"Could not identify command viewer: {exc}"[:240]})
-                        return
+                        # Viewer lookup is only needed for per-viewer memory. It
+                        # must never block the actual command reply when the
+                        # viewer is absent from Streamer.bot's active-viewer list.
+                        LOG.warning(
+                            "Command viewer lookup unavailable; sending reply without viewer-specific memory (%s).",
+                            type(exc).__name__,
+                        )
+                        viewer_id = None
                 if viewer_id is not None:
                     if not isinstance(viewer_id, str) or not viewer_id.isdigit() or not 1 <= len(viewer_id) <= 32:
                         raise ValueError("Command viewer_id must be a numeric stable Twitch user ID.")
