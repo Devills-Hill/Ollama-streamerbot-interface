@@ -15,8 +15,8 @@ bash install.sh
 ```
 
 The wizard:
-1. Detects your Linux distribution and offers the appropriate system packages (you approve package installation).
-2. Checks Python 3.10+ and Tkinter, creates/reuses `.venv`, and installs the app dependencies.
+1. Installs the system prerequisites before creating the Python environment. On Arch Linux this includes `python`, `python-virtualenv`, `tk`, `git`, `cmake`, `base-devel` and the CUDA Toolkit package. Pacman installs only the named packages; the wizard does not run a full system upgrade.
+2. Checks Python 3.10+ and Tkinter, preserves any broken `.venv` as `.venv.incomplete.*`, creates a fresh environment (preferring `virtualenv` when available), and installs the app dependencies.
 3. Detects NVIDIA GPUs and explicitly identifies the RTX 2070 SUPER and Quadro P4000.
 4. Offers to clone and build the official llama.cpp source with CUDA support. This requires a working NVIDIA driver, CUDA Toolkit (`nvcc`), CMake and a C++ compiler. You can skip this if you already have `llama-server`.
 5. Explains how to choose a GGUF model in the app and connect Streamer.bot and the Twitch bot account.
@@ -53,7 +53,7 @@ The installer currently supports Linux. Windows/macOS setup must be performed ma
 
 **GPU isolation is deliberate:** the managed server sees only the RTX 2070 SUPER. The Quadro P4000 is not a selectable fallback and is not visible to the llama.cpp process. The environment variable is process-scoped, so unrelated transcoding applications retain their normal GPU visibility. If the RTX 2070 SUPER cannot be identified, server startup is blocked. The managed server binds to loopback only; it will not expose the inference API to your LAN.
 
-The server uses `--n-gpu-layers 99` and the configured context size. Actual model fit depends on GGUF quantization, context/KV cache, and available VRAM. The GPU panel also provides on-demand utilization and used/total VRAM readings for both cards through `nvidia-smi`; it is read-only and does not change allocation. The app manages the llama-server process. The guided installer can optionally build llama.cpp with CUDA, but does not install NVIDIA drivers/CUDA or download GGUF model files.
+The server uses `--n-gpu-layers 99` and the configured context size. Actual model fit depends on GGUF quantization, context/KV cache, and available VRAM. The GPU panel also provides on-demand utilization and used/total VRAM readings for both cards through `nvidia-smi`; it is read-only and does not change allocation. The app manages the llama-server process. The guided installer installs the CUDA Toolkit on Arch Linux but never installs or changes NVIDIA driver packages. It can optionally build llama.cpp with CUDA and does not download GGUF model files.
 
 ## RTX 2070 SUPER model and generation starting point
 
