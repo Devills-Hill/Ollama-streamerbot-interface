@@ -5,7 +5,6 @@ import hashlib
 import os
 import re
 import shutil
-import tempfile
 import threading
 from pathlib import Path
 from typing import Callable
@@ -34,7 +33,7 @@ def validate_repo_id(repo_id: str) -> str:
 def validate_repo_path(path: str) -> str:
     value = str(path or "").strip()
     parts = value.split("/")
-    if (not value or len(value) > 500 or value.startswith("/") or "\\\\" in value
+    if (not value or len(value) > 500 or value.startswith("/") or "\\" in value
             or any(part in {"", ".", ".."} for part in parts)
             or not all(re.fullmatch(r"[A-Za-z0-9_.@+() -]{1,180}", part) for part in parts)
             or not value.casefold().endswith(".gguf")):
@@ -44,13 +43,15 @@ def validate_repo_path(path: str) -> str:
 
 def validate_gguf_filename(filename: str) -> str:
     value = str(filename or "").strip()
-    if not value or len(value) > 240 or "/" in value or "\\\\" in value or value in {".", ".."} or not value.casefold().endswith(".gguf"):
+    if not value or len(value) > 240 or "/" in value or "\\" in value or value in {".", ".."} or not value.casefold().endswith(".gguf"):
         raise ValueError("Choose a valid GGUF filename.")
     return value
 
 
 def _json_get(url: str, *, params=None, timeout=15):
     response = requests.get(url, params=params, headers={"Accept": "application/json"}, timeout=timeout)
+    if response.status_code == 404:
+        raise LookupError("Repository or model revision is unavailable (not found or access revoked).")
     response.raise_for_status()
     payload = response.json()
     if not isinstance(payload, (dict, list)):
@@ -274,9 +275,11 @@ def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
         return target
     except DownloadCancelled:
         raise
-    except Exception:
+    except Exception as exc:
+        if isinstance(exc, ValueError) and "SHA-256" in str(exc):
+            partial.unlink(missing_ok=True)
         # Keep a valid prefix only when the server can resume; malformed files are removed.
-        if partial.exists() and partial.stat().st_size >= 4:
+        elif partial.exists() and partial.stat().st_size >= 4:
             with partial.open("rb") as check:
                 if check.read(4) != b"GGUF":
                     partial.unlink(missing_ok=True)
@@ -285,3 +288,4 @@ def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
         raise
     finally:
         response.close()
+
