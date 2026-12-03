@@ -1152,3 +1152,7 @@ The supplied container traceback proves the running `/app/model_manager.py` is o
 ### Live llama.cpp inference startup — December 2026
 
 The target Docker host successfully started the dashboard-selected `Qwen3.5-9B-Q4_K_M.gguf` from the persistent `nr5-models` volume using the RTX 2070 SUPER-pinned inference profile. Operator-provided runtime output confirms llama.cpp logged `model loaded` and began listening on `0.0.0.0:8080`; Docker subsequently reported both `saint-nr5-llama` and `saint-nr5-web` healthy. `nvidia-smi` showed the llama-server process using approximately 5.4 GiB on the RTX 2070 SUPER, while the Quadro P4000 remained available for transcoding. The startup warning about automatic GPU-layer fitting did not prevent model loading. End-to-end chat generation and sustained-load stability are not yet verified. No GitHub Actions were used.
+
+### Live inference model-discovery check — December 2026
+
+The operator verified backend-to-llama.cpp model discovery from inside `saint-nr5-web`: `GET http://llama:8080/v1/models` returned HTTP 200 and listed `/models/Qwen3.5-9B-Q4_K_M.gguf` with GGUF `Q4_K - Medium` quantization, 8,953,803,264 parameters, and a loaded context size of 4,096 tokens. This confirms service networking and model registration; successful chat-completion generation through the dashboard preview remains the next verification step. No GitHub Actions were used.
