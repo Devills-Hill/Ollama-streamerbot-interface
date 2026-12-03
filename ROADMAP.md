@@ -1170,3 +1170,8 @@ The operator verified backend-to-llama.cpp model discovery from inside `saint-nr
 - [x] Distinguish local llama.cpp preview timeouts and request failures from Hugging Face Model Manager failures. Preview timeouts now return HTTP 504 with a local-inference-specific message; other preview transport failures return a local-inference-specific HTTP 502.
 - [x] Add regression coverage for the default preview timeout and configured timeout propagation.
 - [x] Rebuild the running Docker backend and verify actual personality-preview generation against the loaded GGUF model. Target-host API returned HTTP 200 with a non-empty Number 5 response from `Qwen3.5-9B-Q4_K_M.gguf`; no GitHub Actions used.
+
+### Dashboard inference-timeout default consistency
+
+- [x] Align the browser's initial inference-timeout field and missing-setting fallback with the backend's documented 90-second default; existing persisted owner settings continue to take precedence.
+- [ ] Rebuild the dashboard container and verify the field displays 90 seconds when no persisted value exists. Source correction committed; target-browser verification pending. No GitHub Actions were used.
