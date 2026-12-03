@@ -432,7 +432,6 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             self.last_chat_activity = 0.0
             self.proactive_times.clear()
             self.event_reaction_times.clear()
-        self.reset_personality_momentum()
 
     @staticmethod
     def _extract_stream_topics(message: str) -> list[str]:
