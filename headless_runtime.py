@@ -546,7 +546,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 self._log(f"Optional event reaction failed: {type(exc).__name__}")
         threading.Thread(target=send, name="nr5-event-reaction", daemon=True).start()
 
-    def _send_runtime_message(self, answer: str, generation: int) -> bool:
+    def _send_runtime_message(
+        self, answer: str, generation: int, expected_activity: float | None = None,
+    ) -> bool:
         connection = self.connection
         if not answer or not connection:
             return False
@@ -557,8 +559,13 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         for chunk in chunks:
             with self._lock:
                 current_generation = self.session_generation
-            if (generation != current_generation or not self.connected.is_set()
-                    or not self.stream_live.is_set() or connection is not self.connection):
+                activity_unchanged = (
+                    expected_activity is None
+                    or self.last_chat_activity == expected_activity
+                )
+            if (generation != current_generation or not activity_unchanged
+                    or not self.connected.is_set() or not self.stream_live.is_set()
+                    or connection is not self.connection):
                 return False
             connection.request(
                 "SendMessage", timeout=10,
@@ -627,7 +634,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                                    and not self._generation_active and self.event_queue.empty())
                 if (answer and still_quiet and self.connected.is_set() and self.stream_live.is_set()
                         and settings.get("proactive_enabled") is True
-                        and self._send_runtime_message(answer, generation)):
+                        and self._send_runtime_message(
+                            answer, generation, expected_activity=activity,
+                        )):
                     with self._lock:
                         self.proactive_times.append(time.monotonic())
                         self._proactive_sent += 1
