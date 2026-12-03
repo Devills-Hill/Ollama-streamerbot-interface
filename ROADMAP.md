@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 96.4%** (134/139 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).
+**Roadmap completion: NaN%** (0/0 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).
 
 ---
 
@@ -214,6 +214,7 @@ The current application uses the WebSocket for a narrow subscription to chat and
 - [ ] Test the personality with multiple locally loaded llama.cpp GGUF models.
 - [ ] Compare consistency, humour, relevance, response latency and instruction-following across GGUF quantizations.
 - [x] Replace Ollama inference with llama.cpp's OpenAI-compatible API and pin inference to the RTX 2070 SUPER only (stable GPU UUID, process-scoped CUDA_VISIBLE_DEVICES, Quadro P4000 excluded; launch command and regression tests added; tests and live hardware verification pending).
+- [x] Display per-GPU utilization and VRAM usage from `nvidia-smi` for all detected NVIDIA cards, clearly identifying the RTX 2070 SUPER as inference and the Quadro P4000 as reserved for transcoding; parsing regression tests added, live telemetry verification pending.
 - [x] Migrate the repeatable model-evaluation runner to llama.cpp OpenAI-compatible model discovery and chat completions; update regression tests and README instructions.
 - [x] Keep prompt construction model-independent under llama.cpp using the neutral standard profile because its model list does not expose dependable parameter-size metadata.
 - [x] Verify that switching models does not change the character's core identity, boundaries or configured personality traits at the prompt-contract level (the permanent identity/prompt builder is model-independent and regression tests assert invariant identity/boundaries across all eight states; real model output comparison remains pending).
@@ -674,6 +675,8 @@ Replaced the long, implementation-heavy README with a task-oriented guide: quick
 ### llama.cpp inference backend and RTX-only GPU isolation
 
 The chatbot now uses llama.cpp's OpenAI-compatible /v1/models and /v1/chat/completions endpoints for model discovery, preview replies, proactive replies and normal Twitch responses. Ollama-specific model metadata probing was removed; the neutral standard prompt profile preserves the model-independent Number 5 identity. The default local endpoint is http://127.0.0.1:8081/v1.
+
+The GPU panel also offers on-demand `nvidia-smi` telemetry for every detected NVIDIA card: utilization percentage and used/total VRAM. It labels the RTX 2070 SUPER as the inference GPU and the Quadro P4000 as reserved for transcoding; telemetry is read-only and does not change device allocation.
 
 GPU discovery identifies the RTX 2070 SUPER by model name and stable NVIDIA UUID. The launch command sets process-scoped CUDA_VISIBLE_DEVICES to that UUID and uses llama.cpp's visible CUDA0 device. The Quadro P4000 is never a fallback or selectable inference device, and is hidden only from the llama.cpp server process; unrelated transcoding processes retain normal GPU visibility. If the RTX 2070 SUPER cannot be detected, launch command generation fails closed. The app connects to an already-running llama-server; automatic installation, GGUF download, process supervision, GPU telemetry and live hardware verification remain future work.
 
