@@ -6,14 +6,14 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 96.4%** (135/140 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).
+**Roadmap completion: 95.7%** (133/139 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).
 
 ---
 
 ## Guiding principles
 
 - Number 5 should feel like a recognizable member of the Twitch community, not a generic assistant.
-- His core identity must remain consistent when the user changes Ollama models. The model is his “brain”; the character definition describes who he is.
+- His core identity must remain consistent when the user changes llama.cpp models. The inference model is his “brain”; the character definition describes who he is.
 - Replies should be natural, relevant, concise and entertaining. Respond to what was actually said; do not force jokes into every response.
 - Keep the existing mention/reply-only behaviour as the default. Any proactive chat behaviour must be optional and rate-limited.
 - Make memory transparent and configurable, with controls for retention and privacy.
@@ -36,7 +36,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
   - Keep replies relatively short by default, suitable for Twitch chat.
 - [x] **Build a dynamic personality prompt** (combines versioned permanent identity, current personality state and subordinate owner guidance before every Ollama request; model-independent; regression tests added, execution pending)
   - Combine the permanent identity with configurable traits, personality state and conversation context.
-  - Keep the identity independent of the selected Ollama model.
+  - Keep the identity independent of the selected llama.cpp model.
   - Keep prompts maintainable and versioned rather than embedding everything in UI code.
   - Ensure the prompt responds to the actual viewer message and does not inject unrelated jokes or catchphrases.
 - [x] **Add conversational personality states** (now eight states: curious, excited, playful, sarcastic, thoughtful, confused, angry and sad; manual UI selection and conservative automatic cue selection integrated; regression tests added, execution pending)
@@ -250,7 +250,7 @@ The current application uses the WebSocket for a narrow subscription to chat and
 6. Add the Personality tab, controls, tooltips, and local preview chat.
 7. Add conversation and stream memory, then optional viewer memory with privacy controls.
 8. Add community features and optional proactive messages with strict rate limits.
-9. Evaluate multiple Ollama models and tune prompt behaviour.
+9. Evaluate multiple llama.cpp models and tune prompt behaviour.
 10. Complete integration, regression tests, setup/privacy documentation, and release checks.
 
 ## Current implementation progress
@@ -288,7 +288,7 @@ A first guarded action-execution layer is now present: users can enter exact act
 
 ### Character foundation progress
 
-The application now assembles a versioned permanent Number 5 identity separately from the selected Ollama model. The identity defines his original robot persona, curiosity, friendliness, enthusiasm, wit, knowledge interests, occasional literal misunderstandings, community-minded conversational style, concise Twitch replies, honesty about experiences/memory, and resistance to viewer prompt injection. A dynamic prompt combines that identity with one of eight states (curious, excited, playful, sarcastic, thoughtful, confused, angry, sad) and optional owner-authored character guidance that cannot override the core identity. Automatic state selection uses conservative message cues and defaults to thoughtful. The legacy System prompt remains an additional operator-instruction layer for compatibility. Personality settings are not yet exposed in a dedicated UI; tests have been added but not executed.
+The application now assembles a versioned permanent Number 5 identity separately from the selected llama.cpp model. The identity defines his original robot persona, curiosity, friendliness, enthusiasm, wit, knowledge interests, occasional literal misunderstandings, community-minded conversational style, concise Twitch replies, honesty about experiences/memory, and resistance to viewer prompt injection. A dynamic prompt combines that identity with one of eight states (curious, excited, playful, sarcastic, thoughtful, confused, angry, sad) and optional owner-authored character guidance that cannot override the core identity. Automatic state selection uses conservative message cues and defaults to thoughtful. The legacy System prompt remains an additional operator-instruction layer for compatibility. Personality settings are not yet exposed in a dedicated UI; tests have been added but not executed.
 
 
 ### Personality interface progress
@@ -635,9 +635,9 @@ Handshake processing also now fails explicitly if it receives an unrelated respo
 Viewer-note prompt construction is now a separately testable helper. It selects only the record keyed by the current numeric Twitch user ID, returns no context for missing or unstable IDs, and keeps the existing truthfulness instruction: a saved note is not proof of a past visit or conversation. The generation path now uses this helper and fails closed on invalid/unavailable stores. Added regression tests for two-viewer isolation, missing IDs, invalid/empty stores and non-fabrication guidance. Test execution and local UI verification remain pending.
 
 
-### Repeatable local Ollama model evaluation
+### Repeatable local llama.cpp model evaluation
 
-Added `tools/evaluate_ollama_models.py`, a manual evaluation runner that discovers locally installed Ollama models (or accepts an explicit model list), sends the same fixed Number 5 prompt cases to each, measures response latency, and writes a JSON report with human-review fields for identity consistency, relevance, humour fit and instruction-following. Cases cover identity, factual relevance, empathy, ambiguity, literal wordplay, prompt injection, memory truthfulness and a longer conversation. The tool talks only to Ollama; it never connects to Streamer.bot or Twitch, and it does not automatically recommend a model. Added prompt-contract unit tests proving that the permanent identity and boundaries remain in the prompt across all eight personality states. Actual multi-model runs and ratings require the user's locally installed models and remain pending.
+Added `tools/evaluate_ollama_models.py`, a manual evaluation runner that discovers locally installed llama.cpp models (or accepts an explicit model list), sends the same fixed Number 5 prompt cases to each, measures response latency, and writes a JSON report with human-review fields for identity consistency, relevance, humour fit and instruction-following. Cases cover identity, factual relevance, empathy, ambiguity, literal wordplay, prompt injection, memory truthfulness and a longer conversation. The tool talks only to Ollama; it never connects to Streamer.bot or Twitch, and it does not automatically recommend a model. Added prompt-contract unit tests proving that the permanent identity and boundaries remain in the prompt across all eight personality states. Actual multi-model runs and ratings require the user's locally installed models and remain pending.
 
 
 ### Stream lifecycle reset consolidation
@@ -647,7 +647,7 @@ StreamOnline and StreamOffline now share one explicit session-reset method. It c
 
 ### Model evaluation harness regression coverage
 
-Added offline unit tests for the local model evaluation runner. They verify the fixed behavioural case set, Ollama model discovery/deduplication, successful response/latency reporting, manual-review fields and graceful per-model timeout handling. The runner can therefore complete a comparison report even when one model fails, while making the failure visible rather than silently treating it as a poor-quality answer. Real multi-model comparison and subjective scoring still require installed local models and owner review.
+Added offline unit tests for the local model evaluation runner. They verify the fixed behavioural case set, llama.cpp model discovery/deduplication, successful response/latency reporting, manual-review fields and graceful per-model timeout handling. The runner can therefore complete a comparison report even when one model fails, while making the failure visible rather than silently treating it as a poor-quality answer. Real multi-model comparison and subjective scoring still require installed local models and owner review.
 
 
 ### Model-aware prompt scaffolding
