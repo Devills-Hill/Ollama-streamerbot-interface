@@ -134,24 +134,20 @@ class ModelManagerTests(unittest.TestCase):
         self.assertEqual(details["siblings"][0]["rfilename"], "model.gguf")
         self.assertEqual(get.call_args.kwargs["params"], {"blobs": "true"})
 
-    @patch("model_manager._tree_page")
     @patch("model_manager.get_model_details")
-    def test_nested_gguf_files_use_resolved_default_revision_and_checksum(self, details, tree):
-        details.return_value = {"id": "owner/model", "sha": "b" * 40}
-        tree.return_value = [
-            {"type": "file", "path": "model-Q4.gguf", "size": 123},
-            {"type": "file", "path": "quantized/model-Q5.gguf", "size": 456,
-             "lfs": {"oid": "sha256:" + "c" * 64, "size": 456}},
-            {"type": "file", "path": "README.md", "size": 10},
-            {"type": "directory", "path": "folder"},
-            {"type": "file", "path": "../escape.gguf", "size": 10},
-        ]
+    def test_nested_gguf_files_use_resolved_default_revision_and_checksum(self, details):
+        details.return_value = {"id": "owner/model", "sha": "b" * 40, "siblings": [
+            {"rfilename": "model-Q4.gguf", "size": 123},
+            {"rfilename": "quantized/model-Q5.gguf", "size": 456,
+             "lfs": {"sha256": "c" * 64, "size": 456}},
+            {"rfilename": "README.md", "size": 10},
+            {"rfilename": "../escape.gguf", "size": 10},
+        ]}
         rows = list_gguf_files("owner/model")
         self.assertEqual([row["path"] for row in rows],
                          ["model-Q4.gguf", "quantized/model-Q5.gguf"])
         self.assertEqual(rows[1]["sha256"], "c" * 64)
         self.assertEqual(rows[0]["revision"], "b" * 40)
-        tree.assert_called_once_with("owner/model", "b" * 40, 15)
 
     def test_suitability_handles_unknown_quantization_without_crashing(self):
         result = estimate_model_suitability("custom-model.gguf", 4 * 1024 ** 3,
