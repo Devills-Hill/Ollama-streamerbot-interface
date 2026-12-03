@@ -1039,3 +1039,8 @@ The repository tree request combined `expand=true` with a 1000-entry page limit.
 ### Replace fragile repository-tree inspection with model file metadata
 
 The previous inspection path depended on a second `/tree/{revision}` request, which repeatedly returned HTTP 400 for a real public GGUF repository. Repository inspection now requests the documented model-info file metadata (`blobs=true`) in the initial model metadata call and derives GGUF paths, byte sizes and LFS SHA-256 values from its `siblings` entries. This removes the failing tree endpoint and the extra network round trip, while retaining revision pinning, safe relative-path validation and checksum extraction. Regression tests cover the metadata query and nested GGUF sibling parsing. Tests and live inspection have not been run here. No GitHub Actions were used.
+
+
+### Hugging Face inspection fallback and upstream diagnostics
+
+Repository inspection now retries the standard model-info endpoint without the optional `blobs=true` metadata flag when the Hub explicitly rejects that flag with HTTP 400. The repository's file names and revision remain available from the fallback response; size and LFS checksum are treated as unknown when the Hub omits them, while the downloader retains its GGUF signature and transfer-length checks. Failed upstream requests now log a bounded response-body excerpt (without request headers or full URLs) so a future Hub-side rejection is diagnosable instead of appearing as a generic outage. Added regression coverage for the fallback path. Tests and live Hugging Face inspection remain unverified; no GitHub Actions were used.
