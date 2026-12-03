@@ -8,6 +8,7 @@ from collections import deque
 import hashlib
 import json
 import math
+import os
 import queue
 import re
 import subprocess
@@ -166,6 +167,10 @@ class Settings:
                 candidate.ollama_url = defaults.ollama_url
             if not isinstance(candidate.llama_cpp_gpu_uuid, str) or not re.fullmatch(r"GPU-[A-Za-z0-9-]+", candidate.llama_cpp_gpu_uuid):
                 candidate.llama_cpp_gpu_uuid = ""
+            if not isinstance(candidate.llama_server_executable, str) or not candidate.llama_server_executable.strip():
+                candidate.llama_server_executable = defaults.llama_server_executable
+            if not isinstance(candidate.llama_model_path, str):
+                candidate.llama_model_path = ""
             return candidate
         except (OSError, ValueError, TypeError):
             return cls()
@@ -4730,15 +4735,17 @@ class App(tk.Tk):
             return
         try:
             parsed = urlsplit(self.settings.ollama_url)
+            if parsed.username or parsed.password:
+                raise ValueError("Do not embed credentials in the local llama.cpp URL.")
             host = parsed.hostname or ""
             port = parsed.port or (443 if parsed.scheme == "https" else 80)
-            if parsed.scheme != "http":
-                raise ValueError("Managed llama-server currently supports local http:// URLs only.")
+            if parsed.scheme != "http" or parsed.path.rstrip("/") != "/v1" or parsed.query or parsed.fragment:
+                raise ValueError("Managed llama-server requires a local http:// URL ending in /v1, without query or fragment.")
             command = App.build_llama_server_command(
                 self.settings.llama_server_executable, str(model_path), gpu_uuid,
                 host, port, self.settings.num_ctx,
             )
-            environment = dict(__import__("os").environ)
+            environment = dict(os.environ)
             environment["CUDA_VISIBLE_DEVICES"] = gpu_uuid
             self.llama_server_process = subprocess.Popen(
                 command, env=environment, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -4768,7 +4775,7 @@ class App(tk.Tk):
 
     def _watch_llama_server(self, process):
         code = process.wait()
-        self.events.put(("llama_server_exit", str(code)))
+        self.events.put(("llama_server_exit", (process, code)))
 
     def stop_llama_server(self, quiet: bool = False):
         process = self.llama_server_process
@@ -4925,9 +4932,11 @@ class App(tk.Tk):
                 elif kind == "gpu_telemetry":
                     self.gpu_telemetry_var.set(value)
                 elif kind == "llama_server_exit":
-                    self.llama_server_process = None
-                    self.server_button.configure(state="normal")
-                    self.server_status_var.set(f"llama-server exited (code {value}).")
+                    process, code = value
+                    if self.llama_server_process is process:
+                        self.llama_server_process = None
+                        self.server_button.configure(state="normal")
+                        self.server_status_var.set(f"llama-server exited (code {code}).")
         except queue.Empty:
             pass
         except tk.TclError:
