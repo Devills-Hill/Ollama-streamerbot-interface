@@ -1076,6 +1076,7 @@ The supplied container traceback proves the running `/app/model_manager.py` is o
 - [ ] Execute the model-manager tests and verify the live Model Manager only displays GGUF weights; no GitHub Actions were used.
 
 ### Paste-to-inspect Hugging Face repository links
+- [x] Accept direct Hugging Face GGUF file links using `/resolve/` or `/blob/`, extract the repository and GGUF path, inspect the repository, and automatically select the matching file; implementation committed, regression/runtime verification pending.
 
 - [x] Allow the Model Manager inspection endpoint to accept either a validated `owner/model` ID or a direct HTTPS `https://huggingface.co/owner/model` URL; reject other hosts, insecure URLs, query strings, fragments, and non-repository paths.
 - [x] Update the Model Manager so a pasted repository URL can be inspected directly without searching first; retain the existing search-and-select workflow.
