@@ -348,7 +348,9 @@ def start_model_download(payload: object) -> None:
     # Never trust file metadata supplied by the browser for disk preflight or
     # download integrity. Re-resolve the repository catalogue server-side and
     # require the selected path/revision/size/checksum to match its current entry.
-    catalogue = list_gguf_files(repo_id)
+    # Reuse the metadata already resolved above so access validation and
+    # catalogue validation use the same immutable repository revision.
+    catalogue = list_gguf_files(repo_id, details=details)
     selected = next((item for item in catalogue if item["path"] == path), None)
     if (selected is None or selected["revision"] != revision
             or selected["size"] != size
