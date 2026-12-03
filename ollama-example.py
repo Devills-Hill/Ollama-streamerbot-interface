@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Drop-in Streamer.bot command client for Saint Prototype NR5.
 
-Keep existing command arguments unchanged, for example:
-    ollama-example.py %username% tell a joke about their score!
+Pass the invoking Twitch user ID and the exact RNG result so the backend can
+remember the last five fictional command stats for that viewer:
+    ollama-example.py --viewer-id %userId% --measurement %randomNumber% %username% tell a joke about their score!
 """
 
 import argparse
