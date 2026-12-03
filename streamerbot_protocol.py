@@ -213,8 +213,6 @@ class StreamerBotProtocol:
         )
 
     @staticmethod
-
-    @staticmethod
     def validate_hello_packet(packet: Any) -> tuple[dict[str, Any], dict[str, str]]:
         """Validate the initial WebSocket Hello packet before using instance/auth data."""
         if not isinstance(packet, dict) or packet.get("request") != "Hello":
