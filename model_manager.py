@@ -243,6 +243,12 @@ def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
         return target
     headers = {"Range": f"bytes={offset}-"} if offset else {}
     response = requests.get(url, stream=True, allow_redirects=True, timeout=timeout, headers=headers)
+    final = urlparse(response.url)
+    host = final.hostname or ""
+    if final.scheme != "https" or not (host in TRUSTED_DOWNLOAD_HOSTS or host.endswith(".xethub.hf.co")
+                                       or host.endswith(".hf.co") or host.endswith(".huggingface.co")):
+        response.close()
+        raise ValueError("Hugging Face redirected the download to an untrusted host.")
     if offset and response.status_code == 416:
         content_range = response.headers.get("Content-Range", "")
         match = re.fullmatch(r"bytes \*/(\d+)", content_range)
@@ -266,12 +272,6 @@ def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
     except Exception:
         response.close()
         raise
-    final = urlparse(response.url)
-    host = final.hostname or ""
-    if final.scheme != "https" or not (host in TRUSTED_DOWNLOAD_HOSTS or host.endswith(".xethub.hf.co")
-                                       or host.endswith(".hf.co") or host.endswith(".huggingface.co")):
-        response.close()
-        raise ValueError("Hugging Face redirected the download to an untrusted host.")
     if offset and response.status_code != 206:
         response.close()
         partial.unlink(missing_ok=True)
