@@ -208,7 +208,7 @@ def save_viewer_memory(records: dict) -> dict:
                                          prefix=".viewer-memory-", suffix=".tmp",
                                          delete=False) as handle:
             temporary = Path(handle.name)
-            handle.write(json.dumps(cleaned, ensure_ascii=False, indent=2) + "\\n")
+            handle.write(json.dumps(cleaned, ensure_ascii=False, indent=2) + "\n")
         temporary.chmod(0o600)
         os.replace(temporary, VIEWER_MEMORY_FILE)
         temporary = None
