@@ -249,7 +249,7 @@ class StreamerBotConnection:
         except (TypeError, ValueError):
             # A malformed individual event must not tear down an otherwise
             # healthy WebSocket session and trigger a needless reconnect.
-            self.on_log("Ignored malformed Streamer.bot event envelope.")
+            self._log("Ignored malformed Streamer.bot event envelope.")
             return
         self._event({
             "timestamp": normalized.timestamp,
@@ -263,7 +263,7 @@ class StreamerBotConnection:
         delay = self.reconnect_min
         while not self.stop_event.is_set():
             try:
-                self.on_status("Connecting")
+                self._status("Connecting")
                 new_socket = websocket.create_connection(
                     self.url, timeout=2, enable_multithread=True
                 )
@@ -274,7 +274,7 @@ class StreamerBotConnection:
                     raise ConnectionError("Streamer.bot connection was stopped during connect.")
                 hello = json.loads(self._socket.recv())
                 info, auth = StreamerBotProtocol.validate_hello_packet(hello)
-                self.on_log(
+                self._log(
                     "Connected to " + str(info.get("name", "Streamer.bot")) +
                     " " + str(info.get("version", ""))
                 )
@@ -289,8 +289,8 @@ class StreamerBotConnection:
                     raise ConnectionError("Streamer.bot connection was stopped during subscription.")
                 self.connected.set()
                 delay = self.reconnect_min
-                self.on_status("Connected")
-                self.on_log("Streamer.bot event subscriptions acknowledged")
+                self._status("Connected")
+                self._log("Streamer.bot event subscriptions acknowledged")
                 while not self.stop_event.is_set():
                     try:
                         raw = self._socket.recv()
@@ -304,8 +304,8 @@ class StreamerBotConnection:
             except Exception as exc:
                 self.connected.clear()
                 if not self.stop_event.is_set():
-                    self.on_log(f"Streamer.bot connection error ({type(exc).__name__}): {exc}")
-                    self.on_status(f"Reconnecting in {delay:g}s")
+                    self._log(f"Streamer.bot connection error ({type(exc).__name__}): {exc}")
+                    self._status(f"Reconnecting in {delay:g}s")
                     self.stop_event.wait(delay)
                     delay = min(delay * 2, self.reconnect_max)
             finally:
@@ -319,4 +319,4 @@ class StreamerBotConnection:
                         current.close()
                     except Exception:
                         pass
-        self.on_status("Disconnected")
+        self._status("Disconnected")
