@@ -6,6 +6,28 @@ import streamerbot_ai
 
 
 class LlamaCppBackendTests(unittest.TestCase):
+    @patch("streamerbot_ai.llama_chat_completion")
+    def test_smoke_test_performs_generation_and_returns_assistant_text(self, completion):
+        completion.return_value = {
+            "choices": [{"message": {"role": "assistant", "content": "Hello from local inference"}}]
+        }
+        reply = streamerbot_ai.llama_smoke_test(
+            "http://127.0.0.1:8081/v1", "test.gguf",
+            {"temperature": 0.5}, timeout=12,
+        )
+        self.assertEqual(reply, "Hello from local inference")
+        completion.assert_called_once_with(
+            "http://127.0.0.1:8081/v1", "test.gguf",
+            [{"role": "user", "content": "For a connection check, reply with a short greeting."}],
+            {"temperature": 0.5}, 12,
+        )
+
+    @patch("streamerbot_ai.llama_chat_completion")
+    def test_smoke_test_rejects_malformed_model_response(self, completion):
+        completion.return_value = {"choices": []}
+        with self.assertRaises(ValueError):
+            streamerbot_ai.llama_smoke_test("http://127.0.0.1:8081/v1", "model", {}, 5)
+
     def test_extracts_openai_compatible_assistant_text(self):
         payload = {"choices": [{"message": {"role": "assistant", "content": "  Hello!  "}}]}
         self.assertEqual(streamerbot_ai.llama_response_text(payload), "Hello!")
