@@ -948,3 +948,8 @@ A focused review caught an unmatched closing parenthesis in the GGUF suitability
 ### GGUF catalogue validation hardening
 
 A review of the web Model Manager found that the authenticated download endpoint trusted browser-supplied repository revision, file size and checksum after checking only that the repository was public. The endpoint now resolves the current Hugging Face GGUF catalogue server-side and requires the selected path, revision, size and SHA-256 to match the catalogue before starting a download; malformed non-hex checksums are rejected immediately. Regression tests cover tampered size metadata and malformed checksums. These tests have not been executed. No GitHub Actions were used.
+
+
+### Model catalogue outage handling
+
+A control-plane review found that Hugging Face network failures during model search/details/download validation could escape the API handler without a useful JSON response. The model search and POST model-management paths now catch Requests transport errors, log only the exception class, and return a stable HTTP 502 response that does not expose upstream details. Regression tests cover search connection failures and model-details timeouts. Tests have not been executed. No GitHub Actions were used.
