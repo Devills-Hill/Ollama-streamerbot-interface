@@ -1,0 +1,63 @@
+"""Tests for the headless Streamer.bot WebSocket transport."""
+
+import unittest
+from unittest.mock import Mock, patch
+
+from streamerbot_connection import StreamerBotConnection
+
+
+class StreamerBotConnectionTests(unittest.TestCase):
+    def make_connection(self, **kwargs):
+        return StreamerBotConnection(
+            "ws://127.0.0.1:8080/",
+            {"Twitch": ["ChatMessage", "StreamOnline"]},
+            **kwargs,
+        )
+
+    def test_requires_websocket_url_and_valid_configuration(self):
+        with self.assertRaises(ValueError):
+            StreamerBotConnection("http://127.0.0.1:8080/", {})
+        with self.assertRaises(ValueError):
+            StreamerBotConnection("ws://127.0.0.1:8080/", {}, password=object())
+
+    def test_authentication_uses_streamerbot_challenge_response(self):
+        connection = self.make_connection(password="local-secret")
+        connection._handshake_request = Mock(return_value={"status": "ok"})
+        connection._authenticate({"salt": "salt", "challenge": "challenge"})
+        payload = connection._handshake_request.call_args.args[0]
+        self.assertEqual(payload["request"], "Authenticate")
+        self.assertTrue(payload["authentication"])
+        self.assertNotIn("local-secret", payload["authentication"])
+
+    def test_authentication_failure_is_rejected(self):
+        connection = self.make_connection(password="local-secret")
+        connection._handshake_request = Mock(return_value={"status": "error"})
+        with self.assertRaises(PermissionError):
+            connection._authenticate({"salt": "salt", "challenge": "challenge"})
+
+    def test_event_callback_receives_normalized_envelope(self):
+        received = []
+        connection = self.make_connection(on_event=received.append)
+        packet = {
+            "event": {"source": "Twitch", "type": "ChatMessage"},
+            "data": {"message": "hello"},
+            "timeStamp": "2026-12-03T10:00:00Z",
+        }
+        connection._emit_event(packet)
+        self.assertEqual(received[0]["source"], "Twitch")
+        self.assertEqual(received[0]["type"], "ChatMessage")
+        self.assertEqual(received[0]["data"], {"message": "hello"})
+        self.assertEqual(received[0]["raw"], packet)
+
+    def test_start_is_idempotent(self):
+        connection = self.make_connection()
+        worker = Mock()
+        worker.is_alive.return_value = True
+        connection._thread = worker
+        with patch("streamerbot_connection.threading.Thread") as thread:
+            connection.start()
+        thread.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()
