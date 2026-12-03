@@ -49,6 +49,33 @@ class StreamerBotConnectionTests(unittest.TestCase):
         self.assertEqual(received[0]["data"], {"message": "hello"})
         self.assertEqual(received[0]["raw"], packet)
 
+    def test_correlated_request_waits_for_matching_response(self):
+        connection = self.make_connection()
+        connection.connected.set()
+        sent = []
+
+        def send(payload):
+            sent.append(payload)
+            connection._dispatch_packet({
+                "id": payload["id"],
+                "status": "ok",
+                "result": {"accepted": True},
+            })
+
+        connection._send = send
+        response = connection.request("GetInfo", timeout=1)
+        self.assertEqual(response["result"], {"accepted": True})
+        self.assertEqual(sent[0]["request"], "GetInfo")
+
+    def test_request_rejects_reserved_fields_and_invalid_names(self):
+        connection = self.make_connection()
+        with self.assertRaises(ValueError):
+            connection.request("Bad Request")
+        with self.assertRaises(ValueError):
+            connection.request("GetInfo", id="spoofed")
+        with self.assertRaises(ValueError):
+            connection.request("GetInfo", timeout=float("inf"))
+
     def test_start_is_idempotent(self):
         connection = self.make_connection()
         worker = Mock()
