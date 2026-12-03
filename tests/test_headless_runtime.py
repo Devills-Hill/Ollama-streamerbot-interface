@@ -174,6 +174,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
         before = dict(runtime.stream_topic_counts)
         runtime._remember_stream_context("My email is viewer@example.com and password is secret")
         self.assertEqual(runtime.stream_topic_counts, before)
+        self.assertNotIn("alice", HeadlessChatbotRuntime._extract_stream_topics("I built a robot with Alice"))
         runtime._reset_stream_context()
         self.assertEqual(runtime.stream_topic_counts, {})
 
