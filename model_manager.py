@@ -1,14 +1,12 @@
-"""Hugging Face GGUF catalogue and safe local model downloader.
-
-Only public Hugging Face model metadata and GGUF files are supported. Downloads
-are streamed to a temporary file and atomically renamed after validation.
-"""
+"""Hugging Face GGUF discovery, suitability guidance and resumable installation."""
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 import shutil
 import tempfile
+import threading
 from pathlib import Path
 from typing import Callable
 from urllib.parse import quote, urlparse
@@ -18,8 +16,12 @@ import requests
 HF_API = "https://huggingface.co/api"
 HF_HOST = "huggingface.co"
 MAX_RESULTS = 50
-MAX_METADATA_BYTES = 8 * 1024 * 1024
 CHUNK_SIZE = 1024 * 1024
+TRUSTED_DOWNLOAD_HOSTS = {"huggingface.co"}
+
+
+class DownloadCancelled(Exception):
+    """Raised when the caller safely cancels a download; its partial file is retained."""
 
 
 def validate_repo_id(repo_id: str) -> str:
@@ -29,144 +31,257 @@ def validate_repo_id(repo_id: str) -> str:
     return value
 
 
+def validate_repo_path(path: str) -> str:
+    value = str(path or "").strip()
+    parts = value.split("/")
+    if (not value or len(value) > 500 or value.startswith("/") or "\\\\" in value
+            or any(part in {"", ".", ".."} for part in parts)
+            or not all(re.fullmatch(r"[A-Za-z0-9_.@+() -]{1,180}", part) for part in parts)
+            or not value.casefold().endswith(".gguf")):
+        raise ValueError("Repository path must be a safe relative GGUF path.")
+    return value
+
+
 def validate_gguf_filename(filename: str) -> str:
     value = str(filename or "").strip()
-    if (not value or len(value) > 240 or value in {".", ".."}
-            or "/" in value or "\\" in value or not value.casefold().endswith(".gguf")):
-        raise ValueError("Choose a single GGUF filename from the repository.")
+    if not value or len(value) > 240 or "/" in value or "\\\\" in value or value in {".", ".."} or not value.casefold().endswith(".gguf"):
+        raise ValueError("Choose a valid GGUF filename.")
     return value
+
+
+def _json_get(url: str, *, params=None, timeout=15):
+    response = requests.get(url, params=params, headers={"Accept": "application/json"}, timeout=timeout)
+    response.raise_for_status()
+    payload = response.json()
+    if not isinstance(payload, (dict, list)):
+        raise ValueError("Hugging Face returned invalid metadata.")
+    return payload
+
+
+def get_model_details(repo_id: str, timeout: float = 15) -> dict:
+    repo_id = validate_repo_id(repo_id)
+    data = _json_get(f"{HF_API}/models/{quote(repo_id, safe='/')}", timeout=timeout)
+    if not isinstance(data, dict):
+        raise ValueError("Hugging Face returned invalid model metadata.")
+    gated = data.get("gated", False)
+    private = data.get("private", False)
+    access = "gated" if gated else ("private" if private else "public")
+    card = data.get("cardData") if isinstance(data.get("cardData"), dict) else {}
+    license_id = card.get("license") or data.get("license")
+    sha = data.get("sha")
+    if not isinstance(sha, str) or not re.fullmatch(r"[0-9a-fA-F]{7,64}", sha):
+        sha = None
+    return {
+        "id": repo_id, "access": access, "gated": bool(gated), "private": bool(private),
+        "license": str(license_id)[:100] if license_id else "Not declared",
+        "pipeline_tag": str(data.get("pipeline_tag") or "")[:100],
+        "downloads": data.get("downloads", 0) if isinstance(data.get("downloads"), int) else 0,
+        "likes": data.get("likes", 0) if isinstance(data.get("likes"), int) else 0,
+        "sha": sha, "card": {k: str(v)[:2000] for k, v in card.items()
+                               if k in {"license", "language", "base_model", "tags"} and isinstance(v, (str, list))},
+        "description": str(card.get("description") or "")[:2000],
+    }
 
 
 def search_gguf_models(query: str, limit: int = 20, timeout: float = 15) -> list[dict]:
     query = str(query or "").strip()
-    if len(query) > 100:
-        raise ValueError("Search text must be 100 characters or fewer.")
-    if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= MAX_RESULTS:
-        raise ValueError("Result limit is outside the supported range.")
-    response = requests.get(
-        f"{HF_API}/models",
-        params={"search": query, "filter": "gguf", "sort": "downloads",
-                "direction": "-1", "limit": limit},
-        headers={"Accept": "application/json"},
-        timeout=timeout,
-    )
-    response.raise_for_status()
-    payload = response.json()
+    if len(query) > 100 or not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= MAX_RESULTS:
+        raise ValueError("Search text or result limit is outside the supported range.")
+    payload = _json_get(f"{HF_API}/models", params={"search": query, "filter": "gguf",
+                        "sort": "downloads", "direction": "-1", "limit": limit}, timeout=timeout)
     if not isinstance(payload, list):
         raise ValueError("Hugging Face returned an invalid model catalogue.")
-    results = []
+    rows = []
     for item in payload[:limit]:
-        if not isinstance(item, dict):
-            continue
-        repo_id = item.get("id")
-        if not isinstance(repo_id, str):
+        if not isinstance(item, dict) or not isinstance(item.get("id"), str):
             continue
         try:
-            repo_id = validate_repo_id(repo_id)
+            repo_id = validate_repo_id(item["id"])
         except ValueError:
             continue
-        downloads = item.get("downloads", 0)
-        results.append({
-            "id": repo_id,
-            "downloads": downloads if isinstance(downloads, int) and not isinstance(downloads, bool) else 0,
-            "likes": item.get("likes", 0) if isinstance(item.get("likes", 0), int) else 0,
-        })
-    return results
+        rows.append({"id": repo_id, "downloads": item.get("downloads", 0)
+                     if isinstance(item.get("downloads"), int) else 0,
+                     "likes": item.get("likes", 0) if isinstance(item.get("likes"), int) else 0})
+    return rows
+
+
+def _tree_page(repo_id: str, revision: str, timeout: float):
+    url = f"{HF_API}/models/{quote(repo_id, safe='/')}/tree/{quote(revision, safe='')}"
+    params = {"recursive": "true", "expand": "true", "limit": 1000}
+    seen = set()
+    rows = []
+    for _ in range(100):
+        if url in seen:
+            break
+        seen.add(url)
+        response = requests.get(url, params=params, headers={"Accept": "application/json"}, timeout=timeout)
+        response.raise_for_status()
+        payload = response.json()
+        if not isinstance(payload, list):
+            raise ValueError("Hugging Face returned an invalid repository file list.")
+        rows.extend(payload)
+        next_url = response.links.get("next", {}).get("url")
+        if not next_url:
+            break
+        parsed = urlparse(next_url)
+        if parsed.scheme != "https" or parsed.hostname != HF_HOST:
+            raise ValueError("Hugging Face returned an untrusted pagination URL.")
+        url, params = next_url, None
+    return rows
 
 
 def list_gguf_files(repo_id: str, timeout: float = 15) -> list[dict]:
-    repo_id = validate_repo_id(repo_id)
-    response = requests.get(
-        f"{HF_API}/models/{quote(repo_id, safe='/')}/tree/main",
-        params={"recursive": "true", "expand": "false"},
-        headers={"Accept": "application/json"},
-        timeout=timeout,
-    )
-    response.raise_for_status()
-    payload = response.json()
-    if not isinstance(payload, list):
-        raise ValueError("Hugging Face returned an invalid repository file list.")
+    details = get_model_details(repo_id, timeout)
+    revision = details["sha"]
+    if not revision:
+        raise ValueError("Could not resolve a stable repository revision.")
+    payload = _tree_page(details["id"], revision, timeout)
     files = []
     for item in payload:
         if not isinstance(item, dict) or item.get("type") == "directory":
             continue
         path = item.get("path")
-        if not isinstance(path, str) or not path.casefold().endswith(".gguf"):
-            continue
-        # The download UI supports files at repository root only, avoiding path traversal.
         try:
-            filename = validate_gguf_filename(path)
+            safe_path = validate_repo_path(path)
         except ValueError:
             continue
         size = item.get("size")
+        lfs = item.get("lfs") if isinstance(item.get("lfs"), dict) else {}
         if not isinstance(size, int) or isinstance(size, bool) or size <= 0:
-            lfs = item.get("lfs")
-            size = lfs.get("size") if isinstance(lfs, dict) else None
+            size = lfs.get("size")
         if not isinstance(size, int) or isinstance(size, bool) or size <= 0:
             size = None
-        files.append({"filename": filename, "size": size})
-    return sorted(files, key=lambda row: row["filename"].casefold())
+        oid = lfs.get("oid")
+        checksum = oid.split(":", 1)[1].lower() if isinstance(oid, str) and oid.startswith("sha256:") else None
+        files.append({"filename": safe_path.rsplit("/", 1)[-1], "path": safe_path,
+                      "size": size, "sha256": checksum, "revision": revision})
+    return sorted(files, key=lambda row: row["path"].casefold())
+
+
+def estimate_model_suitability(filename: str, file_size: int | None, context_tokens: int = 4096,
+                               system_ram_gib: float | None = None, vram_gib: float = 8.0) -> dict:
+    """Conservative fit heuristic for RTX 2070 SUPER; never guarantees a model will fit."""
+    name = str(filename or "").upper()
+    match = re.search(r"Q([2-8])(?:_[A-Z0-9]+)?", name)
+    quant = f"Q{match.group(1)}" if match else "unknown quantization"
+    size_gib = file_size / (1024 ** 3) if isinstance(file_size, int) and file_size > 0 else None
+    # Reserve ~1.5 GiB for CUDA/runtime and KV cache at 4K; larger contexts need more.
+    kv_reserve = 1.0 + max(0, context_tokens - 4096) / 4096 * 0.5
+    usable = max(0.0, vram_gib - 1.5 - kv_reserve)
+    estimated_weights = size_gib * 0.92 if size_gib is not None else None
+    if size_gib is None:
+        level, warning = "unknown", "File size is unknown; inspect the model card and monitor VRAM before loading."
+    elif estimated_weights <= usable:
+        level, warning = "likely", "Likely to fit with full/near-full GPU offload, but architecture and KV cache can change the result."
+    elif estimated_weights <= vram_gib + 4:
+        level, warning = "partial", "May require partial GPU offload and substantial system RAM; performance may be lower."
+    else:
+        level, warning = "impractical", "Likely impractical for this 8 GB GPU at the selected context; choose a smaller model or quantization."
+    if quant == "unknown quantization":
+        warning += " Quantization could not be inferred reliably from the filename."
+    if system_ram_gib is not None and size_gib is not None and system_ram_gib < size_gib * 1.25:
+        warning += " Available system RAM appears low for CPU-offloaded weights."
+    return {"level": level, "quantization": quant, "file_gib": round(size_gib, 2) if size_gib is not None else None,
+            "context_tokens": context_tokens, "estimated_kv_reserve_gib": round(kv_reserve, 2),
+            "estimated_usable_vram_gib": round(usable, 2), "warning": warning}
 
 
 def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
                   progress: Callable[[int, int | None], None] | None = None,
-                  timeout: float = 30) -> Path:
+                  timeout: float = 30, cancel_event: threading.Event | None = None,
+                  expected_size: int | None = None, expected_sha256: str | None = None,
+                  revision: str | None = None, resume: bool = True) -> Path:
     repo_id = validate_repo_id(repo_id)
-    filename = validate_gguf_filename(filename)
+    repo_path = validate_repo_path(filename)
     destination = Path(destination_dir).expanduser().resolve()
     destination.mkdir(parents=True, exist_ok=True)
-    target = destination / filename
+    target = destination / Path(repo_path).name
     if target.exists():
         raise FileExistsError(f"Model already exists: {target}")
-    url = f"https://{HF_HOST}/{quote(repo_id, safe='/')}/resolve/main/{quote(filename)}"
-    parsed = urlparse(url)
-    if parsed.scheme != "https" or parsed.hostname != HF_HOST:
-        raise ValueError("Model downloads must use the official Hugging Face HTTPS host.")
-    response = requests.get(url, stream=True, allow_redirects=True, timeout=timeout)
+    if expected_sha256 and not re.fullmatch(r"[0-9a-fA-F]{64}", expected_sha256):
+        raise ValueError("Expected SHA-256 checksum is malformed.")
+    revision = revision or get_model_details(repo_id)["sha"]
+    if not revision or not re.fullmatch(r"[0-9a-fA-F]{7,64}", revision):
+        raise ValueError("A resolved repository revision is required.")
+    url = f"https://{HF_HOST}/{quote(repo_id, safe='/')}/resolve/{quote(revision, safe='')}/{quote(repo_path, safe='/')}"
+    partial = destination / ("." + target.name + ".part")
+    offset = partial.stat().st_size if resume and partial.exists() else 0
+    headers = {"Range": f"bytes={offset}-"} if offset else {}
+    response = requests.get(url, stream=True, allow_redirects=True, timeout=timeout, headers=headers)
     response.raise_for_status()
     final = urlparse(response.url)
-    # Hugging Face redirects model blobs to its CDN; require HTTPS and a Hugging Face-owned host.
-    if final.scheme != "https" or not (final.hostname == HF_HOST or
-            (final.hostname and (final.hostname.endswith(".xethub.hf.co")
-                                 or final.hostname.endswith(".hf.co")
-                                 or final.hostname.endswith(".huggingface.co")))):
+    host = final.hostname or ""
+    if final.scheme != "https" or not (host in TRUSTED_DOWNLOAD_HOSTS or host.endswith(".xethub.hf.co")
+                                       or host.endswith(".hf.co") or host.endswith(".huggingface.co")):
         response.close()
         raise ValueError("Hugging Face redirected the download to an untrusted host.")
-    raw_length = response.headers.get("Content-Length")
-    total = int(raw_length) if raw_length and raw_length.isdigit() else None
-    free = shutil.disk_usage(destination).free
-    if total is not None and total > free:
+    if offset and response.status_code != 206:
         response.close()
-        raise OSError(f"Not enough free disk space: need {total:,} bytes, have {free:,}.")
-    temporary_path = None
-    received = 0
+        partial.unlink(missing_ok=True)
+        return download_gguf(repo_id, repo_path, destination, progress, timeout, cancel_event,
+                             expected_size, expected_sha256, revision, resume=False)
+    if offset:
+        content_range = response.headers.get("Content-Range", "")
+        if not content_range.startswith(f"bytes {offset}-"):
+            response.close()
+            partial.unlink(missing_ok=True)
+            raise IOError("Server returned an invalid range response; partial download was reset.")
+    raw_length = response.headers.get("Content-Length")
+    remaining = int(raw_length) if raw_length and raw_length.isdigit() else None
+    total = (offset + remaining) if remaining is not None else expected_size
+    free = shutil.disk_usage(destination).free
+    if total is not None and max(0, total - offset) > free:
+        response.close()
+        raise OSError(f"Not enough free disk space for the remaining {total - offset:,} bytes.")
+    received = offset
+    digest = hashlib.sha256()
+    if offset:
+        with partial.open("rb") as existing:
+            for chunk in iter(lambda: existing.read(CHUNK_SIZE), b""):
+                digest.update(chunk)
     try:
-        with tempfile.NamedTemporaryFile(dir=destination, prefix=".model-", suffix=".part", delete=False) as handle:
-            temporary_path = Path(handle.name)
+        with partial.open("ab" if offset else "wb") as handle:
             for chunk in response.iter_content(chunk_size=CHUNK_SIZE):
                 if not chunk:
                     continue
+                if cancel_event is not None and cancel_event.is_set():
+                    handle.flush()
+                    os.fsync(handle.fileno())
+                    raise DownloadCancelled(f"Download cancelled safely; {received:,} bytes retained for resume.")
                 received += len(chunk)
-                if received > free:
-                    raise OSError("Download stopped because the available disk space was exhausted.")
+                if received - offset > free:
+                    raise OSError("Download stopped because available disk space was exhausted.")
                 handle.write(chunk)
+                digest.update(chunk)
                 if progress:
                     progress(received, total)
             handle.flush()
             os.fsync(handle.fileno())
-        if received == 0:
-            raise ValueError("The downloaded GGUF file was empty.")
+        if cancel_event is not None and cancel_event.is_set():
+            raise DownloadCancelled(f"Download cancelled safely; {received:,} bytes retained for resume.")
         if total is not None and received != total:
-            raise IOError(f"Incomplete download: received {received:,} of {total:,} bytes.")
-        with temporary_path.open("rb") as verification:
+            raise IOError(f"Incomplete download: received {received:,} of {total:,} bytes; partial retained for resume.")
+        if expected_size is not None and received != expected_size:
+            raise IOError(f"File size mismatch: received {received:,} of {expected_size:,} bytes.")
+        with partial.open("rb") as verification:
             if verification.read(4) != b"GGUF":
                 raise ValueError("Downloaded file does not have the GGUF file signature.")
+        if expected_sha256 and digest.hexdigest().lower() != expected_sha256.lower():
+            raise ValueError("Downloaded file SHA-256 does not match Hugging Face's published checksum.")
         if target.exists():
             raise FileExistsError(f"Model appeared during download: {target}")
-        os.replace(temporary_path, target)
-        temporary_path = None
+        os.replace(partial, target)
         return target
+    except DownloadCancelled:
+        raise
+    except Exception:
+        # Keep a valid prefix only when the server can resume; malformed files are removed.
+        if partial.exists() and partial.stat().st_size >= 4:
+            with partial.open("rb") as check:
+                if check.read(4) != b"GGUF":
+                    partial.unlink(missing_ok=True)
+        else:
+            partial.unlink(missing_ok=True)
+        raise
     finally:
         response.close()
-        if temporary_path is not None:
-            temporary_path.unlink(missing_ok=True)
