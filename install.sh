@@ -44,6 +44,7 @@ printf 'System package installation and llama.cpp building require\n'
 printf 'your confirmation. No GitHub Actions or cloud inference.\n'
 
 step "1/6 — System prerequisites"
+PKG_INSTALL=()
 case "$OS_ID" in
   arch|manjaro)
     PKG_CMD=(sudo pacman -S --needed --noconfirm python tk git cmake base-devel)
@@ -68,7 +69,7 @@ if (("${#PKG_CMD[@]}" > 0)); then
   info "The following system prerequisites are needed for the app and optional llama.cpp build."
   if ask_yes_no "Install the listed distribution packages now?"; then
     "${PKG_CMD[@]}" || fail "System package installation failed."
-    if [[ "${#PKG_INSTALL[@]:-0}" -gt 0 ]]; then
+    if (("${#PKG_INSTALL[@]}" > 0)); then
       "${PKG_INSTALL[@]}" || fail "System package installation failed."
     fi
   else
