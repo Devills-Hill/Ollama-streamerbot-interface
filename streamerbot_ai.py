@@ -28,7 +28,7 @@ from urllib.parse import urlsplit
 
 import requests
 import websocket
-from model_manager import download_gguf, list_gguf_files, search_gguf_models
+from model_manager import (DownloadCancelled, download_gguf, estimate_model_suitability,\n                            get_model_details, list_gguf_files, search_gguf_models)
 
 APP_DIR = Path.home() / ".config" / "ollama-streamerbot-interface"
 CONFIG_FILE = APP_DIR / "settings.json"
