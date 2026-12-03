@@ -236,12 +236,6 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         if connection is None or not connection.connected.is_set():
             self.capability_status = "disconnected"
             return
-        with self._lock:
-            if self.capability_thread and self.capability_thread.is_alive():
-                self._capability_refresh_pending = True
-                return
-            self.capability_status = "refreshing"
-
         def discover() -> None:
             try:
                 result = connection.discover_capabilities()
@@ -271,7 +265,13 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                         and connection.connected.is_set() and not self.stop_event.is_set()):
                     self.refresh_capabilities()
 
+        # Check, publish and start under one lock. Otherwise two simultaneous
+        # refresh calls can both observe no live worker and launch duplicate discovery.
         with self._lock:
+            if self.capability_thread and self.capability_thread.is_alive():
+                self._capability_refresh_pending = True
+                return
+            self.capability_status = "refreshing"
             self.capability_thread = threading.Thread(
                 target=discover, name="nr5-capability-discovery", daemon=True
             )
