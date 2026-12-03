@@ -165,6 +165,21 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime._reset_stream_context()
         self.assertEqual(runtime.conversation_history, [])
 
+    def test_owner_clear_removes_temporary_history_and_stream_summaries(self):
+        runtime = self.make_runtime()
+        runtime.conversation_history.extend([
+            {"role": "user", "content": "hello"},
+            {"role": "assistant", "content": "beep"},
+        ])
+        runtime.stream_topic_counts["robotics"] = 2
+        runtime.stream_event_context.append("Twitch/Follow")
+        runtime.last_chat_activity = 123.0
+        runtime.clear_stream_context()
+        self.assertEqual(runtime.conversation_history, [])
+        self.assertEqual(runtime.stream_topic_counts, {})
+        self.assertEqual(runtime.stream_event_context, [])
+        self.assertEqual(runtime.last_chat_activity, 123.0)
+
     def test_stream_memory_keeps_only_generic_keywords_and_is_bounded(self):
         runtime = self.make_runtime()
         runtime.settings_provider = lambda: {"stream_memory_enabled": True, "stream_memory_max_topics": 2}
