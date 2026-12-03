@@ -519,7 +519,7 @@ class Handler(BaseHTTPRequestHandler):
                     snapshot = runtime.snapshot() if runtime else {
                         "running": False, "connected": False, "stream_live": False,
                     }
-                    payload = "data: " + json.dumps({"runtime": snapshot}) + "\n\n"
+                    payload = "data: " + json.dumps({"runtime": snapshot, "download": model_download_snapshot()}) + "\n\n"
                     self.wfile.write(payload.encode("utf-8"))
                     self.wfile.flush()
                     time.sleep(1)
@@ -608,7 +608,7 @@ class Handler(BaseHTTPRequestHandler):
             atomic_save_settings(settings)
             append_audit_event("settings_updated", {"keys": sorted(payload.keys())})
             self.send_json(200, {"saved": True, "settings": safe_settings()})
-        except (ValueError, TypeError, json.JSONDecodeError) as exc:
+        except (ValueError, TypeError, LookupError, RuntimeError, json.JSONDecodeError) as exc:
             self.send_json(400, {"error": str(exc)[:240]})
 
 
