@@ -4,47 +4,33 @@ A local Twitch chat companion with a curious, witty, Johnny 5-inspired personali
 
 > **Current status:** Active development. The roadmap tracks implementation and remaining live-instance verification.
 
-## Quick start (Linux)
+## Guided installation (Linux)
 
-### 1. Install system prerequisites
+The guided installer walks through the complete local setup: operating-system prerequisites, the Python app environment, NVIDIA GPU detection, an optional CUDA build of llama.cpp, model selection guidance, Streamer.bot configuration and first launch.
 
-You need **Python 3.10+** and Tkinter.
-
-On Arch Linux:
-
-```bash
-sudo pacman -S --needed python tk
-```
-
-On Debian or Ubuntu:
-
-```bash
-sudo apt install python3 python3-venv python3-tk
-```
-
-On Fedora:
-
-```bash
-sudo dnf install python3 python3-tkinter tk
-```
-
-### 2. Install the app
-
-From the project directory, run:
+From the project directory:
 
 ```bash
 bash install.sh
 ```
 
-The installer creates a local `.venv` and installs the Python packages from `requirements.txt`. It does not replace system Python or install llama.cpp, CUDA, models, or Streamer.bot.
+The wizard:
+1. Detects your Linux distribution and offers the appropriate system packages (you approve package installation).
+2. Checks Python 3.10+ and Tkinter, creates/reuses `.venv`, and installs the app dependencies.
+3. Detects NVIDIA GPUs and explicitly identifies the RTX 2070 SUPER and Quadro P4000.
+4. Offers to clone and build the official llama.cpp source with CUDA support. This requires a working NVIDIA driver, CUDA Toolkit (`nvcc`), CMake and a C++ compiler. You can skip this if you already have `llama-server`.
+5. Asks whether you already have a GGUF model and explains how to connect Streamer.bot and the Twitch bot account.
+6. Offers to launch the application.
 
-### 3. Start the app
+The installer does not silently install NVIDIA drivers/CUDA, choose or download a model, configure Streamer.bot, or enable live actions. Those steps depend on your hardware, model choice and channel configuration. It never selects the Quadro P4000 for inference. If you prefer to do the steps manually, the sections below provide the configuration details.
+
+To start the app later:
 
 ```bash
 .venv/bin/python streamerbot_ai.py
 ```
 
-The installer is currently for Linux. On other platforms, install Python 3.10+ with Tkinter, create a virtual environment, install `requirements.txt`, and run `python streamerbot_ai.py`.
+The installer currently supports Linux. Windows/macOS setup must be performed manually.
 
 ## What you need running
 
@@ -67,7 +53,7 @@ The installer is currently for Linux. On other platforms, install Python 3.10+ w
 
 **GPU isolation is deliberate:** the managed server sees only the RTX 2070 SUPER. The Quadro P4000 is not a selectable fallback and is not visible to the llama.cpp process. The environment variable is process-scoped, so unrelated transcoding applications retain their normal GPU visibility. If the RTX 2070 SUPER cannot be identified, server startup is blocked. The managed server binds to loopback only; it will not expose the inference API to your LAN.
 
-The server uses `--n-gpu-layers 99` and the configured context size. Actual model fit depends on GGUF quantization, context/KV cache, and available VRAM. The GPU panel also provides on-demand utilization and used/total VRAM readings for both cards through `nvidia-smi`; it is read-only and does not change allocation. The app manages the llama-server process but does not yet install/build llama.cpp or download GGUF files.
+The server uses `--n-gpu-layers 99` and the configured context size. Actual model fit depends on GGUF quantization, context/KV cache, and available VRAM. The GPU panel also provides on-demand utilization and used/total VRAM readings for both cards through `nvidia-smi`; it is read-only and does not change allocation. The app manages the llama-server process. The guided installer can optionally build llama.cpp with CUDA, but does not install NVIDIA drivers/CUDA or download GGUF model files.
 
 ## RTX 2070 SUPER model and generation starting point
 
