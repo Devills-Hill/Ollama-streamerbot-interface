@@ -620,5 +620,38 @@ class HeadlessRuntimeTests(unittest.TestCase):
         send.assert_not_called()
 
 
+    def test_streamerbot_environment_host_and_port_are_used_as_default_url(self):
+        runtime = self.make_runtime()
+        runtime._ensure_background_workers = Mock()
+        runtime._reset_stream_context = Mock()
+        with patch.dict("os.environ", {
+            "STREAMERBOT_HOST": "192.168.122.17",
+            "STREAMERBOT_PORT": "8080",
+        }), patch("headless_runtime.StreamerBotConnection") as connection_class, \
+             patch("headless_runtime.threading.Thread") as thread_class:
+            runtime.start()
+        self.assertEqual(
+            connection_class.call_args.kwargs["url"],
+            "ws://192.168.122.17:8080/",
+        )
+        thread_class.return_value.start.assert_called_once()
+
+    def test_saved_streamerbot_url_overrides_environment_default(self):
+        runtime = self.make_runtime()
+        runtime.settings_provider = lambda: {"stream_url": "wss://saved.example:9443/ws"}
+        runtime._ensure_background_workers = Mock()
+        runtime._reset_stream_context = Mock()
+        with patch.dict("os.environ", {
+            "STREAMERBOT_HOST": "192.168.122.17",
+            "STREAMERBOT_PORT": "8080",
+        }), patch("headless_runtime.StreamerBotConnection") as connection_class, \
+             patch("headless_runtime.threading.Thread"):
+            runtime.start()
+        self.assertEqual(
+            connection_class.call_args.kwargs["url"],
+            "wss://saved.example:9443/ws",
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
