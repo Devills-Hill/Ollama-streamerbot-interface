@@ -534,11 +534,19 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(200, {"viewers": read_viewer_memory()})
             except ValueError:
                 self.send_json(503, {"error": "Stored viewer memory is invalid or unreadable"})
+        elif self.path == "/api/v1/models/download":
+            self.send_json(200, {"download": model_download_snapshot()})
+        elif self.path.startswith("/api/v1/models/search"):
+            query = parse_qs(urlparse(self.path).query).get("q", [""])[0]
+            try:
+                self.send_json(200, {"models": search_gguf_models(query, limit=20)})
+            except (ValueError, LookupError) as exc:
+                self.send_json(400, {"error": str(exc)[:240]})
         else:
             self.send_json(404, {"error": "Unknown API endpoint"})
 
     def do_POST(self):
-        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/viewers", "/api/v1/personality/preview"}:
+        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/viewers", "/api/v1/personality/preview", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/cancel"}:
             self.send_json(404, {"error": "Unknown API endpoint"})
             return
         if not self.authorized():
@@ -568,6 +576,28 @@ class Handler(BaseHTTPRequestHandler):
             payload = json.loads(self.rfile.read(length))
             if self.path == "/api/v1/personality/preview":
                 self.send_json(200, preview_personality(payload))
+                return
+            if self.path == "/api/v1/models/details":
+                if not isinstance(payload, dict) or set(payload) != {"repo_id"} or not isinstance(payload["repo_id"], str):
+                    raise ValueError("Model details request requires one repo_id string.")
+                details = get_model_details(payload["repo_id"])
+                files = list_gguf_files(payload["repo_id"])
+                context = safe_settings().get("num_ctx", 4096)
+                for item in files:
+                    item["suitability"] = estimate_model_suitability(
+                        item["filename"], item["size"], context_tokens=context,
+                    )
+                self.send_json(200, {"details": details, "files": files})
+                return
+            if self.path == "/api/v1/models/download":
+                start_model_download(payload)
+                self.send_json(202, {"started": True, "download": model_download_snapshot()})
+                return
+            if self.path == "/api/v1/models/cancel":
+                if payload != {}:
+                    raise ValueError("Cancel request body must be an empty object.")
+                cancel_model_download()
+                self.send_json(200, {"cancel_requested": True})
                 return
             if self.path == "/api/v1/viewers":
                 viewers = update_viewer_memory(payload)
