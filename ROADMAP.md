@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 97.8%** (174/178 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).
+**Roadmap completion: 97.8%** (175/179 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).
 
 ---
 
@@ -787,6 +787,7 @@ The Arch package command deliberately uses `pacman -S --needed` rather than a fu
 - [x] Add authenticated real-time browser updates for chat activity, connection state, logs and generation status.
 - [x] Build the browser dashboard for application health, llama.cpp model availability, Streamer.bot reachability, chatbot start/stop, runtime status, chat/event/reply counts, generation state and recent logs (updates currently use authenticated polling).
 - [x] Build web settings pages for Twitch identity, Streamer.bot WebSocket, inference, generation and privacy controls.
+- [x] Replace the single long dashboard page with distinct Overview, Personality, Streamer.bot, Models, Memory and System navigation sections; preserve existing controls, API behaviour and selected tab during the browser session.
 - [x] Port the Personality tab and personality preview into the web UI, preserving all existing personality states and tuning controls.
 - [x] Port memory inspection and owner controls into the web UI, preserving per-viewer isolation and existing privacy boundaries.
 - [x] Port the GGUF Model Manager into the web UI, including search, metadata, suitability estimates, download progress, cancellation and resume.
@@ -1007,3 +1008,8 @@ The WebSocket request dispatcher and disconnect cleanup could both complete the 
 A final outbound-path review found that proactive generation checked whether the stream was quiet before sending, but the activity snapshot was not carried into the send helper. A viewer could begin chatting in the gap between generation and transmission, allowing a stale proactive line to interrupt the conversation. The send helper now accepts the activity snapshot and checks it against the current chat-activity marker before each outgoing chunk; proactive sends are cancelled if that marker changes. Added a regression test that verifies no SendMessage request is issued for a stale quiet-period snapshot.
 
 This is a reliability correction within existing proactive-chat scope. Roadmap checklist progress remains 174/178 (97.8%). Tests have been added but not executed; no GitHub Actions were used.
+
+
+### Browser dashboard navigation
+
+Replaced the single long dashboard page with six actual navigation sections: Overview, Personality, Streamer.bot, Models, Memory and System. Sections are independently shown/hidden, navigation adapts to narrow screens with horizontal scrolling, the active tab is retained for the browser session, and the shared status notice remains visible regardless of the current section. Existing control IDs, settings payloads and API calls are preserved. Browser interaction and responsive-layout verification remain pending; no GitHub Actions were used.
