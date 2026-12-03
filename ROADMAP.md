@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 91.2%** (155/170 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort)..
+**Roadmap completion: 91.8%** (156/170 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort)...
 
 ---
 
@@ -775,7 +775,7 @@ The Arch package command deliberately uses `pacman -S --needed` rather than a fu
 
 - [x] Define the initial container architecture and service boundaries (authenticated web/API backend, private llama.cpp inference service, persistent settings/model storage and host Streamer.bot connectivity; reverse proxy intentionally omitted for localhost-only use).
 - [ ] Extract chatbot/domain logic from the Tkinter application into UI-independent modules so it can run headlessly.
-- [ ] Add a backend application service with a documented, versioned HTTP API.
+- [x] Add an initial backend application service with a documented, versioned `/api/v1` HTTP API for authenticated health and safe settings operations (chatbot runtime integration remains outstanding).
 - [ ] Add authenticated real-time browser updates for chat activity, connection state, logs and generation status.
 - [x] Build the initial browser dashboard for application health, llama.cpp model availability and Streamer.bot host reachability (live chat/activity feed awaits backend integration).
 - [ ] Build web settings pages for Twitch identity, Streamer.bot WebSocket, inference, generation and privacy controls.
@@ -808,3 +808,6 @@ Added an initial Docker deployment foundation on the develop branch: a Python st
 The first-run web token is generated randomly, stored with mode 0600 in the persistent data volume, and logged once for local setup. API endpoints require bearer authentication. The initial API exposes health diagnostics and a strict allowlist of non-secret settings; password fields, action allowlists and action-execution switches are not exposed. Settings writes are validated and atomically persisted. Offline regression tests were added for settings allowlisting, type/range validation and file permissions.
 
 This is deliberately a migration foundation, not a complete replacement for the desktop runtime. The current web service does not yet host the chatbot event loop or connect to Streamer.bot's WebSocket API; the Streamer.bot status panel currently checks host TCP reachability only. Real-time updates, full settings, personality preview, memory controls, Model Manager, capability discovery and guarded action UI remain outstanding. The legacy desktop app is retained until those capabilities are ported. Docker image pulls, Compose validation, container startup, NVIDIA GPU passthrough, model inference, browser UI and Streamer.bot live connectivity have not been tested in this environment.
+
+
+The web control API now has a versioned `/api/v1` route family for authenticated health and safe settings reads/writes; the dashboard uses these versioned routes and the README documents the request contract. This is a control-plane API only: chat event processing and full domain-service extraction remain pending.
