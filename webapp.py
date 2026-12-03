@@ -632,6 +632,14 @@ class Handler(BaseHTTPRequestHandler):
                 append_audit_event("action_execution_requested", {"action_id_hash": action_hash})
                 try:
                     result = get_runtime().execute_allowed_action(action_id, confirmation)
+                except PermissionError as exc:
+                    append_audit_event("action_execution_failed", {"action_id_hash": action_hash})
+                    self.send_json(403, {"error": str(exc)[:240]})
+                    return
+                except ConnectionError as exc:
+                    append_audit_event("action_execution_failed", {"action_id_hash": action_hash})
+                    self.send_json(503, {"error": str(exc)[:240]})
+                    return
                 except Exception:
                     append_audit_event("action_execution_failed", {"action_id_hash": action_hash})
                     raise
