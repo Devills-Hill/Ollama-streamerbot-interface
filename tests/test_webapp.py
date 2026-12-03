@@ -375,6 +375,46 @@ class WebAccessModeTests(unittest.TestCase):
             self.assertFalse(handler.authorized())
 
 
+class LlamaReadinessTests(unittest.TestCase):
+    def test_reports_model_loading_when_health_endpoint_returns_503(self):
+        health = Mock(status_code=503, text="Loading model")
+        with patch("webapp.requests.get", return_value=health) as get:
+            result = webapp.llama_check()
+        self.assertEqual(result["state"], "loading")
+        self.assertTrue(result["reachable"])
+        self.assertFalse(result["connected"])
+        self.assertEqual(result["detail"], "Loading model")
+        get.assert_called_once_with("http://llama:8080/health", timeout=2)
+
+    def test_reports_ready_only_after_health_and_models_endpoints_succeed(self):
+        health = Mock(status_code=200, text="")
+        models = Mock(status_code=200)
+        models.json.return_value = {"data": [{"id": "Qwen3.5-9B-Q4_K_M.gguf"}]}
+        with patch("webapp.requests.get", side_effect=[health, models]) as get:
+            result = webapp.llama_check()
+        self.assertEqual(result["state"], "ready")
+        self.assertTrue(result["connected"])
+        self.assertEqual(result["models"], ["Qwen3.5-9B-Q4_K_M.gguf"])
+        self.assertIn("loaded and ready", result["detail"])
+        self.assertEqual(get.call_count, 2)
+
+    def test_reports_starting_when_llama_server_is_not_accepting_connections(self):
+        with patch("webapp.requests.get", side_effect=webapp.requests.ConnectionError("refused")):
+            result = webapp.llama_check()
+        self.assertEqual(result["state"], "starting")
+        self.assertFalse(result["connected"])
+        self.assertIn("Waiting", result["detail"])
+
+    def test_reports_degraded_when_health_is_ok_but_no_model_is_listed(self):
+        health = Mock(status_code=200, text="")
+        models = Mock(status_code=200)
+        models.json.return_value = {"data": []}
+        with patch("webapp.requests.get", side_effect=[health, models]):
+            result = webapp.llama_check()
+        self.assertEqual(result["state"], "degraded")
+        self.assertFalse(result["connected"])
+
+
 class WebHealthEndpointTests(unittest.TestCase):
     def test_healthz_is_public_minimal_liveness_only(self):
         server = ThreadingHTTPServer(("127.0.0.1", 0), webapp.Handler)
