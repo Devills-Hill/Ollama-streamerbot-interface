@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 90.8% (236/260 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).**
+**Roadmap completion: NaN% (0/0 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).**
 
 ---
 
@@ -1225,3 +1225,11 @@ The Docker web application now starts the chatbot runtime supervisor automatical
 - [x] Restore and persist the documented UI defaults in one validated settings update; reset guarded action execution to off and clear its allowlist.
 - [x] Require confirmation before replacing saved values and explicitly warn that a custom WebSocket host/port will be replaced by the standard default URL.
 - [ ] Rebuild the backend/dashboard and verify reset, persistence after reload, and reconnection with the restored or re-entered WebSocket URL. No GitHub Actions used.
+
+
+### Streamer.bot defaults button scope correction
+
+- [x] Restrict Restore Streamer.bot defaults to exactly the 14 requested fields: Twitch bot login, model ID, WebSocket URL, output platform, inference timeout, temperature, top-p, top-k, repeat penalty, context size, maximum reply tokens, conversation context messages, pending replies and temporary-memory topic limit.
+- [x] Send only those 14 keys to the settings API and update only their corresponding form controls; leave personality, custom instructions, event subscriptions, deduplication, memory toggles, proactive/event reactions and guarded-action settings untouched.
+- [x] Update the confirmation and success text to state the narrow scope explicitly.
+- [ ] Rebuild and verify that the 14 values reset while all unrelated persisted settings remain byte-for-byte unchanged. No GitHub Actions used.
