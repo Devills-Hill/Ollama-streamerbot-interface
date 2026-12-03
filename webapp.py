@@ -395,7 +395,7 @@ def save_model_selection(payload: object) -> dict:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
             fd = -1
             json.dump({"path": relative}, handle)
-            handle.write("\\n")
+            handle.write("\n")
         os.replace(temporary, MODEL_SELECTION_FILE)
     finally:
         if fd >= 0:
