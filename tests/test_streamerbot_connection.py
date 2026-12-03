@@ -61,6 +61,17 @@ class StreamerBotConnectionTests(unittest.TestCase):
         self.assertEqual(received[0]["data"], {"message": "hello"})
         self.assertEqual(received[0]["raw"], packet)
 
+    def test_malformed_event_is_dropped_without_reconnecting_transport(self):
+        received = []
+        logs = []
+        connection = self.make_connection(on_event=received.append, on_log=logs.append)
+        connection._emit_event({
+            "event": {"source": "Twitch", "type": "ChatMessage"},
+            "data": ["invalid", "event", "payload"],
+        })
+        self.assertEqual(received, [])
+        self.assertEqual(logs, ["Ignored malformed Streamer.bot event envelope."])
+
     def test_correlated_request_waits_for_matching_response(self):
         connection = self.make_connection()
         connection.connected.set()
