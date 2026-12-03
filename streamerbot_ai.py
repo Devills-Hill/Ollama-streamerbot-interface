@@ -31,7 +31,7 @@ import websocket
 from model_manager import (DownloadCancelled, download_gguf, estimate_model_suitability,
                             get_model_details, list_gguf_files, search_gguf_models)
 from personality import PersonalityEngine
-from streamerbot_protocol import StreamerBotProtocol
+from streamerbot_protocol import NormalizedEvent, StreamerBotProtocol
 from runtime_settings import Settings as RuntimeSettings, validate_local_llama_url
 from llama_runtime import (build_model_evaluation_command, llama_chat_completion,
                          llama_response_text, llama_smoke_test)
@@ -51,17 +51,6 @@ class Settings(RuntimeSettings):
     def save(self) -> None:
         RuntimeSettings.save(self, config_file=CONFIG_FILE, app_dir=APP_DIR)
 BOT_LOGIN_DEFAULT = "saint_prototype_nr5"
-
-
-@dataclass(frozen=True)
-class NormalizedEvent:
-    """Consistent representation of a Streamer.bot event envelope."""
-    timestamp: Any
-    parsed_timestamp: datetime | None
-    source: str
-    event_type: str
-    data: dict[str, Any]
-    raw: dict[str, Any]
 
 
 class Tooltip:
@@ -1831,50 +1820,6 @@ class Chatbot(PersonalityEngine, StreamerBotProtocol):
         self.log(f"Streamer.bot acknowledged ExecuteCodeTrigger for {trigger_name}; downstream completion is not confirmed.")
         return result
 
-    @staticmethod
-    def normalize_event(packet: dict[str, Any]) -> NormalizedEvent:
-        """Normalize Streamer.bot's standard event envelope without discarding its raw data."""
-        if not isinstance(packet, dict):
-            raise TypeError("event packet must be an object")
-        metadata = packet.get("event") or {}
-        if isinstance(metadata, dict):
-            source = str(metadata.get("source") or "").strip()
-            event_type = str(metadata.get("type") or "").strip()
-        elif isinstance(metadata, str):
-            # Retain compatibility with older/non-standard event packets.
-            source, event_type = "", metadata.strip()
-        else:
-            raise TypeError("event metadata must be an object or string")
-
-        data = packet.get("data")
-        if data is None:
-            data = {}
-        if not isinstance(data, dict):
-            raise TypeError("event data must be an object")
-
-        raw_timestamp = packet.get("timeStamp", packet.get("timestamp"))
-        parsed_timestamp = None
-        try:
-            if isinstance(raw_timestamp, (int, float)) and not isinstance(raw_timestamp, bool):
-                parsed_timestamp = datetime.fromtimestamp(raw_timestamp, tz=timezone.utc)
-            elif isinstance(raw_timestamp, str) and raw_timestamp.strip():
-                parsed_timestamp = datetime.fromisoformat(
-                    raw_timestamp.strip().replace("Z", "+00:00")
-                )
-        except (OverflowError, OSError, TypeError, ValueError):
-            # Keep the original timestamp even when its format is unfamiliar.
-            parsed_timestamp = None
-
-        return NormalizedEvent(
-            timestamp=raw_timestamp,
-            parsed_timestamp=parsed_timestamp,
-            source=source,
-            event_type=event_type,
-            data=data,
-            raw=packet,
-        )
-
-    @staticmethod
     def _stable_event_key(normalized: NormalizedEvent) -> str | None:
         """Return a key only when Streamer.bot supplies an explicit stable event/message ID."""
         data = normalized.data
