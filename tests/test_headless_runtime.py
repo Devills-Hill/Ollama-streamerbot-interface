@@ -576,6 +576,31 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertFalse(eligible(*args[:7], [500], *args[8:]))
         self.assertFalse(eligible(*args[:7], [100, 200], *args[8:-1], 2))
 
+    def test_pending_reply_queue_blocks_proactive_generation(self):
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        runtime.stream_live.set()
+        runtime.last_chat_activity = time.monotonic() - 1000
+        runtime.stream_topic_counts["robotics"] = 1
+        runtime.settings_provider = lambda: {
+            "proactive_enabled": True,
+            "stream_memory_enabled": True,
+            "proactive_quiet_period_seconds": 60,
+        }
+        runtime.reply_queue.put_nowait(("Viewer", "queued reply", {}, 0, None))
+
+        class StopAfterOneCheck:
+            checks = 0
+
+            def wait(self, _timeout):
+                self.checks += 1
+                return self.checks > 1
+
+        runtime._background_shutdown = StopAfterOneCheck()
+        runtime.proactive_eligible = Mock(return_value=False)
+        runtime._proactive_worker()
+        self.assertFalse(runtime.proactive_eligible.call_args.args[5])
+
     def test_proactive_send_is_cancelled_when_chat_activity_changes(self):
         runtime = self.make_runtime()
         runtime.connected.set()
