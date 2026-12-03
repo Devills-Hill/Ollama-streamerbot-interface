@@ -119,6 +119,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self.stream_live.clear()
         with self._lock:
             self.session_generation += 1
+            self.capabilities = {}
+            self.capability_status = "disconnected"
         self._discard_queued_events()
         connection, self.connection = self.connection, None
         if connection:
@@ -165,6 +167,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     self.capability_status = "failed"
                     self._last_error = f"{type(exc).__name__}: {exc}"[:300]
                 self._log(f"Streamer.bot capability discovery failed: {type(exc).__name__}")
+            finally:
+                self.capability_thread = None
+                if (connection is self.connection and connection.connected.is_set()
+                        and not self.stop_event.is_set() and self.capability_status != "ready"):
+                    self.refresh_capabilities()
 
         self.capability_thread = threading.Thread(
             target=discover, name="nr5-capability-discovery", daemon=True
