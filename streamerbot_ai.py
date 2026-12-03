@@ -10,6 +10,7 @@ import json
 import math
 import queue
 import re
+import subprocess
 import threading
 import time
 import uuid
@@ -33,6 +34,7 @@ BOT_LOGIN_DEFAULT = "saint_prototype_nr5"
 class Settings:
     ollama_url: str = "http://127.0.0.1:11434"
     model: str = ""
+    ollama_gpu_selection: str = "auto"
     temperature: float = 0.75
     top_p: float = 0.9
     top_k: int = 40
@@ -124,6 +126,8 @@ class Settings:
                     setattr(candidate, field, getattr(defaults, field))
             if not isinstance(candidate.custom_character_instructions, str):
                 candidate.custom_character_instructions = defaults.custom_character_instructions
+            if not App.valid_gpu_selection(candidate.ollama_gpu_selection):
+                candidate.ollama_gpu_selection = defaults.ollama_gpu_selection
             return candidate
         except (OSError, ValueError, TypeError):
             return cls()
@@ -3357,6 +3361,7 @@ class App(tk.Tk):
     TOOLTIPS = {
         "Ollama URL": "Base URL of your local Ollama server. The default is the standard local Ollama address. The app calls /api/tags to discover installed models and /api/chat to generate replies.",
         "Model": "Select one of the models returned by Ollama. Use Refresh models after pulling or deleting a model. The selected model is saved in your local settings.",
+        "NVIDIA GPU": "Choose which NVIDIA GPU(s) Ollama may see. This configures the Ollama server through CUDA_VISIBLE_DEVICES; it does not change a running server. Apply the copied setting to the Ollama systemd service and restart it. UUIDs are used because numeric device order can change.",
         "Temperature": "Controls randomness. Lower values make answers more predictable; higher values make them more varied and creative. Typical chat range: 0.5–0.9.",
         "Top P": "Nucleus sampling: limits token choices to the smallest group whose combined probability reaches this value. Lower values make output more focused. Usually keep between 0.8 and 1.0.",
         "Top K": "Limits each next-token choice to the K most likely tokens. Lower values narrow the choices; higher values allow more variety. Set to 40 for a common general-purpose default.",
@@ -3437,6 +3442,25 @@ class App(tk.Tk):
         row.pack(fill="x", pady=(2, 10))
         ttk.Button(row, text="Refresh models", command=self.refresh_models).pack(side="left")
         ttk.Button(row, text="Test Ollama", command=self.test_ollama).pack(side="left", padx=8)
+
+        gpu_frame = ttk.LabelFrame(general, text="NVIDIA GPU selection (Ollama server)", padding=8)
+        gpu_frame.pack(fill="x", pady=(0, 8))
+        gpu_row = ttk.Frame(gpu_frame)
+        gpu_row.pack(fill="x")
+        ttk.Label(gpu_row, text="Ollama GPU", width=22).pack(side="left")
+        self.gpu_selection_var = tk.StringVar(value="Automatic (Ollama decides)")
+        self.gpu_choice_to_value = {"Automatic (Ollama decides)": "auto", "CPU only": "-1"}
+        self.gpu_combo = ttk.Combobox(gpu_row, textvariable=self.gpu_selection_var,
+                                      values=list(self.gpu_choice_to_value), state="readonly")
+        self.gpu_combo.pack(side="left", fill="x", expand=True)
+        Tooltip(self.gpu_combo, self.TOOLTIPS["NVIDIA GPU"])
+        gpu_buttons = ttk.Frame(gpu_frame)
+        gpu_buttons.pack(fill="x", pady=(5, 0))
+        ttk.Button(gpu_buttons, text="Detect GPUs", command=self.refresh_nvidia_gpus).pack(side="left")
+        ttk.Button(gpu_buttons, text="Copy Ollama setting", command=self.copy_ollama_gpu_setting).pack(side="left", padx=8)
+        self.gpu_status_var = tk.StringVar(value="Detecting NVIDIA GPUs…")
+        ttk.Label(gpu_frame, textvariable=self.gpu_status_var, wraplength=760).pack(anchor="w", pady=(5, 0))
+        self.refresh_nvidia_gpus()
 
         self._entry(generation, "Temperature", "temperature", self.settings.temperature)
         self._entry(generation, "Top P", "top_p", self.settings.top_p)
@@ -4110,6 +4134,7 @@ class App(tk.Tk):
             raw = var.get()
             values[key] = converters[key](raw) if key in converters else raw
         values["model"] = self.model_var.get().strip()
+        values["ollama_gpu_selection"] = self.gpu_choice_to_value.get(self.gpu_selection_var.get(), "auto")
         values["send_platform"] = self.send_platform_var.get().strip().casefold()
         values["send_as_bot"] = self.send_as_bot_var.get()
         values["send_internal"] = self.send_internal_var.get()
@@ -4162,7 +4187,26 @@ class App(tk.Tk):
         return candidate
 
     @staticmethod
+    def valid_gpu_selection(value: Any) -> bool:
+        if value in {"auto", "-1"}:
+            return True
+        return isinstance(value, str) and bool(re.fullmatch(r"GPU-[A-Za-z0-9-]+(?:,GPU-[A-Za-z0-9-]+)*", value))
+
+    @staticmethod
+    def parse_nvidia_smi_output(output: str) -> list[dict[str, str]]:
+        devices = []
+        for line in str(output or "").splitlines():
+            parts = [part.strip() for part in line.split(",", 3)]
+            if len(parts) != 4 or not parts[0].isdigit() or not parts[3].startswith("GPU-"):
+                continue
+            devices.append({"index": parts[0], "name": parts[1],
+                            "memory_mib": parts[2], "uuid": parts[3]})
+        return devices
+
+    @staticmethod
     def _validate_settings(settings: Settings):
+        if not App.valid_gpu_selection(settings.ollama_gpu_selection):
+            raise ValueError("Choose automatic GPU selection, CPU only, or a detected NVIDIA GPU selection.")
         if not settings.ollama_url.startswith(("http://", "https://")):
             raise ValueError("Ollama URL must start with http:// or https://.")
         if not settings.stream_url.startswith(("ws://", "wss://")):
@@ -4557,6 +4601,76 @@ class App(tk.Tk):
             except Exception as exc:
                 self.events.put(("log", f"Could not apply event subscriptions: {exc}"))
         threading.Thread(target=task, daemon=True).start()
+
+    @staticmethod
+    def detect_nvidia_gpus() -> list[dict[str, str]]:
+        """Discover NVIDIA devices using nvidia-smi without requiring a Python GPU package."""
+        result = subprocess.run(
+            ["nvidia-smi", "--query-gpu=index,name,memory.total,uuid", "--format=csv,noheader,nounits"],
+            capture_output=True, text=True, timeout=5, check=True,
+        )
+        return App.parse_nvidia_smi_output(result.stdout)
+
+    def refresh_nvidia_gpus(self):
+        try:
+            devices = self.detect_nvidia_gpus()
+        except (FileNotFoundError, subprocess.SubprocessError, OSError):
+            devices = []
+            self.gpu_status_var.set(
+                "NVIDIA GPU detection unavailable (nvidia-smi not found or driver query failed). "
+                "Automatic selection remains available."
+            )
+        self.gpu_choice_to_value = {
+            "Automatic (Ollama decides)": "auto",
+            "CPU only": "-1",
+        }
+        labels = list(self.gpu_choice_to_value)
+        for device in devices:
+            label = f"GPU {device['index']} — {device['name']} ({device['memory_mib']} MiB)"
+            self.gpu_choice_to_value[label] = device["uuid"]
+            labels.append(label)
+        if len(devices) > 1:
+            label = "All detected NVIDIA GPUs"
+            self.gpu_choice_to_value[label] = ",".join(device["uuid"] for device in devices)
+            labels.append(label)
+        saved = self.settings.ollama_gpu_selection
+        selected = next((label for label, value in self.gpu_choice_to_value.items() if value == saved), None)
+        if saved != "auto" and selected is None:
+            selected = f"Saved selection ({saved}) — not currently detected"
+            self.gpu_choice_to_value[selected] = saved
+            labels.append(selected)
+        self.gpu_combo.configure(values=labels)
+        self.gpu_selection_var.set(selected or "Automatic (Ollama decides)")
+        if devices:
+            self.gpu_status_var.set(
+                f"Detected {len(devices)} NVIDIA GPU(s). Select one, all, CPU, or let Ollama decide. "
+                "Selection takes effect only after restarting the Ollama server with the copied environment setting."
+            )
+        elif not self.gpu_status_var.get().startswith("NVIDIA GPU detection unavailable"):
+            self.gpu_status_var.set("No NVIDIA GPUs detected by nvidia-smi. Automatic selection remains available.")
+
+    def copy_ollama_gpu_setting(self):
+        if not self.save_settings():
+            return
+        selection = self.settings.ollama_gpu_selection
+        if selection == "auto":
+            snippet = "[Service]\nUnsetEnvironment=CUDA_VISIBLE_DEVICES"
+            description = "This clears a previous NVIDIA device restriction and returns GPU choice to Ollama."
+        else:
+            snippet = f'[Service]\nEnvironment="CUDA_VISIBLE_DEVICES={selection}"'
+            description = f"This restricts Ollama to CUDA device selection: {selection}."
+        self.clipboard_clear()
+        self.clipboard_append(snippet)
+        self.update()
+        messagebox.showinfo(
+            "Ollama GPU setting copied",
+            description + "\n\nFor a systemd-managed Ollama server:\n"
+            "1. Run: sudo systemctl edit ollama\n"
+            "2. Paste the copied two-line setting and save.\n"
+            "3. Run: sudo systemctl daemon-reload && sudo systemctl restart ollama\n\n"
+            "For a manually launched server, stop the existing Ollama process and start it with "
+            "CUDA_VISIBLE_DEVICES set before ollama serve. The chatbot cannot change the GPU of an already-running Ollama server."
+        )
 
     def refresh_models(self):
         url = self.fields.get("ollama_url")
