@@ -48,6 +48,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self.worker: threading.Thread | None = None
         self.reply_worker: threading.Thread | None = None
         self.connection: StreamerBotConnection | None = None
+        self._connection_generation = 0
         self._background_shutdown = threading.Event()
         self._lock = threading.RLock()
         self._lifecycle_lock = threading.RLock()
@@ -133,12 +134,15 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             raise ValueError("Twitch subscriptions must include ChatMessage, StreamOnline and StreamOffline.")
         password = os.environ.get("STREAMERBOT_PASSWORD", "")
         self.stop_event.clear()
+        with self._lock:
+            self._connection_generation += 1
+            connection_generation = self._connection_generation
         self.connection = StreamerBotConnection(
             url=url,
             subscriptions=subscriptions,
             password=password,
-            on_event=self._queue_event,
-            on_status=self._connection_status,
+            on_event=lambda event: self._queue_event(event, connection_generation),
+            on_status=lambda status: self._connection_status(status, connection_generation),
             on_log=self._log,
         )
         self.worker = threading.Thread(target=self._consume_events, name="nr5-headless-chat", daemon=True)
@@ -157,6 +161,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self.connected.clear()
         self.stream_live.clear()
         with self._lock:
+            self._connection_generation += 1
             self.session_generation += 1
             self.capabilities = {}
             self.capability_status = "disconnected"
@@ -173,21 +178,28 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self._reset_stream_context()
         self.on_status("Stopped")
 
-    def _connection_status(self, status: str) -> None:
-        if status == "Connected":
-            self.connected.set()
-            self.refresh_capabilities()
-        else:
-            if self.connected.is_set():
+    def _connection_status(self, status: str, connection_generation: int | None = None) -> None:
+        with self._lock:
+            if (connection_generation is not None
+                    and connection_generation != self._connection_generation):
+                return
+            if status == "Connected":
+                self.connected.set()
+                disconnected = False
+            else:
+                disconnected = self.connected.is_set()
                 self.connected.clear()
-                self.stream_live.clear()
-                with self._lock:
+                if disconnected:
+                    self.stream_live.clear()
                     self.session_generation += 1
                     self.capabilities = {}
                     self.capability_status = "not_loaded"
-                self._discard_queued_events()
-                self._discard_queued_replies()
-                self._reset_stream_context()
+        if status == "Connected":
+            self.refresh_capabilities()
+        elif disconnected:
+            self._discard_queued_events()
+            self._discard_queued_replies()
+            self._reset_stream_context()
         self.on_status(status)
 
     def _ensure_background_workers(self) -> None:
@@ -650,11 +662,15 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             except queue.Empty:
                 break
 
-    def _queue_event(self, event: dict[str, Any]) -> None:
-        with self._lock:
-            generation = self.session_generation
+    def _queue_event(self, event: dict[str, Any],
+                     connection_generation: int | None = None) -> None:
         try:
-            self.event_queue.put_nowait((event, generation))
+            with self._lock:
+                if (connection_generation is not None
+                        and connection_generation != self._connection_generation):
+                    return
+                generation = self.session_generation
+                self.event_queue.put_nowait((event, generation))
         except queue.Full:
             with self._lock:
                 self._dropped_events += 1
