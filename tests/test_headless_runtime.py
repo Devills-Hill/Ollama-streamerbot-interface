@@ -202,6 +202,37 @@ class HeadlessRuntimeTests(unittest.TestCase):
             runtime.stop_event.set()
             runtime._discard_queued_replies()
 
+    def test_reply_queue_enforces_configured_limit_across_concurrent_producers(self):
+        runtime = self.make_runtime()
+        barrier = threading.Barrier(3)
+        results = []
+
+        def enqueue(viewer):
+            barrier.wait(timeout=1)
+            results.append(runtime._queue_reply(
+                viewer, "hello", {"max_pending_replies": 1}, 0, viewer,
+            ))
+
+        workers = [
+            threading.Thread(target=enqueue, args=("Viewer A",)),
+            threading.Thread(target=enqueue, args=("Viewer B",)),
+        ]
+        for worker in workers:
+            worker.start()
+        barrier.wait(timeout=1)
+        for worker in workers:
+            worker.join(timeout=1)
+            self.assertFalse(worker.is_alive())
+        self.assertEqual(sum(results), 1)
+        self.assertEqual(runtime.reply_queue.qsize(), 1)
+
+    def test_reply_queue_rejects_stale_generation_atomically(self):
+        runtime = self.make_runtime()
+        runtime.session_generation = 2
+        accepted = runtime._queue_reply("Viewer", "old message", {}, 1, "123")
+        self.assertFalse(accepted)
+        self.assertEqual(runtime.reply_queue.qsize(), 0)
+
     def test_stream_offline_discards_replies_waiting_in_the_reply_queue(self):
         runtime = self.make_runtime()
         runtime.connected.set()
