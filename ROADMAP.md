@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 95.9%** (186/194 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort)..
+**Roadmap completion: NaN%** (0/0 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort)..
 
 ---
 
@@ -1082,3 +1082,9 @@ The supplied container traceback proves the running `/app/model_manager.py` is o
 - [x] Normalize references to the canonical repository ID before metadata lookup and download validation, preserving the existing server-side catalogue and integrity checks.
 - [x] Add offline regression tests for accepted direct links and rejected unsafe or ambiguous URLs.
 - [ ] Rebuild the running Docker backend and verify a pasted repository URL through the actual dashboard, then complete a resumable GGUF download. Tests are added but have not been executed; no GitHub Actions were used.
+
+
+### Dashboard LAN-binding guidance
+
+- [x] Correct the Security and deployment panel: Compose publishes the dashboard on `0.0.0.0`, not `127.0.0.1`; explicitly tell operators to restrict port 8000 to trusted LAN devices with the host firewall. Inference and Streamer.bot remain unpublished as host ports.
+- [ ] Verify the corrected deployment text in the rebuilt dashboard and review firewall guidance against the actual host rules. No GitHub Actions were used.
