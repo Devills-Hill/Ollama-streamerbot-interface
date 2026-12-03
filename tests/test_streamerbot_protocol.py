@@ -1,0 +1,59 @@
+"""Tests for the UI-independent Streamer.bot protocol helpers."""
+
+import unittest
+
+from streamerbot_protocol import StreamerBotProtocol
+
+
+class StreamerBotProtocolTests(unittest.TestCase):
+    def test_subscription_parser_normalizes_and_deduplicates(self):
+        self.assertEqual(
+            StreamerBotProtocol.parse_subscriptions(
+                '{"Twitch": ["ChatMessage", " ChatMessage ", "StreamOnline"]}'
+            ),
+            {"Twitch": ["ChatMessage", "StreamOnline"]},
+        )
+
+    def test_subscription_parser_rejects_empty_or_malformed_configuration(self):
+        for raw in ("[]", "null", "{}", "{"):
+            with self.subTest(raw=raw), self.assertRaises(ValueError):
+                StreamerBotProtocol.parse_subscriptions(raw)
+
+    def test_catalog_validation_rejects_unknown_events(self):
+        with self.assertRaisesRegex(ValueError, "Unsupported Streamer.bot event"):
+            StreamerBotProtocol.validate_subscriptions_against_catalog(
+                {"Twitch": ["NotARealEvent"]},
+                {"Twitch": ["ChatMessage", "StreamOnline"]},
+            )
+
+    def test_event_presets_only_include_catalogued_events(self):
+        selected = StreamerBotProtocol.build_event_preset(
+            "Chat Only",
+            {"Twitch": ["ChatMessage", "StreamOnline", "StreamOffline", "Follow"]},
+        )
+        self.assertEqual(
+            selected,
+            {"Twitch": ["ChatMessage", "StreamOnline", "StreamOffline"]},
+        )
+
+    def test_hello_packet_validation_and_authentication_modes(self):
+        info, auth = StreamerBotProtocol.validate_hello_packet({
+            "request": "Hello",
+            "info": {"name": "Streamer.bot", "version": "1.0"},
+            "authentication": {"salt": "salt", "challenge": "challenge"},
+        })
+        self.assertEqual(info["name"], "Streamer.bot")
+        self.assertEqual(auth["challenge"], "challenge")
+        self.assertEqual(StreamerBotProtocol.authentication_mode({}, ""), "disabled")
+        self.assertEqual(StreamerBotProtocol.authentication_mode(auth, ""), "privileged-only")
+        self.assertEqual(StreamerBotProtocol.authentication_mode(auth, "secret"), "authenticated")
+
+    def test_hello_packet_rejects_invalid_auth_metadata(self):
+        with self.assertRaises(RuntimeError):
+            StreamerBotProtocol.validate_hello_packet({
+                "request": "Hello", "info": {}, "authentication": {"salt": "only-salt"},
+            })
+
+
+if __name__ == "__main__":
+    unittest.main()
