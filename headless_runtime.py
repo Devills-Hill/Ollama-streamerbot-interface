@@ -948,7 +948,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self, viewer_text: str, display: str = "Streamer.bot command",
         viewer_id: str | None = None,
     ) -> str:
-        """Generate a command response through the live chat pipeline without sending it."""
+        """Generate and send a command response through the live Streamer.bot chat pipeline."""
         message = str(viewer_text or "").strip()
         if not message or len(message) > 500:
             raise ValueError("Command message must be non-empty text of at most 500 characters.")
@@ -965,7 +965,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             try:
                 reply = self._generate_and_send_inner(
                     str(display)[:40], message, settings, generation,
-                    viewer_id=viewer_id, send_to_chat=False,
+                    viewer_id=viewer_id, send_to_chat=True,
                 )
                 if not reply:
                     raise RuntimeError("Number 5 did not generate a reply.")
