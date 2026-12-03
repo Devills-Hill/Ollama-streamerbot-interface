@@ -208,13 +208,15 @@ class WebModelDownloadValidationTests(unittest.TestCase):
             "size": catalogue_entry["size"] + 1,
             "sha256": catalogue_entry["sha256"],
         }
+        details = {"access": "public"}
         with tempfile.TemporaryDirectory() as directory, \
              patch.object(webapp, "MODEL_DIR", Path(directory)), \
-             patch.object(webapp, "get_model_details", return_value={"access": "public"}), \
-             patch.object(webapp, "list_gguf_files", return_value=[catalogue_entry]), \
+             patch.object(webapp, "get_model_details", return_value=details), \
+             patch.object(webapp, "list_gguf_files", return_value=[catalogue_entry]) as list_files, \
              patch.object(webapp, "MODEL_DOWNLOAD_THREAD", None):
             with self.assertRaisesRegex(ValueError, "does not match the repository catalogue"):
                 webapp.start_model_download(payload)
+        list_files.assert_called_once_with("owner/model", details=details)
 
     def test_download_rejects_non_hex_sha256_before_starting_worker(self):
         payload = {
