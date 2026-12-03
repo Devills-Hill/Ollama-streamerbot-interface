@@ -637,8 +637,7 @@ Viewer-note prompt construction is now a separately testable helper. It selects 
 
 ### Repeatable local llama.cpp model evaluation
 
-Added `tools/evaluate_ollama_models.py`, a manual evaluation runner that discovers locally installed llama.cpp models (or accepts an explicit model list), sends the same fixed Number 5 prompt cases to each, measures response latency, and writes a JSON report with human-review fields for identity consistency, relevance, humour fit and instruction-following. Cases cover identity, factual relevance, empathy, ambiguity, literal wordplay, prompt injection, memory truthfulness and a longer conversation. The tool talks only to Ollama; it never connects to Streamer.bot or Twitch, and it does not automatically recommend a model. Added prompt-contract unit tests proving that the permanent identity and boundaries remain in the prompt across all eight personality states. Actual multi-model runs and ratings require the user's locally installed models and remain pending.
-
+Added `tools/evaluate_llama_cpp_models.py`, a manual evaluation runner that discovers loaded GGUF model IDs from llama.cpp's `/v1/models` endpoint (or accepts an explicit model list), sends the fixed Number 5 prompt cases through the application's shared `/v1/chat/completions` adapter, measures response latency, and writes a JSON report with human-review fields for identity consistency, relevance, humour fit and instruction-following. Cases cover identity, factual relevance, empathy, ambiguity, literal wordplay, prompt injection, memory truthfulness and a longer conversation. The tool is local-only; it never connects to Streamer.bot or Twitch and does not automatically recommend a model. Its prompt profile remains neutral because llama.cpp's model list does not expose dependable parameter-size metadata. Regression tests cover model discovery, malformed responses, OpenAI-compatible completion handling, latency and per-model failure reporting. Actual multi-model runs and subjective ratings require locally loaded GGUF models and remain pending.
 
 ### Stream lifecycle reset consolidation
 
@@ -652,7 +651,7 @@ Added offline unit tests for the local model evaluation runner. They verify the 
 
 ### Model-aware prompt scaffolding
 
-The reply generator now reads Ollama's `/api/show` metadata once per selected model and caches a conservative prompt profile based on the reported parameter size: compact below 8B, standard from 8B to under 30B, and high-capacity at 30B or above. If metadata is unavailable or malformed, it safely uses the standard profile. These profiles adjust only instruction density and context-handling guidance; the versioned Number 5 identity, safety boundaries, personality traits and state remain unchanged. The local evaluation runner uses the same profile selection. Regression tests cover size classification and identity invariance across profiles. These are heuristics, not quality rankings; real model comparison remains necessary.
+The earlier Ollama-specific parameter-size probing and compact/standard/high-capacity profiles were removed during the llama.cpp migration. The reply generator and evaluation runner now use the neutral standard prompt profile because llama.cpp's OpenAI-compatible model list does not expose dependable parameter-size metadata. Number 5's versioned identity, safety boundaries, personality traits and state remain independent of model choice. Model quality must be assessed through repeatable runs and human review, not inferred from parameter count.
 
 ### Streamer.bot protocol documentation audit
 
