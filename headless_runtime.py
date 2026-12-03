@@ -60,6 +60,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self.capability_thread: threading.Thread | None = None
         self._capability_refresh_pending = False
         self.action_last_run: dict[str, float] = {}
+        self._action_lock = threading.Lock()
         # All context below is memory-only and is cleared at stream/disconnect boundaries.
         self.conversation_history: list[dict[str, str]] = []
         self.stream_topic_counts: dict[str, int] = {}
@@ -246,18 +247,30 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         cooldown = settings.get("action_cooldown_seconds", 60)
         if isinstance(cooldown, bool) or not isinstance(cooldown, int) or not 1 <= cooldown <= 3600:
             raise ValueError("Action cooldown must be between 1 and 3600 seconds.")
-        now = time.monotonic()
-        last_run = self.action_last_run.get(action_id)
-        remaining = cooldown - (now - last_run) if last_run is not None else 0
-        if remaining > 0:
-            raise PermissionError(f"Action cooldown active; retry in {remaining:.1f} seconds.")
         connection = self.connection
         if connection is None or not connection.connected.is_set():
             raise ConnectionError("Streamer.bot is not connected.")
+        # Reserve the cooldown before the network request. The HTTP server is
+        # multi-threaded, so checking and recording separately allowed two
+        # simultaneous owner requests to execute the same action twice.
+        with self._action_lock:
+            now = time.monotonic()
+            last_run = self.action_last_run.get(action_id)
+            remaining = cooldown - (now - last_run) if last_run is not None else 0
+            if remaining > 0:
+                raise PermissionError(f"Action cooldown active; retry in {remaining:.1f} seconds.")
+            self.action_last_run[action_id] = now
         action_name = str(action.get("name") or action_id)[:120]
         self._log(f"Owner requested allowlisted action {action_name} ({hashlib.sha256(action_id.encode()).hexdigest()[:12]}).")
-        response = connection.request("DoAction", timeout=15, action={"id": action_id}, args={})
-        self.action_last_run[action_id] = now
+        try:
+            response = connection.request("DoAction", timeout=15, action={"id": action_id}, args={})
+        except Exception:
+            # Do not consume the cooldown when Streamer.bot rejects or fails
+            # the request; remove only our own reservation.
+            with self._action_lock:
+                if self.action_last_run.get(action_id) == now:
+                    self.action_last_run.pop(action_id, None)
+            raise
         self._log("Streamer.bot acknowledged the allowlisted action request.")
         return response
 
