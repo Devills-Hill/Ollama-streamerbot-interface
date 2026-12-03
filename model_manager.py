@@ -187,7 +187,7 @@ def estimate_model_suitability(filename: str, file_size: int | None, context_tok
     # Reserve ~1.5 GiB for CUDA/runtime and KV cache at 4K; larger contexts need more.
     kv_reserve = 1.0 + max(0, context_tokens - 4096) / 4096 * 0.5
     usable = max(0.0, vram_gib - 1.5 - kv_reserve)
-    estimated_weights = size_gib * 0.92 if size_gib is not None else None
+    estimated_weights = size_gib * 1.05 if size_gib is not None else None
     if size_gib is None:
         level, warning = "unknown", "File size is unknown; inspect the model card and monitor VRAM before loading."
     elif estimated_weights <= usable:
@@ -244,7 +244,11 @@ def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
         return target
     headers = {"Range": f"bytes={offset}-"} if offset else {}
     response = requests.get(url, stream=True, allow_redirects=True, timeout=timeout, headers=headers)
-    response.raise_for_status()
+    try:
+        response.raise_for_status()
+    except Exception:
+        response.close()
+        raise
     final = urlparse(response.url)
     host = final.hostname or ""
     if final.scheme != "https" or not (host in TRUSTED_DOWNLOAD_HOSTS or host.endswith(".xethub.hf.co")
