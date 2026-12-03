@@ -132,23 +132,62 @@ class ModelManagerTests(unittest.TestCase):
         self.assertEqual(details["description"], "A test model")
         self.assertEqual(details["sha"], "a" * 40)
         self.assertEqual(details["siblings"][0]["rfilename"], "model.gguf")
-        self.assertEqual(get.call_args.kwargs["params"], {"blobs": "true"})
+        self.assertIsNone(get.call_args.kwargs.get("params"))
 
     @patch("model_manager._json_get")
-    def test_model_details_fall_back_when_hub_rejects_optional_blob_metadata(self, get):
-        rejected = Mock()
-        rejected.status_code = 400
-        error = __import__("requests").HTTPError("bad optional query", response=rejected)
-        get.side_effect = [
-            error,
-            {"id": "owner/model", "sha": "a" * 40,
-             "siblings": [{"rfilename": "model-Q4.gguf"}]},
-        ]
+    def test_model_details_uses_canonical_endpoint_without_optional_blob_query(self, get):
+        get.return_value = {
+            "id": "owner/model", "sha": "a" * 40,
+            "siblings": [{"rfilename": "model-Q4.gguf"}],
+        }
         details = get_model_details("owner/model")
         self.assertEqual(details["siblings"][0]["rfilename"], "model-Q4.gguf")
-        self.assertEqual(get.call_count, 2)
-        self.assertEqual(get.call_args_list[0].kwargs["params"], {"blobs": "true"})
-        self.assertIsNone(get.call_args_list[1].kwargs.get("params"))
+        get.assert_called_once()
+        self.assertIsNone(get.call_args.kwargs.get("params"))
+
+    @patch("model_manager._tree_page")
+    @patch("model_manager.get_model_details")
+    def test_list_gguf_files_enriches_canonical_siblings_from_tree(self, details, tree):
+        details.return_value = {
+            "id": "owner/model", "sha": "a" * 40,
+            "siblings": [{"rfilename": "model-Q4.gguf"}],
+        }
+        tree.return_value = [
+            {"path": "model-Q4.gguf", "size": 1234,
+             "lfs": {"oid": "sha256:" + "b" * 64, "size": 1234}},
+            {"path": "nested/model-IQ4.gguf", "size": 456},
+            {"path": "README.md", "size": 10},
+        ]
+        rows = list_gguf_files("owner/model")
+        self.assertEqual([row["path"] for row in rows],
+                         ["model-Q4.gguf", "nested/model-IQ4.gguf"])
+        self.assertEqual(rows[0]["size"], 1234)
+        self.assertEqual(rows[0]["sha256"], "b" * 64)
+        self.assertEqual(rows[1]["size"], 456)
+        tree.assert_called_once_with("owner/model", "a" * 40, 15)
+
+    @patch("model_manager._tree_page")
+    @patch("model_manager.get_model_details")
+    def test_list_gguf_files_survives_tree_http_400_with_filename_catalogue(self, details, tree):
+        details.return_value = {
+            "id": "owner/model", "sha": "a" * 40,
+            "siblings": [{"rfilename": "model-Q4.gguf"}],
+        }
+        response = Mock(status_code=400)
+        tree.side_effect = __import__("requests").HTTPError("bad tree query", response=response)
+        rows = list_gguf_files("owner/model")
+        self.assertEqual([row["path"] for row in rows], ["model-Q4.gguf"])
+        self.assertIsNone(rows[0]["size"])
+        self.assertIsNone(rows[0]["sha256"])
+
+    @patch("model_manager._tree_page")
+    @patch("model_manager.get_model_details")
+    def test_list_gguf_files_uses_tree_when_sibling_catalogue_is_empty(self, details, tree):
+        details.return_value = {"id": "owner/model", "sha": "a" * 40, "siblings": []}
+        tree.return_value = [{"path": "nested/model-Q4.gguf", "size": 987}]
+        rows = list_gguf_files("owner/model")
+        self.assertEqual([row["path"] for row in rows], ["nested/model-Q4.gguf"])
+        self.assertEqual(rows[0]["size"], 987)
 
     @patch("model_manager.get_model_details")
     def test_nested_gguf_files_use_resolved_default_revision_and_checksum(self, details):
