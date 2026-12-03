@@ -711,14 +711,57 @@ def tcp_check(host: str, port: int, timeout: float = 1.5) -> dict:
 
 
 def llama_check() -> dict:
+    """Report model readiness, not merely whether the HTTP server accepts connections.
+
+    llama.cpp keeps /health unavailable while model weights are still loading.
+    A successful /v1/models response alone is not a reliable loaded-model signal.
+    """
+    health_url = LLAMA_URL.rsplit("/v1", 1)[0] + "/health"
     try:
+        health = requests.get(health_url, timeout=2)
+        if health.status_code == 503:
+            detail = health.text.strip()[:240] or "llama.cpp is loading the model."
+            return {
+                "connected": False, "reachable": True, "state": "loading",
+                "models": [], "detail": detail,
+            }
+        if health.status_code != 200:
+            detail = health.text.strip()[:240] or f"llama.cpp health check returned HTTP {health.status_code}."
+            return {
+                "connected": False, "reachable": True, "state": "unavailable",
+                "models": [], "detail": detail,
+            }
         response = requests.get(LLAMA_URL + "/models", timeout=2)
         response.raise_for_status()
         payload = response.json()
-        models = [item.get("id", "") for item in payload.get("data", []) if isinstance(item, dict)]
-        return {"connected": True, "models": models}
+        models = [
+            item.get("id", "") for item in payload.get("data", [])
+            if isinstance(item, dict) and isinstance(item.get("id"), str) and item.get("id")
+        ]
+        if not models:
+            return {
+                "connected": False, "reachable": True, "state": "degraded",
+                "models": [], "detail": "llama.cpp health is OK but it has not reported a loaded model.",
+            }
+        return {
+            "connected": True, "reachable": True, "state": "ready",
+            "models": models, "detail": "llama.cpp reports the model is loaded and ready for inference.",
+        }
+    except requests.ConnectionError:
+        return {
+            "connected": False, "reachable": False, "state": "starting",
+            "models": [], "detail": "Waiting for the llama.cpp server to accept connections.",
+        }
+    except requests.Timeout:
+        return {
+            "connected": False, "reachable": False, "state": "checking",
+            "models": [], "detail": "The llama.cpp health check timed out; startup may still be in progress.",
+        }
     except (requests.RequestException, ValueError, TypeError) as exc:
-        return {"connected": False, "models": [], "error": str(exc)[:240]}
+        return {
+            "connected": False, "reachable": False, "state": "unavailable",
+            "models": [], "detail": str(exc)[:240],
+        }
 
 
 class Handler(BaseHTTPRequestHandler):
