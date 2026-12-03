@@ -146,6 +146,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime.connection = Mock()
         runtime.connection.connected = __import__("threading").Event()
         runtime.connection.connected.set()
+        settings["action_cooldown_seconds"] = 1
         request_started = __import__("threading").Event()
         release_request = __import__("threading").Event()
 
@@ -161,6 +162,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
         first.start()
         self.assertTrue(request_started.wait(timeout=1))
         try:
+            __import__("time").sleep(1.1)
             with self.assertRaises(PermissionError):
                 runtime.execute_allowed_action("safe-action-id", "RUN safe-action-id")
         finally:
