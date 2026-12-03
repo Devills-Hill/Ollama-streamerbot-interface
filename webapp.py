@@ -795,7 +795,7 @@ class Handler(BaseHTTPRequestHandler):
             # Hugging Face error bodies identify invalid query parameters and
             # repository access problems. Keep diagnostics bounded and never
             # log request headers, credentials, or full URLs.
-            detail = re.sub(r"\\s+", " ", str(getattr(upstream, "text", "") or ""))[:240]
+            detail = re.sub(r"\s+", " ", str(getattr(upstream, "text", "") or ""))[:240]
             LOG.warning("Hugging Face model request failed: %s (status=%s, detail=%r)",
                         type(exc).__name__, status, detail)
             self.send_json(502, {"error": "Hugging Face model service is temporarily unavailable."})
