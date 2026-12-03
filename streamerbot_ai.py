@@ -3447,6 +3447,7 @@ class App(tk.Tk):
         self.fields: dict[str, tk.Variable] = {}
         self.bot: Chatbot | None = None
         self.llama_server_process: subprocess.Popen | None = None
+        self.model_evaluation_process: subprocess.Popen | None = None
         self.events: queue.Queue[tuple[str, str]] = queue.Queue()
         self.action_runs_in_progress: set[str] = set()
         self.code_trigger_runs_in_progress: set[str] = set()
@@ -4853,7 +4854,6 @@ class App(tk.Tk):
                              args=(self.llama_server_process,), daemon=True).start()
         except (OSError, ValueError) as exc:
             self.llama_server_process = None
-        self.model_evaluation_process = None
             self.server_button.configure(state="normal")
             messagebox.showerror("Could not start llama-server", str(exc))
 
