@@ -630,6 +630,21 @@ class WebViewerMemoryTests(unittest.TestCase):
                     self.assertTrue(json.loads(response.read())["deleted"])
                 self.assertEqual(webapp.read_viewer_memory(), {})
 
+    def test_command_records_only_last_five_generated_viewer_measurements(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            memory_file = root / "viewer_memory.json"
+            with patch.object(webapp, "VIEWER_MEMORY_FILE", memory_file), patch.object(webapp, "DATA_DIR", root):
+                for value in (2, 8, 14, 21, 29, 11):
+                    webapp.record_pp_measurement("123456", value)
+                record = webapp.read_viewer_memory()["123456"]
+                self.assertEqual(record["pp_measurements"], [8, 14, 21, 29, 11])
+                self.assertEqual(memory_file.stat().st_mode & 0o777, 0o600)
+                with self.assertRaises(ValueError):
+                    webapp.record_pp_measurement("not-a-twitch-id", 12)
+                with self.assertRaises(ValueError):
+                    webapp.record_pp_measurement("123456", 31)
+
     def test_audit_log_is_private_and_contains_only_minimized_metadata(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
