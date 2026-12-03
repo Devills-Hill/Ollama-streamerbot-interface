@@ -185,6 +185,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
             "action_cooldown_seconds": 60,
         }
         runtime.settings_provider = lambda: settings
+        runtime.capability_status = "ready"
         runtime.capabilities = {
             "GetActions": {"status": "ok", "actions": [
                 {"id": "safe-action-id", "name": "Harmless test", "enabled": True},
@@ -212,6 +213,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
             "action_cooldown_seconds": 1,
         }
         runtime.settings_provider = lambda: settings
+        runtime.capability_status = "ready"
         runtime.capabilities = {
             "GetActions": {"status": "ok", "actions": [
                 {"id": "safe-action-id", "name": "Harmless test", "enabled": True},
