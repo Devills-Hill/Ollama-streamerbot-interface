@@ -74,6 +74,7 @@ SAFE_SETTINGS = {
     "num_ctx": int,
     "num_predict": int,
     "context_messages": int,
+    "max_pending_replies": int,
     "stream_memory_enabled": bool,
     "stream_memory_max_topics": int,
     "event_reactions_enabled": bool,
@@ -127,7 +128,7 @@ def get_token() -> str:
         TOKEN_FILE.chmod(0o600)
         return token
     with os.fdopen(fd, "w", encoding="utf-8") as handle:
-        handle.write(token + "\\n")
+        handle.write(token + "\n")
     LOG.warning("First-run web UI token (shown once): %s", token)
     return token
 
@@ -228,6 +229,8 @@ def validate_settings(payload: object) -> dict:
             raise ValueError("num_predict is outside the supported range")
         if key == "context_messages" and not 0 <= value <= 200:
             raise ValueError("context_messages must be between 0 and 200")
+        if key == "max_pending_replies" and not 1 <= value <= 1000:
+            raise ValueError("max_pending_replies must be between 1 and 1000")
         if key == "stream_memory_max_topics" and not 1 <= value <= 50:
             raise ValueError("stream_memory_max_topics must be between 1 and 50")
         if key == "event_reaction_categories_json":
