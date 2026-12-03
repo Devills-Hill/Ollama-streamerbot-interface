@@ -61,6 +61,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self._capability_refresh_pending = False
         self.action_last_run: dict[str, float] = {}
         self._action_lock = threading.Lock()
+        self._actions_in_flight: set[str] = set()
         # All context below is memory-only and is cleared at stream/disconnect boundaries.
         self.conversation_history: list[dict[str, str]] = []
         self.stream_topic_counts: dict[str, int] = {}
@@ -255,11 +256,14 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         # simultaneous owner requests to execute the same action twice.
         with self._action_lock:
             now = time.monotonic()
+            if action_id in self._actions_in_flight:
+                raise PermissionError("This action is already running.")
             last_run = self.action_last_run.get(action_id)
             remaining = cooldown - (now - last_run) if last_run is not None else 0
             if remaining > 0:
                 raise PermissionError(f"Action cooldown active; retry in {remaining:.1f} seconds.")
             self.action_last_run[action_id] = now
+            self._actions_in_flight.add(action_id)
         action_name = str(action.get("name") or action_id)[:120]
         self._log(f"Owner requested allowlisted action {action_name} ({hashlib.sha256(action_id.encode()).hexdigest()[:12]}).")
         try:
@@ -268,9 +272,13 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             # Do not consume the cooldown when Streamer.bot rejects or fails
             # the request; remove only our own reservation.
             with self._action_lock:
+                self._actions_in_flight.discard(action_id)
                 if self.action_last_run.get(action_id) == now:
                     self.action_last_run.pop(action_id, None)
             raise
+        else:
+            with self._action_lock:
+                self._actions_in_flight.discard(action_id)
         self._log("Streamer.bot acknowledged the allowlisted action request.")
         return response
 
