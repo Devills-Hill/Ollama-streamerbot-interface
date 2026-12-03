@@ -58,13 +58,14 @@ The installer is currently for Linux. On other platforms, install Python 3.10+ w
 
 1. Build or install **llama.cpp with CUDA support** so the `llama-server` executable is available.
 2. Download a compatible GGUF model file and note its absolute path.
-3. In the app's **llama.cpp** tab, the server URL defaults to `http://127.0.0.1:8081/v1`.
-4. Use **Detect RTX 2070 SUPER and copy safe llama-server command**. Replace the GGUF path in the copied command, then run it in a terminal.
-5. Press **Refresh models** in the app and select the model loaded by the server.
+3. In the app's **llama.cpp** tab, keep the server URL at `http://127.0.0.1:8081/v1` unless you have a specific local port configuration.
+4. Set the **llama-server executable** (defaults to `llama-server`) and the absolute **GGUF model file path**.
+5. Click **Start llama-server (RTX 2070 SUPER)**. The app checks for the RTX 2070 SUPER, launches the process with its UUID in `CUDA_VISIBLE_DEVICES`, and uses `CUDA0` inside that isolated process. Use **Stop managed server** to stop the process. The app also stops a server it started when the application closes.
+6. Press **Refresh models** and select the loaded model.
 
-**GPU isolation is deliberate:** the launch command sets `CUDA_VISIBLE_DEVICES` to the detected RTX 2070 SUPER UUID and launches llama.cpp with its visible device as `CUDA0`. The Quadro P4000 is not offered as a choice and is not visible to that llama.cpp process. Because the environment variable is scoped to the server command and its child processes, it does not hide the P4000 from unrelated transcoding applications. If the RTX 2070 SUPER cannot be identified, the app refuses to generate the GPU launch command rather than falling back to another card.
+**GPU isolation is deliberate:** the managed server sees only the RTX 2070 SUPER. The Quadro P4000 is not a selectable fallback and is not visible to the llama.cpp process. The environment variable is process-scoped, so unrelated transcoding applications retain their normal GPU visibility. If the RTX 2070 SUPER cannot be identified, server startup is blocked. The managed server binds to loopback only; it will not expose the inference API to your LAN.
 
-The command uses `--n-gpu-layers 99` and the configured context size. Actual model fit depends on GGUF quantization, context/KV cache, and available VRAM. The GPU panel also provides on-demand utilization and used/total VRAM readings for both cards through `nvidia-smi`; it is read-only and does not change allocation. The app currently connects to an already-running llama-server; it does not yet install/build llama.cpp, download GGUF files, or supervise the server process.
+The server uses `--n-gpu-layers 99` and the configured context size. Actual model fit depends on GGUF quantization, context/KV cache, and available VRAM. The GPU panel also provides on-demand utilization and used/total VRAM readings for both cards through `nvidia-smi`; it is read-only and does not change allocation. The app manages the llama-server process but does not yet install/build llama.cpp or download GGUF files.
 
 ## RTX 2070 SUPER model and generation starting point
 
