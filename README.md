@@ -25,7 +25,7 @@ The Docker deployment is being built as the replacement for the desktop installe
    ```
 5. Copy the first-run web token printed by the backend and open [http://127.0.0.1:8000](http://127.0.0.1:8000).
 
-The dashboard is bound to localhost. Its API requires the first-run token, which is stored in the persistent `nr5-data` volume with restrictive file permissions. The inference service has no published host port and receives only the configured GPU UUID. The Quadro P4000 is not passed to llama.cpp. Streamer.bot remains on the host; the backend uses `host.docker.internal` (mapped to the host gateway on Linux) for its connection diagnostic.
+The `docker-up.sh` helper validates that the supplied GPU UUID belongs to an RTX 2070 SUPER before starting anything; it refuses to launch if the UUID identifies the P4000 or another card. It also checks that the requested model exists under `./models` and validates the Compose configuration. The dashboard is bound to localhost. Its API requires the first-run token, which is stored in the persistent `nr5-data` volume with restrictive file permissions. The inference service has no published host port and receives only the configured GPU UUID. The Quadro P4000 is not passed to llama.cpp. Streamer.bot remains on the host; the backend uses `host.docker.internal` (mapped to the host gateway on Linux) for its connection diagnostic.
 
 To stop or update:
 ```bash
