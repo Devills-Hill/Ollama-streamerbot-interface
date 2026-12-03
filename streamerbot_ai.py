@@ -5196,8 +5196,9 @@ class App(tk.Tk):
                     f"Not enough free disk space. This file is {required / (1024 ** 3):.2f} GiB; "
                     f"available space is {free / (1024 ** 3):.2f} GiB."
                 )
-            if (destination / filename).exists():
-                raise FileExistsError(f"{destination / filename} already exists.")
+            installed_target = destination / Path(filename).name
+            if installed_target.exists():
+                raise FileExistsError(f"{installed_target} already exists.")
         except (OSError, ValueError) as exc:
             messagebox.showerror("Cannot install model", str(exc))
             return
