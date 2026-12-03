@@ -62,6 +62,19 @@ class ViewerMemoryTests(unittest.TestCase):
             {"1002": {"preferred_name": "Grace"}},
         )
 
+    def test_fictional_pp_measurements_are_bounded_and_limited_to_five(self):
+        raw = json.dumps({"1001": {"pp_measurements": [3, 8, 12, 19, 27]}})
+        self.assertEqual(
+            ViewerMemory.viewer_memory_for_user(raw, "1001")["pp_measurements"],
+            [3, 8, 12, 19, 27],
+        )
+        context = ViewerMemory.format_viewer_memory_context(raw, "1001")
+        self.assertIn("fictional community-command RNG joke", context)
+        self.assertIn("not measured or factual", context)
+        for values in ([0], [31], [True], ["12"], [1, 2, 3, 4, 5, 6]):
+            with self.subTest(values=values), self.assertRaises(ValueError):
+                ViewerMemory.parse_viewer_memory(json.dumps({"1001": {"pp_measurements": values}}))
+
     def test_extracts_only_stable_twitch_user_ids(self):
         self.assertEqual(
             ViewerMemory.extract_twitch_user_id("Twitch", {"id": "12345"}, {}),
