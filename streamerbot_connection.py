@@ -57,6 +57,7 @@ class StreamerBotConnection:
         self.connected = threading.Event()
         self._thread: threading.Thread | None = None
         self._socket = None
+        self._socket_generation = 0
         self._send_lock = threading.Lock()
         self._request_lock = threading.Lock()
         self._pending_requests: dict[str, dict[str, Any]] = {}
@@ -85,11 +86,14 @@ class StreamerBotConnection:
             thread.join(timeout=max(0.0, timeout))
         self.on_status("Disconnected")
 
-    def _send(self, payload: dict[str, Any]) -> None:
-        current = self._socket
-        if current is None:
-            raise ConnectionError("Streamer.bot WebSocket is not connected")
+    def _send(self, payload: dict[str, Any], *, expected_generation: int | None = None) -> None:
         with self._send_lock:
+            if (expected_generation is not None
+                    and expected_generation != self._socket_generation):
+                raise ConnectionError("Streamer.bot connection changed before the request could be sent.")
+            current = self._socket
+            if current is None:
+                raise ConnectionError("Streamer.bot WebSocket is not connected")
             current.send(json.dumps(payload))
 
     def _handshake_request(self, payload: dict[str, Any], timeout: float = 8.0) -> dict[str, Any]:
@@ -117,7 +121,8 @@ class StreamerBotConnection:
                 raise RuntimeError("Streamer.bot returned an unrelated handshake response")
         raise TimeoutError(f"Streamer.bot did not answer {payload.get('request')}")
 
-    def request(self, request_name: str, *, timeout: float = 10.0, **payload: Any) -> dict[str, Any]:
+    def request(self, request_name: str, *, timeout: float = 10.0,
+                _connection_generation: int | None = None, **payload: Any) -> dict[str, Any]:
         """Send one correlated Streamer.bot request after the subscription handshake."""
         import math
         import re
@@ -130,12 +135,16 @@ class StreamerBotConnection:
             raise ValueError("Request payload cannot override request or correlation ID.")
         if not self.connected.is_set():
             raise ConnectionError("Streamer.bot is not connected")
+        generation = self._socket_generation if _connection_generation is None else _connection_generation
+        if generation != self._socket_generation:
+            raise ConnectionError("Streamer.bot connection changed; retry on the current session.")
         request_id = "nr5-" + uuid.uuid4().hex
         waiter = {"event": threading.Event(), "response": None}
         with self._request_lock:
             self._pending_requests[request_id] = waiter
         try:
-            self._send({"request": request_name, "id": request_id, **payload})
+            self._send({"request": request_name, "id": request_id, **payload},
+                       expected_generation=generation)
             if not waiter["event"].wait(float(timeout)):
                 raise TimeoutError(f"Streamer.bot request {request_name} timed out")
             response = waiter["response"]
@@ -169,15 +178,19 @@ class StreamerBotConnection:
             waiter["event"].set()
 
     def discover_capabilities(self) -> dict[str, dict[str, Any]]:
-        """Query the documented discovery endpoints and validate each response before exposure."""
+        """Query capabilities only within the WebSocket session that started discovery."""
         if not self.connected.is_set():
             raise ConnectionError("Connect to Streamer.bot before refreshing capabilities.")
+        generation = self._socket_generation
         discovered: dict[str, dict[str, Any]] = {}
         for request_name in ("GetInfo", "GetEvents", "GetBroadcaster", "GetActions", "GetCommands", "GetCodeTriggers"):
-            if not self.connected.is_set() or self.stop_event.is_set():
+            if (not self.connected.is_set() or self.stop_event.is_set()
+                    or generation != self._socket_generation):
                 break
             try:
-                response = self.request(request_name, timeout=8)
+                response = self.request(request_name, timeout=8, _connection_generation=generation)
+                if generation != self._socket_generation or not self.connected.is_set():
+                    break
                 discovered[request_name] = StreamerBotProtocol.validate_discovery_response(
                     request_name, response
                 )
@@ -186,7 +199,8 @@ class StreamerBotConnection:
                     "status": "unavailable",
                     "error": f"{type(exc).__name__}: {exc}"[:240],
                 }
-        self.discovered = discovered
+        if generation == self._socket_generation:
+            self.discovered = discovered
         return {name: dict(value) for name, value in discovered.items()}
 
     def _authenticate(self, auth: dict[str, str]) -> None:
@@ -221,6 +235,7 @@ class StreamerBotConnection:
         while not self.stop_event.is_set():
             try:
                 self.on_status("Connecting")
+                self._socket_generation += 1
                 self._socket = websocket.create_connection(
                     self.url, timeout=2, enable_multithread=True
                 )
@@ -262,6 +277,7 @@ class StreamerBotConnection:
                 self.connected.clear()
                 self._fail_pending_requests("Streamer.bot disconnected")
                 current, self._socket = self._socket, None
+                self._socket_generation += 1
                 if current is not None:
                     try:
                         current.close()
