@@ -61,6 +61,7 @@ SAFE_SETTINGS = {
     "num_predict": int,
     "context_messages": int,
     "stream_memory_enabled": bool,
+    "viewer_memory_enabled": bool,
     "proactive_enabled": bool,
 }
 ENUMS = {
