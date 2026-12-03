@@ -86,16 +86,24 @@ class ModelManagerTests(unittest.TestCase):
         get.assert_called_once()
         self.assertFalse(get.call_args.kwargs["allow_redirects"])
 
-    @patch("model_manager._tree_page")
     @patch("model_manager.get_model_details")
-    def test_list_gguf_files_reuses_resolved_details(self, get_details, tree):
-        get_details.return_value = {"id": "owner/model", "sha": "a" * 40}
-        tree.return_value = [{"type": "file", "path": "model.gguf", "size": 123}]
-        resolved = {"id": "owner/model", "sha": "b" * 40}
-        rows = list_gguf_files("owner/model", details=resolved)
-        get_details.assert_not_called()
-        tree.assert_called_once_with("owner/model", "b" * 40, 15)
-        self.assertEqual(rows[0]["revision"], "b" * 40)
+    def test_list_gguf_files_uses_model_metadata_siblings(self, get_details):
+        get_details.return_value = {
+            "id": "owner/model", "sha": "a" * 40,
+            "siblings": [
+                {"rfilename": "model-Q4.gguf", "size": 123},
+                {"rfilename": "nested/model-IQ4.gguf", "lfs": {
+                    "size": 456, "sha256": "b" * 64,
+                }},
+                {"rfilename": "README.md", "size": 10},
+            ],
+        }
+        rows = list_gguf_files("owner/model")
+        self.assertEqual([row["path"] for row in rows],
+                         ["model-Q4.gguf", "nested/model-IQ4.gguf"])
+        self.assertEqual(rows[1]["size"], 456)
+        self.assertEqual(rows[1]["sha256"], "b" * 64)
+        self.assertEqual(rows[0]["revision"], "a" * 40)
 
     @patch("model_manager.time.sleep")
     @patch("model_manager.requests.get")
@@ -115,6 +123,7 @@ class ModelManagerTests(unittest.TestCase):
         get.return_value = {
             "id": "owner/model", "gated": "auto", "private": False, "sha": "a" * 40,
             "cardData": {"license": "apache-2.0", "description": "A test model", "language": ["en"]},
+            "siblings": [{"rfilename": "model.gguf", "size": 123}],
             "downloads": 10,
         }
         details = get_model_details("owner/model")
@@ -122,6 +131,8 @@ class ModelManagerTests(unittest.TestCase):
         self.assertEqual(details["license"], "apache-2.0")
         self.assertEqual(details["description"], "A test model")
         self.assertEqual(details["sha"], "a" * 40)
+        self.assertEqual(details["siblings"][0]["rfilename"], "model.gguf")
+        self.assertEqual(get.call_args.kwargs["params"], {"blobs": "true"})
 
     @patch("model_manager._tree_page")
     @patch("model_manager.get_model_details")
