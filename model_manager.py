@@ -24,6 +24,25 @@ class DownloadCancelled(Exception):
     """Raised when the caller safely cancels a download; its partial file is retained."""
 
 
+def normalize_hf_repo_reference(reference: str) -> str:
+    """Accept a repository ID or a direct HTTPS Hugging Face model URL."""
+    value = str(reference or "").strip()
+    if not value:
+        raise ValueError("Paste a Hugging Face repository URL or enter owner/model.")
+    if "://" in value or value.casefold().startswith(("huggingface.co/", "www.huggingface.co/")):
+        candidate = value if "://" in value else "https://" + value
+        parsed = urlparse(candidate)
+        if (parsed.scheme != "https" or parsed.hostname != HF_HOST
+                or parsed.username or parsed.password or parsed.port not in (None, 443)
+                or parsed.query or parsed.fragment):
+            raise ValueError("Use a direct HTTPS URL from huggingface.co without query parameters.")
+        parts = [part for part in parsed.path.split("/") if part]
+        if len(parts) != 2:
+            raise ValueError("Hugging Face URL must point directly to a model repository.")
+        return validate_repo_id("/".join(parts))
+    return validate_repo_id(value)
+
+
 def validate_repo_id(repo_id: str) -> str:
     value = str(repo_id or "").strip()
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,95}/[A-Za-z0-9][A-Za-z0-9_.-]{0,95}", value):
@@ -92,7 +111,7 @@ def _json_get(url: str, *, params=None, timeout=15):
 
 
 def get_model_details(repo_id: str, timeout: float = 15) -> dict:
-    repo_id = validate_repo_id(repo_id)
+    repo_id = normalize_hf_repo_reference(repo_id)
     model_url = f"{HF_API}/models/{quote(repo_id, safe='/')}"
     # Use the canonical model-info endpoint without optional blob metadata.
     # Hugging Face's REST response reliably supplies the immutable revision and
@@ -180,6 +199,7 @@ def _tree_page(repo_id: str, revision: str, timeout: float):
 
 def list_gguf_files(repo_id: str, timeout: float = 15, *, details: dict | None = None) -> list[dict]:
     """Return GGUF files, enriching canonical model-info siblings from the repo tree."""
+    repo_id = normalize_hf_repo_reference(repo_id)
     details = details if details is not None else get_model_details(repo_id, timeout)
     revision = details.get("sha")
     if not isinstance(revision, str) or not re.fullmatch(r"[0-9a-fA-F]{7,64}", revision):
