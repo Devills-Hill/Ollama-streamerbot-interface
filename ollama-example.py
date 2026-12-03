@@ -2,7 +2,7 @@
 """Drop-in Streamer.bot command client for Saint Prototype NR5.
 
 For the PP joke command, pass the invoking username and RNG result in the
-message. The dashboard resolves the username to a stable Twitch ID over its
+message. The dashboard resolves the username and sends the reply through its
 existing Streamer.bot WebSocket connection:
     ollama-example.py %username% their pp measures out at %randomNumber% cm long make a joke about it!
 """
@@ -86,14 +86,9 @@ def main() -> int:
         print("Number 5 returned an empty reply.", file=sys.stderr)
         return 1
 
-    replacements = {
-        "\u2014": "-", "\u2013": "-", "\u201c": '"', "\u201d": '"',
-        "\u2018": "'", "\u2019": "'", "\u2026": "...", "\u2022": "*",
-    }
-    output = " ".join(reply.split()).strip()
-    for old, new in replacements.items():
-        output = output.replace(old, new)
-    print(output.encode("ascii", errors="replace").decode("ascii"))
+    # The runtime has already posted this reply through Streamer.bot. Keep
+    # stdout empty so an existing output-capture action cannot post it twice.
+    print("Number 5 sent the reply to Twitch.", file=sys.stderr)
     return 0
 
 
