@@ -50,9 +50,9 @@ except FileNotFoundError:
     value = ""
 if isinstance(value, str):
     print(value)
-' 2>/dev/null || true)"
+' 2>/dev/null)" || fail "Could not read the dashboard model selection from the backend volume."
 if [[ -n "$SELECTED_MODEL" ]]; then
-  [[ "$SELECTED_MODEL" == *.gguf && "$SELECTED_MODEL" != /* && "$SELECTED_MODEL" != *".."* && "$SELECTED_MODEL" != *"\\\\"* ]] || fail "Dashboard model selection is invalid; clear it in the Model Manager."
+  [[ "$SELECTED_MODEL" == *.gguf && "$SELECTED_MODEL" != /* && "$SELECTED_MODEL" != *".."* && "$SELECTED_MODEL" != *"\\"* ]] || fail "Dashboard model selection is invalid; clear it in the Model Manager."
   MODEL_FILE="$SELECTED_MODEL"
   export MODEL_FILE
   info "Using dashboard-selected model: $MODEL_FILE"
