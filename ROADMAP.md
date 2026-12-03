@@ -964,3 +964,12 @@ A transport reliability review found that one malformed event envelope could rai
 The Streamer.bot transport invoked application-provided event, status and logging callbacks directly. An exception in a UI/runtime callback could therefore escape into the transport loop and trigger an unnecessary reconnect; even a logging callback failure while handling a malformed event could terminate event dispatch. Callback invocation is now isolated behind guarded helpers, so consumer-side failures cannot tear down the WebSocket session or make Stop raise. Added regression tests for failing event, logger and status callbacks.
 
 These are reliability fixes within existing roadmap scope. The implementation checklist remains 97.8% (174/178); automated tests have been added but not executed, and live Streamer.bot verification remains pending. No GitHub Actions were used.
+
+### Deep bug review — atomic reply-queue admission
+
+A concurrency review found that the headless runtime checked the reply queue's current size and enqueued in separate operations. Simultaneous event producers could both observe free capacity and exceed the configured pending-reply limit. There was also a narrow lifecycle race where a producer could pass the session-generation check, pause while Stop/Clear drained the queue, and then enqueue an obsolete reply afterward.
+
+Reply admission now performs the stop/generation check, capacity check and enqueue under the runtime lock. Queue draining uses the same lock, making lifecycle invalidation atomic with producer admission. Added regression tests for simultaneous producers at a queue limit of one and stale-generation rejection.
+
+The roadmap checklist remains unchanged at 174/178 (97.8%); this is a correctness fix within existing scope. Tests have been added but not executed. No GitHub Actions were used.
+
