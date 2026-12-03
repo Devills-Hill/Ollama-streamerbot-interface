@@ -90,6 +90,20 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(runtime.conversation_history, [])
         self.assertEqual(runtime.stream_topic_counts, {})
 
+    def test_failed_capability_discovery_does_not_retry_in_a_tight_loop(self):
+        runtime = self.make_runtime()
+        runtime.connection = Mock()
+        runtime.connection.connected = __import__("threading").Event()
+        runtime.connection.connected.set()
+        runtime.connection.discover_capabilities.side_effect = RuntimeError("unsupported API")
+        runtime.refresh_capabilities()
+        discovery_thread = runtime.capability_thread
+        self.assertIsNotNone(discovery_thread)
+        discovery_thread.join(timeout=2)
+        self.assertFalse(discovery_thread.is_alive())
+        self.assertEqual(runtime.connection.discover_capabilities.call_count, 1)
+        self.assertEqual(runtime.capability_status, "failed")
+
     def test_actions_require_global_switch_allowlist_confirmation_and_cooldown(self):
         runtime = self.make_runtime()
         settings = {
