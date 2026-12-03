@@ -102,6 +102,25 @@ class HeadlessRuntimeTests(unittest.TestCase):
             runtime._handle_event({"source": "Twitch", "type": "ChatMessage", "data": data}, 0)
         runtime._queue_reply.assert_not_called()
 
+    def test_callbacks_from_superseded_streamerbot_connection_are_ignored(self):
+        runtime = self.make_runtime()
+        runtime._connection_generation = 2
+        runtime.connected.set()
+        runtime.stream_live.set()
+        session_generation = runtime.session_generation
+
+        runtime._connection_status("Disconnected", 1)
+        runtime._connection_status("Connected", 1)
+        runtime._queue_event({"source": "Twitch", "type": "StreamOffline", "data": {}}, 1)
+
+        self.assertTrue(runtime.connected.is_set())
+        self.assertTrue(runtime.stream_live.is_set())
+        self.assertEqual(runtime.session_generation, session_generation)
+        self.assertEqual(runtime.event_queue.qsize(), 0)
+
+        runtime._queue_event({"source": "Twitch", "type": "Follow", "data": {}}, 2)
+        self.assertEqual(runtime.event_queue.qsize(), 1)
+
     def test_stale_session_events_are_ignored_before_mutating_runtime_state(self):
         runtime = self.make_runtime()
         runtime.session_generation = 1
