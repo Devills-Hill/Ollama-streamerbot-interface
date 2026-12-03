@@ -979,4 +979,11 @@ The roadmap checklist remains unchanged at 174/178 (97.8%); this is a correctnes
 
 The headless runtime's application-provided status and log callbacks were still invoked directly, unlike the separately hardened WebSocket transport callbacks. A failing UI/log consumer could escape from Start/Stop or kill an event/reply worker while it was reporting an error. Runtime callback dispatch is now guarded; internal diagnostic logs are retained even when the external logger fails. Added regression tests for throwing log and status callbacks.
 
-This is a reliability correction within existing scope. Roadmap checklist progress remains NaN% (0/0); tests have been added but not executed. No GitHub Actions were used.
+This is a reliability correction within existing scope. Roadmap checklist progress remains 97.8% (174/178); tests have been added but not executed. No GitHub Actions were used.
+
+
+### Deep review follow-up — atomic event-queue draining
+
+The event queue's producer validated connection generation and enqueued under the runtime lock, but lifecycle draining did not take that lock. A producer already inside admission could therefore enqueue immediately after Stop/disconnect finished draining. The event queue drain now shares the admission lock, closing the same producer-versus-invalidation window previously fixed for replies. Added a coordinated concurrency regression test that pauses admission while a drain begins and verifies the queue is empty once both operations complete.
+
+Roadmap progress remains 97.8% (174/178). Regression tests have not been executed. No GitHub Actions were used.
