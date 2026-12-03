@@ -72,6 +72,26 @@ class StreamerBotConnectionTests(unittest.TestCase):
         self.assertEqual(received, [])
         self.assertEqual(logs, ["Ignored malformed Streamer.bot event envelope."])
 
+    def test_consumer_callback_failure_does_not_escape_event_dispatch(self):
+        def broken_callback(_event):
+            raise RuntimeError("consumer failure")
+
+        def broken_logger(_message):
+            raise RuntimeError("logger failure")
+
+        connection = self.make_connection(on_event=broken_callback, on_log=broken_logger)
+        connection._emit_event({
+            "event": {"source": "Twitch", "type": "ChatMessage"},
+            "data": {"message": "hello"},
+        })
+
+    def test_status_callback_failure_does_not_escape_stop(self):
+        def broken_status(_status):
+            raise RuntimeError("status callback failure")
+
+        connection = self.make_connection(on_status=broken_status)
+        connection.stop(timeout=0)
+
     def test_correlated_request_waits_for_matching_response(self):
         connection = self.make_connection()
         connection.connected.set()
