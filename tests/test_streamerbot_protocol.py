@@ -55,6 +55,40 @@ class StreamerBotProtocolTests(unittest.TestCase):
         with self.assertRaises(TypeError):
             StreamerBotProtocol.normalize_event({"event": {}, "data": []})
 
+    def test_discovery_response_validation_accepts_documented_catalog_shapes(self):
+        self.assertEqual(
+            StreamerBotProtocol.validate_discovery_response(
+                "GetInfo", {"status": "ok", "info": {"name": "Streamer.bot", "version": "1.0"}},
+            )["info"]["name"],
+            "Streamer.bot",
+        )
+        self.assertEqual(
+            StreamerBotProtocol.validate_discovery_response(
+                "GetEvents", {"status": "ok", "events": {"Twitch": ["ChatMessage"]}},
+            )["events"]["Twitch"],
+            ["ChatMessage"],
+        )
+        for name, field in (("GetActions", "actions"), ("GetCommands", "commands"),
+                            ("GetCodeTriggers", "triggers")):
+            with self.subTest(name=name):
+                self.assertEqual(
+                    StreamerBotProtocol.validate_discovery_response(
+                        name, {"status": "ok", field: [{"id": "safe-id", "name": "Safe"}]
+                               if name != "GetCodeTriggers" else [{"eventName": "OnTest"}]},
+                    )["status"],
+                    "ok",
+                )
+
+    def test_discovery_response_validation_rejects_malformed_and_oversized_data(self):
+        with self.assertRaises(ValueError):
+            StreamerBotProtocol.validate_discovery_response("GetActions", {"status": "ok", "actions": "all"})
+        with self.assertRaises(ValueError):
+            StreamerBotProtocol.validate_discovery_response("GetEvents", {"status": "ok", "events": {"": []}})
+        with self.assertRaises(ValueError):
+            StreamerBotProtocol.validate_discovery_response("GetBroadcaster", {"status": "ok", "connected": "twitch"})
+        with self.assertRaises(ValueError):
+            StreamerBotProtocol.validate_discovery_response("Unknown", {"status": "ok"})
+
     def test_hello_packet_validation_and_authentication_modes(self):
         info, auth = StreamerBotProtocol.validate_hello_packet({
             "request": "Hello",
