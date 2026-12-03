@@ -70,8 +70,11 @@ class HeadlessChatbotRuntime(PersonalityEngine):
         self.on_log(safe)
 
     def start(self) -> None:
-        if self.worker and self.worker.is_alive():
-            return
+        with self._lock:
+            if self.worker and self.worker.is_alive():
+                if self.stop_event.is_set():
+                    raise RuntimeError("The previous chatbot session is still shutting down; retry shortly.")
+                return
         settings = self.settings_provider()
         url = str(settings.get("stream_url") or "ws://host.docker.internal:8080/")
         raw_subscriptions = settings.get(
