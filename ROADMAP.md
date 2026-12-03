@@ -60,7 +60,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 - [x] Add individual sliders for curiosity, humour, enthusiasm, sarcasm, friendliness and eccentricity.
 - [x] Add editable custom character instructions (kept subordinate to permanent identity and safety boundaries).
 - [x] Add response-length and humour-frequency controls.
-- [x] Add a **personality preview chat** using the configured local Ollama endpoint directly; preview requests do not touch Streamer.bot, Twitch, or live conversation history (implementation added; runtime/UI verification pending).
+- [x] Add a **personality preview chat** using the configured local llama.cpp endpoint directly; preview requests do not touch Streamer.bot, Twitch, or live conversation history (implementation added; runtime/UI verification pending).
 - [x] Show the effective character prompt for the sample preview message (local UI preview; runtime/UI verification pending).
 - [x] Save personality settings persistently and validate them when loading (all personality fields round-trip; invalid enum/range/type values fall back individually to safe defaults without discarding unrelated settings; regression tests added, execution pending).
 - [x] Ensure settings and personality controls have clear explanatory tooltips (preset, state, intensity, each trait, humour frequency, response length and custom instructions are explained in the UI).
