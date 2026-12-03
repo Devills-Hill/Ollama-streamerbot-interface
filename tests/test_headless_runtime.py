@@ -23,25 +23,25 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime = self.make_runtime()
         runtime.connected.set()
         runtime.stream_live.set()
-        runtime._generate_and_send = Mock()
+        runtime._queue_reply = Mock()
         runtime._handle_event({
             "source": "Twitch",
             "type": "ChatMessage",
             "data": {"user": {"login": "viewer", "name": "Viewer"}, "message": {"text": "hello chat"}},
         }, 0)
-        runtime._generate_and_send.assert_not_called()
+        runtime._queue_reply.assert_not_called()
         runtime._handle_event({
             "source": "Twitch",
             "type": "ChatMessage",
             "data": {"user": {"login": "viewer", "name": "Viewer"}, "message": {"text": "hello @saint_prototype_nr5"}},
         }, 0)
-        runtime._generate_and_send.assert_called_once()
+        runtime._queue_reply.assert_called_once()
 
     def test_replies_to_direct_reply_target_but_not_thread_root(self):
         runtime = self.make_runtime()
         runtime.connected.set()
         runtime.stream_live.set()
-        runtime._generate_and_send = Mock()
+        runtime._queue_reply = Mock()
         runtime._handle_event({
             "source": "Twitch",
             "type": "ChatMessage",
@@ -51,19 +51,19 @@ class HeadlessRuntimeTests(unittest.TestCase):
                 "reply": {"userLogin": "saint_prototype_nr5", "threadUserLogin": "another_viewer"},
             },
         }, 0)
-        runtime._generate_and_send.assert_called_once()
+        runtime._queue_reply.assert_called_once()
 
     def test_ignores_test_and_internal_messages(self):
         runtime = self.make_runtime()
         runtime.connected.set()
         runtime.stream_live.set()
-        runtime._generate_and_send = Mock()
+        runtime._queue_reply = Mock()
         for data in (
             {"isTest": True, "user": {"login": "viewer"}, "text": "@saint_prototype_nr5"},
             {"meta": {"internal": True}, "user": {"login": "viewer"}, "text": "@saint_prototype_nr5"},
         ):
             runtime._handle_event({"source": "Twitch", "type": "ChatMessage", "data": data}, 0)
-        runtime._generate_and_send.assert_not_called()
+        runtime._queue_reply.assert_not_called()
 
     def test_stale_session_events_are_ignored_before_mutating_runtime_state(self):
         runtime = self.make_runtime()
@@ -89,6 +89,43 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertGreater(runtime.session_generation, generation)
         self.assertEqual(runtime.conversation_history, [])
         self.assertEqual(runtime.stream_topic_counts, {})
+
+    def test_chat_inference_does_not_block_stream_offline_processing(self):
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        runtime.stream_live.set()
+        runtime._generate_and_send = Mock()
+        entered = threading.Event()
+        release = threading.Event()
+
+        def slow_generation(*args, **kwargs):
+            entered.set()
+            release.wait(timeout=2)
+
+        runtime._generate_and_send.side_effect = slow_generation
+        runtime._ensure_background_workers()
+        try:
+            runtime._handle_event({
+                "source": "Twitch", "type": "ChatMessage",
+                "data": {"user": {"login": "viewer"}, "message": {"text": "@saint_prototype_nr5 hello"}},
+            }, 0)
+            self.assertTrue(entered.wait(timeout=1))
+            runtime._handle_event({"source": "Twitch", "type": "StreamOffline", "data": {}}, 0)
+            self.assertFalse(runtime.stream_live.is_set())
+            self.assertEqual(runtime.session_generation, 1)
+        finally:
+            release.set()
+            runtime.stop_event.set()
+            runtime._discard_queued_replies()
+
+    def test_stream_offline_discards_replies_waiting_in_the_reply_queue(self):
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        runtime.stream_live.set()
+        runtime._queue_reply("Viewer", "hello", {}, 0, "123")
+        self.assertEqual(runtime.reply_queue.qsize(), 1)
+        runtime._handle_event({"source": "Twitch", "type": "StreamOffline", "data": {}}, 0)
+        self.assertEqual(runtime.reply_queue.qsize(), 0)
 
     def test_failed_capability_discovery_does_not_retry_in_a_tight_loop(self):
         runtime = self.make_runtime()
