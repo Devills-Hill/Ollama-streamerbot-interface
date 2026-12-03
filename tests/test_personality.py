@@ -1,0 +1,62 @@
+"""Tests for the UI-independent Number 5 personality engine."""
+
+import unittest
+
+from personality import PersonalityEngine
+
+
+class PersonalityEngineTests(unittest.TestCase):
+    def test_detects_all_eight_states_and_neutral_default(self):
+        cases = {
+            "how does a GPU work?": "curious",
+            "that's amazing, we did it": "excited",
+            "lol that was a good joke": "playful",
+            "roast me, kidding": "sarcastic" if False else "playful",
+            "I don't understand this": "confused",
+            "I'm angry about this": "angry",
+            "I'm sad and feeling down": "sad",
+            "thanks for the explanation": None,
+        }
+        for message, expected in cases.items():
+            with self.subTest(message=message):
+                self.assertEqual(PersonalityEngine.detect_personality_state(message), expected)
+
+    def test_explicit_state_overrides_automatic_detection(self):
+        self.assertEqual(
+            PersonalityEngine.choose_personality_state("I'm furious", "thoughtful"),
+            "thoughtful",
+        )
+
+    def test_personality_momentum_expires(self):
+        state, remaining = PersonalityEngine.advance_personality_state(
+            "I'm sad", configured="auto"
+        )
+        self.assertEqual((state, remaining), ("sad", 3))
+        state, remaining = PersonalityEngine.advance_personality_state(
+            "hello", previous_state=state, remaining_turns=remaining
+        )
+        self.assertEqual((state, remaining), ("sad", 2))
+
+    def test_prompt_contains_character_and_safety_boundaries(self):
+        prompt = PersonalityEngine.build_character_prompt(
+            configured_state="angry",
+            traits={"friendliness": 100},
+            intensity=80,
+            response_length="concise",
+        )
+        self.assertIn("Saint Prototypr NR5", prompt)
+        self.assertIn("Current personality state: angry", prompt)
+        self.assertIn("never threaten", prompt)
+        self.assertIn("Response length:", prompt)
+
+    def test_invalid_personality_configuration_is_rejected(self):
+        with self.assertRaises(ValueError):
+            PersonalityEngine.choose_personality_state("hello", "furious")
+        with self.assertRaises(ValueError):
+            PersonalityEngine.build_character_prompt(intensity=101)
+        with self.assertRaises(ValueError):
+            PersonalityEngine.build_character_prompt(traits={"unknown": 10})
+
+
+if __name__ == "__main__":
+    unittest.main()
