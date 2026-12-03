@@ -873,3 +873,12 @@ Further inspection of deployment and utility scripts found additional defects an
 - Viewer-memory read/modify/write and audit-log rotation/append operations are now serialized across concurrent HTTP requests.
 
 Regression tests were added for the evaluation URL guard, checksum streaming, model-selection reset and web event-dedup settings. The full suite remains unexecuted because the environment cannot resolve `github.com`; no GitHub Actions were triggered. Docker, live Streamer.bot, llama.cpp and GPU verification remain outstanding. Overall implementation completion remains 97.7% (170/174).
+
+
+### Legacy desktop safety parity and recovery hardening
+
+The legacy desktop path received the same guarded-execution protections as the Docker runtime: action execution now requires a successful current `GetActions` result and an explicit `enabled: true`; both action and code-trigger requests use atomic in-flight/cooldown reservations; cooldowns start at completion and remain in force after ambiguous timeouts or disconnects so a lost acknowledgement cannot cause an accidental duplicate execution. Added desktop regression coverage for missing enabled state, concurrent execution and ambiguous timeouts.
+
+Backup restoration now checks Compose configuration and fully streams both compressed archives through Python 3.12's `data_filter` validation before stopping services or deleting either named volume. This prevents a corrupt or path-unsafe backup from destroying the current data before the restore fails.
+
+These additions are implementation fixes only. Tests have not been executed because the environment cannot resolve `github.com`; Docker/Compose and live Streamer.bot/GPU checks remain pending. The roadmap remains at 97.7% (170/174), with the outstanding items reserved for local validation.
