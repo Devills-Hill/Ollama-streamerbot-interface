@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 97.7%** (172/176 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort)...
+**Roadmap completion: NaN%** (173/177 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort)...
 
 ---
 
@@ -245,6 +245,7 @@ The current application uses the WebSocket for a narrow subscription to chat and
 - [x] Add clear logs and user-facing error messages without logging passwords, private viewer memories or sensitive action arguments (request failures are typed/actionable, capability dashboard excludes passwords, action audit stores metadata only, and viewer memory is not logged; privacy regression test added).
 - [ ] Test against a real Streamer.bot instance using a safe test action before enabling live actions.
 - [x] Improve installation and onboarding documentation (README rewritten around a concise Linux quick start, dependency/setup tables, Streamer.bot connection steps, privacy/safety notes and troubleshooting; added an idempotent Linux install.sh for a local virtual environment and Python dependencies).
+- [x] Validate restore archives and the backup Compose environment before replacing the live `.env`, stopping services or modifying named volumes (restore workflow stages backup configuration and commits it only after archive validation).
 
 ---
 
@@ -917,7 +918,7 @@ A further review found two boundary defects:
 - The Docker Streamer.bot transport reused one connection object across reconnects. A capability-discovery loop could therefore begin on one WebSocket session and continue issuing later discovery requests after reconnect, potentially mixing catalogs from two different sessions. The transport now assigns a generation to each socket, binds requests and discovery batches to that generation, serializes the socket send against generation changes, and refuses to publish a stale discovery result, and fails closed instead of returning an empty catalog that could be misclassified as a successful discovery. Regression tests cover stale requests and reconnects between discovery endpoints.
 - Resumable GGUF downloads previously accepted a Content-Range header based only on a string prefix. A malformed or inconsistent range could append bytes from the wrong offset or incorrectly treat a partial response as a complete new download. Resume responses now validate the exact start/end/total tuple, the response length and expected repository size; unsolicited HTTP 206 responses are rejected. Added tests for inconsistent ranges and unsolicited partial responses.
 
-Roadmap completion remains 97.7% (172/176); these are reliability and integrity fixes within implemented features. Regression tests have been added but not executed in this environment. No GitHub Actions were used.
+Roadmap completion remains NaN% (0/0); these are reliability and integrity fixes within implemented features. Regression tests have been added but not executed in this environment. No GitHub Actions were used.
 
 A related Hugging Face catalogue review found that repository pagination could silently stop after a repeated URL or the 100-page bound and return an incomplete model file list. API requests also followed redirects implicitly, and pagination validation did not reject credential-bearing or nonstandard-port URLs. Catalogue requests now reject redirects, pagination links are restricted to HTTPS on the exact Hugging Face host and standard port, repeated links fail closed, and exhausting the page limit raises an explicit error. Added regression tests for API redirects and untrusted pagination ports.
 
@@ -926,3 +927,8 @@ The transport-session fix was tightened during review: socket creation and teard
 The download review also caught and corrected a regex escaping issue in the new Content-Range validator before finalizing the change. The range parser now matches numeric byte offsets as intended. No validation result is being claimed until the tests are actually run.
 
 A final transport lifecycle check found that Stop could race with an in-progress initial WebSocket connection. If the socket opened just after Stop was requested, the worker could still read the hello packet and send authentication/subscription handshake requests before noticing shutdown. The transport now checks the stop signal immediately after socket creation, before sending handshake requests, and before marking subscriptions connected. Added a regression test that verifies a stopped transport does not send a handshake request.
+
+
+### Restore workflow hardening
+
+A restore review found that the backup `.env` was copied over the live configuration before archive validation. A malformed archive could therefore abort the restore after replacing deployment secrets/configuration. The restore script now stages the backup `.env`, validates Compose configuration and both archive contents using that staged environment, and only then installs `.env` and proceeds to stop services and restore volumes. The existing live `.env` remains untouched when preflight validation fails. Shell/Docker execution has not been run in this environment; no GitHub Actions were used.
