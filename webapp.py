@@ -197,7 +197,7 @@ def read_viewer_memory() -> dict:
         return {}
     except (OSError, ValueError, TypeError) as exc:
         LOG.warning("Viewer memory could not be loaded safely: %s", type(exc).__name__)
-        return {}
+        raise ValueError("Stored viewer memory is invalid or unreadable; refusing to overwrite it.") from exc
 
 
 def save_viewer_memory(records: dict) -> dict:
