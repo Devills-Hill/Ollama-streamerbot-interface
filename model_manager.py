@@ -93,7 +93,7 @@ def _json_get(url: str, *, params=None, timeout=15):
 
 def get_model_details(repo_id: str, timeout: float = 15) -> dict:
     repo_id = validate_repo_id(repo_id)
-    data = _json_get(f"{HF_API}/models/{quote(repo_id, safe='/')}", timeout=timeout)
+    data = _json_get(f"{HF_API}/models/{quote(repo_id, safe='/')}", params={"blobs": "true"}, timeout=timeout)
     if not isinstance(data, dict):
         raise ValueError("Hugging Face returned invalid model metadata.")
     gated = data.get("gated", False)
@@ -113,6 +113,7 @@ def get_model_details(repo_id: str, timeout: float = 15) -> dict:
         "sha": sha, "card": {k: str(v)[:2000] for k, v in card.items()
                                if k in {"license", "language", "base_model", "tags"} and isinstance(v, (str, list))},
         "description": str(card.get("description") or "")[:2000],
+        "siblings": data.get("siblings", []) if isinstance(data.get("siblings"), list) else [],
     }
 
 
@@ -172,18 +173,19 @@ def _tree_page(repo_id: str, revision: str, timeout: float):
 
 
 def list_gguf_files(repo_id: str, timeout: float = 15, *, details: dict | None = None) -> list[dict]:
-    # Reuse the already-resolved repository metadata when the caller has it;
-    # inspecting one repository should not make the same metadata request twice.
+    """Return GGUF siblings from model metadata, including blob sizes and LFS hashes."""
     details = details if details is not None else get_model_details(repo_id, timeout)
-    revision = details["sha"]
+    revision = details.get("sha")
     if not revision:
         raise ValueError("Could not resolve a stable repository revision.")
-    payload = _tree_page(details["id"], revision, timeout)
+    siblings = details.get("siblings")
+    if not isinstance(siblings, list):
+        raise ValueError("Hugging Face did not return repository file metadata.")
     files = []
-    for item in payload:
-        if not isinstance(item, dict) or item.get("type") == "directory":
+    for item in siblings:
+        if not isinstance(item, dict):
             continue
-        path = item.get("path")
+        path = item.get("rfilename") or item.get("path")
         try:
             safe_path = validate_repo_path(path)
         except ValueError:
@@ -194,8 +196,12 @@ def list_gguf_files(repo_id: str, timeout: float = 15, *, details: dict | None =
             size = lfs.get("size")
         if not isinstance(size, int) or isinstance(size, bool) or size <= 0:
             size = None
-        oid = lfs.get("oid")
-        checksum = oid.split(":", 1)[1].lower() if isinstance(oid, str) and oid.startswith("sha256:") else None
+        oid = lfs.get("sha256") or lfs.get("oid")
+        checksum = None
+        if isinstance(oid, str):
+            checksum = oid.split(":", 1)[1].lower() if oid.startswith("sha256:") else oid.lower()
+            if not re.fullmatch(r"[0-9a-f]{64}", checksum):
+                checksum = None
         files.append({"filename": safe_path.rsplit("/", 1)[-1], "path": safe_path,
                       "size": size, "sha256": checksum, "revision": revision})
     return sorted(files, key=lambda row: row["path"].casefold())
