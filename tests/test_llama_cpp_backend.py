@@ -71,6 +71,32 @@ class LlamaCppBackendTests(unittest.TestCase):
                 "127.0.0.1", 8081, 4096,
             )
 
+    @patch("streamerbot_ai.os.access", return_value=True)
+    @patch("streamerbot_ai.Path.is_file", return_value=True)
+    @patch("streamerbot_ai.shutil.which", return_value="/usr/local/bin/llama-server")
+    def test_setup_check_reports_ready_with_executable_model_and_rtx(self, which, is_file, access):
+        findings = streamerbot_ai.App.inspect_llama_setup(
+            "llama-server", "/models/number5.gguf",
+            [{"index": "0", "name": "NVIDIA GeForce RTX 2070 SUPER", "uuid": "GPU-rtx"}],
+        )
+        self.assertEqual(len(findings), 1)
+        self.assertIn("Ready", findings[0])
+        which.assert_called_once_with("llama-server")
+
+    @patch("streamerbot_ai.os.access", return_value=True)
+    @patch("streamerbot_ai.Path.is_file", return_value=False)
+    @patch("streamerbot_ai.shutil.which", return_value=None)
+    def test_setup_check_gives_actionable_failures_and_never_uses_p4000(self, which, is_file, access):
+        findings = streamerbot_ai.App.inspect_llama_setup(
+            "llama-server", "relative/model.bin",
+            [{"index": "1", "name": "NVIDIA Quadro P4000", "uuid": "GPU-p4000"}],
+        )
+        joined = " ".join(findings)
+        self.assertIn("executable not found", joined)
+        self.assertIn("absolute file path", joined)
+        self.assertIn("RTX 2070 SUPER not detected", joined)
+        self.assertNotIn("Ready:", joined)
+
     def test_gpu_selection_returns_only_rtx_2070_super(self):
         devices = [
             {"index": "0", "name": "NVIDIA Quadro P4000", "memory_mib": "8192", "uuid": "GPU-p4000"},
