@@ -1181,3 +1181,10 @@ The operator verified backend-to-llama.cpp model discovery from inside `saint-nr
 - [x] Remove a stale call to the nonexistent `reset_personality_momentum()` method from `HeadlessChatbotRuntime._reset_stream_context()`. The runtime already resets all implemented stream-local state directly; personality cue selection is stateless in the current `PersonalityEngine`, so the stale call caused an `AttributeError` during runtime startup/stream resets.
 - [x] Add a regression test covering conversation history, topic/event summaries, activity timestamps, and proactive/event-reaction cooldown state across a stream-context reset.
 - [ ] Rebuild the backend and verify the runtime starts without the AttributeError, then confirm the WebSocket handshake reaches Connected and subscriptions are acknowledged. Automated test execution and target-host verification remain pending; no GitHub Actions used.
+
+
+### Always-on addressed Twitch chat while offline
+
+- [x] Keep the Twitch ChatMessage listener active whenever Streamer.bot is connected; do not discard addressed chat solely because StreamOnline has not fired.
+- [x] Allow explicit @bot mentions and replies to generate and send responses while the channel is offline. Keep proactive messages and stream-event reactions gated on a live stream.
+- [ ] Rebuild the backend and verify an addressed Twitch chat message is counted, generated and sent while the channel is offline. Automated regression execution and target-host verification remain pending; no GitHub Actions used.
