@@ -907,10 +907,38 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     self._generation_active = False
                     self._current_viewer = ""
 
+    def generate_command_reply(self, viewer_text: str, display: str = "Streamer.bot command") -> str:
+        """Generate a command response through the live chat pipeline without sending it."""
+        message = str(viewer_text or "").strip()
+        if not message or len(message) > 500:
+            raise ValueError("Command message must be non-empty text of at most 500 characters.")
+        if not self.connected.is_set():
+            raise ConnectionError("Number 5 runtime is not connected to Streamer.bot.")
+        settings = self.settings_provider()
+        with self._inference_lock:
+            with self._lock:
+                if not self.connected.is_set():
+                    raise ConnectionError("Number 5 runtime disconnected before generation.")
+                self._generation_active = True
+                self._current_viewer = str(display)[:40]
+                generation = self.session_generation
+            try:
+                reply = self._generate_and_send_inner(
+                    str(display)[:40], message, settings, generation,
+                    viewer_id=None, send_to_chat=False,
+                )
+                if not reply:
+                    raise RuntimeError("Number 5 did not generate a reply.")
+                return reply
+            finally:
+                with self._lock:
+                    self._generation_active = False
+                    self._current_viewer = ""
+
     def _generate_and_send_inner(
         self, display: str, viewer_text: str, settings: dict[str, Any], generation: int,
-        viewer_id: str | None = None,
-    ) -> None:
+        viewer_id: str | None = None, send_to_chat: bool = True,
+    ) -> str:
         # A reply can wait behind another inference while Stop/Start or an owner
         # context clear advances the session. Recheck after acquiring the inference
         # lock so stale queued work never consumes model time in the new session.
@@ -918,7 +946,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             if generation != self.session_generation:
                 return
         if not self.connected.is_set():
-            return
+            return ""
         traits = {
             "curiosity": int(settings.get("trait_curiosity", 85)),
             "humour": int(settings.get("trait_humour", 65)),
@@ -987,37 +1015,38 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         )
         answer = llama_response_text(response)
         if not answer:
-            return
-        connection = self.connection
-        if not connection:
-            return
+            return ""
         chunks = self._chat_chunks(answer)
-        for index, chunk in enumerate(chunks):
-            with self._lock:
-                current_generation = self.session_generation
-            if (generation != current_generation or not self.connected.is_set()
-                    or connection is not self.connection):
-                self._log("Reply discarded because the stream session or connection changed.")
-                return
-            payload = {
-                "platform": str(settings.get("send_platform") or "twitch"),
-                "bot": True,
-                "internal": False,
-                "message": chunk,
-            }
-            if payload["platform"] not in {"twitch", "youtube", "kick"}:
-                raise ValueError("Unsupported chat output platform.")
-            connection.request("SendMessage", timeout=10, **payload)
-            if index < len(chunks) - 1:
-                if self.stop_event.wait(1.5):
-                    return
+        if send_to_chat:
+            connection = self.connection
+            if not connection:
+                return ""
+            for index, chunk in enumerate(chunks):
+                with self._lock:
+                    current_generation = self.session_generation
+                if (generation != current_generation or not self.connected.is_set()
+                        or connection is not self.connection):
+                    self._log("Reply discarded because the stream session or connection changed.")
+                    return ""
+                payload = {
+                    "platform": str(settings.get("send_platform") or "twitch"),
+                    "bot": True,
+                    "internal": False,
+                    "message": chunk,
+                }
+                if payload["platform"] not in {"twitch", "youtube", "kick"}:
+                    raise ValueError("Unsupported chat output platform.")
+                connection.request("SendMessage", timeout=10, **payload)
+                if index < len(chunks) - 1 and self.stop_event.wait(1.5):
+                    return ""
         with self._lock:
             # The owner may clear context while the final SendMessage request is
             # in flight. Never let that old generation repopulate cleared history.
             if generation != self.session_generation:
                 self._log("Reply completed after context was cleared; conversation history was not restored.")
                 return
-            self._replies_sent += 1
+            if send_to_chat:
+                self._replies_sent += 1
             history_limit = settings.get("context_messages", 20)
             if isinstance(history_limit, int) and not isinstance(history_limit, bool) and history_limit > 0:
                 self.conversation_history.extend([
@@ -1030,4 +1059,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 self.conversation_history = self.conversation_history[-history_keep:]
             else:
                 self.conversation_history.clear()
-        self._log(f"Number 5 sent a reply in {len(chunks)} chat message chunk(s).")
+        if send_to_chat:
+            self._log(f"Number 5 sent a reply in {len(chunks)} chat message chunk(s).")
+        else:
+            self._log("Number 5 generated a command reply for Streamer.bot.")
+        return answer
