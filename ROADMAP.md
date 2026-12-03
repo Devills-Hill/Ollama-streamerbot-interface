@@ -953,3 +953,8 @@ A review of the web Model Manager found that the authenticated download endpoint
 ### Model catalogue outage handling
 
 A control-plane review found that Hugging Face network failures during model search/details/download validation could escape the API handler without a useful JSON response. The model search and POST model-management paths now catch Requests transport errors, log only the exception class, and return a stable HTTP 502 response that does not expose upstream details. Regression tests cover search connection failures and model-details timeouts. Tests have not been executed. No GitHub Actions were used.
+
+
+### Streamer.bot malformed-event isolation
+
+A transport reliability review found that one malformed event envelope could raise during normalization and escape into the WebSocket reconnect loop, disconnecting an otherwise healthy Streamer.bot session. The connection now drops only the malformed event, logs a generic diagnostic without echoing payload contents, and continues the session. A regression test verifies the callback is not invoked and the malformed event is reported. Test execution and live Streamer.bot verification remain pending. No GitHub Actions were used.
