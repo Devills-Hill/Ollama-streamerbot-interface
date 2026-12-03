@@ -110,6 +110,7 @@ class HeadlessChatbotRuntime(PersonalityEngine):
         self.stream_live.clear()
         with self._lock:
             self.session_generation += 1
+        self._discard_queued_events()
         connection, self.connection = self.connection, None
         if connection:
             connection.stop()
