@@ -624,12 +624,14 @@ class Handler(BaseHTTPRequestHandler):
                 if not isinstance(payload, dict) or set(payload) != {"action_id", "confirmation"}:
                     raise ValueError("Action execution requires exactly action_id and confirmation.")
                 action_id = payload["action_id"]
-                if not isinstance(action_id, str):
-                    raise ValueError("action_id must be text.")
+                confirmation = payload["confirmation"]
+                if (not isinstance(action_id, str) or not action_id or len(action_id) > 128
+                        or not isinstance(confirmation, str) or len(confirmation) > 140):
+                    raise ValueError("action_id and confirmation must be bounded text values.")
                 action_hash = hashlib.sha256(action_id.encode("utf-8")).hexdigest()[:16]
                 append_audit_event("action_execution_requested", {"action_id_hash": action_hash})
                 try:
-                    result = get_runtime().execute_allowed_action(action_id, payload["confirmation"])
+                    result = get_runtime().execute_allowed_action(action_id, confirmation)
                 except Exception:
                     append_audit_event("action_execution_failed", {"action_id_hash": action_hash})
                     raise
@@ -658,6 +660,10 @@ class Handler(BaseHTTPRequestHandler):
             atomic_save_settings(settings)
             append_audit_event("settings_updated", {"keys": sorted(payload.keys())})
             self.send_json(200, {"saved": True, "settings": safe_settings()})
+        except PermissionError as exc:
+            self.send_json(403, {"error": str(exc)[:240]})
+        except (ConnectionError, TimeoutError) as exc:
+            self.send_json(503, {"error": str(exc)[:240]})
         except (ValueError, TypeError, LookupError, RuntimeError, json.JSONDecodeError) as exc:
             self.send_json(400, {"error": str(exc)[:240]})
 
