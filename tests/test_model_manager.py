@@ -62,6 +62,19 @@ class ModelManagerTests(unittest.TestCase):
         self.assertFalse(get.call_args.kwargs["allow_redirects"])
 
     @patch("model_manager.requests.get")
+    def test_tree_listing_uses_non_expanded_page_size(self, get):
+        response = Mock(status_code=200)
+        response.json.return_value = []
+        response.links = {}
+        response.raise_for_status.return_value = None
+        get.return_value = response
+        self.assertEqual(_tree_page("owner/model", "a" * 40, 15), [])
+        self.assertEqual(get.call_args.kwargs["params"], {
+            "recursive": "true", "limit": 1000,
+        })
+        self.assertNotIn("expand", get.call_args.kwargs["params"])
+
+    @patch("model_manager.requests.get")
     def test_tree_pagination_rejects_untrusted_port(self, get):
         response = Mock(status_code=200)
         response.json.return_value = []
