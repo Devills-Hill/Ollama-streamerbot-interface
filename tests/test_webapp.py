@@ -14,6 +14,7 @@ from unittest.mock import Mock, patch
 _TEMP = tempfile.TemporaryDirectory(prefix="nr5-web-tests-")
 os.environ["APP_DATA_DIR"] = _TEMP.name
 os.environ["WEB_UI_TOKEN"] = "test-token-that-is-long-enough-123456"
+os.environ["WEB_AUTH_MODE"] = "token"
 import webapp
 
 
