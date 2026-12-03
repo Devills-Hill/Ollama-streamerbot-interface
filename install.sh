@@ -55,8 +55,8 @@ CUDA_HINT=""
 
 case "$OS_ID" in
   arch|manjaro)
-    PKG_CMD=(sudo pacman -S --needed python python-virtualenv tk git cmake base-devel cuda)
-    CUDA_HINT="CUDA Toolkit package: cuda (installed by this wizard; NVIDIA driver packages are deliberately excluded)."
+    PKG_CMD=(sudo pacman -S --needed python python-virtualenv tk git cmake base-devel)
+    CUDA_HINT="The Arch cuda package requires opencl-nvidia. This wizard installs cuda only when that NVIDIA userspace component is already present; it will not add driver components."
     ;;
   debian|ubuntu|linuxmint|pop)
     PKG_CMD=(sudo apt-get update)
@@ -78,6 +78,16 @@ if ask_yes_no "Install/update all listed system dependencies now?"; then
   "${PKG_CMD[@]}" || fail "System dependency installation failed. Resolve the package-manager error, then rerun ./install.sh."
   if (("${#PKG_EXTRA[@]}" > 0)); then
     "${PKG_EXTRA[@]}" || fail "System dependency installation failed. Resolve the package-manager error, then rerun ./install.sh."
+  fi
+  if [[ "$OS_ID" == "arch" || "$OS_ID" == "manjaro" ]]; then
+    if command -v nvcc >/dev/null 2>&1; then
+      info "CUDA Toolkit compiler already available: $(command -v nvcc)"
+    elif pacman -Q opencl-nvidia >/dev/null 2>&1; then
+      info "Existing opencl-nvidia runtime found; installing the CUDA Toolkit without a system-wide upgrade."
+      sudo pacman -S --needed cuda || fail "CUDA Toolkit installation failed. NVIDIA driver packages were not intentionally upgraded."
+    else
+      warn "Skipping the Arch CUDA Toolkit package because it would pull in opencl-nvidia, an NVIDIA userspace driver component that is not currently installed. No NVIDIA driver components will be added. Install a toolkit-only CUDA distribution manually if you want to build llama.cpp with CUDA."
+    fi
   fi
 else
   fail "Required system dependencies were skipped. Rerun ./install.sh and approve the dependency installation."
@@ -164,8 +174,10 @@ fi
 if [[ "$BUILD_LLAMA" == "1" ]]; then
   if ! command -v nvcc >/dev/null 2>&1; then
     warn "CUDA compiler nvcc was not found. $CUDA_HINT"
-    pause_for_manual
+    warn "Skipping the llama.cpp CUDA build; install a toolkit compatible with your existing driver, then rerun this step."
+    BUILD_LLAMA=0
   fi
+  if [[ "$BUILD_LLAMA" == "1" ]]; then
   for tool in git cmake; do command -v "$tool" >/dev/null 2>&1 || fail "$tool is required to build llama.cpp."; done
   SRC_DIR="${HOME}/.local/src/llama.cpp"
   BUILD_DIR="$SRC_DIR/build"
