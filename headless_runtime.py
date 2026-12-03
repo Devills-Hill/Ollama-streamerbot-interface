@@ -279,7 +279,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         text = str(message or "")
         if (re.search(r"\b[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}\b", text)
                 or re.search(r"(?:https?://|www\.)\S+", text, re.IGNORECASE)
-                or re.search(r"\b(?:password|passwd|phone number|street address|my address|medical|diagnosis)\b",
+                or re.search(r"\b(?:password|passwd|phone number|street address|my address|medical|diagnosis|"
+                             r"medication|prescription|social security|credit card|bank account|"
+                             r"my name is|i live (?:at|in)|date of birth|birthday|religion|political)\b",
                              text, re.IGNORECASE)
                 or re.search(r"(?<!\w)(?:\+?\d[\d .()/-]{7,}\d)(?!\w)", text)):
             return []
@@ -315,9 +317,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 with self._lock:
                     self.stream_event_context.append(f"{safe_source}/{safe_type}")
                     self.stream_event_context = self.stream_event_context[-12:]
-                    self.stream_event_counts[f"{safe_source}/{safe_type}"] = (
-                        self.stream_event_counts.get(f"{safe_source}/{safe_type}", 0) + 1
-                    )
+                    event_key = f"{safe_source}/{safe_type}"
+                    if event_key in self.stream_event_counts:
+                        self.stream_event_counts[event_key] += 1
+                    elif len(self.stream_event_counts) < 32:
+                        self.stream_event_counts[event_key] = 1
 
     @staticmethod
     def _event_category(event_type: str) -> str:
@@ -376,6 +380,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         if not answer or not connection:
             return False
         chunks = self._chat_chunks(answer)
+        platform = str(self.settings_provider().get("send_platform") or "twitch")
+        if platform not in {"twitch", "youtube", "kick"}:
+            return False
         for chunk in chunks:
             with self._lock:
                 current_generation = self.session_generation
@@ -384,8 +391,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 return False
             connection.request(
                 "SendMessage", timeout=10,
-                platform=str(self.settings_provider().get("send_platform") or "twitch"),
-                bot=True, internal=False, message=chunk,
+                platform=platform, bot=True, internal=False, message=chunk,
             )
         return bool(chunks)
 
@@ -537,6 +543,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             self._reset_stream_context()
             self.last_chat_activity = time.monotonic()
             self.stream_live.set()
+            self._remember_stream_context("", source, event_type)
+            self._maybe_react_to_event(source, event_type)
             self._log("Stream is live; addressed-chat replies are enabled.")
             return
         if "streamoffline" in event_name or str(data.get("type", "")).casefold() == "offline":
