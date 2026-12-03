@@ -15,6 +15,7 @@ import subprocess
 import shutil
 import sys
 import threading
+import tempfile
 import time
 import uuid
 from datetime import datetime, timezone
@@ -32,6 +33,22 @@ APP_DIR = Path.home() / ".config" / "ollama-streamerbot-interface"
 CONFIG_FILE = APP_DIR / "settings.json"
 VIEWER_MEMORY_FILE = APP_DIR / "viewer_memory.json"
 BOT_LOGIN_DEFAULT = "saint_prototype_nr5"
+
+
+def validate_local_llama_url(value: str) -> str:
+    """Require the inference API to stay on loopback; viewer prompts and memory are private."""
+    parsed = urlsplit(str(value or "").strip())
+    try:
+        port = parsed.port
+    except ValueError as exc:
+        raise ValueError("llama.cpp URL contains an invalid port.") from exc
+    if (parsed.scheme != "http" or parsed.hostname not in {"localhost", "127.0.0.1", "::1"}
+            or parsed.username or parsed.password or parsed.query or parsed.fragment
+            or parsed.path.rstrip("/") != "/v1"):
+        raise ValueError("llama.cpp must use a loopback http:// URL ending in /v1, without credentials, query, or fragment.")
+    if port is not None and not 1 <= port <= 65535:
+        raise ValueError("llama.cpp port must be between 1 and 65535.")
+    return value.strip()
 
 
 def llama_response_text(payload: Any) -> str:
@@ -81,7 +98,8 @@ def llama_smoke_test(base_url: str, model: str, options: dict[str, Any],
 
 def llama_chat_completion(base_url: str, model: str, messages: list[dict[str, str]],
                           options: dict[str, Any], timeout: float) -> dict[str, Any]:
-    """Call llama.cpp's OpenAI-compatible chat-completion endpoint."""
+    """Call llama.cpp's loopback-only OpenAI-compatible chat-completion endpoint."""
+    base_url = validate_local_llama_url(base_url)
     payload = {
         "model": model, "messages": messages, "stream": False,
         "temperature": options.get("temperature", 0.75),
@@ -173,11 +191,29 @@ class Settings:
     def load(cls) -> "Settings":
         try:
             raw = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
-            allowed = cls.__dataclass_fields__.keys()
-            candidate = cls(**{k: v for k, v in raw.items() if k in allowed})
-            # Validate personality values independently so one stale or malformed
-            # field cannot discard unrelated connection and generation settings.
+            if not isinstance(raw, dict):
+                return cls()
             defaults = cls()
+            allowed = cls.__dataclass_fields__.keys()
+            sanitized: dict[str, Any] = {}
+            for key, value in raw.items():
+                if key not in allowed:
+                    continue
+                default = getattr(defaults, key)
+                valid = True
+                if isinstance(default, bool):
+                    valid = isinstance(value, bool)
+                elif isinstance(default, int):
+                    valid = isinstance(value, int) and not isinstance(value, bool)
+                elif isinstance(default, float):
+                    valid = isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+                    if valid:
+                        value = float(value)
+                elif isinstance(default, str):
+                    valid = isinstance(value, str)
+                if valid:
+                    sanitized[key] = value
+            candidate = cls(**sanitized)
             enum_fields = {
                 "personality_state": {"auto", "curious", "excited", "playful", "sarcastic",
                                       "thoughtful", "confused", "angry", "sad"},
@@ -191,31 +227,46 @@ class Settings:
                           "trait_enthusiasm", "trait_sarcasm", "trait_friendliness",
                           "trait_eccentricity", "humour_level"):
                 value = getattr(candidate, field)
-                if not isinstance(value, int) or isinstance(value, bool) or not 0 <= value <= 100:
+                if not 0 <= value <= 100:
                     setattr(candidate, field, getattr(defaults, field))
-            if not isinstance(candidate.custom_character_instructions, str):
-                candidate.custom_character_instructions = defaults.custom_character_instructions
             if not App.valid_gpu_selection(candidate.ollama_gpu_selection):
                 candidate.ollama_gpu_selection = defaults.ollama_gpu_selection
             if candidate.ollama_url == "http://127.0.0.1:11434":
                 candidate.ollama_url = defaults.ollama_url
+            try:
+                candidate.ollama_url = validate_local_llama_url(candidate.ollama_url)
+            except ValueError:
+                candidate.ollama_url = defaults.ollama_url
             if not isinstance(candidate.llama_cpp_gpu_uuid, str) or not re.fullmatch(r"GPU-[A-Za-z0-9-]+", candidate.llama_cpp_gpu_uuid):
                 candidate.llama_cpp_gpu_uuid = ""
-            if not isinstance(candidate.llama_server_executable, str) or not candidate.llama_server_executable.strip():
+            if not candidate.llama_server_executable.strip():
                 candidate.llama_server_executable = defaults.llama_server_executable
             if not isinstance(candidate.llama_model_path, str):
                 candidate.llama_model_path = ""
             return candidate
-        except (OSError, ValueError, TypeError):
+        except (OSError, ValueError, TypeError, AttributeError):
             return cls()
 
     def save(self) -> None:
         APP_DIR.mkdir(parents=True, exist_ok=True)
-        CONFIG_FILE.write_text(json.dumps(asdict(self), indent=2), encoding="utf-8")
+        temporary_path: Path | None = None
         try:
-            CONFIG_FILE.chmod(0o600)
-        except OSError:
-            pass
+            with tempfile.NamedTemporaryFile(
+                mode="w", encoding="utf-8", dir=APP_DIR,
+                prefix=".settings-", suffix=".tmp", delete=False,
+            ) as temporary:
+                temporary_path = Path(temporary.name)
+                temporary.write(json.dumps(asdict(self), indent=2))
+                temporary.write("\\n")
+            try:
+                temporary_path.chmod(0o600)
+            except OSError:
+                pass
+            os.replace(temporary_path, CONFIG_FILE)
+            temporary_path = None
+        finally:
+            if temporary_path is not None:
+                temporary_path.unlink(missing_ok=True)
 
 
 @dataclass(frozen=True)
@@ -4286,8 +4337,7 @@ class App(tk.Tk):
     def _validate_settings(settings: Settings):
         if not App.valid_gpu_selection(settings.ollama_gpu_selection):
             raise ValueError("Choose automatic GPU selection, CPU only, or a detected NVIDIA GPU selection.")
-        if not settings.ollama_url.startswith(("http://", "https://")):
-            raise ValueError("llama.cpp URL must start with http:// or https://.")
+        validate_local_llama_url(settings.ollama_url)
         if not settings.stream_url.startswith(("ws://", "wss://")):
             raise ValueError("Streamer.bot URL must start with ws:// or wss://.")
         if not settings.bot_login.strip():
