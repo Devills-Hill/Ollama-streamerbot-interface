@@ -111,6 +111,34 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertFalse(runtime.stream_live.is_set())
         self.assertEqual(runtime.snapshot()["handled_events"], 0)
 
+    def test_event_paused_before_context_write_cannot_restore_context_after_owner_clear(self):
+        entered = threading.Event()
+        release = threading.Event()
+        calls = 0
+
+        def settings_provider():
+            nonlocal calls
+            calls += 1
+            if calls == 2:
+                entered.set()
+                release.wait(timeout=2)
+            return {"stream_memory_enabled": True, "event_reactions_enabled": False}
+
+        runtime = self.make_runtime()
+        runtime.settings_provider = settings_provider
+        worker = threading.Thread(target=lambda: runtime._handle_event({
+            "source": "Twitch", "type": "Follow", "data": {},
+        }, 0))
+        worker.start()
+        self.assertTrue(entered.wait(timeout=1))
+        runtime.clear_stream_context()
+        release.set()
+        worker.join(timeout=2)
+        self.assertFalse(worker.is_alive())
+        self.assertEqual(runtime.session_generation, 1)
+        self.assertEqual(runtime.stream_event_context, [])
+        self.assertEqual(runtime.stream_event_counts, {})
+
     def test_stream_boundaries_invalidate_pending_session_generation_and_clear_context(self):
         runtime = self.make_runtime()
         runtime._handle_event({"source": "Twitch", "type": "StreamOnline", "data": {}}, 0)
