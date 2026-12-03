@@ -1,0 +1,63 @@
+"""Tests for the UI-independent runtime settings module."""
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from runtime_settings import Settings, validate_local_llama_url, valid_gpu_selection
+
+
+class RuntimeSettingsTests(unittest.TestCase):
+    def test_module_has_no_desktop_ui_dependency(self):
+        import runtime_settings
+        self.assertFalse(hasattr(runtime_settings, "tk"))
+
+    def test_settings_load_sanitizes_types_and_ranges(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "settings.json"
+            path.write_text(json.dumps({
+                "temperature": 999,
+                "top_k": True,
+                "proactive_enabled": "yes",
+                "personality_state": "hostile",
+                "model": "local-model",
+            }), encoding="utf-8")
+            settings = Settings.load(config_file=path)
+            self.assertEqual(settings.temperature, Settings().temperature)
+            self.assertEqual(settings.top_k, Settings().top_k)
+            self.assertFalse(settings.proactive_enabled)
+            self.assertEqual(settings.personality_state, Settings().personality_state)
+            self.assertEqual(settings.model, "local-model")
+
+    def test_settings_save_is_atomic_and_private(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / "state" / "settings.json"
+            settings = Settings(model="nr5-test")
+            settings.save(config_file=path, app_dir=path.parent)
+            self.assertEqual(json.loads(path.read_text(encoding="utf-8"))["model"], "nr5-test")
+            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(list(path.parent.glob(".settings-*.tmp")), [])
+
+    def test_inference_url_stays_loopback_only(self):
+        self.assertEqual(validate_local_llama_url("http://127.0.0.1:8081/v1"), "http://127.0.0.1:8081/v1")
+        for value in (
+            "https://127.0.0.1:8081/v1",
+            "http://example.com:8081/v1",
+            "http://user:pass@127.0.0.1:8081/v1",
+            "http://127.0.0.1:8081/v1?token=x",
+        ):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                validate_local_llama_url(value)
+
+    def test_gpu_selection_validation_is_ui_independent(self):
+        self.assertTrue(valid_gpu_selection("auto"))
+        self.assertTrue(valid_gpu_selection("GPU-abc123"))
+        self.assertTrue(valid_gpu_selection("GPU-abc123,GPU-def456"))
+        self.assertFalse(valid_gpu_selection("GPU-abc123;GPU-def456"))
+        self.assertFalse(valid_gpu_selection(True))
+
+
+if __name__ == "__main__":
+    unittest.main()
