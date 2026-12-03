@@ -194,7 +194,7 @@ class Settings:
             return cls()
 
     def save(self, config_file: Path | None = None, app_dir: Path | None = None) -> None:
-        settings_dir = app_dir or APP_DIR
+        settings_dir = app_dir or (config_file.parent if config_file is not None else APP_DIR)
         settings_path = config_file or (settings_dir / "settings.json")
         settings_dir.mkdir(parents=True, exist_ok=True)
         temporary_path: Path | None = None
