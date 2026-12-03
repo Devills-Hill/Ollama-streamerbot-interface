@@ -110,6 +110,24 @@ class StreamerBotConnectionTests(unittest.TestCase):
         self.assertEqual(response["result"], {"accepted": True})
         self.assertEqual(sent[0]["request"], "GetInfo")
 
+    def test_first_correlated_terminal_result_wins_race_with_disconnect(self):
+        connection = self.make_connection()
+        waiter = {"event": __import__("threading").Event(), "response": None, "completed": False}
+        connection._pending_requests["race-id"] = waiter
+        connection._dispatch_packet({"id": "race-id", "status": "ok"})
+        connection._fail_pending_requests("disconnected")
+        self.assertEqual(waiter["response"]["status"], "ok")
+        self.assertTrue(waiter["completed"])
+
+    def test_disconnect_completion_wins_race_with_late_correlated_response(self):
+        connection = self.make_connection()
+        waiter = {"event": __import__("threading").Event(), "response": None, "completed": False}
+        connection._pending_requests["race-id"] = waiter
+        connection._fail_pending_requests("disconnected")
+        connection._dispatch_packet({"id": "race-id", "status": "ok"})
+        self.assertEqual(waiter["response"], {"status": "error", "error": "disconnected"})
+        self.assertTrue(waiter["completed"])
+
     def test_request_rejects_reserved_fields_and_invalid_names(self):
         connection = self.make_connection()
         with self.assertRaises(ValueError):
