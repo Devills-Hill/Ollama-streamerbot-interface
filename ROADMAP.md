@@ -1209,7 +1209,9 @@ The Docker web application now starts the chatbot runtime supervisor automatical
 - [x] Resolve the username to a stable Twitch user ID through Streamer.bot's authenticated WebSocket `GetActiveViewers` request, matching Twitch login first and display name only when unique.
 - [x] Keep the existing `ollama-example.py %username% ... %randomNumber%` argument format; no separate `%userId%` placeholder or second RNG roll is needed.
 - [x] Add regression coverage for login/display-name resolution and the username-based HTTP command path.
-- [ ] Execute automated tests and verify a real command invocation, prompt recall and per-viewer isolation on the target Docker deployment. Resolution requires the invoking viewer to appear in Streamer.bot's active Twitch viewer list.
+- [x] Make active-viewer lookup best-effort: if Streamer.bot cannot resolve the supplied username, still generate and send the command reply; skip only the viewer-specific measurement/memory update.
+- [x] Add a regression test proving a missing active-viewer match cannot block the Twitch command reply.
+- [ ] Execute automated tests and verify a real command invocation, prompt recall and per-viewer isolation on the target Docker deployment. Viewer-specific measurement history is recorded only when the stable Twitch user ID can be resolved.
 
 - [x] Extend each stable Twitch viewer's personal memory with a bounded `pp_measurements` history containing only the latest five generated values (integers 1–30).
 - [x] Record a value automatically when that viewer invokes the Streamer.bot command; no viewer opt-in or manual owner entry is required. The command passes Streamer.bot's numeric Twitch user ID and the same RNG value used in the joke.
