@@ -43,13 +43,16 @@ docker compose up -d --build backend
 SELECTED_MODEL="$(docker compose exec -T backend python -c '
 import json
 from pathlib import Path
+from model_manager import validate_repo_path
 path = Path("/data/model-selection.json")
 try:
     value = json.loads(path.read_text(encoding="utf-8")).get("path", "")
 except FileNotFoundError:
     value = ""
-if isinstance(value, str):
-    print(value)
+if isinstance(value, str) and value:
+    print(validate_repo_path(value))
+elif value == "":
+    print("")
 ' 2>/dev/null)" || fail "Could not read the dashboard model selection from the backend volume."
 if [[ -n "$SELECTED_MODEL" ]]; then
   [[ "$SELECTED_MODEL" == *.gguf && "$SELECTED_MODEL" != /* && "$SELECTED_MODEL" != *".."* && "$SELECTED_MODEL" != *"\\"* ]] || fail "Dashboard model selection is invalid; clear it in the Model Manager."
