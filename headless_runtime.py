@@ -269,6 +269,15 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             return default
         return max(minimum, min(maximum, value))
 
+    def clear_stream_context(self) -> None:
+        """Clear owner-requested ephemeral conversation and stream summaries immediately."""
+        with self._lock:
+            self.conversation_history.clear()
+            self.stream_topic_counts.clear()
+            self.stream_event_context.clear()
+            self.stream_event_counts.clear()
+        self._log("Owner cleared temporary conversation and stream context.")
+
     def _reset_stream_context(self) -> None:
         """Clear all non-persistent chat context at a stream or transport boundary."""
         with self._lock:
