@@ -35,6 +35,8 @@ MAX_BODY = 64 * 1024
 SAFE_SETTINGS = {
     "bot_login": str,
     "stream_url": str,
+    "model": str,
+    "custom_instructions": str,
     "personality_state": str,
     "personality_preset": str,
     "personality_intensity": int,
@@ -110,6 +112,10 @@ def validate_settings(payload: object) -> dict:
             raise ValueError(f"Invalid value for {key}")
         if key in ENUMS and value not in ENUMS[key]:
             raise ValueError(f"Unsupported value for {key}")
+        if key == "model" and (not value.strip() or len(value) > 200):
+            raise ValueError("model must be non-empty text of at most 200 characters")
+        if key == "custom_instructions" and len(value) > 4000:
+            raise ValueError("custom_instructions must be at most 4000 characters")
         if key == "bot_login" and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", value):
             raise ValueError("bot_login must be a Twitch login containing 1-25 letters, numbers or underscores")
         if key == "stream_url":
@@ -157,6 +163,24 @@ def atomic_save_settings(settings: dict) -> None:
     finally:
         if temporary:
             temporary.unlink(missing_ok=True)
+
+
+RUNTIME = None
+RUNTIME_LOCK = __import__("threading").RLock()
+
+
+def get_runtime():
+    global RUNTIME
+    with RUNTIME_LOCK:
+        if RUNTIME is None:
+            from headless_runtime import HeadlessChatbotRuntime
+            RUNTIME = HeadlessChatbotRuntime(
+                settings_provider=safe_settings,
+                llama_url=LLAMA_URL,
+                data_dir=DATA_DIR,
+                on_log=lambda message: LOG.info("runtime: %s", message),
+            )
+        return RUNTIME
 
 
 def tcp_check(host: str, port: int, timeout: float = 1.5) -> dict:
@@ -243,15 +267,34 @@ class Handler(BaseHTTPRequestHandler):
             })
         elif self.path in {"/api/settings", "/api/v1/settings"}:
             self.send_json(200, {"settings": safe_settings()})
+        elif self.path == "/api/v1/runtime":
+            with RUNTIME_LOCK:
+                runtime = RUNTIME
+            self.send_json(200, {"runtime": runtime.snapshot() if runtime else {"running": False, "connected": False, "stream_live": False}})
         else:
             self.send_json(404, {"error": "Unknown API endpoint"})
 
     def do_POST(self):
-        if self.path not in {"/api/settings", "/api/v1/settings"}:
+        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop"}:
             self.send_json(404, {"error": "Unknown API endpoint"})
             return
         if not self.authorized():
             self.send_json(401, {"error": "Authentication required"})
+            return
+        if self.path == "/api/v1/runtime/start":
+            try:
+                runtime = get_runtime()
+                runtime.start()
+                self.send_json(202, {"started": True, "runtime": runtime.snapshot()})
+            except (ValueError, RuntimeError) as exc:
+                self.send_json(400, {"error": str(exc)[:240]})
+            return
+        if self.path == "/api/v1/runtime/stop":
+            with RUNTIME_LOCK:
+                runtime = RUNTIME
+            if runtime:
+                runtime.stop()
+            self.send_json(200, {"stopped": True, "runtime": runtime.snapshot() if runtime else {"running": False}})
             return
         try:
             length = int(self.headers.get("Content-Length", "0"))
