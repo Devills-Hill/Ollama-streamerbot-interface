@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 92.5%** (211/228 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).
+**Roadmap completion: 92.6%** (212/229 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).
 
 ---
 
@@ -251,6 +251,12 @@ The current application uses the WebSocket for a narrow subscription to chat and
 - [x] Improve installation and onboarding documentation (README rewritten around a concise Linux quick start, dependency/setup tables, Streamer.bot connection steps, privacy/safety notes and troubleshooting; added an idempotent Linux install.sh for a local virtual environment and Python dependencies).
 - [x] Publish backups atomically from a private staging directory and refuse to overwrite an existing backup destination, preventing interrupted or repeated runs from presenting mixed archives as complete (backup script updated; execution pending).
 - [x] Validate restore archives and the backup Compose environment before replacing the live `.env`, stopping services or modifying named volumes (restore workflow stages backup configuration and commits it only after archive validation).
+
+---
+
+## December 2026 — llama.cpp hybrid-reasoning response fix
+
+- [x] Disable per-request hidden reasoning for Number 5's user-facing llama.cpp completions (`reasoning_effort: none`) so hybrid models such as Qwen3.5 return their answer in `message.content`; reject empty assistant content instead of reporting a successful blank preview. Regression tests added; local test execution and Docker runtime verification pending.
 
 ---
 
