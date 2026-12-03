@@ -153,7 +153,7 @@ class WebRuntimeControlTests(unittest.TestCase):
 
     def test_authenticated_stop_endpoint_stops_existing_runtime(self):
         base = self._server()
-        runtime = __import__("unittest").mock.Mock()
+        runtime = Mock()
         runtime.snapshot.return_value = {"running": False}
         original = webapp.RUNTIME
         webapp.RUNTIME = runtime
