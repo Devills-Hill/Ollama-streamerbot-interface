@@ -673,7 +673,9 @@ def preview_personality(payload: object) -> dict:
             "repeat_penalty": settings.get("repeat_penalty", 1.1),
             "num_predict": settings.get("num_predict", 180),
         },
-        timeout=45,
+        # Preview generation can be slower on consumer GPUs, especially on the
+        # first prompt. Respect the owner-configurable inference timeout.
+        timeout=settings.get("inference_timeout", 90),
         allowed_hosts={"llama"},
     )
     return {"preview": llama_response_text(response), "model": model}
@@ -941,16 +943,29 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(200, {"saved": True, "settings": safe_settings()})
         except PermissionError as exc:
             self.send_json(403, {"error": str(exc)[:240]})
+        except requests.Timeout as exc:
+            if self.path == "/api/v1/personality/preview":
+                LOG.warning("Local llama.cpp personality preview timed out: %s", type(exc).__name__)
+                self.send_json(504, {
+                    "error": "Local model generation timed out. Increase the inference timeout or use a shorter response length."
+                })
+            else:
+                LOG.warning("Hugging Face model request timed out: %s", type(exc).__name__)
+                self.send_json(502, {"error": "Hugging Face model service is temporarily unavailable."})
         except requests.RequestException as exc:
-            upstream = getattr(exc, "response", None)
-            status = getattr(upstream, "status_code", "n/a")
-            # Hugging Face error bodies identify invalid query parameters and
-            # repository access problems. Keep diagnostics bounded and never
-            # log request headers, credentials, or full URLs.
-            detail = re.sub(r"\s+", " ", str(getattr(upstream, "text", "") or ""))[:240]
-            LOG.warning("Hugging Face model request failed: %s (status=%s, detail=%r)",
-                        type(exc).__name__, status, detail)
-            self.send_json(502, {"error": "Hugging Face model service is temporarily unavailable."})
+            if self.path == "/api/v1/personality/preview":
+                LOG.warning("Local llama.cpp personality preview request failed: %s", type(exc).__name__)
+                self.send_json(502, {"error": "The local llama.cpp inference request failed."})
+            else:
+                upstream = getattr(exc, "response", None)
+                status = getattr(upstream, "status_code", "n/a")
+                # Hugging Face error bodies identify invalid query parameters and
+                # repository access problems. Keep diagnostics bounded and never
+                # log request headers, credentials, or full URLs.
+                detail = re.sub(r"\s+", " ", str(getattr(upstream, "text", "") or ""))[:240]
+                LOG.warning("Hugging Face model request failed: %s (status=%s, detail=%r)",
+                            type(exc).__name__, status, detail)
+                self.send_json(502, {"error": "Hugging Face model service is temporarily unavailable."})
         except (ConnectionError, TimeoutError) as exc:
             self.send_json(503, {"error": str(exc)[:240]})
         except (ValueError, TypeError, LookupError, RuntimeError, json.JSONDecodeError) as exc:
