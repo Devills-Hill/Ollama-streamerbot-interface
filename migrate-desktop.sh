@@ -61,19 +61,57 @@ allowed = {
     "proactive_enabled", "inference_timeout", "custom_instructions",
 }
 settings = {key: value for key, value in raw.items() if key in allowed}
-if "bot_login" in settings and (
-    not isinstance(settings["bot_login"], str)
-    or not re.fullmatch(r"[A-Za-z0-9_]{1,25}", settings["bot_login"])
-):
-    settings.pop("bot_login")
+if not isinstance(settings.get("bot_login"), str) or not re.fullmatch(r"[A-Za-z0-9_]{1,25}", settings["bot_login"]):
+    settings["bot_login"] = "saint_prototype_nr5"
 url = settings.get("stream_url")
-if isinstance(url, str):
-    parsed = urlsplit(url)
-    if parsed.scheme in {"ws", "wss"} and parsed.hostname in {"localhost", "127.0.0.1", "::1"}:
-        netloc = "host.docker.internal" + (f":{parsed.port}" if parsed.port else "")
-        settings["stream_url"] = urlunsplit((parsed.scheme, netloc, parsed.path, "", ""))
-else:
+try:
+    parsed = urlsplit(url) if isinstance(url, str) else None
+    if parsed and parsed.scheme in {"ws", "wss"} and parsed.hostname:
+        if parsed.hostname in {"localhost", "127.0.0.1", "::1"}:
+            netloc = "host.docker.internal" + (f":{parsed.port}" if parsed.port else "")
+            settings["stream_url"] = urlunsplit((parsed.scheme, netloc, parsed.path, "", ""))
+    else:
+        settings["stream_url"] = "ws://host.docker.internal:8080/"
+except ValueError:
     settings["stream_url"] = "ws://host.docker.internal:8080/"
+if settings.get("personality_state") not in {"auto", "curious", "excited", "playful", "sarcastic", "thoughtful", "confused", "angry", "sad"}:
+    settings.pop("personality_state", None)
+if settings.get("personality_preset") not in {"Johnny 5-inspired", "Balanced companion", "Quiet observer"}:
+    settings.pop("personality_preset", None)
+if settings.get("response_length") not in {"concise", "balanced", "detailed"}:
+    settings.pop("response_length", None)
+if settings.get("send_platform") not in {"twitch", "youtube", "kick"}:
+    settings.pop("send_platform", None)
+for key, low, high in (
+    ("personality_intensity", 0, 100), ("trait_curiosity", 0, 100),
+    ("trait_humour", 0, 100), ("trait_enthusiasm", 0, 100),
+    ("trait_sarcasm", 0, 100), ("trait_friendliness", 0, 100),
+    ("trait_eccentricity", 0, 100), ("humour_level", 0, 100),
+    ("temperature", 0, 2), ("top_p", 0.000001, 1),
+    ("top_k", 0, 1000), ("repeat_penalty", 0.5, 2),
+    ("num_ctx", 256, 131072), ("num_predict", 1, 8192),
+    ("context_messages", 0, 200), ("inference_timeout", 5, 120),
+):
+    value = settings.get(key)
+    if value is not None and (
+        isinstance(value, bool) or not isinstance(value, (int, float))
+        or not math.isfinite(value) or not low <= value <= high
+    ):
+        settings.pop(key, None)
+for key in ("stream_memory_enabled", "viewer_memory_enabled", "proactive_enabled"):
+    if key in settings and not isinstance(settings[key], bool):
+        settings.pop(key, None)
+for key, limit in (("model", 200), ("custom_instructions", 4000)):
+    if key in settings and (not isinstance(settings[key], str) or len(settings[key]) > limit):
+        settings.pop(key, None)
+subscriptions = settings.get("stream_events_json")
+try:
+    parsed_subscriptions = json.loads(subscriptions) if isinstance(subscriptions, str) else None
+    twitch_events = {name.casefold() for name in parsed_subscriptions.get("Twitch", [])}
+    if not {"chatmessage", "streamonline", "streamoffline"}.issubset(twitch_events):
+        raise ValueError()
+except (ValueError, TypeError, AttributeError):
+    settings["stream_events_json"] = '{"Twitch":["ChatMessage","StreamOnline","StreamOffline"]}'
 # Never import passwords, local llama URLs, action allowlists, execution switches,
 # desktop-only paths or GPU selections. Those must be configured separately.
 destination.write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
@@ -81,7 +119,7 @@ destination.chmod(0o600)
 PY
 
 echo "Starting Docker services and importing safe legacy settings..."
-docker compose up -d
+bash docker-up.sh
 docker compose cp "$TEMP_SETTINGS" backend:/data/settings.json
 
 echo "Migration complete."
