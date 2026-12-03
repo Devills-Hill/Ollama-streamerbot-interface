@@ -22,17 +22,18 @@ def valid_gpu_selection(value: Any) -> bool:
         return True
     return bool(re.fullmatch(r"GPU-[A-Za-z0-9-]+(?:,GPU-[A-Za-z0-9-]+)*", value))
 
-def validate_local_llama_url(value: str) -> str:
-    """Require the inference API to stay on loopback; viewer prompts and memory are private."""
+def validate_local_llama_url(value: str, allowed_hosts: set[str] | None = None) -> str:
+    """Require loopback inference unless an explicit trusted service hostname is supplied."""
     parsed = urlsplit(str(value or "").strip())
     try:
         port = parsed.port
     except ValueError as exc:
         raise ValueError("llama.cpp URL contains an invalid port.") from exc
-    if (parsed.scheme != "http" or parsed.hostname not in {"localhost", "127.0.0.1", "::1"}
+    trusted_hosts = {"localhost", "127.0.0.1", "::1"} | {host.casefold() for host in (allowed_hosts or set())}
+    if (parsed.scheme != "http" or parsed.hostname is None or parsed.hostname.casefold() not in trusted_hosts
             or parsed.username or parsed.password or parsed.query or parsed.fragment
             or parsed.path.rstrip("/") != "/v1"):
-        raise ValueError("llama.cpp must use a loopback http:// URL ending in /v1, without credentials, query, or fragment.")
+        raise ValueError("llama.cpp must use an allowed http:// host and end in /v1, without credentials, query, or fragment.")
     if port is not None and not 1 <= port <= 65535:
         raise ValueError("llama.cpp port must be between 1 and 65535.")
     return value.strip()
