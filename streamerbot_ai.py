@@ -129,6 +129,9 @@ class Chatbot(PersonalityEngine, StreamerBotProtocol, ViewerMemory):
         self.request_lock = threading.Lock()
         self.subscription_lock = threading.Lock()
         self.send_lock = threading.Lock()
+        self.capability_lock = threading.Lock()
+        self.capability_thread: threading.Thread | None = None
+        self.capability_refresh_pending = False
         self.pending_requests: dict[str, dict[str, Any]] = {}
         self.instance_info: dict[str, Any] = {}
         self.discovered: dict[str, Any] = {}
@@ -240,10 +243,7 @@ class Chatbot(PersonalityEngine, StreamerBotProtocol, ViewerMemory):
                 retry_delay = 2
                 self.status("Connected")
                 self.log("Connected to Streamer.bot WebSocket; event subscriptions acknowledged")
-                threading.Thread(
-                    target=self._discover_capabilities,
-                    args=(connection_generation,), daemon=True,
-                ).start()
+                self.refresh_capabilities()
                 while not self.stop_event.is_set():
                     try:
                         raw = self.ws.recv()
@@ -1233,11 +1233,46 @@ class Chatbot(PersonalityEngine, StreamerBotProtocol, ViewerMemory):
             self.log(f"Twitch pronoun context unavailable; continuing without it: {exc}")
             return ""
 
+    def _capability_discovery_worker(self, generation: int) -> None:
+        try:
+            self._discover_capabilities(generation)
+        finally:
+            # Coalesce repeated manual refreshes and reconnect discovery into at
+            # most one follow-up pass, always against the latest connection.
+            with self.capability_lock:
+                if self.capability_thread is not threading.current_thread():
+                    return
+                if (self.capability_refresh_pending and self.connected.is_set()
+                        and not self.stop_event.is_set()):
+                    self.capability_refresh_pending = False
+                    next_thread = threading.Thread(
+                        target=self._capability_discovery_worker,
+                        args=(self.connection_generation,),
+                        name="streamerbot-capability-discovery",
+                        daemon=True,
+                    )
+                    self.capability_thread = next_thread
+                    next_thread.start()
+                else:
+                    self.capability_refresh_pending = False
+                    self.capability_thread = None
+
     def refresh_capabilities(self):
         if not self.connected.is_set():
             raise ConnectionError("Connect to Streamer.bot before refreshing capabilities.")
-        generation = self.connection_generation
-        threading.Thread(target=self._discover_capabilities, args=(generation,), daemon=True).start()
+        with self.capability_lock:
+            if self.capability_thread and self.capability_thread.is_alive():
+                self.capability_refresh_pending = True
+                return
+            generation = self.connection_generation
+            thread = threading.Thread(
+                target=self._capability_discovery_worker,
+                args=(generation,),
+                name="streamerbot-capability-discovery",
+                daemon=True,
+            )
+            self.capability_thread = thread
+            thread.start()
 
     def apply_subscriptions(self, subscriptions: dict[str, list[str]]):
         """Apply only the event additions/removals needed to reach the requested set."""
