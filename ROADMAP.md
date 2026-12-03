@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 96.4%** (133/138 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).
+**Roadmap completion: 96.4%** (134/139 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).
 
 ---
 
@@ -213,6 +213,7 @@ The current application uses the WebSocket for a narrow subscription to chat and
 
 - [ ] Test the personality with multiple installed Ollama models.
 - [ ] Compare consistency, humour, relevance, response latency and instruction-following.
+- [x] Add NVIDIA GPU discovery and selection for Ollama (automatic, one detected GPU, all detected NVIDIA GPUs, or CPU-only; stable UUID-based `CUDA_VISIBLE_DEVICES` configuration and systemd restart guidance; regression tests added, execution and live hardware verification pending).
 - [x] Keep a repeatable set of test prompts and expected behavioural characteristics (eight fixed cases and expected behaviour included in the local multi-model evaluation runner).
 - [x] Tune prompt construction conservatively from Ollama-reported parameter size without changing Number 5's identity (cached compact/standard/high-capacity scaffolding profiles; metadata fallback is standard; regression tests added).
 - [x] Verify that switching models does not change the character's core identity, boundaries or configured personality traits at the prompt-contract level (the permanent identity/prompt builder is model-independent and regression tests assert invariant identity/boundaries across all eight states; real model output comparison remains pending).
@@ -669,3 +670,10 @@ The shared request layer now also rejects missing or unknown response status val
 Added `install.sh` for Linux. It checks for Python 3.10+, verifies Tkinter, prints distribution-specific package hints when Tkinter is missing, creates or reuses the project-local `.venv`, and installs only the Python dependencies from `requirements.txt`. It does not modify system Python or install/configure Ollama or Streamer.bot.
 
 Replaced the long, implementation-heavy README with a task-oriented guide: quick start, OS prerequisites, installer and launch commands, required services, Streamer.bot WebSocket setup, Number 5 behaviour, privacy/safety boundaries, app areas, troubleshooting and manual test instructions. Removed the stale claim that GitHub Actions run validation; testing remains manual as requested. Roadmap checklist totals are unchanged.
+
+
+### Ollama NVIDIA GPU selection
+
+The Ollama tab now queries `nvidia-smi` for NVIDIA device index, model name, total VRAM and stable UUID. The selector offers Ollama automatic scheduling, an individual detected NVIDIA GPU, all detected NVIDIA GPUs, and CPU-only mode. UUIDs are used in `CUDA_VISIBLE_DEVICES` so a device-order change does not silently redirect the selection. The chosen value is validated and persisted in local settings.
+
+The app copies a systemd drop-in setting and explains how to reload/restart the Ollama service. It deliberately does not stop or restart services itself: GPU visibility is established when the Ollama server starts, so a client-side selection cannot reassign an already-running server. Non-NVIDIA devices are not yet listed by this selector; automatic Ollama scheduling remains available. Added regression tests for NVIDIA discovery parsing and selection validation. Test execution and verification on the user's two-GPU machine remain pending.
