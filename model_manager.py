@@ -127,8 +127,9 @@ def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
     final = urlparse(response.url)
     # Hugging Face redirects model blobs to its CDN; require HTTPS and a Hugging Face-owned host.
     if final.scheme != "https" or not (final.hostname == HF_HOST or
-            (final.hostname and final.hostname.endswith(".xethub.hf.co")) or
-            (final.hostname and final.hostname.endswith(".hf.co"))):
+            (final.hostname and (final.hostname.endswith(".xethub.hf.co")
+                                 or final.hostname.endswith(".hf.co")
+                                 or final.hostname.endswith(".huggingface.co")))):
         response.close()
         raise ValueError("Hugging Face redirected the download to an untrusted host.")
     raw_length = response.headers.get("Content-Length")
