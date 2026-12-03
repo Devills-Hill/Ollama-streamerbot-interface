@@ -728,3 +728,7 @@ A continued bug review found that syntactically valid but non-object settings JS
 ### Stream-session reply queue safety
 
 A lifecycle review found that pending addressed-chat prompts were not discarded on StreamOffline or disconnect, and a generation already underway could finish after a stream boundary and be delivered during the next session. Stream-session generations now invalidate queued and in-flight replies on reset/stop; queue entries carry their originating generation, and delivery checks both the generation and live/connected state before every message chunk. Focused lifecycle regression tests were added; execution and live reconnect checks remain deferred.
+
+### Numeric configuration bounds audit
+
+The settings loader previously checked numeric JSON types but accepted arbitrarily large or negative values. Malformed persisted values could therefore create invalid sampling parameters, huge reply queues, unreasonable context sizes, or invalid request timeouts. Added explicit safe ranges for inference, memory, queue, event, proactive, and request-timeout settings; out-of-range values fall back field-by-field to defaults. Added regression coverage for hostile and nonsensical numeric values; tests remain unexecuted during implementation-first work.
