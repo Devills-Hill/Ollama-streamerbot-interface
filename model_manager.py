@@ -412,17 +412,6 @@ def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
     if expected_size is not None and offset > expected_size:
         partial.unlink(missing_ok=True)
         offset = 0
-    if expected_size is not None and offset == expected_size and offset:
-        digest = _sha256_file(partial)
-        with partial.open("rb") as check:
-            if check.read(4) != b"GGUF":
-                partial.unlink(missing_ok=True)
-                raise ValueError("Retained partial file does not have the GGUF signature.")
-        if expected_sha256 and digest.lower() != expected_sha256.lower():
-            partial.unlink(missing_ok=True)
-            raise ValueError("Retained partial file SHA-256 does not match Hugging Face's published checksum.")
-        os.replace(partial, target)
-        return target
     # GGUF downloads and byte-range resumes must operate on the exact stored
     # bytes. Requests otherwise advertises compression encodings and may
     # transparently decode a response, making Content-Length/Content-Range
