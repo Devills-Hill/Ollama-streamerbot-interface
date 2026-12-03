@@ -83,6 +83,35 @@ class PersonalitySettingsPersistenceTests(unittest.TestCase):
 
 
 class CapabilityDiscoveryTests(unittest.TestCase):
+    def test_repeated_refresh_requests_coalesce_to_one_followup_discovery(self):
+        bot = Chatbot(Settings(), lambda _: None, lambda _: None)
+        bot.connected.set()
+        bot.connection_generation = 7
+        first_entered = threading.Event()
+        release_first = threading.Event()
+        second_finished = threading.Event()
+        calls = []
+
+        def discovery(generation):
+            calls.append(generation)
+            if len(calls) == 1:
+                first_entered.set()
+                release_first.wait(timeout=2)
+            else:
+                second_finished.set()
+
+        bot._discover_capabilities = Mock(side_effect=discovery)
+        bot.refresh_capabilities()
+        self.assertTrue(first_entered.wait(timeout=1))
+        for _ in range(5):
+            bot.refresh_capabilities()
+        release_first.set()
+        self.assertTrue(second_finished.wait(timeout=2))
+        thread = bot.capability_thread
+        if thread:
+            thread.join(timeout=2)
+        self.assertEqual(calls, [7, 7])
+
     def test_discovers_and_caches_all_documented_capability_catalogs(self):
         logs = []
         action_updates = []
