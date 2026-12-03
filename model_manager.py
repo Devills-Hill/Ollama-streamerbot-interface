@@ -245,7 +245,7 @@ def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
     response = requests.get(url, stream=True, allow_redirects=True, timeout=timeout, headers=headers)
     if offset and response.status_code == 416:
         content_range = response.headers.get("Content-Range", "")
-        match = re.fullmatch(r"bytes \\*/(\\d+)", content_range)
+        match = re.fullmatch(r"bytes \*/(\d+)", content_range)
         response.close()
         if match and offset == int(match.group(1)) and (expected_size is None or offset == expected_size):
             digest = hashlib.sha256(partial.read_bytes()).hexdigest()
