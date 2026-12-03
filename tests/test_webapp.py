@@ -131,6 +131,20 @@ class WebSettingsTests(unittest.TestCase):
             with self.subTest(payload=payload), self.assertRaises(ValueError):
                 webapp.validate_settings(payload)
 
+    def test_corrupt_settings_cannot_be_overwritten_by_partial_update(self):
+        original = "{not valid json"
+        webapp.SETTINGS_FILE.write_text(original, encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "refusing to overwrite"):
+            webapp.validate_settings({"personality_state": "angry"})
+        self.assertEqual(webapp.SETTINGS_FILE.read_text(encoding="utf-8"), original)
+
+    def test_non_object_settings_cannot_be_overwritten_by_partial_update(self):
+        original = "[]"
+        webapp.SETTINGS_FILE.write_text(original, encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "not a JSON object"):
+            webapp.validate_settings({"personality_state": "sad"})
+        self.assertEqual(webapp.SETTINGS_FILE.read_text(encoding="utf-8"), original)
+
     def test_atomic_save_round_trips_validated_settings(self):
         merged = webapp.validate_settings({"personality_preset": "Quiet observer"})
         webapp.atomic_save_settings(merged)
