@@ -1029,3 +1029,8 @@ Repository inspection now reuses the metadata already fetched by its API handler
 ### Docker dashboard network accessibility correction
 
 The backend Compose port mapping was still bound to 127.0.0.1, which makes the dashboard reachable only from the Docker host and prevents access from other PCs on the LAN. The published port now binds to 0.0.0.0 while retaining the configurable WEB_PORT. Users should restrict access with their host firewall to trusted LAN clients; the application authentication remains required. Compose validation and live network access have not been run here. No GitHub Actions were used.
+
+
+### Hugging Face GGUF repository listing compatibility
+
+The repository tree request combined `expand=true` with a 1000-entry page limit. Hugging Face documents expanded listings as limited to 50 entries per page, while the 1000-entry page size applies to non-expanded listings. Expanded metadata is not used by the GGUF manager, so the request now omits `expand` and retains recursive listing with a 1000-entry page size. Added a regression test for the exact query parameters. This addresses the upstream HTTP 400 observed during repository inspection. Tests and live repository inspection have not been run here. No GitHub Actions were used.
