@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 95.4%** (187/196 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).
+**Roadmap completion: 95.0%** (189/199 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort)..
 
 ---
 
@@ -1088,3 +1088,10 @@ The supplied container traceback proves the running `/app/model_manager.py` is o
 
 - [x] Correct the Security and deployment panel: Compose publishes the dashboard on `0.0.0.0`, not `127.0.0.1`; explicitly tell operators to restrict port 8000 to trusted LAN devices with the host firewall. Inference and Streamer.bot remain unpublished as host ports.
 - [ ] Verify the corrected deployment text in the rebuilt dashboard and review firewall guidance against the actual host rules. No GitHub Actions were used.
+
+
+### Docker model startup validation
+
+- [x] Validate an existing persistent-volume model's resolved path, regular-file status and GGUF magic before starting llama-server; reject symlinks and paths escaping `/models`.
+- [x] Validate a host-staged model's GGUF signature before importing it into the persistent volume.
+- [ ] Run shell syntax checks and exercise valid, truncated, non-GGUF and symlink model-path cases on the target Docker host. No GitHub Actions were used.
