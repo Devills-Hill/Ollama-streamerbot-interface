@@ -191,7 +191,8 @@ $("model-search").addEventListener("keydown",event=>{
 });
 $("gguf-files").onchange=showSelectedModel;
 $("model-download").onclick=beginModelDownload;
-$("model-cancel").onclick=cancelModelDownload;\n$("model-library-refresh").onclick=refreshModelFiles;\n$("model-set-active").onclick=setActiveModel;
+$("model-cancel").onclick=cancelModelDownload;
+$("model-library-refresh").onclick=refreshModelFiles;\n$("model-set-active").onclick=setActiveModel;
 $("preset").onchange=()=>{const presets={"Johnny 5-inspired":[85,65,80,30,90,60],"Balanced companion":[65,45,55,20,90,35],"Quiet observer":[45,20,30,10,80,15]};const values=presets[$("preset").value];["trait_curiosity","trait_humour","trait_enthusiasm","trait_sarcasm","trait_friendliness","trait_eccentricity"].forEach((id,index)=>$(id).value=values[index])};
 $("runtime-start").onclick=async()=>{try{await api("/api/v1/runtime/start",{method:"POST"});await refreshRuntime()}catch(e){$("notice").textContent=e.message}};
 $("runtime-stop").onclick=async()=>{try{await api("/api/v1/runtime/stop",{method:"POST"});await refreshRuntime()}catch(e){$("notice").textContent=e.message}};
