@@ -98,6 +98,8 @@ class StreamerBotConnection:
             current.send(json.dumps(payload))
 
     def _handshake_request(self, payload: dict[str, Any], timeout: float = 8.0) -> dict[str, Any]:
+        if self.stop_event.is_set():
+            raise ConnectionError("Streamer.bot connection was stopped during handshake.")
         request_id = "nr5-" + uuid.uuid4().hex
         self._send({**payload, "id": request_id})
         deadline = time.monotonic() + timeout
@@ -243,6 +245,8 @@ class StreamerBotConnection:
                 with self._send_lock:
                     self._socket_generation += 1
                     self._socket = new_socket
+                if self.stop_event.is_set():
+                    raise ConnectionError("Streamer.bot connection was stopped during connect.")
                 hello = json.loads(self._socket.recv())
                 info, auth = StreamerBotProtocol.validate_hello_packet(hello)
                 self.on_log(
@@ -256,6 +260,8 @@ class StreamerBotConnection:
                 })
                 if result.get("status") != "ok":
                     raise RuntimeError("Streamer.bot rejected event subscriptions")
+                if self.stop_event.is_set():
+                    raise ConnectionError("Streamer.bot connection was stopped during subscription.")
                 self.connected.set()
                 delay = self.reconnect_min
                 self.on_status("Connected")
