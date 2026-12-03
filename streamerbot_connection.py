@@ -9,6 +9,7 @@ import threading
 import time
 import uuid
 from typing import Any, Callable
+from urllib.parse import urlsplit
 
 import websocket
 
@@ -29,14 +30,23 @@ class StreamerBotConnection:
         reconnect_min: float = 2.0,
         reconnect_max: float = 30.0,
     ) -> None:
-        if not isinstance(url, str) or not url.startswith(("ws://", "wss://")):
-            raise ValueError("Streamer.bot URL must use ws:// or wss://")
+        if not isinstance(url, str):
+            raise ValueError("Streamer.bot URL must be text")
+        parsed = urlsplit(url.strip())
+        try:
+            port = parsed.port
+        except ValueError as exc:
+            raise ValueError("Streamer.bot URL contains an invalid port") from exc
+        if (parsed.scheme not in {"ws", "wss"} or not parsed.hostname
+                or parsed.username or parsed.password or parsed.query or parsed.fragment
+                or (port is not None and not 1 <= port <= 65535)):
+            raise ValueError("Streamer.bot URL must be a ws:// or wss:// endpoint without credentials, query or fragment")
         if not isinstance(password, str):
             raise ValueError("Streamer.bot password must be text")
         if not isinstance(subscriptions, dict):
             raise ValueError("Streamer.bot subscriptions must be an object")
-        self.url = url
-        self.subscriptions = {key: list(value) for key, value in subscriptions.items()}
+        self.url = url.strip()
+        self.subscriptions = StreamerBotProtocol.parse_subscriptions(json.dumps(subscriptions))
         self.password = password
         self.on_event = on_event or (lambda event: None)
         self.on_status = on_status or (lambda status: None)
