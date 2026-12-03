@@ -1240,22 +1240,21 @@ class Chatbot(PersonalityEngine, StreamerBotProtocol, ViewerMemory):
             # Coalesce repeated manual refreshes and reconnect discovery into at
             # most one follow-up pass, always against the latest connection.
             with self.capability_lock:
-                if self.capability_thread is not threading.current_thread():
-                    return
-                if (self.capability_refresh_pending and self.connected.is_set()
-                        and not self.stop_event.is_set()):
-                    self.capability_refresh_pending = False
-                    next_thread = threading.Thread(
-                        target=self._capability_discovery_worker,
-                        args=(self.connection_generation,),
-                        name="streamerbot-capability-discovery",
-                        daemon=True,
-                    )
-                    self.capability_thread = next_thread
-                    next_thread.start()
-                else:
-                    self.capability_refresh_pending = False
-                    self.capability_thread = None
+                if self.capability_thread is threading.current_thread():
+                    if (self.capability_refresh_pending and self.connected.is_set()
+                            and not self.stop_event.is_set()):
+                        self.capability_refresh_pending = False
+                        next_thread = threading.Thread(
+                            target=self._capability_discovery_worker,
+                            args=(self.connection_generation,),
+                            name="streamerbot-capability-discovery",
+                            daemon=True,
+                        )
+                        self.capability_thread = next_thread
+                        next_thread.start()
+                    else:
+                        self.capability_refresh_pending = False
+                        self.capability_thread = None
 
     def refresh_capabilities(self):
         if not self.connected.is_set():
