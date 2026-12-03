@@ -1398,7 +1398,7 @@ class ActionExecutionSafetyTests(unittest.TestCase):
         return bot
 
     def test_action_requires_positive_enabled_state_and_successful_discovery(self):
-        with tempfile.TemporaryDirectory() as directory:
+        with tempfile.TemporaryDirectory() as directory, patch.object(streamerbot_ai, "APP_DIR", Path(directory)):
             bot = self.make_bot(directory)
             bot.discovered["GetActions"]["actions"][0].pop("enabled")
             with self.assertRaises(PermissionError):
@@ -1406,7 +1406,7 @@ class ActionExecutionSafetyTests(unittest.TestCase):
             bot.request.assert_not_called()
 
     def test_action_timeout_retains_cooldown(self):
-        with tempfile.TemporaryDirectory() as directory:
+        with tempfile.TemporaryDirectory() as directory, patch.object(streamerbot_ai, "APP_DIR", Path(directory)):
             bot = self.make_bot(directory)
             bot.request.side_effect = TimeoutError("acknowledgement lost")
             with self.assertRaises(TimeoutError):
@@ -1417,7 +1417,7 @@ class ActionExecutionSafetyTests(unittest.TestCase):
             bot.request.assert_called_once()
 
     def test_concurrent_action_execution_is_serialized_per_action(self):
-        with tempfile.TemporaryDirectory() as directory:
+        with tempfile.TemporaryDirectory() as directory, patch.object(streamerbot_ai, "APP_DIR", Path(directory)):
             bot = self.make_bot(directory)
             entered = threading.Event()
             release = threading.Event()
