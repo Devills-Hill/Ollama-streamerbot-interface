@@ -235,7 +235,7 @@ def append_audit_event(event: str, metadata: dict | None = None) -> None:
         os.fchmod(fd, 0o600)
         with os.fdopen(fd, "a", encoding="utf-8") as handle:
             fd = -1
-            handle.write(json.dumps(record, ensure_ascii=False) + "\\n")
+            handle.write(json.dumps(record, ensure_ascii=False) + "\n")
     finally:
         if fd >= 0:
             os.close(fd)
