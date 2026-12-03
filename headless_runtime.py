@@ -164,8 +164,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 if connection is self.connection and connection.connected.is_set():
                     with self._lock:
                         self.capabilities = result
-                        self.capability_status = "ready"
-                    self._log("Streamer.bot capability discovery completed.")
+                        successful = sum(1 for item in result.values() if item.get("status") == "ok")
+                        self.capability_status = "ready" if successful == len(result) else ("partial" if successful else "failed")
+                    self._log(f"Streamer.bot capability discovery completed ({successful}/{len(result)} endpoints available).")
             except Exception as exc:
                 with self._lock:
                     self.capability_status = "failed"
@@ -178,7 +179,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     refresh_pending = self._capability_refresh_pending
                     self._capability_refresh_pending = False
                 if (refresh_pending or (connection is self.connection and connection.connected.is_set()
-                        and not self.stop_event.is_set() and self.capability_status != "ready")):
+                        and not self.stop_event.is_set() and self.capability_status == "failed")):
                     self.refresh_capabilities()
 
         self.capability_thread = threading.Thread(
