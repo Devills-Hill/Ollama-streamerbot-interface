@@ -28,6 +28,7 @@ from urllib.parse import urlsplit
 
 import requests
 import websocket
+from model_manager import download_gguf, list_gguf_files, search_gguf_models
 
 APP_DIR = Path.home() / ".config" / "ollama-streamerbot-interface"
 CONFIG_FILE = APP_DIR / "settings.json"
@@ -3612,6 +3613,38 @@ class App(tk.Tk):
         self.eval_stop_button = ttk.Button(row, text="Stop evaluation", command=self.stop_model_evaluation, state="disabled")
         self.eval_stop_button.pack(side="left")
 
+        model_manager_frame = ttk.LabelFrame(general, text="Model Manager — browse and install GGUF models", padding=8)
+        model_manager_frame.pack(fill="x", pady=(0, 8))
+        ttk.Label(model_manager_frame, text=(
+            "Search public Hugging Face GGUF repositories, choose a quantization, and download it locally. "
+            "Large models can take several gigabytes; check the displayed size and available disk space."
+        ), wraplength=760).pack(anchor="w")
+        search_row = ttk.Frame(model_manager_frame)
+        search_row.pack(fill="x", pady=(6, 3))
+        self.model_search_var = tk.StringVar(value="Qwen 2.5 7B Instruct")
+        ttk.Entry(search_row, textvariable=self.model_search_var).pack(side="left", fill="x", expand=True)
+        self.model_search_button = ttk.Button(search_row, text="Search models", command=self.search_available_models)
+        self.model_search_button.pack(side="left", padx=(6, 0))
+        self.model_repo_var = tk.StringVar()
+        self.model_repo_combo = ttk.Combobox(model_manager_frame, textvariable=self.model_repo_var, state="readonly")
+        self.model_repo_combo.pack(fill="x", pady=3)
+        self.model_repo_combo.bind("<<ComboboxSelected>>", self.load_selected_model_files)
+        self.model_file_var = tk.StringVar()
+        self.model_file_combo = ttk.Combobox(model_manager_frame, textvariable=self.model_file_var, state="readonly")
+        self.model_file_combo.pack(fill="x", pady=3)
+        download_row = ttk.Frame(model_manager_frame)
+        download_row.pack(fill="x", pady=3)
+        ttk.Button(download_row, text="Choose download folder…", command=self.choose_model_download_folder).pack(side="left")
+        self.model_download_button = ttk.Button(download_row, text="Download selected GGUF", command=self.install_selected_model)
+        self.model_download_button.pack(side="left", padx=6)
+        self.model_download_folder_var = tk.StringVar(value=str(Path.home() / "Models" / "Number5"))
+        ttk.Label(model_manager_frame, textvariable=self.model_download_folder_var, wraplength=760).pack(anchor="w")
+        self.model_download_status_var = tk.StringVar(value="No model download in progress.")
+        ttk.Label(model_manager_frame, textvariable=self.model_download_status_var, wraplength=760).pack(anchor="w", pady=(4, 0))
+        self.model_catalog_rows = []
+        self.model_file_rows = []
+        self.model_download_active = False
+
         gpu_frame = ttk.LabelFrame(general, text="GPU allocation and telemetry", padding=8)
         gpu_frame.pack(fill="x", pady=(0, 8))
         self.gpu_status_var = tk.StringVar(value="Detecting RTX 2070 SUPER…")
@@ -5084,6 +5117,97 @@ class App(tk.Tk):
                 self.events.put(("log", f"Unexpected error while discovering llama.cpp models: {type(exc).__name__}: {exc}"))
         threading.Thread(target=task, daemon=True).start()
 
+    def search_available_models(self):
+        query = self.model_search_var.get().strip()
+        if not query:
+            messagebox.showinfo("Search needed", "Enter a model family or name to search.")
+            return
+        self.model_search_button.configure(state="disabled")
+        self.model_download_status_var.set("Searching Hugging Face for public GGUF repositories…")
+        def task():
+            try:
+                rows = search_gguf_models(query, limit=20)
+                self.events.put(("model_catalog", rows))
+            except Exception as exc:
+                self.events.put(("model_manager_error", f"Model search failed: {type(exc).__name__}: {exc}"))
+        threading.Thread(target=task, daemon=True).start()
+
+    def load_selected_model_files(self, _event=None):
+        repo_id = self.model_repo_var.get().split("  —  ", 1)[0].strip()
+        if not repo_id:
+            return
+        self.model_download_status_var.set(f"Loading GGUF files from {repo_id}…")
+        self.model_file_combo.configure(state="disabled")
+        def task():
+            try:
+                rows = list_gguf_files(repo_id)
+                self.events.put(("model_files", {"repo": repo_id, "files": rows}))
+            except Exception as exc:
+                self.events.put(("model_manager_error", f"Could not list GGUF files: {type(exc).__name__}: {exc}"))
+        threading.Thread(target=task, daemon=True).start()
+
+    def choose_model_download_folder(self):
+        selected = filedialog.askdirectory(
+            title="Choose where to install GGUF models",
+            initialdir=self.model_download_folder_var.get(),
+            mustexist=False,
+        )
+        if selected:
+            self.model_download_folder_var.set(str(Path(selected).expanduser().resolve()))
+
+    def install_selected_model(self):
+        if self.model_download_active:
+            return
+        repo_id = self.model_repo_var.get().split("  —  ", 1)[0].strip()
+        filename = self.model_file_var.get().split("  —  ", 1)[0].strip()
+        if not repo_id or not filename:
+            messagebox.showinfo("Choose a model", "Search for a repository and choose one GGUF file/quantization first.")
+            return
+        destination = Path(self.model_download_folder_var.get()).expanduser()
+        try:
+            destination.mkdir(parents=True, exist_ok=True)
+            required = next((item.get("size") for item in self.model_file_rows
+                             if item.get("filename") == filename), None)
+            free = shutil.disk_usage(destination).free
+            if required is not None and required > free:
+                raise OSError(
+                    f"Not enough free disk space. This file is {required / (1024 ** 3):.2f} GiB; "
+                    f"available space is {free / (1024 ** 3):.2f} GiB."
+                )
+            if (destination / filename).exists():
+                raise FileExistsError(f"{destination / filename} already exists.")
+        except (OSError, ValueError) as exc:
+            messagebox.showerror("Cannot install model", str(exc))
+            return
+        if not messagebox.askyesno(
+            "Confirm model download",
+            f"Download this public GGUF file?
+
+Repository: {repo_id}
+File: {filename}
+"
+            f"Destination: {destination}
+
+Large model files may be several gigabytes.",
+            icon="warning",
+        ):
+            return
+        self.model_download_active = True
+        self.model_download_button.configure(state="disabled")
+        self.model_search_button.configure(state="disabled")
+        self.model_download_status_var.set("Starting download…")
+        def progress(received, total):
+            self.events.put(("model_download_progress", (received, total)))
+        def task():
+            try:
+                path = download_gguf(repo_id, filename, destination, progress=progress)
+                self.events.put(("model_download_result", {"ok": True, "path": str(path)}))
+            except Exception as exc:
+                self.events.put(("model_download_result", {
+                    "ok": False, "error": f"{type(exc).__name__}: {exc}",
+                }))
+        threading.Thread(target=task, daemon=True).start()
+
     def start_model_evaluation(self):
         if self.model_evaluation_process and self.model_evaluation_process.poll() is None:
             self.log("A model evaluation is already running.")
@@ -5257,6 +5381,57 @@ class App(tk.Tk):
                     if self.model_var.get() not in models and models:
                         self.model_var.set(models[0])
                     self.log(f"Found {len(models)} llama.cpp model(s)")
+                elif kind == "model_catalog":
+                    self.model_catalog_rows = value
+                    labels = [f"{item['id']}  —  {item['downloads']:,} downloads" for item in value]
+                    self.model_repo_combo.configure(values=labels, state="readonly")
+                    self.model_search_button.configure(state="normal")
+                    if labels:
+                        self.model_repo_var.set(labels[0])
+                        self.load_selected_model_files()
+                        self.model_download_status_var.set(f"Found {len(labels)} GGUF model repositories. Choose one to inspect its files.")
+                    else:
+                        self.model_download_status_var.set("No matching GGUF repositories found. Try a broader search.")
+                elif kind == "model_files":
+                    self.model_file_rows = value["files"]
+                    labels = []
+                    for item in self.model_file_rows:
+                        size = item["size"]
+                        size_label = f"{size / (1024 ** 3):.2f} GiB" if size else "size unknown"
+                        labels.append(f"{item['filename']}  —  {size_label}")
+                    self.model_file_combo.configure(values=labels, state="readonly")
+                    self.model_file_var.set(labels[0] if labels else "")
+                    self.model_download_status_var.set(
+                        f"Found {len(labels)} GGUF file(s) in {value['repo']}. Choose the quantization you want."
+                        if labels else f"No root-level GGUF files found in {value['repo']}."
+                    )
+                elif kind == "model_download_progress":
+                    received, total = value
+                    if total:
+                        percent = min(100, received * 100 // total)
+                        self.model_download_status_var.set(
+                            f"Downloading… {percent}% ({received / (1024 ** 3):.2f} / {total / (1024 ** 3):.2f} GiB)"
+                        )
+                    else:
+                        self.model_download_status_var.set(f"Downloading… {received / (1024 ** 3):.2f} GiB received")
+                elif kind == "model_download_result":
+                    self.model_download_active = False
+                    self.model_download_button.configure(state="normal")
+                    self.model_search_button.configure(state="normal")
+                    if value.get("ok"):
+                        self.model_path_var.set(value["path"])
+                        self.model_download_status_var.set("Download complete. The GGUF path is selected; save settings and start llama-server to load it.")
+                        self.log(f"Installed GGUF model: {value['path']}")
+                        self.save_settings()
+                    else:
+                        self.model_download_status_var.set("Download failed. Temporary partial files were cleaned up.")
+                        self.log(f"Model download failed: {value.get('error', 'unknown error')}")
+                        messagebox.showerror("Model download failed", value.get("error", "Unknown error"))
+                elif kind == "model_manager_error":
+                    self.model_search_button.configure(state="normal")
+                    self.model_file_combo.configure(state="readonly")
+                    self.model_download_status_var.set(value)
+                    self.log(value)
                 elif kind == "gpu_telemetry":
                     self.gpu_telemetry_var.set(value)
                 elif kind == "llama_server_exit":
