@@ -30,6 +30,24 @@ class SettingsStorageTests(unittest.TestCase):
             self.assertEqual(settings.proactive_enabled, Settings().proactive_enabled)
             self.assertEqual(settings.model, Settings().model)
 
+
+    def test_out_of_range_numeric_settings_fall_back_to_safe_defaults(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "settings.json"
+            path.write_text(json.dumps({
+                "temperature": 999, "top_p": -1, "top_k": 999999,
+                "repeat_penalty": 0, "num_ctx": -10, "num_predict": 0,
+                "request_timeout": -1, "context_messages": 100000,
+                "max_pending_replies": 1000000,
+            }), encoding="utf-8")
+            with patch.object(streamerbot_ai, "CONFIG_FILE", path):
+                settings = Settings.load()
+            defaults = Settings()
+            for field in ("temperature", "top_p", "top_k", "repeat_penalty",
+                          "num_ctx", "num_predict", "request_timeout",
+                          "context_messages", "max_pending_replies"):
+                self.assertEqual(getattr(settings, field), getattr(defaults, field))
+
     def test_settings_save_replaces_atomically_and_cleans_temp_file(self):
         with tempfile.TemporaryDirectory() as directory:
             app_dir = Path(directory) / "config"
