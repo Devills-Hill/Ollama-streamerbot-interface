@@ -1063,6 +1063,12 @@ The supplied container traceback proves the running `/app/model_manager.py` is o
 
 
 
+### GGUF catalogue filtering
+
+- [x] Filter both model-info sibling results and repository-tree enrichment to files whose paths end in `.gguf` (case-insensitive), so README, configuration, tokenizer, and unrelated binary files cannot appear as downloadable model choices.
+- [x] Add regression coverage for non-GGUF files returned by the tree metadata endpoint.
+- [ ] Execute the model-manager tests and verify the live Model Manager only displays GGUF weights; no GitHub Actions were used.
+
 ### Paste-to-inspect Hugging Face repository links
 
 - [x] Allow the Model Manager inspection endpoint to accept either a validated `owner/model` ID or a direct HTTPS `https://huggingface.co/owner/model` URL; reject other hosts, insecure URLs, query strings, fragments, and non-repository paths.
