@@ -316,7 +316,13 @@ def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
             raise ValueError("Retained partial file SHA-256 does not match Hugging Face's published checksum.")
         os.replace(partial, target)
         return target
-    headers = {"Range": f"bytes={offset}-"} if offset else {}
+    # GGUF downloads and byte-range resumes must operate on the exact stored
+    # bytes. Requests otherwise advertises compression encodings and may
+    # transparently decode a response, making Content-Length/Content-Range
+    # disagree with the bytes written and the catalogue's LFS size.
+    headers = {"Accept-Encoding": "identity"}
+    if offset:
+        headers["Range"] = f"bytes={offset}-"
     response = _get_trusted_download_response(
         url, headers=headers, timeout=timeout,
     )
