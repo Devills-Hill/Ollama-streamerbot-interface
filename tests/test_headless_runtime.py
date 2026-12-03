@@ -36,6 +36,30 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertTrue(runtime.connected.is_set())
         runtime.on_status.assert_called_once_with("Connected")
 
+    def test_command_reply_uses_shared_generation_without_sending_to_chat(self):
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        runtime._generate_and_send_inner = Mock(return_value="Hello from Number 5!")
+        reply = runtime.generate_command_reply("Say hello")
+        self.assertEqual(reply, "Hello from Number 5!")
+        runtime._generate_and_send_inner.assert_called_once()
+        args, kwargs = runtime._generate_and_send_inner.call_args
+        self.assertEqual(args[1], "Say hello")
+        self.assertIs(kwargs["send_to_chat"], False)
+        self.assertFalse(runtime.snapshot()["generation_active"])
+
+    def test_command_reply_rejects_disconnected_runtime(self):
+        runtime = self.make_runtime()
+        with self.assertRaises(ConnectionError):
+            runtime.generate_command_reply("Say hello")
+
+    def test_command_reply_rejects_empty_or_oversized_input(self):
+        runtime = self.make_runtime()
+        with self.assertRaises(ValueError):
+            runtime.generate_command_reply(" ")
+        with self.assertRaises(ValueError):
+            runtime.generate_command_reply("x" * 501)
+
     def test_only_addressed_chat_triggers_generation_while_live(self):
         runtime = self.make_runtime()
         runtime.connected.set()
