@@ -210,7 +210,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         if isinstance(cooldown, bool) or not isinstance(cooldown, int) or not 1 <= cooldown <= 3600:
             raise ValueError("Action cooldown must be between 1 and 3600 seconds.")
         now = time.monotonic()
-        remaining = cooldown - (now - self.action_last_run.get(action_id, 0.0))
+        last_run = self.action_last_run.get(action_id)
+        remaining = cooldown - (now - last_run) if last_run is not None else 0
         if remaining > 0:
             raise PermissionError(f"Action cooldown active; retry in {remaining:.1f} seconds.")
         connection = self.connection
