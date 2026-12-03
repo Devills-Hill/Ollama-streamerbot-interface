@@ -228,6 +228,52 @@ class WebModelDownloadValidationTests(unittest.TestCase):
             webapp.start_model_download(payload)
 
 
+class WebModelServiceFailureTests(unittest.TestCase):
+    def _server(self):
+        server = ThreadingHTTPServer(("127.0.0.1", 0), webapp.Handler)
+        worker = threading.Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        self.addCleanup(worker.join, 2)
+        return f"http://127.0.0.1:{server.server_port}"
+
+    def test_model_search_returns_gateway_error_when_hugging_face_is_unavailable(self):
+        base = self._server()
+        request = urllib.request.Request(
+            base + "/api/v1/models/search?q=gguf",
+            headers={"Authorization": "Bearer " + webapp.TOKEN},
+        )
+        with patch("webapp.search_gguf_models", side_effect=webapp.requests.ConnectionError("upstream offline")):
+            with self.assertRaises(urllib.error.HTTPError) as caught:
+                urllib.request.urlopen(request, timeout=2)
+        self.assertEqual(caught.exception.code, 502)
+        self.assertEqual(
+            json.loads(caught.exception.read()),
+            {"error": "Hugging Face model service is temporarily unavailable."},
+        )
+
+    def test_model_details_returns_gateway_error_when_hugging_face_is_unavailable(self):
+        base = self._server()
+        request = urllib.request.Request(
+            base + "/api/v1/models/details",
+            data=json.dumps({"repo_id": "owner/model"}).encode("utf-8"),
+            method="POST",
+            headers={
+                "Authorization": "Bearer " + webapp.TOKEN,
+                "Content-Type": "application/json",
+            },
+        )
+        with patch("webapp.get_model_details", side_effect=webapp.requests.Timeout("upstream timeout")):
+            with self.assertRaises(urllib.error.HTTPError) as caught:
+                urllib.request.urlopen(request, timeout=2)
+        self.assertEqual(caught.exception.code, 502)
+        self.assertEqual(
+            json.loads(caught.exception.read()),
+            {"error": "Hugging Face model service is temporarily unavailable."},
+        )
+
+
 class WebHealthEndpointTests(unittest.TestCase):
     def test_healthz_is_public_minimal_liveness_only(self):
         server = ThreadingHTTPServer(("127.0.0.1", 0), webapp.Handler)
