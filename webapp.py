@@ -23,10 +23,12 @@ from urllib.parse import urlsplit
 import requests
 
 from runtime_settings import validate_local_llama_url
+from viewer_memory import ViewerMemory
 
 LOG = logging.getLogger("saint-web")
 DATA_DIR = Path(os.environ.get("APP_DATA_DIR", "/data"))
 SETTINGS_FILE = DATA_DIR / "settings.json"
+VIEWER_MEMORY_FILE = DATA_DIR / "viewer_memory.json"
 TOKEN_FILE = DATA_DIR / "web-ui-token"
 HOST = os.environ.get("WEB_HOST", "0.0.0.0")
 PORT = int(os.environ.get("WEB_PORT", "8000"))
@@ -186,6 +188,55 @@ def get_runtime():
         return RUNTIME
 
 
+def read_viewer_memory() -> dict:
+    try:
+        raw = json.loads(VIEWER_MEMORY_FILE.read_text(encoding="utf-8"))
+        return ViewerMemory.parse_viewer_memory(json.dumps(raw))
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError, TypeError) as exc:
+        LOG.warning("Viewer memory could not be loaded safely: %s", type(exc).__name__)
+        return {}
+
+
+def save_viewer_memory(records: dict) -> dict:
+    cleaned = ViewerMemory.parse_viewer_memory(json.dumps(records))
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=DATA_DIR,
+                                         prefix=".viewer-memory-", suffix=".tmp",
+                                         delete=False) as handle:
+            temporary = Path(handle.name)
+            handle.write(json.dumps(cleaned, ensure_ascii=False, indent=2) + "\\n")
+        temporary.chmod(0o600)
+        os.replace(temporary, VIEWER_MEMORY_FILE)
+        temporary = None
+    finally:
+        if temporary:
+            temporary.unlink(missing_ok=True)
+    return cleaned
+
+
+def update_viewer_memory(payload: object) -> dict:
+    if not isinstance(payload, dict) or set(payload) != {"user_id", "record"}:
+        raise ValueError("Viewer memory update requires exactly user_id and record.")
+    user_id = payload["user_id"]
+    record = payload["record"]
+    if not isinstance(user_id, str) or not user_id.isdigit() or not 1 <= len(user_id) <= 32:
+        raise ValueError("A numeric stable Twitch user ID is required.")
+    if not isinstance(record, dict):
+        raise ValueError("Viewer record must be an object.")
+    records = read_viewer_memory()
+    records[user_id] = record
+    return save_viewer_memory(records)
+
+
+def delete_viewer_memory(user_id: str) -> dict:
+    records = ViewerMemory.remove_viewer_memory_record(json.dumps(read_viewer_memory()), user_id)
+    return save_viewer_memory(records)
+
+
 def tcp_check(host: str, port: int, timeout: float = 1.5) -> dict:
     try:
         with socket.create_connection((host, port), timeout=timeout):
@@ -274,11 +325,13 @@ class Handler(BaseHTTPRequestHandler):
             with RUNTIME_LOCK:
                 runtime = RUNTIME
             self.send_json(200, {"runtime": runtime.snapshot() if runtime else {"running": False, "connected": False, "stream_live": False}})
+        elif self.path == "/api/v1/viewers":
+            self.send_json(200, {"viewers": read_viewer_memory()})
         else:
             self.send_json(404, {"error": "Unknown API endpoint"})
 
     def do_POST(self):
-        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop"}:
+        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/viewers"}:
             self.send_json(404, {"error": "Unknown API endpoint"})
             return
         if not self.authorized():
@@ -304,10 +357,29 @@ class Handler(BaseHTTPRequestHandler):
             if length <= 0 or length > MAX_BODY:
                 raise ValueError("Request body is empty or too large")
             payload = json.loads(self.rfile.read(length))
+            if self.path == "/api/v1/viewers":
+                viewers = update_viewer_memory(payload)
+                self.send_json(200, {"saved": True, "viewers": viewers})
+                return
             settings = validate_settings(payload)
             atomic_save_settings(settings)
             self.send_json(200, {"saved": True, "settings": safe_settings()})
         except (ValueError, TypeError, json.JSONDecodeError) as exc:
+            self.send_json(400, {"error": str(exc)[:240]})
+
+
+    def do_DELETE(self):
+        if not self.authorized():
+            self.send_json(401, {"error": "Authentication required"})
+            return
+        match = re.fullmatch(r"/api/v1/viewers/([0-9]{1,32})", self.path)
+        if not match:
+            self.send_json(404, {"error": "Unknown API endpoint"})
+            return
+        try:
+            viewers = delete_viewer_memory(match.group(1))
+            self.send_json(200, {"deleted": True, "viewers": viewers})
+        except (ValueError, TypeError) as exc:
             self.send_json(400, {"error": str(exc)[:240]})
 
 
