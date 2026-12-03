@@ -59,6 +59,22 @@ class WebSettingsTests(unittest.TestCase):
             with self.subTest(payload=payload), self.assertRaises(ValueError):
                 webapp.validate_settings(payload)
 
+    def test_streamerbot_subscription_and_output_settings_are_validated(self):
+        merged = webapp.validate_settings({
+            "stream_events_json": '{"Twitch":["ChatMessage","StreamOnline","StreamOffline"]}',
+            "send_platform": "twitch",
+            "inference_timeout": 45,
+        })
+        self.assertEqual(merged["send_platform"], "twitch")
+        for payload in (
+            {"stream_events_json": "[]"},
+            {"stream_events_json": '{"Twitch":[""]}'},
+            {"send_platform": "unknown"},
+            {"inference_timeout": 121},
+        ):
+            with self.subTest(payload=payload), self.assertRaises(ValueError):
+                webapp.validate_settings(payload)
+
     def test_connection_and_runtime_settings_are_validated(self):
         merged = webapp.validate_settings({"bot_login": "saint_prototype_nr5", "stream_url": "ws://host.docker.internal:8080/", "stream_memory_enabled": True, "proactive_enabled": False, "num_ctx": 4096})
         self.assertEqual(merged["stream_url"], "ws://host.docker.internal:8080/")
