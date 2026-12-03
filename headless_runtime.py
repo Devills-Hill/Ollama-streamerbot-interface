@@ -44,8 +44,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self.stream_live = threading.Event()
         self.session_generation = 0
         self.event_queue: queue.Queue[tuple[dict[str, Any], int]] = queue.Queue(maxsize=64)
+        self.reply_queue: queue.Queue[tuple[str, str, dict[str, Any], int, str | None]] = queue.Queue(maxsize=1000)
         self.worker: threading.Thread | None = None
+        self.reply_worker: threading.Thread | None = None
         self.connection: StreamerBotConnection | None = None
+        self._background_shutdown = threading.Event()
         self._lock = threading.RLock()
         self._logs: list[str] = []
         self._last_error = ""
@@ -131,10 +134,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self.worker = threading.Thread(target=self._consume_events, name="nr5-headless-chat", daemon=True)
         self.worker.start()
         self._reset_stream_context()
-        self.proactive_worker = threading.Thread(
-            target=self._proactive_worker, name="nr5-proactive", daemon=True
-        )
-        self.proactive_worker.start()
+        self._ensure_background_workers()
         self.connection.start()
         self.on_status("Starting")
 
@@ -147,16 +147,15 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             self.capabilities = {}
             self.capability_status = "disconnected"
         self._discard_queued_events()
+        self._discard_queued_replies()
         connection, self.connection = self.connection, None
         if connection:
             connection.stop()
         worker = self.worker
         if worker and worker is not threading.current_thread():
             worker.join(timeout=3)
-        proactive_worker = self.proactive_worker
-        if proactive_worker and proactive_worker is not threading.current_thread():
-            proactive_worker.join(timeout=1)
-        self.proactive_worker = None
+        # These daemon workers persist across Stop/Start. A slow inference may still
+        # be unwinding; reusing the same worker prevents duplicate workers on restart.
         self._reset_stream_context()
         self.on_status("Stopped")
 
@@ -175,6 +174,60 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 self._discard_queued_events()
                 self._reset_stream_context()
         self.on_status(status)
+
+    def _ensure_background_workers(self) -> None:
+        """Start at most one reply worker and one proactive worker for this runtime."""
+        if self.reply_worker is None or not self.reply_worker.is_alive():
+            self.reply_worker = threading.Thread(
+                target=self._reply_worker_loop, name="nr5-reply-worker", daemon=True,
+            )
+            self.reply_worker.start()
+        if self.proactive_worker is None or not self.proactive_worker.is_alive():
+            self.proactive_worker = threading.Thread(
+                target=self._proactive_worker, name="nr5-proactive", daemon=True,
+            )
+            self.proactive_worker.start()
+
+    def _discard_queued_replies(self) -> None:
+        while True:
+            try:
+                self.reply_queue.get_nowait()
+                self.reply_queue.task_done()
+            except queue.Empty:
+                break
+
+    def _queue_reply(self, display: str, text: str, settings: dict[str, Any],
+                     generation: int, viewer_id: str | None) -> bool:
+        limit = self._bounded_int_setting(settings, "max_pending_replies", 25, 1, 1000)
+        if self.stop_event.is_set() or generation != self.session_generation:
+            return False
+        if self.reply_queue.qsize() >= limit:
+            self._log("Reply queue full; discarded one addressed chat message.")
+            return False
+        try:
+            self.reply_queue.put_nowait((display, text, settings, generation, viewer_id))
+            return True
+        except queue.Full:
+            self._log("Reply queue full; discarded one addressed chat message.")
+            return False
+
+    def _reply_worker_loop(self) -> None:
+        """Generate replies away from the event consumer so stream lifecycle stays responsive."""
+        while not self._background_shutdown.is_set():
+            try:
+                item = self.reply_queue.get(timeout=0.25)
+            except queue.Empty:
+                continue
+            try:
+                display, text, settings, generation, viewer_id = item
+                if (self.stop_event.is_set() or not self.connected.is_set()
+                        or generation != self.session_generation):
+                    continue
+                self._generate_and_send(display, text, settings, generation, viewer_id)
+            except Exception as exc:
+                self._log(f"Reply worker failed: {type(exc).__name__}: {exc}")
+            finally:
+                self.reply_queue.task_done()
 
     def refresh_capabilities(self) -> None:
         connection = self.connection
@@ -455,7 +508,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         )
 
     def _proactive_worker(self) -> None:
-        while not self.stop_event.wait(5):
+        while not self._background_shutdown.wait(5):
+            if self.stop_event.is_set():
+                continue
             settings = self.settings_provider()
             if settings.get("proactive_enabled") is not True:
                 continue
@@ -625,6 +680,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             with self._lock:
                 self.session_generation += 1
             self._discard_queued_events()
+            self._discard_queued_replies()
             self._reset_stream_context()
             self._log("Stream ended; pending addressed-chat replies and temporary stream context were discarded.")
             return
@@ -664,7 +720,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         replied_to_bot = self._reply_target_login(reply) == bot_login
         if mentioned or replied_to_bot:
             viewer_id = self.extract_twitch_user_id(source, chatter, data)
-            self._generate_and_send(display, text, settings, generation, viewer_id)
+            self._queue_reply(display, text, settings, generation, viewer_id)
 
     def _model_id(self, settings: dict[str, Any]) -> str:
         configured = str(settings.get("model") or os.environ.get("LLAMA_MODEL", "")).strip()
