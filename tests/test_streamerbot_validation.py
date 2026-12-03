@@ -135,6 +135,10 @@ class CapabilityDiscoveryTests(unittest.TestCase):
         self.assertEqual(action_updates, [[{"id": "a1", "name": "Welcome"}]])
         self.assertTrue(any("CustomTrigger" in line for line in logs))
         self.assertEqual(bot.request.call_count, len(expected))
+        self.assertTrue(all(
+            call.kwargs.get("_connection_generation") == 7
+            for call in bot.request.call_args_list
+        ))
 
     def test_unavailable_capability_does_not_stop_later_discovery(self):
         logs = []
