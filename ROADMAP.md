@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 97.1%** (136/140 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).
+**Roadmap completion: 97.2%** (137/141 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).
 
 ---
 
@@ -215,6 +215,7 @@ The current application uses the WebSocket for a narrow subscription to chat and
 - [ ] Compare consistency, humour, relevance, response latency and instruction-following across GGUF quantizations.
 - [x] Replace Ollama inference with llama.cpp's OpenAI-compatible API and pin inference to the RTX 2070 SUPER only (stable GPU UUID, process-scoped CUDA_VISIBLE_DEVICES, Quadro P4000 excluded; launch command and regression tests added; tests and live hardware verification pending).
 - [x] Display per-GPU utilization and VRAM usage from `nvidia-smi` for all detected NVIDIA cards, clearly identifying the RTX 2070 SUPER as inference and the Quadro P4000 as reserved for transcoding; parsing regression tests added, live telemetry verification pending.
+- [x] Manage the local llama-server process from the application: configure executable and absolute GGUF path, start with the RTX 2070 SUPER UUID isolated via process-scoped `CUDA_VISIBLE_DEVICES`, bind the API to loopback only, stream server logs, stop gracefully with forced termination fallback, and clean up on app exit; command-safety regression tests added, runtime verification pending.
 - [x] Migrate the repeatable model-evaluation runner to llama.cpp OpenAI-compatible model discovery and chat completions; update regression tests and README instructions.
 - [x] Keep prompt construction model-independent under llama.cpp using the neutral standard profile because its model list does not expose dependable parameter-size metadata.
 - [x] Verify that switching models does not change the character's core identity, boundaries or configured personality traits at the prompt-contract level (the permanent identity/prompt builder is model-independent and regression tests assert invariant identity/boundaries across all eight states; real model output comparison remains pending).
@@ -678,9 +679,9 @@ The chatbot now uses llama.cpp's OpenAI-compatible /v1/models and /v1/chat/compl
 
 The GPU panel also offers on-demand `nvidia-smi` telemetry for every detected NVIDIA card: utilization percentage and used/total VRAM. It labels the RTX 2070 SUPER as the inference GPU and the Quadro P4000 as reserved for transcoding; telemetry is read-only and does not change device allocation.
 
-GPU discovery identifies the RTX 2070 SUPER by model name and stable NVIDIA UUID. The launch command sets process-scoped CUDA_VISIBLE_DEVICES to that UUID and uses llama.cpp's visible CUDA0 device. The Quadro P4000 is never a fallback or selectable inference device, and is hidden only from the llama.cpp server process; unrelated transcoding processes retain normal GPU visibility. If the RTX 2070 SUPER cannot be detected, launch command generation fails closed. The app connects to an already-running llama-server; automatic installation, GGUF download, process supervision and live hardware verification remain future work.
+GPU discovery identifies the RTX 2070 SUPER by model name and stable NVIDIA UUID. The launch command sets process-scoped CUDA_VISIBLE_DEVICES to that UUID and uses llama.cpp's visible CUDA0 device. The Quadro P4000 is never a fallback or selectable inference device, and is hidden only from the llama.cpp server process; unrelated transcoding processes retain normal GPU visibility. If the RTX 2070 SUPER cannot be detected, launch command generation fails closed. The app can now manage llama-server start/stop directly. It validates an absolute GGUF path, executable, local `/v1` endpoint and RTX 2070 SUPER UUID; launches with process-scoped CUDA visibility and loopback binding; streams process output to the activity log; stops gracefully with a kill fallback; and terminates its managed server on application exit. The app still does not install/build llama.cpp or download GGUF files. Runtime and live hardware verification remain pending.
 
-Regression coverage was added for OpenAI-compatible response parsing, generation-option mapping and RTX-only GPU selection, including P4000-only fail-closed behaviour. Tests have not been executed. The local model-evaluation runner has been migrated to llama.cpp; multi-model runtime comparisons remain pending.
+Regression coverage was added for OpenAI-compatible response parsing, generation-option mapping and RTX-only GPU selection, including P4000-only fail-closed behaviour. Regression tests for backend parsing, GPU isolation and managed-server command validation have been added but not executed. The local model-evaluation runner has been migrated to llama.cpp; multi-model runtime comparisons remain pending.
 
 
 ### RTX 2070 SUPER baseline and repeatable sampling controls
