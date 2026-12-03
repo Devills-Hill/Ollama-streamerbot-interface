@@ -93,6 +93,36 @@ class WebSettingsTests(unittest.TestCase):
             with self.subTest(payload=payload), self.assertRaises(ValueError):
                 webapp.validate_settings(payload)
 
+    def test_stream_memory_and_reaction_settings_are_validated(self):
+        merged = webapp.validate_settings({
+            "stream_memory_enabled": True,
+            "stream_memory_max_topics": 10,
+            "context_messages": 12,
+            "event_reactions_enabled": True,
+            "event_reaction_categories_json": '["community","milestone"]',
+            "event_reaction_cooldown_seconds": 300,
+            "event_reaction_max_per_hour": 3,
+            "proactive_enabled": False,
+            "proactive_quiet_period_seconds": 600,
+            "proactive_cooldown_seconds": 1200,
+            "proactive_max_per_hour": 2,
+        })
+        self.assertTrue(merged["stream_memory_enabled"])
+        self.assertTrue(merged["event_reactions_enabled"])
+        for payload in (
+            {"stream_memory_max_topics": 0},
+            {"context_messages": 201},
+            {"event_reaction_categories_json": '["unknown"]'},
+            {"event_reaction_categories_json": '["community","community"]'},
+            {"event_reaction_cooldown_seconds": 0},
+            {"event_reaction_max_per_hour": 61},
+            {"proactive_quiet_period_seconds": 59},
+            {"proactive_cooldown_seconds": 86401},
+            {"proactive_max_per_hour": 13},
+        ):
+            with self.subTest(payload=payload), self.assertRaises(ValueError):
+                webapp.validate_settings(payload)
+
     def test_connection_and_runtime_settings_are_validated(self):
         merged = webapp.validate_settings({"bot_login": "saint_prototype_nr5", "stream_url": "ws://host.docker.internal:8080/", "stream_memory_enabled": True, "proactive_enabled": False, "num_ctx": 4096})
         self.assertEqual(merged["stream_url"], "ws://host.docker.internal:8080/")
