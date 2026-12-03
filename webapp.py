@@ -75,6 +75,8 @@ SAFE_SETTINGS = {
     "num_predict": int,
     "context_messages": int,
     "max_pending_replies": int,
+    "deduplicate_events": bool,
+    "event_dedup_window_seconds": int,
     "stream_memory_enabled": bool,
     "stream_memory_max_topics": int,
     "event_reactions_enabled": bool,
@@ -242,6 +244,8 @@ def validate_settings(payload: object, *, current_settings: dict | None = None) 
             raise ValueError("context_messages must be between 0 and 200")
         if key == "max_pending_replies" and not 1 <= value <= 1000:
             raise ValueError("max_pending_replies must be between 1 and 1000")
+        if key == "event_dedup_window_seconds" and not 1 <= value <= 3600:
+            raise ValueError("event_dedup_window_seconds must be between 1 and 3600")
         if key == "stream_memory_max_topics" and not 1 <= value <= 50:
             raise ValueError("stream_memory_max_topics must be between 1 and 50")
         if key == "event_reaction_categories_json":
