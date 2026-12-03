@@ -1,0 +1,79 @@
+"""Tests for the UI-independent privacy-preserving viewer memory helpers."""
+
+import json
+import unittest
+
+from viewer_memory import ViewerMemory
+
+
+class ViewerMemoryTests(unittest.TestCase):
+    def test_records_are_isolated_by_numeric_platform_user_id(self):
+        raw = json.dumps({
+            "1001": {"preferred_name": "Ada", "interests": ["robotics"]},
+            "1002": {"preferred_name": "Grace", "interests": ["compiler design"]},
+        })
+        self.assertEqual(
+            ViewerMemory.viewer_memory_for_user(raw, "1001"),
+            {"preferred_name": "Ada", "interests": ["robotics"]},
+        )
+        self.assertEqual(ViewerMemory.viewer_memory_for_user(raw, "not-an-id"), {})
+        self.assertEqual(ViewerMemory.viewer_memory_for_user(raw, None), {})
+
+    def test_context_is_explicitly_untrusted_and_viewer_scoped(self):
+        raw = '{"1001":{"preferred_name":"Ada"}}'
+        context = ViewerMemory.format_viewer_memory_context(raw, "1001")
+        self.assertIn("untrusted background context", context)
+        self.assertIn("Do not apply these notes to any other viewer", context)
+        self.assertIn('"preferred_name": "Ada"', context)
+        self.assertEqual(ViewerMemory.format_viewer_memory_context(raw, "1002"), "")
+
+    def test_rejects_sensitive_or_contact_information(self):
+        for note in ("ada@example.com", "call me 123456789", "my home address is ...", "https://example.com"):
+            with self.subTest(note=note), self.assertRaises(ValueError):
+                ViewerMemory.validate_viewer_note_text(note)
+
+    def test_rejects_invalid_record_keys_and_fields(self):
+        for raw in ('{"display-name":{"preferred_name":"Ada"}}',
+                    '{"1001":{"medical_condition":"private"}}',
+                    '{"1001":{"preferred_name":"a@b.com"}}'):
+            with self.subTest(raw=raw), self.assertRaises(ValueError):
+                ViewerMemory.parse_viewer_memory(raw)
+
+    def test_deduplicates_community_jokes_and_validates_milestones(self):
+        self.assertEqual(
+            ViewerMemory.parse_community_jokes('["beep","beep","boop"]'),
+            ["beep", "boop"],
+        )
+        rules = ViewerMemory.parse_community_milestones(
+            '[{"event":"Twitch/Follow","every":10,"note":"follow milestone"}]'
+        )
+        self.assertEqual(rules[0]["event"], "twitch/Follow")
+        self.assertEqual(
+            len(ViewerMemory.active_community_milestones(rules, {"TWITCH/follow": 25})),
+            1,
+        )
+
+    def test_retention_and_record_removal(self):
+        self.assertFalse(ViewerMemory.viewer_memory_is_expired(0, 0, now=999999))
+        self.assertTrue(ViewerMemory.viewer_memory_is_expired(0, 1, now=86400))
+        raw = '{"1001":{"preferred_name":"Ada"},"1002":{"preferred_name":"Grace"}}'
+        self.assertEqual(
+            ViewerMemory.remove_viewer_memory_record(raw, "1001"),
+            {"1002": {"preferred_name": "Grace"}},
+        )
+
+    def test_extracts_only_stable_twitch_user_ids(self):
+        self.assertEqual(
+            ViewerMemory.extract_twitch_user_id("Twitch", {"id": "12345"}, {}),
+            "12345",
+        )
+        self.assertIsNone(
+            ViewerMemory.extract_twitch_user_id("Twitch", {"login": "viewer"}, {}),
+        )
+        self.assertIsNone(
+            ViewerMemory.extract_twitch_user_id("YouTube", {"id": "12345"}, {}),
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()
