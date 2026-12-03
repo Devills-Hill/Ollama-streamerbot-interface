@@ -144,7 +144,7 @@ def write_report_atomically(path: Path, report: dict[str, Any]) -> None:
         ) as temporary:
             temporary_path = Path(temporary.name)
             json.dump(report, temporary, indent=2, ensure_ascii=False)
-            temporary.write("\\n")
+            temporary.write("\n")
         os.replace(temporary_path, path)
     finally:
         if temporary_path is not None and temporary_path.exists():
