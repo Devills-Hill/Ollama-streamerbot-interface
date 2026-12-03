@@ -29,7 +29,7 @@ The `docker-up.sh` helper validates that the supplied GPU UUID belongs to an RTX
 
 To stop or update:
 ```bash
-bash docker compose down
+docker compose down
 bash docker-up.sh
 ```
 Settings, owner-managed viewer notes, a bounded private runtime log (`runtime.log`, mode 0600 with rotation) and a privacy-minimized `audit.jsonl` (mode 0600, rotated at 5 MB) in the `nr5-data` volume persist across container rebuilds; GGUF model files persist in the documented `./models` host mount. The audit log records settings-key changes, runtime start/stop and hashed viewer-record identifiers, never note contents or passwords. Action execution is not exposed in the headless dashboard.
