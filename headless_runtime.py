@@ -301,8 +301,12 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             "think", "this", "those", "today", "want", "what", "when", "where", "which",
             "with", "would", "your", "youre", "yeah", "number", "five",
         }
-        tokens = re.findall(r"[a-zA-Z][a-zA-Z0-9_-]{3,}", text.lower())
-        return list(dict.fromkeys(token for token in tokens if token not in stopwords))[:8]
+        # Preserve case while extracting so likely proper names are not retained as topic tags.
+        tokens = re.findall(r"[a-zA-Z][a-zA-Z0-9_-]{3,}", text)
+        return list(dict.fromkeys(
+            token.lower() for token in tokens
+            if token[0].islower() and token.lower() not in stopwords
+        ))[:8]
 
     def _remember_stream_context(self, message: str, source: str = "", event_type: str = "") -> None:
         settings = self.settings_provider()
