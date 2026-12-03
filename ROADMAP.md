@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 93.8%** (196/209 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).
+**Roadmap completion: 93.4%** (197/211 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).
 
 ---
 
@@ -215,6 +215,7 @@ The current application uses the WebSocket for a narrow subscription to chat and
 - [x] Add a persistent in-dashboard library of downloaded GGUFs, validate GGUF signatures before selection, and let the owner choose the model used by the next Docker startup without editing .env; docker-up.sh reads the saved selection and recreates only the inference service (implementation and regression tests added; live startup verification pending).
 - [x] Treat the download status as authoritative instead of blocking new downloads while a completed worker thread is still unwinding; add a regression test for the completed-download race.
 - [ ] Verify downloaded-model selection end-to-end on the user's Docker deployment, including successful llama-server startup and recovery when the selected file is missing.
+- [x] Make dashboard token unlock visibly acknowledge attempts, support Enter, time out stalled backend requests with actionable diagnostics, clear stale saved tokens on authentication failure, and prevent optional dashboard refreshes from blocking successful login.
 - [ ] Test the personality with multiple locally loaded llama.cpp GGUF models.
 - [ ] Compare consistency, humour, relevance, response latency and instruction-following across GGUF quantizations.
 - [x] Replace Ollama inference with llama.cpp's OpenAI-compatible API and pin inference to the RTX 2070 SUPER only (stable GPU UUID, process-scoped CUDA_VISIBLE_DEVICES, Quadro P4000 excluded; launch command and regression tests added; tests and live hardware verification pending).
