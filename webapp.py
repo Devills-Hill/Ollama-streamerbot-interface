@@ -889,30 +889,49 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(200, preview_personality(payload))
                 return
             if self.path == "/api/v1/runtime/reply":
-                if not isinstance(payload, dict) or set(payload) not in (
-                    {"message"}, {"message", "viewer_id", "pp_measurement"},
-                ):
-                    raise ValueError("Runtime reply requires message, with optional viewer_id and pp_measurement together.")
+                allowed_shapes = (
+                    {"message"},
+                    {"message", "viewer_id", "pp_measurement"},
+                    {"message", "viewer_name", "pp_measurement"},
+                )
+                if not isinstance(payload, dict) or set(payload) not in allowed_shapes:
+                    raise ValueError(
+                        "Runtime reply requires message and optional viewer_id or viewer_name with pp_measurement."
+                    )
                 message = payload["message"]
                 if not isinstance(message, str) or not message.strip() or len(message) > 500:
                     raise ValueError("Runtime reply message must be non-empty text of at most 500 characters.")
-                viewer_id = None
-                if "viewer_id" in payload:
-                    viewer_id = payload["viewer_id"]
-                    measurement = payload["pp_measurement"]
-                    if not isinstance(viewer_id, str) or not viewer_id.isdigit() or not 1 <= len(viewer_id) <= 32:
-                        raise ValueError("Command viewer_id must be a numeric stable Twitch user ID.")
-                    if not isinstance(measurement, int) or isinstance(measurement, bool) or not 1 <= measurement <= 30:
-                        raise ValueError("Command pp_measurement must be a generated integer from 1 to 30.")
-                    records = record_pp_measurement(viewer_id, measurement)
-                    append_audit_event("viewer_pp_measurement_recorded", {
-                        "viewer_id_hash": hashlib.sha256(viewer_id.encode()).hexdigest()[:16],
-                    })
+                measurement = payload.get("pp_measurement")
+                if "pp_measurement" in payload and (
+                    not isinstance(measurement, int) or isinstance(measurement, bool)
+                    or not 1 <= measurement <= 30
+                ):
+                    raise ValueError("Command pp_measurement must be a generated integer from 1 to 30.")
                 with RUNTIME_LOCK:
                     runtime = RUNTIME
                 if runtime is None or not runtime.snapshot().get("running"):
                     self.send_json(503, {"error": "Number 5 runtime is not running. Start the chatbot first."})
                     return
+                viewer_id = payload.get("viewer_id")
+                if "viewer_name" in payload:
+                    viewer_name = payload["viewer_name"]
+                    if not isinstance(viewer_name, str) or not viewer_name.strip() or len(viewer_name) > 64:
+                        raise ValueError("Command viewer_name must be a Twitch login or display name.")
+                    try:
+                        viewer_id = runtime.resolve_twitch_user_id(viewer_name)
+                    except ConnectionError as exc:
+                        self.send_json(503, {"error": str(exc)[:240]})
+                        return
+                    except (LookupError, RuntimeError, ValueError) as exc:
+                        self.send_json(422, {"error": f"Could not identify command viewer: {exc}"[:240]})
+                        return
+                if viewer_id is not None:
+                    if not isinstance(viewer_id, str) or not viewer_id.isdigit() or not 1 <= len(viewer_id) <= 32:
+                        raise ValueError("Command viewer_id must be a numeric stable Twitch user ID.")
+                    record_pp_measurement(viewer_id, measurement)
+                    append_audit_event("viewer_pp_measurement_recorded", {
+                        "viewer_id_hash": hashlib.sha256(viewer_id.encode()).hexdigest()[:16],
+                    })
                 try:
                     reply = runtime.generate_command_reply(message, viewer_id=viewer_id)
                 except ConnectionError as exc:
