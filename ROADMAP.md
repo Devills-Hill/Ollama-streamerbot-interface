@@ -1024,3 +1024,8 @@ The GGUF downloader now explicitly requests identity encoding from Hugging Face 
 ### Hugging Face repository inspection reliability
 
 Repository inspection now reuses the metadata already fetched by its API handler instead of requesting the same model metadata a second time. Hugging Face metadata and repository-tree GETs also retry bounded transient connection/time-out failures and rate-limit/server responses, honoring a short capped Retry-After delay. This reduces avoidable request volume and makes inspection more resilient to temporary Hugging Face throttling; persistent upstream failures still return a clear service-unavailable response. Added offline regression coverage for metadata reuse and rate-limit retry. Tests have not been executed here. No GitHub Actions were used.
+
+
+### Docker dashboard network accessibility correction
+
+The backend Compose port mapping was still bound to 127.0.0.1, which makes the dashboard reachable only from the Docker host and prevents access from other PCs on the LAN. The published port now binds to 0.0.0.0 while retaining the configurable WEB_PORT. Users should restrict access with their host firewall to trusted LAN clients; the application authentication remains required. Compose validation and live network access have not been run here. No GitHub Actions were used.
