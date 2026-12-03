@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 97.2%** (139/143 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).
+**Roadmap completion: 97.2%** (140/144 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).
 
 ---
 
@@ -219,7 +219,7 @@ The current application uses the WebSocket for a narrow subscription to chat and
 - [x] Add an in-app llama.cpp setup check and GGUF file browser: verify the configured executable, existing absolute `.gguf` path and exact RTX 2070 SUPER availability; show actionable diagnostics without starting a process, and never fall back to the Quadro P4000 (regression tests added, execution pending).
 - [x] Make the llama.cpp connectivity control perform a real, bounded local inference smoke test against the selected model (short generation, background thread, UI-safe result/error reporting; regression tests added, execution pending).
 - [x] Migrate the repeatable model-evaluation runner to llama.cpp OpenAI-compatible model discovery and chat completions; update regression tests and README instructions.
-- [ ] Add an in-app model-evaluation launcher with a user-selected JSON report destination, saved sampling settings, streamed progress, and cancellation; keep it local-only and separate from Twitch/Streamer.bot runtime.
+- [x] Add an in-app model-evaluation launcher with a user-selected JSON report destination, saved sampling settings, streamed progress, and cancellation; restrict the endpoint to loopback, use safe argument-list subprocess execution, and keep it separate from Twitch/Streamer.bot runtime (command validation tests added, execution pending).
 - [x] Keep prompt construction model-independent under llama.cpp using the neutral standard profile because its model list does not expose dependable parameter-size metadata.
 - [x] Verify that switching models does not change the character's core identity, boundaries or configured personality traits at the prompt-contract level (the permanent identity/prompt builder is model-independent and regression tests assert invariant identity/boundaries across all eight states; real model output comparison remains pending).
 - [x] Add repeatable test cases for long conversations, ambiguity, literal misunderstandings, prompt-injection attempts and model failures (eight fixed evaluation cases and offline runner tests cover the scenarios and timeout reporting; execution against actual local models remains pending).
@@ -699,3 +699,8 @@ Added a Browse button with a GGUF file filter and an in-app setup check. The che
 ### Local llama.cpp inference smoke test
 
 Replaced the previous “Test llama.cpp” action—which only refreshed the model list—with a true end-to-end generation check. It uses the currently selected model and saved sampling settings, limits the check to a short completion, runs off the Tk UI thread, and reports the returned text or a bounded error in the activity log. It touches only the configured local llama.cpp endpoint and does not connect to Twitch or Streamer.bot. Regression tests cover successful response extraction and malformed model output; test execution and live runtime verification remain pending.
+
+
+### In-app local model evaluation launcher
+
+Added an **Evaluate loaded models** control to the llama.cpp tab. It asks for a JSON report destination, invokes the existing repeatable evaluator with the app's saved sampling parameters, streams model/case progress into the Activity log, and offers cancellation. Evaluation runs in a separate subprocess and does not send chat or execute Streamer.bot actions. The GUI path accepts only loopback HTTP endpoints, rejects URL credentials/query/fragment, uses a fixed script path and an argument list (no shell), and terminates the child process on cancellation or app shutdown. Added regression tests for command argument construction, local endpoint restrictions and missing runner paths. Test execution and live evaluation remain pending.
