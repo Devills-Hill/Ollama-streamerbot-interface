@@ -298,6 +298,7 @@ MODEL_DOWNLOAD = {
 }
 MODEL_DOWNLOAD_THREAD = None
 MODEL_DOWNLOAD_CANCEL = None
+MODEL_SELECTION_FILE = DATA_DIR / "model-selection.json"
 
 
 RUNTIME = None
@@ -324,6 +325,83 @@ def get_runtime():
 def model_download_snapshot() -> dict:
     with MODEL_DOWNLOAD_LOCK:
         return dict(MODEL_DOWNLOAD)
+
+
+def list_downloaded_models() -> list[dict]:
+    """List only regular, in-volume GGUF files with a valid GGUF signature."""
+    try:
+        root = MODEL_DIR.resolve(strict=True)
+    except OSError:
+        return []
+    models = []
+    for candidate in root.rglob("*"):
+        if candidate.is_symlink() or not candidate.is_file() or candidate.suffix.casefold() != ".gguf":
+            continue
+        try:
+            resolved = candidate.resolve(strict=True)
+            if not resolved.is_relative_to(root) or resolved.stat().st_size < 4:
+                continue
+            with resolved.open("rb") as handle:
+                if handle.read(4) != b"GGUF":
+                    continue
+            models.append({
+                "path": resolved.relative_to(root).as_posix(),
+                "size": resolved.stat().st_size,
+            })
+        except OSError:
+            continue
+    return sorted(models, key=lambda item: item["path"].casefold())
+
+
+def current_model_selection() -> str:
+    """Return the dashboard-selected model path, or an empty string for .env fallback."""
+    try:
+        payload = json.loads(MODEL_SELECTION_FILE.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return ""
+    except (OSError, json.JSONDecodeError):
+        return ""
+    value = payload.get("path", "") if isinstance(payload, dict) else ""
+    return value if isinstance(value, str) else ""
+
+
+def save_model_selection(payload: object) -> dict:
+    """Persist a validated GGUF selection for the next docker-up.sh launch."""
+    if not isinstance(payload, dict) or set(payload) != {"path"} or not isinstance(payload["path"], str):
+        raise ValueError("Model selection requires exactly one path string.")
+    relative = payload["path"].strip()
+    if not relative:
+        MODEL_SELECTION_FILE.unlink(missing_ok=True)
+        return {"selection": ""}
+    from model_manager import validate_repo_path
+    relative = validate_repo_path(relative)
+    root = MODEL_DIR.resolve(strict=True)
+    candidate = MODEL_DIR / relative
+    if candidate.is_symlink():
+        raise ValueError("Selected model must be a regular GGUF file, not a symbolic link.")
+    try:
+        resolved = candidate.resolve(strict=True)
+    except OSError as exc:
+        raise ValueError("Selected GGUF file does not exist in the models volume.") from exc
+    if not resolved.is_relative_to(root) or not resolved.is_file():
+        raise ValueError("Selected GGUF file must remain inside the models volume.")
+    with resolved.open("rb") as handle:
+        if resolved.stat().st_size < 4 or handle.read(4) != b"GGUF":
+            raise ValueError("Selected file does not have a valid GGUF signature.")
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    fd, temporary = tempfile.mkstemp(prefix=".model-selection-", dir=DATA_DIR)
+    try:
+        os.fchmod(fd, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            fd = -1
+            json.dump({"path": relative}, handle)
+            handle.write("\\n")
+        os.replace(temporary, MODEL_SELECTION_FILE)
+    finally:
+        if fd >= 0:
+            os.close(fd)
+        Path(temporary).unlink(missing_ok=True)
+    return {"selection": relative}
 
 
 def start_model_download(payload: object) -> None:
@@ -360,7 +438,7 @@ def start_model_download(payload: object) -> None:
     if size is not None and shutil.disk_usage(MODEL_DIR).free < int(size * 1.05):
         raise ValueError("Insufficient free disk space for this GGUF and a small safety margin.")
     with MODEL_DOWNLOAD_LOCK:
-        if MODEL_DOWNLOAD["status"] == "downloading" or (MODEL_DOWNLOAD_THREAD and MODEL_DOWNLOAD_THREAD.is_alive()):
+        if MODEL_DOWNLOAD["status"] == "downloading":
             raise RuntimeError("A model download is already running.")
         cancel_event = threading.Event()
         MODEL_DOWNLOAD_CANCEL = cancel_event
@@ -449,7 +527,7 @@ def start_model_download_url(payload: object) -> None:
 
 def cancel_model_download() -> None:
     with MODEL_DOWNLOAD_LOCK:
-        if not MODEL_DOWNLOAD_THREAD or not MODEL_DOWNLOAD_THREAD.is_alive() or MODEL_DOWNLOAD_CANCEL is None:
+        if MODEL_DOWNLOAD["status"] != "downloading" or MODEL_DOWNLOAD_CANCEL is None:
             raise RuntimeError("No model download is currently running.")
         MODEL_DOWNLOAD_CANCEL.set()
 
@@ -711,6 +789,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(503, {"error": "Stored viewer memory is invalid or unreadable"})
         elif self.path == "/api/v1/models/download":
             self.send_json(200, {"download": model_download_snapshot()})
+        elif self.path == "/api/v1/models/files":
+            self.send_json(200, {"models": list_downloaded_models(), "selection": current_model_selection()})
         elif self.path == "/api/v1/streamerbot/capabilities":
             with RUNTIME_LOCK:
                 runtime = RUNTIME
@@ -730,7 +810,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(404, {"error": "Unknown API endpoint"})
 
     def do_POST(self):
-        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/personality/preview", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute"}:
+        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/personality/preview", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute"}:
             self.send_json(404, {"error": "Unknown API endpoint"})
             return
         if not self.authorized():
@@ -786,6 +866,9 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/api/v1/models/download-url":
                 start_model_download_url(payload)
                 self.send_json(202, {"started": True, "download": model_download_snapshot()})
+                return
+            if self.path == "/api/v1/models/select":
+                self.send_json(200, save_model_selection(payload))
                 return
             if self.path == "/api/v1/models/download":
                 start_model_download(payload)
