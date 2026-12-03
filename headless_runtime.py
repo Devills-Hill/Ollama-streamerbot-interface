@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import logging
+import hashlib
 import os
 import queue
 import re
@@ -57,6 +58,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self.capabilities: dict[str, dict[str, Any]] = {}
         self.capability_status = "not_loaded"
         self.capability_thread: threading.Thread | None = None
+        self.action_last_run: dict[str, float] = {}
 
     def snapshot(self) -> dict[str, Any]:
         with self._lock:
@@ -177,6 +179,49 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             target=discover, name="nr5-capability-discovery", daemon=True
         )
         self.capability_thread.start()
+
+    def execute_allowed_action(self, action_id: str, confirmation: str) -> dict[str, Any]:
+        """Run one explicitly allowlisted, discovered Streamer.bot action with no caller arguments."""
+        if not isinstance(action_id, str) or not action_id or len(action_id) > 128:
+            raise ValueError("A valid discovered action ID is required.")
+        if confirmation != f"RUN {action_id}":
+            raise PermissionError("Type the exact confirmation RUN <action-id> to execute this action.")
+        settings = self.settings_provider()
+        if settings.get("action_execution_enabled") is not True:
+            raise PermissionError("Action execution is disabled by the global safety switch.")
+        try:
+            allowlist = json.loads(settings.get("action_allowlist_json", "[]"))
+        except (TypeError, ValueError) as exc:
+            raise ValueError("The action allowlist is invalid JSON.") from exc
+        if not isinstance(allowlist, list) or any(not isinstance(item, str) for item in allowlist):
+            raise ValueError("The action allowlist must be a JSON array of exact action IDs.")
+        if action_id not in allowlist:
+            raise PermissionError("This action ID is not in the owner-managed allowlist.")
+        capabilities = self.capability_snapshot()["capabilities"]
+        actions_response = capabilities.get("GetActions", {})
+        actions = actions_response.get("actions", []) if isinstance(actions_response, dict) else []
+        action = next((item for item in actions if isinstance(item, dict)
+                       and str(item.get("id", "")) == action_id), None)
+        if action is None:
+            raise PermissionError("The action ID is not present in the latest Streamer.bot discovery result.")
+        if action.get("enabled") is False:
+            raise PermissionError("Streamer.bot reports this action as disabled.")
+        cooldown = settings.get("action_cooldown_seconds", 60)
+        if isinstance(cooldown, bool) or not isinstance(cooldown, int) or not 1 <= cooldown <= 3600:
+            raise ValueError("Action cooldown must be between 1 and 3600 seconds.")
+        now = time.monotonic()
+        remaining = cooldown - (now - self.action_last_run.get(action_id, 0.0))
+        if remaining > 0:
+            raise PermissionError(f"Action cooldown active; retry in {remaining:.1f} seconds.")
+        connection = self.connection
+        if connection is None or not connection.connected.is_set():
+            raise ConnectionError("Streamer.bot is not connected.")
+        action_name = str(action.get("name") or action_id)[:120]
+        self._log(f"Owner requested allowlisted action {action_name} ({hashlib.sha256(action_id.encode()).hexdigest()[:12]}).")
+        response = connection.request("DoAction", timeout=15, action={"id": action_id}, args={})
+        self.action_last_run[action_id] = now
+        self._log("Streamer.bot acknowledged the allowlisted action request.")
+        return response
 
     def capability_snapshot(self) -> dict[str, Any]:
         with self._lock:
