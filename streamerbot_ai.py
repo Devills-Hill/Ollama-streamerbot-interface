@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Local Ollama-powered Twitch chatbot controlled through Streamer.bot."""
+"""Local llama.cpp-powered Twitch chatbot controlled through Streamer.bot."""
 
 from __future__ import annotations
 
@@ -24,17 +24,48 @@ from typing import Any
 import requests
 import websocket
 
-APP_DIR = Path.home() / ".config" / "ollama-streamerbot-interface"
+APP_DIR = Path.home() / ".config" / "llama_cpp-streamerbot-interface"
 CONFIG_FILE = APP_DIR / "settings.json"
 VIEWER_MEMORY_FILE = APP_DIR / "viewer_memory.json"
 BOT_LOGIN_DEFAULT = "saint_prototype_nr5"
 
 
+def llama_response_text(payload: Any) -> str:
+    """Extract assistant text from llama.cpp's OpenAI-compatible response envelope."""
+    if not isinstance(payload, dict):
+        raise ValueError("Response must be a JSON object.")
+    choices = payload.get("choices")
+    if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
+        raise ValueError("Response is missing choices[0].")
+    message = choices[0].get("message")
+    if not isinstance(message, dict) or not isinstance(message.get("content"), str):
+        raise ValueError("Response is missing textual choices[0].message.content.")
+    return message["content"].strip()
+
+
+def llama_chat_completion(base_url: str, model: str, messages: list[dict[str, str]],
+                          options: dict[str, Any], timeout: float) -> dict[str, Any]:
+    """Call llama.cpp's OpenAI-compatible chat-completion endpoint."""
+    payload = {
+        "model": model, "messages": messages, "stream": False,
+        "temperature": options.get("temperature", 0.75),
+        "top_p": options.get("top_p", 0.9),
+        "top_k": options.get("top_k", 40),
+        "repeat_penalty": options.get("repeat_penalty", 1.1),
+        "max_tokens": options.get("num_predict", 180),
+    }
+    response = requests.post(base_url.rstrip("/") + "/chat/completions",
+                             json=payload, timeout=timeout)
+    response.raise_for_status()
+    return response.json()
+
+
 @dataclass
 class Settings:
-    ollama_url: str = "http://127.0.0.1:11434"
+    ollama_url: str = "http://127.0.0.1:8081/v1"
     model: str = ""
-    ollama_gpu_selection: str = "auto"
+    ollama_gpu_selection: str = "auto"  # Legacy setting; no longer used.
+    llama_cpp_gpu_uuid: str = ""
     temperature: float = 0.75
     top_p: float = 0.9
     top_k: int = 40
@@ -128,6 +159,10 @@ class Settings:
                 candidate.custom_character_instructions = defaults.custom_character_instructions
             if not App.valid_gpu_selection(candidate.ollama_gpu_selection):
                 candidate.ollama_gpu_selection = defaults.ollama_gpu_selection
+            if candidate.ollama_url == "http://127.0.0.1:8081/v1":
+                candidate.ollama_url = defaults.ollama_url
+            if not isinstance(candidate.llama_cpp_gpu_uuid, str) or not re.fullmatch(r"GPU-[A-Za-z0-9-]+", candidate.llama_cpp_gpu_uuid):
+                candidate.llama_cpp_gpu_uuid = ""
             return candidate
         except (OSError, ValueError, TypeError):
             return cls()
@@ -2875,14 +2910,11 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
         options = {"temperature": self.settings.temperature, "top_p": self.settings.top_p,
                    "top_k": self.settings.top_k, "repeat_penalty": self.settings.repeat_penalty,
                    "num_ctx": self.settings.num_ctx, "num_predict": min(self.settings.num_predict, 100)}
-        response = requests.post(
-            self.settings.ollama_url.rstrip("/") + "/api/chat",
-            json={"model": self.settings.model, "messages": messages, "stream": False, "options": options},
-            timeout=self.settings.request_timeout,
+        payload = llama_chat_completion(
+            self.settings.ollama_url, self.settings.model, messages, options,
+            self.settings.request_timeout,
         )
-        response.raise_for_status()
-        payload = response.json()
-        answer = str((payload.get("message") or {}).get("content", "")).strip()
+        answer = llama_response_text(payload)
         if not answer or answer == "[SKIP]" or "[SKIP]" in answer or len(answer) > 400:
             return ""
         return answer
@@ -2975,26 +3007,8 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
         if cached:
             return cached
         profile = "standard"
-        try:
-            response = requests.post(
-                self.settings.ollama_url.rstrip("/") + "/api/show",
-                json={"model": model},
-                timeout=min(float(self.settings.request_timeout), 5.0),
-            )
-            response.raise_for_status()
-            payload = response.json()
-            details = payload.get("details", {}) if isinstance(payload, dict) else {}
-            model_info = payload.get("model_info", {}) if isinstance(payload, dict) else {}
-            parameter_size = details.get("parameter_size", "") if isinstance(details, dict) else ""
-            if not parameter_size and isinstance(model_info, dict):
-                parameter_size = next(
-                    (value for key, value in model_info.items()
-                     if str(key).endswith(".parameter_size") and isinstance(value, str)),
-                    "",
-                )
-            profile = self.classify_model_prompt_profile(parameter_size)
-        except (requests.RequestException, ValueError, TypeError):
-            profile = "standard"
+        # llama.cpp's OpenAI-compatible API does not expose reliable parameter-size metadata.
+        profile = "standard"
         with self.model_prompt_profile_lock:
             self.model_prompt_profile_cache[model] = profile
         return profile
@@ -3274,13 +3288,10 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
             "num_predict": self.settings.num_predict,
         }
         try:
-            response = requests.post(
-                self.settings.ollama_url.rstrip("/") + "/api/chat",
-                json={"model": self.settings.model, "messages": messages,
-                      "stream": False, "options": options},
-                timeout=self.settings.request_timeout,
+            payload = llama_chat_completion(
+                self.settings.ollama_url, self.settings.model, messages, options,
+                self.settings.request_timeout,
             )
-            response.raise_for_status()
         except requests.Timeout as exc:
             raise RuntimeError(
                 f"Ollama did not respond within {self.settings.request_timeout} seconds. "
@@ -3291,30 +3302,18 @@ Your core identity and boundaries remain the same regardless of which Ollama mod
                 "Cannot reach Ollama. Check that Ollama is running and the Ollama URL is correct."
             ) from exc
         except requests.HTTPError as exc:
-            detail = ""
-            try:
-                detail = response.json().get("error", "")
-            except (ValueError, AttributeError):
-                detail = response.text[:300]
-            if response.status_code == 404:
+            detail = exc.response.text[:300]
+            if exc.response.status_code == 404:
                 raise RuntimeError(
-                    f"Ollama could not find model '{self.settings.model}'. Refresh models and select an installed model."
+                    f"llama.cpp could not find model '{self.settings.model}'. Check the loaded GGUF model and server log."
                 ) from exc
             raise RuntimeError(
-                f"Ollama returned HTTP {response.status_code}: {detail or response.reason}"
+                f"llama.cpp returned HTTP {exc.response.status_code}: {detail or exc.response.reason}"
             ) from exc
         try:
-            payload = response.json()
-        except ValueError as exc:
-            raise RuntimeError("Ollama returned invalid JSON instead of a chat response.") from exc
-        if not isinstance(payload, dict):
-            raise RuntimeError("Ollama returned an unexpected response format.")
-        if payload.get("error"):
-            raise RuntimeError(f"Ollama error: {payload['error']}")
-        message = payload.get("message") or {}
-        if not isinstance(message, dict):
-            raise RuntimeError("Ollama response did not contain a valid message object.")
-        answer = str(message.get("content", "")).strip()
+            answer = llama_response_text(payload)
+        except (ValueError, TypeError, KeyError) as exc:
+            raise RuntimeError("llama.cpp returned an invalid OpenAI-compatible response.") from exc
         if not answer:
             raise RuntimeError("Ollama returned an empty reply. Try again or check the model log.")
         if answer:
@@ -3429,13 +3428,13 @@ class App(tk.Tk):
         personality = ttk.Frame(notebook, padding=14)
         memory = ttk.Frame(notebook, padding=14)
         connection = ttk.Frame(notebook, padding=14)
-        notebook.add(general, text="Ollama")
+        notebook.add(general, text="llama.cpp")
         notebook.add(generation, text="Generation")
         notebook.add(personality, text="Personality")
         notebook.add(memory, text="Memory")
         notebook.add(connection, text="Streamer.bot")
 
-        self._entry(general, "Ollama URL", "ollama_url", self.settings.ollama_url)
+        self._entry(general, "llama.cpp server URL", "ollama_url", self.settings.ollama_url)
         self.model_var = tk.StringVar(value=self.settings.model)
         self._combo(general, "Model", self.model_var, [])
         row = ttk.Frame(general)
@@ -3443,23 +3442,12 @@ class App(tk.Tk):
         ttk.Button(row, text="Refresh models", command=self.refresh_models).pack(side="left")
         ttk.Button(row, text="Test Ollama", command=self.test_ollama).pack(side="left", padx=8)
 
-        gpu_frame = ttk.LabelFrame(general, text="NVIDIA GPU selection (Ollama server)", padding=8)
+        gpu_frame = ttk.LabelFrame(general, text="Inference GPU — RTX 2070 SUPER only", padding=8)
         gpu_frame.pack(fill="x", pady=(0, 8))
-        gpu_row = ttk.Frame(gpu_frame)
-        gpu_row.pack(fill="x")
-        ttk.Label(gpu_row, text="Ollama GPU", width=22).pack(side="left")
-        self.gpu_selection_var = tk.StringVar(value="Automatic (Ollama decides)")
-        self.gpu_choice_to_value = {"Automatic (Ollama decides)": "auto", "CPU only": "-1"}
-        self.gpu_combo = ttk.Combobox(gpu_row, textvariable=self.gpu_selection_var,
-                                      values=list(self.gpu_choice_to_value), state="readonly")
-        self.gpu_combo.pack(side="left", fill="x", expand=True)
-        Tooltip(self.gpu_combo, self.TOOLTIPS["NVIDIA GPU"])
-        gpu_buttons = ttk.Frame(gpu_frame)
-        gpu_buttons.pack(fill="x", pady=(5, 0))
-        ttk.Button(gpu_buttons, text="Detect GPUs", command=self.refresh_nvidia_gpus).pack(side="left")
-        ttk.Button(gpu_buttons, text="Copy Ollama setting", command=self.copy_ollama_gpu_setting).pack(side="left", padx=8)
-        self.gpu_status_var = tk.StringVar(value="Detecting NVIDIA GPUs…")
-        ttk.Label(gpu_frame, textvariable=self.gpu_status_var, wraplength=760).pack(anchor="w", pady=(5, 0))
+        self.gpu_status_var = tk.StringVar(value="Detecting RTX 2070 SUPER…")
+        ttk.Label(gpu_frame, textvariable=self.gpu_status_var, wraplength=760).pack(anchor="w")
+        ttk.Button(gpu_frame, text="Detect RTX 2070 SUPER and copy safe llama-server command",
+                   command=self.copy_llama_server_command).pack(anchor="w", pady=(6, 0))
         self.refresh_nvidia_gpus()
 
         self._entry(generation, "Temperature", "temperature", self.settings.temperature)
@@ -4023,21 +4011,14 @@ class App(tk.Tk):
 
         def task():
             try:
-                response = requests.post(
-                    settings.ollama_url.rstrip("/") + "/api/chat",
-                    json={
-                        "model": settings.model, "messages": messages, "stream": False,
-                        "options": {
-                            "temperature": settings.temperature, "top_p": settings.top_p,
-                            "top_k": settings.top_k, "repeat_penalty": settings.repeat_penalty,
-                            "num_ctx": settings.num_ctx, "num_predict": settings.num_predict,
-                        },
-                    },
-                    timeout=settings.request_timeout,
+                payload = llama_chat_completion(
+                    settings.ollama_url, settings.model, messages,
+                    {"temperature": settings.temperature, "top_p": settings.top_p,
+                     "top_k": settings.top_k, "repeat_penalty": settings.repeat_penalty,
+                     "num_predict": settings.num_predict},
+                    settings.request_timeout,
                 )
-                response.raise_for_status()
-                payload = response.json()
-                reply = payload.get("message", {}).get("content", "")
+                reply = llama_response_text(payload)
                 if not isinstance(reply, str) or not reply.strip():
                     raise RuntimeError("Ollama returned an empty preview reply.")
                 self.events.put(("personality_preview", reply.strip()))
@@ -4134,7 +4115,7 @@ class App(tk.Tk):
             raw = var.get()
             values[key] = converters[key](raw) if key in converters else raw
         values["model"] = self.model_var.get().strip()
-        values["ollama_gpu_selection"] = self.gpu_choice_to_value.get(self.gpu_selection_var.get(), "auto")
+        values["llama_cpp_gpu_uuid"] = self.settings.llama_cpp_gpu_uuid
         values["send_platform"] = self.send_platform_var.get().strip().casefold()
         values["send_as_bot"] = self.send_as_bot_var.get()
         values["send_internal"] = self.send_internal_var.get()
@@ -4210,7 +4191,7 @@ class App(tk.Tk):
         if not App.valid_gpu_selection(settings.ollama_gpu_selection):
             raise ValueError("Choose automatic GPU selection, CPU only, or a detected NVIDIA GPU selection.")
         if not settings.ollama_url.startswith(("http://", "https://")):
-            raise ValueError("Ollama URL must start with http:// or https://.")
+            raise ValueError("llama.cpp URL must start with http:// or https://.")
         if not settings.stream_url.startswith(("ws://", "wss://")):
             raise ValueError("Streamer.bot URL must start with ws:// or wss://.")
         if not settings.bot_login.strip():
@@ -4617,61 +4598,40 @@ class App(tk.Tk):
         try:
             devices = self.detect_nvidia_gpus()
         except (FileNotFoundError, subprocess.SubprocessError, OSError):
-            devices = []
-            self.gpu_status_var.set(
-                "NVIDIA GPU detection unavailable (nvidia-smi not found or driver query failed). "
-                "Automatic selection remains available."
-            )
-        self.gpu_choice_to_value = {
-            "Automatic (Ollama decides)": "auto",
-            "CPU only": "-1",
-        }
-        labels = list(self.gpu_choice_to_value)
-        for device in devices:
-            label = f"GPU {device['index']} — {device['name']} ({device['memory_mib']} MiB)"
-            self.gpu_choice_to_value[label] = device["uuid"]
-            labels.append(label)
-        if len(devices) > 1:
-            label = "All detected NVIDIA GPUs"
-            self.gpu_choice_to_value[label] = ",".join(device["uuid"] for device in devices)
-            labels.append(label)
-        saved = self.settings.ollama_gpu_selection
-        selected = next((label for label, value in self.gpu_choice_to_value.items() if value == saved), None)
-        if saved != "auto" and selected is None:
-            selected = f"Saved selection ({saved}) — not currently detected"
-            self.gpu_choice_to_value[selected] = saved
-            labels.append(selected)
-        self.gpu_combo.configure(values=labels)
-        self.gpu_selection_var.set(selected or "Automatic (Ollama decides)")
-        if devices:
-            self.gpu_status_var.set(
-                f"Detected {len(devices)} NVIDIA GPU(s). Select one, all, CPU, or let Ollama decide. "
-                "Selection takes effect only after restarting the Ollama server with the copied environment setting."
-            )
-        elif not self.gpu_status_var.get().startswith("NVIDIA GPU detection unavailable"):
-            self.gpu_status_var.set("No NVIDIA GPUs detected by nvidia-smi. Automatic selection remains available.")
+            self.settings.llama_cpp_gpu_uuid = ""
+            self.gpu_status_var.set("GPU detection unavailable. Inference launch is blocked to protect the transcoding GPU.")
+            return
+        target = next((d for d in devices if "RTX 2070 SUPER" in d["name"].upper()), None)
+        if not target:
+            self.settings.llama_cpp_gpu_uuid = ""
+            self.gpu_status_var.set("RTX 2070 SUPER not detected. GPU launch is blocked; Quadro P4000 is never selected.")
+            return
+        self.settings.llama_cpp_gpu_uuid = target["uuid"]
+        self.gpu_status_var.set(
+            f"AI inference is pinned to {target['name']} ({target['memory_mib']} MiB), UUID {target['uuid']}. "
+            "Quadro P4000 is excluded from llama.cpp."
+        )
 
-    def copy_ollama_gpu_setting(self):
+    def copy_llama_server_command(self):
+        self.refresh_nvidia_gpus()
+        gpu_uuid = self.settings.llama_cpp_gpu_uuid
+        if not gpu_uuid:
+            messagebox.showerror("Inference GPU unavailable", "RTX 2070 SUPER was not identified; no command was generated.")
+            return
         if not self.save_settings():
             return
-        selection = self.settings.ollama_gpu_selection
-        if selection == "auto":
-            snippet = "[Service]\nUnsetEnvironment=CUDA_VISIBLE_DEVICES"
-            description = "This clears a previous NVIDIA device restriction and returns GPU choice to Ollama."
-        else:
-            snippet = f'[Service]\nEnvironment="CUDA_VISIBLE_DEVICES={selection}"'
-            description = f"This restricts Ollama to CUDA device selection: {selection}."
+        command = (
+            f"CUDA_VISIBLE_DEVICES={gpu_uuid} llama-server --host 127.0.0.1 --port 8081 "
+            "--model /absolute/path/to/model.gguf --n-gpu-layers 99 --ctx-size 8192 --device CUDA0"
+        )
         self.clipboard_clear()
-        self.clipboard_append(snippet)
+        self.clipboard_append(command)
         self.update()
         messagebox.showinfo(
-            "Ollama GPU setting copied",
-            description + "\n\nFor a systemd-managed Ollama server:\n"
-            "1. Run: sudo systemctl edit ollama\n"
-            "2. Paste the copied two-line setting and save.\n"
-            "3. Run: sudo systemctl daemon-reload && sudo systemctl restart ollama\n\n"
-            "For a manually launched server, stop the existing Ollama process and start it with "
-            "CUDA_VISIBLE_DEVICES set before ollama serve. The chatbot cannot change the GPU of an already-running Ollama server."
+            "Safe llama.cpp command copied",
+            "This process sees only the RTX 2070 SUPER. The Quadro P4000 is hidden from llama.cpp and remains available to transcoding. "
+            "Replace the GGUF path, then run the command in a terminal. Server URL: http://127.0.0.1:8081/v1. "
+            "The CUDA_VISIBLE_DEVICES setting applies only to this server process and its children."
         )
 
     def refresh_models(self):
@@ -4679,9 +4639,12 @@ class App(tk.Tk):
         base = url.get() if url else self.settings.ollama_url
         def task():
             try:
-                response = requests.get(base.rstrip("/") + "/api/tags", timeout=5)
+                response = requests.get(base.rstrip("/") + "/models", timeout=5)
                 response.raise_for_status()
-                models = [m.get("name", "") for m in response.json().get("models", [])]
+                payload = response.json()
+                entries = payload.get("data", []) if isinstance(payload, dict) else []
+                models = [item.get("id", "") for item in entries
+                          if isinstance(item, dict) and isinstance(item.get("id"), str)]
                 self.events.put(("models", json.dumps(models)))
             except requests.Timeout:
                 self.events.put(("log", "Ollama model discovery timed out. Check that Ollama is running and try again."))
@@ -4697,7 +4660,7 @@ class App(tk.Tk):
 
     def test_ollama(self):
         self.refresh_models()
-        self.log("Checking Ollama model endpoint…")
+        self.log("Checking llama.cpp OpenAI-compatible model endpoint…")
 
     def toggle_connection(self):
         if self.bot and self.bot.worker and self.bot.worker.is_alive():
