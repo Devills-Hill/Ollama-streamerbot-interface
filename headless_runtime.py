@@ -683,7 +683,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         }
         response = llama_chat_completion(
             self.llama_url, self._model_id(settings), messages, options,
-            timeout=float(settings.get("inference_timeout", 45)), allowed_hosts={"llama"},
+            timeout=float(settings.get("inference_timeout", 90)), allowed_hosts={"llama"},
         )
         answer = llama_response_text(response).strip()
         if answer == "[SKIP]" or not answer:
@@ -1055,7 +1055,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             self._model_id(settings),
             messages,
             options,
-            timeout=float(settings.get("inference_timeout", 45)),
+            timeout=float(settings.get("inference_timeout", 90)),
             allowed_hosts={"llama"},
         )
         answer = llama_response_text(response)
