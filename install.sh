@@ -45,16 +45,17 @@ printf 'NVIDIA drivers are never installed or changed by this script.\n'
 printf 'No GitHub Actions or cloud inference.\n'
 
 step "1/6 — Install ALL system prerequisites (NVIDIA drivers excluded)"
-# Keep the package manager's sync database and installed packages consistent.
-# This is particularly important on rolling-release Arch mirrors, where stale
-# sync databases can point at package versions that mirrors have already removed.
+# Install only the explicitly listed prerequisites. Do NOT run a full system
+# upgrade here: that could update NVIDIA driver packages, which this installer
+# is explicitly forbidden from changing. Pacman mirror 404s are retried across
+# configured mirrors; a successful transaction exits with status zero.
 PKG_CMD=()
 PKG_EXTRA=()
 CUDA_HINT=""
 
 case "$OS_ID" in
   arch|manjaro)
-    PKG_CMD=(sudo pacman -Syu --needed python python-virtualenv tk git cmake base-devel cuda)
+    PKG_CMD=(sudo pacman -S --needed python python-virtualenv tk git cmake base-devel cuda)
     CUDA_HINT="CUDA Toolkit package: cuda (installed by this wizard; NVIDIA driver packages are deliberately excluded)."
     ;;
   debian|ubuntu|linuxmint|pop)
