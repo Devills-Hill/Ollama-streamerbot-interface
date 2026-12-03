@@ -66,6 +66,21 @@ The installer is currently for Linux. On other platforms, install Python 3.10+ w
 
 The command uses `--n-gpu-layers 99` and the configured context size. Actual model fit depends on GGUF quantization, context/KV cache, and available VRAM. The GPU panel also provides on-demand utilization and used/total VRAM readings for both cards through `nvidia-smi`; it is read-only and does not change allocation. The app currently connects to an already-running llama-server; it does not yet install/build llama.cpp, download GGUF files, or supervise the server process.
 
+## RTX 2070 SUPER model and generation starting point
+
+The RTX 2070 SUPER has 8 GB of VRAM. Start conservatively and measure on your own machine; these are **baseline settings, not benchmark results or a claim that one model has already won**:
+
+| Setting | Starting point | Why |
+| --- | --- | --- |
+| GGUF size | 7B–8B class, Q4_K_M quantization | A practical first fit target for an 8 GB card; actual fit varies by architecture and metadata |
+| Context size | 4096 tokens | Leaves more room for model weights and KV cache than an 8K/16K context |
+| GPU layers | 99 (`--n-gpu-layers 99`) | Requests offload of all layers that llama.cpp can place on the visible RTX 2070 SUPER |
+| Temperature | 0.75 | Balanced conversational variation |
+| Top P / Top K | 0.9 / 40 | Conservative general-purpose sampling starting point |
+| Repeat penalty | 1.1 | Helps limit repeated phrases |
+| Maximum reply | 120–180 tokens | Keeps Twitch replies reasonably short |
+
+If the model fails to load or VRAM is exhausted, try a smaller GGUF quantization/model or reduce context to 2048 before changing other settings. Increase context only after checking GPU memory with the app's telemetry. The Quadro P4000 is intentionally unavailable to llama.cpp, regardless of free VRAM, because it is reserved for transcoding. The best-performing model and quantization still need to be established by running the local evaluation harness and reviewing the actual responses.
 ## Connect Streamer.bot
 
 1. Open Streamer.bot and enable its **WebSocket Server**.
@@ -138,7 +153,7 @@ With `llama-server` running, compare its loaded model using the same eight Numbe
 .venv/bin/python tools/evaluate_llama_cpp_models.py
 ```
 
-The runner discovers model IDs from `/v1/models`, uses the same OpenAI-compatible `/v1/chat/completions` adapter as the app, records per-case latency and writes `llama_cpp_model_evaluation.json`. You can override the endpoint, model IDs, timeout and report path with `--url`, `--models`, `--timeout` and `--output`. The server's context size is configured when launching `llama-server`; the evaluation runner does not attempt to change it. Human quality scores remain blank for manual review, and no model is ranked automatically. The runner is local-only and does not connect to Twitch or Streamer.bot.
+The runner discovers model IDs from `/v1/models`, uses the same OpenAI-compatible `/v1/chat/completions` adapter as the app, records per-case latency and writes `llama_cpp_model_evaluation.json`. You can override the endpoint, model IDs, timeout, report path and generation settings with `--url`, `--models`, `--timeout`, `--output`, `--temperature`, `--top-p`, `--top-k`, `--repeat-penalty` and `--max-tokens`. Each option is range-validated and applied consistently to every model in that run. The server's context size is configured when launching `llama-server`; the evaluation runner does not attempt to change it. Human quality scores remain blank for manual review, and no model is ranked automatically. The runner is local-only and does not connect to Twitch or Streamer.bot.
 
 ## Run the tests manually
 
