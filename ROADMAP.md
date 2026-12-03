@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 97.2%** (138/142 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).
+**Roadmap completion: NaN%** (0/0 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).
 
 ---
 
@@ -217,6 +217,7 @@ The current application uses the WebSocket for a narrow subscription to chat and
 - [x] Display per-GPU utilization and VRAM usage from `nvidia-smi` for all detected NVIDIA cards, clearly identifying the RTX 2070 SUPER as inference and the Quadro P4000 as reserved for transcoding; parsing regression tests added, live telemetry verification pending.
 - [x] Manage the local llama-server process from the application: configure executable and absolute GGUF path, start with the RTX 2070 SUPER UUID isolated via process-scoped `CUDA_VISIBLE_DEVICES`, bind the API to loopback only, stream server logs, stop gracefully with forced termination fallback, and clean up on app exit; command-safety regression tests added, runtime verification pending.
 - [x] Add an in-app llama.cpp setup check and GGUF file browser: verify the configured executable, existing absolute `.gguf` path and exact RTX 2070 SUPER availability; show actionable diagnostics without starting a process, and never fall back to the Quadro P4000 (regression tests added, execution pending).
+- [x] Make the llama.cpp connectivity control perform a real, bounded local inference smoke test against the selected model (short generation, background thread, UI-safe result/error reporting; regression tests added, execution pending).
 - [x] Migrate the repeatable model-evaluation runner to llama.cpp OpenAI-compatible model discovery and chat completions; update regression tests and README instructions.
 - [x] Keep prompt construction model-independent under llama.cpp using the neutral standard profile because its model list does not expose dependable parameter-size metadata.
 - [x] Verify that switching models does not change the character's core identity, boundaries or configured personality traits at the prompt-contract level (the permanent identity/prompt builder is model-independent and regression tests assert invariant identity/boundaries across all eight states; real model output comparison remains pending).
@@ -692,3 +693,8 @@ Documented a conservative first-run configuration for the 8 GB RTX 2070 SUPER: b
 ### Local llama.cpp setup diagnostics and model file selection
 
 Added a Browse button with a GGUF file filter and an in-app setup check. The checker validates the configured llama-server executable (PATH lookup or explicit executable path), executable permissions, an existing absolute model file with a .gguf extension, and detection of the exact RTX 2070 SUPER. It returns clear setup guidance and does not launch a server or download files. The P4000 is never accepted as an inference fallback. Added regression tests for a ready configuration and multiple missing-prerequisite conditions; tests and UI/runtime verification remain pending.
+
+
+### Local llama.cpp inference smoke test
+
+Replaced the previous “Test llama.cpp” action—which only refreshed the model list—with a true end-to-end generation check. It uses the currently selected model and saved sampling settings, limits the check to a short completion, runs off the Tk UI thread, and reports the returned text or a bounded error in the activity log. It touches only the configured local llama.cpp endpoint and does not connect to Twitch or Streamer.bot. Regression tests cover successful response extraction and malformed model output; test execution and live runtime verification remain pending.
