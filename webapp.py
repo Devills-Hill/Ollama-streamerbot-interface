@@ -339,11 +339,21 @@ def start_model_download(payload: object) -> None:
         raise ValueError("Repository, GGUF path and revision must be text.")
     if size is not None and (not isinstance(size, int) or isinstance(size, bool) or size <= 0):
         raise ValueError("GGUF size must be a positive integer or null.")
-    if checksum is not None and (not isinstance(checksum, str) or len(checksum) != 64):
+    if checksum is not None and (not isinstance(checksum, str)
+                                  or not re.fullmatch(r"[0-9a-fA-F]{64}", checksum)):
         raise ValueError("GGUF SHA-256 must be 64 hexadecimal characters or null.")
     details = get_model_details(repo_id)
     if details.get("access") != "public":
         raise ValueError("Only public Hugging Face repositories can be downloaded.")
+    # Never trust file metadata supplied by the browser for disk preflight or
+    # download integrity. Re-resolve the repository catalogue server-side and
+    # require the selected path/revision/size/checksum to match its current entry.
+    catalogue = list_gguf_files(repo_id)
+    selected = next((item for item in catalogue if item["path"] == path), None)
+    if (selected is None or selected["revision"] != revision
+            or selected["size"] != size
+            or (selected["sha256"] or "").casefold() != (checksum or "").casefold()):
+        raise ValueError("Selected GGUF metadata is stale or does not match the repository catalogue; refresh the model files and try again.")
     MODEL_DIR.mkdir(parents=True, exist_ok=True)
     if size is not None and shutil.disk_usage(MODEL_DIR).free < int(size * 1.05):
         raise ValueError("Insufficient free disk space for this GGUF and a small safety margin.")
