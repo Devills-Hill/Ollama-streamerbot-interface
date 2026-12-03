@@ -375,6 +375,7 @@ def save_model_selection(payload: object) -> dict:
         return {"selection": ""}
     from model_manager import validate_repo_path
     relative = validate_repo_path(relative)
+    MODEL_DIR.mkdir(parents=True, exist_ok=True)
     root = MODEL_DIR.resolve(strict=True)
     candidate = MODEL_DIR / relative
     if candidate.is_symlink():
