@@ -158,6 +158,9 @@ def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
             raise ValueError("The downloaded GGUF file was empty.")
         if total is not None and received != total:
             raise IOError(f"Incomplete download: received {received:,} of {total:,} bytes.")
+        with temporary_path.open("rb") as verification:
+            if verification.read(4) != b"GGUF":
+                raise ValueError("Downloaded file does not have the GGUF file signature.")
         if target.exists():
             raise FileExistsError(f"Model appeared during download: {target}")
         os.replace(temporary_path, target)
