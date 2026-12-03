@@ -37,6 +37,27 @@ docker compose config --quiet
 info "Building and starting the browser backend..."
 docker compose up -d --build backend
 
+# A model selected in the dashboard is persisted in the nr5-data volume.
+# Prefer it over the legacy .env value without granting the web container
+# access to the host Docker socket or host configuration files.
+SELECTED_MODEL="$(docker compose exec -T backend python -c '
+import json
+from pathlib import Path
+path = Path("/data/model-selection.json")
+try:
+    value = json.loads(path.read_text(encoding="utf-8")).get("path", "")
+except FileNotFoundError:
+    value = ""
+if isinstance(value, str):
+    print(value)
+' 2>/dev/null || true)"
+if [[ -n "$SELECTED_MODEL" ]]; then
+  [[ "$SELECTED_MODEL" == *.gguf && "$SELECTED_MODEL" != /* && "$SELECTED_MODEL" != *".."* && "$SELECTED_MODEL" != *"\\\\"* ]] || fail "Dashboard model selection is invalid; clear it in the Model Manager."
+  MODEL_FILE="$SELECTED_MODEL"
+  export MODEL_FILE
+  info "Using dashboard-selected model: $MODEL_FILE"
+fi
+
 MODEL_AVAILABLE=0
 if [[ -n "$MODEL_FILE" ]]; then
   if docker compose exec -T backend python -c '
