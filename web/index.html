@@ -102,6 +102,23 @@ $("action-settings-save").onclick=async()=>{try{await api("/api/v1/settings",{me
 $("action-execute").onclick=async()=>{try{const result=await api("/api/v1/actions/execute",{method:"POST",body:JSON.stringify({action_id:$("action-select").value,confirmation:$("action-confirmation").value})});$("action-result").textContent=JSON.stringify(result,null,2)}catch(e){$("action-result").textContent=e.message}};
 $("model-search-button").onclick=searchModels;
 $("model-details-button").onclick=inspectModel;
+// A pasted URL should act immediately; typing remains non-disruptive.
+$("model-search").addEventListener("paste",event=>{
+ const pasted=(event.clipboardData||window.clipboardData)?.getData("text")?.trim()||"";
+ if(/^https:\/\/huggingface\.co\//i.test(pasted)){
+  event.preventDefault();
+  $("model-search").value=pasted;
+  inspectModel();
+ }
+});
+$("model-search").addEventListener("keydown",event=>{
+ if(event.key==="Enter"){
+  event.preventDefault();
+  const value=$("model-search").value.trim();
+  if(/^https:\/\/huggingface\.co\//i.test(value)||/^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}\/[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$/.test(value))inspectModel();
+  else searchModels();
+ }
+});
 $("gguf-files").onchange=showSelectedModel;
 $("model-download").onclick=beginModelDownload;
 $("model-cancel").onclick=cancelModelDownload;
