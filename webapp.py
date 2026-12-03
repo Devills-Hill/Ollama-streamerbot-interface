@@ -297,6 +297,8 @@ MODEL_DOWNLOAD_CANCEL = None
 RUNTIME = None
 RUNTIME_LOCK = threading.RLock()
 SETTINGS_LOCK = threading.RLock()
+VIEWER_MEMORY_LOCK = threading.RLock()
+AUDIT_LOCK = threading.RLock()
 
 
 def get_runtime():
@@ -383,7 +385,7 @@ def cancel_model_download() -> None:
         MODEL_DOWNLOAD_CANCEL.set()
 
 
-def append_audit_event(event: str, metadata: dict | None = None) -> None:
+def _append_audit_event_locked(event: str, metadata: dict | None = None) -> None:
     if event not in {
         "settings_updated", "runtime_started", "runtime_stopped",
         "viewer_memory_saved", "viewer_memory_deleted", "action_execution_requested",
@@ -414,6 +416,12 @@ def append_audit_event(event: str, metadata: dict | None = None) -> None:
         if fd >= 0:
             os.close(fd)
 
+
+def append_audit_event(event: str, metadata: dict | None = None) -> None:
+    # Rotation and append must be one critical section; the threaded HTTP server
+    # can otherwise rotate an audit file while another request is appending to it.
+    with AUDIT_LOCK:
+        _append_audit_event_locked(event, metadata)
 
 def read_viewer_memory() -> dict:
     try:
@@ -454,14 +462,16 @@ def update_viewer_memory(payload: object) -> dict:
         raise ValueError("A numeric stable Twitch user ID is required.")
     if not isinstance(record, dict):
         raise ValueError("Viewer record must be an object.")
-    records = read_viewer_memory()
-    records[user_id] = record
-    return save_viewer_memory(records)
+    with VIEWER_MEMORY_LOCK:
+        records = read_viewer_memory()
+        records[user_id] = record
+        return save_viewer_memory(records)
 
 
 def delete_viewer_memory(user_id: str) -> dict:
-    records = ViewerMemory.remove_viewer_memory_record(json.dumps(read_viewer_memory()), user_id)
-    return save_viewer_memory(records)
+    with VIEWER_MEMORY_LOCK:
+        records = ViewerMemory.remove_viewer_memory_record(json.dumps(read_viewer_memory()), user_id)
+        return save_viewer_memory(records)
 
 
 def preview_personality(payload: object) -> dict:
