@@ -93,7 +93,18 @@ def _json_get(url: str, *, params=None, timeout=15):
 
 def get_model_details(repo_id: str, timeout: float = 15) -> dict:
     repo_id = validate_repo_id(repo_id)
-    data = _json_get(f"{HF_API}/models/{quote(repo_id, safe='/')}", params={"blobs": "true"}, timeout=timeout)
+    model_url = f"{HF_API}/models/{quote(repo_id, safe='/')}"
+    try:
+        # Request sizes and LFS hashes when the Hub supports the blobs flag.
+        data = _json_get(model_url, params={"blobs": "true"}, timeout=timeout)
+    except requests.HTTPError as exc:
+        # Some Hub deployments/repositories reject the optional metadata flag.
+        # Retry the canonical model-info endpoint without it: siblings still
+        # contain file names, so inspection and downloads can proceed without
+        # catalogue size/hash preflight rather than failing completely.
+        if getattr(getattr(exc, "response", None), "status_code", None) != 400:
+            raise
+        data = _json_get(model_url, timeout=timeout)
     if not isinstance(data, dict):
         raise ValueError("Hugging Face returned invalid model metadata.")
     gated = data.get("gated", False)
