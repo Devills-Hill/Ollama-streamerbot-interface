@@ -5059,6 +5059,8 @@ class App(tk.Tk):
         threading.Thread(target=stop, daemon=True).start()
 
     def on_close(self):
+        if getattr(self, "model_download_active", False):
+            self.model_download_cancel.set()
         if self.bot and self.bot.worker and self.bot.worker.is_alive():
             self.bot.stop()
         evaluation = self.model_evaluation_process
