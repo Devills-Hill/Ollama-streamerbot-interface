@@ -64,7 +64,26 @@ class StreamerBotConnection:
         self._lifecycle_lock = threading.Lock()
         self.discovered: dict[str, dict[str, Any]] = {}
 
-    def start(self) -> None:
+    @staticmethod
+    def _notify(callback: Callable[..., None], *args: Any) -> None:
+        """Keep application callbacks from breaking the transport lifecycle."""
+        try:
+            callback(*args)
+        except Exception:
+            # Callback failures belong to the consumer, not the WebSocket session.
+            # Avoid recursive logging if the logger itself is failing.
+            pass
+
+    def _log(self, message: str) -> None:
+        self._notify(self.on_log, message)
+
+    def _status(self, status: str) -> None:
+        self._notify(self.on_status, status)
+
+    def _event(self, event: dict[str, Any]) -> None:
+        self._notify(self.on_event, event)
+
+    def start(self) -> None
         with self._lifecycle_lock:
             if self._thread and self._thread.is_alive():
                 return
@@ -85,7 +104,7 @@ class StreamerBotConnection:
         thread = self._thread
         if thread and thread is not threading.current_thread():
             thread.join(timeout=max(0.0, timeout))
-        self.on_status("Disconnected")
+        self._status("Disconnected")
 
     def _send(self, payload: dict[str, Any], *, expected_generation: int | None = None) -> None:
         with self._send_lock:
@@ -210,7 +229,7 @@ class StreamerBotConnection:
     def _authenticate(self, auth: dict[str, str]) -> None:
         mode = StreamerBotProtocol.authentication_mode(auth, self.password)
         if mode == "privileged-only":
-            self.on_log("Streamer.bot authentication is enabled but no password is configured; privileged requests may be unavailable.")
+            self._log("Streamer.bot authentication is enabled but no password is configured; privileged requests may be unavailable.")
             return
         if mode == "disabled":
             return
@@ -232,7 +251,7 @@ class StreamerBotConnection:
             # healthy WebSocket session and trigger a needless reconnect.
             self.on_log("Ignored malformed Streamer.bot event envelope.")
             return
-        self.on_event({
+        self._event({
             "timestamp": normalized.timestamp,
             "source": normalized.source,
             "type": normalized.event_type,
