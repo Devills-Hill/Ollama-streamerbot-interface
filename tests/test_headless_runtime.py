@@ -576,6 +576,18 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertFalse(eligible(*args[:7], [500], *args[8:]))
         self.assertFalse(eligible(*args[:7], [100, 200], *args[8:-1], 2))
 
+    def test_proactive_send_is_cancelled_when_chat_activity_changes(self):
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        runtime.stream_live.set()
+        runtime.connection = Mock()
+        runtime.last_chat_activity = 123.0
+        self.assertFalse(runtime._send_runtime_message(
+            "optional observation", generation=runtime.session_generation,
+            expected_activity=120.0,
+        ))
+        runtime.connection.request.assert_not_called()
+
     def test_event_category_classifier_ignores_unknown_events(self):
         self.assertEqual(HeadlessChatbotRuntime._event_category("TwitchFollow"), "community")
         self.assertEqual(HeadlessChatbotRuntime._event_category("HypeTrainLevelUp"), "milestone")
