@@ -32,10 +32,13 @@ class WebSettingsTests(unittest.TestCase):
 
     def test_only_allowlisted_settings_are_exposed(self):
         webapp.SETTINGS_FILE.write_text(
-            '{"bot_login":"saint_prototype_nr5","stream_password":"secret","action_allowlist_json":"[1]"}',
+            '{"bot_login":"saint_prototype_nr5","stream_password":"secret","action_allowlist_json":"[]","unknown_secret":"hidden"}',
             encoding="utf-8",
         )
-        self.assertEqual(webapp.safe_settings(), {"bot_login": "saint_prototype_nr5"})
+        self.assertEqual(webapp.safe_settings(), {
+            "bot_login": "saint_prototype_nr5",
+            "action_allowlist_json": "[]",
+        })
 
     def test_valid_personality_settings_are_merged(self):
         merged = webapp.validate_settings({"personality_state": "angry", "personality_intensity": 88})
@@ -205,6 +208,49 @@ class WebRuntimeControlTests(unittest.TestCase):
                 self.assertEqual(response.status, 202)
                 self.assertTrue(json.loads(response.read())["started"])
         runtime.start.assert_called_once()
+
+    def test_action_execution_endpoint_returns_permission_denied_cleanly(self):
+        base = self._server()
+        runtime = Mock()
+        runtime.execute_allowed_action.side_effect = PermissionError("Action execution is disabled.")
+        request = urllib.request.Request(
+            base + "/api/v1/actions/execute",
+            data=json.dumps({
+                "action_id": "safe-action-id",
+                "confirmation": "RUN safe-action-id",
+            }).encode("utf-8"),
+            method="POST",
+            headers={
+                "Authorization": "Bearer " + webapp.TOKEN,
+                "Content-Type": "application/json",
+            },
+        )
+        with patch("webapp.get_runtime", return_value=runtime), patch("webapp.append_audit_event"):
+            with self.assertRaises(urllib.error.HTTPError) as caught:
+                urllib.request.urlopen(request, timeout=2)
+        self.assertEqual(caught.exception.code, 403)
+        self.assertIn("disabled", caught.exception.read().decode("utf-8"))
+
+    def test_action_execution_endpoint_reports_transport_failure_as_unavailable(self):
+        base = self._server()
+        runtime = Mock()
+        runtime.execute_allowed_action.side_effect = ConnectionError("Streamer.bot disconnected.")
+        request = urllib.request.Request(
+            base + "/api/v1/actions/execute",
+            data=json.dumps({
+                "action_id": "safe-action-id",
+                "confirmation": "RUN safe-action-id",
+            }).encode("utf-8"),
+            method="POST",
+            headers={
+                "Authorization": "Bearer " + webapp.TOKEN,
+                "Content-Type": "application/json",
+            },
+        )
+        with patch("webapp.get_runtime", return_value=runtime), patch("webapp.append_audit_event"):
+            with self.assertRaises(urllib.error.HTTPError) as caught:
+                urllib.request.urlopen(request, timeout=2)
+        self.assertEqual(caught.exception.code, 503)
 
     def test_authenticated_stop_endpoint_stops_existing_runtime(self):
         base = self._server()
