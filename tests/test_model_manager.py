@@ -172,6 +172,35 @@ class ModelManagerTests(unittest.TestCase):
             self.assertEqual(Path(result), Path(directory) / "quantized" / "model.gguf")
             self.assertEqual(Path(result).read_bytes(), payload)
 
+    @patch("model_manager.shutil.disk_usage")
+    @patch("model_manager.requests.get")
+    def test_resume_rejects_inconsistent_content_range_metadata(self, get, disk_usage):
+        payload = b"GGUF-prefix"
+        response = self._response([b"suffix"], 6, status=206,
+                                  content_range="bytes 4-9/20")
+        get.return_value = response
+        disk_usage.return_value = Mock(free=1000)
+        with tempfile.TemporaryDirectory() as directory:
+            partial = Path(directory) / ".model.gguf.part"
+            partial.write_bytes(payload)
+            with self.assertRaisesRegex(IOError, "inconsistent range metadata"):
+                download_gguf("owner/model", "model.gguf", directory,
+                              expected_size=21, revision="a" * 40)
+            self.assertFalse(partial.exists())
+        response.close.assert_called_once()
+
+    @patch("model_manager.shutil.disk_usage")
+    @patch("model_manager.requests.get")
+    def test_download_rejects_unsolicited_partial_response(self, get, disk_usage):
+        response = self._response([b"GGUF-fragment"], 12, status=206,
+                                  content_range="bytes 0-11/100")
+        get.return_value = response
+        disk_usage.return_value = Mock(free=1000)
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaisesRegex(IOError, "without a resume request"):
+                download_gguf("owner/model", "model.gguf", directory, revision="a" * 40)
+        response.close.assert_called_once()
+
     @patch("model_manager.requests.get")
     def test_download_rejects_untrusted_redirect_before_following_it(self, get):
         response = self._response([], 0, status=302)
