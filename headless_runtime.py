@@ -876,6 +876,12 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self, display: str, viewer_text: str, settings: dict[str, Any], generation: int,
         viewer_id: str | None = None,
     ) -> None:
+        # A reply can wait behind another inference while Stop/Start or an owner
+        # context clear advances the session. Recheck after acquiring the inference
+        # lock so stale queued work never consumes model time in the new session.
+        with self._lock:
+            if generation != self.session_generation:
+                return
         if not self.stream_live.is_set() or not self.connected.is_set():
             return
         traits = {
