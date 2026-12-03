@@ -1160,7 +1160,7 @@ The operator verified backend-to-llama.cpp model discovery from inside `saint-nr
 
 ### Personality preview local-inference timeout correction — December 2026
 
-- [x] Correct the preview's fixed 45-second timeout to use the validated owner-configurable \`inference_timeout\` setting (5–120 seconds), defaulting to 90 seconds for slower local GPUs and first-token latency.
+- [x] Correct the preview's fixed 45-second timeout to use the validated owner-configurable `inference_timeout` setting (5–120 seconds), defaulting to 90 seconds for slower local GPUs and first-token latency.
 - [x] Distinguish local llama.cpp preview timeouts and request failures from Hugging Face Model Manager failures. Preview timeouts now return HTTP 504 with a local-inference-specific message; other preview transport failures return a local-inference-specific HTTP 502.
 - [x] Add regression coverage for the default preview timeout and configured timeout propagation.
 - [ ] Rebuild the running Docker backend and verify an actual preview generation against the loaded GGUF model. Source and regression tests committed; target-host runtime verification remains pending. No GitHub Actions were used.
