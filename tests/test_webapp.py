@@ -569,6 +569,15 @@ class WebPersonalityPreviewTests(unittest.TestCase):
         self.assertEqual(completion.call_args.args[0], webapp.LLAMA_URL)
         self.assertEqual(completion.call_args.args[1], "nr5-local")
         self.assertIn("Current personality state:", completion.call_args.args[2][0]["content"])
+        self.assertEqual(completion.call_args.kwargs["timeout"], 90)
+
+    def test_preview_uses_configured_inference_timeout(self):
+        with patch("webapp.safe_settings", return_value={"inference_timeout": 110}), \
+             patch("webapp.llama_check", return_value={"models": ["nr5-local"]}), \
+             patch("webapp.llama_chat_completion", return_value={"choices": [{"message": {"content": "Ready"}}]}) as completion, \
+             patch("webapp.llama_response_text", return_value="Ready"):
+            webapp.preview_personality({"message": "Say hello."})
+        self.assertEqual(completion.call_args.kwargs["timeout"], 110)
 
     def test_preview_rejects_empty_or_unbounded_input(self):
         for payload in ({}, {"message": ""}, {"message": "x" * 501}):
