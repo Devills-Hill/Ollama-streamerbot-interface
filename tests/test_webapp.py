@@ -293,7 +293,7 @@ class WebRuntimeControlTests(unittest.TestCase):
                 self.assertTrue(json.loads(response.read())["started"])
         runtime.start.assert_called_once()
 
-    def test_authenticated_stream_context_clear_endpoint_clears_ephemeral_runtime_state(self):
+    def test_authenticated_stream_context_clear_endpoint_clears_and_audits_ephemeral_runtime_state(self):
         base = self._server()
         runtime = Mock()
         request = urllib.request.Request(
@@ -302,12 +302,15 @@ class WebRuntimeControlTests(unittest.TestCase):
             method="POST",
             headers={"Authorization": "Bearer " + webapp.TOKEN, "Content-Type": "application/json"},
         )
-        with patch("webapp.RUNTIME", runtime), patch("webapp.append_audit_event") as audit:
-            with urllib.request.urlopen(request, timeout=2) as response:
-                self.assertEqual(response.status, 200)
-                self.assertTrue(json.loads(response.read())["cleared"])
-        runtime.clear_stream_context.assert_called_once_with()
-        audit.assert_called_once_with("stream_context_cleared")
+        with tempfile.TemporaryDirectory() as directory:
+            audit_path = Path(directory) / "audit.jsonl"
+            with patch("webapp.RUNTIME", runtime), patch.object(webapp, "DATA_DIR", Path(directory)), patch.object(webapp, "AUDIT_FILE", audit_path):
+                with urllib.request.urlopen(request, timeout=2) as response:
+                    self.assertEqual(response.status, 200)
+                    self.assertTrue(json.loads(response.read())["cleared"])
+            runtime.clear_stream_context.assert_called_once_with()
+            records = [json.loads(line) for line in audit_path.read_text(encoding="utf-8").splitlines()]
+            self.assertEqual([record["event"] for record in records], ["stream_context_cleared"])
 
     def test_action_execution_endpoint_returns_permission_denied_cleanly(self):
         base = self._server()
