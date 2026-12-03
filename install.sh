@@ -47,7 +47,7 @@ step "1/6 — System prerequisites"
 PKG_INSTALL=()
 case "$OS_ID" in
   arch|manjaro)
-    PKG_CMD=(sudo pacman -S --needed --noconfirm python tk git cmake base-devel)
+    PKG_CMD=(sudo pacman -S --needed --noconfirm python python-virtualenv tk git cmake base-devel)
     CUDA_HINT="sudo pacman -S --needed cuda"
     ;;
   debian|ubuntu|linuxmint|pop)
@@ -96,14 +96,41 @@ fi
 info "Python and Tkinter are ready."
 
 step "2/6 — Install the application"
-if [[ ! -d .venv ]]; then
-  "$PYTHON_BIN" -m venv .venv || fail "Could not create .venv. Install your distribution's venv package."
-else
-  info "Reusing existing project .venv."
+# Reuse only a working environment. Preserve a broken/partial one for diagnosis
+# rather than silently deleting files if an earlier venv creation was interrupted.
+if [[ -d .venv ]]; then
+  if [[ -x .venv/bin/python ]] && .venv/bin/python -m pip --version >/dev/null 2>&1; then
+    info "Reusing existing project .venv."
+  else
+    BROKEN_VENV=".venv.incomplete.$(date +%Y%m%d%H%M%S)"
+    warn "The existing .venv is incomplete or has no working pip; preserving it as $BROKEN_VENV."
+    mv .venv "$BROKEN_VENV" || fail "Could not preserve the incomplete .venv directory."
+  fi
 fi
-[[ -x .venv/bin/python ]] || fail "The .venv environment is incomplete."
-.venv/bin/python -m pip install --disable-pip-version-check --upgrade pip
-.venv/bin/python -m pip install --disable-pip-version-check -r requirements.txt
+
+if [[ ! -d .venv ]]; then
+  if ! "$PYTHON_BIN" -m venv .venv; then
+    warn "The standard-library venv/ensurepip bootstrap failed."
+    if [[ -d .venv ]]; then
+      BROKEN_VENV=".venv.incomplete.$(date +%Y%m%d%H%M%S)"
+      mv .venv "$BROKEN_VENV" || fail "Could not preserve the failed virtual environment."
+      warn "Preserved the failed environment as $BROKEN_VENV."
+    fi
+    if ! "$PYTHON_BIN" -m virtualenv .venv; then
+      fail "Could not create .venv with either venv or virtualenv. On Arch Linux install python-virtualenv (sudo pacman -S --needed python-virtualenv), then rerun ./install.sh."
+    fi
+    info "Created .venv with the virtualenv fallback."
+  fi
+fi
+
+[[ -x .venv/bin/python ]] || fail "The .venv environment is incomplete: .venv/bin/python is missing."
+if ! .venv/bin/python -m pip --version >/dev/null 2>&1; then
+  fail "The new .venv has no working pip. Check the Python/virtualenv installation and rerun ./install.sh."
+fi
+.venv/bin/python -m pip install --disable-pip-version-check --upgrade pip \
+  || fail "Could not upgrade pip inside .venv. Check your network/package index and rerun ./install.sh."
+.venv/bin/python -m pip install --disable-pip-version-check -r requirements.txt \
+  || fail "Could not install requirements.txt into .venv. Review the pip error above and rerun ./install.sh."
 .venv/bin/python -c 'import requests, websocket; print("Python dependencies imported successfully.")' \
   || fail "Python dependency verification failed."
 info "Application dependencies installed."
