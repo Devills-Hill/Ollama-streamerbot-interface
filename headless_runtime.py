@@ -423,13 +423,16 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             if token[0].islower() and token.lower() not in stopwords
         ))[:8]
 
-    def _remember_stream_context(self, message: str, source: str = "", event_type: str = "") -> None:
+    def _remember_stream_context(self, message: str, source: str = "", event_type: str = "",
+                                 expected_generation: int | None = None) -> None:
         settings = self.settings_provider()
         if not settings.get("stream_memory_enabled"):
             return
         if message:
             topics = self._extract_stream_topics(message)
             with self._lock:
+                if expected_generation is not None and expected_generation != self.session_generation:
+                    return
                 for topic in topics:
                     self.stream_topic_counts[topic] = self.stream_topic_counts.get(topic, 0) + 1
                 limit = settings.get("stream_memory_max_topics", 12)
@@ -442,6 +445,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             safe_type = re.sub(r"[^a-zA-Z0-9_-]", "", event_type)[:48]
             if safe_source and safe_type:
                 with self._lock:
+                    if expected_generation is not None and expected_generation != self.session_generation:
+                        return
                     self.stream_event_context.append(f"{safe_source}/{safe_type}")
                     self.stream_event_context = self.stream_event_context[-12:]
                     event_key = f"{safe_source}/{safe_type}"
@@ -463,7 +468,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             return "community"
         return ""
 
-    def _maybe_react_to_event(self, source: str, event_type: str) -> None:
+    def _maybe_react_to_event(self, source: str, event_type: str,
+                              expected_generation: int | None = None) -> None:
         settings = self.settings_provider()
         if (settings.get("event_reactions_enabled") is not True
                 or not self.connected.is_set() or not self.stream_live.is_set()):
@@ -485,6 +491,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         cooldown = self._bounded_int_setting(settings, "event_reaction_cooldown_seconds", 120, 1, 86400)
         cap = self._bounded_int_setting(settings, "event_reaction_max_per_hour", 2, 0, 60)
         with self._lock:
+            if expected_generation is not None and expected_generation != self.session_generation:
+                return
             self.event_reaction_times = [stamp for stamp in self.event_reaction_times if now - stamp < 3600]
             if cap == 0 or (self.event_reaction_times and now - self.event_reaction_times[-1] < cooldown):
                 return
@@ -751,16 +759,21 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 return
             self._handled_events += 1
         if "streamonline" in event_name:
-            self._reset_stream_context()
-            self.last_chat_activity = time.monotonic()
-            self.stream_live.set()
-            self._remember_stream_context("", source, event_type)
-            self._maybe_react_to_event(source, event_type)
+            with self._lock:
+                if generation != self.session_generation:
+                    return
+                self._reset_stream_context()
+                self.last_chat_activity = time.monotonic()
+                self.stream_live.set()
+            self._remember_stream_context("", source, event_type, generation)
+            self._maybe_react_to_event(source, event_type, generation)
             self._log("Stream is live; addressed-chat replies are enabled.")
             return
         if "streamoffline" in event_name or str(data.get("type", "")).casefold() == "offline":
-            self.stream_live.clear()
             with self._lock:
+                if generation != self.session_generation:
+                    return
+                self.stream_live.clear()
                 self.session_generation += 1
             self._discard_queued_events()
             self._discard_queued_replies()
@@ -768,8 +781,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             self._log("Stream ended; pending addressed-chat replies and temporary stream context were discarded.")
             return
         if "chatmessage" not in event_name:
-            self._remember_stream_context("", source, event_type)
-            self._maybe_react_to_event(source, event_type)
+            self._remember_stream_context("", source, event_type, generation)
+            self._maybe_react_to_event(source, event_type, generation)
             return
         if not self.stream_live.is_set():
             return
@@ -791,7 +804,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         settings = self.settings_provider()
         with self._lock:
             self.last_chat_activity = time.monotonic()
-        self._remember_stream_context(text)
+        self._remember_stream_context(text, expected_generation=generation)
         bot_login = str(settings.get("bot_login") or "saint_prototype_nr5").strip().lstrip("@").casefold()
         login = str(chatter.get("login") or chatter.get("userName") or data.get("username") or "").casefold()
         display = str(chatter.get("name") or chatter.get("displayName") or chatter.get("display_name") or login or "Viewer")
