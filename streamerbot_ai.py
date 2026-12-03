@@ -28,7 +28,8 @@ from urllib.parse import urlsplit
 
 import requests
 import websocket
-from model_manager import (DownloadCancelled, download_gguf, estimate_model_suitability,\n                            get_model_details, list_gguf_files, search_gguf_models)
+from model_manager import (DownloadCancelled, download_gguf, estimate_model_suitability,
+                            get_model_details, list_gguf_files, search_gguf_models)
 
 APP_DIR = Path.home() / ".config" / "ollama-streamerbot-interface"
 CONFIG_FILE = APP_DIR / "settings.json"
@@ -3641,11 +3642,20 @@ class App(tk.Tk):
         self.model_download_button.pack(side="left", padx=6)
         self.model_download_folder_var = tk.StringVar(value=str(Path.home() / "Models" / "Number5"))
         ttk.Label(model_manager_frame, textvariable=self.model_download_folder_var, wraplength=760).pack(anchor="w")
+        self.model_details_var = tk.StringVar(value="Repository details and license/access status appear here.")
+        ttk.Label(model_manager_frame, textvariable=self.model_details_var, wraplength=760).pack(anchor="w", pady=(4, 0))
+        self.model_suitability_var = tk.StringVar(value="Choose a GGUF file to estimate RTX 2070 SUPER suitability.")
+        ttk.Label(model_manager_frame, textvariable=self.model_suitability_var, wraplength=760).pack(anchor="w", pady=(4, 0))
         self.model_download_status_var = tk.StringVar(value="No model download in progress.")
         ttk.Label(model_manager_frame, textvariable=self.model_download_status_var, wraplength=760).pack(anchor="w", pady=(4, 0))
         self.model_catalog_rows = []
         self.model_file_rows = []
         self.model_download_active = False
+        self.model_download_cancel = threading.Event()
+        self.selected_model_details = {}
+        self.model_file_combo.bind("<<ComboboxSelected>>", self.update_model_suitability)
+        self.model_cancel_button = ttk.Button(download_row, text="Cancel download", command=self.cancel_model_download, state="disabled")
+        self.model_cancel_button.pack(side="left", padx=6)
 
         gpu_frame = ttk.LabelFrame(general, text="GPU allocation and telemetry", padding=8)
         gpu_frame.pack(fill="x", pady=(0, 8))
@@ -5138,12 +5148,13 @@ class App(tk.Tk):
         repo_id = self.model_repo_var.get().split("  —  ", 1)[0].strip()
         if not repo_id:
             return
-        self.model_download_status_var.set(f"Loading GGUF files from {repo_id}…")
+        self.model_download_status_var.set(f"Loading repository metadata and GGUF files from {repo_id}…")
         self.model_file_combo.configure(state="disabled")
         def task():
             try:
+                details = get_model_details(repo_id)
                 rows = list_gguf_files(repo_id)
-                self.events.put(("model_files", {"repo": repo_id, "files": rows}))
+                self.events.put(("model_files", {"repo": repo_id, "files": rows, "details": details}))
             except Exception as exc:
                 self.events.put(("model_manager_error", f"Could not list GGUF files: {type(exc).__name__}: {exc}"))
         threading.Thread(target=task, daemon=True).start()
@@ -5162,14 +5173,23 @@ class App(tk.Tk):
             return
         repo_id = self.model_repo_var.get().split("  —  ", 1)[0].strip()
         filename = self.model_file_var.get().split("  —  ", 1)[0].strip()
-        if not repo_id or not filename:
+        selected_row = next((item for item in self.model_file_rows
+                             if item.get("path", item.get("filename")) == filename), None)
+        if not repo_id or not filename or not selected_row:
             messagebox.showinfo("Choose a model", "Search for a repository and choose one GGUF file/quantization first.")
             return
+        filename = selected_row.get("path", selected_row["filename"])
+        repo_details = self.selected_model_details
+        if repo_details.get("access") != "public":
+            messagebox.showerror("Repository is not publicly downloadable",
+                                 f"This repository is {repo_details.get('access', 'restricted')}. The manager only installs public repositories.")
+            return
+        suitability = estimate_model_suitability(filename, selected_row.get("size"),
+                                                   context_tokens=self.settings.num_ctx)
         destination = Path(self.model_download_folder_var.get()).expanduser()
         try:
             destination.mkdir(parents=True, exist_ok=True)
-            required = next((item.get("size") for item in self.model_file_rows
-                             if item.get("filename") == filename), None)
+            required = selected_row.get("size")
             free = shutil.disk_usage(destination).free
             if required is not None and required > free:
                 raise OSError(
@@ -5183,12 +5203,18 @@ class App(tk.Tk):
             return
         if not messagebox.askyesno(
             "Confirm model download",
-            f"Download this public GGUF file?\n\nRepository: {repo_id}\nFile: {filename}\n"
-            f"Destination: {destination}\n\nLarge model files may be several gigabytes.",
+            f"{suitability['level'].upper()} suitability for RTX 2070 SUPER. Continue?\n\n"
+            f"Repository: {repo_id}\nFile: {filename}\n"
+            f"License: {repo_details.get('license', 'Not declared')}\n"
+            f"Access: {repo_details.get('access', 'unknown')}\n"
+            f"Estimate: {suitability['warning']}\nDestination: {destination}\n\n"
+            "Fit is approximate; context/KV cache and system RAM affect actual requirements.",
             icon="warning",
         ):
             return
         self.model_download_active = True
+        self.model_download_cancel.clear()
+        self.model_cancel_button.configure(state="normal")
         self.model_download_button.configure(state="disabled")
         self.model_search_button.configure(state="disabled")
         self.model_download_status_var.set("Starting download…")
@@ -5199,13 +5225,38 @@ class App(tk.Tk):
                 self.events.put(("model_download_progress", (received, total)))
         def task():
             try:
-                path = download_gguf(repo_id, filename, destination, progress=progress)
+                path = download_gguf(
+                    repo_id, filename, destination, progress=progress,
+                    cancel_event=self.model_download_cancel, expected_size=selected_row.get("size"),
+                    expected_sha256=selected_row.get("sha256"), revision=selected_row.get("revision"),
+                    resume=True,
+                )
                 self.events.put(("model_download_result", {"ok": True, "path": str(path)}))
+            except DownloadCancelled as exc:
+                self.events.put(("model_download_result", {"ok": False, "cancelled": True, "error": str(exc)}))
             except Exception as exc:
                 self.events.put(("model_download_result", {
                     "ok": False, "error": f"{type(exc).__name__}: {exc}",
                 }))
         threading.Thread(target=task, daemon=True).start()
+
+    def cancel_model_download(self):
+        if self.model_download_active:
+            self.model_download_cancel.set()
+            self.model_download_status_var.set("Cancelling safely; partial data will be retained for resume.")
+
+    def update_model_suitability(self, _event=None):
+        label = self.model_file_var.get().split("  —  ", 1)[0].strip()
+        row = next((item for item in self.model_file_rows if item.get("path") == label), None)
+        if not row:
+            return
+        estimate = estimate_model_suitability(label, row.get("size"), self.settings.num_ctx)
+        size = f"{estimate['file_gib']:.2f} GiB" if estimate["file_gib"] is not None else "unknown size"
+        self.model_suitability_var.set(
+            f"RTX 2070 SUPER estimate: {estimate['level'].upper()} | {estimate['quantization']} | "
+            f"{size} | context {estimate['context_tokens']} | estimated KV reserve "
+            f"{estimate['estimated_kv_reserve_gib']:.2f} GiB. {estimate['warning']}"
+        )
 
     def start_model_evaluation(self):
         if self.model_evaluation_process and self.model_evaluation_process.poll() is None:
@@ -5393,16 +5444,23 @@ class App(tk.Tk):
                         self.model_download_status_var.set("No matching GGUF repositories found. Try a broader search.")
                 elif kind == "model_files":
                     self.model_file_rows = value["files"]
+                    self.selected_model_details = value.get("details", {})
+                    details = self.selected_model_details
+                    self.model_details_var.set(
+                        f"{value['repo']} | Access: {details.get('access', 'unknown')} | "
+                        f"License: {details.get('license', 'Not declared')} | Downloads: {details.get('downloads', 0):,}"
+                    )
                     labels = []
                     for item in self.model_file_rows:
                         size = item["size"]
                         size_label = f"{size / (1024 ** 3):.2f} GiB" if size else "size unknown"
-                        labels.append(f"{item['filename']}  —  {size_label}")
+                        labels.append(f"{item.get('path', item['filename'])}  —  {size_label}")
                     self.model_file_combo.configure(values=labels, state="readonly")
                     self.model_file_var.set(labels[0] if labels else "")
+                    self.update_model_suitability()
                     self.model_download_status_var.set(
-                        f"Found {len(labels)} GGUF file(s) in {value['repo']}. Choose the quantization you want."
-                        if labels else f"No root-level GGUF files found in {value['repo']}."
+                        f"Found {len(labels)} GGUF file(s), including nested folders, in {value['repo']}."
+                        if labels else f"No GGUF files found in {value['repo']}."
                     )
                 elif kind == "model_download_progress":
                     received, total = value
@@ -5416,6 +5474,7 @@ class App(tk.Tk):
                 elif kind == "model_download_result":
                     self.model_download_active = False
                     self.model_download_button.configure(state="normal")
+                    self.model_cancel_button.configure(state="disabled")
                     self.model_search_button.configure(state="normal")
                     if value.get("ok"):
                         self.model_path_var.set(value["path"])
@@ -5423,9 +5482,14 @@ class App(tk.Tk):
                         self.log(f"Installed GGUF model: {value['path']}")
                         self.save_settings()
                     else:
-                        self.model_download_status_var.set("Download failed. Temporary partial files were cleaned up.")
-                        self.log(f"Model download failed: {value.get('error', 'unknown error')}")
-                        messagebox.showerror("Model download failed", value.get("error", "Unknown error"))
+                        cancelled = value.get("cancelled", False)
+                        self.model_download_status_var.set(
+                            "Download cancelled. Partial data is retained; choose the same file and destination to resume."
+                            if cancelled else "Download failed. A valid partial transfer may be resumed on retry."
+                        )
+                        self.log(f"Model download {'cancelled' if cancelled else 'failed'}: {value.get('error', 'unknown error')}")
+                        if not cancelled:
+                            messagebox.showerror("Model download failed", value.get("error", "Unknown error"))
                 elif kind == "model_manager_error":
                     self.model_search_button.configure(state="normal")
                     self.model_file_combo.configure(state="readonly")
