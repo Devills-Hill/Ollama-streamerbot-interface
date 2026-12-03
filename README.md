@@ -1,6 +1,6 @@
 # Saint Prototypr NR5
 
-A local Twitch chat companion with a curious, witty, Johnny 5-inspired personality. It runs in a Python desktop app, uses your local Ollama models for replies, and connects to Twitch through the Streamer.bot WebSocket API.
+A local Twitch chat companion with a curious, witty, Johnny 5-inspired personality. It runs in a Python desktop app, uses llama.cpp for local GGUF inference, and connects to Twitch through the Streamer.bot WebSocket API.
 
 > **Current status:** Active development. The roadmap tracks implementation and remaining live-instance verification.
 
@@ -36,7 +36,7 @@ From the project directory, run:
 bash install.sh
 ```
 
-The installer creates a local `.venv` and installs the Python packages from `requirements.txt`. It does not replace system Python or install Ollama/Streamer.bot.
+The installer creates a local `.venv` and installs the Python packages from `requirements.txt`. It does not replace system Python or install llama.cpp, CUDA, models, or Streamer.bot.
 
 ### 3. Start the app
 
@@ -50,17 +50,21 @@ The installer is currently for Linux. On other platforms, install Python 3.10+ w
 
 | Component | Purpose |
 | --- | --- |
-| **Ollama** | Runs the language model locally. Install Ollama separately and pull at least one model. |
+| **llama.cpp (`llama-server`)** | Runs a local GGUF model through its OpenAI-compatible HTTP API. Build/install it separately with CUDA support. |
 | **Streamer.bot** | Connects the app to your Twitch channel and sends approved chat messages/actions. |
 | **Twitch bot account** | The account Streamer.bot uses to read and send chat messages. |
 
-Ollama's default local address is `http://127.0.0.1:11434`. Start Ollama and make sure at least one model is installed before opening the app. Use **Refresh models** in the app to discover them.
+### llama.cpp setup and GPU isolation
 
-### NVIDIA GPU selection
+1. Build or install **llama.cpp with CUDA support** so the `llama-server` executable is available.
+2. Download a compatible GGUF model file and note its absolute path.
+3. In the app's **llama.cpp** tab, the server URL defaults to `http://127.0.0.1:8081/v1`.
+4. Use **Detect RTX 2070 SUPER and copy safe llama-server command**. Replace the GGUF path in the copied command, then run it in a terminal.
+5. Press **Refresh models** in the app and select the model loaded by the server.
 
-The **Ollama** tab can detect NVIDIA cards with `nvidia-smi` and select automatic scheduling, one GPU, all detected NVIDIA GPUs, or CPU-only mode. It stores stable GPU UUIDs rather than relying on device numbering.
+**GPU isolation is deliberate:** the launch command sets `CUDA_VISIBLE_DEVICES` to the detected RTX 2070 SUPER UUID and launches llama.cpp with its visible device as `CUDA0`. The Quadro P4000 is not offered as a choice and is not visible to that llama.cpp process. Because the environment variable is scoped to the server command and its child processes, it does not hide the P4000 from unrelated transcoding applications. If the RTX 2070 SUPER cannot be identified, the app refuses to generate the GPU launch command rather than falling back to another card.
 
-The selection is applied to the **Ollama server**, not to individual chatbot requests. Choose a GPU, save/copy the setting, then apply the copied `CUDA_VISIBLE_DEVICES` systemd override and restart Ollama as described by the app. A running Ollama service cannot be reassigned by the chatbot. If you choose all GPUs, Ollama decides whether to keep a model on one card or spread it across available cards based on memory requirements.
+The command uses `--n-gpu-layers 99` and the configured context size. Actual model fit depends on GGUF quantization, context/KV cache, and available VRAM. The app currently connects to an already-running llama-server; it does not yet install/build llama.cpp, download GGUF files, or supervise the server process.
 
 ## Connect Streamer.bot
 
@@ -75,7 +79,7 @@ If Streamer.bot is on another computer, use that computer's reachable LAN addres
 ## How Number 5 behaves
 
 - Replies only when a viewer mentions `@saint_prototypr_nr5` or directly replies to that account.
-- Uses a persistent, model-independent character identity. Changing Ollama models does not replace his personality.
+- Uses a persistent, model-independent character identity. Changing llama.cpp models does not replace his personality.
 - Includes eight conversational states: curious, excited, playful, sarcastic, thoughtful, confused, angry and sad.
 - Keeps a bounded conversation context and clears stream-session context at stream boundaries.
 - Offers optional stream topics, owner-curated community jokes and owner-managed per-viewer notes. Memory features are configurable and privacy-limited.
@@ -92,7 +96,7 @@ If Streamer.bot is on another computer, use that computer's reachable LAN addres
 Local data is stored under:
 
 ```text
-~/.config/ollama-streamerbot-interface/
+~/.config/llama.cpp-streamerbot-interface/
 ```
 
 This includes settings, owner-managed viewer memory and the action audit log.
@@ -101,17 +105,17 @@ This includes settings, owner-managed viewer memory and the action audit log.
 
 | Area | What it controls |
 | --- | --- |
-| **Ollama / Generation** | Model selection, NVIDIA GPU selection, generation settings and context limits. |
+| **llama.cpp / Generation** | Model selection, NVIDIA GPU selection, generation settings and context limits. |
 | **Streamer.bot** | WebSocket connection, event subscriptions, capability discovery, chat output and guarded manual execution. |
 | **Personality** | Presets, personality state/intensity, traits, response length, humour and preview chat. |
 | **Memory** | Temporary stream memory, owner-managed viewer notes and community running jokes. |
 
 ## Troubleshooting
 
-**No Ollama models appear**
-- Confirm Ollama is running.
-- Check `http://127.0.0.1:11434/api/tags` in a browser.
-- Pull a model if the local model list is empty, then press **Refresh models**.
+**No llama.cpp models appear**
+- Confirm `llama-server` is running and listening on port 8081.
+- Check `http://127.0.0.1:8081/v1/models` in a browser.
+- Start `llama-server` with a valid GGUF file if the model list is empty, then press **Refresh models**.
 
 **The app cannot connect to Streamer.bot**
 - Confirm the WebSocket server is enabled.
