@@ -330,7 +330,7 @@ def start_model_download(payload: object) -> None:
     global MODEL_DOWNLOAD_THREAD, MODEL_DOWNLOAD_CANCEL
     if not isinstance(payload, dict) or set(payload) != {"repo_id", "path", "revision", "size", "sha256"}:
         raise ValueError("Download request requires repo_id, path, revision, size and sha256.")
-    repo_id = payload["repo_id"]
+    repo_id = normalize_hf_repo_reference(payload["repo_id"])
     path = payload["path"]
     revision = payload["revision"]
     size = payload["size"]
