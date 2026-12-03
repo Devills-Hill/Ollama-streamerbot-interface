@@ -29,10 +29,38 @@ The `docker-up.sh` helper validates that the supplied GPU UUID belongs to an RTX
 
 To stop or update:
 ```bash
-docker compose down
-docker compose up -d --build
+bash docker compose down
+bash docker-up.sh
 ```
-Settings, owner-managed viewer notes, a bounded private runtime log (`runtime.log`, mode 0600 with rotation) and a privacy-minimized `audit.jsonl` (mode 0600, rotated at 5 MB) in the `nr5-data` volume persist across container rebuilds; GGUF model files persist in the documented `./models` host mount. The audit log records settings-key changes, runtime start/stop and hashed viewer-record identifiers, never note contents or passwords. Action execution is not exposed in the headless dashboard. Back up the volume before changing or deleting deployment data.
+Settings, owner-managed viewer notes, a bounded private runtime log (`runtime.log`, mode 0600 with rotation) and a privacy-minimized `audit.jsonl` (mode 0600, rotated at 5 MB) in the `nr5-data` volume persist across container rebuilds; GGUF model files persist in the documented `./models` host mount. The audit log records settings-key changes, runtime start/stop and hashed viewer-record identifiers, never note contents or passwords. Action execution is not exposed in the headless dashboard.
+
+### Backup, restore and desktop migration
+
+Back up the running deployment (data volume, GGUF files and private `.env`):
+
+```bash
+bash backup.sh
+# or choose a destination:
+bash backup.sh /secure/path/nr5-backup
+```
+
+Restore a backup (this replaces the current data volume, models and, when present, `.env`):
+
+```bash
+bash restore.sh /secure/path/nr5-backup
+```
+
+Do not use `docker compose down -v` when you want to preserve application data; `-v` deletes the named volume. Backups contain the bearer token, settings, viewer notes, audit data and Streamer.bot password, so keep the backup directory private.
+
+To migrate from the Linux desktop installation, first create and configure `.env` as described above, then run:
+
+```bash
+bash migrate-desktop.sh
+# Optional: provide a non-default settings file and an existing GGUF:
+bash migrate-desktop.sh /path/to/settings.json /path/to/model.gguf
+```
+
+The migration helper imports only the supported non-secret settings, rewrites loopback Streamer.bot URLs to the Docker host gateway, and uses `docker-up.sh` so the RTX 2070 SUPER UUID is checked before startup. It deliberately does not import WebSocket passwords, action permissions, local llama.cpp paths or GPU selections. Set `STREAMERBOT_PASSWORD` in `.env` yourself. Existing viewer notes are not copied automatically; review and re-enter only appropriate owner-curated notes through the dashboard. If a model is supplied, the script copies it into `./models` and updates `MODEL_FILE` in `.env`. Back up the volume before changing or deleting deployment data.
 
 **Migration status:** this is the first Docker control-plane foundation, not yet a complete port of the desktop chatbot. The browser dashboard now starts and stops the headless addressed-chat runtime and shows connection, stream-live, event, reply and error diagnostics. The runtime responds only to Twitch chat messages that mention `@saint_prototype_nr5` or directly reply to that account, and only while a stream-live event has been observed after the runtime starts or reconnects. If the bot is started mid-stream, it waits for the next StreamOnline event before replying. It uses llama.cpp and the shared Number 5 personality, authenticates to Streamer.bot using the configured environment password, restores subscriptions after reconnect, and sends replies through Streamer.bot. Owner-managed viewer-memory inspection/editing is now available in the dashboard and is applied only to the matching numeric Twitch user ID when explicitly enabled. Temporary stream memory, conversation history, proactive messages, event reactions, personality preview, the full GGUF Model Manager, capability discovery and guarded action controls are not yet ported. The legacy desktop app remains the feature-complete implementation while those capabilities are migrated. Action execution is not exposed or enabled by the headless dashboard.
 
