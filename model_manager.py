@@ -332,15 +332,34 @@ def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
         partial.unlink(missing_ok=True)
         return download_gguf(repo_id, repo_path, destination, progress, timeout, cancel_event,
                              expected_size, expected_sha256, revision, resume=False)
+    if not offset and response.status_code == 206:
+        response.close()
+        raise IOError("Server returned a partial response without a resume request.")
+    raw_length = response.headers.get("Content-Length")
+    if raw_length is not None and not re.fullmatch(r"[0-9]+", str(raw_length)):
+        response.close()
+        if offset:
+            partial.unlink(missing_ok=True)
+        raise IOError("Server returned an invalid Content-Length header.")
+    remaining = int(raw_length) if raw_length is not None else None
     if offset:
         content_range = response.headers.get("Content-Range", "")
-        if not content_range.startswith(f"bytes {offset}-"):
+        match = re.fullmatch(r"bytes (\\d+)-(\\d+)/(\\d+)", content_range)
+        if not match:
             response.close()
             partial.unlink(missing_ok=True)
             raise IOError("Server returned an invalid range response; partial download was reset.")
-    raw_length = response.headers.get("Content-Length")
-    remaining = int(raw_length) if raw_length and raw_length.isdigit() else None
-    total = (offset + remaining) if remaining is not None else expected_size
+        range_start, range_end, range_total = map(int, match.groups())
+        range_length = range_end - range_start + 1
+        if (range_start != offset or range_end < range_start or range_total <= range_end
+                or (remaining is not None and remaining != range_length)
+                or (expected_size is not None and range_total != expected_size)):
+            response.close()
+            partial.unlink(missing_ok=True)
+            raise IOError("Server returned inconsistent range metadata; partial download was reset.")
+        total = range_total
+    else:
+        total = remaining if remaining is not None else expected_size
     free = shutil.disk_usage(destination).free
     if total is not None and max(0, total - offset) > free:
         response.close()
