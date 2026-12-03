@@ -811,3 +811,5 @@ This is deliberately a migration foundation, not a complete replacement for the 
 
 
 The web control API now has a versioned `/api/v1` route family for authenticated health and safe settings reads/writes; the dashboard uses these versioned routes and the README documents the request contract. This is a control-plane API only: chat event processing and full domain-service extraction remain pending.
+
+The backend now also exposes a deliberately minimal unauthenticated `/healthz` liveness probe for the Docker healthcheck. It returns only a generic process-alive status and does not expose model, Streamer.bot, settings or credential details. A focused HTTP regression test was added; it has not been run. This completes backend liveness detection only—the llama.cpp service healthcheck and healthy-service dependency ordering are still outstanding, so the broader Compose health-check item remains unchecked.
