@@ -358,6 +358,11 @@ def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
             partial.unlink(missing_ok=True)
         raise IOError("Server returned an invalid Content-Length header.")
     remaining = int(raw_length) if raw_length is not None else None
+    if not offset and expected_size is not None and remaining is not None and remaining != expected_size:
+        response.close()
+        raise IOError(
+            f"Server Content-Length ({remaining:,}) does not match the expected model size ({expected_size:,} bytes)."
+        )
     if offset:
         content_range = response.headers.get("Content-Range", "")
         match = re.fullmatch(r"bytes (\d+)-(\d+)/(\d+)", content_range)
@@ -395,9 +400,17 @@ def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
                     handle.flush()
                     os.fsync(handle.fileno())
                     raise DownloadCancelled(f"Download cancelled safely; {received:,} bytes retained for resume.")
-                received += len(chunk)
-                if received - offset > free:
+                next_received = received + len(chunk)
+                if total is not None and next_received > total:
+                    # Do not let a server that lies about Content-Length or range
+                    # metadata fill the model volume beyond the advertised size.
+                    partial.unlink(missing_ok=True)
+                    raise IOError(
+                        f"Download exceeded the advertised size of {total:,} bytes."
+                    )
+                if next_received - offset > free:
                     raise OSError("Download stopped because available disk space was exhausted.")
+                received = next_received
                 handle.write(chunk)
                 digest.update(chunk)
                 if progress:
