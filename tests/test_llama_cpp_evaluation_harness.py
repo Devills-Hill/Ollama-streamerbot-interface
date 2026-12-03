@@ -5,7 +5,8 @@ from unittest.mock import Mock, patch
 import requests
 
 from tools.evaluate_llama_cpp_models import (
-    EVALUATION_CASES, build_generation_options, discover_model_profile, discover_models, run_case,
+    EVALUATION_CASES, build_generation_options, discover_model_profile, discover_models,
+    run_case, summarize_model_results,
 )
 
 
@@ -57,6 +58,24 @@ class LlamaCppEvaluationHarnessTests(unittest.TestCase):
             with self.subTest(kwargs=kwargs):
                 with self.assertRaises(ValueError):
                     build_generation_options(**kwargs)
+
+    def test_model_summary_counts_failures_and_calculates_latency(self):
+        rows = [
+            {"model": "q4.gguf", "error": None, "latency_seconds": 1.25},
+            {"model": "q4.gguf", "error": None, "latency_seconds": 2.75},
+            {"model": "q4.gguf", "error": "timeout", "latency_seconds": 3.0},
+            {"model": "q8.gguf", "error": "unavailable", "latency_seconds": 0.1},
+        ]
+        summary = summarize_model_results(["q4.gguf", "q8.gguf", "empty.gguf"], rows)
+        self.assertEqual(summary["q4.gguf"]["cases_total"], 3)
+        self.assertEqual(summary["q4.gguf"]["cases_completed"], 2)
+        self.assertEqual(summary["q4.gguf"]["cases_failed"], 1)
+        self.assertEqual(summary["q4.gguf"]["latency_seconds"], {
+            "mean": 2.0, "median": 2.0, "min": 1.25, "max": 2.75,
+        })
+        self.assertEqual(summary["q8.gguf"]["latency_seconds"]["median"], None)
+        self.assertEqual(summary["empty.gguf"]["cases_total"], 0)
+        self.assertIn("manual", summary["q4.gguf"]["human_quality_review"])
 
     def test_model_profile_uses_neutral_standard_without_metadata(self):
         self.assertEqual(
