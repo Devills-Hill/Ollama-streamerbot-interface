@@ -372,12 +372,16 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         return max(minimum, min(maximum, value))
 
     def clear_stream_context(self) -> None:
-        """Clear owner-requested ephemeral conversation and stream summaries immediately."""
+        """Clear ephemeral context and invalidate queued/in-flight replies using the old context."""
         with self._lock:
+            self.session_generation += 1
             self.conversation_history.clear()
             self.stream_topic_counts.clear()
             self.stream_event_context.clear()
             self.stream_event_counts.clear()
+        # Events already queued carry the previous generation and are ignored by
+        # the consumer; replies are explicitly drained to free bounded queue slots.
+        self._discard_queued_replies()
         self._log("Owner cleared temporary conversation and stream context.")
 
     def _reset_stream_context(self) -> None:
@@ -930,6 +934,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 if self.stop_event.wait(1.5):
                     return
         with self._lock:
+            # The owner may clear context while the final SendMessage request is
+            # in flight. Never let that old generation repopulate cleared history.
+            if generation != self.session_generation:
+                self._log("Reply completed after context was cleared; conversation history was not restored.")
+                return
             self._replies_sent += 1
             history_limit = settings.get("context_messages", 20)
             if isinstance(history_limit, int) and not isinstance(history_limit, bool) and history_limit > 0:
