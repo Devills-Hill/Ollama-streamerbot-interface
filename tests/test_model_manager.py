@@ -136,8 +136,8 @@ class ModelManagerTests(unittest.TestCase):
     def test_cancel_retains_partial_and_retry_resumes(self, get, details, disk_usage):
         payload = b"GGUF-rest-of-model"
         event = threading.Event()
-        first = self._response([b"GGUF-part", b"ignored"], len(payload))
-        second = self._response([b"rest-of-model"], len(payload) - len(b"GGUF-part"),
+        first = self._response([b"GGUF-", b"ignored"], len(payload))
+        second = self._response([b"rest-of-model"], len(payload) - len(b"GGUF-"),
                                 status=206, content_range=f"bytes {len(b'GGUF-part')}-{len(payload)-1}/{len(payload)}")
         get.side_effect = [first, second]
         details.return_value = {"sha": "a" * 40}
@@ -149,11 +149,11 @@ class ModelManagerTests(unittest.TestCase):
                 download_gguf("owner/model", "model.gguf", directory, progress=cancel_after_first,
                               cancel_event=event, expected_size=len(payload), revision="a" * 40)
             partial = Path(directory) / ".model.gguf.part"
-            self.assertEqual(partial.read_bytes(), b"GGUF-part")
+            self.assertEqual(partial.read_bytes(), b"GGUF-")
             result = download_gguf("owner/model", "model.gguf", directory,
                                    expected_size=len(payload), revision="a" * 40)
             self.assertEqual(Path(result).read_bytes(), payload)
-            self.assertEqual(get.call_args_list[1].kwargs["headers"]["Range"], "bytes=9-")
+            self.assertEqual(get.call_args_list[1].kwargs["headers"]["Range"], "bytes=5-")
 
     @patch("model_manager.shutil.disk_usage")
     @patch("model_manager.get_model_details")
