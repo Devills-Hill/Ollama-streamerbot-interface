@@ -17,6 +17,7 @@ from llama_runtime import llama_chat_completion, llama_response_text
 from personality import PersonalityEngine
 from streamerbot_connection import StreamerBotConnection
 from streamerbot_protocol import StreamerBotProtocol
+from runtime_settings import validate_local_llama_url
 
 
 class HeadlessChatbotRuntime(PersonalityEngine):
@@ -31,7 +32,7 @@ class HeadlessChatbotRuntime(PersonalityEngine):
         on_log: Callable[[str], None] | None = None,
     ) -> None:
         self.settings_provider = settings_provider
-        self.llama_url = llama_url.rstrip("/")
+        self.llama_url = validate_local_llama_url(llama_url, allowed_hosts={"llama"}).rstrip("/")
         self.data_dir = Path(data_dir)
         self.on_status = on_status or (lambda value: None)
         self.on_log = on_log or logging.getLogger("nr5-runtime").info
