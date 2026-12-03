@@ -679,12 +679,15 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         return answer[:220].strip()
 
     def _discard_queued_events(self) -> None:
-        while True:
-            try:
-                self.event_queue.get_nowait()
-                self.event_queue.task_done()
-            except queue.Empty:
-                break
+        # Queue producers hold this same lock while validating generation and
+        # enqueueing, so lifecycle drains cannot finish before a stale producer.
+        with self._lock:
+            while True:
+                try:
+                    self.event_queue.get_nowait()
+                    self.event_queue.task_done()
+                except queue.Empty:
+                    break
 
     def _queue_event(self, event: dict[str, Any],
                      connection_generation: int | None = None) -> None:
