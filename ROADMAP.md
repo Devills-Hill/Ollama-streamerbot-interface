@@ -1205,6 +1205,12 @@ The Docker web application now starts the chatbot runtime supervisor automatical
 
 ### Fictional viewer command stats — December 2026
 
+- [x] Support username-only PP commands: the Python client extracts the invoking username and the exact 1–30 RNG value already present in the command text.
+- [x] Resolve the username to a stable Twitch user ID through Streamer.bot's authenticated WebSocket `GetActiveViewers` request, matching Twitch login first and display name only when unique.
+- [x] Keep the existing `ollama-example.py %username% ... %randomNumber%` argument format; no separate `%userId%` placeholder or second RNG roll is needed.
+- [x] Add regression coverage for login/display-name resolution and the username-based HTTP command path.
+- [ ] Execute automated tests and verify a real command invocation, prompt recall and per-viewer isolation on the target Docker deployment. Resolution requires the invoking viewer to appear in Streamer.bot's active Twitch viewer list.
+
 - [x] Extend each stable Twitch viewer's personal memory with a bounded `pp_measurements` history containing only the latest five generated values (integers 1–30).
 - [x] Record a value automatically when that viewer invokes the Streamer.bot command; no viewer opt-in or manual owner entry is required. The command passes Streamer.bot's numeric Twitch user ID and the same RNG value used in the joke.
 - [x] Pass the invoking viewer ID through the command bridge so Number 5 can use only that viewer's own history; preserve the history when owner edits other viewer notes.
