@@ -243,6 +243,24 @@ def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
         return target
     headers = {"Range": f"bytes={offset}-"} if offset else {}
     response = requests.get(url, stream=True, allow_redirects=True, timeout=timeout, headers=headers)
+    if offset and response.status_code == 416:
+        content_range = response.headers.get("Content-Range", "")
+        match = re.fullmatch(r"bytes \\*/(\\d+)", content_range)
+        response.close()
+        if match and offset == int(match.group(1)) and (expected_size is None or offset == expected_size):
+            digest = hashlib.sha256(partial.read_bytes()).hexdigest()
+            with partial.open("rb") as check:
+                if check.read(4) != b"GGUF":
+                    partial.unlink(missing_ok=True)
+                    raise ValueError("Retained partial file does not have the GGUF signature.")
+            if expected_sha256 and digest.lower() != expected_sha256.lower():
+                partial.unlink(missing_ok=True)
+                raise ValueError("Retained partial file SHA-256 does not match Hugging Face's published checksum.")
+            os.replace(partial, target)
+            return target
+        partial.unlink(missing_ok=True)
+        return download_gguf(repo_id, repo_path, destination, progress, timeout, cancel_event,
+                             expected_size, expected_sha256, revision, resume=False)
     try:
         response.raise_for_status()
     except Exception:
