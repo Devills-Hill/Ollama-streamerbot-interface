@@ -987,3 +987,8 @@ This is a reliability correction within existing scope. Roadmap checklist progre
 The event queue's producer validated connection generation and enqueued under the runtime lock, but lifecycle draining did not take that lock. A producer already inside admission could therefore enqueue immediately after Stop/disconnect finished draining. The event queue drain now shares the admission lock, closing the same producer-versus-invalidation window previously fixed for replies. Added a coordinated concurrency regression test that pauses admission while a drain begins and verifies the queue is empty once both operations complete.
 
 Roadmap progress remains 97.8% (174/178). Regression tests have not been executed. No GitHub Actions were used.
+
+
+### Deep review follow-up — strict event metadata shape
+
+The protocol normalizer used `packet.get("event") or {}`, which silently converted explicitly malformed falsey values (such as `null`, an empty list/string, or `false`) into an apparently valid empty event envelope. The normalizer now defaults only when the field is absent and rejects malformed supplied metadata. Added regression coverage for these falsey malformed values so the transport drops them through its existing malformed-event isolation path rather than emitting meaningless events. Checklist progress remains 174/178 (97.8%); tests are added but not executed here. No GitHub Actions were used.
