@@ -48,6 +48,8 @@ class StreamerBotConnection:
         self._thread: threading.Thread | None = None
         self._socket = None
         self._send_lock = threading.Lock()
+        self._request_lock = threading.Lock()
+        self._pending_requests: dict[str, dict[str, Any]] = {}
         self._lifecycle_lock = threading.Lock()
 
     def start(self) -> None:
@@ -103,6 +105,57 @@ class StreamerBotConnection:
             if isinstance(packet, dict) and (packet.get("id") or packet.get("status")):
                 raise RuntimeError("Streamer.bot returned an unrelated handshake response")
         raise TimeoutError(f"Streamer.bot did not answer {payload.get('request')}")
+
+    def request(self, request_name: str, *, timeout: float = 10.0, **payload: Any) -> dict[str, Any]:
+        """Send one correlated Streamer.bot request after the subscription handshake."""
+        import math
+        import re
+
+        if not isinstance(request_name, str) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9]{0,63}", request_name):
+            raise ValueError("Streamer.bot request name must be a valid API request identifier.")
+        if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not math.isfinite(timeout) or not 0 < timeout <= 120:
+            raise ValueError("Streamer.bot request timeout must be greater than 0 and at most 120 seconds.")
+        if {"request", "id"} & payload.keys():
+            raise ValueError("Request payload cannot override request or correlation ID.")
+        if not self.connected.is_set():
+            raise ConnectionError("Streamer.bot is not connected")
+        request_id = "nr5-" + uuid.uuid4().hex
+        waiter = {"event": threading.Event(), "response": None}
+        with self._request_lock:
+            self._pending_requests[request_id] = waiter
+        try:
+            self._send({"request": request_name, "id": request_id, **payload})
+            if not waiter["event"].wait(float(timeout)):
+                raise TimeoutError(f"Streamer.bot request {request_name} timed out")
+            response = waiter["response"]
+            if not isinstance(response, dict) or response.get("status") not in {"ok", "error"}:
+                raise RuntimeError(f"Streamer.bot returned an invalid response to {request_name}")
+            if response["status"] == "error":
+                raise RuntimeError(str(response.get("error") or response.get("message") or f"{request_name} failed"))
+            return response
+        finally:
+            with self._request_lock:
+                self._pending_requests.pop(request_id, None)
+
+    def _dispatch_packet(self, packet: dict[str, Any]) -> None:
+        request_id = str(packet.get("id", ""))
+        if request_id:
+            with self._request_lock:
+                waiter = self._pending_requests.get(request_id)
+            if waiter is not None:
+                waiter["response"] = packet
+                waiter["event"].set()
+                return
+        if packet.get("event"):
+            self._emit_event(packet)
+
+    def _fail_pending_requests(self, reason: str) -> None:
+        with self._request_lock:
+            pending = list(self._pending_requests.values())
+            self._pending_requests.clear()
+        for waiter in pending:
+            waiter["response"] = {"status": "error", "error": reason}
+            waiter["event"].set()
 
     def _authenticate(self, auth: dict[str, str]) -> None:
         mode = StreamerBotProtocol.authentication_mode(auth, self.password)
@@ -164,10 +217,8 @@ class StreamerBotConnection:
                     if not raw:
                         raise ConnectionError("Streamer.bot closed the WebSocket")
                     packet = json.loads(raw)
-                    if isinstance(packet, dict) and packet.get("event"):
-                        self._emit_event(packet)
-                    elif isinstance(packet, dict) and packet.get("status") in {"ok", "error"}:
-                        continue
+                    if isinstance(packet, dict):
+                        self._dispatch_packet(packet)
             except Exception as exc:
                 self.connected.clear()
                 if not self.stop_event.is_set():
@@ -177,6 +228,7 @@ class StreamerBotConnection:
                     delay = min(delay * 2, self.reconnect_max)
             finally:
                 self.connected.clear()
+                self._fail_pending_requests("Streamer.bot disconnected")
                 current, self._socket = self._socket, None
                 if current is not None:
                     try:
