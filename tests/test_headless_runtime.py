@@ -213,6 +213,29 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(runtime.conversation_history, [])
         self.assertEqual(runtime.stream_topic_counts, {})
 
+    def test_stream_offline_clears_temporary_context_but_preserves_persistent_viewer_memory(self):
+        runtime = self.make_runtime()
+        with tempfile.TemporaryDirectory() as directory:
+            runtime.viewer_memory_file = Path(directory) / "viewer_memory.json"
+            original_notes = '{"123456":{"preferred_name":"Ada","interests":["robotics"]}}'
+            runtime.viewer_memory_file.write_text(original_notes, encoding="utf-8")
+            runtime.stream_live.set()
+            runtime.conversation_history.extend([
+                {"role": "user", "content": "hello"},
+                {"role": "assistant", "content": "beep"},
+            ])
+            runtime.stream_topic_counts["robotics"] = 2
+
+            runtime._handle_event(
+                {"source": "Twitch", "type": "StreamOffline", "data": {}},
+                runtime.session_generation,
+            )
+
+            self.assertFalse(runtime.stream_live.is_set())
+            self.assertEqual(runtime.conversation_history, [])
+            self.assertEqual(runtime.stream_topic_counts, {})
+            self.assertEqual(runtime.viewer_memory_file.read_text(encoding="utf-8"), original_notes)
+
     def test_chat_inference_does_not_block_stream_offline_processing(self):
         runtime = self.make_runtime()
         runtime.connected.set()
