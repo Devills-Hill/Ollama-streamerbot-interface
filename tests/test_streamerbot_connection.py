@@ -24,6 +24,14 @@ class StreamerBotConnectionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             StreamerBotConnection("ws://127.0.0.1:8080/", {}, password=object())
 
+    def test_handshake_does_not_send_after_stop(self):
+        connection = self.make_connection()
+        connection.stop_event.set()
+        connection._send = Mock()
+        with self.assertRaisesRegex(ConnectionError, "was stopped"):
+            connection._handshake_request({"request": "Authenticate"})
+        connection._send.assert_not_called()
+
     def test_authentication_uses_streamerbot_challenge_response(self):
         connection = self.make_connection(password="local-secret")
         connection._handshake_request = Mock(return_value={"status": "ok"})
