@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 97.7%** (173/177 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort)...
+**Roadmap completion: 97.8%** (173/177 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort)...
 
 ---
 
@@ -245,6 +245,7 @@ The current application uses the WebSocket for a narrow subscription to chat and
 - [x] Add clear logs and user-facing error messages without logging passwords, private viewer memories or sensitive action arguments (request failures are typed/actionable, capability dashboard excludes passwords, action audit stores metadata only, and viewer memory is not logged; privacy regression test added).
 - [ ] Test against a real Streamer.bot instance using a safe test action before enabling live actions.
 - [x] Improve installation and onboarding documentation (README rewritten around a concise Linux quick start, dependency/setup tables, Streamer.bot connection steps, privacy/safety notes and troubleshooting; added an idempotent Linux install.sh for a local virtual environment and Python dependencies).
+- [x] Publish backups atomically from a private staging directory and refuse to overwrite an existing backup destination, preventing interrupted or repeated runs from presenting mixed archives as complete (backup script updated; execution pending).
 - [x] Validate restore archives and the backup Compose environment before replacing the live `.env`, stopping services or modifying named volumes (restore workflow stages backup configuration and commits it only after archive validation).
 
 ---
@@ -932,3 +933,8 @@ A final transport lifecycle check found that Stop could race with an in-progress
 ### Restore workflow hardening
 
 A restore review found that the backup `.env` was copied over the live configuration before archive validation. A malformed archive could therefore abort the restore after replacing deployment secrets/configuration. The restore script now stages the backup `.env`, validates Compose configuration and both archive contents using that staged environment, and only then installs `.env` and proceeds to stop services and restore volumes. The existing live `.env` remains untouched when preflight validation fails. Shell/Docker execution has not been run in this environment; no GitHub Actions were used.
+
+
+### Backup creation hardening
+
+The backup script previously wrote directly into its final directory and allowed an existing destination, so an interrupted run or repeated custom destination could leave a partial or mixed-generation backup. It now builds both archives and the optional .env in a mode-0700 staging directory beside the destination, applies private file permissions, refuses an already-existing destination, and renames the completed directory into place only after all steps succeed. Failed runs clean up the staging directory. Shell/Docker execution remains unverified; no GitHub Actions were used. Roadmap completion: 97.8% (174/178).
