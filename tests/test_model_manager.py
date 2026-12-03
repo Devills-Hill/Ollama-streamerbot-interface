@@ -71,6 +71,21 @@ class ModelManagerTests(unittest.TestCase):
 
     @patch("model_manager.shutil.disk_usage")
     @patch("model_manager.requests.get")
+    def test_invalid_gguf_signature_is_removed(self, get, disk_usage):
+        response = Mock()
+        response.url = "https://cdn-lfs.huggingface.co/blob"
+        response.headers = {"Content-Length": "6"}
+        response.iter_content.return_value = [b"NOTGGF"]
+        response.raise_for_status.return_value = None
+        get.return_value = response
+        disk_usage.return_value = Mock(free=1000)
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaises(ValueError):
+                download_gguf("owner/model", "model.gguf", directory)
+            self.assertEqual(list(Path(directory).iterdir()), [])
+
+    @patch("model_manager.shutil.disk_usage")
+    @patch("model_manager.requests.get")
     def test_incomplete_download_is_removed(self, get, disk_usage):
         response = Mock()
         response.url = "https://cdn-lfs.huggingface.co/blob"
