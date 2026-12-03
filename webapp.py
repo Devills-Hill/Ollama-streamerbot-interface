@@ -182,6 +182,11 @@ class Handler(BaseHTTPRequestHandler):
         return secrets.compare_digest(supplied, "Bearer " + TOKEN)
 
     def do_GET(self):
+        # Container liveness probe: reveals no dependency, model, configuration,
+        # or credential information and does not require bearer authentication.
+        if self.path == "/healthz":
+            self.send_json(200, {"status": "ok"})
+            return
         if self.path in {"/", "/index.html"}:
             try:
                 body = (Path(__file__).parent / "web" / "index.html").read_bytes()
