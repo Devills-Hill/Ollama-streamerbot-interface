@@ -5,6 +5,7 @@ Keep existing command arguments unchanged, for example:
     ollama-example.py %username% tell a joke about their score!
 """
 
+import argparse
 import json
 import os
 import sys
@@ -13,14 +14,29 @@ from urllib.request import Request, urlopen
 
 
 def main() -> int:
-    message = " ".join(sys.argv[1:]).strip()
+    parser = argparse.ArgumentParser(description="Send a Streamer.bot command to Saint NR5.")
+    parser.add_argument("--viewer-id", help="Stable Twitch user ID supplied by Streamer.bot.")
+    parser.add_argument("--measurement", type=int, help="Fictional RNG result from 1 to 30.")
+    parser.add_argument("message", nargs=argparse.REMAINDER)
+    args = parser.parse_args()
+    message = " ".join(args.message).strip()
     if not message:
         print("Number 5: no message was supplied.", file=sys.stderr)
         return 2
 
+    if bool(args.viewer_id) != (args.measurement is not None):
+        parser.error("--viewer-id and --measurement must be supplied together.")
+    if args.viewer_id and (not args.viewer_id.isdigit() or not 1 <= len(args.viewer_id) <= 32):
+        parser.error("--viewer-id must be a numeric Twitch user ID.")
+    if args.measurement is not None and not 1 <= args.measurement <= 30:
+        parser.error("--measurement must be between 1 and 30.")
+
     base_url = os.environ.get("SAINT_API_URL", "http://127.0.0.1:8000").rstrip("/")
     api_url = base_url + "/api/v1/runtime/reply"
-    payload = json.dumps({"message": message}).encode("utf-8")
+    body = {"message": message}
+    if args.viewer_id:
+        body.update({"viewer_id": args.viewer_id, "pp_measurement": args.measurement})
+    payload = json.dumps(body).encode("utf-8")
     headers = {"Content-Type": "application/json"}
     token = os.environ.get("SAINT_API_TOKEN", "").strip()
     if token:
