@@ -131,6 +131,45 @@ class HeadlessRuntimeTests(unittest.TestCase):
         with self.assertRaises(PermissionError):
             runtime.execute_allowed_action("safe-action-id", "RUN safe-action-id")
 
+    def test_concurrent_action_requests_cannot_bypass_cooldown(self):
+        runtime = self.make_runtime()
+        runtime.settings_provider = lambda: {
+            "action_execution_enabled": True,
+            "action_allowlist_json": '["safe-action-id"]',
+            "action_cooldown_seconds": 60,
+        }
+        runtime.capabilities = {
+            "GetActions": {"status": "ok", "actions": [
+                {"id": "safe-action-id", "name": "Harmless test", "enabled": True},
+            ]},
+        }
+        runtime.connection = Mock()
+        runtime.connection.connected = __import__("threading").Event()
+        runtime.connection.connected.set()
+        request_started = __import__("threading").Event()
+        release_request = __import__("threading").Event()
+
+        def slow_request(*args, **kwargs):
+            request_started.set()
+            release_request.wait(timeout=2)
+            return {"status": "ok"}
+
+        runtime.connection.request.side_effect = slow_request
+        errors = []
+        first = __import__("threading").Thread(
+            target=lambda: runtime.execute_allowed_action("safe-action-id", "RUN safe-action-id")
+        )
+        first.start()
+        self.assertTrue(request_started.wait(timeout=1))
+        try:
+            with self.assertRaises(PermissionError):
+                runtime.execute_allowed_action("safe-action-id", "RUN safe-action-id")
+        finally:
+            release_request.set()
+            first.join(timeout=2)
+        self.assertFalse(first.is_alive())
+        runtime.connection.request.assert_called_once()
+
     def test_actions_reject_unallowlisted_or_disabled_execution(self):
         runtime = self.make_runtime()
         runtime.settings_provider = lambda: {
