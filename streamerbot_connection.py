@@ -225,7 +225,13 @@ class StreamerBotConnection:
             raise PermissionError("Streamer.bot rejected WebSocket authentication")
 
     def _emit_event(self, packet: dict[str, Any]) -> None:
-        normalized = StreamerBotProtocol.normalize_event(packet)
+        try:
+            normalized = StreamerBotProtocol.normalize_event(packet)
+        except (TypeError, ValueError):
+            # A malformed individual event must not tear down an otherwise
+            # healthy WebSocket session and trigger a needless reconnect.
+            self.on_log("Ignored malformed Streamer.bot event envelope.")
+            return
         self.on_event({
             "timestamp": normalized.timestamp,
             "source": normalized.source,
