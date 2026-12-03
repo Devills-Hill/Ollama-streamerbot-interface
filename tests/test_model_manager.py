@@ -136,7 +136,10 @@ class ModelManagerTests(unittest.TestCase):
             outside = base / "outside"
             destination.mkdir()
             outside.mkdir()
-            (destination / "quantized").symlink_to(outside, target_is_directory=True)
+            try:
+                (destination / "quantized").symlink_to(outside, target_is_directory=True)
+            except (OSError, NotImplementedError):
+                self.skipTest("Directory symlinks are unavailable on this platform.")
             with self.assertRaisesRegex(ValueError, "outside the chosen download folder"):
                 download_gguf("owner/model", "quantized/model.gguf", destination,
                               revision="a" * 40)
