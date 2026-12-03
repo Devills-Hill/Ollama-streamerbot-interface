@@ -58,6 +58,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self.capabilities: dict[str, dict[str, Any]] = {}
         self.capability_status = "not_loaded"
         self.capability_thread: threading.Thread | None = None
+        self._capability_refresh_pending = False
         self.action_last_run: dict[str, float] = {}
 
     def snapshot(self) -> dict[str, Any]:
@@ -153,6 +154,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             self.capability_status = "disconnected"
             return
         if self.capability_thread and self.capability_thread.is_alive():
+            self._capability_refresh_pending = True
             return
         self.capability_status = "refreshing"
 
@@ -170,9 +172,13 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     self._last_error = f"{type(exc).__name__}: {exc}"[:300]
                 self._log(f"Streamer.bot capability discovery failed: {type(exc).__name__}")
             finally:
-                self.capability_thread = None
-                if (connection is self.connection and connection.connected.is_set()
-                        and not self.stop_event.is_set() and self.capability_status != "ready"):
+                with self._lock:
+                    if self.capability_thread is threading.current_thread():
+                        self.capability_thread = None
+                    refresh_pending = self._capability_refresh_pending
+                    self._capability_refresh_pending = False
+                if (refresh_pending or (connection is self.connection and connection.connected.is_set()
+                        and not self.stop_event.is_set() and self.capability_status != "ready")):
                     self.refresh_capabilities()
 
         self.capability_thread = threading.Thread(
