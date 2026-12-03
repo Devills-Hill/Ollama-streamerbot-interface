@@ -89,14 +89,14 @@ class ModelManagerTests(unittest.TestCase):
         size = int(4.5 * 1024 ** 3)
         low = estimate_model_suitability("model-Q4_K_M.gguf", size, 4096)
         high = estimate_model_suitability("model-Q4_K_M.gguf", size, 16384)
-        self.assertEqual(low["quantization"], "Q4")
+        self.assertEqual(low["quantization"], "Q4_K_M")
         self.assertGreater(high["estimated_kv_reserve_gib"], low["estimated_kv_reserve_gib"])
         self.assertIn(low["level"], {"likely", "partial", "impractical"})
         huge = estimate_model_suitability("model-Q8.gguf", 14 * 1024 ** 3)
         self.assertEqual(huge["level"], "impractical")
         low_ram = estimate_model_suitability("model-IQ4_XS.gguf", 6 * 1024 ** 3,
                                              system_ram_gib=2.0)
-        self.assertEqual(low_ram["quantization"], "IQ4")
+        self.assertEqual(low_ram["quantization"], "IQ4_XS")
         self.assertIn("system RAM appears low", low_ram["warning"])
 
     def _response(self, chunks, total, status=200, content_range=None):
