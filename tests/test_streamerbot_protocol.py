@@ -36,6 +36,25 @@ class StreamerBotProtocolTests(unittest.TestCase):
             {"Twitch": ["ChatMessage", "StreamOnline", "StreamOffline"]},
         )
 
+    def test_event_normalizer_preserves_payload_and_parses_timestamp(self):
+        packet = {
+            "event": {"source": "Twitch", "type": "ChatMessage"},
+            "data": {"message": "hello"},
+            "timeStamp": "2026-12-03T10:00:00Z",
+        }
+        normalized = StreamerBotProtocol.normalize_event(packet)
+        self.assertEqual(normalized.source, "Twitch")
+        self.assertEqual(normalized.event_type, "ChatMessage")
+        self.assertEqual(normalized.data, {"message": "hello"})
+        self.assertEqual(normalized.raw, packet)
+        self.assertIsNotNone(normalized.parsed_timestamp)
+
+    def test_event_normalizer_rejects_malformed_envelopes(self):
+        with self.assertRaises(TypeError):
+            StreamerBotProtocol.normalize_event([])
+        with self.assertRaises(TypeError):
+            StreamerBotProtocol.normalize_event({"event": {}, "data": []})
+
     def test_hello_packet_validation_and_authentication_modes(self):
         info, auth = StreamerBotProtocol.validate_hello_packet({
             "request": "Hello",
