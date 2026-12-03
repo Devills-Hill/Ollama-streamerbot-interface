@@ -943,3 +943,8 @@ The backup script previously wrote directly into its final directory and allowed
 ### Model Manager startup defect
 
 A focused review caught an unmatched closing parenthesis in the GGUF suitability estimator. Because the web backend imports the Model Manager at startup, this syntax error would prevent the backend from importing and starting. The expression is corrected, and a regression test now covers filenames where quantization cannot be inferred. The source and test changes are committed; tests and Docker startup have not been executed here. Roadmap checklist progress remains 97.8% (174/178), with validation items still outstanding. No GitHub Actions were used.
+
+
+### GGUF catalogue validation hardening
+
+A review of the web Model Manager found that the authenticated download endpoint trusted browser-supplied repository revision, file size and checksum after checking only that the repository was public. The endpoint now resolves the current Hugging Face GGUF catalogue server-side and requires the selected path, revision, size and SHA-256 to match the catalogue before starting a download; malformed non-hex checksums are rejected immediately. Regression tests cover tampered size metadata and malformed checksums. These tests have not been executed. No GitHub Actions were used.
