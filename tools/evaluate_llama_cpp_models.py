@@ -9,7 +9,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
+import tempfile
 import time
 import statistics
 from datetime import datetime, timezone
@@ -130,6 +132,43 @@ def summarize_model_results(models: list[str], results: list[dict[str, Any]]) ->
     return summaries
 
 
+
+def write_report_atomically(path: Path, report: dict[str, Any]) -> None:
+    """Persist a valid checkpoint without exposing a half-written JSON report."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary_path = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w", encoding="utf-8", dir=path.parent, prefix=f".{path.name}.",
+            suffix=".tmp", delete=False,
+        ) as temporary:
+            temporary_path = Path(temporary.name)
+            json.dump(report, temporary, indent=2, ensure_ascii=False)
+            temporary.write("\\n")
+        os.replace(temporary_path, path)
+    finally:
+        if temporary_path is not None and temporary_path.exists():
+            temporary_path.unlink()
+
+
+def build_evaluation_report(url: str, models: list[str], options: dict[str, Any],
+                            results: list[dict[str, Any]], status: str) -> dict[str, Any]:
+    return {
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "status": status,
+        "llama_cpp_url": url,
+        "models": models,
+        "case_count": len(EVALUATION_CASES),
+        "result_count": len(results),
+        "generation_options": options,
+        "results": results,
+        "model_summary": summarize_model_results(models, results),
+        "review_guidance": (
+            "Review each response against expected_behaviour. Fill human_review scores manually; "
+            "latency is measured locally and is not a quality score. No model is recommended automatically."
+        ),
+    }
+
 def build_generation_options(temperature: float = 0.75, top_p: float = 0.9,
                             top_k: int = 40, repeat_penalty: float = 1.1,
                             max_tokens: int = 180) -> dict[str, Any]:
@@ -179,28 +218,23 @@ def main() -> int:
     if not models:
         print("No loaded llama.cpp models found. Start llama-server with a GGUF model or pass --models.", file=sys.stderr)
         return 2
+    output = Path(args.output).expanduser()
     results = []
+    report = build_evaluation_report(args.url, models, options, results, "in_progress")
+    write_report_atomically(output, report)
+    print(f"Checkpoint report: {output} (status=in_progress)")
     for model in models:
         profile = discover_model_profile(args.url, model, args.timeout)
         print(f"Evaluating {model} (prompt profile: {profile})...")
         for index, case in enumerate(EVALUATION_CASES, 1):
             result = run_case(args.url, model, case, args.timeout, options, profile)
             results.append(result)
+            report = build_evaluation_report(args.url, models, options, results, "in_progress")
+            write_report_atomically(output, report)
             state = "ERROR" if result["error"] else f"{result['latency_seconds']:.2f}s"
-            print(f"  [{index}/{len(EVALUATION_CASES)}] {case['id']}: {state}")
-    report = {
-        "generated_at": datetime.now(timezone.utc).isoformat(), "llama_cpp_url": args.url,
-        "models": models, "case_count": len(EVALUATION_CASES), "result_count": len(results),
-        "generation_options": options, "results": results,
-        "model_summary": summarize_model_results(models, results),
-        "review_guidance": (
-            "Review each response against expected_behaviour. Fill human_review scores manually; "
-            "latency is measured locally and is not a quality score. No model is recommended automatically."
-        ),
-    }
-    output = Path(args.output).expanduser()
-    output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+            print(f"  [{index}/{len(EVALUATION_CASES)}] {case['id']}: {state} (checkpoint saved)")
+    report = build_evaluation_report(args.url, models, options, results, "completed")
+    write_report_atomically(output, report)
     for model, summary in report["model_summary"].items():
         timing = summary["latency_seconds"]
         median = "n/a" if timing["median"] is None else f"{timing['median']:.2f}s"
