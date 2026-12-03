@@ -40,86 +40,80 @@ printf 'Detected system: %s\n' "$OS_PRETTY"
 printf 'This wizard installs the Python app and guides llama.cpp,\n'
 printf 'your local GGUF model, NVIDIA GPU setup and Streamer.bot.\n'
 printf 'It will never configure the Quadro P4000 for AI inference.\n'
-printf 'System package installation and llama.cpp building require\n'
-printf 'your confirmation. No GitHub Actions or cloud inference.\n'
+printf 'System dependencies are installed first with your confirmation.\n'
+printf 'NVIDIA drivers are never installed or changed by this script.\n'
+printf 'No GitHub Actions or cloud inference.\n'
 
-step "1/6 — System prerequisites"
-PKG_INSTALL=()
+step "1/6 — Install ALL system prerequisites (NVIDIA drivers excluded)"
+# Keep the package manager's sync database and installed packages consistent.
+# This is particularly important on rolling-release Arch mirrors, where stale
+# sync databases can point at package versions that mirrors have already removed.
+PKG_CMD=()
+PKG_EXTRA=()
+CUDA_HINT=""
+
 case "$OS_ID" in
   arch|manjaro)
-    PKG_CMD=(sudo pacman -S --needed --noconfirm python python-virtualenv tk git cmake base-devel)
-    CUDA_HINT="sudo pacman -S --needed cuda"
+    PKG_CMD=(sudo pacman -Syu --needed python python-virtualenv tk git cmake base-devel cuda)
+    CUDA_HINT="CUDA Toolkit package: cuda (installed by this wizard; NVIDIA driver packages are deliberately excluded)."
     ;;
   debian|ubuntu|linuxmint|pop)
     PKG_CMD=(sudo apt-get update)
-    PKG_INSTALL=(sudo apt-get install -y python3 python3-venv python3-tk git cmake build-essential)
-    CUDA_HINT="Install the NVIDIA CUDA Toolkit using NVIDIA's official instructions for your distribution."
+    PKG_EXTRA=(sudo apt-get install -y python3 python3-venv python3-tk git cmake build-essential)
+    CUDA_HINT="Install NVIDIA's CUDA Toolkit only (the cuda-toolkit package from NVIDIA's CUDA repository); do NOT install cuda, cuda-drivers, or an NVIDIA driver metapackage."
     ;;
   fedora)
-    PKG_CMD=(sudo dnf install -y python3 python3-tkinter tk git cmake gcc-c++ make)
-    CUDA_HINT="Install the NVIDIA CUDA Toolkit using NVIDIA's official instructions for your distribution."
+    PKG_CMD=(sudo dnf install -y python3 python3-pip python3-virtualenv python3-tkinter tk git cmake gcc-c++ make)
+    CUDA_HINT="Install NVIDIA's CUDA Toolkit only from NVIDIA's CUDA repository; do NOT install an NVIDIA driver package."
     ;;
   *)
-    PKG_CMD=()
-    CUDA_HINT="Install Python 3.10+, Tk/Tkinter, git, CMake, a C++ compiler and the NVIDIA CUDA Toolkit."
+    fail "Unsupported distribution. Install Python 3.10+, pip/virtualenv, Tk/Tkinter, git, CMake, a C++ compiler and the NVIDIA CUDA Toolkit manually. Do not install or replace NVIDIA drivers with this wizard."
     ;;
 esac
 
-if (("${#PKG_CMD[@]}" > 0)); then
-  info "The following system prerequisites are needed for the app and optional llama.cpp build."
-  if ask_yes_no "Install the listed distribution packages now?"; then
-    "${PKG_CMD[@]}" || fail "System package installation failed."
-    if (("${#PKG_INSTALL[@]}" > 0)); then
-      "${PKG_INSTALL[@]}" || fail "System package installation failed."
-    fi
-  else
-    warn "Skipped system packages. Install missing prerequisites before continuing."
+info "The system dependency step includes Python tooling, Tkinter, Git, CMake, C/C++ build tools and the CUDA Toolkit."
+info "NVIDIA display/compute drivers are NOT installed, upgraded, removed or replaced."
+if ask_yes_no "Install/update all listed system dependencies now?"; then
+  "${PKG_CMD[@]}" || fail "System dependency installation failed. Resolve the package-manager error, then rerun ./install.sh."
+  if (("${#PKG_EXTRA[@]}" > 0)); then
+    "${PKG_EXTRA[@]}" || fail "System dependency installation failed. Resolve the package-manager error, then rerun ./install.sh."
   fi
 else
-  warn "Unknown distribution. Please ensure Python 3.10+, Tkinter, git, CMake and a C++ compiler are installed."
+  fail "Required system dependencies were skipped. Rerun ./install.sh and approve the dependency installation."
 fi
 
 if ! command -v "$PYTHON_BIN" >/dev/null 2>&1; then
-  fail "Python was not found. Install Python 3.10+ and rerun this wizard."
+  fail "Python was not found after prerequisite installation."
 fi
 "$PYTHON_BIN" -c 'import sys; assert sys.version_info >= (3,10), "Python 3.10+ required"; print("Python", sys.version.split()[0])' \
   || fail "Python 3.10 or newer is required."
-if ! "$PYTHON_BIN" -c 'import tkinter' >/dev/null 2>&1; then
-  case "$OS_ID" in
-    arch|manjaro) warn "Tkinter missing. Run: sudo pacman -S --needed tk" ;;
-    debian|ubuntu|linuxmint|pop) warn "Tkinter missing. Run: sudo apt install python3-tk python3-venv" ;;
-    fedora) warn "Tkinter missing. Run: sudo dnf install python3-tkinter tk" ;;
-    *) warn "Install your distribution's Python Tk/Tkinter package." ;;
-  esac
-  fail "Tkinter is required by the desktop application."
-fi
-info "Python and Tkinter are ready."
+"$PYTHON_BIN" -c 'import tkinter' >/dev/null 2>&1 \
+  || fail "Tkinter is still unavailable after installing system prerequisites."
+command -v git >/dev/null 2>&1 || fail "Git is still unavailable after installing system prerequisites."
+command -v cmake >/dev/null 2>&1 || fail "CMake is still unavailable after installing system prerequisites."
+command -v c++ >/dev/null 2>&1 || fail "A C++ compiler is still unavailable after installing system prerequisites."
+command -v nvcc >/dev/null 2>&1 || warn "CUDA Toolkit compiler nvcc was not found. $CUDA_HINT"
+info "System dependencies installed and checked. NVIDIA drivers were left untouched."
 
 step "2/6 — Install the application"
-# Reuse only a working environment. Preserve a broken/partial one for diagnosis
-# rather than silently deleting files if an earlier venv creation was interrupted.
+# A working venv is reusable. An incomplete one is preserved, then rebuilt.
 if [[ -d .venv ]]; then
   if [[ -x .venv/bin/python ]] && .venv/bin/python -m pip --version >/dev/null 2>&1; then
     info "Reusing existing project .venv."
   else
     BROKEN_VENV=".venv.incomplete.$(date +%Y%m%d%H%M%S)"
-    warn "The existing .venv is incomplete or has no working pip; preserving it as $BROKEN_VENV."
+    warn "The existing .venv has no working pip; preserving it as $BROKEN_VENV."
     mv .venv "$BROKEN_VENV" || fail "Could not preserve the incomplete .venv directory."
   fi
 fi
 
 if [[ ! -d .venv ]]; then
-  if ! "$PYTHON_BIN" -m venv .venv; then
-    warn "The standard-library venv/ensurepip bootstrap failed."
-    if [[ -d .venv ]]; then
-      BROKEN_VENV=".venv.incomplete.$(date +%Y%m%d%H%M%S)"
-      mv .venv "$BROKEN_VENV" || fail "Could not preserve the failed virtual environment."
-      warn "Preserved the failed environment as $BROKEN_VENV."
-    fi
-    if ! "$PYTHON_BIN" -m virtualenv .venv; then
-      fail "Could not create .venv with either venv or virtualenv. On Arch Linux install python-virtualenv (sudo pacman -S --needed python-virtualenv), then rerun ./install.sh."
-    fi
-    info "Created .venv with the virtualenv fallback."
+  # Prefer virtualenv where installed (including Arch), avoiding a broken
+  # ensurepip bootstrap from the system Python 3.14 build.
+  if command -v virtualenv >/dev/null 2>&1; then
+    virtualenv --python "$PYTHON_BIN" .venv || fail "virtualenv could not create .venv."
+  else
+    "$PYTHON_BIN" -m venv .venv || fail "Could not create .venv. Install python-virtualenv/venv support and rerun ./install.sh."
   fi
 fi
 
@@ -135,7 +129,7 @@ fi
   || fail "Python dependency verification failed."
 info "Application dependencies installed."
 
-step "3/6 — NVIDIA GPU check"
+step "3/6 — NVIDIA GPU check (read-only)"
 if command -v nvidia-smi >/dev/null 2>&1; then
   nvidia-smi --query-gpu=name,uuid,memory.total --format=csv || true
   if nvidia-smi --query-gpu=name --format=csv,noheader 2>/dev/null | grep -qi 'RTX 2070 SUPER'; then
