@@ -416,6 +416,17 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(runtime.stream_event_context, [])
         self.assertEqual(runtime.last_chat_activity, 123.0)
 
+    def test_stale_queued_reply_is_rejected_before_model_inference(self):
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        runtime.stream_live.set()
+        runtime.session_generation = 2
+        with patch("headless_runtime.llama_chat_completion") as infer:
+            runtime._generate_and_send_inner(
+                "Viewer", "old queued question", {}, generation=1,
+            )
+        infer.assert_not_called()
+
     def test_owner_clear_invalidates_inflight_inference_before_it_can_send(self):
         runtime = self.make_runtime()
         runtime.connected.set()
