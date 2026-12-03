@@ -20,6 +20,8 @@ services:
       LLAMA_BASE_URL: http://llama:8080/v1
       STREAMERBOT_HOST: host.docker.internal
       STREAMERBOT_PORT: ${STREAMERBOT_PORT:-8080}
+      STREAMERBOT_PASSWORD: ${STREAMERBOT_PASSWORD:-}
+      LLAMA_MODEL: ${LLAMA_MODEL:-}
     ports:
       - "127.0.0.1:${WEB_PORT:-8000}:8000"
     extra_hosts:
