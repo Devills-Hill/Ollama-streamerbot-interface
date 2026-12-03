@@ -839,8 +839,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             self._remember_stream_context("", source, event_type, generation)
             self._maybe_react_to_event(source, event_type, generation)
             return
-        if not self.stream_live.is_set():
-            return
+        # Addressed chat remains available while the channel is offline; stream_live
+        # gates proactive/event features, not the always-on chat listener.
         if data.get("isTest") is True:
             return
         meta = data.get("meta")
@@ -917,7 +917,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         with self._lock:
             if generation != self.session_generation:
                 return
-        if not self.stream_live.is_set() or not self.connected.is_set():
+        if not self.connected.is_set():
             return
         traits = {
             "curiosity": int(settings.get("trait_curiosity", 85)),
@@ -996,7 +996,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             with self._lock:
                 current_generation = self.session_generation
             if (generation != current_generation or not self.connected.is_set()
-                    or not self.stream_live.is_set() or connection is not self.connection):
+                    or connection is not self.connection):
                 self._log("Reply discarded because the stream session or connection changed.")
                 return
             payload = {
