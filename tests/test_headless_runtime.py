@@ -217,6 +217,30 @@ class HeadlessRuntimeTests(unittest.TestCase):
             runtime.stop_event.set()
             runtime._discard_queued_replies()
 
+    def test_event_queue_drain_is_serialized_with_event_admission(self):
+        runtime = self.make_runtime()
+        entered_put = threading.Event()
+        release_put = threading.Event()
+        original_put = runtime.event_queue.put_nowait
+
+        def paused_put(item):
+            entered_put.set()
+            self.assertTrue(release_put.wait(timeout=2))
+            original_put(item)
+
+        runtime.event_queue.put_nowait = paused_put
+        producer = threading.Thread(target=runtime._queue_event, args=({"type": "Follow"}, 0))
+        producer.start()
+        self.assertTrue(entered_put.wait(timeout=2))
+        drain = threading.Thread(target=runtime._discard_queued_events)
+        drain.start()
+        release_put.set()
+        producer.join(timeout=2)
+        drain.join(timeout=2)
+        self.assertFalse(producer.is_alive())
+        self.assertFalse(drain.is_alive())
+        self.assertEqual(runtime.event_queue.qsize(), 0)
+
     def test_reply_queue_enforces_configured_limit_across_concurrent_producers(self):
         runtime = self.make_runtime()
         barrier = threading.Barrier(3)
