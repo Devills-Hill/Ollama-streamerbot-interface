@@ -6,7 +6,7 @@ A local Twitch chat companion with a curious, witty, Johnny 5-inspired personali
 
 ## Guided installation (Linux)
 
-The guided installer walks through the complete local setup: operating-system prerequisites, the Python app environment, NVIDIA GPU detection, an optional CUDA build of llama.cpp, model selection guidance, Streamer.bot configuration and first launch.
+The guided installer walks through local setup: operating-system prerequisites, the Python app environment, NVIDIA GPU detection, an optional CUDA build of llama.cpp, Streamer.bot configuration and first launch. Once the app is open, its built-in Model Manager can search, choose and download public GGUF models from Hugging Face.
 
 From the project directory:
 
@@ -19,7 +19,7 @@ The wizard:
 2. Checks Python 3.10+ and Tkinter, creates/reuses `.venv`, and installs the app dependencies.
 3. Detects NVIDIA GPUs and explicitly identifies the RTX 2070 SUPER and Quadro P4000.
 4. Offers to clone and build the official llama.cpp source with CUDA support. This requires a working NVIDIA driver, CUDA Toolkit (`nvcc`), CMake and a C++ compiler. You can skip this if you already have `llama-server`.
-5. Asks whether you already have a GGUF model and explains how to connect Streamer.bot and the Twitch bot account.
+5. Explains how to choose a GGUF model in the app and connect Streamer.bot and the Twitch bot account.
 6. Offers to launch the application.
 
 The installer does not silently install NVIDIA drivers/CUDA, choose or download a model, configure Streamer.bot, or enable live actions. Those steps depend on your hardware, model choice and channel configuration. It never selects the Quadro P4000 for inference. If you prefer to do the steps manually, the sections below provide the configuration details.
@@ -43,9 +43,9 @@ The installer currently supports Linux. Windows/macOS setup must be performed ma
 ### llama.cpp setup and GPU isolation
 
 1. Build or install **llama.cpp with CUDA support** so the `llama-server` executable is available.
-2. Download a compatible GGUF model file and note its absolute path.
-3. In the app's **llama.cpp** tab, keep the server URL at `http://127.0.0.1:8081/v1` unless you have a specific local port configuration. The app accepts only loopback HTTP endpoints (`localhost`, `127.0.0.1`, or `::1`) because chat messages and private viewer notes must not be sent to a remote inference service.
-4. Set the **llama-server executable** (defaults to `llama-server`); use **Browse…** to select your local GGUF model file.
+2. Open **Model Manager** in the app's **llama.cpp** tab. Search Hugging Face for a model family/name, choose a repository, inspect its root-level GGUF files and quantizations, choose a download folder, and confirm the download. The manager shows file size, checks free disk space, reports download progress, and removes incomplete temporary files if a download fails.
+3. The downloaded GGUF path is filled into the model-file field automatically. Keep the server URL at `http://127.0.0.1:8081/v1` unless you have a specific local port configuration. The app accepts only loopback HTTP endpoints (`localhost`, `127.0.0.1`, or `::1`) because chat messages and private viewer notes must not be sent to a remote inference service.
+4. Set the **llama-server executable** (defaults to `llama-server`). You can use **Browse…** to select an existing local GGUF file instead of downloading one.
 5. Click **Check setup**. The app reports actionable issues with the executable, model file and RTX 2070 SUPER detection without launching anything.
 6. Click **Start llama-server (RTX 2070 SUPER)**. The app launches the process with the RTX UUID in `CUDA_VISIBLE_DEVICES` and uses `CUDA0` inside that isolated process. Use **Stop managed server** to stop it. The app also stops a server it started when the application closes.
 7. Press **Refresh models** and select the loaded model.
@@ -109,7 +109,8 @@ This includes settings, owner-managed viewer memory and the action audit log.
 
 | Area | What it controls |
 | --- | --- |
-| **llama.cpp / Generation** | Model selection, NVIDIA GPU selection, generation settings and context limits. |
+| **llama.cpp / Model Manager** | Search Hugging Face GGUF repositories, inspect available quantizations, download a model with progress, and select its local file. |
+| **llama.cpp / Generation** | Loaded model selection, NVIDIA GPU selection, generation settings and context limits. |
 | **Streamer.bot** | WebSocket connection, event subscriptions, capability discovery, chat output and guarded manual execution. |
 | **Personality** | Presets, personality state/intensity, traits, response length, humour and preview chat. |
 | **Memory** | Temporary stream memory, owner-managed viewer notes and community running jokes. |
@@ -117,6 +118,7 @@ This includes settings, owner-managed viewer memory and the action audit log.
 ## Troubleshooting
 
 **No llama.cpp models appear**
+- Download a GGUF in Model Manager or choose an existing file, then start/restart the managed llama-server so it loads that file.
 - Confirm `llama-server` is running and listening on port 8081.
 - Check `http://127.0.0.1:8081/v1/models` in a browser.
 - Start `llama-server` with a valid GGUF file if the model list is empty, then press **Refresh models**.
