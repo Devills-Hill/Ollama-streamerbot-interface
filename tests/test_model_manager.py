@@ -9,11 +9,29 @@ from unittest.mock import Mock, patch
 from model_manager import (
     DownloadCancelled, download_gguf, estimate_model_suitability, get_model_details,
     list_gguf_files, search_gguf_models, validate_gguf_filename,
-    validate_repo_id, validate_repo_path, _json_get, _tree_page,
+    validate_repo_id, validate_repo_path, normalize_hf_repo_reference, _json_get, _tree_page,
 )
 
 
 class ModelManagerTests(unittest.TestCase):
+    def test_hugging_face_repository_reference_accepts_direct_model_urls(self):
+        self.assertEqual(
+            normalize_hf_repo_reference("https://huggingface.co/nace-ai/Qwen3.5-9B-GGUF"),
+            "nace-ai/Qwen3.5-9B-GGUF",
+        )
+        self.assertEqual(normalize_hf_repo_reference("owner/model"), "owner/model")
+
+    def test_hugging_face_repository_reference_rejects_non_repository_urls(self):
+        for value in (
+            "http://huggingface.co/owner/model",
+            "https://evil.example/owner/model",
+            "https://huggingface.co/owner/model/tree/main",
+            "https://huggingface.co/owner/model?download=true",
+            "https://user:pass@huggingface.co/owner/model",
+        ):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                normalize_hf_repo_reference(value)
+
     def test_repository_and_path_validation(self):
         self.assertEqual(validate_repo_id("owner/model-name"), "owner/model-name")
         for value in ("../model", "owner", "owner/model/extra", "owner/model?x=1"):
