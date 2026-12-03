@@ -49,6 +49,11 @@ class StreamerBotProtocolTests(unittest.TestCase):
         self.assertEqual(normalized.raw, packet)
         self.assertIsNotNone(normalized.parsed_timestamp)
 
+    def test_event_normalizer_rejects_falsey_malformed_event_metadata(self):
+        for metadata in (None, [], "", 0, False):
+            with self.subTest(metadata=metadata), self.assertRaises(TypeError):
+                StreamerBotProtocol.normalize_event({"event": metadata, "data": {}})
+
     def test_event_normalizer_rejects_malformed_envelopes(self):
         with self.assertRaises(TypeError):
             StreamerBotProtocol.normalize_event([])
