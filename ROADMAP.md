@@ -1201,3 +1201,13 @@ The operator verified backend-to-llama.cpp model discovery from inside `saint-nr
 ### Phase 3/4 progress — automatic runtime startup and stream-end memory lifecycle
 
 The Docker web application now starts the chatbot runtime supervisor automatically when the backend process launches. The supervisor initiates the Streamer.bot WebSocket connection and retains its existing reconnect behaviour, so it can wait for Streamer.bot if that application starts later. Manual Start/Stop controls remain available; an initialization failure is logged without preventing the dashboard from starting. StreamOffline already invalidates pending work and clears temporary conversation history, stream topics, event summaries and stream-local timers immediately rather than waiting for midnight. Persistent owner-curated viewer memory is intentionally retained. Added regression tests for automatic startup, non-fatal startup failure and preservation of viewer notes during stream-end cleanup; tests and live deployment verification remain pending.
+
+
+### Fictional viewer command stats — December 2026
+
+- [x] Extend each stable Twitch viewer's personal memory with a bounded `pp_measurements` history containing only the latest five generated values (integers 1–30).
+- [x] Record a value automatically when that viewer invokes the Streamer.bot command; no viewer opt-in or manual owner entry is required. The command passes Streamer.bot's numeric Twitch user ID and the same RNG value used in the joke.
+- [x] Pass the invoking viewer ID through the command bridge so Number 5 can use only that viewer's own history; preserve the history when owner edits other viewer notes.
+- [x] Explicitly label the values in prompt context and dashboard memory documentation as fictional RNG joke stats, never real or inferred body measurements.
+- [x] Add regression coverage for range validation, five-entry retention, viewer-ID propagation and owner-edit preservation.
+- [ ] Execute the automated tests and verify a real command invocation, prompt recall and per-viewer isolation on the target Docker deployment. No GitHub Actions used.
