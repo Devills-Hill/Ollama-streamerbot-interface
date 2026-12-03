@@ -18,6 +18,10 @@ class StreamerBotConnectionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             StreamerBotConnection("http://127.0.0.1:8080/", {})
         with self.assertRaises(ValueError):
+            StreamerBotConnection("ws://user:pass@127.0.0.1:8080/", {})
+        with self.assertRaises(ValueError):
+            StreamerBotConnection("ws://127.0.0.1:8080/", {"Twitch": "ChatMessage"})
+        with self.assertRaises(ValueError):
             StreamerBotConnection("ws://127.0.0.1:8080/", {}, password=object())
 
     def test_authentication_uses_streamerbot_challenge_response(self):
