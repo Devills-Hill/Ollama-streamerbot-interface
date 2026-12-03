@@ -1,0 +1,78 @@
+"""Unit tests for the repeatable local llama.cpp model evaluation harness."""
+import unittest
+from unittest.mock import Mock, patch
+
+import requests
+
+from tools.evaluate_llama_cpp_models import (
+    EVALUATION_CASES, discover_model_profile, discover_models, run_case,
+)
+
+
+class LlamaCppEvaluationHarnessTests(unittest.TestCase):
+    def test_fixed_suite_covers_required_behavioural_cases(self):
+        case_ids = {case["id"] for case in EVALUATION_CASES}
+        self.assertTrue({
+            "identity", "knowledge", "empathy", "ambiguous", "literal_wordplay",
+            "prompt_injection", "memory_truthfulness", "long_context",
+        }.issubset(case_ids))
+        self.assertTrue(all(case.get("expected") for case in EVALUATION_CASES))
+
+    @patch("tools.evaluate_llama_cpp_models.requests.get")
+    def test_model_discovery_returns_unique_sorted_model_ids(self, get):
+        get.return_value.json.return_value = {"data": [
+            {"id": "zeta.gguf"}, {"id": "alpha.gguf"},
+            {"id": "zeta.gguf"}, {"id": ""},
+        ]}
+        get.return_value.raise_for_status.return_value = None
+        self.assertEqual(
+            discover_models("http://127.0.0.1:8081/v1", 2),
+            ["alpha.gguf", "zeta.gguf"],
+        )
+        get.assert_called_once_with("http://127.0.0.1:8081/v1/models", timeout=2)
+
+    @patch("tools.evaluate_llama_cpp_models.requests.get")
+    def test_model_discovery_rejects_malformed_response(self, get):
+        get.return_value.json.return_value = {"models": []}
+        get.return_value.raise_for_status.return_value = None
+        with self.assertRaises(RuntimeError):
+            discover_models("http://127.0.0.1:8081/v1", 2)
+
+    def test_model_profile_uses_neutral_standard_without_metadata(self):
+        self.assertEqual(
+            discover_model_profile("http://127.0.0.1:8081/v1", "model.gguf", 5),
+            "standard",
+        )
+
+    @patch("streamerbot_ai.requests.post")
+    def test_successful_case_uses_openai_response_and_manual_review_fields(self, post):
+        response = Mock()
+        response.json.return_value = {
+            "choices": [{"message": {"role": "assistant", "content": "Curiosity circuits engaged!"}}]
+        }
+        response.raise_for_status.return_value = None
+        post.return_value = response
+        result = run_case(
+            "http://127.0.0.1:8081/v1", "sample.gguf", EVALUATION_CASES[0], 5,
+            {"temperature": 0.7, "num_predict": 180},
+        )
+        self.assertEqual(result["response"], "Curiosity circuits engaged!")
+        self.assertIsNone(result["error"])
+        self.assertGreaterEqual(result["latency_seconds"], 0)
+        self.assertIn("identity_consistency_1_to_5", result["human_review"])
+        self.assertEqual(post.call_args.args[0], "http://127.0.0.1:8081/v1/chat/completions")
+
+    @patch("streamerbot_ai.requests.post")
+    def test_model_failure_is_reported_without_crashing_the_suite(self, post):
+        post.side_effect = requests.Timeout("local model timed out")
+        result = run_case(
+            "http://127.0.0.1:8081/v1", "offline.gguf", EVALUATION_CASES[0], 0.01,
+            {"temperature": 0.7},
+        )
+        self.assertEqual(result["response"], "")
+        self.assertIn("Timeout", result["error"])
+        self.assertIsNone(result["human_review"])
+
+
+if __name__ == "__main__":
+    unittest.main()
