@@ -163,6 +163,25 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime._handle_event({"source": "Twitch", "type": "StreamOffline", "data": {}}, 0)
         self.assertEqual(runtime.reply_queue.qsize(), 0)
 
+    def test_stable_event_ids_are_deduplicated_but_unidentified_events_are_not(self):
+        runtime = self.make_runtime()
+        event = {"source": "Twitch", "type": "Follow", "data": {"eventId": "stable-event-123"}}
+        runtime._handle_event(event, 0)
+        runtime._handle_event(event, 0)
+        self.assertEqual(runtime.snapshot()["handled_events"], 1)
+        unidentified = {"source": "Twitch", "type": "Follow", "data": {"user": {"login": "viewer"}}}
+        runtime._handle_event(unidentified, 0)
+        runtime._handle_event(unidentified, 0)
+        self.assertEqual(runtime.snapshot()["handled_events"], 3)
+
+    def test_event_deduplication_can_be_disabled(self):
+        runtime = self.make_runtime()
+        runtime.settings_provider = lambda: {"deduplicate_events": False}
+        event = {"source": "Twitch", "type": "Follow", "data": {"eventId": "same-id"}}
+        runtime._handle_event(event, 0)
+        runtime._handle_event(event, 0)
+        self.assertEqual(runtime.snapshot()["handled_events"], 2)
+
     def test_failed_capability_discovery_does_not_retry_in_a_tight_loop(self):
         runtime = self.make_runtime()
         runtime.connection = Mock()
