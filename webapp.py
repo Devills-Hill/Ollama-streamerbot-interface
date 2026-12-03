@@ -788,7 +788,14 @@ class Handler(BaseHTTPRequestHandler):
         except PermissionError as exc:
             self.send_json(403, {"error": str(exc)[:240]})
         except requests.RequestException as exc:
-            LOG.warning("Hugging Face model request failed: %s (status=%s)", type(exc).__name__, getattr(getattr(exc, "response", None), "status_code", "n/a"))
+            upstream = getattr(exc, "response", None)
+            status = getattr(upstream, "status_code", "n/a")
+            # Hugging Face error bodies identify invalid query parameters and
+            # repository access problems. Keep diagnostics bounded and never
+            # log request headers, credentials, or full URLs.
+            detail = re.sub(r"\\s+", " ", str(getattr(upstream, "text", "") or ""))[:240]
+            LOG.warning("Hugging Face model request failed: %s (status=%s, detail=%r)",
+                        type(exc).__name__, status, detail)
             self.send_json(502, {"error": "Hugging Face model service is temporarily unavailable."})
         except (ConnectionError, TimeoutError) as exc:
             self.send_json(503, {"error": str(exc)[:240]})
