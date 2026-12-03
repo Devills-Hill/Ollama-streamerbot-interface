@@ -197,7 +197,7 @@ if [[ "$BUILD_LLAMA" == "1" ]]; then
   LLAMA_BIN="$BUILD_DIR/bin/llama-server"
   [[ -x "$LLAMA_BIN" ]] || fail "Build completed but llama-server was not found at $LLAMA_BIN."
   info "Built llama-server: $LLAMA_BIN"
-  printf '%s\\n' "$LLAMA_BIN" > "$ROOT_DIR/.llama-server-path"
+  printf '%s\n' "$LLAMA_BIN" > "$ROOT_DIR/.llama-server-path"
 else
   warn "Skipped llama.cpp build. Install a CUDA-enabled llama-server yourself, then set its executable path in the app."
 fi
