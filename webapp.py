@@ -22,7 +22,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from datetime import datetime, timezone
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, urlparse, parse_qs
 
 import requests
 
@@ -31,12 +31,14 @@ from llama_runtime import llama_chat_completion, llama_response_text
 from personality import PersonalityEngine
 from viewer_memory import ViewerMemory
 from streamerbot_protocol import StreamerBotProtocol
+from model_manager import (DownloadCancelled, download_gguf, estimate_model_suitability, get_model_details, list_gguf_files, search_gguf_models)
 
 LOG = logging.getLogger("saint-web")
 DATA_DIR = Path(os.environ.get("APP_DATA_DIR", "/data"))
 SETTINGS_FILE = DATA_DIR / "settings.json"
 VIEWER_MEMORY_FILE = DATA_DIR / "viewer_memory.json"
 AUDIT_FILE = DATA_DIR / "audit.jsonl"
+MODEL_DIR = Path(os.environ.get("MODEL_DIR", "/models"))
 TOKEN_FILE = DATA_DIR / "web-ui-token"
 HOST = os.environ.get("WEB_HOST", "0.0.0.0")
 PORT = int(os.environ.get("WEB_PORT", "8000"))
@@ -192,6 +194,15 @@ def atomic_save_settings(settings: dict) -> None:
             temporary.unlink(missing_ok=True)
 
 
+MODEL_DOWNLOAD_LOCK = threading.RLock()
+MODEL_DOWNLOAD = {
+    "status": "idle", "repo_id": "", "path": "", "downloaded": 0,
+    "total": None, "error": "", "result": "",
+}
+MODEL_DOWNLOAD_THREAD = None
+MODEL_DOWNLOAD_CANCEL = None
+
+
 RUNTIME = None
 RUNTIME_LOCK = threading.RLock()
 
@@ -208,6 +219,73 @@ def get_runtime():
                 on_log=lambda message: LOG.info("runtime: %s", message),
             )
         return RUNTIME
+
+
+def model_download_snapshot() -> dict:
+    with MODEL_DOWNLOAD_LOCK:
+        return dict(MODEL_DOWNLOAD)
+
+
+def start_model_download(payload: object) -> None:
+    global MODEL_DOWNLOAD_THREAD, MODEL_DOWNLOAD_CANCEL
+    if not isinstance(payload, dict) or set(payload) != {"repo_id", "path", "revision", "size", "sha256"}:
+        raise ValueError("Download request requires repo_id, path, revision, size and sha256.")
+    repo_id = payload["repo_id"]
+    path = payload["path"]
+    revision = payload["revision"]
+    size = payload["size"]
+    checksum = payload["sha256"]
+    if not isinstance(repo_id, str) or not isinstance(path, str) or not isinstance(revision, str):
+        raise ValueError("Repository, GGUF path and revision must be text.")
+    if size is not None and (not isinstance(size, int) or isinstance(size, bool) or size <= 0):
+        raise ValueError("GGUF size must be a positive integer or null.")
+    if checksum is not None and (not isinstance(checksum, str) or len(checksum) != 64):
+        raise ValueError("GGUF SHA-256 must be 64 hexadecimal characters or null.")
+    details = get_model_details(repo_id)
+    if details.get("access") != "public":
+        raise ValueError("Only public Hugging Face repositories can be downloaded.")
+    with MODEL_DOWNLOAD_LOCK:
+        if MODEL_DOWNLOAD_THREAD and MODEL_DOWNLOAD_THREAD.is_alive():
+            raise RuntimeError("A model download is already running.")
+        cancel_event = threading.Event()
+        MODEL_DOWNLOAD_CANCEL = cancel_event
+        MODEL_DOWNLOAD.update({
+            "status": "downloading", "repo_id": repo_id, "path": path,
+            "downloaded": 0, "total": size, "error": "", "result": "",
+        })
+
+    def progress(downloaded: int, total: int | None) -> None:
+        with MODEL_DOWNLOAD_LOCK:
+            MODEL_DOWNLOAD["downloaded"] = max(0, int(downloaded))
+            MODEL_DOWNLOAD["total"] = total if isinstance(total, int) and total > 0 else size
+
+    def worker() -> None:
+        try:
+            target = download_gguf(
+                repo_id, path, MODEL_DIR, progress=progress,
+                cancel_event=cancel_event, expected_size=size,
+                expected_sha256=checksum, revision=revision, resume=True,
+            )
+            with MODEL_DOWNLOAD_LOCK:
+                MODEL_DOWNLOAD["status"] = "completed"
+                MODEL_DOWNLOAD["result"] = str(target)
+        except DownloadCancelled:
+            with MODEL_DOWNLOAD_LOCK:
+                MODEL_DOWNLOAD["status"] = "cancelled"
+        except Exception as exc:
+            with MODEL_DOWNLOAD_LOCK:
+                MODEL_DOWNLOAD["status"] = "failed"
+                MODEL_DOWNLOAD["error"] = f"{type(exc).__name__}: {exc}"[:300]
+
+    MODEL_DOWNLOAD_THREAD = threading.Thread(target=worker, name="nr5-gguf-download", daemon=True)
+    MODEL_DOWNLOAD_THREAD.start()
+
+
+def cancel_model_download() -> None:
+    with MODEL_DOWNLOAD_LOCK:
+        if not MODEL_DOWNLOAD_THREAD or not MODEL_DOWNLOAD_THREAD.is_alive() or MODEL_DOWNLOAD_CANCEL is None:
+            raise RuntimeError("No model download is currently running.")
+        MODEL_DOWNLOAD_CANCEL.set()
 
 
 def append_audit_event(event: str, metadata: dict | None = None) -> None:
