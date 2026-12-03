@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 97.7%** (171/175 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort)...
+**Roadmap completion: 97.7%** (172/176 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort)...
 
 ---
 
@@ -238,6 +238,7 @@ The current application uses the WebSocket for a narrow subscription to chat and
 - [x] Validate subscription categories and event names against the connected instance's GetEvents catalog before unsubscribing the current set; retain server-side validation fallback when catalog discovery is unavailable (implementation and regression tests added; execution pending).
 - [x] Prevent capability-discovery workers from publishing stale results after a reconnect, with regression tests for superseded and mid-request connection changes (tests added; execution pending).
 - [x] Guard Start/Stop lifecycle so a still-running reply consumer is reused rather than duplicated after a restart; add focused worker-lifecycle tests (tests added; execution pending).
+- [x] Reject queued reply work whose stream-session generation became stale while waiting for the serialized inference lock, avoiding unnecessary inference after Stop/Start or owner context clear; regression test added, execution pending.
 - [x] Add unit tests for event-envelope normalization, timestamp preservation, malformed data rejection, explicit-ID deduplication keys, subscription validation, action allowlist parsing and fixed-argument schema validation (tests added; execution pending).
 - [x] Add focused unit tests for event classification, privacy-safe summaries, ChatMessage exclusion and reaction-category validation (tests added; execution still pending).
 - [x] Add a WebSocket diagnostics/test panel for connection state, instance info, discovered events/actions, subscriptions and request errors (implemented; runtime verification pending).
@@ -916,7 +917,7 @@ A further review found two boundary defects:
 - The Docker Streamer.bot transport reused one connection object across reconnects. A capability-discovery loop could therefore begin on one WebSocket session and continue issuing later discovery requests after reconnect, potentially mixing catalogs from two different sessions. The transport now assigns a generation to each socket, binds requests and discovery batches to that generation, serializes the socket send against generation changes, and refuses to publish a stale discovery result, and fails closed instead of returning an empty catalog that could be misclassified as a successful discovery. Regression tests cover stale requests and reconnects between discovery endpoints.
 - Resumable GGUF downloads previously accepted a Content-Range header based only on a string prefix. A malformed or inconsistent range could append bytes from the wrong offset or incorrectly treat a partial response as a complete new download. Resume responses now validate the exact start/end/total tuple, the response length and expected repository size; unsolicited HTTP 206 responses are rejected. Added tests for inconsistent ranges and unsolicited partial responses.
 
-Roadmap completion remains 97.7% (170/174); these are reliability and integrity fixes within implemented features. Regression tests have been added but not executed in this environment. No GitHub Actions were used.
+Roadmap completion remains 97.7% (172/176); these are reliability and integrity fixes within implemented features. Regression tests have been added but not executed in this environment. No GitHub Actions were used.
 
 A related Hugging Face catalogue review found that repository pagination could silently stop after a repeated URL or the 100-page bound and return an incomplete model file list. API requests also followed redirects implicitly, and pagination validation did not reject credential-bearing or nonstandard-port URLs. Catalogue requests now reject redirects, pagination links are restricted to HTTPS on the exact Hugging Face host and standard port, repeated links fail closed, and exhausting the page limit raises an explicit error. Added regression tests for API redirects and untrusted pagination ports.
 
