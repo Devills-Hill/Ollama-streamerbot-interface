@@ -538,6 +538,42 @@ class WebRuntimeControlTests(unittest.TestCase):
                 urllib.request.urlopen(request, timeout=2)
         self.assertEqual(caught.exception.code, 503)
 
+    def test_command_reply_resolves_username_over_streamerbot_and_records_same_rng_value(self):
+        base = self._server()
+        runtime = Mock()
+        runtime.snapshot.return_value = {"running": True}
+        runtime.resolve_twitch_user_id.return_value = "123456"
+        runtime.generate_command_reply.return_value = "A silly reply"
+        request = urllib.request.Request(
+            base + "/api/v1/runtime/reply",
+            data=json.dumps({
+                "message": "Viewer their pp measures out at 18 cm long make a joke!",
+                "viewer_name": "ExampleUser",
+                "pp_measurement": 18,
+            }).encode("utf-8"),
+            method="POST",
+            headers={
+                "Authorization": "Bearer " + webapp.TOKEN,
+                "Content-Type": "application/json",
+            },
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with patch.object(webapp, "RUNTIME", runtime), \\
+                 patch.object(webapp, "VIEWER_MEMORY_FILE", root / "viewer_memory.json"), \\
+                 patch.object(webapp, "DATA_DIR", root), \\
+                 patch.object(webapp, "append_audit_event"):
+                with urllib.request.urlopen(request, timeout=2) as response:
+                    self.assertEqual(json.loads(response.read())["reply"], "A silly reply")
+                self.assertEqual(
+                    webapp.read_viewer_memory()["123456"]["pp_measurements"],
+                    [18],
+                )
+        runtime.resolve_twitch_user_id.assert_called_once_with("ExampleUser")
+        runtime.generate_command_reply.assert_called_once_with(
+            "Viewer their pp measures out at 18 cm long make a joke!", viewer_id="123456",
+        )
+
     def test_command_reply_records_invoking_viewers_generated_stat_and_passes_viewer_id(self):
         base = self._server()
         runtime = Mock()
