@@ -5209,7 +5209,7 @@ class App(tk.Tk):
                     f"Not enough free disk space. This file is {required / (1024 ** 3):.2f} GiB; "
                     f"available space is {free / (1024 ** 3):.2f} GiB."
                 )
-            installed_target = destination / Path(filename).name
+            installed_target = destination / Path(filename)
             if installed_target.exists():
                 raise FileExistsError(f"{installed_target} already exists.")
         except (OSError, ValueError) as exc:
