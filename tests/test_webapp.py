@@ -123,6 +123,19 @@ class WebSettingsTests(unittest.TestCase):
             with self.subTest(payload=payload), self.assertRaises(ValueError):
                 webapp.validate_settings(payload)
 
+    def test_model_setting_can_be_cleared_to_use_first_loaded_model(self):
+        merged = webapp.validate_settings({"model": ""})
+        self.assertEqual(merged["model"], "")
+
+    def test_event_deduplication_settings_are_validated(self):
+        merged = webapp.validate_settings({"deduplicate_events": True, "event_dedup_window_seconds": 30})
+        self.assertTrue(merged["deduplicate_events"])
+        self.assertEqual(merged["event_dedup_window_seconds"], 30)
+        for payload in ({"deduplicate_events": "yes"}, {"event_dedup_window_seconds": 0},
+                        {"event_dedup_window_seconds": 3601}):
+            with self.subTest(payload=payload), self.assertRaises(ValueError):
+                webapp.validate_settings(payload)
+
     def test_connection_and_runtime_settings_are_validated(self):
         merged = webapp.validate_settings({"bot_login": "saint_prototype_nr5", "stream_url": "ws://host.docker.internal:8080/", "stream_memory_enabled": True, "proactive_enabled": False, "num_ctx": 4096})
         self.assertEqual(merged["stream_url"], "ws://host.docker.internal:8080/")
