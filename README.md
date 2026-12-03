@@ -1,6 +1,6 @@
 # Saint Prototypr NR5
 
-A local Twitch chat companion with a curious, witty, Johnny 5-inspired personality. The existing desktop app uses llama.cpp and Streamer.bot; a Docker-based browser control plane is being developed as its replacement. The character identity, personality states, and prompt builder are extracted into a standalone, Tkinter-free `personality.py` domain module shared by the desktop chatbot; the wider event, memory, and connection runtime is still being migrated.
+A local Twitch chat companion with a curious, witty, Johnny 5-inspired personality. The existing desktop app uses llama.cpp and Streamer.bot; a Docker-based browser control plane is being developed as its replacement. The character identity, personality states, and prompt builder are extracted into a standalone, Tkinter-free `personality.py` domain module shared by the desktop chatbot. Persisted configuration and its validation now live in `runtime_settings.py`, and loopback-only llama.cpp request/response helpers live in `llama_runtime.py`; the desktop app uses compatibility adapters over these modules. The wider Streamer.bot event, memory, and connection runtime is still being migrated.
 
 > **Current status:** Active development. The roadmap tracks implementation and remaining live-instance verification.
 
