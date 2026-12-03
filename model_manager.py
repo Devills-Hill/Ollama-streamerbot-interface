@@ -140,7 +140,7 @@ def search_gguf_models(query: str, limit: int = 20, timeout: float = 15) -> list
 
 def _tree_page(repo_id: str, revision: str, timeout: float):
     url = f"{HF_API}/models/{quote(repo_id, safe='/')}/tree/{quote(revision, safe='')}"
-    params = {"recursive": "true", "expand": "true", "limit": 1000}
+    params = {"recursive": "true", "limit": 1000}
     seen = set()
     rows = []
     for _ in range(100):
