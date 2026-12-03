@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 97.2%** (141/145 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).
+****Roadmap completion: NaN%** (0/0 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).** (141/145 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).
 
 ---
 
@@ -736,3 +736,8 @@ The settings loader previously checked numeric JSON types but accepted arbitrari
 ### Guided Linux installation wizard
 
 Expanded `install.sh` from a Python-dependency bootstrapper into an interactive end-to-end setup guide. It detects supported Linux distributions, offers package installation with confirmation, validates Python/Tkinter, creates or reuses the project virtual environment, installs and import-checks dependencies, reports NVIDIA GPU identities, optionally builds the official llama.cpp source with CUDA, records the resulting server path, asks about an existing GGUF model, and walks through Streamer.bot/Twitch configuration before offering first launch. The wizard explicitly preserves the RTX 2070 SUPER for inference and the Quadro P4000 for transcoding. It does not silently install drivers/CUDA, select/download model weights, configure Streamer.bot credentials, or enable live actions. README quick-start instructions now describe the wizard and its manual prerequisites. Shell syntax/runtime execution and a real installation have not yet been verified.
+
+
+### In-app GGUF model manager
+
+Added a Model Manager to the llama.cpp tab. It searches public Hugging Face GGUF repositories, lists root-level GGUF files and quantizations with reported sizes, lets the owner choose a local destination, checks available disk space, confirms before downloading, streams progress to the UI, and atomically installs completed files. Failed or interrupted transfers leave no partial model file. The installed absolute path is filled into the existing GGUF model setting; the owner then starts/restarts llama-server to load it. Existing local GGUF browsing remains available. The manager uses HTTPS and validates repository IDs, filenames and Hugging Face download redirects; it does not fetch gated/private repositories or configure inference GPUs. RTX 2070 SUPER-only process isolation and P4000 transcoding reservation are unchanged. Offline regression tests were added for validation, catalogue filtering, progress, successful installation and incomplete-download cleanup; they have not been executed. Live Hugging Face download, large-file interruption and UI verification remain pending.
