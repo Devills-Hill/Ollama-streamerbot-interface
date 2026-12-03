@@ -21,6 +21,21 @@ class HeadlessRuntimeTests(unittest.TestCase):
             data_dir=Path(tempfile.gettempdir()),
         )
 
+    def test_runtime_log_callback_failure_does_not_escape_or_lose_log(self):
+        runtime = self.make_runtime()
+        runtime.on_log = Mock(side_effect=RuntimeError("consumer logger failed"))
+        runtime._log("diagnostic retained")
+        self.assertIn("diagnostic retained", runtime.snapshot()["recent_logs"])
+
+    def test_runtime_status_callback_failure_does_not_escape_connection_status(self):
+        runtime = self.make_runtime()
+        runtime.on_status = Mock(side_effect=RuntimeError("UI callback failed"))
+        runtime.refresh_capabilities = Mock()
+        runtime._connection_generation = 3
+        runtime._connection_status("Connected", 3)
+        self.assertTrue(runtime.connected.is_set())
+        runtime.on_status.assert_called_once_with("Connected")
+
     def test_only_addressed_chat_triggers_generation_while_live(self):
         runtime = self.make_runtime()
         runtime.connected.set()
