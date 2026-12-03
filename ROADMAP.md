@@ -882,3 +882,12 @@ The legacy desktop path received the same guarded-execution protections as the D
 Backup restoration now checks Compose configuration and fully streams both compressed archives through Python 3.12's `data_filter` validation before stopping services or deleting either named volume. This prevents a corrupt or path-unsafe backup from destroying the current data before the restore fails.
 
 These additions are implementation fixes only. Tests have not been executed because the environment cannot resolve `github.com`; Docker/Compose and live Streamer.bot/GPU checks remain pending. The roadmap remains at 97.7% (170/174), with the outstanding items reserved for local validation.
+
+### Deep bug review — web audit and desktop lifecycle fixes
+
+A follow-up review found two operational defects and added regression coverage:
+
+- The authenticated stream-context clear endpoint called the audit writer with `stream_context_cleared`, but that event was missing from the audit allowlist. The runtime state was cleared before the audit call raised, so clients received a false failure response after a successful clear. Added the event to the allowlist and extended the audit-log test to exercise it.
+- Desktop `Chatbot.start()` serialized startup with `lifecycle_lock`, but `stop()` did not use the same lock. Concurrent Start/Stop requests could therefore interleave while the socket supervisor and worker threads were being created. Stop now takes the lifecycle lock, and a regression test verifies it waits for an active lifecycle transition.
+
+The roadmap completion remains 97.7% (170/174); these are correctness fixes within already implemented work, not new roadmap features. Tests are added but have not been executed in this environment. No GitHub Actions were used.
