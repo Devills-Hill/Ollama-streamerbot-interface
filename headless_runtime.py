@@ -605,7 +605,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 eligible = self.proactive_eligible(
                     settings.get("proactive_enabled") is True, self.connected.is_set(),
                     self.stream_live.is_set(), quiet, quiet_required,
-                    self.event_queue.empty(), self._generation_active,
+                    self.event_queue.empty() and self.reply_queue.empty(),
+                    self._generation_active,
                     list(self.proactive_times), now, cooldown, cap,
                 )
                 generation = self.session_generation
@@ -633,7 +634,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 with self._lock:
                     still_quiet = (generation == self.session_generation
                                    and activity == self.last_chat_activity
-                                   and not self._generation_active and self.event_queue.empty())
+                                   and not self._generation_active
+                                   and self.event_queue.empty() and self.reply_queue.empty())
                 if (answer and still_quiet and self.connected.is_set() and self.stream_live.is_set()
                         and settings.get("proactive_enabled") is True
                         and self._send_runtime_message(
