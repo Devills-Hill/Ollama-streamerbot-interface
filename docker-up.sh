@@ -4,8 +4,8 @@ set -Eeuo pipefail
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 cd "$ROOT_DIR"
 
-fail() { printf '[ERROR] %s\\n' "$*" >&2; exit 1; }
-info() { printf '[INFO] %s\\n' "$*"; }
+fail() { printf '[ERROR] %s\n' "$*" >&2; exit 1; }
+info() { printf '[INFO] %s\n' "$*"; }
 
 [[ -f .env ]] || fail "Missing .env. Start with: cp .env.example .env"
 command -v docker >/dev/null 2>&1 || fail "Docker is not installed. Install Docker Engine and the Compose plugin first."
@@ -60,8 +60,8 @@ else
   info "No GGUF selected in the persistent models volume; the browser Model Manager is ready for first download."
 fi
 
-printf '\\nOpen http://127.0.0.1:%s after startup.\\n' "$(read_env WEB_PORT)"
-printf 'Retrieve the first-run access token with: docker compose logs backend\\n'
+printf '\nOpen http://127.0.0.1:%s after startup.\n' "$(read_env WEB_PORT)"
+printf 'Retrieve the first-run access token with: docker compose logs backend\n'
 if [[ "$MODEL_AVAILABLE" -eq 0 ]]; then
-  printf 'Download a GGUF in the dashboard, set MODEL_FILE to its relative path in .env, then run bash docker-up.sh again.\\n'
+  printf 'Download a GGUF in the dashboard, set MODEL_FILE to its relative path in .env, then run bash docker-up.sh again.\n'
 fi
