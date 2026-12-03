@@ -43,7 +43,7 @@ The installer currently supports Linux. Windows/macOS setup must be performed ma
 ### llama.cpp setup and GPU isolation
 
 1. Build or install **llama.cpp with CUDA support** so the `llama-server` executable is available.
-2. Open **Model Manager** in the app's **llama.cpp** tab. Search Hugging Face for a model family/name, choose a repository, inspect its root-level GGUF files and quantizations, choose a download folder, and confirm the download. The manager shows file size, checks free disk space, reports download progress, and removes incomplete temporary files if a download fails.
+2. Open **Model Manager** in the app's **llama.cpp** tab. Search Hugging Face for a model family/name, choose a repository, inspect its root-level GGUF files and quantizations, choose a download folder, and confirm the download. The manager shows file size, checks free disk space, verifies the GGUF file signature, reports download progress, and removes incomplete or invalid temporary files if a download fails.
 3. The downloaded GGUF path is filled into the model-file field automatically. Keep the server URL at `http://127.0.0.1:8081/v1` unless you have a specific local port configuration. The app accepts only loopback HTTP endpoints (`localhost`, `127.0.0.1`, or `::1`) because chat messages and private viewer notes must not be sent to a remote inference service.
 4. Set the **llama-server executable** (defaults to `llama-server`). You can use **Browse…** to select an existing local GGUF file instead of downloading one.
 5. Click **Check setup**. The app reports actionable issues with the executable, model file and RTX 2070 SUPER detection without launching anything.
