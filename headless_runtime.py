@@ -428,7 +428,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 )
                 generation = self.session_generation
                 activity = self.last_chat_activity
-                has_context = bool(self.stream_topic_counts or self.stream_event_context)
+                has_context = (
+                    settings.get("stream_memory_enabled") is True
+                    and bool(self.stream_topic_counts or self.stream_event_context)
+                )
             if not eligible or not has_context:
                 continue
             try:
@@ -448,6 +451,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 self._log(f"Proactive message skipped: {type(exc).__name__}")
 
     def _generate_proactive(self, settings: dict[str, Any]) -> str:
+        if settings.get("stream_memory_enabled") is not True:
+            return ""
         with self._lock:
             topics = sorted(self.stream_topic_counts.items(), key=lambda item: (-item[1], item[0]))[:6]
             events = list(self.stream_event_context[-4:])
