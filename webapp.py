@@ -407,7 +407,7 @@ class Handler(BaseHTTPRequestHandler):
                     snapshot = runtime.snapshot() if runtime else {
                         "running": False, "connected": False, "stream_live": False,
                     }
-                    payload = "data: " + json.dumps({"runtime": snapshot}) + "\\n\\n"
+                    payload = "data: " + json.dumps({"runtime": snapshot}) + "\n\n"
                     self.wfile.write(payload.encode("utf-8"))
                     self.wfile.flush()
                     time.sleep(1)
