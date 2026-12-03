@@ -38,7 +38,14 @@ small{color:#9aa8bb}#notice{min-height:1.5em;color:#f5c46b}
 <div><label for="preset">Preset</label><select id="preset"><option>Johnny 5-inspired</option><option>Balanced companion</option><option>Quiet observer</option></select></div>
 <div><label for="state">Personality state</label><select id="state"><option value="auto">Automatic</option><option>curious</option><option>excited</option><option>playful</option><option>sarcastic</option><option>thoughtful</option><option>confused</option><option>angry</option><option>sad</option></select></div>
 <div><label for="intensity">Intensity (0–100)</label><input id="intensity" type="number" min="0" max="100"></div>
-<div><label for="humour">Humour (0–100)</label><input id="humour" type="number" min="0" max="100"></div>
+<div><label for="humour">Humour frequency (0–100)</label><input id="humour" type="number" min="0" max="100"></div>
+<div><label for="response-length">Response length</label><select id="response-length"><option value="concise">Concise</option><option value="balanced">Balanced</option><option value="detailed">Detailed</option></select></div>
+<div><label for="trait_curiosity">Curiosity (0–100)</label><input id="trait_curiosity" type="number" min="0" max="100"></div>
+<div><label for="trait_humour">Humour trait (0–100)</label><input id="trait_humour" type="number" min="0" max="100"></div>
+<div><label for="trait_enthusiasm">Enthusiasm (0–100)</label><input id="trait_enthusiasm" type="number" min="0" max="100"></div>
+<div><label for="trait_sarcasm">Sarcasm (0–100)</label><input id="trait_sarcasm" type="number" min="0" max="100"></div>
+<div><label for="trait_friendliness">Friendliness (0–100)</label><input id="trait_friendliness" type="number" min="0" max="100"></div>
+<div><label for="trait_eccentricity">Eccentricity (0–100)</label><input id="trait_eccentricity" type="number" min="0" max="100"></div>
 </div>
 <button id="save">Save personality</button><div id="notice"></div>
 </section>
@@ -51,10 +58,10 @@ const $=id=>document.getElementById(id);
 async function api(path,options={}){const response=await fetch(path,{...options,headers:{"Authorization":"Bearer "+accessToken,"Content-Type":"application/json",...(options.headers||{})}});const data=await response.json();if(!response.ok)throw new Error(data.error||response.statusText);return data}
 function status(id,connected){$(id).textContent=connected?"Connected":"Unavailable";$(id).className="status "+(connected?"ok":"bad")}
 async function refresh(){try{const data=await api("/api/v1/health");status("llama-status",data.llama.connected);$("models").textContent=data.llama.models.length?data.llama.models.join("\n"):(data.llama.error||"No models loaded");status("sb-status",data.streamerbot.connected);$("sb-target").textContent=data.streamerbot.target}catch(e){$("notice").textContent=e.message}}
-async function loadSettings(){const {settings}=await api("/api/v1/settings");$("preset").value=settings.personality_preset||"Johnny 5-inspired";$("state").value=settings.personality_state||"auto";$("intensity").value=settings.personality_intensity??75;$("humour").value=settings.humour_level??60}
+async function loadSettings(){const {settings}=await api("/api/v1/settings");$("preset").value=settings.personality_preset||"Johnny 5-inspired";$("state").value=settings.personality_state||"auto";$("intensity").value=settings.personality_intensity??75;$("humour").value=settings.humour_level??60;$("response-length").value=settings.response_length||"concise";for(const key of ["trait_curiosity","trait_humour","trait_enthusiasm","trait_sarcasm","trait_friendliness","trait_eccentricity"])$(key).value=settings[key]??({trait_curiosity:85,trait_humour:65,trait_enthusiasm:80,trait_sarcasm:30,trait_friendliness:90,trait_eccentricity:60}[key])}
 $("unlock").onclick=async()=>{accessToken=$("token").value.trim();try{await loadSettings();$("login").classList.add("hidden");$("dashboard").classList.remove("hidden");sessionStorage.setItem("nr5-token",accessToken);await refresh()}catch(e){$("login-error").textContent=e.message;accessToken=""}};
 $("refresh").onclick=refresh;
-$("save").onclick=async()=>{try{await api("/api/v1/settings",{method:"POST",body:JSON.stringify({personality_preset:$("preset").value,personality_state:$("state").value,personality_intensity:Number($("intensity").value),humour_level:Number($("humour").value)})});$("notice").textContent="Saved. Settings are persisted in the Docker data volume."}catch(e){$("notice").textContent=e.message}};
+$("save").onclick=async()=>{try{await api("/api/v1/settings",{method:"POST",body:JSON.stringify({personality_preset:$("preset").value,personality_state:$("state").value,personality_intensity:Number($("intensity").value),humour_level:Number($("humour").value),response_length:$("response-length").value,trait_curiosity:Number($("trait_curiosity").value),trait_humour:Number($("trait_humour").value),trait_enthusiasm:Number($("trait_enthusiasm").value),trait_sarcasm:Number($("trait_sarcasm").value),trait_friendliness:Number($("trait_friendliness").value),trait_eccentricity:Number($("trait_eccentricity").value)})});$("notice").textContent="Saved. Settings are persisted in the Docker data volume."}catch(e){$("notice").textContent=e.message}};
 const remembered=sessionStorage.getItem("nr5-token");if(remembered){$("token").value=remembered;$("unlock").click()}
 </script>
 </body>
