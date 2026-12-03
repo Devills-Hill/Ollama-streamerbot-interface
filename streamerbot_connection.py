@@ -83,7 +83,7 @@ class StreamerBotConnection:
     def _event(self, event: dict[str, Any]) -> None:
         self._notify(self.on_event, event)
 
-    def start(self) -> None
+    def start(self) -> None:
         with self._lifecycle_lock:
             if self._thread and self._thread.is_alive():
                 return
