@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 96.4%** (134/139 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).
+**Roadmap completion: 96.4%** (135/140 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).
 
 ---
 
@@ -17,7 +17,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 - Replies should be natural, relevant, concise and entertaining. Respond to what was actually said; do not force jokes into every response.
 - Keep the existing mention/reply-only behaviour as the default. Any proactive chat behaviour must be optional and rate-limited.
 - Make memory transparent and configurable, with controls for retention and privacy.
-- Keep Ollama local and use models already installed on the user's machine.
+- Keep inference local through llama.cpp and use owner-selected GGUF models.
 - Treat Streamer.bot's WebSocket API as the primary real-time integration and control channel—not merely a chat-message feed.
 - Use Streamer.bot for executing configured stream actions; Number 5 may request only explicitly permitted actions, never arbitrary unrestricted control.
 
@@ -211,11 +211,11 @@ The current application uses the WebSocket for a narrow subscription to chat and
 
 ## Phase 6 — Model evaluation and quality
 
-- [ ] Test the personality with multiple installed Ollama models.
-- [ ] Compare consistency, humour, relevance, response latency and instruction-following.
-- [x] Add NVIDIA GPU discovery and selection for Ollama (automatic, one detected GPU, all detected NVIDIA GPUs, or CPU-only; stable UUID-based `CUDA_VISIBLE_DEVICES` configuration and systemd restart guidance; regression tests added, execution and live hardware verification pending).
-- [x] Keep a repeatable set of test prompts and expected behavioural characteristics (eight fixed cases and expected behaviour included in the local multi-model evaluation runner).
-- [x] Tune prompt construction conservatively from Ollama-reported parameter size without changing Number 5's identity (cached compact/standard/high-capacity scaffolding profiles; metadata fallback is standard; regression tests added).
+- [ ] Test the personality with multiple locally loaded llama.cpp GGUF models.
+- [ ] Compare consistency, humour, relevance, response latency and instruction-following across GGUF quantizations.
+- [x] Replace Ollama inference with llama.cpp's OpenAI-compatible API and pin inference to the RTX 2070 SUPER only (stable GPU UUID, process-scoped CUDA_VISIBLE_DEVICES, Quadro P4000 excluded; launch command and regression tests added; tests and live hardware verification pending).
+- [ ] Migrate the repeatable model-evaluation runner from Ollama endpoints to llama.cpp's OpenAI-compatible API.
+- [x] Keep prompt construction model-independent under llama.cpp using the neutral standard profile because its model list does not expose dependable parameter-size metadata.
 - [x] Verify that switching models does not change the character's core identity, boundaries or configured personality traits at the prompt-contract level (the permanent identity/prompt builder is model-independent and regression tests assert invariant identity/boundaries across all eight states; real model output comparison remains pending).
 - [x] Add repeatable test cases for long conversations, ambiguity, literal misunderstandings, prompt-injection attempts and model failures (eight fixed evaluation cases and offline runner tests cover the scenarios and timeout reporting; execution against actual local models remains pending).
 - [ ] Document recommended settings for models that perform particularly well.
@@ -224,7 +224,7 @@ The current application uses the WebSocket for a narrow subscription to chat and
 
 - [x] Integrate the character, personality controls, memory and WebSocket features without regressing existing functionality (consolidated prompt-contract, viewer-isolation, audit privacy, protocol-validation and lifecycle regression coverage added; full suite remains deferred).
 - [x] Verify stream-start and stream-end lifecycle reset semantics at the code/test level (shared reset helper and tests cover conversation, stream, viewer-event and personality state; real Streamer.bot event verification remains pending).
-- [ ] Verify reconnects, authentication renewal where applicable, subscription restoration and recovery from Ollama/Streamer.bot outages. (Reconnect loop already re-authenticates and reapplies subscriptions; capability-discovery generation guards and regression tests added, runtime verification pending.)
+- [ ] Verify reconnects, authentication renewal where applicable, subscription restoration and recovery from llama.cpp/Streamer.bot outages. (Reconnect loop already re-authenticates and reapplies subscriptions; capability-discovery generation guards and regression tests added, runtime verification pending.)
 - [x] Add tests for prompt assembly, personality settings, memory boundaries and end-to-end action permission checks (regression coverage exists across the validation suite, including new prompt contract, viewer isolation and audit privacy tests; execution remains deferred).
 - [x] Add unit tests for WebSocket request-ID correlation, unrelated-response isolation, disconnect failure propagation, remote errors and pending-request cleanup (tests added; local full-suite execution is deferred until the implementation phase is complete).
 - [x] Bind in-flight WebSocket requests and live subscription replacement to a connection generation so stale responses and reconnect races cannot overwrite current subscription state (implementation and regression tests added; execution and live-instance verification pending). 
@@ -672,8 +672,10 @@ Added `install.sh` for Linux. It checks for Python 3.10+, verifies Tkinter, prin
 Replaced the long, implementation-heavy README with a task-oriented guide: quick start, OS prerequisites, installer and launch commands, required services, Streamer.bot WebSocket setup, Number 5 behaviour, privacy/safety boundaries, app areas, troubleshooting and manual test instructions. Removed the stale claim that GitHub Actions run validation; testing remains manual as requested. Roadmap checklist totals are unchanged.
 
 
-### Ollama NVIDIA GPU selection
+### llama.cpp inference backend and RTX-only GPU isolation
 
-The Ollama tab now queries `nvidia-smi` for NVIDIA device index, model name, total VRAM and stable UUID. The selector offers Ollama automatic scheduling, an individual detected NVIDIA GPU, all detected NVIDIA GPUs, and CPU-only mode. UUIDs are used in `CUDA_VISIBLE_DEVICES` so a device-order change does not silently redirect the selection. The chosen value is validated and persisted in local settings.
+The chatbot now uses llama.cpp's OpenAI-compatible /v1/models and /v1/chat/completions endpoints for model discovery, preview replies, proactive replies and normal Twitch responses. Ollama-specific model metadata probing was removed; the neutral standard prompt profile preserves the model-independent Number 5 identity. The default local endpoint is http://127.0.0.1:8081/v1.
 
-The app copies a systemd drop-in setting and explains how to reload/restart the Ollama service. It deliberately does not stop or restart services itself: GPU visibility is established when the Ollama server starts, so a client-side selection cannot reassign an already-running server. Non-NVIDIA devices are not yet listed by this selector; automatic Ollama scheduling remains available. Added regression tests for NVIDIA discovery parsing and selection validation. Test execution and verification on the user's two-GPU machine remain pending.
+GPU discovery identifies the RTX 2070 SUPER by model name and stable NVIDIA UUID. The launch command sets process-scoped CUDA_VISIBLE_DEVICES to that UUID and uses llama.cpp's visible CUDA0 device. The Quadro P4000 is never a fallback or selectable inference device, and is hidden only from the llama.cpp server process; unrelated transcoding processes retain normal GPU visibility. If the RTX 2070 SUPER cannot be detected, launch command generation fails closed. The app connects to an already-running llama-server; automatic installation, GGUF download, process supervision, GPU telemetry and live hardware verification remain future work.
+
+Regression coverage was added for OpenAI-compatible response parsing, generation-option mapping and RTX-only GPU selection, including P4000-only fail-closed behaviour. Tests have not been executed. The existing model-evaluation script still targets Ollama and requires migration.
