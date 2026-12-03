@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 93.5%** (159/170 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort)...
+**Roadmap completion: 94.1%** (160/170 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort)...
 
 ---
 
@@ -775,10 +775,10 @@ The Arch package command deliberately uses `pacman -S --needed` rather than a fu
 
 - [x] Define the initial container architecture and service boundaries (authenticated web/API backend, private llama.cpp inference service, persistent settings/model storage and host Streamer.bot connectivity; reverse proxy intentionally omitted for localhost-only use).
 - [x] Extract chatbot/domain logic from the Tkinter application into UI-independent modules so it can run headlessly.
-- [x] Add an initial backend application service with a documented, versioned `/api/v1` HTTP API for authenticated health and safe settings operations (chatbot runtime integration remains outstanding).
+- [x] Add an initial backend application service with a documented, versioned `/api/v1` HTTP API for authenticated health, settings, runtime lifecycle, viewer memory and personality preview operations.
 - [ ] Add authenticated real-time browser updates for chat activity, connection state, logs and generation status.
-- [x] Build the initial browser dashboard for application health, llama.cpp model availability and Streamer.bot host reachability (live chat/activity feed awaits backend integration).
-- [ ] Build web settings pages for Twitch identity, Streamer.bot WebSocket, inference, generation and privacy controls.
+- [x] Build the browser dashboard for application health, llama.cpp model availability, Streamer.bot reachability, chatbot start/stop, runtime status, chat/event/reply counts, generation state and recent logs (updates currently use authenticated polling).
+- [x] Build web settings pages for Twitch identity, Streamer.bot WebSocket, inference, generation and privacy controls.
 - [x] Port the Personality tab and personality preview into the web UI, preserving all existing personality states and tuning controls.
 - [x] Port memory inspection and owner controls into the web UI, preserving per-viewer isolation and existing privacy boundaries.
 - [ ] Port the GGUF Model Manager into the web UI, including search, metadata, suitability estimates, download progress, cancellation and resume.
