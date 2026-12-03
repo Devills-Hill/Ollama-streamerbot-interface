@@ -6,7 +6,7 @@ A local Twitch chat companion with a curious, witty, Johnny 5-inspired personali
 
 ## Guided installation (Linux)
 
-The guided installer installs the system prerequisites first (Python tooling, Tkinter, Git, CMake, C/C++ build tools and the CUDA Toolkit on Arch Linux), then creates the Python app environment, checks NVIDIA GPUs without changing their drivers, offers a llama.cpp build, and guides Streamer.bot configuration and first launch. Once the app is open, its built-in Model Manager can search, choose and download public GGUF models from Hugging Face.
+The guided installer installs the system prerequisites first (Python tooling, Tkinter, Git, CMake, C/C++ build tools and the CUDA Toolkit on Arch Linux when its NVIDIA userspace runtime dependency is already installed), then creates the Python app environment, checks NVIDIA GPUs without changing their drivers, offers a llama.cpp build, and guides Streamer.bot configuration and first launch. Once the app is open, its built-in Model Manager can search, choose and download public GGUF models from Hugging Face.
 
 From the project directory:
 
@@ -15,14 +15,14 @@ bash install.sh
 ```
 
 The wizard:
-1. Installs the system prerequisites before creating the Python environment. On Arch Linux this includes `python`, `python-virtualenv`, `tk`, `git`, `cmake`, `base-devel` and the CUDA Toolkit package. Pacman installs only the named packages; the wizard does not run a full system upgrade.
+1. Installs the system prerequisites before creating the Python environment. On Arch Linux this includes `python`, `python-virtualenv`, `tk`, `git`, `cmake`, `base-devel` and `base-devel`. If `opencl-nvidia` is already installed, it also installs Arch's CUDA Toolkit package; otherwise it skips that package rather than pulling in a missing NVIDIA driver component. Pacman installs only named packages; the wizard does not run a full system upgrade.
 2. Checks Python 3.10+ and Tkinter, preserves any broken `.venv` as `.venv.incomplete.*`, creates a fresh environment (preferring `virtualenv` when available), and installs the app dependencies.
 3. Detects NVIDIA GPUs and explicitly identifies the RTX 2070 SUPER and Quadro P4000.
 4. Offers to clone and build the official llama.cpp source with CUDA support. This requires a working NVIDIA driver, CUDA Toolkit (`nvcc`), CMake and a C++ compiler. You can skip this if you already have `llama-server`.
 5. Explains how to choose a GGUF model in the app and connect Streamer.bot and the Twitch bot account.
 6. Offers to launch the application.
 
-The installer never installs, upgrades, removes or replaces NVIDIA driver packages. On Arch Linux it installs the CUDA Toolkit as a separate prerequisite, without running a full system upgrade. It does not choose or download a model, configure Streamer.bot, or enable live actions. Those steps depend on your hardware, model choice and channel configuration. It never selects the Quadro P4000 for inference. If you prefer to do the steps manually, the sections below provide the configuration details.
+The installer never installs, upgrades, removes or replaces NVIDIA driver packages. On Arch Linux it installs the CUDA Toolkit only when its `opencl-nvidia` userspace dependency is already present; otherwise it skips the toolkit to avoid adding NVIDIA driver components. It never runs a full system upgrade. It does not choose or download a model, configure Streamer.bot, or enable live actions. Those steps depend on your hardware, model choice and channel configuration. It never selects the Quadro P4000 for inference. If you prefer to do the steps manually, the sections below provide the configuration details.
 
 To start the app later:
 
