@@ -137,6 +137,9 @@ class Chatbot(PersonalityEngine, StreamerBotProtocol, ViewerMemory):
         self.active_subscriptions = self.parse_subscriptions(settings.stream_events_json)
         self.action_last_run: dict[str, float] = {}
         self.code_trigger_last_run: dict[str, float] = {}
+        self.action_execution_lock = threading.Lock()
+        self.actions_in_flight: set[str] = set()
+        self.code_triggers_in_flight: set[str] = set()
         self.emote_catalog_cache: dict[str, dict[str, Any]] = {}
         self.emote_catalog_generation = -1
         self.emote_catalog_lock = threading.Lock()
@@ -1449,7 +1452,7 @@ class Chatbot(PersonalityEngine, StreamerBotProtocol, ViewerMemory):
             self.log(f"Could not write Streamer.bot action audit log: {type(exc).__name__}")
 
     def execute_allowed_action(self, action_id: str, arguments: dict[str, Any] | None = None, *, confirmed: bool = False) -> dict[str, Any]:
-        """Execute an allowlisted action only after an explicit UI confirmation."""
+        """Execute an allowlisted action only after explicit confirmation and a safe reservation."""
         if not confirmed:
             raise PermissionError("Explicit user confirmation is required before executing any Streamer.bot action.")
         if not self.settings.action_execution_enabled:
@@ -1457,31 +1460,46 @@ class Chatbot(PersonalityEngine, StreamerBotProtocol, ViewerMemory):
         allowed = self.parse_action_allowlist(self.settings.action_allowlist_json)
         if not action_id or action_id not in allowed:
             raise PermissionError("This Streamer.bot action ID is not allowlisted.")
-        discovered = self.discovered.get("GetActions", {}).get("actions", [])
+        actions_result = self.discovered.get("GetActions", {})
+        if not isinstance(actions_result, dict) or actions_result.get("status") != "ok":
+            raise PermissionError("A successful current GetActions discovery is required before execution.")
+        discovered = actions_result.get("actions", [])
         action = next((item for item in discovered if isinstance(item, dict)
                        and str(item.get("id", "")) == action_id), None)
         if action is None:
             raise PermissionError("The action ID was not found in the latest GetActions discovery result.")
-        if action.get("enabled") is False:
-            raise PermissionError("Streamer.bot reports this action is disabled.")
-        cooldown = max(1, int(self.settings.action_cooldown_seconds))
-        now = time.monotonic()
-        remaining = cooldown - (now - self.action_last_run.get(action_id, 0.0))
-        if remaining > 0:
-            raise PermissionError(f"Action cooldown active; retry in {remaining:.1f} seconds.")
+        if action.get("enabled") is not True:
+            raise PermissionError("Streamer.bot has not positively confirmed that this action is enabled.")
         if arguments not in (None, {}):
             raise PermissionError("Runtime-supplied arguments are not accepted; configure fixed defaults in the Streamer.bot tab.")
         configured = self.parse_action_argument_defaults(self.settings.action_argument_defaults_json)
         schemas = self.parse_action_argument_schemas(self.settings.action_argument_schemas_json)
         action_args = self.validate_action_argument_values(action_id, configured, schemas)
+        cooldown = max(1, int(self.settings.action_cooldown_seconds))
+        with self.action_execution_lock:
+            now = time.monotonic()
+            if action_id in self.actions_in_flight:
+                raise PermissionError("This action is already running.")
+            remaining = cooldown - (now - self.action_last_run.get(action_id, 0.0))
+            if remaining > 0:
+                raise PermissionError(f"Action cooldown active; retry in {remaining:.1f} seconds.")
+            self.action_last_run[action_id] = now
+            self.actions_in_flight.add(action_id)
         action_name = str(action.get("name") or action_id)
         self._audit_action(action_id, action_name, "requested")
         try:
             result = self.request("DoAction", timeout=15, action={"id": action_id}, args=action_args)
         except Exception as exc:
+            # A lost acknowledgement is ambiguous; retain a fresh cooldown to avoid
+            # accidentally executing a non-idempotent action twice.
+            with self.action_execution_lock:
+                self.action_last_run[action_id] = time.monotonic()
+                self.actions_in_flight.discard(action_id)
             self._audit_action(action_id, action_name, "failed_or_unconfirmed", error_type=type(exc).__name__)
             raise
-        self.action_last_run[action_id] = now
+        with self.action_execution_lock:
+            self.action_last_run[action_id] = time.monotonic()
+            self.actions_in_flight.discard(action_id)
         response_status = str(result.get("status") or "response_received")
         request_id = str(result.get("id") or "")
         self._audit_action(action_id, action_name, "acknowledged" if response_status == "ok" else "response_received", request_id=request_id)
@@ -1498,34 +1516,50 @@ class Chatbot(PersonalityEngine, StreamerBotProtocol, ViewerMemory):
         allowed = self.parse_action_allowlist(self.settings.code_trigger_allowlist_json)
         if not trigger_name or trigger_name not in allowed:
             raise PermissionError("This code trigger name is not allowlisted.")
-        triggers = self.discovered.get("GetCodeTriggers", {}).get("triggers", [])
+        trigger_result = self.discovered.get("GetCodeTriggers", {})
+        if not isinstance(trigger_result, dict) or trigger_result.get("status") != "ok":
+            raise PermissionError("A successful current GetCodeTriggers discovery is required before execution.")
+        triggers = trigger_result.get("triggers", [])
         trigger = next((item for item in triggers if isinstance(item, dict)
                         and str(item.get("eventName", "")) == trigger_name), None)
         if trigger is None:
             raise PermissionError("The trigger name was not found in the latest GetCodeTriggers discovery result.")
+        if "enabled" in trigger and trigger.get("enabled") is not True:
+            raise PermissionError("Streamer.bot has not positively confirmed that this code trigger is enabled.")
         if arguments not in (None, {}):
             raise PermissionError("Runtime-supplied arguments are not accepted; configure fixed defaults in the Streamer.bot tab.")
-        cooldown = max(1, int(self.settings.code_trigger_cooldown_seconds))
-        now = time.monotonic()
-        remaining = cooldown - (now - self.code_trigger_last_run.get(trigger_name, 0.0))
-        if remaining > 0:
-            raise PermissionError(f"Code-trigger cooldown active; retry in {remaining:.1f} seconds.")
         defaults = self.parse_action_argument_defaults(self.settings.code_trigger_argument_defaults_json)
         schemas = self.parse_action_argument_schemas(self.settings.code_trigger_argument_schemas_json)
         trigger_args = self.validate_action_argument_values(trigger_name, defaults, schemas)
+        cooldown = max(1, int(self.settings.code_trigger_cooldown_seconds))
+        with self.action_execution_lock:
+            now = time.monotonic()
+            if trigger_name in self.code_triggers_in_flight:
+                raise PermissionError("This code trigger is already running.")
+            remaining = cooldown - (now - self.code_trigger_last_run.get(trigger_name, 0.0))
+            if remaining > 0:
+                raise PermissionError(f"Code-trigger cooldown active; retry in {remaining:.1f} seconds.")
+            self.code_trigger_last_run[trigger_name] = now
+            self.code_triggers_in_flight.add(trigger_name)
         self._audit_action("code-trigger:" + trigger_name, trigger_name, "requested")
         try:
             result = self.request("ExecuteCodeTrigger", timeout=15, triggerName=trigger_name, args=trigger_args)
         except Exception as exc:
+            with self.action_execution_lock:
+                self.code_trigger_last_run[trigger_name] = time.monotonic()
+                self.code_triggers_in_flight.discard(trigger_name)
             self._audit_action("code-trigger:" + trigger_name, trigger_name, "failed_or_unconfirmed", error_type=type(exc).__name__)
             raise
-        self.code_trigger_last_run[trigger_name] = now
+        with self.action_execution_lock:
+            self.code_trigger_last_run[trigger_name] = time.monotonic()
+            self.code_triggers_in_flight.discard(trigger_name)
         response_status = str(result.get("status") or "response_received")
         request_id = str(result.get("id") or "")
         self._audit_action("code-trigger:" + trigger_name, trigger_name,
                            "acknowledged" if response_status == "ok" else "response_received", request_id=request_id)
         self.log(f"Streamer.bot acknowledged ExecuteCodeTrigger for {trigger_name}; downstream completion is not confirmed.")
         return result
+
 
     @staticmethod
     def _stable_event_key(normalized: NormalizedEvent) -> str | None:
