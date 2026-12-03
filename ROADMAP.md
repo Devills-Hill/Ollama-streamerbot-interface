@@ -901,3 +901,5 @@ A related race was found in the event consumer: an event could pass its initial 
 ### Deep bug review — desktop capability refresh coalescing
 
 The desktop client started a new background capability-discovery thread for every manual refresh and for each reconnect, allowing overlapping GetInfo/GetEvents/GetActions/etc. batches while a slow prior request was still pending. Added a single-worker guard with one coalesced follow-up pass, which uses the latest connection generation after reconnect. The automatic post-connect discovery now uses the same scheduler. Added a regression test that issues repeated refreshes during a blocked discovery and verifies exactly one follow-up pass.
+
+The desktop capability worker also now passes its captured connection generation into each correlated request, not just checking the generation before and after the batch. This closes a reconnect race where an old discovery worker could pass its pre-request check, then accidentally issue one request on the newly connected socket before noticing that its result was stale.
