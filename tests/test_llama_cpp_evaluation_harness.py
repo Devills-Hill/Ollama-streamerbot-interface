@@ -1,12 +1,15 @@
 """Unit tests for the repeatable local llama.cpp model evaluation harness."""
+import json
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import Mock, patch
 
 import requests
 
 from tools.evaluate_llama_cpp_models import (
     EVALUATION_CASES, build_generation_options, discover_model_profile, discover_models,
-    run_case, summarize_model_results,
+    build_evaluation_report, run_case, summarize_model_results, write_report_atomically,
 )
 
 
@@ -76,6 +79,24 @@ class LlamaCppEvaluationHarnessTests(unittest.TestCase):
         self.assertEqual(summary["q8.gguf"]["latency_seconds"]["median"], None)
         self.assertEqual(summary["empty.gguf"]["cases_total"], 0)
         self.assertIn("manual", summary["q4.gguf"]["human_quality_review"])
+
+    def test_report_checkpoint_tracks_status_and_partial_results(self):
+        report = build_evaluation_report(
+            "http://127.0.0.1:8081/v1", ["model.gguf"],
+            {"temperature": 0.7}, [{"model": "model.gguf", "case_id": "identity", "error": None,
+                                  "latency_seconds": 1.0}], "in_progress",
+        )
+        self.assertEqual(report["status"], "in_progress")
+        self.assertEqual(report["result_count"], 1)
+        self.assertEqual(report["model_summary"]["model.gguf"]["cases_completed"], 1)
+
+    def test_atomic_report_writer_leaves_parseable_json(self):
+        with tempfile.TemporaryDirectory() as directory:
+            destination = Path(directory) / "nested" / "report.json"
+            write_report_atomically(destination, {"status": "in_progress", "results": [1]})
+            self.assertEqual(json.loads(destination.read_text(encoding="utf-8")),
+                             {"status": "in_progress", "results": [1]})
+            self.assertEqual(list(destination.parent.glob("*.tmp")), [])
 
     def test_model_profile_uses_neutral_standard_without_metadata(self):
         self.assertEqual(
