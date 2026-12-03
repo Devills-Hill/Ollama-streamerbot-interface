@@ -20,6 +20,7 @@ from tkinter import messagebox, ttk
 from dataclasses import dataclass, asdict
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 import requests
 import websocket
@@ -66,6 +67,8 @@ class Settings:
     model: str = ""
     ollama_gpu_selection: str = "auto"  # Legacy setting; no longer used.
     llama_cpp_gpu_uuid: str = ""
+    llama_server_executable: str = "llama-server"
+    llama_model_path: str = ""
     temperature: float = 0.75
     top_p: float = 0.9
     top_k: int = 40
@@ -3404,10 +3407,12 @@ class App(tk.Tk):
         self.settings = Settings.load()
         self.fields: dict[str, tk.Variable] = {}
         self.bot: Chatbot | None = None
+        self.llama_server_process: subprocess.Popen | None = None
         self.events: queue.Queue[tuple[str, str]] = queue.Queue()
         self.action_runs_in_progress: set[str] = set()
         self.code_trigger_runs_in_progress: set[str] = set()
         self._build()
+        self.protocol("WM_DELETE_WINDOW", self.on_close)
         self.after(150, self._drain_events)
         self.refresh_models()
 
@@ -3451,8 +3456,19 @@ class App(tk.Tk):
         gpu_buttons = ttk.Frame(gpu_frame)
         gpu_buttons.pack(fill="x", pady=(6, 0))
         ttk.Button(gpu_buttons, text="Refresh GPU telemetry", command=self.refresh_gpu_telemetry).pack(side="left")
-        ttk.Button(gpu_buttons, text="Detect RTX 2070 SUPER and copy safe llama-server command",
-                   command=self.copy_llama_server_command).pack(side="left", padx=8)
+        self._entry(general, "llama-server executable", "llama_server_executable",
+                    self.settings.llama_server_executable)
+        self._entry(general, "GGUF model file path", "llama_model_path", self.settings.llama_model_path)
+        server_buttons = ttk.Frame(general)
+        server_buttons.pack(fill="x", pady=(2, 8))
+        self.server_status_var = tk.StringVar(value="llama-server is not managed by this app.")
+        ttk.Label(server_buttons, textvariable=self.server_status_var, wraplength=760).pack(anchor="w")
+        self.server_button = ttk.Button(server_buttons, text="Start llama-server (RTX 2070 SUPER)",
+                                        command=self.start_llama_server)
+        self.server_button.pack(side="left", pady=(5, 0))
+        ttk.Button(server_buttons, text="Stop managed server", command=self.stop_llama_server).pack(
+            side="left", padx=8, pady=(5, 0)
+        )
         self.refresh_nvidia_gpus()
 
         self._entry(generation, "Temperature", "temperature", self.settings.temperature)
@@ -4671,6 +4687,127 @@ class App(tk.Tk):
                 self.events.put(("gpu_telemetry", f"GPU telemetry unavailable: {type(exc).__name__}: {exc}"))
         threading.Thread(target=task, daemon=True).start()
 
+    @staticmethod
+    def build_llama_server_command(executable: str, model_path: str, gpu_uuid: str,
+                                   host: str, port: int, context_size: int) -> list[str]:
+        """Build a loopback-only llama-server command with the inference GPU as CUDA0."""
+        executable = str(executable or "").strip()
+        model_path = str(model_path or "").strip()
+        if not executable:
+            raise ValueError("Set the llama-server executable path or command name.")
+        if not model_path:
+            raise ValueError("Set the absolute path to a GGUF model file.")
+        if not Path(model_path).is_absolute():
+            raise ValueError("The GGUF model path must be absolute.")
+        if not isinstance(gpu_uuid, str) or not re.fullmatch(r"GPU-[A-Za-z0-9-]+", gpu_uuid):
+            raise ValueError("A valid RTX 2070 SUPER GPU UUID is required.")
+        if host not in {"127.0.0.1", "localhost"}:
+            raise ValueError("Managed llama-server must bind to loopback only.")
+        if not isinstance(port, int) or isinstance(port, bool) or not 1 <= port <= 65535:
+            raise ValueError("llama-server port must be between 1 and 65535.")
+        if not isinstance(context_size, int) or isinstance(context_size, bool) or not 256 <= context_size <= 131072:
+            raise ValueError("Context size must be between 256 and 131072 tokens.")
+        return [
+            executable, "--model", model_path, "--host", host, "--port", str(port),
+            "--n-gpu-layers", "99", "--ctx-size", str(context_size), "--device", "CUDA0",
+        ]
+
+    def start_llama_server(self):
+        if self.llama_server_process and self.llama_server_process.poll() is None:
+            self.server_status_var.set("Managed llama-server is already running.")
+            return
+        if not self.save_settings():
+            return
+        self.refresh_nvidia_gpus()
+        gpu_uuid = self.settings.llama_cpp_gpu_uuid
+        if not gpu_uuid:
+            messagebox.showerror("Inference GPU unavailable",
+                                 "RTX 2070 SUPER was not identified. The P4000 will not be used as a fallback.")
+            return
+        model_path = Path(self.settings.llama_model_path).expanduser()
+        if not model_path.is_file():
+            messagebox.showerror("GGUF model not found", "Choose an existing GGUF model file using its absolute path.")
+            return
+        try:
+            parsed = urlsplit(self.settings.ollama_url)
+            host = parsed.hostname or ""
+            port = parsed.port or (443 if parsed.scheme == "https" else 80)
+            if parsed.scheme != "http":
+                raise ValueError("Managed llama-server currently supports local http:// URLs only.")
+            command = App.build_llama_server_command(
+                self.settings.llama_server_executable, str(model_path), gpu_uuid,
+                host, port, self.settings.num_ctx,
+            )
+            environment = dict(__import__("os").environ)
+            environment["CUDA_VISIBLE_DEVICES"] = gpu_uuid
+            self.llama_server_process = subprocess.Popen(
+                command, env=environment, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                text=True, bufsize=1,
+            )
+            self.server_status_var.set(f"Starting llama-server on {host}:{port} using RTX 2070 SUPER…")
+            self.server_button.configure(state="disabled")
+            self.log("Starting managed llama-server with process-scoped RTX 2070 SUPER visibility.")
+            threading.Thread(target=self._read_llama_server_output,
+                             args=(self.llama_server_process,), daemon=True).start()
+            threading.Thread(target=self._watch_llama_server,
+                             args=(self.llama_server_process,), daemon=True).start()
+        except (OSError, ValueError) as exc:
+            self.llama_server_process = None
+            self.server_button.configure(state="normal")
+            messagebox.showerror("Could not start llama-server", str(exc))
+
+    def _read_llama_server_output(self, process):
+        try:
+            if process.stdout:
+                for line in process.stdout:
+                    clean = line.rstrip()[:1000]
+                    if clean:
+                        self.events.put(("log", f"[llama-server] {clean}"))
+        except (OSError, ValueError):
+            pass
+
+    def _watch_llama_server(self, process):
+        code = process.wait()
+        self.events.put(("llama_server_exit", str(code)))
+
+    def stop_llama_server(self, quiet: bool = False):
+        process = self.llama_server_process
+        if not process or process.poll() is not None:
+            self.llama_server_process = None
+            if hasattr(self, "server_status_var"):
+                self.server_status_var.set("llama-server is stopped.")
+                self.server_button.configure(state="normal")
+            return
+        self.server_status_var.set("Stopping managed llama-server…")
+        self.server_button.configure(state="disabled")
+        def stop():
+            try:
+                process.terminate()
+                try:
+                    process.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait(timeout=3)
+                self.events.put(("log", "Managed llama-server stopped."))
+            except OSError as exc:
+                self.events.put(("log", f"Could not stop llama-server cleanly: {exc}"))
+        threading.Thread(target=stop, daemon=True).start()
+
+    def on_close(self):
+        if self.bot and self.bot.worker and self.bot.worker.is_alive():
+            self.bot.stop()
+        process = self.llama_server_process
+        if process and process.poll() is None:
+            try:
+                process.terminate()
+                process.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait(timeout=2)
+            except OSError:
+                pass
+        self.destroy()
+
     def copy_llama_server_command(self):
         self.refresh_nvidia_gpus()
         gpu_uuid = self.settings.llama_cpp_gpu_uuid
@@ -4787,6 +4924,10 @@ class App(tk.Tk):
                     self.log(f"Found {len(models)} llama.cpp model(s)")
                 elif kind == "gpu_telemetry":
                     self.gpu_telemetry_var.set(value)
+                elif kind == "llama_server_exit":
+                    self.llama_server_process = None
+                    self.server_button.configure(state="normal")
+                    self.server_status_var.set(f"llama-server exited (code {value}).")
         except queue.Empty:
             pass
         except tk.TclError:
