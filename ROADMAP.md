@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-****Roadmap completion: NaN%** (0/0 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).** (141/145 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).
+****Roadmap completion: 97.3%** (143/147 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort). (0/0 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).** (141/145 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).
 
 ---
 
@@ -737,6 +737,11 @@ The settings loader previously checked numeric JSON types but accepted arbitrari
 
 Expanded `install.sh` from a Python-dependency bootstrapper into an interactive end-to-end setup guide. It detects supported Linux distributions, offers package installation with confirmation, validates Python/Tkinter, creates or reuses the project virtual environment, installs and import-checks dependencies, reports NVIDIA GPU identities, optionally builds the official llama.cpp source with CUDA, records the resulting server path, asks about an existing GGUF model, and walks through Streamer.bot/Twitch configuration before offering first launch. The wizard explicitly preserves the RTX 2070 SUPER for inference and the Quadro P4000 for transcoding. It does not silently install drivers/CUDA, select/download model weights, configure Streamer.bot credentials, or enable live actions. README quick-start instructions now describe the wizard and its manual prerequisites. Shell syntax/runtime execution and a real installation have not yet been verified.
 
+
+## Model Manager
+
+- [x] Add an in-app Hugging Face GGUF catalogue with repository search and quantization/file selection (implementation added; UI/runtime verification pending).
+- [x] Download selected public GGUF files into an owner-chosen local folder with disk-space checks, progress reporting, atomic completion and partial-file cleanup (implementation and offline regression tests added; tests and live download verification pending).
 
 ### In-app GGUF model manager
 
