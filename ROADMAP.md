@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 92.6%** (212/229 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).
+**Roadmap completion: 93.0%** (213/229 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).
 
 ---
 
@@ -60,7 +60,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 - [x] Add individual sliders for curiosity, humour, enthusiasm, sarcasm, friendliness and eccentricity.
 - [x] Add editable custom character instructions (kept subordinate to permanent identity and safety boundaries).
 - [x] Add response-length and humour-frequency controls.
-- [x] Add a **personality preview chat** using the configured local llama.cpp endpoint directly; preview requests do not touch Streamer.bot, Twitch, or live conversation history (implementation added; runtime/UI verification pending).
+- [x] Add a **personality preview chat** using the configured local llama.cpp endpoint directly; preview requests do not touch Streamer.bot, Twitch, or live conversation history (implementation and target-host API generation verified with Qwen3.5; browser UI interaction remains to be checked).
 - [x] Show the effective character prompt for the sample preview message (local UI preview; runtime/UI verification pending).
 - [x] Save personality settings persistently and validate them when loading (all personality fields round-trip; invalid enum/range/type values fall back individually to safe defaults without discarding unrelated settings; regression tests added, execution pending).
 - [x] Ensure settings and personality controls have clear explanatory tooltips (preset, state, intensity, each trait, humour frequency, response length and custom instructions are explained in the UI).
@@ -256,7 +256,7 @@ The current application uses the WebSocket for a narrow subscription to chat and
 
 ## December 2026 — llama.cpp hybrid-reasoning response fix
 
-- [x] Disable per-request hidden reasoning for Number 5's user-facing llama.cpp completions (`reasoning_effort: none`) so hybrid models such as Qwen3.5 return their answer in `message.content`; reject empty assistant content instead of reporting a successful blank preview. Regression tests added; local test execution and Docker runtime verification pending.
+- [x] Disable per-request hidden reasoning for Number 5's user-facing llama.cpp completions (`reasoning_effort: none`) so hybrid models such as Qwen3.5 return their answer in `message.content`; reject empty assistant content instead of reporting a successful blank preview. Regression tests added; direct llama.cpp generation and the rebuilt Docker personality-preview API both verified on the target host; automated test execution remains pending.
 
 ---
 
@@ -1169,4 +1169,4 @@ The operator verified backend-to-llama.cpp model discovery from inside `saint-nr
 - [x] Correct the preview's fixed 45-second timeout to use the validated owner-configurable `inference_timeout` setting (5–120 seconds), defaulting to 90 seconds for slower local GPUs and first-token latency.
 - [x] Distinguish local llama.cpp preview timeouts and request failures from Hugging Face Model Manager failures. Preview timeouts now return HTTP 504 with a local-inference-specific message; other preview transport failures return a local-inference-specific HTTP 502.
 - [x] Add regression coverage for the default preview timeout and configured timeout propagation.
-- [ ] Rebuild the running Docker backend and verify an actual preview generation against the loaded GGUF model. Source and regression tests committed; target-host runtime verification remains pending. No GitHub Actions were used.
+- [x] Rebuild the running Docker backend and verify actual personality-preview generation against the loaded GGUF model. Target-host API returned HTTP 200 with a non-empty Number 5 response from `Qwen3.5-9B-Q4_K_M.gguf`; no GitHub Actions used.
