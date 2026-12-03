@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 97.3%** (178/183 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort). (178/183 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).
+**Roadmap completion: 97.3%** (178/183 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).
 
 ---
 
@@ -1061,3 +1061,12 @@ The upstream error-log sanitizer also now collapses actual whitespace correctly 
 
 The supplied container traceback proves the running `/app/model_manager.py` is older than the current `develop` source: it still calls the repository-tree path using the obsolete `expand=true&limit=1000` query and propagates the HTTP 400. The current source omits `expand`, builds the selectable GGUF catalogue from the successful model-info siblings, and treats tree metadata enrichment as best-effort. The direct Hugging Face model-info requests both returned HTTP 200 for `nace-ai/Qwen3.5-9B-GGUF`, confirming repository access and search are not the cause. Rebuild/recreate the backend image, then verify the source inside the running container before retrying the UI. Live deployment verification remains pending; no GitHub Actions were used.
 
+
+
+### Paste-to-inspect Hugging Face repository links
+
+- [x] Allow the Model Manager inspection endpoint to accept either a validated `owner/model` ID or a direct HTTPS `https://huggingface.co/owner/model` URL; reject other hosts, insecure URLs, query strings, fragments, and non-repository paths.
+- [x] Update the Model Manager so a pasted repository URL can be inspected directly without searching first; retain the existing search-and-select workflow.
+- [x] Normalize references to the canonical repository ID before metadata lookup and download validation, preserving the existing server-side catalogue and integrity checks.
+- [x] Add offline regression tests for accepted direct links and rejected unsafe or ambiguous URLs.
+- [ ] Rebuild the running Docker backend and verify a pasted repository URL through the actual dashboard, then complete a resumable GGUF download. Tests are added but have not been executed; no GitHub Actions were used.
