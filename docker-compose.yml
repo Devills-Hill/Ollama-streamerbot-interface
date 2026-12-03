@@ -29,19 +29,17 @@ services:
       - "host.docker.internal:host-gateway"
     volumes:
       - nr5-data:/data
-    depends_on:
-      llama:
-        condition: service_started
     networks:
       - nr5-internal
 
   llama:
+    profiles: ["inference"]
     image: ghcr.io/ggml-org/llama.cpp:server-cuda
     container_name: saint-nr5-llama
     restart: unless-stopped
     command:
       - --model
-      - /models/${MODEL_FILE:?Set MODEL_FILE to a GGUF filename under ./models}
+      - /models/${MODEL_FILE:-__model_not_selected__.gguf}
       - --host
       - 0.0.0.0
       - --port
