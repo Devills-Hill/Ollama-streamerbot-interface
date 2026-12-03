@@ -585,7 +585,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not isinstance(payload, dict) or set(payload) != {"repo_id"} or not isinstance(payload["repo_id"], str):
                     raise ValueError("Model details request requires one repo_id string.")
                 details = get_model_details(payload["repo_id"])
-                files = list_gguf_files(payload["repo_id"])
+                files = list_gguf_files(payload["repo_id"]) if details.get("access") == "public" else []
                 context = safe_settings().get("num_ctx", 4096)
                 for item in files:
                     item["suitability"] = estimate_model_suitability(
