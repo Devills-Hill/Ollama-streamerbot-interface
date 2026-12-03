@@ -1188,3 +1188,11 @@ The operator verified backend-to-llama.cpp model discovery from inside `saint-nr
 - [x] Keep the Twitch ChatMessage listener active whenever Streamer.bot is connected; do not discard addressed chat solely because StreamOnline has not fired.
 - [x] Allow explicit @bot mentions and replies to generate and send responses while the channel is offline. Keep proactive messages and stream-event reactions gated on a live stream.
 - [ ] Rebuild the backend and verify an addressed Twitch chat message is counted, generated and sent while the channel is offline. Automated regression execution and target-host verification remain pending; no GitHub Actions used.
+
+
+### Streamer.bot command bridge — December 2026
+
+- [x] Add an authenticated runtime-reply API endpoint for existing Streamer.bot commands; reuse Number 5's live personality prompt, selected model, conversation context, and optional anonymous stream context without posting a duplicate Twitch message.
+- [x] Add a drop-in Python command-line client that preserves the existing `ollama-example.py %username% ...` argument pattern, prints only the generated reply to standard output, and sends diagnostics to standard error.
+- [x] Add runtime regression tests for command reply generation, disconnected-state rejection, and input validation.
+- [ ] Execute the automated tests, rebuild the Docker backend, and verify a real Streamer.bot command end-to-end on the target host. No GitHub Actions used.
