@@ -54,6 +54,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self._chat_messages_seen = 0
         self._generation_active = False
         self._current_viewer = ""
+        self.capabilities: dict[str, dict[str, Any]] = {}
+        self.capability_status = "not_loaded"
+        self.capability_thread: threading.Thread | None = None
 
     def snapshot(self) -> dict[str, Any]:
         with self._lock:
@@ -67,6 +70,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 "chat_messages_seen": self._chat_messages_seen,
                 "generation_active": self._generation_active,
                 "current_viewer": self._current_viewer,
+                "capability_status": self.capability_status,
                 "last_error": self._last_error,
                 "recent_logs": list(self._logs[-30:]),
             }
@@ -127,14 +131,49 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
     def _connection_status(self, status: str) -> None:
         if status == "Connected":
             self.connected.set()
+            self.refresh_capabilities()
         else:
             if self.connected.is_set():
                 self.connected.clear()
                 self.stream_live.clear()
                 with self._lock:
                     self.session_generation += 1
+                    self.capabilities = {}
+                    self.capability_status = "not_loaded"
                 self._discard_queued_events()
         self.on_status(status)
+
+    def refresh_capabilities(self) -> None:
+        connection = self.connection
+        if connection is None or not connection.connected.is_set():
+            self.capability_status = "disconnected"
+            return
+        if self.capability_thread and self.capability_thread.is_alive():
+            return
+        self.capability_status = "refreshing"
+
+        def discover() -> None:
+            try:
+                result = connection.discover_capabilities()
+                if connection is self.connection and connection.connected.is_set():
+                    with self._lock:
+                        self.capabilities = result
+                        self.capability_status = "ready"
+                    self._log("Streamer.bot capability discovery completed.")
+            except Exception as exc:
+                with self._lock:
+                    self.capability_status = "failed"
+                    self._last_error = f"{type(exc).__name__}: {exc}"[:300]
+                self._log(f"Streamer.bot capability discovery failed: {type(exc).__name__}")
+
+        self.capability_thread = threading.Thread(
+            target=discover, name="nr5-capability-discovery", daemon=True
+        )
+        self.capability_thread.start()
+
+    def capability_snapshot(self) -> dict[str, Any]:
+        with self._lock:
+            return {"status": self.capability_status, "capabilities": dict(self.capabilities)}
 
     def _discard_queued_events(self) -> None:
         while True:
