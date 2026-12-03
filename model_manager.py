@@ -8,7 +8,7 @@ import shutil
 import threading
 from pathlib import Path
 from typing import Callable
-from urllib.parse import quote, urlparse
+from urllib.parse import quote, urljoin, urlparse
 
 import requests
 
@@ -204,6 +204,51 @@ def estimate_model_suitability(filename: str, file_size: int | None, context_tok
             "estimated_usable_vram_gib": round(usable, 2), "warning": warning}
 
 
+def _trusted_download_url(value: str) -> bool:
+    """Accept only HTTPS URLs on Hugging Face's documented file/CDN host families."""
+    try:
+        parsed = urlparse(value)
+        port = parsed.port
+    except (TypeError, ValueError):
+        return False
+    host = (parsed.hostname or "").casefold()
+    trusted_host = (
+        host == "huggingface.co"
+        or host.endswith(".xethub.hf.co")
+        or host.endswith(".hf.co")
+        or host.endswith(".huggingface.co")
+    )
+    return bool(
+        parsed.scheme == "https" and trusted_host
+        and not parsed.username and not parsed.password and not parsed.fragment
+        and (port is None or port == 443)
+    )
+
+
+def _get_trusted_download_response(url: str, *, headers: dict[str, str],
+                                   timeout: float, max_redirects: int = 5):
+    """Follow only HTTPS redirects whose destination is validated before requesting it."""
+    current = url
+    for redirect_count in range(max_redirects + 1):
+        if not _trusted_download_url(current):
+            raise ValueError("Hugging Face download URL or redirect points to an untrusted host.")
+        response = requests.get(
+            current, stream=True, allow_redirects=False, timeout=timeout, headers=headers,
+        )
+        if response.status_code not in {301, 302, 303, 307, 308}:
+            return response
+        location = response.headers.get("Location", "")
+        response.close()
+        if not location:
+            raise ValueError("Hugging Face returned a redirect without a Location header.")
+        if redirect_count >= max_redirects:
+            raise ValueError("Hugging Face exceeded the allowed number of download redirects.")
+        current = urljoin(current, location)
+        if not _trusted_download_url(current):
+            raise ValueError("Hugging Face redirected the download to an untrusted host.")
+    raise ValueError("Hugging Face exceeded the allowed number of download redirects.")
+
+
 def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
                   progress: Callable[[int, int | None], None] | None = None,
                   timeout: float = 30, cancel_event: threading.Event | None = None,
@@ -247,13 +292,9 @@ def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
         os.replace(partial, target)
         return target
     headers = {"Range": f"bytes={offset}-"} if offset else {}
-    response = requests.get(url, stream=True, allow_redirects=True, timeout=timeout, headers=headers)
-    final = urlparse(response.url)
-    host = final.hostname or ""
-    if final.scheme != "https" or not (host in TRUSTED_DOWNLOAD_HOSTS or host.endswith(".xethub.hf.co")
-                                       or host.endswith(".hf.co") or host.endswith(".huggingface.co")):
-        response.close()
-        raise ValueError("Hugging Face redirected the download to an untrusted host.")
+    response = _get_trusted_download_response(
+        url, headers=headers, timeout=timeout,
+    )
     if offset and response.status_code == 416:
         content_range = response.headers.get("Content-Range", "")
         match = re.fullmatch(r"bytes \*/(\d+)", content_range)
