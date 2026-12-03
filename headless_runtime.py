@@ -967,12 +967,17 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             response_length=str(settings.get("response_length", "concise")),
             humour_level=int(settings.get("humour_level", 60)),
         )
-        if settings.get("viewer_memory_enabled") and viewer_id:
+        if viewer_id:
             try:
                 memory_raw = self.viewer_memory_file.read_text(encoding="utf-8")
             except FileNotFoundError:
                 memory_raw = "{}"
-            memory_context = self.format_viewer_memory_context(memory_raw, viewer_id)
+            if settings.get("viewer_memory_enabled"):
+                memory_context = self.format_viewer_memory_context(memory_raw, viewer_id)
+            else:
+                # The owner toggle controls curated profile notes, not the explicit
+                # fictional RNG stats earned by invoking the community command.
+                memory_context = self.format_pp_measurement_context(memory_raw, viewer_id)
             if memory_context:
                 system_prompt += "\n\n" + memory_context
         prompt = (
