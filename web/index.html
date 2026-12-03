@@ -54,7 +54,7 @@ small{color:#9aa8bb}#notice{min-height:1.5em;color:#f5c46b;margin:10px 0}.tabs{p
 </div>
 </main>
 <script>
-let accessToken="";let runtimePoll=null;let lastCapabilityStatus="";let modelResults=[];let modelFiles=[];let selectedModelDetails=null;let lastCompletedDownload="";
+let accessToken="";let lanAccess=false;let runtimePoll=null;let lastCapabilityStatus="";let modelResults=[];let modelFiles=[];let selectedModelDetails=null;let lastCompletedDownload="";
 const $=id=>document.getElementById(id);
 async function api(path,options={}){
  const controller=new AbortController();const timeout=window.setTimeout(()=>controller.abort(),15000);
@@ -140,7 +140,7 @@ async function connectRuntimeEvents(){while(accessToken){try{const response=awai
 async function loadSettings(){const {settings}=await api("/api/v1/settings");$("preset").value=settings.personality_preset||"Johnny 5-inspired";$("state").value=settings.personality_state||"auto";$("intensity").value=settings.personality_intensity??75;$("humour").value=settings.humour_level??60;$("response-length").value=settings.response_length||"concise";for(const key of ["trait_curiosity","trait_humour","trait_enthusiasm","trait_sarcasm","trait_friendliness","trait_eccentricity"])$(key).value=settings[key]??({trait_curiosity:85,trait_humour:65,trait_enthusiasm:80,trait_sarcasm:30,trait_friendliness:90,trait_eccentricity:60}[key]);$("bot-login").value=settings.bot_login||"saint_prototype_nr5";$("model-id").value=settings.model||"";$("custom-instructions").value=settings.custom_instructions||"";$("action-execution-enabled").checked=settings.action_execution_enabled??false;$("action-allowlist-json").value=settings.action_allowlist_json||"[]";$("action-cooldown").value=settings.action_cooldown_seconds??60;$("stream-url").value=settings.stream_url||"ws://host.docker.internal:8080/";$("send-platform").value=settings.send_platform||"twitch";$("inference-timeout").value=settings.inference_timeout??45;$("stream-events-json").value=settings.stream_events_json||'{"Twitch":["ChatMessage","StreamOnline","StreamOffline"]}';$("temperature").value=settings.temperature??0.75;$("top-p").value=settings.top_p??0.9;$("top-k").value=settings.top_k??40;$("repeat-penalty").value=settings.repeat_penalty??1.1;$("num-ctx").value=settings.num_ctx??4096;$("num-predict").value=settings.num_predict??180;$("context-messages").value=settings.context_messages??20;$("max-pending-replies").value=settings.max_pending_replies??25;$("deduplicate-events").checked=settings.deduplicate_events??true;$("event-dedup-window").value=settings.event_dedup_window_seconds??10;$("stream-memory").checked=settings.stream_memory_enabled??false;$("stream-memory-max-topics").value=settings.stream_memory_max_topics??12;$("viewer-memory-enabled").checked=settings.viewer_memory_enabled??false;$("proactive-enabled").checked=settings.proactive_enabled??false;$("proactive-quiet").value=settings.proactive_quiet_period_seconds??300;$("proactive-cooldown").value=settings.proactive_cooldown_seconds??900;$("proactive-hourly-cap").value=settings.proactive_max_per_hour??2;$("event-reactions-enabled").checked=settings.event_reactions_enabled??false;$("event-reaction-categories").value=settings.event_reaction_categories_json||'["community"]';$("event-reaction-cooldown").value=settings.event_reaction_cooldown_seconds??120;$("event-reaction-hourly-cap").value=settings.event_reaction_max_per_hour??2}
 async function unlockDashboard(){
  const button=$("unlock");const token=$("token").value.trim();
- if(!token){$("login-error").textContent="Paste the web UI token first.";return}
+ if(!token&&!lanAccess){$("login-error").textContent="Paste the web UI token first.";return}
  accessToken=token;button.disabled=true;button.textContent="Connecting…";$("login-error").textContent="Checking token with the backend…";
  try{
   await loadSettings();
@@ -203,7 +203,24 @@ $("viewer-delete").onclick=async()=>{try{const id=$("viewer-delete-id").value.tr
 $("save-runtime").onclick=async()=>{try{const payload={bot_login:$("bot-login").value.trim(),stream_url:$("stream-url").value.trim(),stream_events_json:$("stream-events-json").value,send_platform:$("send-platform").value,inference_timeout:Number($("inference-timeout").value),custom_instructions:$("custom-instructions").value,temperature:Number($("temperature").value),top_p:Number($("top-p").value),top_k:Number($("top-k").value),repeat_penalty:Number($("repeat-penalty").value),num_ctx:Number($("num-ctx").value),num_predict:Number($("num-predict").value),context_messages:Number($("context-messages").value),max_pending_replies:Number($("max-pending-replies").value),deduplicate_events:$("deduplicate-events").checked,event_dedup_window_seconds:Number($("event-dedup-window").value),stream_memory_enabled:$("stream-memory").checked,stream_memory_max_topics:Number($("stream-memory-max-topics").value),viewer_memory_enabled:$("viewer-memory-enabled").checked,proactive_quiet_period_seconds:Number($("proactive-quiet").value),proactive_cooldown_seconds:Number($("proactive-cooldown").value),proactive_max_per_hour:Number($("proactive-hourly-cap").value),event_reactions_enabled:$("event-reactions-enabled").checked,event_reaction_categories_json:$("event-reaction-categories").value,event_reaction_cooldown_seconds:Number($("event-reaction-cooldown").value),event_reaction_max_per_hour:Number($("event-reaction-hourly-cap").value),action_execution_enabled:$("action-execution-enabled").checked,action_allowlist_json:$("action-allowlist-json").value,action_cooldown_seconds:Number($("action-cooldown").value),proactive_enabled:$("proactive-enabled").checked};payload.model=$("model-id").value.trim();await api("/api/v1/settings",{method:"POST",body:JSON.stringify(payload)});$("notice").textContent="Saved. Updated settings are used by the next chatbot start."}catch(e){$("notice").textContent=e.message}};
 $("save").onclick=async()=>{try{await api("/api/v1/settings",{method:"POST",body:JSON.stringify({personality_preset:$("preset").value,personality_state:$("state").value,personality_intensity:Number($("intensity").value),humour_level:Number($("humour").value),response_length:$("response-length").value,trait_curiosity:Number($("trait_curiosity").value),trait_humour:Number($("trait_humour").value),trait_enthusiasm:Number($("trait_enthusiasm").value),trait_sarcasm:Number($("trait_sarcasm").value),trait_friendliness:Number($("trait_friendliness").value),trait_eccentricity:Number($("trait_eccentricity").value)})});$("notice").textContent="Saved. Settings are persisted in the Docker data volume."}catch(e){$("notice").textContent=e.message}};
 $("preview").onclick=async()=>{try{await api("/api/v1/settings",{method:"POST",body:JSON.stringify({personality_preset:$("preset").value,personality_state:$("state").value,personality_intensity:Number($("intensity").value),humour_level:Number($("humour").value),response_length:$("response-length").value,trait_curiosity:Number($("trait_curiosity").value),trait_humour:Number($("trait_humour").value),trait_enthusiasm:Number($("trait_enthusiasm").value),trait_sarcasm:Number($("trait_sarcasm").value),trait_friendliness:Number($("trait_friendliness").value),trait_eccentricity:Number($("trait_eccentricity").value)})});const result=await api("/api/v1/personality/preview",{method:"POST",body:JSON.stringify({message:$("preview-message").value})});$("preview-output").textContent=result.preview+"\n\nModel: "+result.model}catch(e){$("preview-output").textContent=e.message}};
-const remembered=sessionStorage.getItem("nr5-token");if(remembered){$("token").value=remembered;$("unlock").click()}
+async function initializeDashboard(){
+ try{
+  const response=await fetch("/api/v1/access",{cache:"no-store"});
+  if(!response.ok)throw new Error("Could not read dashboard access mode (HTTP "+response.status+").");
+  const access=await response.json();
+  if(access.mode==="lan"){
+   lanAccess=true;
+   $("login").querySelector("h2").textContent="Opening dashboard…";
+   $("login").querySelector("p").textContent="LAN access is enabled. No token is required from a private home-network address.";
+   await unlockDashboard();
+   if(!$("dashboard").classList.contains("hidden"))$("notice").textContent="LAN mode is active: any device on your private home network can control this dashboard. Keep port 8000 off the public internet.";
+   return;
+  }
+  const remembered=sessionStorage.getItem("nr5-token");
+  if(remembered){$("token").value=remembered;$("unlock").click()}
+ }catch(error){$("login-error").textContent=error.message||"Could not initialize dashboard access."}
+}
+initializeDashboard();
 </script>
 </body>
 </html>
