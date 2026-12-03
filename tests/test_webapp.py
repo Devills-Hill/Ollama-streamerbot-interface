@@ -131,6 +131,33 @@ class WebSettingsTests(unittest.TestCase):
             with self.subTest(payload=payload), self.assertRaises(ValueError):
                 webapp.validate_settings(payload)
 
+    def test_invalid_persisted_values_are_ignored_individually(self):
+        webapp.SETTINGS_FILE.write_text(json.dumps({
+            "bot_login": "saint_prototype_nr5",
+            "temperature": 999,
+            "top_k": True,
+        }), encoding="utf-8")
+        settings = webapp.safe_settings()
+        self.assertEqual(settings["bot_login"], "saint_prototype_nr5")
+        self.assertNotIn("temperature", settings)
+        self.assertNotIn("top_k", settings)
+
+    def test_generated_token_is_written_with_newline_and_private_permissions(self):
+        with tempfile.TemporaryDirectory() as directory:
+            token_path = Path(directory) / "web-ui-token"
+            with patch.object(webapp, "TOKEN_FILE", token_path), patch.dict(os.environ, {"WEB_UI_TOKEN": ""}):
+                token = webapp.get_token()
+            self.assertEqual(token_path.read_text(encoding="utf-8").strip(), token)
+            self.assertEqual(token_path.stat().st_mode & 0o777, 0o600)
+
+    def test_blank_existing_token_fails_closed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            token_path = Path(directory) / "web-ui-token"
+            token_path.write_text("\\n", encoding="utf-8")
+            with patch.object(webapp, "TOKEN_FILE", token_path), patch.dict(os.environ, {"WEB_UI_TOKEN": ""}):
+                with self.assertRaisesRegex(RuntimeError, "empty or too short"):
+                    webapp.get_token()
+
     def test_corrupt_settings_cannot_be_overwritten_by_partial_update(self):
         original = "{not valid json"
         webapp.SETTINGS_FILE.write_text(original, encoding="utf-8")
