@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 97.3%** (143/147 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).
+**Roadmap completion: 94.1%** (143/152 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort). (143/147 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).
 
 ---
 
@@ -742,6 +742,11 @@ Expanded `install.sh` from a Python-dependency bootstrapper into an interactive 
 
 - [x] Add an in-app Hugging Face GGUF catalogue with repository search and quantization/file selection (implementation added; UI/runtime verification pending).
 - [x] Download selected public GGUF files into an owner-chosen local folder with disk-space checks, progress reporting, atomic completion and partial-file cleanup (implementation and offline regression tests added; tests and live download verification pending).
+- [ ] Add model suitability guidance for the RTX 2070 SUPER's 8 GB VRAM, including quantization, context/KV-cache overhead and system RAM considerations; warn before downloading impractical choices.
+- [ ] Display model-card details and license/access information before installation; clearly distinguish public, gated and unavailable repositories.
+- [ ] Add safe download cancellation and resumable transfers so large model downloads do not need to restart from zero.
+- [ ] Verify downloaded model integrity against Hugging Face's published checksum when available, in addition to the GGUF magic signature and content length.
+- [ ] Support GGUF files in nested repository folders and repositories whose default branch is not `main`, while retaining path-traversal protections.
 
 ### In-app GGUF model manager
 
