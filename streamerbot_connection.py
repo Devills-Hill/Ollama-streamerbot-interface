@@ -161,7 +161,7 @@ class StreamerBotConnection:
         if generation != self._socket_generation:
             raise ConnectionError("Streamer.bot connection changed; retry on the current session.")
         request_id = "nr5-" + uuid.uuid4().hex
-        waiter = {"event": threading.Event(), "response": None}
+        waiter = {"event": threading.Event(), "response": None, "completed": False}
         with self._request_lock:
             self._pending_requests[request_id] = waiter
         try:
@@ -184,10 +184,13 @@ class StreamerBotConnection:
         if request_id:
             with self._request_lock:
                 waiter = self._pending_requests.get(request_id)
-            if waiter is not None:
-                waiter["response"] = packet
-                waiter["event"].set()
-                return
+                if waiter is not None and not waiter["completed"]:
+                    # First terminal result wins. A late response must not
+                    # overwrite a disconnect/timeout completion (or vice versa).
+                    waiter["response"] = packet
+                    waiter["completed"] = True
+                    waiter["event"].set()
+                    return
         if packet.get("event"):
             self._emit_event(packet)
 
@@ -195,9 +198,11 @@ class StreamerBotConnection:
         with self._request_lock:
             pending = list(self._pending_requests.values())
             self._pending_requests.clear()
-        for waiter in pending:
-            waiter["response"] = {"status": "error", "error": reason}
-            waiter["event"].set()
+            for waiter in pending:
+                if not waiter["completed"]:
+                    waiter["response"] = {"status": "error", "error": reason}
+                    waiter["completed"] = True
+                    waiter["event"].set()
 
     def discover_capabilities(self) -> dict[str, dict[str, Any]]:
         """Query capabilities only within the WebSocket session that started discovery."""
