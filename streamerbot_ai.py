@@ -458,7 +458,7 @@ Your core identity and boundaries remain the same regardless of which llama.cpp 
         self.ws = None
         self.stop_event = threading.Event()
         self.connected = threading.Event()
-        self.reply_queue: queue.Queue[tuple[str, str, str | None]] = queue.Queue(maxsize=max(1, settings.max_pending_replies))
+        self.reply_queue: queue.Queue[tuple[str, str, str | None, str, int]] = queue.Queue(maxsize=max(1, settings.max_pending_replies))
         self.recent_event_ids: dict[str, float] = {}
         self.event_dedupe_lock = threading.Lock()
         self.context: list[dict[str, str]] = []
@@ -482,6 +482,7 @@ Your core identity and boundaries remain the same regardless of which llama.cpp 
         self.proactive_times: list[float] = []
         self.last_chat_activity = time.monotonic()
         self.stream_is_live = False
+        self.stream_session_generation = 0
         self.reply_in_progress = False
         self.chat_activity_lock = threading.Lock()
         self.chat_activity_times: deque[float] = deque(maxlen=500)
@@ -860,6 +861,7 @@ Your core identity and boundaries remain the same regardless of which llama.cpp 
         self.stop_event.set()
         self.connected.clear()
         self.stream_is_live = False
+        self.invalidate_pending_replies()
         try:
             if self.ws:
                 self.ws.close()
@@ -2790,8 +2792,29 @@ Your core identity and boundaries remain the same regardless of which llama.cpp 
             )
         self.log(f"Stream awareness updated [{category}]: {normalized.source or 'Streamer.bot'} {normalized.event_type}")
 
+    def invalidate_pending_replies(self) -> int:
+        """Invalidate in-flight generations and discard queued prompts from an old session."""
+        with self.context_lock:
+            self.stream_session_generation += 1
+        discarded = 0
+        while True:
+            try:
+                self.reply_queue.get_nowait()
+            except queue.Empty:
+                break
+            else:
+                self.reply_queue.task_done()
+                discarded += 1
+        return discarded
+
+    @staticmethod
+    def reply_session_is_current(session_generation: int, current_generation: int,
+                                 connected: bool, stream_is_live: bool) -> bool:
+        return bool(connected and stream_is_live and session_generation == current_generation)
+
     def reset_stream_session_state(self, is_live: bool) -> None:
         """Reset all ephemeral conversation, stream, event and personality state at a lifecycle boundary."""
+        self.invalidate_pending_replies()
         with self.context_lock:
             self.context.clear()
             self.stream_event_context.clear()
@@ -2891,7 +2914,7 @@ Your core identity and boundaries remain the same regardless of which llama.cpp 
             self._remember_stream_question(text)
             viewer_id = self.extract_twitch_user_id(normalized.source, chatter, data)
             try:
-                self.reply_queue.put_nowait((display, text, viewer_id, login))
+                self.reply_queue.put_nowait((display, text, viewer_id, login, self.stream_session_generation))
                 self.log(f"Triggered by {display}: {text}")
             except queue.Full:
                 self.log(
@@ -2901,14 +2924,26 @@ Your core identity and boundaries remain the same regardless of which llama.cpp 
     def _reply_worker(self):
         while not self.stop_event.is_set():
             try:
-                username, prompt, viewer_id, viewer_login = self.reply_queue.get(timeout=0.5)
+                username, prompt, viewer_id, viewer_login, session_generation = self.reply_queue.get(timeout=0.5)
             except queue.Empty:
                 continue
             self.reply_in_progress = True
             try:
+                if not self.reply_session_is_current(
+                    session_generation, self.stream_session_generation,
+                    self.connected.is_set(), self.stream_is_live,
+                ):
+                    self.log("Discarded queued reply from an ended or inactive stream session.")
+                    continue
                 answer = self._generate(username, prompt, viewer_id, viewer_login)
                 if answer:
-                    self._send_reply(answer)
+                    if self.reply_session_is_current(
+                        session_generation, self.stream_session_generation,
+                        self.connected.is_set(), self.stream_is_live,
+                    ):
+                        self._send_reply(answer, session_generation)
+                    else:
+                        self.log("Discarded generated reply because its stream session ended or changed.")
             except Exception as exc:
                 self.log(f"Reply error: {exc}")
             finally:
@@ -3419,9 +3454,13 @@ Your core identity and boundaries remain the same regardless of which llama.cpp 
                 self.context = self.context[-keep:]
         return answer
 
-    def _send_reply(self, answer: str) -> bool:
-        if not self.connected.is_set():
-            self.log("Generated a reply, but Streamer.bot is disconnected")
+    def _send_reply(self, answer: str, session_generation: int | None = None) -> bool:
+        generation = self.stream_session_generation if session_generation is None else session_generation
+        if not self.reply_session_is_current(
+            generation, self.stream_session_generation,
+            self.connected.is_set(), self.stream_is_live,
+        ):
+            self.log("Generated a reply, but the Streamer.bot connection or live stream session is no longer current")
             return False
         chunks = self.split_chat_message(answer, max_chars=450)
         if not chunks:
@@ -3429,13 +3468,19 @@ Your core identity and boundaries remain the same regardless of which llama.cpp 
             return False
         # Space consecutive chat messages to stay comfortably below Twitch bot rate limits.
         for index, chunk in enumerate(chunks):
-            if not self.connected.is_set():
-                self.log(f"Reply delivery stopped after {index} of {len(chunks)} messages: Streamer.bot disconnected")
+            if not self.reply_session_is_current(
+                generation, self.stream_session_generation,
+                self.connected.is_set(), self.stream_is_live,
+            ):
+                self.log(f"Reply delivery stopped after {index} of {len(chunks)} messages: session ended or connection changed")
                 return False
             if index:
                 time.sleep(1.5)
-                if not self.connected.is_set():
-                    self.log(f"Reply delivery stopped after {index} of {len(chunks)} messages: Streamer.bot disconnected")
+                if not self.reply_session_is_current(
+                    generation, self.stream_session_generation,
+                    self.connected.is_set(), self.stream_is_live,
+                ):
+                    self.log(f"Reply delivery stopped after {index} of {len(chunks)} messages: session ended or connection changed")
                     return False
             try:
                 self.send_message(chunk)
