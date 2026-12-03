@@ -715,3 +715,8 @@ The evaluation report now includes a per-model summary with case totals, success
 ### Evaluation report durability
 
 The local GGUF evaluation runner now atomically checkpoints its JSON report after every completed case. The report carries an explicit `in_progress` or `completed` status and refreshes the per-model completed/failed and latency summary as results arrive. If the GUI's Stop control terminates the child process, the last complete checkpoint remains valid JSON and preserves finished responses for review; a temporary file is replaced atomically to avoid partial/corrupt reports. Regression tests were added for checkpoint metadata and atomic output. Tests remain unexecuted, consistent with the implementation-first phase.
+
+
+### Application process lifecycle correction
+
+A source review found a malformed indentation in the managed llama-server startup exception handler and an evaluation-process attribute that was referenced by shutdown before being initialized. Corrected the handler and initialized the optional evaluation subprocess alongside the managed llama-server process. This keeps the server failure path scoped to server state and makes application shutdown safe before any evaluation has been started. Static/runtime tests remain deferred to the planned test phase.
