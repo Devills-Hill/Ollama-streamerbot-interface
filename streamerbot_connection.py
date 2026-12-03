@@ -75,7 +75,8 @@ class StreamerBotConnection:
     def stop(self, timeout: float = 5.0) -> None:
         self.stop_event.set()
         self.connected.clear()
-        current = self._socket
+        with self._send_lock:
+            current = self._socket
         if current is not None:
             try:
                 current.close()
@@ -236,10 +237,12 @@ class StreamerBotConnection:
         while not self.stop_event.is_set():
             try:
                 self.on_status("Connecting")
-                self._socket_generation += 1
-                self._socket = websocket.create_connection(
+                new_socket = websocket.create_connection(
                     self.url, timeout=2, enable_multithread=True
                 )
+                with self._send_lock:
+                    self._socket_generation += 1
+                    self._socket = new_socket
                 hello = json.loads(self._socket.recv())
                 info, auth = StreamerBotProtocol.validate_hello_packet(hello)
                 self.on_log(
@@ -277,8 +280,9 @@ class StreamerBotConnection:
             finally:
                 self.connected.clear()
                 self._fail_pending_requests("Streamer.bot disconnected")
-                current, self._socket = self._socket, None
-                self._socket_generation += 1
+                with self._send_lock:
+                    current, self._socket = self._socket, None
+                    self._socket_generation += 1
                 if current is not None:
                     try:
                         current.close()
