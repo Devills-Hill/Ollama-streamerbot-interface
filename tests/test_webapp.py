@@ -192,6 +192,42 @@ class WebSettingsTests(unittest.TestCase):
         self.assertEqual(webapp.SETTINGS_FILE.stat().st_mode & 0o777, 0o600)
 
 
+class WebModelDownloadValidationTests(unittest.TestCase):
+    def test_download_rejects_browser_metadata_not_matching_hugging_face_catalogue(self):
+        catalogue_entry = {
+            "filename": "model-Q4_K_M.gguf",
+            "path": "nested/model-Q4_K_M.gguf",
+            "size": 1024,
+            "sha256": "a" * 64,
+            "revision": "abcdef1234567",
+        }
+        payload = {
+            "repo_id": "owner/model",
+            "path": catalogue_entry["path"],
+            "revision": catalogue_entry["revision"],
+            "size": catalogue_entry["size"] + 1,
+            "sha256": catalogue_entry["sha256"],
+        }
+        with tempfile.TemporaryDirectory() as directory, \
+             patch.object(webapp, "MODEL_DIR", Path(directory)), \
+             patch.object(webapp, "get_model_details", return_value={"access": "public"}), \
+             patch.object(webapp, "list_gguf_files", return_value=[catalogue_entry]), \
+             patch.object(webapp, "MODEL_DOWNLOAD_THREAD", None):
+            with self.assertRaisesRegex(ValueError, "does not match the repository catalogue"):
+                webapp.start_model_download(payload)
+
+    def test_download_rejects_non_hex_sha256_before_starting_worker(self):
+        payload = {
+            "repo_id": "owner/model",
+            "path": "model.gguf",
+            "revision": "abcdef1234567",
+            "size": 1024,
+            "sha256": "z" * 64,
+        }
+        with self.assertRaisesRegex(ValueError, "64 hexadecimal characters"):
+            webapp.start_model_download(payload)
+
+
 class WebHealthEndpointTests(unittest.TestCase):
     def test_healthz_is_public_minimal_liveness_only(self):
         server = ThreadingHTTPServer(("127.0.0.1", 0), webapp.Handler)
