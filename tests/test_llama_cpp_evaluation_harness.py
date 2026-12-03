@@ -5,7 +5,7 @@ from unittest.mock import Mock, patch
 import requests
 
 from tools.evaluate_llama_cpp_models import (
-    EVALUATION_CASES, discover_model_profile, discover_models, run_case,
+    EVALUATION_CASES, build_generation_options, discover_model_profile, discover_models, run_case,
 )
 
 
@@ -37,6 +37,26 @@ class LlamaCppEvaluationHarnessTests(unittest.TestCase):
         get.return_value.raise_for_status.return_value = None
         with self.assertRaises(RuntimeError):
             discover_models("http://127.0.0.1:8081/v1", 2)
+
+    def test_generation_options_are_configurable_and_normalized(self):
+        options = build_generation_options(0.65, 0.88, 32, 1.12, 144)
+        self.assertEqual(options, {
+            "temperature": 0.65, "top_p": 0.88, "top_k": 32,
+            "repeat_penalty": 1.12, "num_predict": 144,
+        })
+
+    def test_generation_options_reject_out_of_range_values(self):
+        invalid = [
+            {"temperature": -0.1}, {"temperature": 2.1},
+            {"top_p": 0}, {"top_p": 1.1},
+            {"top_k": -1}, {"top_k": 1001},
+            {"repeat_penalty": 0}, {"repeat_penalty": 2.1},
+            {"max_tokens": 0}, {"max_tokens": 8193},
+        ]
+        for kwargs in invalid:
+            with self.subTest(kwargs=kwargs):
+                with self.assertRaises(ValueError):
+                    build_generation_options(**kwargs)
 
     def test_model_profile_uses_neutral_standard_without_metadata(self):
         self.assertEqual(
