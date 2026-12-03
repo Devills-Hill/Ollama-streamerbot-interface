@@ -1148,3 +1148,7 @@ The supplied container traceback proves the running `/app/model_manager.py` is o
 - [x] Add regression coverage for private, loopback, public and invalid client addresses, and token-mode enforcement.
 - [x] Fix malformed escaped newline characters in the dashboard script that caused a JavaScript parse error and prevented automatic LAN-mode initialization; remove all remaining `\\n$(` sequences.
 - [ ] Rebuild and verify from a second LAN device; confirm public addresses remain denied and token mode still works on the target Docker host. Runtime verification pending; no GitHub Actions used.
+
+### Live llama.cpp inference startup — December 2026
+
+The target Docker host successfully started the dashboard-selected `Qwen3.5-9B-Q4_K_M.gguf` from the persistent `nr5-models` volume using the RTX 2070 SUPER-pinned inference profile. Operator-provided runtime output confirms llama.cpp logged `model loaded` and began listening on `0.0.0.0:8080`; Docker subsequently reported both `saint-nr5-llama` and `saint-nr5-web` healthy. `nvidia-smi` showed the llama-server process using approximately 5.4 GiB on the RTX 2070 SUPER, while the Quadro P4000 remained available for transcoding. The startup warning about automatic GPU-layer fitting did not prevent model loading. End-to-end chat generation and sustained-load stability are not yet verified. No GitHub Actions were used.
