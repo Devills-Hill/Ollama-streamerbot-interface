@@ -9,7 +9,7 @@ from unittest.mock import Mock, patch
 from model_manager import (
     DownloadCancelled, download_gguf, estimate_model_suitability, get_model_details,
     list_gguf_files, search_gguf_models, validate_gguf_filename,
-    validate_repo_id, validate_repo_path,
+    validate_repo_id, validate_repo_path, _json_get, _tree_page,
 )
 
 
@@ -52,6 +52,26 @@ class ModelManagerTests(unittest.TestCase):
         get.return_value = response
         with self.assertRaisesRegex(LookupError, "unavailable"):
             get_model_details("owner/missing")
+
+    @patch("model_manager.requests.get")
+    def test_json_api_rejects_redirects_instead_of_following_them(self, get):
+        response = Mock(status_code=302)
+        get.return_value = response
+        with self.assertRaisesRegex(ValueError, "unexpected redirect"):
+            _json_get("https://huggingface.co/api/models/owner/model")
+        self.assertFalse(get.call_args.kwargs["allow_redirects"])
+
+    @patch("model_manager.requests.get")
+    def test_tree_pagination_rejects_untrusted_port(self, get):
+        response = Mock(status_code=200)
+        response.json.return_value = []
+        response.links = {"next": {"url": "https://huggingface.co:444/next"}}
+        response.raise_for_status.return_value = None
+        get.return_value = response
+        with self.assertRaisesRegex(ValueError, "untrusted pagination URL"):
+            _tree_page("owner/model", "a" * 40, 15)
+        get.assert_called_once()
+        self.assertFalse(get.call_args.kwargs["allow_redirects"])
 
     @patch("model_manager._json_get")
     def test_model_details_expose_license_and_access(self, get):
