@@ -220,27 +220,35 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             self.proactive_worker.start()
 
     def _discard_queued_replies(self) -> None:
-        while True:
-            try:
-                self.reply_queue.get_nowait()
-                self.reply_queue.task_done()
-            except queue.Empty:
-                break
+        # Serialize draining with producers so an old-generation item cannot
+        # slip into the queue after a lifecycle boundary has drained it.
+        with self._lock:
+            while True:
+                try:
+                    self.reply_queue.get_nowait()
+                    self.reply_queue.task_done()
+                except queue.Empty:
+                    break
 
     def _queue_reply(self, display: str, text: str, settings: dict[str, Any],
                      generation: int, viewer_id: str | None) -> bool:
         limit = self._bounded_int_setting(settings, "max_pending_replies", 25, 1, 1000)
-        if self.stop_event.is_set() or generation != self.session_generation:
-            return False
-        if self.reply_queue.qsize() >= limit:
+        with self._lock:
+            if self.stop_event.is_set() or generation != self.session_generation:
+                return False
+            # qsize() and put_nowait() must be one atomic producer operation
+            # relative to other producers to enforce the configured limit.
+            if self.reply_queue.qsize() >= limit:
+                accepted = False
+            else:
+                try:
+                    self.reply_queue.put_nowait((display, text, settings, generation, viewer_id))
+                    accepted = True
+                except queue.Full:
+                    accepted = False
+        if not accepted:
             self._log("Reply queue full; discarded one addressed chat message.")
-            return False
-        try:
-            self.reply_queue.put_nowait((display, text, settings, generation, viewer_id))
-            return True
-        except queue.Full:
-            self._log("Reply queue full; discarded one addressed chat message.")
-            return False
+        return accepted
 
     def _reply_worker_loop(self) -> None:
         """Generate replies away from the event consumer so stream lifecycle stays responsive."""
