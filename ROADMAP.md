@@ -1192,10 +1192,10 @@ The operator verified backend-to-llama.cpp model discovery from inside `saint-nr
 
 ### Streamer.bot command bridge — December 2026
 
-- [x] Add an authenticated runtime-reply API endpoint for existing Streamer.bot commands; reuse Number 5's live personality prompt, selected model, conversation context, and optional anonymous stream context without posting a duplicate Twitch message.
-- [x] Add a drop-in Python command-line client that preserves the existing `ollama-example.py %username% ...` argument pattern, prints only the generated reply to standard output, and sends diagnostics to standard error.
+- [x] Add an authenticated runtime-reply API endpoint for existing Streamer.bot commands; reuse Number 5's live personality prompt, selected model and conversation context, then send the reply directly through the existing Streamer.bot WebSocket connection.
+- [x] Add a drop-in Python command-line client that preserves the existing `ollama-example.py %username% ...` argument pattern, triggers direct Twitch delivery through the runtime, and sends diagnostics to standard error without emitting duplicate stdout.
 - [x] Add runtime regression tests for command reply generation, disconnected-state rejection, and input validation.
-- [ ] Execute the automated tests, rebuild the Docker backend, and verify a real Streamer.bot command end-to-end on the target host. No GitHub Actions used.
+- [x] Correct the command bridge to send generated replies through Streamer.bot instead of relying on stdout forwarding; add a regression assertion that command replies use the chat-send path. Automated test execution and target-host verification remain pending. No GitHub Actions used.
 
 
 ### Phase 3/4 progress — automatic runtime startup and stream-end memory lifecycle
