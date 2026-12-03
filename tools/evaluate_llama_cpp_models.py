@@ -111,10 +111,25 @@ def main() -> int:
     parser.add_argument("--url", default="http://127.0.0.1:8081/v1", help="Local llama.cpp OpenAI-compatible base URL")
     parser.add_argument("--models", default="", help="Comma-separated model names; default discovers /models")
     parser.add_argument("--timeout", type=float, default=180.0, help="Per-request timeout in seconds")
+    parser.add_argument("--temperature", type=float, default=0.75, help="Sampling temperature (0.0–2.0)")
+    parser.add_argument("--top-p", type=float, default=0.9, help="Nucleus sampling threshold (0.01–1.0)")
+    parser.add_argument("--top-k", type=int, default=40, help="Top-K sampling limit (0–1000; 0 disables)")
+    parser.add_argument("--repeat-penalty", type=float, default=1.1, help="Repetition penalty (>0–2.0)")
+    parser.add_argument("--max-tokens", type=int, default=180, help="Maximum generated tokens (1–8192)")
     parser.add_argument("--output", default="llama_cpp_model_evaluation.json", help="JSON report path")
     args = parser.parse_args()
     if args.timeout <= 0:
         parser.error("--timeout must be greater than zero")
+    if not 0.0 <= args.temperature <= 2.0:
+        parser.error("--temperature must be between 0 and 2")
+    if not 0.01 <= args.top_p <= 1.0:
+        parser.error("--top-p must be between 0.01 and 1")
+    if not 0 <= args.top_k <= 1000:
+        parser.error("--top-k must be between 0 and 1000")
+    if not 0.0 < args.repeat_penalty <= 2.0:
+        parser.error("--repeat-penalty must be greater than 0 and at most 2")
+    if not 1 <= args.max_tokens <= 8192:
+        parser.error("--max-tokens must be between 1 and 8192")
     try:
         models = ([item.strip() for item in args.models.split(",") if item.strip()]
                   if args.models else discover_models(args.url, args.timeout))
@@ -124,8 +139,10 @@ def main() -> int:
     if not models:
         print("No loaded llama.cpp models found. Start llama-server with a GGUF model or pass --models.", file=sys.stderr)
         return 2
-    options = {"temperature": 0.75, "top_p": 0.9, "top_k": 40, "repeat_penalty": 1.1,
-               "num_predict": 180}
+    options = {
+        "temperature": args.temperature, "top_p": args.top_p, "top_k": args.top_k,
+        "repeat_penalty": args.repeat_penalty, "num_predict": args.max_tokens,
+    }
     results = []
     for model in models:
         profile = discover_model_profile(args.url, model, args.timeout)
