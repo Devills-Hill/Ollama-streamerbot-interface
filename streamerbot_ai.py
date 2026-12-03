@@ -352,42 +352,6 @@ class Chatbot(PersonalityEngine, StreamerBotProtocol):
             pass
         self.status("Disconnected")
 
-    @staticmethod
-    def validate_hello_packet(packet: Any) -> tuple[dict[str, Any], dict[str, str]]:
-        """Validate the initial WebSocket Hello packet before using instance/auth data."""
-        if not isinstance(packet, dict) or packet.get("request") != "Hello":
-            raise RuntimeError("Streamer.bot did not send the expected Hello handshake.")
-        info = packet.get("info")
-        if not isinstance(info, dict):
-            raise RuntimeError("Streamer.bot Hello packet did not contain valid instance information.")
-        clean_info: dict[str, Any] = {}
-        for key in ("name", "version"):
-            value = info.get(key)
-            if value is not None:
-                if not isinstance(value, str) or not value.strip() or len(value) > 200:
-                    raise RuntimeError(f"Streamer.bot Hello packet contains an invalid {key} value.")
-                clean_info[key] = value.strip()
-        authentication = packet.get("authentication")
-        if authentication is None:
-            authentication = {}
-        if not isinstance(authentication, dict):
-            raise RuntimeError("Streamer.bot Hello packet contains invalid authentication metadata.")
-        clean_auth: dict[str, str] = {}
-        if authentication:
-            for key in ("salt", "challenge"):
-                value = authentication.get(key)
-                if not isinstance(value, str) or not value or len(value) > 4096:
-                    raise RuntimeError(f"Streamer.bot Hello authentication metadata is missing a valid {key}.")
-                clean_auth[key] = value
-        return clean_info, clean_auth
-
-    @staticmethod
-    def authentication_mode(authentication: dict[str, str], password: str) -> str:
-        """Choose the documented optional-auth mode without assuming auth is globally enforced."""
-        if not authentication:
-            return "disabled"
-        return "authenticated" if isinstance(password, str) and bool(password) else "privileged-only"
-
     def _run_socket(self):
         retry_delay = 2
         while not self.stop_event.is_set():
