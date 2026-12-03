@@ -57,7 +57,7 @@ class ModelManagerTests(unittest.TestCase):
         response = Mock()
         response.url = "https://cdn-lfs.huggingface.co/blob"
         response.headers = {"Content-Length": "6"}
-        response.iter_content.return_value = [b"abc", b"def"]
+        response.iter_content.return_value = [b"GGU", b"Fxx"]
         response.raise_for_status.return_value = None
         get.return_value = response
         disk_usage.return_value = Mock(free=1000)
@@ -65,7 +65,7 @@ class ModelManagerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             result = download_gguf("owner/model", "model.gguf", directory,
                                    lambda done, total: progress.append((done, total)))
-            self.assertEqual(Path(result).read_bytes(), b"abcdef")
+            self.assertEqual(Path(result).read_bytes(), b"GGUFxx")
             self.assertEqual(progress, [(3, 6), (6, 6)])
             self.assertEqual(list(Path(directory).glob("*.part")), [])
 
