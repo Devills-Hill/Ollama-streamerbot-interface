@@ -239,6 +239,22 @@ class WebRuntimeControlTests(unittest.TestCase):
                 self.assertTrue(json.loads(response.read())["started"])
         runtime.start.assert_called_once()
 
+    def test_authenticated_stream_context_clear_endpoint_clears_ephemeral_runtime_state(self):
+        base = self._server()
+        runtime = Mock()
+        request = urllib.request.Request(
+            base + "/api/v1/runtime/stream-context/clear",
+            data=b"{}",
+            method="POST",
+            headers={"Authorization": "Bearer " + webapp.TOKEN, "Content-Type": "application/json"},
+        )
+        with patch("webapp.RUNTIME", runtime), patch("webapp.append_audit_event") as audit:
+            with urllib.request.urlopen(request, timeout=2) as response:
+                self.assertEqual(response.status, 200)
+                self.assertTrue(json.loads(response.read())["cleared"])
+        runtime.clear_stream_context.assert_called_once_with()
+        audit.assert_called_once_with("stream_context_cleared")
+
     def test_action_execution_endpoint_returns_permission_denied_cleanly(self):
         base = self._server()
         runtime = Mock()
