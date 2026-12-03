@@ -219,6 +219,9 @@ def list_gguf_files(repo_id: str, timeout: float = 15, *, details: dict | None =
             safe_path = validate_repo_path(path)
         except ValueError:
             continue
+        # Model-info siblings also include README/config/tokenizer files.
+        if not safe_path.casefold().endswith(".gguf"):
+            continue
         lfs = item.get("lfs") if isinstance(item.get("lfs"), dict) else {}
         size = item.get("size")
         if not isinstance(size, int) or isinstance(size, bool) or size <= 0:
@@ -250,6 +253,9 @@ def list_gguf_files(repo_id: str, timeout: float = 15, *, details: dict | None =
             try:
                 safe_path = validate_repo_path(path)
             except ValueError:
+                continue
+            # Tree enrichment must never add non-model files to the catalogue.
+            if not safe_path.casefold().endswith(".gguf"):
                 continue
             lfs = item.get("lfs") if isinstance(item.get("lfs"), dict) else {}
             size = item.get("size")
