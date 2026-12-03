@@ -74,6 +74,15 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertFalse(runtime.stream_live.is_set())
         self.assertGreater(runtime.session_generation, generation)
 
+    def test_generation_status_is_cleared_even_when_inference_fails(self):
+        runtime = self.make_runtime()
+        with patch.object(runtime, "_generate_and_send_inner", side_effect=RuntimeError("offline")):
+            with self.assertRaises(RuntimeError):
+                runtime._generate_and_send("Viewer", "hello", {}, 0)
+        snapshot = runtime.snapshot()
+        self.assertFalse(snapshot["generation_active"])
+        self.assertEqual(snapshot["current_viewer"], "")
+
     def test_generation_is_discarded_after_session_changes(self):
         runtime = self.make_runtime()
         runtime.connected.set()
