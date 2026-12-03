@@ -1047,3 +1047,11 @@ Repository inspection now retries the standard model-info endpoint without the o
 ### GGUF inspection state and revision consistency
 The Model Manager now clears any previously inspected model and disables download before inspecting a newly selected repository, preventing stale file selections from remaining downloadable after an inspection failure. Download validation reuses the already-resolved repository metadata rather than issuing a second metadata request, so the public-access check and selected-file catalogue comparison use the same pinned revision and avoid redundant Hub traffic. A regression test asserts metadata reuse. Tests and live Hugging Face inspection remain unverified; no GitHub Actions were used.
 The upstream error-log sanitizer also now collapses actual whitespace correctly before truncating Hugging Face response details, keeping multi-line error bodies readable and bounded. Regression suite execution remains pending.
+
+
+### GGUF model inspection reliability — December 2026
+
+- [x] Remove the optional `blobs=true` model-info query from the inspection critical path. The canonical Hugging Face model-info response supplies the repository revision and sibling filenames; GGUF file sizes and LFS checksums are enriched from the revision-pinned repository tree when available.
+- [x] Make tree metadata enrichment best-effort. If the tree endpoint rejects a query or is temporarily unavailable, retain the valid sibling GGUF catalogue with unknown sizes rather than failing the entire inspection request. This preserves repository selection and download capability while making suitability estimates explicitly uncertain.
+- [x] Add regression coverage for canonical model-info requests, tree metadata enrichment, HTTP 400 fallback, and tree-only file discovery.
+- [ ] Execute the model-manager and web-app test suites and verify inspection plus a real resumable download from the running Docker container. Automated tests are added but have not been executed; live Hugging Face and container verification remain pending.
