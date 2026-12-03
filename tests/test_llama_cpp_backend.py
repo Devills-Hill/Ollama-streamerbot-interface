@@ -36,6 +36,41 @@ class LlamaCppBackendTests(unittest.TestCase):
         self.assertNotIn("num_ctx", kwargs["json"])
         self.assertEqual(kwargs["timeout"], 30)
 
+    def test_managed_server_command_pins_gpu_and_uses_loopback(self):
+        command = streamerbot_ai.App.build_llama_server_command(
+            "llama-server", "/models/number5.Q4_K_M.gguf", "GPU-2070",
+            "127.0.0.1", 8081, 4096,
+        )
+        self.assertEqual(command[0], "llama-server")
+        self.assertIn("--model", command)
+        self.assertIn("/models/number5.Q4_K_M.gguf", command)
+        self.assertEqual(command[command.index("--device") + 1], "CUDA0")
+        self.assertEqual(command[command.index("--ctx-size") + 1], "4096")
+        self.assertEqual(command[command.index("--host") + 1], "127.0.0.1")
+
+    def test_managed_server_command_rejects_non_loopback_and_invalid_gpu(self):
+        invalid = [
+            ("0.0.0.0", "GPU-2070", 8081, 4096),
+            ("192.168.1.5", "GPU-2070", 8081, 4096),
+            ("127.0.0.1", "GPU-p4000", 8081, 4096),
+            ("127.0.0.1", "", 8081, 4096),
+            ("127.0.0.1", "GPU-2070", 0, 4096),
+            ("127.0.0.1", "GPU-2070", 8081, 128),
+        ]
+        for host, gpu, port, context in invalid:
+            with self.subTest(host=host, gpu=gpu, port=port, context=context):
+                with self.assertRaises(ValueError):
+                    streamerbot_ai.App.build_llama_server_command(
+                        "llama-server", "/models/number5.gguf", gpu, host, port, context
+                    )
+
+    def test_managed_server_command_requires_absolute_model_path(self):
+        with self.assertRaises(ValueError):
+            streamerbot_ai.App.build_llama_server_command(
+                "llama-server", "relative/model.gguf", "GPU-2070",
+                "127.0.0.1", 8081, 4096,
+            )
+
     def test_gpu_selection_returns_only_rtx_2070_super(self):
         devices = [
             {"index": "0", "name": "NVIDIA Quadro P4000", "memory_mib": "8192", "uuid": "GPU-p4000"},
