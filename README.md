@@ -58,7 +58,7 @@ The installer is currently for Linux. On other platforms, install Python 3.10+ w
 
 1. Build or install **llama.cpp with CUDA support** so the `llama-server` executable is available.
 2. Download a compatible GGUF model file and note its absolute path.
-3. In the app's **llama.cpp** tab, keep the server URL at `http://127.0.0.1:8081/v1` unless you have a specific local port configuration.
+3. In the app's **llama.cpp** tab, keep the server URL at `http://127.0.0.1:8081/v1` unless you have a specific local port configuration. The app accepts only loopback HTTP endpoints (`localhost`, `127.0.0.1`, or `::1`) because chat messages and private viewer notes must not be sent to a remote inference service.
 4. Set the **llama-server executable** (defaults to `llama-server`); use **Browse…** to select your local GGUF model file.
 5. Click **Check setup**. The app reports actionable issues with the executable, model file and RTX 2070 SUPER detection without launching anything.
 6. Click **Start llama-server (RTX 2070 SUPER)**. The app launches the process with the RTX UUID in `CUDA_VISIBLE_DEVICES` and uses `CUDA0` inside that isolated process. Use **Stop managed server** to stop it. The app also stops a server it started when the application closes.
