@@ -1125,3 +1125,11 @@ The supplied container traceback proves the running `/app/model_manager.py` is o
 - [x] Route pasted direct GGUF links from the Model Manager straight to the resumable downloader while retaining repository-page inspection as a separate optional workflow.
 - [x] Permit safe branch/tag revisions in the pinned download URL; keep HTTPS host/redirect validation, path validation, GGUF magic verification, resumable partial files and persistent-volume storage.
 - [ ] Rebuild Docker and verify an actual direct-link download and resume on the target host. Runtime verification pending; no GitHub Actions used.
+
+
+### Dedicated visible direct-download control and JavaScript correction
+
+- [x] Add a separate, clearly labelled URL input and Download from URL button above the optional catalogue browser.
+- [x] Auto-start when a direct Hugging Face GGUF URL is pasted into the dedicated field; support Enter and button click.
+- [x] Correct the over-escaped URL regular expression in the previous direct-inspection handler, which could prevent the page script from parsing and running.
+- [ ] Rebuild Docker and verify the visible control and a real download in the running dashboard. Runtime verification pending; no GitHub Actions used.
