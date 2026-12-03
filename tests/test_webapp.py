@@ -348,6 +348,32 @@ class WebModelServiceFailureTests(unittest.TestCase):
         )
 
 
+class WebAccessModeTests(unittest.TestCase):
+    def test_lan_mode_allows_private_and_loopback_clients_without_a_token(self):
+        handler = object.__new__(webapp.Handler)
+        with patch.object(webapp, "WEB_AUTH_MODE", "lan"):
+            for address in ("192.168.10.25", "10.0.0.4", "127.0.0.1", "::1"):
+                handler.client_address = (address, 12345)
+                with self.subTest(address=address):
+                    self.assertTrue(handler.authorized())
+
+    def test_lan_mode_rejects_public_and_invalid_client_addresses(self):
+        handler = object.__new__(webapp.Handler)
+        with patch.object(webapp, "WEB_AUTH_MODE", "lan"):
+            for address in ("8.8.8.8", "203.0.113.10", "not-an-ip"):
+                handler.client_address = (address, 12345)
+                with self.subTest(address=address):
+                    self.assertFalse(handler.authorized())
+
+    def test_token_mode_still_requires_the_exact_bearer_token(self):
+        handler = object.__new__(webapp.Handler)
+        handler.headers = {"Authorization": "Bearer " + webapp.TOKEN}
+        with patch.object(webapp, "WEB_AUTH_MODE", "token"):
+            self.assertTrue(handler.authorized())
+            handler.headers = {"Authorization": "Bearer wrong"}
+            self.assertFalse(handler.authorized())
+
+
 class WebHealthEndpointTests(unittest.TestCase):
     def test_healthz_is_public_minimal_liveness_only(self):
         server = ThreadingHTTPServer(("127.0.0.1", 0), webapp.Handler)
