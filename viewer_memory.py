@@ -62,6 +62,20 @@ class ViewerMemory:
         )
 
     @staticmethod
+    def format_pp_measurement_context(raw: str, user_id: str | None) -> str:
+        """Return only the fictional RNG joke history, independently of owner-note settings."""
+        record = ViewerMemory.viewer_memory_for_user(raw, user_id)
+        measurements = record.get("pp_measurements", [])
+        if not measurements:
+            return ""
+        return (
+            "The following is a fictional community-command RNG joke history for this viewer. "
+            "Every value was randomly generated from 1 to 30; none is a real or measured body "
+            "attribute. You may refer to it only as a running gag, never as a factual measurement.\n"
+            + json.dumps({"pp_measurements": measurements}, ensure_ascii=False)
+        )
+
+    @staticmethod
     def remove_viewer_memory_record(raw: str, user_id: str) -> dict[str, dict[str, Any]]:
         """Return validated viewer notes with exactly one numeric Twitch ID removed."""
         if not isinstance(user_id, str) or not user_id.isdigit() or not (1 <= len(user_id) <= 32):
