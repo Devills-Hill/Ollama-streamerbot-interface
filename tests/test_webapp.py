@@ -630,6 +630,21 @@ class WebViewerMemoryTests(unittest.TestCase):
                     self.assertTrue(json.loads(response.read())["deleted"])
                 self.assertEqual(webapp.read_viewer_memory(), {})
 
+    def test_owner_note_edit_preserves_automatic_command_measurement_history(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            memory_file = root / "viewer_memory.json"
+            with patch.object(webapp, "VIEWER_MEMORY_FILE", memory_file), patch.object(webapp, "DATA_DIR", root):
+                webapp.record_pp_measurement("123456", 17)
+                webapp.update_viewer_memory({
+                    "user_id": "123456",
+                    "record": {"preferred_name": "Viewer", "interests": ["robots"]},
+                })
+                self.assertEqual(
+                    webapp.read_viewer_memory()["123456"]["pp_measurements"],
+                    [17],
+                )
+
     def test_command_records_only_last_five_generated_viewer_measurements(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
