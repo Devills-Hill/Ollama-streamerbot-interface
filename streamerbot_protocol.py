@@ -174,7 +174,9 @@ class StreamerBotProtocol:
         """Normalize Streamer.bot's standard event envelope without discarding its raw data."""
         if not isinstance(packet, dict):
             raise TypeError("event packet must be an object")
-        metadata = packet.get("event") or {}
+        # Only default when the event field is absent. Falsey malformed values
+        # (None, [], "", 0, False) must not masquerade as an empty event.
+        metadata = packet.get("event", {})
         if isinstance(metadata, dict):
             source = str(metadata.get("source") or "").strip()
             event_type = str(metadata.get("type") or "").strip()
