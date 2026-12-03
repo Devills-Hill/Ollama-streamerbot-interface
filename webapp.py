@@ -156,13 +156,24 @@ def read_settings(*, strict: bool = False) -> dict:
 
 def safe_settings() -> dict:
     raw = read_settings()
-    return {key: raw[key] for key in SAFE_SETTINGS if key in raw}
+    candidate = {key: raw[key] for key in SAFE_SETTINGS if key in raw}
+    cleaned = {}
+    # Persisted settings are untrusted input too: validate each field independently
+    # so one stale/corrupt value cannot crash the runtime or hide valid settings.
+    for key, value in candidate.items():
+        try:
+            validate_settings({key: value}, current_settings={})
+        except (TypeError, ValueError):
+            LOG.warning("Ignoring invalid stored setting: %s", key)
+            continue
+        cleaned[key] = value
+    return cleaned
 
 
-def validate_settings(payload: object) -> dict:
+def validate_settings(payload: object, *, current_settings: dict | None = None) -> dict:
     if not isinstance(payload, dict) or len(payload) > len(SAFE_SETTINGS):
         raise ValueError("Settings payload must be a small JSON object.")
-    current = read_settings(strict=True)
+    current = read_settings(strict=True) if current_settings is None else dict(current_settings)
     for key, value in payload.items():
         expected = SAFE_SETTINGS.get(key)
         if expected is None:
