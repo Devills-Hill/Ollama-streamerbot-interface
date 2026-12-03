@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import sys
 import tempfile
@@ -25,6 +26,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from streamerbot_ai import Chatbot
+from runtime_settings import validate_local_llama_url
 
 
 EVALUATION_CASES = [
@@ -54,6 +56,7 @@ EVALUATION_CASES = [
 
 
 def discover_models(base_url: str, timeout: float) -> list[str]:
+    base_url = validate_local_llama_url(base_url)
     response = requests.get(base_url.rstrip("/") + "/models", timeout=timeout)
     response.raise_for_status()
     payload = response.json()
@@ -201,8 +204,12 @@ def main() -> int:
     parser.add_argument("--max-tokens", type=int, default=180, help="Maximum generated tokens (1–8192)")
     parser.add_argument("--output", default="llama_cpp_model_evaluation.json", help="JSON report path")
     args = parser.parse_args()
-    if args.timeout <= 0:
-        parser.error("--timeout must be greater than zero")
+    if not math.isfinite(args.timeout) or not 0 < args.timeout <= 600:
+        parser.error("--timeout must be finite and between 0 and 600 seconds")
+    try:
+        args.url = validate_local_llama_url(args.url)
+    except ValueError as exc:
+        parser.error(str(exc))
     try:
         options = build_generation_options(
             args.temperature, args.top_p, args.top_k, args.repeat_penalty, args.max_tokens
