@@ -69,6 +69,7 @@ class WebSettingsTests(unittest.TestCase):
         for payload in (
             {"stream_events_json": "[]"},
             {"stream_events_json": '{"Twitch":[""]}'},
+            {"stream_events_json": '{"Twitch":["ChatMessage"]}'},
             {"send_platform": "unknown"},
             {"inference_timeout": 121},
         ):
