@@ -225,7 +225,23 @@ def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
         raise ValueError("A resolved repository revision is required.")
     url = f"https://{HF_HOST}/{quote(repo_id, safe='/')}/resolve/{quote(revision, safe='')}/{quote(repo_path, safe='/')}"
     partial = destination / ("." + target.name + ".part")
+    if partial.is_symlink():
+        raise ValueError("Refusing to follow a symbolic link at the partial-download path.")
     offset = partial.stat().st_size if resume and partial.exists() else 0
+    if expected_size is not None and offset > expected_size:
+        partial.unlink(missing_ok=True)
+        offset = 0
+    if expected_size is not None and offset == expected_size and offset:
+        digest = hashlib.sha256(partial.read_bytes()).hexdigest()
+        with partial.open("rb") as check:
+            if check.read(4) != b"GGUF":
+                partial.unlink(missing_ok=True)
+                raise ValueError("Retained partial file does not have the GGUF signature.")
+        if expected_sha256 and digest.lower() != expected_sha256.lower():
+            partial.unlink(missing_ok=True)
+            raise ValueError("Retained partial file SHA-256 does not match Hugging Face's published checksum.")
+        os.replace(partial, target)
+        return target
     headers = {"Range": f"bytes={offset}-"} if offset else {}
     response = requests.get(url, stream=True, allow_redirects=True, timeout=timeout, headers=headers)
     response.raise_for_status()
