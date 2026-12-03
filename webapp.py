@@ -201,7 +201,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.authorized():
             self.send_json(401, {"error": "Authentication required"})
             return
-        if self.path == "/api/health":
+        if self.path in {"/api/health", "/api/v1/health"}:
             llama = llama_check()
             streamerbot = tcp_check(STREAMERBOT_HOST, STREAMERBOT_PORT)
             self.send_json(200, {
@@ -211,13 +211,13 @@ class Handler(BaseHTTPRequestHandler):
                 "streamerbot": streamerbot,
                 "model_count": len(llama["models"]),
             })
-        elif self.path == "/api/settings":
+        elif self.path in {"/api/settings", "/api/v1/settings"}:
             self.send_json(200, {"settings": safe_settings()})
         else:
             self.send_json(404, {"error": "Unknown API endpoint"})
 
     def do_POST(self):
-        if self.path != "/api/settings":
+        if self.path not in {"/api/settings", "/api/v1/settings"}:
             self.send_json(404, {"error": "Unknown API endpoint"})
             return
         if not self.authorized():
