@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 97.8%** (174/178 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort)...
+**Roadmap completion: NaN%** (0/0 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort) (174/178 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort)...
 
 ---
 
@@ -973,3 +973,10 @@ Reply admission now performs the stop/generation check, capacity check and enque
 
 The roadmap checklist remains unchanged at 174/178 (97.8%); this is a correctness fix within existing scope. Tests have been added but not executed. No GitHub Actions were used.
 
+
+
+### Deep review follow-up — runtime callback containment
+
+The headless runtime's application-provided status and log callbacks were still invoked directly, unlike the separately hardened WebSocket transport callbacks. A failing UI/log consumer could escape from Start/Stop or kill an event/reply worker while it was reporting an error. Runtime callback dispatch is now guarded; internal diagnostic logs are retained even when the external logger fails. Added regression tests for throwing log and status callbacks.
+
+This is a reliability correction within existing scope. Roadmap checklist progress remains NaN% (0/0); tests have been added but not executed. No GitHub Actions were used.
