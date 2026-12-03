@@ -1009,6 +1009,19 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(400, {"error": str(exc)[:240]})
 
 
+def start_runtime_on_server_boot() -> bool:
+    """Start the reconnecting chatbot supervisor whenever the web app process starts."""
+    try:
+        get_runtime().start()
+    except Exception:
+        # Keep the dashboard available if startup settings are invalid or the
+        # runtime cannot initialize; the owner can still use the manual Start control.
+        LOG.exception("Automatic chatbot startup failed; dashboard remains available.")
+        return False
+    LOG.info("Automatic chatbot startup requested; waiting for Streamer.bot connection.")
+    return True
+
+
 if __name__ == "__main__":
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     log_path = DATA_DIR / "runtime.log"
@@ -1020,4 +1033,5 @@ if __name__ == "__main__":
         level=os.environ.get("LOG_LEVEL", "INFO"),
         handlers=[logging.StreamHandler(), file_handler],
     )
+    start_runtime_on_server_boot()
     ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()
