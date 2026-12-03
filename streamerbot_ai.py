@@ -47,6 +47,30 @@ def llama_response_text(payload: Any) -> str:
     return message["content"].strip()
 
 
+def build_model_evaluation_command(script_path: str, python_executable: str,
+                                       base_url: str, output_path: str,
+                                       options: dict[str, Any]) -> list[str]:
+    """Build a safe CLI invocation, constrained to a local llama.cpp endpoint."""
+    parsed = urlsplit(str(base_url or "").strip())
+    if parsed.scheme != "http" or parsed.hostname not in ("127.0.0.1", "localhost", "::1"):
+        raise ValueError("Model evaluation is restricted to a local http:// llama.cpp endpoint.")
+    if parsed.username or parsed.password or parsed.query or parsed.fragment:
+        raise ValueError("Evaluation URL must not contain credentials, query parameters, or fragments.")
+    script = Path(script_path).expanduser().resolve()
+    if not script.is_file():
+        raise FileNotFoundError(f"Evaluation runner not found: {script}")
+    output = Path(output_path).expanduser().resolve()
+    return [
+        str(python_executable), str(script), "--url", base_url.strip(),
+        "--output", str(output),
+        "--temperature", str(options.get("temperature", 0.75)),
+        "--top-p", str(options.get("top_p", 0.9)),
+        "--top-k", str(options.get("top_k", 40)),
+        "--repeat-penalty", str(options.get("repeat_penalty", 1.1)),
+        "--max-tokens", str(options.get("num_predict", 180)),
+    ]
+
+
 def llama_smoke_test(base_url: str, model: str, options: dict[str, Any],
                        timeout: float = 30) -> str:
     """Generate one harmless local completion to verify model inference end-to-end."""
@@ -4948,9 +4972,6 @@ class App(tk.Tk):
         try:
             if not self.save_settings():
                 return
-            parsed = urlsplit(self.settings.ollama_url.strip())
-            if parsed.scheme != "http" or parsed.hostname not in ("127.0.0.1", "localhost", "::1"):
-                raise ValueError("Model evaluation is restricted to a local http:// llama.cpp endpoint.")
             output = filedialog.asksaveasfilename(
                 title="Save llama.cpp model evaluation report",
                 defaultextension=".json",
@@ -4962,15 +4983,14 @@ class App(tk.Tk):
             script = Path(__file__).resolve().parent / "tools" / "evaluate_llama_cpp_models.py"
             if not script.is_file():
                 raise FileNotFoundError(f"Evaluation runner not found: {script}")
-            command = [
-                sys.executable, str(script), "--url", self.settings.ollama_url,
-                "--output", str(Path(output).expanduser().resolve()),
-                "--temperature", str(self.settings.temperature),
-                "--top-p", str(self.settings.top_p),
-                "--top-k", str(self.settings.top_k),
-                "--repeat-penalty", str(self.settings.repeat_penalty),
-                "--max-tokens", str(self.settings.num_predict),
-            ]
+            command = build_model_evaluation_command(
+                str(script), sys.executable, self.settings.ollama_url, output,
+                {
+                    "temperature": self.settings.temperature, "top_p": self.settings.top_p,
+                    "top_k": self.settings.top_k, "repeat_penalty": self.settings.repeat_penalty,
+                    "num_predict": self.settings.num_predict,
+                },
+            )
             self.eval_button.configure(state="disabled")
             self.eval_stop_button.configure(state="normal")
             self.log("Starting local multi-model evaluation. This may take a while; human review is required.")
