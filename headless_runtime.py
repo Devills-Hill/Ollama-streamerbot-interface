@@ -67,6 +67,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self.action_last_run: dict[str, float] = {}
         self._action_lock = threading.Lock()
         self._actions_in_flight: set[str] = set()
+        self.recent_event_ids: dict[str, float] = {}
+        self._event_dedupe_lock = threading.Lock()
         # All context below is memory-only and is cleared at stream/disconnect boundaries.
         self.conversation_history: list[dict[str, str]] = []
         self.stream_topic_counts: dict[str, int] = {}
@@ -388,6 +390,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             self.proactive_times.clear()
             self.event_reaction_times.clear()
         self.reset_personality_momentum()
+        with self._event_dedupe_lock:
+            self.recent_event_ids.clear()
 
     @staticmethod
     def _extract_stream_topics(message: str) -> list[str]:
@@ -686,6 +690,44 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             chunks.append(remaining)
         return chunks
 
+    @staticmethod
+    def _stable_event_key(source: str, event_type: str, data: dict[str, Any]) -> str | None:
+        """Use only explicit Streamer.bot event/message IDs; never guess from text."""
+        message = data.get("message")
+        candidates = [data.get("eventId"), data.get("event_id"), data.get("messageId"),
+                      data.get("message_id"), data.get("id")]
+        if isinstance(message, dict):
+            candidates.extend((message.get("id"), message.get("messageId"), message.get("message_id")))
+        stable_id = next((str(value).strip() for value in candidates
+                          if isinstance(value, (str, int)) and not isinstance(value, bool)
+                          and str(value).strip() and len(str(value).strip()) <= 256), "")
+        if not stable_id:
+            return None
+        identity = f"{source.casefold()}|{event_type.casefold()}|{stable_id}"
+        return hashlib.sha256(identity.encode("utf-8")).hexdigest()
+
+    def _is_duplicate_event(self, source: str, event_type: str, data: dict[str, Any]) -> bool:
+        settings = self.settings_provider()
+        if settings.get("deduplicate_events", True) is not True:
+            return False
+        key = self._stable_event_key(source, event_type, data)
+        if key is None:
+            return False
+        window = self._bounded_int_setting(settings, "event_dedup_window_seconds", 10, 1, 3600)
+        now = time.monotonic()
+        with self._event_dedupe_lock:
+            expired = [item for item, expiry in self.recent_event_ids.items() if expiry <= now]
+            for item in expired:
+                self.recent_event_ids.pop(item, None)
+            expiry = self.recent_event_ids.get(key)
+            if expiry is not None and expiry > now:
+                return True
+            self.recent_event_ids[key] = now + window
+            if len(self.recent_event_ids) > 5000:
+                oldest = min(self.recent_event_ids, key=self.recent_event_ids.get)
+                self.recent_event_ids.pop(oldest, None)
+            return False
+
     def _handle_event(self, event: dict[str, Any], generation: int) -> None:
         source = str(event.get("source") or "")
         event_type = str(event.get("type") or "")
@@ -697,6 +739,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             # The consumer's queue check can race a disconnect/reconnect. Recheck
             # here so an event from the previous transport generation cannot
             # resurrect an old stream state or mutate the new session's context.
+            if generation != self.session_generation:
+                return
+        if self._is_duplicate_event(source, event_type, data):
+            return
+        with self._lock:
             if generation != self.session_generation:
                 return
             self._handled_events += 1
