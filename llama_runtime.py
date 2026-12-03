@@ -57,7 +57,7 @@ def llama_smoke_test(base_url: str, model: str, options: dict[str, Any],
 def llama_chat_completion(base_url: str, model: str, messages: list[dict[str, str]],
                           options: dict[str, Any], timeout: float,
                           allowed_hosts: set[str] | None = None) -> dict[str, Any]:
-    """Call llama.cpp's loopback-only OpenAI-compatible chat-completion endpoint."""
+    """Call llama.cpp through loopback or an explicitly trusted internal service host."""
     base_url = validate_local_llama_url(base_url, allowed_hosts=allowed_hosts)
     payload = {
         "model": model, "messages": messages, "stream": False,
