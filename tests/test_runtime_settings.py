@@ -51,6 +51,14 @@ class RuntimeSettingsTests(unittest.TestCase):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 validate_local_llama_url(value)
 
+    def test_only_explicit_internal_inference_hosts_are_allowed(self):
+        self.assertEqual(
+            validate_local_llama_url("http://llama:8080/v1", allowed_hosts={"llama"}),
+            "http://llama:8080/v1",
+        )
+        with self.assertRaises(ValueError):
+            validate_local_llama_url("http://other-service:8080/v1", allowed_hosts={"llama"})
+
     def test_gpu_selection_validation_is_ui_independent(self):
         self.assertTrue(valid_gpu_selection("auto"))
         self.assertTrue(valid_gpu_selection("GPU-abc123"))
