@@ -2984,15 +2984,17 @@ Your core identity and boundaries remain the same regardless of which llama.cpp 
             if not eligible:
                 continue
             activity_at_generation = self.last_chat_activity
+            session_generation = self.stream_session_generation
             try:
                 answer = self._generate_proactive()
                 still_quiet = (
                     self.last_chat_activity == activity_at_generation
+                    and self.stream_session_generation == session_generation
                     and self.reply_queue.empty()
                     and not self.reply_in_progress
                 )
                 if answer and self.settings.proactive_enabled and self.connected.is_set() and self.stream_is_live and still_quiet:
-                    if self._send_reply(answer):
+                    if self._send_reply(answer, session_generation):
                         with self.proactive_lock:
                             self.proactive_times.append(time.monotonic())
                 elif answer:
