@@ -96,7 +96,7 @@ If Streamer.bot is on another computer, use that computer's reachable LAN addres
 Local data is stored under:
 
 ```text
-~/.config/llama.cpp-streamerbot-interface/
+~/.config/ollama-streamerbot-interface/
 ```
 
 This includes settings, owner-managed viewer memory and the action audit log.
