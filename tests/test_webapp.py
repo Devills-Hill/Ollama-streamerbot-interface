@@ -43,11 +43,25 @@ class WebSettingsTests(unittest.TestCase):
         self.assertEqual(merged["personality_state"], "angry")
         self.assertEqual(merged["personality_intensity"], 88)
 
-    def test_rejects_secret_and_action_settings(self):
+    def test_guarded_action_settings_are_allowlisted_but_secrets_are_not(self):
         with self.assertRaises(ValueError):
             webapp.validate_settings({"stream_password": "do-not-accept"})
-        with self.assertRaises(ValueError):
-            webapp.validate_settings({"action_execution_enabled": True})
+        merged = webapp.validate_settings({
+            "action_execution_enabled": False,
+            "action_allowlist_json": '["safe-action-id"]',
+            "action_cooldown_seconds": 60,
+        })
+        self.assertFalse(merged["action_execution_enabled"])
+        self.assertEqual(json.loads(merged["action_allowlist_json"]), ["safe-action-id"])
+        for payload in (
+            {"action_allowlist_json": "[1]"},
+            {"action_allowlist_json": '["same","same"]'},
+            {"action_allowlist_json": '[""]'},
+            {"action_cooldown_seconds": 0},
+            {"action_cooldown_seconds": True},
+        ):
+            with self.subTest(payload=payload), self.assertRaises(ValueError):
+                webapp.validate_settings(payload)
 
     def test_rejects_out_of_range_values_and_boolean_as_integer(self):
         for payload in (
