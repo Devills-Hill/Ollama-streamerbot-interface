@@ -65,14 +65,21 @@ class HeadlessRuntimeTests(unittest.TestCase):
             runtime._handle_event({"source": "Twitch", "type": "ChatMessage", "data": data}, 0)
         runtime._generate_and_send.assert_not_called()
 
-    def test_stream_boundaries_invalidate_pending_session_generation(self):
+    def test_stream_boundaries_invalidate_pending_session_generation_and_clear_context(self):
         runtime = self.make_runtime()
         runtime._handle_event({"source": "Twitch", "type": "StreamOnline", "data": {}}, 0)
         self.assertTrue(runtime.stream_live.is_set())
+        runtime.conversation_history.extend([
+            {"role": "user", "content": "hello"},
+            {"role": "assistant", "content": "beep"},
+        ])
+        runtime.stream_topic_counts["robotics"] = 2
         generation = runtime.session_generation
         runtime._handle_event({"source": "Twitch", "type": "StreamOffline", "data": {}}, generation)
         self.assertFalse(runtime.stream_live.is_set())
         self.assertGreater(runtime.session_generation, generation)
+        self.assertEqual(runtime.conversation_history, [])
+        self.assertEqual(runtime.stream_topic_counts, {})
 
     def test_actions_require_global_switch_allowlist_confirmation_and_cooldown(self):
         runtime = self.make_runtime()
