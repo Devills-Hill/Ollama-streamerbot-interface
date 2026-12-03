@@ -200,6 +200,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             self._discard_queued_events()
             self._discard_queued_replies()
             self._reset_stream_context()
+        with self._lock:
+            if (connection_generation is not None
+                    and connection_generation != self._connection_generation):
+                return
         self.on_status(status)
 
     def _ensure_background_workers(self) -> None:
