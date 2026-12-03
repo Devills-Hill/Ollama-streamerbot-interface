@@ -91,6 +91,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             '{"Twitch":["ChatMessage","StreamOnline","StreamOffline"]}',
         )
         subscriptions = StreamerBotProtocol.parse_subscriptions(raw_subscriptions)
+        twitch_events = {name.casefold() for name in subscriptions.get("Twitch", [])}
+        if not {"chatmessage", "streamonline", "streamoffline"}.issubset(twitch_events):
+            raise ValueError("Twitch subscriptions must include ChatMessage, StreamOnline and StreamOffline.")
         password = os.environ.get("STREAMERBOT_PASSWORD", "")
         self.stop_event.clear()
         self.connection = StreamerBotConnection(
