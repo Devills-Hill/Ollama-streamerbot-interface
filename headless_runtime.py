@@ -348,4 +348,4 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     return
         with self._lock:
             self._replies_sent += 1
-        self._log(f"Number 5 replied to {display}: {answer[:240]}")
+        self._log(f"Number 5 sent a reply in {len(chunks)} chat message chunk(s).")
