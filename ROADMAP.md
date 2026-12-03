@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 93.8%** (197/210 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).
+**Roadmap completion: 92.5%** (210/227 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort). (197/210 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).
 
 ---
 
@@ -1137,3 +1137,13 @@ The supplied container traceback proves the running `/app/model_manager.py` is o
 - [x] Auto-start when a direct Hugging Face GGUF URL is pasted into the dedicated field; support Enter and button click.
 - [x] Correct the over-escaped URL regular expression in the previous direct-inspection handler, which could prevent the page script from parsing and running.
 - [ ] Rebuild Docker and verify the visible control and a real download in the running dashboard. Runtime verification pending; no GitHub Actions used.
+
+
+### LAN-first dashboard access
+
+- [x] Add LAN access mode that removes the browser unlock/token requirement for clients connecting from private or loopback IP addresses only.
+- [x] Keep bearer-token authentication as an explicit alternative mode; reject public client IPs in LAN mode.
+- [x] Add a minimal access-mode discovery endpoint so the browser selects the correct flow before showing the dashboard.
+- [x] Make Docker Compose default to LAN mode for this home-network deployment while allowing token mode through `WEB_AUTH_MODE`.
+- [x] Add regression coverage for private, loopback, public and invalid client addresses, and token-mode enforcement.
+- [ ] Rebuild and verify from a second LAN device; confirm public addresses remain denied and token mode still works on the target Docker host. Runtime verification pending; no GitHub Actions used.
