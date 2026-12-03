@@ -88,5 +88,35 @@ class WebHealthEndpointTests(unittest.TestCase):
             worker.join(timeout=2)
 
 
+class WebReadinessEndpointTests(unittest.TestCase):
+    def _request_readiness(self, connected):
+        server = ThreadingHTTPServer(("127.0.0.1", 0), webapp.Handler)
+        worker = threading.Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        original = webapp.llama_check
+        webapp.llama_check = lambda: {"connected": connected, "models": ["test-model"] if connected else []}
+        try:
+            try:
+                with urllib.request.urlopen(f"http://127.0.0.1:{server.server_port}/readyz", timeout=2) as response:
+                    return response.status, response.read()
+            except urllib.error.HTTPError as response:
+                return response.code, response.read()
+        finally:
+            webapp.llama_check = original
+            server.shutdown()
+            server.server_close()
+            worker.join(timeout=2)
+
+    def test_readyz_requires_llama_cpp(self):
+        status, body = self._request_readiness(True)
+        self.assertEqual(status, 200)
+        self.assertEqual(body, b'{"status": "ready"}')
+
+    def test_readyz_returns_unavailable_without_llama_cpp(self):
+        status, body = self._request_readiness(False)
+        self.assertEqual(status, 503)
+        self.assertEqual(body, b'{"status": "not_ready"}')
+
+
 if __name__ == "__main__":
     unittest.main()
