@@ -43,7 +43,7 @@ The installer currently supports Linux. Windows/macOS setup must be performed ma
 ### llama.cpp setup and GPU isolation
 
 1. Build or install **llama.cpp with CUDA support** so the `llama-server` executable is available.
-2. Open **Model Manager** in the app's **llama.cpp** tab. Search Hugging Face for a model family/name, choose a repository, inspect its root-level GGUF files and quantizations, choose a download folder, and confirm the download. The manager shows file size, checks free disk space, verifies the GGUF file signature, reports download progress, and removes incomplete or invalid temporary files if a download fails.
+2. Open **Model Manager** in the app's **llama.cpp** tab. Search Hugging Face for a model family/name, choose a repository, inspect its GGUF files and quantizations, including files in nested repository folders, choose a download folder, and confirm the download. The manager shows file size, checks free disk space, verifies the GGUF signature and, when Hugging Face publishes an LFS SHA-256, verifies that checksum too. Transfers can be cancelled safely and resumed from a retained partial file. Repository metadata shows the model card, license and whether access is public, gated or private/unavailable. A hardware-aware estimate warns when a file is likely to exceed the RTX 2070 SUPER's 8 GB VRAM budget at the selected context; estimates account for approximate KV-cache overhead and detected system RAM, but cannot guarantee a successful load.
 3. The downloaded GGUF path is filled into the model-file field automatically. Keep the server URL at `http://127.0.0.1:8081/v1` unless you have a specific local port configuration. The app accepts only loopback HTTP endpoints (`localhost`, `127.0.0.1`, or `::1`) because chat messages and private viewer notes must not be sent to a remote inference service.
 4. Set the **llama-server executable** (defaults to `llama-server`). You can use **Browse…** to select an existing local GGUF file instead of downloading one.
 5. Click **Check setup**. The app reports actionable issues with the executable, model file and RTX 2070 SUPER detection without launching anything.
@@ -70,6 +70,13 @@ The RTX 2070 SUPER has 8 GB of VRAM. Start conservatively and measure on your ow
 | Maximum reply | 120–180 tokens | Keeps Twitch replies reasonably short |
 
 If the model fails to load or VRAM is exhausted, try a smaller GGUF quantization/model or reduce context to 2048 before changing other settings. Increase context only after checking GPU memory with the app's telemetry. The Quadro P4000 is intentionally unavailable to llama.cpp, regardless of free VRAM, because it is reserved for transcoding. The best-performing model and quantization still need to be established by running the local evaluation harness and reviewing the actual responses.
+
+### Model Manager safety notes
+
+The suitability indicator is a conservative planning aid, not a benchmark or fit guarantee. GGUF file size is only a proxy for resident model weights: architecture, tensor placement, CUDA/runtime allocation, context length, KV-cache type, and other GPU workloads affect actual VRAM. A larger context increases the estimated KV-cache reserve. System RAM is detected where the operating system exposes it; CPU offload can need substantial RAM and may be much slower. Start with a 7B–8B Q4_K_M model and 4096-token context, then verify actual memory use on the RTX 2070 SUPER. The Quadro P4000 remains reserved for transcoding and is never selected for inference.
+
+The downloader stores an interrupted transfer in a hidden `.part` file in the chosen destination. Retrying the same repository file in the same folder attempts an HTTP range resume. A server that does not support a valid range response causes the partial transfer to restart safely. Hugging Face LFS SHA-256 is checked when available; otherwise the manager still checks file length (when reported) and GGUF magic. A checksum mismatch is rejected and its partial file removed. The manager uses the resolved default-branch commit SHA so nested paths and non-`main` default branches are supported.
+
 ## Connect Streamer.bot
 
 1. Open Streamer.bot and enable its **WebSocket Server**.
