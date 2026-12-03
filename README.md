@@ -130,6 +130,16 @@ This includes settings, owner-managed viewer memory and the action audit log.
 **The installer reports missing Tkinter**
 - Install the Tkinter package for your Linux distribution using the commands above, then run `bash install.sh` again.
 
+## Evaluate local GGUF models
+
+With `llama-server` running, compare its loaded model using the same eight Number 5 behaviour cases:
+
+```bash
+.venv/bin/python tools/evaluate_llama_cpp_models.py
+```
+
+The runner discovers model IDs from `/v1/models`, uses the same OpenAI-compatible `/v1/chat/completions` adapter as the app, records per-case latency and writes `llama_cpp_model_evaluation.json`. You can override the endpoint, model IDs, timeout and report path with `--url`, `--models`, `--timeout` and `--output`. The server's context size is configured when launching `llama-server`; the evaluation runner does not attempt to change it. Human quality scores remain blank for manual review, and no model is ranked automatically. The runner is local-only and does not connect to Twitch or Streamer.bot.
+
 ## Run the tests manually
 
 From the project root:
