@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Small, dependency-light web control plane for the Docker deployment.
+"""Authenticated browser control plane and headless chatbot supervisor for Docker.
 
-The legacy desktop application remains untouched while the browser deployment
-is migrated feature-by-feature. This service deliberately exposes only a
-small, validated settings allowlist and health diagnostics.
+The desktop application remains available while capabilities are migrated.
+The web service exposes validated settings, dependency diagnostics and
+explicit Start/Stop controls for the headless addressed-chat runtime.
 """
 from __future__ import annotations
 
