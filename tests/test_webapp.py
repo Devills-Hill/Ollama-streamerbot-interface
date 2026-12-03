@@ -538,6 +538,41 @@ class WebRuntimeControlTests(unittest.TestCase):
                 urllib.request.urlopen(request, timeout=2)
         self.assertEqual(caught.exception.code, 503)
 
+    def test_command_reply_records_invoking_viewers_generated_stat_and_passes_viewer_id(self):
+        base = self._server()
+        runtime = Mock()
+        runtime.snapshot.return_value = {"running": True}
+        runtime.generate_command_reply.return_value = "A silly reply"
+        request = urllib.request.Request(
+            base + "/api/v1/runtime/reply",
+            data=json.dumps({
+                "message": "Viewer asks for a joke",
+                "viewer_id": "123456",
+                "pp_measurement": 18,
+            }).encode("utf-8"),
+            method="POST",
+            headers={
+                "Authorization": "Bearer " + webapp.TOKEN,
+                "Content-Type": "application/json",
+            },
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            memory_file = root / "viewer_memory.json"
+            with patch.object(webapp, "RUNTIME", runtime), \
+                 patch.object(webapp, "VIEWER_MEMORY_FILE", memory_file), \
+                 patch.object(webapp, "DATA_DIR", root), \
+                 patch.object(webapp, "append_audit_event"):
+                with urllib.request.urlopen(request, timeout=2) as response:
+                    self.assertEqual(json.loads(response.read())["reply"], "A silly reply")
+                self.assertEqual(
+                    webapp.read_viewer_memory()["123456"]["pp_measurements"],
+                    [18],
+                )
+        runtime.generate_command_reply.assert_called_once_with(
+            "Viewer asks for a joke", viewer_id="123456",
+        )
+
     def test_authenticated_stop_endpoint_stops_existing_runtime(self):
         base = self._server()
         runtime = Mock()
