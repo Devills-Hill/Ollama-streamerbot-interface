@@ -1,0 +1,240 @@
+#!/usr/bin/env python3
+"""Small, dependency-light web control plane for the Docker deployment.
+
+The legacy desktop application remains untouched while the browser deployment
+is migrated feature-by-feature. This service deliberately exposes only a
+small, validated settings allowlist and health diagnostics.
+"""
+from __future__ import annotations
+
+import json
+import logging
+import os
+import secrets
+import socket
+import tempfile
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlsplit
+
+import requests
+
+LOG = logging.getLogger("saint-web")
+DATA_DIR = Path(os.environ.get("APP_DATA_DIR", "/data"))
+SETTINGS_FILE = DATA_DIR / "settings.json"
+TOKEN_FILE = DATA_DIR / "web-ui-token"
+HOST = os.environ.get("WEB_HOST", "0.0.0.0")
+PORT = int(os.environ.get("WEB_PORT", "8000"))
+LLAMA_URL = os.environ.get("LLAMA_BASE_URL", "http://llama:8080/v1").rstrip("/")
+STREAMERBOT_HOST = os.environ.get("STREAMERBOT_HOST", "host.docker.internal")
+STREAMERBOT_PORT = int(os.environ.get("STREAMERBOT_PORT", "8080"))
+MAX_BODY = 64 * 1024
+
+SAFE_SETTINGS = {
+    "bot_login": str,
+    "personality_state": str,
+    "personality_preset": str,
+    "personality_intensity": int,
+    "trait_curiosity": int,
+    "trait_humour": int,
+    "trait_enthusiasm": int,
+    "trait_sarcasm": int,
+    "trait_friendliness": int,
+    "trait_eccentricity": int,
+    "response_length": str,
+    "humour_level": int,
+    "temperature": (int, float),
+    "top_p": (int, float),
+    "top_k": int,
+    "repeat_penalty": (int, float),
+    "num_ctx": int,
+    "num_predict": int,
+    "context_messages": int,
+    "stream_memory_enabled": bool,
+    "proactive_enabled": bool,
+}
+ENUMS = {
+    "personality_state": {"auto", "curious", "excited", "playful", "sarcastic", "thoughtful", "confused", "angry", "sad"},
+    "personality_preset": {"Johnny 5-inspired", "Balanced companion", "Quiet observer"},
+    "response_length": {"concise", "balanced", "detailed"},
+}
+
+
+def get_token() -> str:
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    configured = os.environ.get("WEB_UI_TOKEN", "").strip()
+    if configured:
+        if len(configured) < 24:
+            raise RuntimeError("WEB_UI_TOKEN must contain at least 24 characters.")
+        return configured
+    if TOKEN_FILE.exists():
+        return TOKEN_FILE.read_text(encoding="utf-8").strip()
+    token = secrets.token_urlsafe(36)
+    fd = os.open(TOKEN_FILE, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as handle:
+        handle.write(token + "\n")
+    LOG.warning("First-run web UI token (shown once): %s", token)
+    return token
+
+
+TOKEN = get_token()
+
+
+def read_settings() -> dict:
+    try:
+        raw = json.loads(SETTINGS_FILE.read_text(encoding="utf-8"))
+        return raw if isinstance(raw, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def safe_settings() -> dict:
+    raw = read_settings()
+    return {key: raw[key] for key in SAFE_SETTINGS if key in raw}
+
+
+def validate_settings(payload: object) -> dict:
+    if not isinstance(payload, dict) or len(payload) > len(SAFE_SETTINGS):
+        raise ValueError("Settings payload must be a small JSON object.")
+    current = read_settings()
+    for key, value in payload.items():
+        expected = SAFE_SETTINGS.get(key)
+        if expected is None:
+            raise ValueError(f"Setting is not editable from the web UI: {key}")
+        if isinstance(value, bool) and expected is not bool:
+            raise ValueError(f"Invalid value for {key}")
+        if not isinstance(value, expected):
+            raise ValueError(f"Invalid value for {key}")
+        if key in ENUMS and value not in ENUMS[key]:
+            raise ValueError(f"Unsupported value for {key}")
+        if key in {"personality_intensity", "trait_curiosity", "trait_humour", "trait_enthusiasm", "trait_sarcasm", "trait_friendliness", "trait_eccentricity", "humour_level"} and not 0 <= value <= 100:
+            raise ValueError(f"{key} must be between 0 and 100")
+        if key == "temperature" and not 0 <= value <= 2:
+            raise ValueError("temperature must be between 0 and 2")
+        if key == "top_p" and not 0 < value <= 1:
+            raise ValueError("top_p must be greater than 0 and at most 1")
+        if key == "top_k" and not 0 <= value <= 1000:
+            raise ValueError("top_k must be between 0 and 1000")
+        if key == "repeat_penalty" and not 0.5 <= value <= 2:
+            raise ValueError("repeat_penalty must be between 0.5 and 2")
+        if key == "num_ctx" and not 256 <= value <= 131072:
+            raise ValueError("num_ctx is outside the supported range")
+        if key == "num_predict" and not 1 <= value <= 8192:
+            raise ValueError("num_predict is outside the supported range")
+        if key == "context_messages" and not 0 <= value <= 200:
+            raise ValueError("context_messages must be between 0 and 200")
+        current[key] = value
+    return current
+
+
+def atomic_save_settings(settings: dict) -> None:
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=DATA_DIR, prefix=".settings-", suffix=".tmp", delete=False) as handle:
+            temporary = Path(handle.name)
+            handle.write(json.dumps(settings, indent=2) + "\n")
+        temporary.chmod(0o600)
+        os.replace(temporary, SETTINGS_FILE)
+        temporary = None
+    finally:
+        if temporary:
+            temporary.unlink(missing_ok=True)
+
+
+def tcp_check(host: str, port: int, timeout: float = 1.5) -> dict:
+    try:
+        with socket.create_connection((host, port), timeout=timeout):
+            return {"connected": True, "target": f"{host}:{port}"}
+    except OSError as exc:
+        return {"connected": False, "target": f"{host}:{port}", "error": str(exc)[:240]}
+
+
+def llama_check() -> dict:
+    try:
+        response = requests.get(LLAMA_URL + "/models", timeout=2)
+        response.raise_for_status()
+        payload = response.json()
+        models = [item.get("id", "") for item in payload.get("data", []) if isinstance(item, dict)]
+        return {"connected": True, "models": models}
+    except (requests.RequestException, ValueError, TypeError) as exc:
+        return {"connected": False, "models": [], "error": str(exc)[:240]}
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "SaintNR5Web/0.1"
+
+    def log_message(self, fmt, *args):
+        LOG.info("%s - %s", self.address_string(), fmt % args)
+
+    def send_json(self, status: int, payload: dict):
+        body = json.dumps(payload).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def authorized(self) -> bool:
+        supplied = self.headers.get("Authorization", "")
+        return secrets.compare_digest(supplied, "Bearer " + TOKEN)
+
+    def do_GET(self):
+        if self.path in {"/", "/index.html"}:
+            try:
+                body = (Path(__file__).parent / "web" / "index.html").read_bytes()
+            except OSError:
+                self.send_error(503, "Web interface assets are missing")
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        if not self.path.startswith("/api/"):
+            self.send_error(404)
+            return
+        if not self.authorized():
+            self.send_json(401, {"error": "Authentication required"})
+            return
+        if self.path == "/api/health":
+            llama = llama_check()
+            streamerbot = tcp_check(STREAMERBOT_HOST, STREAMERBOT_PORT)
+            self.send_json(200, {
+                "application": "Saint Prototype NR5",
+                "status": "ok",
+                "llama": llama,
+                "streamerbot": streamerbot,
+                "model_count": len(llama["models"]),
+            })
+        elif self.path == "/api/settings":
+            self.send_json(200, {"settings": safe_settings()})
+        else:
+            self.send_json(404, {"error": "Unknown API endpoint"})
+
+    def do_POST(self):
+        if self.path != "/api/settings":
+            self.send_json(404, {"error": "Unknown API endpoint"})
+            return
+        if not self.authorized():
+            self.send_json(401, {"error": "Authentication required"})
+            return
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if length <= 0 or length > MAX_BODY:
+                raise ValueError("Request body is empty or too large")
+            payload = json.loads(self.rfile.read(length))
+            settings = validate_settings(payload)
+            atomic_save_settings(settings)
+            self.send_json(200, {"saved": True, "settings": safe_settings()})
+        except (ValueError, TypeError, json.JSONDecodeError) as exc:
+            self.send_json(400, {"error": str(exc)[:240]})
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"))
+    ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()
