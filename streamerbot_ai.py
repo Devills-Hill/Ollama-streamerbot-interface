@@ -32,6 +32,8 @@ from model_manager import (DownloadCancelled, download_gguf, estimate_model_suit
                             get_model_details, list_gguf_files, search_gguf_models)
 from personality import PersonalityEngine
 from runtime_settings import Settings as RuntimeSettings, validate_local_llama_url
+from llama_runtime import (build_model_evaluation_command, llama_chat_completion,
+                         llama_response_text, llama_smoke_test)
 
 APP_DIR = Path.home() / ".config" / "ollama-streamerbot-interface"
 CONFIG_FILE = APP_DIR / "settings.json"
@@ -48,69 +50,6 @@ class Settings(RuntimeSettings):
     def save(self) -> None:
         RuntimeSettings.save(self, config_file=CONFIG_FILE, app_dir=APP_DIR)
 BOT_LOGIN_DEFAULT = "saint_prototype_nr5"
-
-
-def llama_response_text(payload: Any) -> str:
-    """Extract assistant text from llama.cpp's OpenAI-compatible response envelope."""
-    if not isinstance(payload, dict):
-        raise ValueError("Response must be a JSON object.")
-    choices = payload.get("choices")
-    if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
-        raise ValueError("Response is missing choices[0].")
-    message = choices[0].get("message")
-    if not isinstance(message, dict) or not isinstance(message.get("content"), str):
-        raise ValueError("Response is missing textual choices[0].message.content.")
-    return message["content"].strip()
-
-
-def build_model_evaluation_command(script_path: str, python_executable: str,
-                                       base_url: str, output_path: str,
-                                       options: dict[str, Any]) -> list[str]:
-    """Build a safe CLI invocation, constrained to a local llama.cpp endpoint."""
-    parsed = urlsplit(str(base_url or "").strip())
-    if parsed.scheme != "http" or parsed.hostname not in ("127.0.0.1", "localhost", "::1"):
-        raise ValueError("Model evaluation is restricted to a local http:// llama.cpp endpoint.")
-    if parsed.username or parsed.password or parsed.query or parsed.fragment:
-        raise ValueError("Evaluation URL must not contain credentials, query parameters, or fragments.")
-    script = Path(script_path).expanduser().resolve()
-    if not script.is_file():
-        raise FileNotFoundError(f"Evaluation runner not found: {script}")
-    output = Path(output_path).expanduser().resolve()
-    return [
-        str(python_executable), "-u", str(script), "--url", base_url.strip(),
-        "--output", str(output),
-        "--temperature", str(options.get("temperature", 0.75)),
-        "--top-p", str(options.get("top_p", 0.9)),
-        "--top-k", str(options.get("top_k", 40)),
-        "--repeat-penalty", str(options.get("repeat_penalty", 1.1)),
-        "--max-tokens", str(options.get("num_predict", 180)),
-    ]
-
-
-def llama_smoke_test(base_url: str, model: str, options: dict[str, Any],
-                       timeout: float = 30) -> str:
-    """Generate one harmless local completion to verify model inference end-to-end."""
-    payload = [{"role": "user", "content": "For a connection check, reply with a short greeting."}]
-    response = llama_chat_completion(base_url, model, payload, options, timeout)
-    return llama_response_text(response)
-
-
-def llama_chat_completion(base_url: str, model: str, messages: list[dict[str, str]],
-                          options: dict[str, Any], timeout: float) -> dict[str, Any]:
-    """Call llama.cpp's loopback-only OpenAI-compatible chat-completion endpoint."""
-    base_url = validate_local_llama_url(base_url)
-    payload = {
-        "model": model, "messages": messages, "stream": False,
-        "temperature": options.get("temperature", 0.75),
-        "top_p": options.get("top_p", 0.9),
-        "top_k": options.get("top_k", 40),
-        "repeat_penalty": options.get("repeat_penalty", 1.1),
-        "max_tokens": options.get("num_predict", 180),
-    }
-    response = requests.post(base_url.rstrip("/") + "/chat/completions",
-                             json=payload, timeout=timeout)
-    response.raise_for_status()
-    return response.json()
 
 
 @dataclass(frozen=True)
