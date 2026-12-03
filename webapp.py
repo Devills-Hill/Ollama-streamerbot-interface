@@ -32,7 +32,7 @@ from llama_runtime import llama_chat_completion, llama_response_text
 from personality import PersonalityEngine
 from viewer_memory import ViewerMemory
 from streamerbot_protocol import StreamerBotProtocol
-from model_manager import (DownloadCancelled, download_gguf, estimate_model_suitability, get_model_details, list_gguf_files, search_gguf_models)
+from model_manager import (DownloadCancelled, download_gguf, estimate_model_suitability, get_model_details, list_gguf_files, normalize_hf_repo_reference, search_gguf_models)
 
 LOG = logging.getLogger("saint-web")
 DATA_DIR = Path(os.environ.get("APP_DATA_DIR", "/data"))
