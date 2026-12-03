@@ -3359,8 +3359,8 @@ Your core identity and boundaries remain the same regardless of which llama.cpp 
 class App(tk.Tk):
     TOOLTIPS = {
         "llama.cpp URL": "Base URL of your local llama.cpp server. The default is http://127.0.0.1:8081/v1. The app calls /models to discover the loaded GGUF model and /chat/completions to generate replies.",
-        "Model": "Select one of the models returned by llama.cpp. Use Refresh models after pulling or deleting a model. The selected model is saved in your local settings.",
-        "NVIDIA GPU": "Choose which NVIDIA GPU(s) llama.cpp may see. This configures the llama.cpp server through CUDA_VISIBLE_DEVICES; it does not change a running server. Apply the copied setting to the llama.cpp systemd service and restart it. UUIDs are used because numeric device order can change.",
+        "Model": "Select one of the GGUF models currently loaded by llama-server. Restart llama-server with another GGUF file, then refresh the model list.",
+        "NVIDIA GPU": "Inference is pinned to the RTX 2070 SUPER by stable GPU UUID. The Quadro P4000 is deliberately excluded from llama.cpp and remains available for transcoding. The GPU telemetry button reads utilization and VRAM without changing allocation.",
         "Temperature": "Controls randomness. Lower values make answers more predictable; higher values make them more varied and creative. Typical chat range: 0.5–0.9.",
         "Top P": "Nucleus sampling: limits token choices to the smallest group whose combined probability reaches this value. Lower values make output more focused. Usually keep between 0.8 and 1.0.",
         "Top K": "Limits each next-token choice to the K most likely tokens. Lower values narrow the choices; higher values allow more variety. Set to 40 for a common general-purpose default.",
@@ -3440,7 +3440,7 @@ class App(tk.Tk):
         row = ttk.Frame(general)
         row.pack(fill="x", pady=(2, 10))
         ttk.Button(row, text="Refresh models", command=self.refresh_models).pack(side="left")
-        ttk.Button(row, text="Test llama.cpp", command=self.test_ollama).pack(side="left", padx=8)
+        ttk.Button(row, text="Test llama.cpp", command=self.test_llama_cpp).pack(side="left", padx=8)
 
         gpu_frame = ttk.LabelFrame(general, text="GPU allocation and telemetry", padding=8)
         gpu_frame.pack(fill="x", pady=(0, 8))
@@ -4717,7 +4717,7 @@ class App(tk.Tk):
                 self.events.put(("log", f"Unexpected error while discovering llama.cpp models: {type(exc).__name__}: {exc}"))
         threading.Thread(target=task, daemon=True).start()
 
-    def test_ollama(self):
+    def test_llama_cpp(self):
         self.refresh_models()
         self.log("Checking llama.cpp OpenAI-compatible model endpoint…")
 
