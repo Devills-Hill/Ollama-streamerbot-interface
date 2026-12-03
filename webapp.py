@@ -394,8 +394,8 @@ def cancel_model_download() -> None:
 def _append_audit_event_locked(event: str, metadata: dict | None = None) -> None:
     if event not in {
         "settings_updated", "runtime_started", "runtime_stopped",
-        "viewer_memory_saved", "viewer_memory_deleted", "action_execution_requested",
-        "action_execution_completed", "action_execution_failed",
+        "viewer_memory_saved", "viewer_memory_deleted", "stream_context_cleared",
+        "action_execution_requested", "action_execution_completed", "action_execution_failed",
     }:
         raise ValueError("Unsupported audit event.")
     safe_metadata = metadata or {}
