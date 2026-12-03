@@ -20,7 +20,11 @@ class StreamLifecycleTests(unittest.TestCase):
         bot.stream_topic_turn = 4
         bot.current_personality_state = "angry"
         bot.personality_state_remaining_turns = 3
-        bot.stream_is_live = not True
+        bot.stream_is_live = True
+        bot.stream_session_generation = 0
+        import queue
+        bot.reply_queue = queue.Queue()
+        bot.reply_queue.put(("viewer", "old prompt", "123", "viewer", 0))
         return bot
 
     def assert_cleared(self, bot):
@@ -35,6 +39,8 @@ class StreamLifecycleTests(unittest.TestCase):
         self.assertEqual(bot.stream_topic_turn, 0)
         self.assertEqual(bot.current_personality_state, "thoughtful")
         self.assertEqual(bot.personality_state_remaining_turns, 0)
+        self.assertEqual(bot.reply_queue.qsize(), 0)
+        self.assertEqual(bot.stream_session_generation, 1)
 
     def test_stream_start_resets_previous_session_and_marks_live(self):
         bot = self.make_bot()
@@ -47,6 +53,12 @@ class StreamLifecycleTests(unittest.TestCase):
         bot.reset_stream_session_state(False)
         self.assert_cleared(bot)
         self.assertFalse(bot.stream_is_live)
+
+    def test_reply_from_prior_session_is_not_current_after_boundary(self):
+        self.assertFalse(Chatbot.reply_session_is_current(4, 5, True, True))
+        self.assertFalse(Chatbot.reply_session_is_current(5, 5, True, False))
+        self.assertFalse(Chatbot.reply_session_is_current(5, 5, False, True))
+        self.assertTrue(Chatbot.reply_session_is_current(5, 5, True, True))
 
     def test_manual_stream_memory_clear_does_not_clear_chat_history(self):
         bot = self.make_bot()
