@@ -199,8 +199,9 @@ class StreamerBotConnection:
                     "status": "unavailable",
                     "error": f"{type(exc).__name__}: {exc}"[:240],
                 }
-        if generation == self._socket_generation:
-            self.discovered = discovered
+        if generation != self._socket_generation or not self.connected.is_set():
+            raise ConnectionError("Streamer.bot connection changed during capability discovery.")
+        self.discovered = discovered
         return {name: dict(value) for name, value in discovered.items()}
 
     def _authenticate(self, auth: dict[str, str]) -> None:
