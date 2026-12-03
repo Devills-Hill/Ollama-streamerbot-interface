@@ -50,6 +50,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self.connection: StreamerBotConnection | None = None
         self._background_shutdown = threading.Event()
         self._lock = threading.RLock()
+        self._lifecycle_lock = threading.RLock()
         self._inference_lock = threading.Lock()
         self._logs: list[str] = []
         self._last_error = ""
@@ -107,6 +108,12 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self.on_log(safe)
 
     def start(self) -> None:
+        # The HTTP control plane is threaded; serialize lifecycle transitions so
+        # concurrent Start requests cannot create duplicate transports/workers.
+        with self._lifecycle_lock:
+            self._start_locked()
+
+    def _start_locked(self) -> None:
         with self._lock:
             if self.worker and self.worker.is_alive():
                 if self.stop_event.is_set():
@@ -140,6 +147,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self.on_status("Starting")
 
     def stop(self) -> None:
+        with self._lifecycle_lock:
+            self._stop_locked()
+
+    def _stop_locked(self) -> None:
         self.stop_event.set()
         self.connected.clear()
         self.stream_live.clear()
