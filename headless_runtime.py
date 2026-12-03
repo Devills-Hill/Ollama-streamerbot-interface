@@ -48,6 +48,9 @@ class HeadlessChatbotRuntime(PersonalityEngine):
         self._handled_events = 0
         self._replies_sent = 0
         self._dropped_events = 0
+        self._chat_messages_seen = 0
+        self._generation_active = False
+        self._current_viewer = ""
 
     def snapshot(self) -> dict[str, Any]:
         with self._lock:
@@ -58,6 +61,9 @@ class HeadlessChatbotRuntime(PersonalityEngine):
                 "handled_events": self._handled_events,
                 "replies_sent": self._replies_sent,
                 "dropped_events": self._dropped_events,
+                "chat_messages_seen": self._chat_messages_seen,
+                "generation_active": self._generation_active,
+                "current_viewer": self._current_viewer,
                 "last_error": self._last_error,
                 "recent_logs": list(self._logs[-30:]),
             }
@@ -225,6 +231,8 @@ class HeadlessChatbotRuntime(PersonalityEngine):
         display = str(chatter.get("name") or chatter.get("displayName") or chatter.get("display_name") or login or "Viewer")
         if not bot_login or login == bot_login:
             return
+        with self._lock:
+            self._chat_messages_seen += 1
         mentioned = ("@" + bot_login) in text.casefold()
         replied_to_bot = self._reply_target_login(reply) == bot_login
         if mentioned or replied_to_bot:
@@ -243,6 +251,19 @@ class HeadlessChatbotRuntime(PersonalityEngine):
         return str(models[0]["id"])
 
     def _generate_and_send(
+        self, display: str, viewer_text: str, settings: dict[str, Any], generation: int,
+    ) -> None:
+        with self._lock:
+            self._generation_active = True
+            self._current_viewer = str(display)[:40]
+        try:
+            self._generate_and_send_inner(display, viewer_text, settings, generation)
+        finally:
+            with self._lock:
+                self._generation_active = False
+                self._current_viewer = ""
+
+    def _generate_and_send_inner(
         self, display: str, viewer_text: str, settings: dict[str, Any], generation: int,
     ) -> None:
         if not self.stream_live.is_set() or not self.connected.is_set():
