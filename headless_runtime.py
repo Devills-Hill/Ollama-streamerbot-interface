@@ -907,6 +907,43 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     self._generation_active = False
                     self._current_viewer = ""
 
+    def resolve_twitch_user_id(self, username: str) -> str:
+        """Resolve a Twitch login/display name through Streamer.bot's active-viewer API."""
+        name = str(username or "").strip().lstrip("@")
+        if not name or len(name) > 64:
+            raise ValueError("A Twitch username is required to resolve the command viewer.")
+        connection = self.connection
+        if not self.connected.is_set() or connection is None:
+            raise ConnectionError("Streamer.bot is not connected; cannot resolve the command viewer.")
+        response = connection.request("GetActiveViewers", timeout=8)
+        viewers = response.get("viewers", [])
+        if not isinstance(viewers, list):
+            raise RuntimeError("Streamer.bot returned an invalid active-viewer list.")
+        needle = name.casefold()
+        matches = []
+        display_matches = []
+        for viewer in viewers:
+            if not isinstance(viewer, dict) or str(viewer.get("type", "")).casefold() != "twitch":
+                continue
+            user_id = str(viewer.get("id", "")).strip()
+            if not user_id.isdigit():
+                continue
+            login = str(viewer.get("login", "")).strip().casefold()
+            display = str(viewer.get("display", "")).strip().casefold()
+            if login == needle:
+                matches.append(user_id)
+            elif display == needle:
+                display_matches.append(user_id)
+        candidates = list(dict.fromkeys(matches or display_matches))
+        if len(candidates) == 1:
+            return candidates[0]
+        if len(candidates) > 1:
+            raise LookupError("Streamer.bot returned multiple Twitch viewers with that display name; use the Twitch login.")
+        raise LookupError(
+            f"Streamer.bot could not find Twitch viewer '{name}' in its active-viewer list. "
+            "Use the viewer's Twitch login and make sure they are present in chat."
+        )
+
     def generate_command_reply(
         self, viewer_text: str, display: str = "Streamer.bot command",
         viewer_id: str | None = None,
