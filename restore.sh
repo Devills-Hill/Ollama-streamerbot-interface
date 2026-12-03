@@ -28,8 +28,8 @@ docker compose config --quiet
 # Validate both compressed tar streams and every member's extraction path before
 # stopping services or deleting the existing named-volume contents.
 echo "Validating backup archives before touching the current deployment..."
-docker compose run --rm -i -T --no-deps backend python -c 'import sys,tarfile; archive=tarfile.open(fileobj=sys.stdin.buffer,mode="r|gz"); [tarfile.data_filter(member,"/data") for member in archive]; archive.close()' < "$BACKUP_DIR/data.tar.gz"
-docker compose run --rm -i -T --no-deps backend python -c 'import sys,tarfile; archive=tarfile.open(fileobj=sys.stdin.buffer,mode="r|gz"); [tarfile.data_filter(member,"/models") for member in archive]; archive.close()' < "$BACKUP_DIR/models.tar.gz"
+docker compose run --rm -i -T --no-deps backend python -c 'import sys,tarfile; from collections import deque; archive=tarfile.open(fileobj=sys.stdin.buffer,mode="r|gz"); deque((tarfile.data_filter(member,"/data") for member in archive),maxlen=0); archive.close()' < "$BACKUP_DIR/data.tar.gz"
+docker compose run --rm -i -T --no-deps backend python -c 'import sys,tarfile; from collections import deque; archive=tarfile.open(fileobj=sys.stdin.buffer,mode="r|gz"); deque((tarfile.data_filter(member,"/models") for member in archive),maxlen=0); archive.close()' < "$BACKUP_DIR/models.tar.gz"
 
 echo "Stopping the current deployment..."
 docker compose down
