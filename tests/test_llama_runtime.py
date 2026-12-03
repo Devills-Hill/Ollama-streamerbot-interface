@@ -1,0 +1,53 @@
+"""Regression tests for the UI-independent llama.cpp runtime helpers."""
+
+import unittest
+from unittest.mock import Mock, patch
+
+from llama_runtime import llama_chat_completion, llama_response_text
+
+
+class LlamaRuntimeTests(unittest.TestCase):
+    def test_extracts_assistant_response_text(self):
+        self.assertEqual(
+            llama_response_text({"choices": [{"message": {"content": "  Hello chat!  "}}]}),
+            "Hello chat!",
+        )
+
+    def test_rejects_malformed_response_envelopes(self):
+        for payload in (None, {}, {"choices": []}, {"choices": [{"message": {}}]}):
+            with self.subTest(payload=payload), self.assertRaises(ValueError):
+                llama_response_text(payload)
+
+    @patch("llama_runtime.requests.post")
+    def test_completion_uses_loopback_openai_compatible_endpoint(self, post):
+        response = Mock()
+        response.json.return_value = {"choices": [{"message": {"content": "Ready"}}]}
+        post.return_value = response
+        result = llama_chat_completion(
+            "http://127.0.0.1:8081/v1",
+            "nr5-model",
+            [{"role": "user", "content": "Hello"}],
+            {"temperature": 0.6, "num_predict": 90},
+            12,
+        )
+        self.assertEqual(result["choices"][0]["message"]["content"], "Ready")
+        post.assert_called_once()
+        args, kwargs = post.call_args
+        self.assertEqual(args[0], "http://127.0.0.1:8081/v1/chat/completions")
+        self.assertEqual(kwargs["json"]["model"], "nr5-model")
+        self.assertEqual(kwargs["json"]["temperature"], 0.6)
+        self.assertEqual(kwargs["timeout"], 12)
+
+    def test_completion_rejects_remote_inference_endpoint(self):
+        with self.assertRaises(ValueError):
+            llama_chat_completion(
+                "http://example.com/v1",
+                "nr5-model",
+                [{"role": "user", "content": "Hello"}],
+                {},
+                2,
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()
