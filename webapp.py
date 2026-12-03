@@ -327,7 +327,10 @@ class Handler(BaseHTTPRequestHandler):
                 runtime = RUNTIME
             self.send_json(200, {"runtime": runtime.snapshot() if runtime else {"running": False, "connected": False, "stream_live": False}})
         elif self.path == "/api/v1/viewers":
-            self.send_json(200, {"viewers": read_viewer_memory()})
+            try:
+                self.send_json(200, {"viewers": read_viewer_memory()})
+            except ValueError:
+                self.send_json(503, {"error": "Stored viewer memory is invalid or unreadable"})
         else:
             self.send_json(404, {"error": "Unknown API endpoint"})
 
