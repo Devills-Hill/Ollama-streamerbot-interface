@@ -667,7 +667,7 @@ The shared request layer now also rejects missing or unknown response status val
 
 ### Linux installer and README refresh
 
-Added `install.sh` for Linux. It checks for Python 3.10+, verifies Tkinter, prints distribution-specific package hints when Tkinter is missing, creates or reuses the project-local `.venv`, and installs only the Python dependencies from `requirements.txt`. It does not modify system Python or install/configure Ollama or Streamer.bot.
+Added `install.sh` for Linux. It checks for Python 3.10+, verifies Tkinter, prints distribution-specific package hints when Tkinter is missing, creates or reuses the project-local `.venv`, and installs only the Python dependencies from `requirements.txt`. It does not modify system Python or install/configure llama.cpp, CUDA, GGUF models or Streamer.bot.
 
 Replaced the long, implementation-heavy README with a task-oriented guide: quick start, OS prerequisites, installer and launch commands, required services, Streamer.bot WebSocket setup, Number 5 behaviour, privacy/safety boundaries, app areas, troubleshooting and manual test instructions. Removed the stale claim that GitHub Actions run validation; testing remains manual as requested. Roadmap checklist totals are unchanged.
 
@@ -678,9 +678,9 @@ The chatbot now uses llama.cpp's OpenAI-compatible /v1/models and /v1/chat/compl
 
 The GPU panel also offers on-demand `nvidia-smi` telemetry for every detected NVIDIA card: utilization percentage and used/total VRAM. It labels the RTX 2070 SUPER as the inference GPU and the Quadro P4000 as reserved for transcoding; telemetry is read-only and does not change device allocation.
 
-GPU discovery identifies the RTX 2070 SUPER by model name and stable NVIDIA UUID. The launch command sets process-scoped CUDA_VISIBLE_DEVICES to that UUID and uses llama.cpp's visible CUDA0 device. The Quadro P4000 is never a fallback or selectable inference device, and is hidden only from the llama.cpp server process; unrelated transcoding processes retain normal GPU visibility. If the RTX 2070 SUPER cannot be detected, launch command generation fails closed. The app connects to an already-running llama-server; automatic installation, GGUF download, process supervision, GPU telemetry and live hardware verification remain future work.
+GPU discovery identifies the RTX 2070 SUPER by model name and stable NVIDIA UUID. The launch command sets process-scoped CUDA_VISIBLE_DEVICES to that UUID and uses llama.cpp's visible CUDA0 device. The Quadro P4000 is never a fallback or selectable inference device, and is hidden only from the llama.cpp server process; unrelated transcoding processes retain normal GPU visibility. If the RTX 2070 SUPER cannot be detected, launch command generation fails closed. The app connects to an already-running llama-server; automatic installation, GGUF download, process supervision and live hardware verification remain future work.
 
-Regression coverage was added for OpenAI-compatible response parsing, generation-option mapping and RTX-only GPU selection, including P4000-only fail-closed behaviour. Tests have not been executed. The existing model-evaluation script still targets Ollama and requires migration.
+Regression coverage was added for OpenAI-compatible response parsing, generation-option mapping and RTX-only GPU selection, including P4000-only fail-closed behaviour. Tests have not been executed. The local model-evaluation runner has been migrated to llama.cpp; multi-model runtime comparisons remain pending.
 
 
 ### RTX 2070 SUPER baseline and repeatable sampling controls
