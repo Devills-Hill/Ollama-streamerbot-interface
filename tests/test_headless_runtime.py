@@ -133,11 +133,12 @@ class HeadlessRuntimeTests(unittest.TestCase):
 
     def test_concurrent_action_requests_cannot_bypass_cooldown(self):
         runtime = self.make_runtime()
-        runtime.settings_provider = lambda: {
+        settings = {
             "action_execution_enabled": True,
             "action_allowlist_json": '["safe-action-id"]',
-            "action_cooldown_seconds": 60,
+            "action_cooldown_seconds": 1,
         }
+        runtime.settings_provider = lambda: settings
         runtime.capabilities = {
             "GetActions": {"status": "ok", "actions": [
                 {"id": "safe-action-id", "name": "Harmless test", "enabled": True},
@@ -146,7 +147,6 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime.connection = Mock()
         runtime.connection.connected = __import__("threading").Event()
         runtime.connection.connected.set()
-        settings["action_cooldown_seconds"] = 1
         request_started = __import__("threading").Event()
         release_request = __import__("threading").Event()
 
