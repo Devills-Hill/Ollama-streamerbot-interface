@@ -1219,17 +1219,10 @@ The Docker web application now starts the chatbot runtime supervisor automatical
 - [ ] Execute the automated tests and verify a real command invocation, prompt recall and per-viewer isolation on the target Docker deployment. No GitHub Actions used.
 
 
-### Streamer.bot tab — restore defaults control
+### Inference settings — restore defaults control
 
-- [x] Add a clearly labelled Restore Streamer.bot defaults control covering connection, inference/runtime, memory/event, proactive/reaction and guarded-action settings.
-- [x] Restore and persist the documented UI defaults in one validated settings update; reset guarded action execution to off and clear its allowlist.
-- [x] Require confirmation before replacing saved values and explicitly warn that a custom WebSocket host/port will be replaced by the standard default URL.
-- [ ] Rebuild the backend/dashboard and verify reset, persistence after reload, and reconnection with the restored or re-entered WebSocket URL. No GitHub Actions used.
-
-
-### Streamer.bot defaults button scope correction
-
-- [x] Restrict Restore Streamer.bot defaults to exactly the 14 requested fields: Twitch bot login, model ID, WebSocket URL, output platform, inference timeout, temperature, top-p, top-k, repeat penalty, context size, maximum reply tokens, conversation context messages, pending replies and temporary-memory topic limit.
-- [x] Send only those 14 keys to the settings API and update only their corresponding form controls; leave personality, custom instructions, event subscriptions, deduplication, memory toggles, proactive/event reactions and guarded-action settings untouched.
-- [x] Update the confirmation and success text to state the narrow scope explicitly.
-- [ ] Rebuild and verify that the 14 values reset while all unrelated persisted settings remain byte-for-byte unchanged. No GitHub Actions used.
+- [x] Restrict the restore-defaults button to exactly these 10 fields: inference timeout, temperature, top-p, top-k, repeat penalty, llama.cpp context tokens, maximum reply tokens, conversation context messages, maximum pending replies and temporary-memory topic limit.
+- [x] Send only those 10 keys to the settings API and update only their corresponding form controls.
+- [x] Leave Twitch bot login, loaded model ID, Streamer.bot WebSocket URL, chat output platform, personality, custom instructions, event subscriptions, deduplication, memory toggles, proactive/event reactions and guarded-action settings untouched.
+- [x] Update the confirmation and success text to state the exact 10-field scope.
+- [ ] Rebuild and verify that only the 10 values reset while all unrelated persisted settings remain unchanged. No GitHub Actions used.
