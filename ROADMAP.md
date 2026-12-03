@@ -1244,3 +1244,10 @@ The Docker web application now starts the chatbot runtime supervisor automatical
 - [x] Keep hidden categories' existing event subscriptions intact when changing checkboxes in visible categories.
 - [x] Document that category visibility is a UI preference and does not unsubscribe or change event handling.
 - [ ] Verify category visibility and persistence in the target browser with the connected Streamer.bot event catalog.
+
+
+### Addressed-chat inference timeout default correction — December 2026
+
+- [x] Align the live addressed-chat and optional proactive inference fallbacks with the dashboard's documented 90-second default; an omitted persisted timeout must not silently revert to 45 seconds.
+- [x] Add a regression test asserting that addressed replies pass 90 seconds to llama.cpp when no explicit timeout is configured.
+- [ ] Execute the runtime test suite, rebuild the backend and verify an actual @mention and Streamer.bot command against the loaded GGUF model. The observed deployment failure was a 45-second llama.cpp read timeout; target-host verification remains pending. No GitHub Actions used.
