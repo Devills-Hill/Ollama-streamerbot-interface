@@ -22,6 +22,7 @@ services:
       STREAMERBOT_PORT: ${STREAMERBOT_PORT:-8080}
       STREAMERBOT_PASSWORD: ${STREAMERBOT_PASSWORD:-}
       LLAMA_MODEL: ${LLAMA_MODEL:-}
+      MODEL_DIR: /models
     ports:
       - "127.0.0.1:${WEB_PORT:-8000}:8000"
     extra_hosts:
@@ -53,7 +54,7 @@ services:
       NVIDIA_VISIBLE_DEVICES: ${NVIDIA_GPU_UUID:?Set NVIDIA_GPU_UUID to the RTX 2070 SUPER GPU UUID}
       NVIDIA_DRIVER_CAPABILITIES: compute,utility
     volumes:
-      - ./models:/models:ro
+      - ./models:/models
     expose:
       - "8080"
     deploy:
