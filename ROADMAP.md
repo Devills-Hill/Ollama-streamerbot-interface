@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 94.1%** (143/152 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort). (143/147 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).
+**Roadmap completion: 97.4%** (148/152 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).
 
 ---
 
@@ -742,12 +742,17 @@ Expanded `install.sh` from a Python-dependency bootstrapper into an interactive 
 
 - [x] Add an in-app Hugging Face GGUF catalogue with repository search and quantization/file selection (implementation added; UI/runtime verification pending).
 - [x] Download selected public GGUF files into an owner-chosen local folder with disk-space checks, progress reporting, atomic completion and partial-file cleanup (implementation and offline regression tests added; tests and live download verification pending).
-- [ ] Add model suitability guidance for the RTX 2070 SUPER's 8 GB VRAM, including quantization, context/KV-cache overhead and system RAM considerations; warn before downloading impractical choices.
-- [ ] Display model-card details and license/access information before installation; clearly distinguish public, gated and unavailable repositories.
-- [ ] Add safe download cancellation and resumable transfers so large model downloads do not need to restart from zero.
-- [ ] Verify downloaded model integrity against Hugging Face's published checksum when available, in addition to the GGUF magic signature and content length.
-- [ ] Support GGUF files in nested repository folders and repositories whose default branch is not `main`, while retaining path-traversal protections.
+- [x] Add model suitability guidance for the RTX 2070 SUPER's 8 GB VRAM, including filename-derived quantization, context/KV-cache reserve and detected available system RAM; warn before downloading impractical choices (heuristic only; runtime fit still needs verification).
+- [x] Display model-card description/metadata and license/access information before installation; distinguish public, gated/private and unavailable repositories (only public downloads are enabled).
+- [x] Add safe download cancellation and resumable HTTP range transfers; retain valid partial files and resume in the same destination when the server supports ranges.
+- [x] Verify downloaded model integrity against Hugging Face LFS SHA-256 when published, in addition to GGUF magic signature and reported content length/file size.
+- [x] Support nested GGUF paths and resolve the repository's current default-branch commit SHA instead of assuming `main`, while retaining strict relative-path validation.
 
 ### In-app GGUF model manager
 
-Added a Model Manager to the llama.cpp tab. It searches public Hugging Face GGUF repositories, lists root-level GGUF files and quantizations with reported sizes, lets the owner choose a local destination, checks available disk space, confirms before downloading, streams progress to the UI, and atomically installs completed files after checking the GGUF magic signature. Failed, interrupted or invalid transfers leave no partial model file. The installed absolute path is filled into the existing GGUF model setting; the owner then starts/restarts llama-server to load it. Existing local GGUF browsing remains available. The manager uses HTTPS and validates repository IDs, filenames and Hugging Face download redirects; it does not fetch gated/private repositories or configure inference GPUs. RTX 2070 SUPER-only process isolation and P4000 transcoding reservation are unchanged. Offline regression tests were added for validation, catalogue filtering, progress, successful installation and incomplete-download cleanup; they have not been executed. Live Hugging Face download, large-file interruption and UI verification remain pending.
+The Model Manager now resolves Hugging Face repository metadata to the current default-branch commit SHA, displays model-card description/metadata and license/access status, and lists GGUF files in nested folders. Gated/private and unavailable repositories are distinguished and blocked because authenticated downloads are not enabled. Each selected file receives a conservative RTX 2070 SUPER suitability estimate based on GGUF size, filename-derived quantization, selected context/KV-cache reserve and detected available system RAM; impractical choices trigger a warning, and no fit is guaranteed. Downloads support safe cancellation and HTTP range resume using a hidden destination-local partial file. Completed files are checked against reported size, GGUF magic and Hugging Face LFS SHA-256 when published before atomic installation. A checksum mismatch is rejected and the invalid partial removed. The installed absolute path is filled into the existing GGUF model setting; the owner then starts/restarts llama-server to load it. Existing local GGUF browsing remains available. HTTPS, repository/path validation and redirect-host checks remain enforced. RTX 2070 SUPER-only process isolation and P4000 transcoding reservation are unchanged. Focused offline regression tests were added for repository metadata, nested paths, suitability, checksum verification, cancellation/resume and cleanup; they have not been executed. Live Hugging Face download, UI and hardware fit verification remain pending.
+
+
+### Model Manager safety and usability expansion
+
+Implemented all five remaining Model Manager roadmap features: hardware-aware suitability guidance (including context/KV-cache and available system RAM), model-card/license/access presentation, cancellable resumable downloads, optional Hugging Face LFS SHA-256 verification, and nested-path/default-branch support using a resolved commit SHA. Only public repositories are downloadable; gated/private and inaccessible repositories fail closed. Suitability is a heuristic, not a benchmark or load guarantee. Added targeted offline regression coverage; tests, actual large-file resume against Hugging Face, live UI checks and RTX 2070 SUPER load-fit verification remain pending.
