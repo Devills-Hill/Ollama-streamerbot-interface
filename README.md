@@ -64,7 +64,7 @@ The installer is currently for Linux. On other platforms, install Python 3.10+ w
 
 **GPU isolation is deliberate:** the launch command sets `CUDA_VISIBLE_DEVICES` to the detected RTX 2070 SUPER UUID and launches llama.cpp with its visible device as `CUDA0`. The Quadro P4000 is not offered as a choice and is not visible to that llama.cpp process. Because the environment variable is scoped to the server command and its child processes, it does not hide the P4000 from unrelated transcoding applications. If the RTX 2070 SUPER cannot be identified, the app refuses to generate the GPU launch command rather than falling back to another card.
 
-The command uses `--n-gpu-layers 99` and the configured context size. Actual model fit depends on GGUF quantization, context/KV cache, and available VRAM. The app currently connects to an already-running llama-server; it does not yet install/build llama.cpp, download GGUF files, or supervise the server process.
+The command uses `--n-gpu-layers 99` and the configured context size. Actual model fit depends on GGUF quantization, context/KV cache, and available VRAM. The GPU panel also provides on-demand utilization and used/total VRAM readings for both cards through `nvidia-smi`; it is read-only and does not change allocation. The app currently connects to an already-running llama-server; it does not yet install/build llama.cpp, download GGUF files, or supervise the server process.
 
 ## Connect Streamer.bot
 
