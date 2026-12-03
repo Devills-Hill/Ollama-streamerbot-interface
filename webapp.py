@@ -899,8 +899,7 @@ class Handler(BaseHTTPRequestHandler):
                         raise ValueError("Command viewer_id must be a numeric stable Twitch user ID.")
                     if not isinstance(measurement, int) or isinstance(measurement, bool) or not 1 <= measurement <= 30:
                         raise ValueError("Command pp_measurement must be a generated integer from 1 to 30.")
-                    with VIEWER_MEMORY_LOCK:
-                        records = record_pp_measurement(viewer_id, measurement)
+                    records = record_pp_measurement(viewer_id, measurement)
                     append_audit_event("viewer_pp_measurement_recorded", {
                         "viewer_id_hash": hashlib.sha256(viewer_id.encode()).hexdigest()[:16],
                     })
