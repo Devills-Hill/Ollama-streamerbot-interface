@@ -5,6 +5,16 @@ services:
       dockerfile: Dockerfile
     container_name: saint-nr5-web
     restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2).read()"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     environment:
       APP_DATA_DIR: /data
       LLAMA_BASE_URL: http://llama:8080/v1
