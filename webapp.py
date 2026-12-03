@@ -620,6 +620,22 @@ def update_viewer_memory(payload: object) -> dict:
         return save_viewer_memory(records)
 
 
+def record_pp_measurement(user_id: str, measurement: int) -> dict:
+    """Append one fictional RNG command result to a viewer's five-entry history."""
+    if not isinstance(user_id, str) or not user_id.isdigit() or not 1 <= len(user_id) <= 32:
+        raise ValueError("A numeric stable Twitch user ID is required.")
+    if not isinstance(measurement, int) or isinstance(measurement, bool) or not 1 <= measurement <= 30:
+        raise ValueError("Generated pp measurement must be an integer from 1 to 30.")
+    with VIEWER_MEMORY_LOCK:
+        records = read_viewer_memory()
+        record = dict(records.get(user_id, {}))
+        history = list(record.get("pp_measurements", []))
+        history.append(measurement)
+        record["pp_measurements"] = history[-5:]
+        records[user_id] = record
+        return save_viewer_memory(records)
+
+
 def delete_viewer_memory(user_id: str) -> dict:
     with VIEWER_MEMORY_LOCK:
         records = ViewerMemory.remove_viewer_memory_record(json.dumps(read_viewer_memory()), user_id)
@@ -868,18 +884,33 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(200, preview_personality(payload))
                 return
             if self.path == "/api/v1/runtime/reply":
-                if not isinstance(payload, dict) or set(payload) != {"message"}:
-                    raise ValueError("Runtime reply request requires exactly one message field.")
+                if not isinstance(payload, dict) or set(payload) not in (
+                    {"message"}, {"message", "viewer_id", "pp_measurement"},
+                ):
+                    raise ValueError("Runtime reply requires message, with optional viewer_id and pp_measurement together.")
                 message = payload["message"]
                 if not isinstance(message, str) or not message.strip() or len(message) > 500:
                     raise ValueError("Runtime reply message must be non-empty text of at most 500 characters.")
+                viewer_id = None
+                if "viewer_id" in payload:
+                    viewer_id = payload["viewer_id"]
+                    measurement = payload["pp_measurement"]
+                    if not isinstance(viewer_id, str) or not viewer_id.isdigit() or not 1 <= len(viewer_id) <= 32:
+                        raise ValueError("Command viewer_id must be a numeric stable Twitch user ID.")
+                    if not isinstance(measurement, int) or isinstance(measurement, bool) or not 1 <= measurement <= 30:
+                        raise ValueError("Command pp_measurement must be a generated integer from 1 to 30.")
+                    with VIEWER_MEMORY_LOCK:
+                        records = record_pp_measurement(viewer_id, measurement)
+                    append_audit_event("viewer_pp_measurement_recorded", {
+                        "viewer_id_hash": hashlib.sha256(viewer_id.encode()).hexdigest()[:16],
+                    })
                 with RUNTIME_LOCK:
                     runtime = RUNTIME
                 if runtime is None or not runtime.snapshot().get("running"):
                     self.send_json(503, {"error": "Number 5 runtime is not running. Start the chatbot first."})
                     return
                 try:
-                    reply = runtime.generate_command_reply(message)
+                    reply = runtime.generate_command_reply(message, viewer_id=viewer_id)
                 except ConnectionError as exc:
                     self.send_json(503, {"error": str(exc)[:240]})
                     return
