@@ -249,7 +249,7 @@ def start_model_download(payload: object) -> None:
     if size is not None and shutil.disk_usage(MODEL_DIR).free < int(size * 1.05):
         raise ValueError("Insufficient free disk space for this GGUF and a small safety margin.")
     with MODEL_DOWNLOAD_LOCK:
-        if MODEL_DOWNLOAD_THREAD and MODEL_DOWNLOAD_THREAD.is_alive():
+        if MODEL_DOWNLOAD["status"] == "downloading" or (MODEL_DOWNLOAD_THREAD and MODEL_DOWNLOAD_THREAD.is_alive()):
             raise RuntimeError("A model download is already running.")
         cancel_event = threading.Event()
         MODEL_DOWNLOAD_CANCEL = cancel_event
