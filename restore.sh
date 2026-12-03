@@ -21,6 +21,11 @@ if [[ -f "$BACKUP_DIR/.env" ]]; then
   echo "Restored .env (GPU UUID, model filename and service secrets)."
 fi
 
+if [[ ! -f "$ROOT_DIR/.env" ]]; then
+  echo "No .env is available; restore it from the backup or create one from .env.example first." >&2
+  exit 1
+fi
+
 echo "Restoring GGUF files..."
 mkdir -p "$ROOT_DIR"
 tar -xzf "$BACKUP_DIR/models.tar.gz" -C "$ROOT_DIR"
@@ -29,5 +34,5 @@ echo "Restoring the nr5-data named volume..."
 docker compose run --rm -i -T --no-deps backend python -c 'import os,shutil,sys,tarfile; root="/data"; [shutil.rmtree(os.path.join(root,n)) if os.path.isdir(os.path.join(root,n)) and not os.path.islink(os.path.join(root,n)) else os.unlink(os.path.join(root,n)) for n in os.listdir(root)]; archive=tarfile.open(fileobj=sys.stdin.buffer, mode="r|gz"); archive.extractall(root, filter="data"); archive.close()' < "$BACKUP_DIR/data.tar.gz"
 
 echo "Starting the restored deployment..."
-docker compose up -d
+bash docker-up.sh
 echo "Restore complete. Check: docker compose ps && docker compose logs backend"
