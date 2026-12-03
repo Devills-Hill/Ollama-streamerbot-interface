@@ -17,6 +17,7 @@ import secrets
 import socket
 import tempfile
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -392,6 +393,26 @@ class Handler(BaseHTTPRequestHandler):
             })
         elif self.path in {"/api/settings", "/api/v1/settings"}:
             self.send_json(200, {"settings": safe_settings()})
+        elif self.path == "/api/v1/events":
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Accel-Buffering", "no")
+            self.send_header("Connection", "close")
+            self.end_headers()
+            try:
+                while True:
+                    with RUNTIME_LOCK:
+                        runtime = RUNTIME
+                    snapshot = runtime.snapshot() if runtime else {
+                        "running": False, "connected": False, "stream_live": False,
+                    }
+                    payload = "data: " + json.dumps({"runtime": snapshot}) + "\\n\\n"
+                    self.wfile.write(payload.encode("utf-8"))
+                    self.wfile.flush()
+                    time.sleep(1)
+            except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError):
+                return
         elif self.path == "/api/v1/runtime":
             with RUNTIME_LOCK:
                 runtime = RUNTIME
