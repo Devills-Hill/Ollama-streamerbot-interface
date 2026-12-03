@@ -16,6 +16,7 @@ import re
 import os
 import secrets
 import socket
+import shutil
 import tempfile
 import threading
 import time
