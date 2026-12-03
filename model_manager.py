@@ -213,8 +213,13 @@ def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
     repo_path = validate_repo_path(filename)
     destination = Path(destination_dir).expanduser().resolve()
     destination.mkdir(parents=True, exist_ok=True)
-    target = destination.joinpath(*repo_path.split("/"))
-    target.parent.mkdir(parents=True, exist_ok=True)
+    path_parts = repo_path.split("/")
+    target_parent = destination.joinpath(*path_parts[:-1])
+    target_parent.mkdir(parents=True, exist_ok=True)
+    target_parent = target_parent.resolve()
+    if not target_parent.is_relative_to(destination):
+        raise ValueError("Nested repository path resolves outside the chosen download folder.")
+    target = target_parent / path_parts[-1]
     if target.exists():
         raise FileExistsError(f"Model already exists: {target}")
     if expected_sha256 and not re.fullmatch(r"[0-9a-fA-F]{64}", expected_sha256):
