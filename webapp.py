@@ -826,7 +826,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(404, {"error": "Unknown API endpoint"})
 
     def do_POST(self):
-        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/personality/preview", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute"}:
+        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute"}:
             self.send_json(404, {"error": "Unknown API endpoint"})
             return
         if not self.authorized():
@@ -866,6 +866,27 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if self.path == "/api/v1/personality/preview":
                 self.send_json(200, preview_personality(payload))
+                return
+            if self.path == "/api/v1/runtime/reply":
+                if not isinstance(payload, dict) or set(payload) != {"message"}:
+                    raise ValueError("Runtime reply request requires exactly one message field.")
+                message = payload["message"]
+                if not isinstance(message, str) or not message.strip() or len(message) > 500:
+                    raise ValueError("Runtime reply message must be non-empty text of at most 500 characters.")
+                with RUNTIME_LOCK:
+                    runtime = RUNTIME
+                if runtime is None or not runtime.snapshot().get("running"):
+                    self.send_json(503, {"error": "Number 5 runtime is not running. Start the chatbot first."})
+                    return
+                try:
+                    reply = runtime.generate_command_reply(message)
+                except ConnectionError as exc:
+                    self.send_json(503, {"error": str(exc)[:240]})
+                    return
+                except (RuntimeError, requests.RequestException, ValueError) as exc:
+                    self.send_json(502, {"error": f"Number 5 generation failed: {type(exc).__name__}: {exc}"[:240]})
+                    return
+                self.send_json(200, {"reply": reply})
                 return
             if self.path == "/api/v1/models/details":
                 if not isinstance(payload, dict) or set(payload) != {"repo_id"} or not isinstance(payload["repo_id"], str):
