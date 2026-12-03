@@ -1117,3 +1117,11 @@ The supplied container traceback proves the running `/app/model_manager.py` is o
 
 - [x] Wire the Model Manager input's paste event to immediately inspect a pasted Hugging Face repository or GGUF file URL; preserve manual inspection and add Enter-key submission. Previously, pasting only populated the field and gave no visible action unless the separate Inspect button was clicked.
 - [ ] Rebuild/recreate the Docker backend and verify paste-triggered inspection in the live dashboard. Source change committed; browser/runtime verification remains pending. No GitHub Actions were used.
+
+
+### Direct Hugging Face GGUF URL downloads (catalogue-independent)
+
+- [x] Add an authenticated direct-download endpoint for public Hugging Face `/resolve/<revision>/<file>.gguf` URLs; bypass search, model-info and repository-tree API calls entirely.
+- [x] Route pasted direct GGUF links from the Model Manager straight to the resumable downloader while retaining repository-page inspection as a separate optional workflow.
+- [x] Permit safe branch/tag revisions in the pinned download URL; keep HTTPS host/redirect validation, path validation, GGUF magic verification, resumable partial files and persistent-volume storage.
+- [ ] Rebuild Docker and verify an actual direct-link download and resume on the target host. Runtime verification pending; no GitHub Actions used.
