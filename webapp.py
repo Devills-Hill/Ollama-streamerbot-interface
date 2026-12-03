@@ -15,6 +15,7 @@ import os
 import secrets
 import socket
 import tempfile
+import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -166,7 +167,7 @@ def atomic_save_settings(settings: dict) -> None:
 
 
 RUNTIME = None
-RUNTIME_LOCK = __import__("threading").RLock()
+RUNTIME_LOCK = threading.RLock()
 
 
 def get_runtime():
