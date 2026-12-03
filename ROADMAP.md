@@ -859,3 +859,17 @@ A deeper review of the Docker/headless path found and fixed several additional d
 - **Capability discovery races:** concurrent refresh requests are coalesced under a lock, and failures from an obsolete/disconnected transport can no longer overwrite the current connection's capability status.
 
 Focused regression tests were added or updated for each of these paths, including event-consumer responsiveness during slow inference, queue invalidation, exact mention/direct-reply matching, stable event deduplication, trusted download redirects, corrupt settings preservation and token-file safety. The full test suite has **not** been executed: a local checkout attempt could not resolve `github.com` in this environment. No GitHub Actions were triggered. Docker startup, live Streamer.bot, llama.cpp and GPU behavior remain unverified. The roadmap's 97.7% (170/174) implementation completion is unchanged; remaining checklist items are still validation tasks.
+
+
+### Deep-review follow-up — model volume, migration and evaluation safety
+
+Further inspection of deployment and utility scripts found additional defects and closed them:
+
+- The Docker startup script staged a host GGUF under `/tmp` inside the backend container before copying it into the named model volume. This could temporarily duplicate a multi-gigabyte model in the container writable layer and fail on host files with restrictive permissions. Imports now stream directly into the mounted model volume as the unprivileged application user, validate nested paths, write atomically and set readable model permissions. Startup-script status output now uses actual line breaks.
+- Completed/resumable GGUF checksum verification previously used `Path.read_bytes()`, which could load a multi-gigabyte model into RAM. Both checksum paths now hash incrementally in fixed-size chunks; the HTTP 416 resume regression test asserts that `read_bytes()` is not used.
+- The local model evaluation CLI's model-discovery request did not validate its endpoint before making a network request, and its timeout accepted non-finite/unbounded values. It now validates loopback-only llama.cpp URLs before discovery and restricts timeouts to finite values no greater than 600 seconds. Added a test proving remote model-discovery URLs are rejected before any request.
+- Desktop-to-Docker migration used `docker compose cp` to place a mode-0600 temporary settings file directly into `/data`; Docker copy ownership could leave it root-owned and unwritable by the unprivileged backend. Migration now writes the validated settings atomically through the running backend user.
+- The optional model ID could not be cleared from the web UI because empty values were rejected and omitted from saves. Empty now explicitly means automatic/first-loaded model selection. The dashboard now exposes the bounded pending-reply queue and stable-event deduplication controls.
+- Viewer-memory read/modify/write and audit-log rotation/append operations are now serialized across concurrent HTTP requests.
+
+Regression tests were added for the evaluation URL guard, checksum streaming, model-selection reset and web event-dedup settings. The full suite remains unexecuted because the environment cannot resolve `github.com`; no GitHub Actions were triggered. Docker, live Streamer.bot, llama.cpp and GPU verification remain outstanding. Overall implementation completion remains 97.7% (170/174).
