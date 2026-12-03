@@ -527,6 +527,26 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime.connection.request.assert_not_called()
         self.assertEqual(runtime.conversation_history, [])
 
+    def test_reset_stream_context_clears_all_stream_local_state(self):
+        runtime = self.make_runtime()
+        runtime.conversation_history.append({"role": "user", "content": "hello"})
+        runtime.stream_topic_counts["robotics"] = 2
+        runtime.stream_event_context.append("Twitch/Follow")
+        runtime.stream_event_counts["Twitch/Follow"] = 1
+        runtime.last_chat_activity = 123.0
+        runtime.proactive_times.append(100.0)
+        runtime.event_reaction_times.append(110.0)
+
+        runtime._reset_stream_context()
+
+        self.assertEqual(runtime.conversation_history, [])
+        self.assertEqual(runtime.stream_topic_counts, {})
+        self.assertEqual(runtime.stream_event_context, [])
+        self.assertEqual(runtime.stream_event_counts, {})
+        self.assertEqual(runtime.last_chat_activity, 0.0)
+        self.assertEqual(runtime.proactive_times, [])
+        self.assertEqual(runtime.event_reaction_times, [])
+
     def test_stream_memory_keeps_only_generic_keywords_and_is_bounded(self):
         runtime = self.make_runtime()
         runtime.settings_provider = lambda: {"stream_memory_enabled": True, "stream_memory_max_topics": 2}
