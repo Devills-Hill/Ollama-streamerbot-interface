@@ -61,6 +61,7 @@ class StreamerBotConnection:
         self._request_lock = threading.Lock()
         self._pending_requests: dict[str, dict[str, Any]] = {}
         self._lifecycle_lock = threading.Lock()
+        self.discovered: dict[str, dict[str, Any]] = {}
 
     def start(self) -> None:
         with self._lifecycle_lock:
@@ -166,6 +167,27 @@ class StreamerBotConnection:
         for waiter in pending:
             waiter["response"] = {"status": "error", "error": reason}
             waiter["event"].set()
+
+    def discover_capabilities(self) -> dict[str, dict[str, Any]]:
+        """Query the documented discovery endpoints and validate each response before exposure."""
+        if not self.connected.is_set():
+            raise ConnectionError("Connect to Streamer.bot before refreshing capabilities.")
+        discovered: dict[str, dict[str, Any]] = {}
+        for request_name in ("GetInfo", "GetEvents", "GetBroadcaster", "GetActions", "GetCommands", "GetCodeTriggers"):
+            if not self.connected.is_set() or self.stop_event.is_set():
+                break
+            try:
+                response = self.request(request_name, timeout=8)
+                discovered[request_name] = StreamerBotProtocol.validate_discovery_response(
+                    request_name, response
+                )
+            except Exception as exc:
+                discovered[request_name] = {
+                    "status": "unavailable",
+                    "error": f"{type(exc).__name__}: {exc}"[:240],
+                }
+        self.discovered = discovered
+        return {name: dict(value) for name, value in discovered.items()}
 
     def _authenticate(self, auth: dict[str, str]) -> None:
         mode = StreamerBotProtocol.authentication_mode(auth, self.password)
