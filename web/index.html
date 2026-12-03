@@ -66,6 +66,19 @@ async function refreshCapabilities(){try{const result=await api("/api/v1/streame
 async function requestCapabilityRefresh(){try{await api("/api/v1/streamerbot/capabilities/refresh",{method:"POST",body:"{}"});$("capability-status").textContent="Refreshing…";await refreshCapabilities()}catch(e){$("capability-status").textContent=e.message}}
 async function searchModels(){try{selectedModelDetails=null;modelFiles=[];$("model-download").disabled=true;const result=await api("/api/v1/models/search?q="+encodeURIComponent($("model-search").value.trim()));modelResults=result.models||[];$("model-results").innerHTML="";modelResults.forEach((item,index)=>{const option=document.createElement("option");option.value=String(index);option.textContent=item.id;$("model-results").appendChild(option)});$("model-details").textContent=modelResults.length?"Choose a repository and inspect it.":"No GGUF repositories found."}catch(e){$("model-details").textContent=e.message}}
 async function inspectModel(){
+ const reference=$("model-search").value.trim();
+ if(/^https:\\/\\/huggingface\\.co\\//i.test(reference)){
+  try{
+   const parsed=new URL(reference);
+   const parts=parsed.pathname.split("/").filter(Boolean);
+   if(parts.length>=5&&parts[2]==="resolve"&&parts.slice(4).join("/").toLowerCase().endsWith(".gguf")){
+    selectedModelDetails=null;modelFiles=[];$("model-download").disabled=true;
+    $("model-details").textContent="Starting direct GGUF download…";
+    const result=await api("/api/v1/models/download-url",{method:"POST",body:JSON.stringify({url:reference})});
+    renderModelDownload(result.download);return;
+   }
+  }catch(e){$("model-details").textContent="Direct download failed: "+e.message;return}
+ }
  selectedModelDetails=null;modelFiles=[];$("model-download").disabled=true;$("gguf-files").innerHTML="<option value=\"\">Inspect a repository first</option>";$("model-suitability").textContent="";$("model-details").textContent="Inspecting repository…";
  try{
   const reference=$("model-search").value.trim();let repoReference="",fileHint="";
