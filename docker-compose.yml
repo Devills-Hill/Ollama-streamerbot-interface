@@ -29,6 +29,7 @@ services:
       - "host.docker.internal:host-gateway"
     volumes:
       - nr5-data:/data
+      - nr5-models:/models
     networks:
       - nr5-internal
 
@@ -52,7 +53,7 @@ services:
       NVIDIA_VISIBLE_DEVICES: ${NVIDIA_GPU_UUID:?Set NVIDIA_GPU_UUID to the RTX 2070 SUPER GPU UUID}
       NVIDIA_DRIVER_CAPABILITIES: compute,utility
     volumes:
-      - ./models:/models
+      - nr5-models:/models
     expose:
       - "8080"
     deploy:
@@ -68,6 +69,7 @@ services:
 
 volumes:
   nr5-data:
+  nr5-models:
 
 networks:
   nr5-internal:
