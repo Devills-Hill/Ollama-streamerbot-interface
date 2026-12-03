@@ -123,6 +123,26 @@ class ModelManagerTests(unittest.TestCase):
         self.assertEqual(rows[1]["sha256"], "b" * 64)
         self.assertEqual(rows[0]["revision"], "a" * 40)
 
+    @patch("model_manager._tree_page")
+    @patch("model_manager.get_model_details")
+    def test_tree_enrichment_never_adds_non_gguf_files(self, get_details, tree_page):
+        get_details.return_value = {
+            "id": "owner/model", "sha": "a" * 40,
+            "siblings": [{"rfilename": "model-Q4.gguf"}],
+        }
+        tree_page.return_value = [
+            {"path": "model-Q4.gguf", "size": 123},
+            {"path": "README.md", "size": 10},
+            {"path": "config.json", "size": 20},
+            {"path": "tokenizer/model.bin", "size": 30},
+            {"path": "nested/model-IQ4.GGUF", "size": 456},
+        ]
+        rows = list_gguf_files("owner/model")
+        self.assertEqual(
+            [row["path"] for row in rows],
+            ["model-Q4.gguf", "nested/model-IQ4.GGUF"],
+        )
+
     @patch("model_manager.time.sleep")
     @patch("model_manager.requests.get")
     def test_hugging_face_api_retries_rate_limit_once(self, get, sleep):
