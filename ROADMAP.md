@@ -1019,3 +1019,8 @@ Replaced the single long dashboard page with six actual navigation sections: Ove
 
 The GGUF downloader now explicitly requests identity encoding from Hugging Face and its trusted CDN redirects. Model files are binary artifacts whose catalogue size, SHA-256 and HTTP byte ranges must refer to the exact bytes written to disk; transparent HTTP compression can otherwise make transfer lengths and resumed offsets disagree with those integrity checks. Added a regression assertion that the download request disables content encoding. Tests have not been executed here. No GitHub Actions were used.
 
+
+
+### Hugging Face repository inspection reliability
+
+Repository inspection now reuses the metadata already fetched by its API handler instead of requesting the same model metadata a second time. Hugging Face metadata and repository-tree GETs also retry bounded transient connection/time-out failures and rate-limit/server responses, honoring a short capped Retry-After delay. This reduces avoidable request volume and makes inspection more resilient to temporary Hugging Face throttling; persistent upstream failures still return a clear service-unavailable response. Added offline regression coverage for metadata reuse and rate-limit retry. Tests have not been executed here. No GitHub Actions were used.
