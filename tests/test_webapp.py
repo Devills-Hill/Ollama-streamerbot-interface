@@ -153,6 +153,29 @@ class WebRuntimeControlTests(unittest.TestCase):
             urllib.request.urlopen(base + "/api/v1/runtime", timeout=2)
         self.assertEqual(caught.exception.code, 401)
 
+    def test_authenticated_event_stream_pushes_runtime_snapshots(self):
+        base = self._server()
+        runtime = Mock()
+        runtime.snapshot.return_value = {
+            "running": True, "connected": True, "stream_live": True,
+            "chat_messages_seen": 4, "generation_active": True,
+        }
+        original = webapp.RUNTIME
+        webapp.RUNTIME = runtime
+        try:
+            request = urllib.request.Request(
+                base + "/api/v1/events",
+                headers={"Authorization": "Bearer " + webapp.TOKEN},
+            )
+            with urllib.request.urlopen(request, timeout=2) as response:
+                self.assertEqual(response.headers.get("Content-Type"), "text/event-stream; charset=utf-8")
+                line = response.readline()
+                self.assertTrue(line.startswith(b"data: "))
+                payload = json.loads(line[len(b"data: "):])
+                self.assertTrue(payload["runtime"]["generation_active"])
+        finally:
+            webapp.RUNTIME = original
+
     def test_authenticated_start_endpoint_starts_headless_runtime(self):
         base = self._server()
         runtime = Mock()
