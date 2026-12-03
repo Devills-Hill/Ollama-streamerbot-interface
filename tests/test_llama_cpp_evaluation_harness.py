@@ -36,6 +36,12 @@ class LlamaCppEvaluationHarnessTests(unittest.TestCase):
         get.assert_called_once_with("http://127.0.0.1:8081/v1/models", timeout=2)
 
     @patch("tools.evaluate_llama_cpp_models.requests.get")
+    def test_model_discovery_rejects_non_local_endpoint_before_network_request(self, get):
+        with self.assertRaises(ValueError):
+            discover_models("https://example.com/v1", 2)
+        get.assert_not_called()
+
+    @patch("tools.evaluate_llama_cpp_models.requests.get")
     def test_model_discovery_rejects_malformed_response(self, get):
         get.return_value.json.return_value = {"models": []}
         get.return_value.raise_for_status.return_value = None
