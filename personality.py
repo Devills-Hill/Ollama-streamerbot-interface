@@ -43,7 +43,7 @@ Your core identity and boundaries remain the same regardless of which llama.cpp 
     @classmethod
     def detect_personality_state(cls, message: str) -> str | None:
         """Score emotional meaning and roleplay intent; ignore negated keyword hits."""
-        text = re.sub(r"\\s+", " ", str(message or "").casefold()).strip()
+        text = re.sub(r"\s+", " ", str(message or "").casefold()).strip()
         if not text:
             return None
 
@@ -52,45 +52,45 @@ Your core identity and boundaries remain the same regardless of which llama.cpp 
         def phrase_is_negated(match_start: int) -> bool:
             prefix = text[max(0, match_start - 36):match_start]
             return bool(re.search(
-                r"(?:\\bnot|\\bnever|\\bdon't|\\bdo not|\\bisn't|\\bis not|\\bwithout)\\s+(?:\\w+\\s+){0,2}$",
+                r"(?:\bnot|\bnever|\bdon't|\bdo not|\bisn't|\bis not|\bwithout)\s+(?:\w+\s+){0,2}$",
                 prefix,
             ))
 
         scores = {state: 0 for state in cls.PERSONALITY_STATES if state != "auto"}
         phrase_weights = {
             "angry": (
-                (r"\\b(?:enraged|furious|livid|irate|outraged|seething)\\b", 5),
-                (r"\\b(?:angry|mad|infuriated|frustrated)\\b", 3),
-                (r"\\b(?:yell|shout|scream|snap)\\s+(?:at|about|because)\\b", 3),
-                (r"\\b(?:act|react|respond|perform)\\s+(?:as|like|with)\\s+(?:an?\\s+)?(?:angry|furious|enraged|irate)\\b", 5),
-                (r"\\b(?:you are|you're|be|make yourself)\\s+(?:angry|furious|enraged|livid|frustrated)\\b", 5),
-                (r"\\b(?:alarms? (?:are|is) going off|it scared you|you got startled)\\b", 2),
-                (r"\\b(?:pressed|presses) the button\\b", 1),
+                (r"\b(?:enraged|furious|livid|irate|outraged|seething)\b", 5),
+                (r"\b(?:angry|mad|infuriated|frustrated)\b", 3),
+                (r"\b(?:yell|shout|scream|snap)\s+(?:at|about|because)\b", 3),
+                (r"\b(?:act|react|respond|perform)\s+(?:as|like|with)\s+(?:an?\s+)?(?:angry|furious|enraged|irate)\b", 5),
+                (r"\b(?:you are|you're|be|make yourself)\s+(?:angry|furious|enraged|livid|frustrated)\b", 5),
+                (r"\b(?:alarms? (?:are|is) going off|it scared you|you got startled)\b", 2),
+                (r"\b(?:pressed|presses) the button\b", 1),
             ),
             "sad": (
-                (r"\\b(?:heartbroken|devastated|grief-stricken)\\b", 5),
-                (r"\\b(?:sad|upset|lonely|miserable|disappointed|wistful)\\b", 3),
-                (r"\\b(?:act|sound|feel|be)\\s+(?:sad|heartbroken|disappointed)\\b", 4),
+                (r"\b(?:heartbroken|devastated|grief-stricken)\b", 5),
+                (r"\b(?:sad|upset|lonely|miserable|disappointed|wistful)\b", 3),
+                (r"\b(?:act|sound|feel|be)\s+(?:sad|heartbroken|disappointed)\b", 4),
             ),
             "confused": (
-                (r"\\b(?:confused|bewildered|baffled|don't understand|do not understand)\\b", 3),
-                (r"\\b(?:what do you mean|that makes no sense|i can't follow)\\b", 3),
+                (r"\b(?:confused|bewildered|baffled|don't understand|do not understand)\b", 3),
+                (r"\b(?:what do you mean|that makes no sense|i can't follow)\b", 3),
             ),
             "excited": (
-                (r"\\b(?:ecstatic|thrilled|over the moon|can't wait)\\b", 5),
-                (r"\\b(?:excited|amazing|huge win|congratulations|we did it|let's go)\\b", 3),
-                (r"\\b(?:act|sound|be)\\s+(?:excited|thrilled|enthusiastic)\\b", 4),
+                (r"\b(?:ecstatic|thrilled|over the moon|can't wait)\b", 5),
+                (r"\b(?:excited|amazing|huge win|congratulations|we did it|let's go)\b", 3),
+                (r"\b(?:act|sound|be)\s+(?:excited|thrilled|enthusiastic)\b", 4),
             ),
             "playful": (
-                (r"\\b(?:playful|tease|roast|make a joke|tell a joke|pun)\\b", 2),
-                (r"\\b(?:lol|lmao|kidding)\\b", 1),
+                (r"\b(?:playful|tease|roast|make a joke|tell a joke|pun)\b", 2),
+                (r"\b(?:lol|lmao|kidding)\b", 1),
             ),
             "sarcastic": (
-                (r"\\b(?:sarcastic|dry sarcasm|use sarcasm|be snarky)\\b", 4),
+                (r"\b(?:sarcastic|dry sarcasm|use sarcasm|be snarky)\b", 4),
             ),
             "curious": (
-                (r"\\b(?:curious|wonder|intrigued)\\b", 2),
-                (r"\\b(?:how does|why does|how do|what is)\\b", 1),
+                (r"\b(?:curious|wonder|intrigued)\b", 2),
+                (r"\b(?:how does|why does|how do|what is)\b", 1),
             ),
         }
         for state, patterns in phrase_weights.items():
@@ -103,9 +103,9 @@ Your core identity and boundaries remain the same regardless of which llama.cpp 
         # presses a forbidden button. This carries emotional intent even if the
         # prompt says "make a joke" as a secondary style request.
         if (
-            re.search(r"\\b(?:alarm|alarms)\\b", text)
-            and re.search(r"\\b(?:scared|startled|frightened|spooked)\\b", text)
-            and re.search(r"\\b(?:pressed|presses|pressing)\\b.{0,50}\\bbutton\\b|\\bbutton\\b.{0,50}\\b(?:pressed|presses|pressing)\\b", text)
+            re.search(r"\b(?:alarm|alarms)\b", text)
+            and re.search(r"\b(?:scared|startled|frightened|spooked)\b", text)
+            and re.search(r"\b(?:pressed|presses|pressing)\b.{0,50}\bbutton\b|\bbutton\b.{0,50}\b(?:pressed|presses|pressing)\b", text)
         ):
             scores["angry"] += 4
 
