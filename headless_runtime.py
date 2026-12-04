@@ -995,9 +995,12 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             "friendliness": int(settings.get("trait_friendliness", 90)),
             "eccentricity": int(settings.get("trait_eccentricity", 60)),
         }
+        configured_state = str(settings.get("personality_state", "auto"))
+        selected_state = self.choose_personality_state(viewer_text, configured_state)
+        self.on_log(f"Personality state selected: {selected_state} (setting: {configured_state})")
         system_prompt = self.build_character_prompt(
             custom_instructions=str(settings.get("custom_instructions", "")),
-            configured_state=str(settings.get("personality_state", "auto")),
+            configured_state=configured_state,
             viewer_message=viewer_text,
             traits=traits,
             intensity=int(settings.get("personality_intensity", 75)),
