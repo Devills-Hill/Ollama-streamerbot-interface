@@ -55,6 +55,7 @@ class Settings:
     stream_url: str = "ws://127.0.0.1:8080/"
     stream_password: str = ""
     stream_events_json: str = '{"Twitch": ["ChatMessage", "StreamOnline", "StreamOffline"]}'
+    event_response_events_json: str = "{}"
     deduplicate_events: bool = True
     event_awareness_enabled: bool = False
     event_reactions_enabled: bool = False
