@@ -678,6 +678,35 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime._reset_stream_context()
         self.assertEqual(runtime.stream_topic_counts, {})
 
+    def test_event_reaction_requires_individual_event_response_selection(self):
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        runtime.stream_live.set()
+        runtime.settings_provider = lambda: {
+            "event_reactions_enabled": True,
+            "event_response_events_json": "{}",
+            "event_reaction_categories_json": '["community"]',
+            "event_reaction_cooldown_seconds": 120,
+            "event_reaction_max_per_hour": 2,
+        }
+        with patch.object(runtime, "_send_runtime_message") as send:
+            runtime._maybe_react_to_event("Twitch", "Follow")
+            time.sleep(0.05)
+            send.assert_not_called()
+            runtime.settings_provider = lambda: {
+                "event_reactions_enabled": True,
+                "event_response_events_json": '{"twitch":["follow"]}',
+                "event_reaction_categories_json": '["community"]',
+                "event_reaction_cooldown_seconds": 120,
+                "event_reaction_max_per_hour": 2,
+            }
+            runtime._maybe_react_to_event("Twitch", "Follow")
+            for _ in range(20):
+                if send.called:
+                    break
+                time.sleep(0.01)
+            send.assert_called_once()
+
     def test_event_reactions_require_opt_in_and_supported_category(self):
         runtime = self.make_runtime()
         runtime.connected.set()
@@ -694,6 +723,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
             self.assertFalse(send_done.wait(0.05))
             runtime.settings_provider = lambda: {
                 "event_reactions_enabled": True,
+                "event_response_events_json": '{"Twitch":["Follow"]}',
                 "event_reaction_categories_json": '["community"]',
                 "event_reaction_cooldown_seconds": 120,
                 "event_reaction_max_per_hour": 2,
