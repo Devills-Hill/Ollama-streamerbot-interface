@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import re
+
 
 class PersonalityEngine:
     CHARACTER_IDENTITY_VERSION = "1.0"
