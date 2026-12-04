@@ -42,30 +42,80 @@ Your core identity and boundaries remain the same regardless of which llama.cpp 
 
     @classmethod
     def detect_personality_state(cls, message: str) -> str | None:
-        """Detect explicit emotions and roleplay instructions, not just first-person statements."""
-        text = str(message or "").casefold()
-        cues = (
-            # Put high-signal anger and alarm-roleplay cues before lighter humour cues:
-            # a prompt can ask for a joke while clearly directing an angry performance.
-            ("angry", (
-                "i am angry", "i'm angry", "this makes me mad", "furious",
-                "enraged", "you are enraged", "you're enraged", "be enraged",
-                "that's infuriating", "so frustrating", "i hate this",
-                "yell at", "shout at", "scream at", "scared you",
-                "alarms are going off", "alarm is going off",
-                "please do not press", "do not press", "don't press",
-                "pressed the button", "button that said",
-            )),
-            ("sad", ("i am sad", "i'm sad", "feeling down", "that's heartbreaking", "heartbroken", "i miss them", "feeling lonely", "that sucks")),
-            ("confused", ("what do you mean", "i don't understand", "unclear", "huh?", "confused")),
-            ("excited", ("congratulations", "we did it", "that's amazing", "lets go", "let's go", "huge win")),
-            ("playful", ("lol", "lmao", "joke", "pun", "roast me", "kidding")),
-            ("curious", ("how does", "why does", "how do", "what is", "i wonder", "curious")),
-        )
-        for state, terms in cues:
-            if any(term in text for term in terms):
-                return state
-        return None
+        """Score emotional meaning and roleplay intent; ignore negated keyword hits."""
+        text = re.sub(r"\\s+", " ", str(message or "").casefold()).strip()
+        if not text:
+            return None
+
+        # A nearby negator cancels a phrase match (e.g. "don't be angry").
+        # This is deliberately local and deterministic, not a sentiment model.
+        def phrase_is_negated(match_start: int) -> bool:
+            prefix = text[max(0, match_start - 36):match_start]
+            return bool(re.search(
+                r"(?:\\bnot|\\bnever|\\bdon't|\\bdo not|\\bisn't|\\bis not|\\bwithout)\\s+(?:\\w+\\s+){0,2}$",
+                prefix,
+            ))
+
+        scores = {state: 0 for state in cls.PERSONALITY_STATES if state != "auto"}
+        phrase_weights = {
+            "angry": (
+                (r"\\b(?:enraged|furious|livid|irate|outraged|seething)\\b", 5),
+                (r"\\b(?:angry|mad|infuriated|frustrated)\\b", 3),
+                (r"\\b(?:yell|shout|scream|snap)\\s+(?:at|about|because)\\b", 3),
+                (r"\\b(?:act|react|respond|perform)\\s+(?:as|like|with)\\s+(?:an?\\s+)?(?:angry|furious|enraged|irate)\\b", 5),
+                (r"\\b(?:you are|you're|be|make yourself)\\s+(?:angry|furious|enraged|livid|frustrated)\\b", 5),
+                (r"\\b(?:alarms? (?:are|is) going off|it scared you|you got startled)\\b", 2),
+                (r"\\b(?:pressed|presses) the button\\b", 1),
+            ),
+            "sad": (
+                (r"\\b(?:heartbroken|devastated|grief-stricken)\\b", 5),
+                (r"\\b(?:sad|upset|lonely|miserable|disappointed|wistful)\\b", 3),
+                (r"\\b(?:act|sound|feel|be)\\s+(?:sad|heartbroken|disappointed)\\b", 4),
+            ),
+            "confused": (
+                (r"\\b(?:confused|bewildered|baffled|don't understand|do not understand)\\b", 3),
+                (r"\\b(?:what do you mean|that makes no sense|i can't follow)\\b", 3),
+            ),
+            "excited": (
+                (r"\\b(?:ecstatic|thrilled|over the moon|can't wait)\\b", 5),
+                (r"\\b(?:excited|amazing|huge win|congratulations|we did it|let's go)\\b", 3),
+                (r"\\b(?:act|sound|be)\\s+(?:excited|thrilled|enthusiastic)\\b", 4),
+            ),
+            "playful": (
+                (r"\\b(?:playful|tease|roast|make a joke|tell a joke|pun)\\b", 2),
+                (r"\\b(?:lol|lmao|kidding)\\b", 1),
+            ),
+            "sarcastic": (
+                (r"\\b(?:sarcastic|dry sarcasm|use sarcasm|be snarky)\\b", 4),
+            ),
+            "curious": (
+                (r"\\b(?:curious|wonder|intrigued)\\b", 2),
+                (r"\\b(?:how does|why does|how do|what is)\\b", 1),
+            ),
+        }
+        for state, patterns in phrase_weights.items():
+            for pattern, weight in patterns:
+                for match in re.finditer(pattern, text):
+                    if not phrase_is_negated(match.start()):
+                        scores[state] += weight
+
+        # Multi-cue scenario: startled by an alarm after someone deliberately
+        # presses a forbidden button. This carries emotional intent even if the
+        # prompt says "make a joke" as a secondary style request.
+        if (
+            re.search(r"\\b(?:alarm|alarms)\\b", text)
+            and re.search(r"\\b(?:scared|startled|frightened|spooked)\\b", text)
+            and re.search(r"\\b(?:pressed|presses|pressing)\\b.{0,50}\\bbutton\\b|\\bbutton\\b.{0,50}\\b(?:pressed|presses|pressing)\\b", text)
+        ):
+            scores["angry"] += 4
+
+        highest = max(scores.values(), default=0)
+        if highest <= 0:
+            return None
+        # Fixed tie order favours explicit emotional direction over joke/cue
+        # words, while keeping the result reproducible across runs.
+        tie_priority = ("angry", "sad", "confused", "excited", "sarcastic", "playful", "curious", "thoughtful")
+        return next(state for state in tie_priority if scores[state] == highest)
 
     @classmethod
     def choose_personality_state(cls, message: str, configured: str = "auto") -> str:
