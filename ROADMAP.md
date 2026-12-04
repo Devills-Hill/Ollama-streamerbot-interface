@@ -6,7 +6,13 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 90.4% (245/271 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).**
+**Roadmap completion: 89.8% (255/284 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).**
+
+---
+
+## Top priority
+
+- [ ] **Add an independent response checkbox to each event** — each event gets a second checkbox controlling whether Number 5 reacts to that event. Checked means the event may trigger a response; unchecked means the event is still available to the event system/subscription and awareness features, but Number 5 must not generate or send a reaction to it. Keep this separate from the existing event-subscription checkbox, which controls whether Streamer.bot sends the event to the application.
 
 ---
 
