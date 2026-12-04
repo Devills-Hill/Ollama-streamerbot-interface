@@ -1,67 +1,48 @@
 #!/usr/bin/env python3
 """Drop-in Streamer.bot command client for Saint Prototype NR5.
 
-For the PP joke command, pass the invoking username and RNG result in the
-message. The dashboard resolves the username and sends the reply through its
-existing Streamer.bot WebSocket connection:
+All arguments after the script name are joined into the viewer message.
+This deliberately does not parse Streamer.bot placeholders or require a
+viewer lookup: the expanded command text is forwarded unchanged to the
+working runtime-reply endpoint.
+
+Existing command remains:
     ollama-example.py %username% their pp measures out at %randomNumber% cm long make a joke about it!
 """
 
-import argparse
 import json
 import os
-import re
 import sys
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Send a Streamer.bot command to Saint NR5.")
-    parser.add_argument("--viewer-id", help="Stable Twitch user ID supplied by Streamer.bot.")
-    parser.add_argument("--measurement", type=int, help="Fictional RNG result from 1 to 30.")
-    parser.add_argument("message", nargs=argparse.REMAINDER)
-    args = parser.parse_args()
-    message = " ".join(args.message).strip()
+    # Streamer.bot may pass the command as many argv tokens or as one
+    # combined argument. Joining handles both forms without argparse
+    # consuming the username or treating message words as options.
+    message = " ".join(sys.argv[1:]).strip()
     if not message:
-        print("Number 5: no message was supplied.", file=sys.stderr)
+        print("Number 5: no command message was supplied.", file=sys.stderr)
         return 2
 
-    if bool(args.viewer_id) != (args.measurement is not None):
-        parser.error("--viewer-id and --measurement must be supplied together.")
-    if args.viewer_id and (not args.viewer_id.isdigit() or not 1 <= len(args.viewer_id) <= 32):
-        parser.error("--viewer-id must be a numeric Twitch user ID.")
-    if args.measurement is not None and not 1 <= args.measurement <= 30:
-        parser.error("--measurement must be between 1 and 30.")
-
-    base_url = os.environ.get("SAINT_API_URL", "http://127.0.0.1:8000").rstrip("/")
+    base_url = os.environ.get(
+        "SAINT_API_URL",
+        "http://127.0.0.1:8000",
+    ).rstrip("/")
     api_url = base_url + "/api/v1/runtime/reply"
-    body = {"message": message}
-    if args.viewer_id:
-        body.update({"viewer_id": args.viewer_id, "pp_measurement": args.measurement})
-    elif len(args.message) >= 2:
-        # Keep the existing Streamer.bot argument string unchanged. The first
-        # token is the invoking username; detect the same RNG value embedded
-        # in the joke text so no second random roll can desynchronise memory.
-        match = re.search(
-            r"\bmeasures?\s+out\s+at\s+(\d{1,2})\s*cm\b",
-            message,
-            flags=re.IGNORECASE,
-        )
-        if match:
-            measurement = int(match.group(1))
-            if 1 <= measurement <= 30:
-                body.update({
-                    "viewer_name": args.message[0].strip().lstrip("@"),
-                    "pp_measurement": measurement,
-                })
-    payload = json.dumps(body).encode("utf-8")
+
+    # Send only the message. Do not trigger optional viewer-name lookup:
+    # a lookup failure must never prevent an otherwise valid command reply.
+    payload = json.dumps({"message": message}).encode("utf-8")
     headers = {"Content-Type": "application/json"}
+
     token = os.environ.get("SAINT_API_TOKEN", "").strip()
     if token:
         headers["Authorization"] = "Bearer " + token
 
     request = Request(api_url, data=payload, headers=headers, method="POST")
+
     try:
         with urlopen(request, timeout=125) as response:
             result = json.loads(response.read().decode("utf-8"))
@@ -69,7 +50,8 @@ def main() -> int:
         try:
             detail = exc.read().decode("utf-8", errors="replace")
             parsed = json.loads(detail)
-            detail = parsed.get("error", detail) if isinstance(parsed, dict) else detail
+            if isinstance(parsed, dict):
+                detail = parsed.get("error", detail)
         except (ValueError, OSError):
             detail = "HTTP " + str(exc.code)
         print("Number 5 API error: " + str(detail)[:400], file=sys.stderr)
@@ -86,8 +68,8 @@ def main() -> int:
         print("Number 5 returned an empty reply.", file=sys.stderr)
         return 1
 
-    # The runtime has already posted this reply through Streamer.bot. Keep
-    # stdout empty so an existing output-capture action cannot post it twice.
+    # The backend sends the reply through Streamer.bot itself. Keep stdout
+    # empty so an Execute Program output-capture action cannot send it twice.
     print("Number 5 sent the reply to Twitch.", file=sys.stderr)
     return 0
 
