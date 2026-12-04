@@ -56,6 +56,7 @@ SAFE_SETTINGS = {
     "bot_login": str,
     "stream_url": str,
     "stream_events_json": str,
+    "event_response_events_json": str,
     "send_platform": str,
     "inference_timeout": (int, float),
     "model": str,
