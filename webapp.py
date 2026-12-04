@@ -211,6 +211,20 @@ def validate_settings(payload: object, *, current_settings: dict | None = None) 
             twitch_events = {name.casefold() for name in subscriptions.get("Twitch", [])}
             if not {"chatmessage", "streamonline", "streamoffline"}.issubset(twitch_events):
                 raise ValueError("Twitch subscriptions must include ChatMessage, StreamOnline and StreamOffline.")
+        if key == "event_response_events_json":
+            if len(value) > 4000:
+                raise ValueError("event_response_events_json is too large")
+            try:
+                response_events = json.loads(value)
+            except json.JSONDecodeError as exc:
+                raise ValueError("event_response_events_json must be valid JSON") from exc
+            if (not isinstance(response_events, dict) or len(response_events) > 64
+                    or any(not isinstance(source, str) or not source or len(source) > 64
+                           or not isinstance(events, list) or len(events) > 256
+                           or any(not isinstance(event, str) or not event or len(event) > 128 for event in events)
+                           or len(set(events)) != len(events)
+                           for source, events in response_events.items())):
+                raise ValueError("event_response_events_json must map event sources to unique event-name arrays")
         if key == "inference_timeout" and not 5 <= value <= 120:
             raise ValueError("inference_timeout must be between 5 and 120 seconds")
         if key == "model" and len(value) > 200:
