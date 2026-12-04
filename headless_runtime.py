@@ -511,6 +511,18 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         if (settings.get("event_reactions_enabled") is not True
                 or not self.connected.is_set() or not self.stream_live.is_set()):
             return
+        try:
+            response_events = json.loads(settings.get("event_response_events_json", "{}"))
+        except (TypeError, ValueError):
+            return
+        if not isinstance(response_events, dict):
+            return
+        enabled_events = next((events for source_name, events in response_events.items()
+                               if str(source_name).casefold() == source.casefold()), [])
+        if not isinstance(enabled_events, list) or not any(
+                isinstance(name, str) and name.casefold() == event_type.casefold()
+                for name in enabled_events):
+            return
         category = self._event_category(event_type)
         try:
             allowed = json.loads(settings.get("event_reaction_categories_json", '["community"]'))
