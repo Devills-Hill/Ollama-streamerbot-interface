@@ -45,7 +45,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
   - Keep the identity independent of the selected llama.cpp model.
   - Keep prompts maintainable and versioned rather than embedding everything in UI code.
   - Ensure the prompt responds to the actual viewer message and does not inject unrelated jokes or catchphrases.
-- [x] **Add conversational personality states** (now eight states: curious, excited, playful, sarcastic, thoughtful, confused, angry and sad; manual UI selection and conservative automatic cue selection integrated; expanded anger detection to recognise direct roleplay commands and alarm/button scenarios after a missed prompt; regression added, execution pending)
+- [x] **Add conversational personality states** (eight states; automatic matching now scores emotional language, roleplay intent and combined alarm/startle/button context, discounts nearby negation and resolves competing style cues by weighted evidence; addressed-chat runtime logs the selected state without logging viewer text. Focused regression cases added; test execution and deployed-container verification pending)
   - Curious — explores topics and asks thoughtful questions.
   - Excited — responds enthusiastically to interesting discoveries.
   - Playful — makes light jokes and observations.
