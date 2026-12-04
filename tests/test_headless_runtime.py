@@ -781,11 +781,11 @@ class HeadlessRuntimeTests(unittest.TestCase):
         ))
         runtime.connection.request.assert_not_called()
 
-    def test_event_category_classifier_ignores_unknown_events(self):
+    def test_event_category_classifier_uses_generic_reaction_for_other_catalog_events(self):
         self.assertEqual(HeadlessChatbotRuntime._event_category("TwitchFollow"), "community")
         self.assertEqual(HeadlessChatbotRuntime._event_category("HypeTrainLevelUp"), "milestone")
         self.assertEqual(HeadlessChatbotRuntime._event_category("OBSSceneChanged"), "obs")
-        self.assertEqual(HeadlessChatbotRuntime._event_category("CustomUnknown"), "")
+        self.assertEqual(HeadlessChatbotRuntime._event_category("CustomUnknown"), "community")
 
     def test_generation_status_is_cleared_even_when_inference_fails(self):
         runtime = self.make_runtime()
