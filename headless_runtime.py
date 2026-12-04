@@ -503,7 +503,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             return "stream"
         if any(token in name for token in ("follow", "cheer", "sub", "resub", "giftsub", "giftbomb", "raid", "rewardredemption")):
             return "community"
-        return ""
+        # Any catalog event can be individually enabled. Events without a
+        # specialized family use the generic community reaction template.
+        return "community"
 
     def _maybe_react_to_event(self, source: str, event_type: str,
                               expected_generation: int | None = None) -> None:
