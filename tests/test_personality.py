@@ -14,6 +14,7 @@ class PersonalityEngineTests(unittest.TestCase):
             "roast me, kidding": "playful",
             "I don't understand this": "confused",
             "I'm angry about this": "angry",
+            "ollama-example.py you are enraged that %userName% pressed the button that said please do not press. Now the alarms are going off and it scared you. Yell at him for doing so!": "angry",
             "I'm sad and feeling down": "sad",
             "thanks for the explanation": None,
         }
