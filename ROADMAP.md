@@ -1193,11 +1193,10 @@ The operator verified backend-to-llama.cpp model discovery from inside `saint-nr
 ### Streamer.bot command bridge — December 2026
 
 - [x] Add an authenticated runtime-reply API endpoint for existing Streamer.bot commands; reuse Number 5's live personality prompt, selected model and conversation context, then send the reply directly through the existing Streamer.bot WebSocket connection.
-- [x] Add a drop-in Python command-line client that preserves the existing `ollama-example.py %username% ...` argument pattern, triggers direct Twitch delivery through the runtime, and sends diagnostics to standard error without emitting duplicate stdout.
-- [x] Add runtime regression tests for command reply generation, disconnected-state rejection, and input validation.
-- [x] Correct the command bridge to send generated replies through Streamer.bot instead of relying on stdout forwarding; add a regression assertion that command replies use the chat-send path. Automated test execution and target-host verification remain pending. No GitHub Actions used.
-
-
+- [x] Replace option-sensitive CLI parsing with straightforward argument joining: every argument after `ollama-example.py` is joined into the exact command message, whether Streamer.bot supplies separate tokens or one combined argument string.
+- [x] Keep the existing `ollama-example.py %username% ... %randomNumber% ...` command unchanged; forward the expanded text as a plain message without making viewer-name lookup a prerequisite for replying.
+- [x] Keep API diagnostics on standard error and stdout empty to prevent duplicate chat messages; the backend remains responsible for sending the generated reply through Streamer.bot.
+- [ ] Verify the exact existing command from Streamer.bot on the target Windows VM, including placeholder expansion and Twitch delivery. The script-side argument fix is committed; target-host verification remains pending. No GitHub Actions used.
 ### Phase 3/4 progress — automatic runtime startup and stream-end memory lifecycle
 
 The Docker web application now starts the chatbot runtime supervisor automatically when the backend process launches. The supervisor initiates the Streamer.bot WebSocket connection and retains its existing reconnect behaviour, so it can wait for Streamer.bot if that application starts later. Manual Start/Stop controls remain available; an initialization failure is logged without preventing the dashboard from starting. StreamOffline already invalidates pending work and clears temporary conversation history, stream topics, event summaries and stream-local timers immediately rather than waiting for midnight. Persistent owner-curated viewer memory is intentionally retained. Added regression tests for automatic startup, non-fatal startup failure and preservation of viewer notes during stream-end cleanup; tests and live deployment verification remain pending.
