@@ -22,6 +22,21 @@ class PersonalityEngineTests(unittest.TestCase):
             with self.subTest(message=message):
                 self.assertEqual(PersonalityEngine.detect_personality_state(message), expected)
 
+    def test_scored_emotion_matching_handles_roleplay_and_competing_style_cues(self):
+        cases = {
+            "Pretend you're furious and yell when the alarm starts": "angry",
+            "You are startled and scared because he pressed the button; shout at him": "angry",
+            "You are enraged by the button and make a joke about it": "angry",
+            "Make a joke about this silly button": "playful",
+            "Don't be angry; calmly explain the button": None,
+            "I'm not furious, just curious how the alarm works": "curious",
+            "Act thrilled about the big win": "excited",
+            "Use dry sarcasm in your reply": "sarcastic",
+        }
+        for message, expected in cases.items():
+            with self.subTest(message=message):
+                self.assertEqual(PersonalityEngine.detect_personality_state(message), expected)
+
     def test_all_eight_states_are_available_even_when_not_auto_detected(self):
         self.assertEqual(len(PersonalityEngine.PERSONALITY_STATES), 8)
         self.assertEqual(PersonalityEngine.choose_personality_state("neutral message", "sarcastic"), "sarcastic")
