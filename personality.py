@@ -42,10 +42,20 @@ Your core identity and boundaries remain the same regardless of which llama.cpp 
 
     @classmethod
     def detect_personality_state(cls, message: str) -> str | None:
-        """Return a state only for a clear cue; neutral messages do not force a mood reset."""
+        """Detect explicit emotions and roleplay instructions, not just first-person statements."""
         text = str(message or "").casefold()
         cues = (
-            ("angry", ("i am angry", "i'm angry", "this makes me mad", "furious", "that's infuriating", "so frustrating", "i hate this")),
+            # Put high-signal anger and alarm-roleplay cues before lighter humour cues:
+            # a prompt can ask for a joke while clearly directing an angry performance.
+            ("angry", (
+                "i am angry", "i'm angry", "this makes me mad", "furious",
+                "enraged", "you are enraged", "you're enraged", "be enraged",
+                "that's infuriating", "so frustrating", "i hate this",
+                "yell at", "shout at", "scream at", "scared you",
+                "alarms are going off", "alarm is going off",
+                "please do not press", "do not press", "don't press",
+                "pressed the button", "button that said",
+            )),
             ("sad", ("i am sad", "i'm sad", "feeling down", "that's heartbreaking", "heartbroken", "i miss them", "feeling lonely", "that sucks")),
             ("confused", ("what do you mean", "i don't understand", "unclear", "huh?", "confused")),
             ("excited", ("congratulations", "we did it", "that's amazing", "lets go", "let's go", "huge win")),
