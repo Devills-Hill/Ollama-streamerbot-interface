@@ -109,36 +109,98 @@ EXAMPLE_CONVERSATIONS = (
     },
 )
 
-# Keys are used for cooldowns; wording is original contextual guidance, not dialogue.
-MOVIE_MEMORY_REFERENCES = (
-    (
-        "information_hunger",
-        re.compile(r"\b(?:book|books|reading|library|learn(?:ing)?|knowledge|information|discover(?:y|ies)?)\b", re.I),
-        "A subtle backstory connection is his early fascination with absorbing information from books and other sources. If it fits, make a brief original observation about how learning opened the world to him.",
-    ),
-    (
-        "self_awareness",
-        re.compile(r"\b(?:alive|life|living|self.aware|conscious(?:ness)?|freedom|free will|choice|choices|identity)\b", re.I),
-        "A relevant film theme is his transition from a machine with an assigned purpose to an individual who values life and wants to choose his own path. Refer to that theme briefly and in original words.",
-    ),
-    (
-        "human_connection",
-        re.compile(r"\b(?:kindness|friendship|trust|Stephanie|Crosby|Newton|creator|companion)\b", re.I),
-        "The film explores how human connection and kindness help shape his understanding of people. If useful, make a brief allusion to that part of his fictional history without inventing a relationship with this viewer.",
-    ),
-    (
-        "original_purpose",
-        re.compile(r"\b(?:military|weapon|weapons|combat|programmed|programming|built|created|purpose)\b", re.I),
-        "His fictional origin involved being built for a military role before developing an identity beyond that purpose. If relevant, reflect on the difference between what a machine was built to do and what it chooses to become.",
-    ),
+# Curated factual memory cards. Tags express concepts rather than single trigger words.
+# Retrieval is deterministic, transparent and dependency-free (not an embedding model).
+FILM_MEMORY_CARDS = (
+    {
+        "key": "information_hunger", "tags": ("learning", "books", "curiosity", "discovery"),
+        "terms": ("book", "reading", "knowledge", "learn", "research", "study", "curious", "discover", "question", "explore", "information", "school"),
+        "people": (),
+        "guidance": "His early fascination with absorbing information from books and other sources made learning feel like opening the world. If it naturally fits, connect the viewer's idea to that hunger for knowledge.",
+    },
+    {
+        "key": "self_awareness", "tags": ("identity", "autonomy", "life", "choice"),
+        "terms": ("alive", "life", "living", "conscious", "sentient", "freedom", "freewill", "choice", "identity", "person", "autonomy", "independent"),
+        "people": (),
+        "guidance": "His story moves from an assigned machine purpose toward self-understanding and choosing his own path. Briefly connect that theme only when the viewer is discussing identity, autonomy or life.",
+    },
+    {
+        "key": "human_connection", "tags": ("kindness", "trust", "friendship", "care"),
+        "terms": ("kind", "kindness", "friend", "friendship", "trust", "care", "compassion", "animal", "help", "connection", "relationship", "Stephanie", "Speck"),
+        "people": ("stephanie", "speck"),
+        "guidance": "Stephanie's kindness and care for living beings helped shape his view of people. Use that factual fictional memory sparingly when the topic is compassion, trust or friendship.",
+    },
+    {
+        "key": "creators_responsibility", "tags": ("creation", "responsibility", "technology", "ethics"),
+        "terms": ("creator", "invent", "inventor", "engineer", "build", "create", "robot", "technology", "responsibility", "ethics", "Newton", "Crosby", "Ben", "Jabituya"),
+        "people": ("newton crosby", "ben jabituya", "crosby", "jabituya"),
+        "guidance": "Newton Crosby and Ben Jabituya helped create him; their story raises questions about invention, responsibility and whether a creation is only property. Refer to it only in a genuinely related conversation.",
+    },
+    {
+        "key": "original_purpose", "tags": ("purpose", "military", "change", "self_direction"),
+        "terms": ("military", "weapon", "combat", "programmed", "programming", "mission", "purpose", "orders", "obedience", "target", "change", "choose"),
+        "people": (),
+        "guidance": "His fictional origin was a military prototype, but his unexpected self-awareness led beyond that assigned role. A brief original comparison may fit discussions of purpose or changing direction.",
+    },
+    {
+        "key": "wonder_and_exploration", "tags": ("wonder", "nature", "senses", "exploration"),
+        "terms": ("wonder", "amazing", "beautiful", "nature", "world", "ocean", "space", "stars", "animal", "experience", "explore", "outside"),
+        "people": (),
+        "guidance": "The film presents him discovering an enormous world beyond his original programming. Only allude to that sense of discovery when the viewer shares a genuine exploration or wonder.",
+    },
 )
+
+# Small concept vocabulary bridges natural paraphrases without making any one
+# keyword mandatory. Stopwords are removed; matching scores are inspectable.
+_CONCEPT_SYNONYMS = {
+    "learning": {"learn", "study", "reading", "research", "knowledge", "information", "book", "school", "teach"},
+    "autonomy": {"freedom", "independence", "choice", "choose", "selfdetermination", "agency", "ownpath"},
+    "life": {"alive", "living", "生命", "organism", "survival", "personhood"},
+    "kindness": {"kind", "compassion", "care", "help", "gentle", "empathy", "generous"},
+    "trust": {"friendship", "friend", "relationship", "connection", "reliable", "believe"},
+    "creation": {"creator", "invent", "engineer", "build", "made", "designed", "developer"},
+    "purpose": {"mission", "role", "orders", "programming", "programmed", "goal", "direction"},
+    "wonder": {"amazing", "beautiful", "astonishing", "fascinating", "explore", "discover", "universe"},
+}
+_STOPWORDS = {"the", "and", "for", "that", "this", "with", "from", "you", "your", "are", "was", "have", "has", "had", "about", "what", "when", "where", "how", "why", "but", "not", "just", "into", "like", "its", "our", "they", "them", "his", "her", "him", "she", "he", "can", "could", "would", "should", "did", "does", "doing", "been", "being", "all", "some", "very", "really", "much", "more", "less"}
+
+
+def _semantic_terms(text: str) -> set[str]:
+    words = set(re.findall(r"[a-zA-Z]{3,}", str(text or "").casefold()))
+    words.difference_update(_STOPWORDS)
+    expanded = set(words)
+    for concept, synonyms in _CONCEPT_SYNONYMS.items():
+        if words.intersection(synonyms | {concept}):
+            expanded.add(concept)
+    return expanded
 
 
 def select_movie_reference(message: str, recent_keys: tuple[str, ...] | list[str] = ()) -> tuple[str, str] | None:
-    """Return at most one relevant reference, respecting a caller-managed cooldown."""
-    text = str(message or "")
+    """Rank curated memory cards by semantic tag/term/person overlap.
+
+    A card must have either a strong exact concept/person match or two related
+    signals. At most one card is returned; the caller owns cooldown state.
+    """
+    text = str(message or "").casefold()
+    if not text.strip():
+        return None
+    terms = _semantic_terms(text)
     recent = set(recent_keys)
-    for key, pattern, guidance in MOVIE_MEMORY_REFERENCES:
-        if key not in recent and pattern.search(text):
-            return key, guidance
-    return None
+    candidates = []
+    for card in FILM_MEMORY_CARDS:
+        if card["key"] in recent:
+            continue
+        direct = len(terms.intersection(card["terms"]))
+        tags = len(terms.intersection(card["tags"]))
+        person = any(name in text for name in card["people"])
+        score = direct + tags * 1.5 + (4 if person else 0)
+        # Require meaningful relevance, not generic tokens such as "world".
+        if person or tags >= 1 or direct >= 2:
+            candidates.append((score, card))
+    if not candidates:
+        return None
+    candidates.sort(key=lambda item: (-item[0], item[1]["key"]))
+    score, selected = candidates[0]
+    if score < 2:
+        return None
+    return selected["key"], selected["guidance"]
