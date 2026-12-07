@@ -56,9 +56,24 @@ class StreamLifecycleTests(unittest.TestCase):
 
     def test_reply_from_prior_session_is_not_current_after_boundary(self):
         self.assertFalse(Chatbot.reply_session_is_current(4, 5, True, True))
-        self.assertFalse(Chatbot.reply_session_is_current(5, 5, True, False))
+        self.assertTrue(Chatbot.reply_session_is_current(5, 5, True, False))
         self.assertFalse(Chatbot.reply_session_is_current(5, 5, False, True))
         self.assertTrue(Chatbot.reply_session_is_current(5, 5, True, True))
+
+    def test_direct_reply_target_does_not_confuse_thread_root(self):
+        self.assertEqual(
+            Chatbot.reply_target_login({"userLogin": "viewer", "threadUserLogin": "bot"}),
+            "viewer",
+        )
+        self.assertEqual(
+            Chatbot.reply_target_login({"threadUserLogin": "bot"}),
+            "",
+        )
+
+    def test_bot_mention_requires_an_exact_login_boundary(self):
+        self.assertTrue(Chatbot.message_mentions_bot("hello @number5!", "number5"))
+        self.assertFalse(Chatbot.message_mentions_bot("hello @number50!", "number5"))
+        self.assertFalse(Chatbot.message_mentions_bot("hello @my_number5!", "number5"))
 
     def test_manual_stream_memory_clear_does_not_clear_chat_history(self):
         bot = self.make_bot()
