@@ -33,6 +33,21 @@ class CharacterGuideTests(unittest.TestCase):
         second = select_movie_reference("I want freedom and the ability to choose")
         self.assertEqual(second[0], "self_awareness")
 
+    def test_semantic_memory_retrieval_handles_paraphrase_and_person_context(self):
+        result = select_movie_reference("I enjoy investigating unfamiliar subjects and expanding what I know")
+        self.assertIsNotNone(result)
+        self.assertEqual(result[0], "information_hunger")
+        person = select_movie_reference("What responsibility did Newton Crosby have as an inventor?")
+        self.assertEqual(person[0], "creators_responsibility")
+
+    def test_semantic_retrieval_rejects_generic_and_respects_cooldown(self):
+        self.assertIsNone(select_movie_reference("That was a nice day, thanks"))
+        first = select_movie_reference("I want independence and agency over my own path")
+        self.assertEqual(first[0], "self_awareness")
+        self.assertIsNone(select_movie_reference(
+            "I want independence and agency over my own path", recent_keys=[first[0]],
+        ))
+
     def test_unrelated_message_does_not_trigger_movie_reference(self):
         self.assertIsNone(select_movie_reference("Good evening, how was your day?"))
 
