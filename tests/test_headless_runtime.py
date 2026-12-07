@@ -101,8 +101,8 @@ class HeadlessRuntimeTests(unittest.TestCase):
     def test_structured_pp_command_context_removes_abbreviation_ambiguity(self):
         runtime = self.make_runtime()
         runtime.connected.set()
-        with patch("headless_runtime.llama_chat_completion", return_value={"choices": [{"message": {"content": "A joke"}}]}) as infer, \\
-             patch("headless_runtime.llama_response_text", return_value="A joke"), \\
+        with patch("headless_runtime.llama_chat_completion", return_value={"choices": [{"message": {"content": "A joke"}}]}) as infer, \
+             patch("headless_runtime.llama_response_text", return_value="A joke"), \
              patch.object(runtime, "_model_id", return_value="nr5-model"):
             runtime._generate_and_send_inner(
                 "ExampleUser", "their pp measures out at 17 cm long make a joke!",
