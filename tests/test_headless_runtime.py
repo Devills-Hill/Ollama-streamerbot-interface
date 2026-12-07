@@ -705,6 +705,28 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertNotIn("early fascination with absorbing information", second_prompt)
         self.assertNotIn("fictional film memory", third_prompt)
 
+    def test_runtime_injects_persistent_curiosity_card_only_when_relevant(self):
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        with tempfile.TemporaryDirectory() as directory:
+            runtime.data_dir = Path(directory)
+            (runtime.data_dir / "character_continuity.json").write_text(
+                json.dumps({"interests": [{"id": "space", "topic": "deep space",
+                    "notes": "Owner-curated exoplanet interest",
+                    "keywords": ["exoplanet", "astronomy", "planet"], "active": True}]}),
+                encoding="utf-8",
+            )
+            settings = {"context_messages": 0}
+            with patch("headless_runtime.llama_chat_completion", return_value={"choices": [{"message": {"content": "Hello"}}]}) as infer, \\
+                 patch("headless_runtime.llama_response_text", return_value="Hello"), \\
+                 patch.object(runtime, "_model_id", return_value="nr5-model"):
+                runtime._generate_and_send_inner("Viewer", "Tell me about a new exoplanet", settings, runtime.session_generation, send_to_chat=False)
+                prompt = infer.call_args.args[2][0]["content"]
+                runtime._generate_and_send_inner("Viewer", "Good morning", settings, runtime.session_generation, send_to_chat=False)
+                unrelated = infer.call_args.args[2][0]["content"]
+            self.assertIn("Owner-curated exoplanet interest", prompt)
+            self.assertNotIn("Owner-curated exoplanet interest", unrelated)
+
     def test_reset_stream_context_clears_all_stream_local_state(self):
         runtime = self.make_runtime()
         runtime.conversation_history.append({"role": "user", "content": "hello"})
