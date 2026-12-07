@@ -162,7 +162,7 @@ def save_character_continuity(payload: object) -> dict:
         try:
             with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=DATA_DIR, prefix=".character-continuity-", suffix=".tmp", delete=False) as handle:
                 temporary = Path(handle.name)
-                handle.write(json.dumps(clean, ensure_ascii=False, indent=2) + "\\n")
+                handle.write(json.dumps(clean, ensure_ascii=False, indent=2) + "\n")
             temporary.chmod(0o600)
             os.replace(temporary, CHARACTER_CONTINUITY_FILE)
             temporary = None
