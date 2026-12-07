@@ -19,6 +19,16 @@ os.environ["WEB_AUTH_MODE"] = "token"
 import webapp
 
 
+class DockerImagePackagingTests(unittest.TestCase):
+    def test_dockerfile_copies_every_new_runtime_module(self):
+        dockerfile = (Path(__file__).resolve().parents[1] / "Dockerfile").read_text(encoding="utf-8")
+        copy_lines = [line for line in dockerfile.splitlines() if line.startswith("COPY ") and line.endswith(" /app/")]
+        copied = " ".join(copy_lines)
+        for module in ("character_guide.py", "character_continuity.py"):
+            with self.subTest(module=module):
+                self.assertIn(module, copied)
+
+
 class CommandBridgeTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -122,7 +132,7 @@ class WebSettingsTests(unittest.TestCase):
 
     def test_streamerbot_subscription_and_output_settings_are_validated(self):
         merged = webapp.validate_settings({
-            "stream_events_json": '{"Twitch":["ChatMessage","StreamOnline","StreamOffline"]}',
+            "stream_events_json": '{"twitch":["ChatMessage","StreamOnline","StreamOffline"]}',
             "event_response_events_json": '{"Twitch":["Follow","Raid"]}',
             "send_platform": "twitch",
             "inference_timeout": 45,
@@ -874,9 +884,16 @@ class WebViewerMemoryTests(unittest.TestCase):
                 webapp.append_audit_event("settings_updated", {"keys": ["bot_login", "temperature"]})
                 webapp.append_audit_event("viewer_memory_saved", {"viewer_id_hash": "0123456789abcdef"})
                 webapp.append_audit_event("stream_context_cleared")
+                webapp.append_audit_event("viewer_pp_measurement_recorded", {"viewer_id_hash": "0123456789abcdef"})
+                webapp.append_audit_event("character_continuity_saved", {"card_count": 1})
+                webapp.append_audit_event("character_continuity_reset")
             self.assertEqual(audit_path.stat().st_mode & 0o777, 0o600)
             lines = [json.loads(line) for line in audit_path.read_text(encoding="utf-8").splitlines()]
             self.assertEqual(lines[0]["metadata"]["keys"], ["bot_login", "temperature"])
+            self.assertEqual(
+                [line["event"] for line in lines[3:]],
+                ["viewer_pp_measurement_recorded", "character_continuity_saved", "character_continuity_reset"],
+            )
             self.assertNotIn("secret", audit_path.read_text(encoding="utf-8"))
 
     def test_viewer_memory_api_rejects_sensitive_notes_and_non_numeric_ids(self):
