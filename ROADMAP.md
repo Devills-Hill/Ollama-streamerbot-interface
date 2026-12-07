@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 90.38% (282/312 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).
+**Roadmap completion: 89.75% (289/322 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).
 
 ---
 
@@ -1321,3 +1321,20 @@ A dedicated `docker-deploy.sh` updates only the `develop` checkout using `git fe
 ### Development and verification documentation — December 2026
 
 - [x] Add a detailed repeatable guide covering repository update workflow, roadmap-first development, focused/full automated tests, static checks, Docker backup/deploy/recovery, model/GPU checks, dashboard/API verification, Streamer.bot/Twitch/Windows command end-to-end testing, privacy safeguards and evidence-based roadmap completion.
+
+
+### Source audit and component compliance — December 2026
+
+- [x] Audit the Docker runtime import graph and add the missing character guide and character continuity modules to the backend image; add a packaging regression test.
+- [x] Add the missing PP-history and character-continuity audit event types to the web API allowlist; add regression coverage so persisted writes do not fail after the audit call.
+- [x] Resolve inference model selection only against IDs advertised by llama.cpp `/v1/models`; treat legacy `LLAMA_MODEL` filenames as hints, not blindly as API model IDs.
+- [x] Normalize Streamer.bot event-category casing across subscription parsing, runtime validation, dashboard checkbox persistence and desktop migration; add parser/settings regression coverage.
+- [x] Align the desktop runtime with offline addressed-chat behaviour, exact bot-mention boundaries and direct reply-target matching; add lifecycle regression tests.
+- [x] Enforce the documented Docker Compose v2.20.0 minimum in both startup and deployment scripts.
+- [x] Add `docs/CODE_AUDIT_AND_COMPONENT_COMPLIANCE.md` recording source findings, official component-documentation checks, fixed defects and remaining verification.
+
+- [ ] Synchronize live-stream state safely when the runtime starts mid-broadcast or reconnects during an ongoing broadcast. Do not treat broadcaster authentication as proof that the channel is live; use a documented status source or retain a conservative, explicit unavailable state.
+- [ ] Bind resumable GGUF partial-download state to the repository ID, file path and immutable revision so downloads with the same destination filename cannot reuse each other's partial bytes.
+- [ ] Harden character-continuity file reads with symlink/regular-file checks and a maximum file-size bound, matching the protections used by viewer memory.
+
+**Audit status:** Source changes and regression tests are committed; test execution, Docker build, GPU validation, live Hugging Face transfer and real Streamer.bot/Twitch verification remain pending. No GitHub Actions were used.
