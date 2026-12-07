@@ -66,6 +66,27 @@ fi
 # it matches an installed GGUF filename it is a safe, deterministic preference.
 if [[ -z "$MODEL_FILE" ]]; then
   LEGACY_MODEL_ID="$(read_env LLAMA_MODEL)"
+  # The existing .env uses LLAMA_MODEL as the GGUF filename. Honour that
+  # exact filename directly before doing broader discovery in the volume.
+  if [[ "$LEGACY_MODEL_ID" == *.gguf && "$LEGACY_MODEL_ID" != */* && "$LEGACY_MODEL_ID" != *".."* && "$LEGACY_MODEL_ID" != *"\\"* ]]; then
+    if docker compose exec -T backend python -c '
+from pathlib import Path
+p = Path("/models") / __import__("sys").argv[1]
+try:
+    with p.open("rb") as model:
+        raise SystemExit(0 if p.is_file() and model.read(4) == b"GGUF" else 1)
+except OSError:
+    raise SystemExit(1)
+' "$LEGACY_MODEL_ID" >/dev/null 2>&1; then
+      MODEL_FILE="$LEGACY_MODEL_ID"
+      export MODEL_FILE
+      info "Using existing GGUF named by LLAMA_MODEL: $MODEL_FILE"
+    fi
+  fi
+fi
+
+if [[ -z "$MODEL_FILE" ]]; then
+  LEGACY_MODEL_ID="$(read_env LLAMA_MODEL)"
   DISCOVERED_MODEL="$(docker compose exec -T backend python -c '
 import os, sys
 from pathlib import Path
