@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 90.52% (277/306 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).
+**Roadmap completion: 90.35% (281/311 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).
 
 ---
 
@@ -1307,3 +1307,12 @@ A dedicated `docker-deploy.sh` updates only the `develop` checkout using `git fe
 - [x] Match curiosity topics and keywords as complete words or contiguous phrases rather than arbitrary substrings; this prevents false callbacks such as matching the topic “art” inside “party”. Preserve the two-signal keyword threshold and allow an exact topic phrase to stand alone. Added focused regression cases; execution remains pending.
 - [x] Correct the README's runtime description: addressed Twitch mentions/replies work while Streamer.bot is connected even when the channel is offline; live-stream status gates only optional proactive messages and event reactions. Conversation-history lifecycle wording now reflects stream/transport resets.
 - [x] Document the persistent owner-curated curiosity cards in the README's Memory-tab feature summary so the new continuity controls are discoverable.
+
+
+### Docker viewer-memory inactivity retention — December 2026
+
+- [x] Expose the existing owner-configurable whole-store inactivity retention in the Docker dashboard (0 disables expiry; 1–3650 days enables it), with validation and a preservation-safe default of 0.
+- [x] Enforce expiry on both dashboard inspection/edit and addressed-reply context loading, using the persistent file's last modification time; expired stores are removed before any viewer notes or fictional command history can be supplied again.
+- [x] Serialize expiry reads with viewer-memory writes, reject symlink/non-regular memory files, and add focused tests for expiry, disabled retention, symlink rejection and setting bounds.
+- [x] Document the Docker retention control and its default in the README.
+- [ ] Execute viewer-memory and web-app regression tests, then verify expiry and disabled-retention behaviour against the running Docker deployment. No GitHub Actions used.
