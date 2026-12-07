@@ -14,6 +14,19 @@ class StreamerBotProtocolTests(unittest.TestCase):
             {"Twitch": ["ChatMessage", "StreamOnline"]},
         )
 
+    def test_subscription_parser_merges_case_variants_of_event_categories(self):
+        parsed = StreamerBotProtocol.parse_subscriptions(
+            '{"Twitch":["ChatMessage","StreamOnline"],"twitch":["Follow","chatmessage"]}'
+        )
+        self.assertEqual(
+            parsed,
+            {"Twitch": ["ChatMessage", "StreamOnline", "Follow"]},
+        )
+        self.assertEqual(
+            StreamerBotProtocol.subscription_events(parsed, "TWITCH"),
+            ["ChatMessage", "StreamOnline", "Follow"],
+        )
+
     def test_subscription_parser_rejects_empty_or_malformed_configuration(self):
         for raw in ("[]", "null", "{}", "{"):
             with self.subTest(raw=raw), self.assertRaises(ValueError):
