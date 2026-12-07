@@ -1036,7 +1036,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             # This context is constructed from validated API metadata, not inferred
             # from viewer text. Keep it separate from the untrusted message body.
             system_prompt += (
-                "\\n\\nTrusted application command context (fixed command semantics): "
+                "\n\nTrusted application command context (fixed command semantics): "
                 "The viewer invoked the Twitch !pp RNG joke. PP means penis in this "
                 "specific command, not profile picture. The fictional generated result "
                 f"is {command_context['measurement']} cm. It is random community banter, "
