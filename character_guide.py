@@ -153,7 +153,7 @@ FILM_MEMORY_CARDS = (
 # Small concept vocabulary bridges natural paraphrases without making any one
 # keyword mandatory. Stopwords are removed; matching scores are inspectable.
 _CONCEPT_SYNONYMS = {
-    "learning": {"learn", "study", "reading", "research", "knowledge", "information", "book", "school", "teach"},
+    "learning": {"learn", "study", "reading", "research", "knowledge", "information", "book", "school", "teach", "investigate", "investigating", "understand", "expand", "expanding", "unfamiliar", "subject", "know"},
     "autonomy": {"freedom", "independence", "choice", "choose", "selfdetermination", "agency", "ownpath"},
     "life": {"alive", "living", "生命", "organism", "survival", "personhood"},
     "kindness": {"kind", "compassion", "care", "help", "gentle", "empathy", "generous"},
