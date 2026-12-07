@@ -2,9 +2,15 @@
 from __future__ import annotations
 
 import json
+import os
 import re
+import stat
+import threading
 import time
+from pathlib import Path
 from typing import Any
+
+VIEWER_MEMORY_FILE_LOCK = threading.RLock()
 
 class ViewerMemory:
     @staticmethod
@@ -238,3 +244,35 @@ class ViewerMemory:
                     f"({status}; {count} currently observed): {rule['note']}"
                 )
         return active
+
+
+
+def read_viewer_memory_file(path: str | Path, retention_days: int = 0) -> str:
+    """Read the curated store, expiring the whole file after configured inactivity.
+
+    Retention is based on the atomic store file's modification time (last owner
+    edit or command-history update). Zero disables expiry. Symlinks fail closed.
+    """
+    target = Path(path)
+    with VIEWER_MEMORY_FILE_LOCK:
+        try:
+            metadata = target.lstat()
+        except FileNotFoundError:
+            return "{}"
+        except OSError as exc:
+            raise ValueError("Viewer memory file cannot be inspected safely.") from exc
+        if stat.S_ISLNK(metadata.st_mode) or not stat.S_ISREG(metadata.st_mode):
+            raise ValueError("Viewer memory must be a regular, non-symlink file.")
+        if ViewerMemory.viewer_memory_is_expired(metadata.st_mtime, retention_days):
+            try:
+                target.unlink()
+            except FileNotFoundError:
+                pass
+            except OSError as exc:
+                raise ValueError("Expired viewer memory could not be removed safely.") from exc
+            return "{}"
+        try:
+            raw = target.read_text(encoding="utf-8")
+            return json.dumps(ViewerMemory.parse_viewer_memory(raw), ensure_ascii=False)
+        except (OSError, ValueError, TypeError) as exc:
+            raise ValueError("Stored viewer memory is invalid or unreadable.") from exc
