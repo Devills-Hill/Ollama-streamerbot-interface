@@ -2027,7 +2027,20 @@ class Chatbot(PersonalityEngine, StreamerBotProtocol, ViewerMemory):
     @staticmethod
     def reply_session_is_current(session_generation: int, current_generation: int,
                                  connected: bool, stream_is_live: bool) -> bool:
-        return bool(connected and stream_is_live and session_generation == current_generation)
+        # Addressed chat is valid whenever the transport and session generation
+        # are current. Stream-live state gates proactive/event reactions only.
+        return bool(connected and session_generation == current_generation)
+
+    @staticmethod
+    def message_mentions_bot(text: str, bot_login: str) -> bool:
+        """Match the exact @login token, not a longer username sharing its prefix."""
+        login = str(bot_login or "").strip().lstrip("@")
+        if not login:
+            return False
+        return bool(re.search(
+            r"(?<![A-Za-z0-9_])@" + re.escape(login) + r"(?![A-Za-z0-9_])",
+            str(text or ""), re.IGNORECASE,
+        ))
 
     def reset_stream_session_state(self, is_live: bool) -> None:
         """Reset all ephemeral conversation, stream, event and personality state at a lifecycle boundary."""
@@ -2068,7 +2081,7 @@ class Chatbot(PersonalityEngine, StreamerBotProtocol, ViewerMemory):
         # a different thread root, so direct-target matching must take priority.
         return str(
             reply.get("userLogin") or reply.get("parentUserLogin")
-            or reply.get("parent_user_login") or reply.get("threadUserLogin") or ""
+            or reply.get("parent_user_login") or ""
         ).strip().casefold()
 
     def _handle_event(self, event: dict[str, Any]):
@@ -2116,8 +2129,7 @@ class Chatbot(PersonalityEngine, StreamerBotProtocol, ViewerMemory):
             return
         self.record_chat_activity()
 
-        bot = "@" + bot_login
-        mentioned = bot in text.lower()
+        mentioned = self.message_mentions_bot(text, bot_login)
         if not isinstance(reply, dict):
             reply = {}
         reply_login = self.reply_target_login(reply)
