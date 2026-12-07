@@ -3,10 +3,27 @@
 import unittest
 from unittest.mock import Mock, patch
 
-from llama_runtime import llama_chat_completion, llama_response_text
+from llama_runtime import llama_chat_completion, llama_response_text, select_loaded_model_id
 
 
 class LlamaRuntimeTests(unittest.TestCase):
+    def test_model_selection_uses_only_ids_advertised_by_loaded_server(self):
+        loaded = ["/models/Qwen3.5-9B-Q4_K_M.gguf"]
+        self.assertEqual(select_loaded_model_id(loaded), loaded[0])
+        self.assertEqual(
+            select_loaded_model_id(loaded, fallback_hint=loaded[0]),
+            loaded[0],
+        )
+        # A legacy GGUF filename is not the same thing as llama.cpp's API model ID.
+        self.assertEqual(
+            select_loaded_model_id(loaded, fallback_hint="Qwen3.5-9B-Q4_K_M.gguf"),
+            loaded[0],
+        )
+        with self.assertRaisesRegex(RuntimeError, "not loaded"):
+            select_loaded_model_id(loaded, configured_model="missing-model")
+        with self.assertRaisesRegex(RuntimeError, "No llama.cpp model"):
+            select_loaded_model_id([])
+
     def test_extracts_assistant_response_text(self):
         self.assertEqual(
             llama_response_text({"choices": [{"message": {"content": "  Hello chat!  "}}]}),
