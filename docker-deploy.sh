@@ -40,6 +40,45 @@ command -v ss >/dev/null 2>&1 || fail "The ss command is required (install iprou
 docker info >/dev/null 2>&1 || fail "Docker Engine is unavailable or the current user lacks permission."
 docker compose version >/dev/null 2>&1 || fail "Docker Compose plugin is unavailable."
 
+# Docker Desktop may have been removed while its credential helper remains
+# configured in ~/.docker/config.json. Detect missing helpers before stopping
+# any running project containers or attempting registry pulls.
+python3 - <<'PY' || fail "Docker credential configuration references a missing helper. Repair ~/.docker/config.json before deployment; no project containers have been stopped."
+import json
+import os
+import shutil
+from pathlib import Path
+
+config_dir = Path(os.environ.get("DOCKER_CONFIG", Path.home() / ".docker"))
+config_file = config_dir / "config.json"
+if not config_file.exists():
+    raise SystemExit(0)
+try:
+    config = json.loads(config_file.read_text(encoding="utf-8"))
+except (OSError, json.JSONDecodeError) as exc:
+    print(f"[ERROR] Cannot read Docker client config {config_file}: {exc}")
+    raise SystemExit(1)
+
+helpers = set()
+store = config.get("credsStore")
+if isinstance(store, str) and store:
+    helpers.add(store)
+per_registry = config.get("credHelpers", {})
+if isinstance(per_registry, dict):
+    helpers.update(value for value in per_registry.values() if isinstance(value, str) and value)
+
+missing = sorted(
+    helper for helper in helpers
+    if shutil.which("docker-credential-" + helper) is None
+)
+if missing:
+    for helper in missing:
+        print(f"[ERROR] Missing Docker credential helper: docker-credential-{helper}")
+    print(f"[ERROR] Docker client config: {config_file}")
+    print("[ERROR] Remove only the stale credsStore/credHelpers entry after backing up config.json; preserve auths and other settings.")
+    raise SystemExit(1)
+PY
+
 # Keep the Compose project and named-volume identities stable regardless of
 # the directory name or the shell's current working directory.
 export COMPOSE_PROJECT_NAME="ollama-streamerbot-interface"
