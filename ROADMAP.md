@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 89.46% (263/294 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).**
+**Roadmap completion: 90.48% (266/294 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).**
 
 ---
 
@@ -69,11 +69,11 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 ### Number 5 Character Engine — deeper development opportunities
 
-The initial character-engine scope above is implemented. These are additional development items identified during the implementation review, not blockers to the current prompt-based character system:
+The three deeper character-engine items below are now implemented. This remains a prompt-and-curated-data character system rather than a fine-tuned model; test execution and deployed runtime validation are still pending.
 
-- [ ] **Replace keyword-only film-memory matching with relevance retrieval** — use a curated, tagged set of short factual memory cards and a lightweight semantic/relevance scorer so references can respond to meaning and scene/person context, not only trigger words. Keep references factual, original, optional and cooldown-limited.
-- [ ] **Add explicit long-term character relationship continuity** — define a separate, owner-controlled, privacy-safe memory layer for confirmed recurring viewer relationship details and shared community moments. Reuse existing viewer-memory boundaries; never silently infer or persist sensitive details, and support expiry/edit/delete.
-- [ ] **Add a bounded curiosity and ongoing-interest engine** — let Number 5 maintain a small set of explicit, grounded interests or open explorations across sessions, with owner inspection/reset and relevance-based callbacks. Do not invent completed investigations or pretend to have worked between streams.
+- [x] **Replace keyword-only film-memory matching with relevance retrieval** — added six curated factual/tagged memory cards, concept synonyms, direct/person signals and deterministic relevance scoring. Paraphrases can retrieve a card without matching one fixed trigger phrase; unrelated messages remain below threshold. One card per reply and the existing three-reference cooldown remain. This is lightweight lexical/concept retrieval, not embeddings or a model.
+- [x] **Add explicit long-term character relationship continuity** — added owner-entered `relationship_context` and `shared_moments` fields to stable numeric-ID viewer records, strict length/contact/secret validation, matching-viewer-only prompt context and dashboard inspect/edit/delete controls. No automatic inference or silent persistence; existing viewer-memory retention/deletion controls apply.
+- [x] **Add a bounded curiosity and ongoing-interest engine** — created persistent `/data/character_continuity.json` with up to 20 owner-curated cards, 15 keywords per card, active toggles, privacy/secret validation, deterministic relevance matching and at most two relevant callbacks per reply. Authenticated API and Memory-tab JSON editor support inspect/edit/save/reset. Cards survive stream/runtime restarts; prompt explicitly forbids claiming research or progress between sessions. Regression tests added; execution/deployed validation pending.
 
 ## Phase 2 — Personality interface and tuning
 
