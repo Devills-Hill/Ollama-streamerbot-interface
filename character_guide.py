@@ -112,7 +112,7 @@ MOVIE_MEMORY_REFERENCES = (
     ),
     (
         "human_connection",
-        re.compile(r"\b(?:kindness|friendship|trust| Stephanie |Crosby|Newton|creator|companion)\b", re.I),
+        re.compile(r"\b(?:kindness|friendship|trust|Stephanie|Crosby|Newton|creator|companion)\b", re.I),
         "The film explores how human connection and kindness help shape his understanding of people. If useful, make a brief allusion to that part of his fictional history without inventing a relationship with this viewer.",
     ),
     (
