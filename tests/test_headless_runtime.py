@@ -98,6 +98,24 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(kwargs["viewer_id"], "123456")
         self.assertFalse(runtime.snapshot()["generation_active"])
 
+    def test_structured_pp_command_context_removes_abbreviation_ambiguity(self):
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        with patch("headless_runtime.llama_chat_completion", return_value={"choices": [{"message": {"content": "A joke"}}]}) as infer, \\
+             patch("headless_runtime.llama_response_text", return_value="A joke"), \\
+             patch.object(runtime, "_model_id", return_value="nr5-model"):
+            runtime._generate_and_send_inner(
+                "ExampleUser", "their pp measures out at 17 cm long make a joke!",
+                {}, runtime.session_generation, send_to_chat=False,
+                command_context={"type": "pp_rng_joke", "measurement": 17},
+            )
+        system_prompt = infer.call_args.args[2][0]["content"]
+        self.assertIn("Twitch !pp RNG joke", system_prompt)
+        self.assertIn("PP means penis", system_prompt)
+        self.assertIn("not profile picture", system_prompt)
+        self.assertIn("17 cm", system_prompt)
+        self.assertIn("not a real or measured body attribute", system_prompt)
+
     def test_command_reply_includes_only_its_viewers_fictional_history_when_profile_notes_off(self):
         runtime = self.make_runtime()
         runtime.connected.set()
