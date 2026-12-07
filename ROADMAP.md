@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 90.43% (274/303 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).**
+**Roadmap completion: 90.46% (275/304 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).**
 
 ---
 
@@ -1300,3 +1300,9 @@ The Docker web application now starts the chatbot runtime supervisor automatical
 ### Safe Git and Docker redeployment — December 2026
 
 A dedicated `docker-deploy.sh` updates only the `develop` checkout using `git fetch` plus a fast-forward-only merge, refuses tracked local modifications, and preserves unrelated untracked files. Before merging, it checks incoming tracked paths for exact or parent/child collisions with untracked local paths and stops with the specific conflict rather than overwriting local work. It validates Compose, verifies that every configured Docker credential helper exists (so a stale Docker Desktop credential-store setting cannot break image pulls after shutdown), and checks the configured dashboard port before stopping the existing stack. It then runs project-scoped `docker compose down --remove-orphans` without `-v`, safely handles only the application's two known fixed-name container images, pulls the current llama.cpp image, rebuilds the backend with the latest base image, and delegates GPU/model validation and startup to `docker-up.sh`. The persistent `nr5-data` and `nr5-models` volumes are retained; unrelated Compose projects and containers are not targeted. The README documents the update workflow. Shell syntax validation and target-host redeployment (including confirming Docker Desktop no longer owns the configured port) remain pending. No GitHub Actions are used.
+
+
+### Curiosity relevance and runtime documentation correction — December 2026
+
+- [x] Match curiosity topics and keywords as complete words or contiguous phrases rather than arbitrary substrings; this prevents false callbacks such as matching the topic “art” inside “party”. Preserve the two-signal keyword threshold and allow an exact topic phrase to stand alone. Added focused regression cases; execution remains pending.
+- [x] Correct the README's runtime description: addressed Twitch mentions/replies work while Streamer.bot is connected even when the channel is offline; live-stream status gates only optional proactive messages and event reactions. Conversation-history lifecycle wording now reflects stream/transport resets.
