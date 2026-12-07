@@ -29,7 +29,7 @@ from urllib.parse import urlsplit, urlparse, parse_qs
 import requests
 
 from runtime_settings import validate_local_llama_url
-from llama_runtime import llama_chat_completion, llama_response_text
+from llama_runtime import llama_chat_completion, llama_response_text, select_loaded_model_id
 from personality import PersonalityEngine
 from viewer_memory import VIEWER_MEMORY_FILE_LOCK, ViewerMemory, read_viewer_memory_file
 from character_continuity import validate_curiosity_store
@@ -239,7 +239,7 @@ def validate_settings(payload: object, *, current_settings: dict | None = None) 
             if len(value) > 4000:
                 raise ValueError("stream_events_json is too large")
             subscriptions = StreamerBotProtocol.parse_subscriptions(value)
-            twitch_events = {name.casefold() for name in subscriptions.get("Twitch", [])}
+            twitch_events = {name.casefold() for name in StreamerBotProtocol.subscription_events(subscriptions, "Twitch")}
             if not {"chatmessage", "streamonline", "streamoffline"}.issubset(twitch_events):
                 raise ValueError("Twitch subscriptions must include ChatMessage, StreamOnline and StreamOffline.")
         if key == "event_response_events_json":
@@ -588,7 +588,8 @@ def cancel_model_download() -> None:
 def _append_audit_event_locked(event: str, metadata: dict | None = None) -> None:
     if event not in {
         "settings_updated", "runtime_started", "runtime_stopped",
-        "viewer_memory_saved", "viewer_memory_deleted", "stream_context_cleared",
+        "viewer_memory_saved", "viewer_memory_deleted", "viewer_pp_measurement_recorded",
+        "character_continuity_saved", "character_continuity_reset", "stream_context_cleared",
         "action_execution_requested", "action_execution_completed", "action_execution_failed",
     }:
         raise ValueError("Unsupported audit event.")
@@ -720,11 +721,11 @@ def preview_personality(payload: object) -> dict:
         humour_level=settings.get("humour_level", 60),
     )
     models = llama_check().get("models", [])
-    model = settings.get("model") or os.environ.get("LLAMA_MODEL", "").strip()
-    if not model:
-        model = models[0] if models else ""
-    if not model:
-        raise RuntimeError("No llama.cpp model is loaded.")
+    model = select_loaded_model_id(
+        models,
+        configured_model=str(settings.get("model") or ""),
+        fallback_hint=os.environ.get("LLAMA_MODEL", ""),
+    )
     response = llama_chat_completion(
         LLAMA_URL,
         model,
