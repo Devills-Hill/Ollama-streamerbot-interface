@@ -951,11 +951,22 @@ class Handler(BaseHTTPRequestHandler):
                     {"message"},
                     {"message", "viewer_id", "pp_measurement"},
                     {"message", "viewer_name", "pp_measurement"},
+                    {"message", "viewer_name", "pp_measurement", "command_type"},
                 )
                 if not isinstance(payload, dict) or set(payload) not in allowed_shapes:
                     raise ValueError(
-                        "Runtime reply requires message and optional viewer_id or viewer_name with pp_measurement."
+                        "Runtime reply requires message and optional viewer ID/name with PP measurement and command type."
                     )
+                command_context = None
+                if "command_type" in payload:
+                    if (payload["command_type"] != "pp_rng_joke"
+                            or "viewer_name" not in payload
+                            or "pp_measurement" not in payload):
+                        raise ValueError("Unsupported structured command type or missing PP command fields.")
+                    command_context = {
+                        "type": "pp_rng_joke",
+                        "measurement": payload["pp_measurement"],
+                    }
                 message = payload["message"]
                 if not isinstance(message, str) or not message.strip() or len(message) > 500:
                     raise ValueError("Runtime reply message must be non-empty text of at most 500 characters.")
@@ -997,7 +1008,10 @@ class Handler(BaseHTTPRequestHandler):
                         "viewer_id_hash": hashlib.sha256(viewer_id.encode()).hexdigest()[:16],
                     })
                 try:
-                    reply = runtime.generate_command_reply(message, viewer_id=viewer_id)
+                    reply = runtime.generate_command_reply(
+                        message, display=str(payload.get("viewer_name") or "Streamer.bot command")[:40],
+                        viewer_id=viewer_id, command_context=command_context,
+                    )
                 except ConnectionError as exc:
                     self.send_json(503, {"error": str(exc)[:240]})
                     return
