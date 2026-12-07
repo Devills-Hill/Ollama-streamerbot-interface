@@ -193,7 +193,7 @@ def select_movie_reference(message: str, recent_keys: tuple[str, ...] | list[str
         direct = len(terms.intersection(card["terms"]))
         tags = len(terms.intersection(card["tags"]))
         person = any(name in text for name in card["people"])
-        score = direct + tags * 1.5 + (4 if person else 0)
+        score = direct + tags * 2 + (4 if person else 0)
         # Require meaningful relevance, not generic tokens such as "world".
         if person or tags >= 1 or direct >= 2:
             candidates.append((score, card))
