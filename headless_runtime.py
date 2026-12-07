@@ -14,7 +14,7 @@ from typing import Any, Callable
 
 import requests
 
-from llama_runtime import llama_chat_completion, llama_response_text
+from llama_runtime import llama_chat_completion, llama_response_text, select_loaded_model_id
 from personality import PersonalityEngine
 from character_guide import select_movie_reference
 from character_continuity import load_curiosity_context
@@ -148,7 +148,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             '{"Twitch":["ChatMessage","StreamOnline","StreamOffline"]}',
         )
         subscriptions = StreamerBotProtocol.parse_subscriptions(raw_subscriptions)
-        twitch_events = {name.casefold() for name in subscriptions.get("Twitch", [])}
+        twitch_events = {name.casefold() for name in StreamerBotProtocol.subscription_events(subscriptions, "Twitch")}
         if not {"chatmessage", "streamonline", "streamoffline"}.issubset(twitch_events):
             raise ValueError("Twitch subscriptions must include ChatMessage, StreamOnline and StreamOffline.")
         password = os.environ.get("STREAMERBOT_PASSWORD", "")
@@ -906,16 +906,19 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             self._queue_reply(display, text, settings, generation, viewer_id)
 
     def _model_id(self, settings: dict[str, Any]) -> str:
-        configured = str(settings.get("model") or os.environ.get("LLAMA_MODEL", "")).strip()
-        if configured:
-            return configured
         response = requests.get(self.llama_url + "/models", timeout=5)
         response.raise_for_status()
         payload = response.json()
-        models = payload.get("data", []) if isinstance(payload, dict) else []
-        if not models or not isinstance(models[0], dict) or not models[0].get("id"):
-            raise RuntimeError("llama.cpp has no loaded model")
-        return str(models[0]["id"])
+        entries = payload.get("data", []) if isinstance(payload, dict) else []
+        models = [
+            item["id"] for item in entries
+            if isinstance(item, dict) and isinstance(item.get("id"), str) and item["id"].strip()
+        ]
+        return select_loaded_model_id(
+            models,
+            configured_model=str(settings.get("model") or ""),
+            fallback_hint=os.environ.get("LLAMA_MODEL", ""),
+        )
 
     def _generate_and_send(
         self, display: str, viewer_text: str, settings: dict[str, Any], generation: int,
