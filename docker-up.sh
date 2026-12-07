@@ -128,6 +128,59 @@ elif len(candidates) > 1:
   fi
 fi
 
+# The previous installation used this exact Qwen GGUF. If it is absent from
+# the persistent volume, restore it from its checksum-pinned Hugging Face copy
+# instead of stopping at the first-run Model Manager message.
+if [[ -z "$MODEL_FILE" ]]; then
+  LEGACY_MODEL_ID="$(read_env LLAMA_MODEL)"
+  if [[ "$LEGACY_MODEL_ID" == "Qwen3.5-9B-Q4_K_M.gguf" ]]; then
+    info "Qwen GGUF is missing; downloading the verified model into the persistent models volume (about 5.63 GB)..."
+    docker compose exec -T backend python -c '
+import shutil
+from pathlib import Path
+from model_manager import download_gguf
+
+repo = "Canfield/Qwen3.5-9B-Q4_K_M-GGUF"
+filename = "Qwen3.5-9B-Q4_K_M.gguf"
+destination = Path("/models")
+target = destination / filename
+expected_size = 5627044256
+expected_sha256 = "cd76ec205963b3b33350093e6904d9de16c4e666fd104e1f632d25c7f15f2a13"
+
+if target.is_symlink():
+    raise SystemExit("Refusing to overwrite a symbolic link at the model path.")
+if target.exists():
+    valid = False
+    if target.is_file() and target.stat().st_size == expected_size:
+        import hashlib
+        digest = hashlib.sha256()
+        with target.open("rb") as source:
+            for chunk in iter(lambda: source.read(1024 * 1024), b""):
+                digest.update(chunk)
+        valid = digest.hexdigest() == expected_sha256
+    if valid:
+        print(filename)
+        raise SystemExit(0)
+    target.unlink()
+
+if shutil.disk_usage(destination).free < int(expected_size * 1.05):
+    raise SystemExit("Not enough free space in the persistent models volume for the 5.63 GB Qwen GGUF.")
+def progress(done, total):
+    if done == total or done % (256 * 1024 * 1024) < 1024 * 1024:
+        print(f"Qwen GGUF download: {done:,}/{total or expected_size:,} bytes", flush=True)
+download_gguf(
+    repo, filename, destination, progress=progress,
+    expected_size=expected_size, expected_sha256=expected_sha256,
+    revision="main", resume=True,
+)
+print(filename)
+' || fail "Automatic Qwen GGUF download failed. Check disk space and network access; the partial download is retained for resuming."
+    MODEL_FILE="$LEGACY_MODEL_ID"
+    export MODEL_FILE
+    info "Verified Qwen GGUF is ready in the persistent models volume."
+  fi
+fi
+
 MODEL_AVAILABLE=0
 if [[ -n "$MODEL_FILE" ]]; then
   if docker compose exec -T backend python -c '
