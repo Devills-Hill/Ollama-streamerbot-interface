@@ -1274,4 +1274,5 @@ The Docker web application now starts the chatbot runtime supervisor automatical
 
 - [x] When neither the dashboard selection nor `MODEL_FILE` specifies a path, scan the existing persistent `/models` volume for valid GGUF files without following symlinks or accepting paths outside the volume.
 - [x] Prefer the exact GGUF filename already configured in `LLAMA_MODEL` (the existing `.env` convention), validate its GGUF signature directly in `/models`, and export it as `MODEL_FILE` for Compose; if it is absent, scan the volume and select a unique matching/sole valid GGUF. If multiple files exist without a unique match, leave inference stopped rather than guessing.
-- [ ] Run shell syntax checks and verify recovery against the existing `Qwen3.5-9B-Q4_K_M.gguf` volume on the target Docker host. No GitHub Actions used.
+- [x] If the configured legacy Qwen filename is absent, automatically download the exact GGUF into the persistent volume using the existing resumable Hugging Face downloader, with expected byte size and SHA-256 verification; retain partial downloads for resumption and fail clearly on insufficient space/network errors.
+- [ ] Run shell syntax checks and verify the automatic download, checksum and inference startup on the target Docker host. No GitHub Actions used.
