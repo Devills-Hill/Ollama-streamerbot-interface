@@ -61,6 +61,52 @@ if [[ -n "$SELECTED_MODEL" ]]; then
   info "Using dashboard-selected model: $MODEL_FILE"
 fi
 
+# If neither the dashboard nor MODEL_FILE selected a path, recover an existing
+# model from the persistent volume. LLAMA_MODEL is a model identifier, but when
+# it matches an installed GGUF filename it is a safe, deterministic preference.
+if [[ -z "$MODEL_FILE" ]]; then
+  LEGACY_MODEL_ID="$(read_env LLAMA_MODEL)"
+  DISCOVERED_MODEL="$(docker compose exec -T backend python -c '
+import os, sys
+from pathlib import Path
+
+root = Path("/models").resolve()
+preferred = Path(sys.argv[1]).name if sys.argv[1] else ""
+candidates = []
+for directory, dirs, files in os.walk(root, followlinks=False):
+    base = Path(directory)
+    dirs[:] = [name for name in dirs if not (base / name).is_symlink()]
+    for name in files:
+        candidate = base / name
+        if not name.casefold().endswith(".gguf") or candidate.is_symlink():
+            continue
+        try:
+            resolved = candidate.resolve(strict=True)
+            if not resolved.is_relative_to(root) or not resolved.is_file():
+                continue
+            with resolved.open("rb") as model:
+                if model.read(4) == b"GGUF":
+                    candidates.append(resolved.relative_to(root).as_posix())
+        except OSError:
+            continue
+
+matches = [path for path in candidates if Path(path).name == preferred] if preferred else []
+if len(matches) == 1:
+    print(matches[0])
+elif len(candidates) == 1:
+    print(candidates[0])
+elif len(candidates) > 1:
+    print("Multiple valid GGUF files found; set MODEL_FILE or select one in the Model Manager: " + ", ".join(sorted(candidates)), file=sys.stderr)
+' "$LEGACY_MODEL_ID" 2>/dev/null)" || fail "Could not scan the persistent models volume for existing GGUF files."
+  if [[ -n "$DISCOVERED_MODEL" ]]; then
+    MODEL_FILE="$DISCOVERED_MODEL"
+    export MODEL_FILE
+    info "Recovered existing GGUF from the persistent models volume: $MODEL_FILE"
+  elif [[ -n "$LEGACY_MODEL_ID" ]]; then
+    info "LLAMA_MODEL '$LEGACY_MODEL_ID' did not uniquely identify an installed GGUF; checking MODEL_FILE and host import paths."
+  fi
+fi
+
 MODEL_AVAILABLE=0
 if [[ -n "$MODEL_FILE" ]]; then
   if docker compose exec -T backend python -c '
