@@ -31,7 +31,7 @@ import requests
 from runtime_settings import validate_local_llama_url
 from llama_runtime import llama_chat_completion, llama_response_text
 from personality import PersonalityEngine
-from viewer_memory import ViewerMemory
+from viewer_memory import VIEWER_MEMORY_FILE_LOCK, ViewerMemory, read_viewer_memory_file
 from character_continuity import validate_curiosity_store
 from streamerbot_protocol import StreamerBotProtocol
 from model_manager import (DownloadCancelled, download_gguf, estimate_model_suitability, get_model_details, list_gguf_files, normalize_hf_repo_reference, search_gguf_models)
@@ -93,6 +93,7 @@ SAFE_SETTINGS = {
     "proactive_cooldown_seconds": int,
     "proactive_max_per_hour": int,
     "viewer_memory_enabled": bool,
+    "viewer_memory_retention_days": int,
     "action_execution_enabled": bool,
     "action_allowlist_json": str,
     "action_cooldown_seconds": int,
@@ -299,6 +300,8 @@ def validate_settings(payload: object, *, current_settings: dict | None = None) 
             raise ValueError("event_dedup_window_seconds must be between 1 and 3600")
         if key == "stream_memory_max_topics" and not 1 <= value <= 50:
             raise ValueError("stream_memory_max_topics must be between 1 and 50")
+        if key == "viewer_memory_retention_days" and not 0 <= value <= 3650:
+            raise ValueError("viewer_memory_retention_days must be between 0 and 3650 days")
         if key == "event_reaction_categories_json":
             if len(value) > 200:
                 raise ValueError("event_reaction_categories_json is too large")
@@ -353,7 +356,7 @@ MODEL_SELECTION_FILE = DATA_DIR / "model-selection.json"
 RUNTIME = None
 RUNTIME_LOCK = threading.RLock()
 SETTINGS_LOCK = threading.RLock()
-VIEWER_MEMORY_LOCK = threading.RLock()\nCHARACTER_CONTINUITY_FILE = DATA_DIR / "character_continuity.json"\nCHARACTER_CONTINUITY_LOCK = threading.RLock()
+VIEWER_MEMORY_LOCK = VIEWER_MEMORY_FILE_LOCK\nCHARACTER_CONTINUITY_FILE = DATA_DIR / "character_continuity.json"\nCHARACTER_CONTINUITY_LOCK = threading.RLock()
 AUDIT_LOCK = threading.RLock()
 
 
@@ -621,11 +624,11 @@ def append_audit_event(event: str, metadata: dict | None = None) -> None:
         _append_audit_event_locked(event, metadata)
 
 def read_viewer_memory() -> dict:
+    retention_days = safe_settings().get("viewer_memory_retention_days", 0)
     try:
-        raw = json.loads(VIEWER_MEMORY_FILE.read_text(encoding="utf-8"))
-        return ViewerMemory.parse_viewer_memory(json.dumps(raw))
-    except FileNotFoundError:
-        return {}
+        with VIEWER_MEMORY_LOCK:
+            raw = read_viewer_memory_file(VIEWER_MEMORY_FILE, retention_days)
+        return ViewerMemory.parse_viewer_memory(raw)
     except (OSError, ValueError, TypeError) as exc:
         LOG.warning("Viewer memory could not be loaded safely: %s", type(exc).__name__)
         raise ValueError("Stored viewer memory is invalid or unreadable; refusing to overwrite it.") from exc
