@@ -433,6 +433,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         """Clear all non-persistent chat context at a stream or transport boundary."""
         with self._lock:
             self.conversation_history.clear()
+            self.character_state = "thoughtful"
+            self.character_state_remaining = 0
+            self.recent_movie_reference_keys.clear()
             self.stream_topic_counts.clear()
             self.stream_event_context.clear()
             self.stream_event_counts.clear()
