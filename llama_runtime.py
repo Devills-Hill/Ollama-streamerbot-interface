@@ -9,6 +9,32 @@ import requests
 
 from runtime_settings import validate_local_llama_url
 
+
+def select_loaded_model_id(models: Any, configured_model: str = "",
+                           fallback_hint: str = "") -> str:
+    """Choose only an ID actually advertised by the loaded llama.cpp server."""
+    if not isinstance(models, list):
+        raise RuntimeError("llama.cpp returned an invalid model list.")
+    available = [
+        item.strip() for item in models
+        if isinstance(item, str) and item.strip()
+    ]
+    configured = str(configured_model or "").strip()
+    if configured:
+        if configured in available:
+            return configured
+        raise RuntimeError(
+            f"Configured llama.cpp model ID is not loaded: {configured!r}. "
+            f"Loaded model IDs: {', '.join(available[:5]) or 'none'}."
+        )
+    hint = str(fallback_hint or "").strip()
+    if hint and hint in available:
+        return hint
+    if available:
+        return available[0]
+    raise RuntimeError("No llama.cpp model is loaded.")
+
+
 def llama_response_text(payload: Any) -> str:
     """Extract assistant text from llama.cpp's OpenAI-compatible response envelope."""
     if not isinstance(payload, dict):
