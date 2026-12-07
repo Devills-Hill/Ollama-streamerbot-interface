@@ -11,6 +11,13 @@ info() { printf '[INFO] %s\n' "$*"; }
 command -v docker >/dev/null 2>&1 || fail "Docker is not installed. Install Docker Engine and the Compose plugin first."
 docker info >/dev/null 2>&1 || fail "Docker daemon is unavailable or the current user lacks permission."
 docker compose version >/dev/null 2>&1 || fail "Docker Compose plugin is unavailable."
+COMPOSE_VERSION="$(docker compose version --short 2>/dev/null | sed -E 's/^[^0-9]*//')"
+[[ "$COMPOSE_VERSION" =~ ^([0-9]+)\.([0-9]+) ]] || fail "Could not determine Docker Compose version."
+COMPOSE_MAJOR="${BASH_REMATCH[1]}"
+COMPOSE_MINOR="${BASH_REMATCH[2]}"
+if (( COMPOSE_MAJOR < 2 || (COMPOSE_MAJOR == 2 && COMPOSE_MINOR < 20) )); then
+  fail "Docker Compose v2.20.0 or newer is required (detected: $COMPOSE_VERSION)."
+fi
 command -v nvidia-smi >/dev/null 2>&1 || fail "nvidia-smi is unavailable. This script will not install or change NVIDIA drivers."
 
 read_env() {
