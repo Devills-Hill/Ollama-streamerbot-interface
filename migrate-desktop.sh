@@ -109,7 +109,7 @@ for key, limit in (("model", 200), ("custom_instructions", 4000)):
 subscriptions = settings.get("stream_events_json")
 try:
     parsed_subscriptions = json.loads(subscriptions) if isinstance(subscriptions, str) else None
-    twitch_events = {name.casefold() for name in parsed_subscriptions.get("Twitch", [])}
+    twitch_events = {name.casefold() for category, names in parsed_subscriptions.items() if isinstance(category, str) and category.casefold() == "twitch" for name in names}
     if not {"chatmessage", "streamonline", "streamoffline"}.issubset(twitch_events):
         raise ValueError()
 except (ValueError, TypeError, AttributeError):
