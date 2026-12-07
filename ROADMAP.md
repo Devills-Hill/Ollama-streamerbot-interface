@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 90.35% (281/311 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).
+**Roadmap completion: 90.38% (282/312 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).
 
 ---
 
@@ -1316,3 +1316,8 @@ A dedicated `docker-deploy.sh` updates only the `develop` checkout using `git fe
 - [x] Serialize expiry reads with viewer-memory writes, reject symlink/non-regular memory files, and add focused tests for expiry, disabled retention, symlink rejection and setting bounds.
 - [x] Document the Docker retention control and its default in the README.
 - [ ] Execute viewer-memory and web-app regression tests, then verify expiry and disabled-retention behaviour against the running Docker deployment. No GitHub Actions used.
+
+
+### Development and verification documentation — December 2026
+
+- [x] Add a detailed repeatable guide covering repository update workflow, roadmap-first development, focused/full automated tests, static checks, Docker backup/deploy/recovery, model/GPU checks, dashboard/API verification, Streamer.bot/Twitch/Windows command end-to-end testing, privacy safeguards and evidence-based roadmap completion.
