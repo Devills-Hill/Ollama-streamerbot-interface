@@ -1,9 +1,13 @@
 """Tests for the UI-independent privacy-preserving viewer memory helpers."""
 
 import json
+import os
+import tempfile
+import time
 import unittest
+from pathlib import Path
 
-from viewer_memory import ViewerMemory
+from viewer_memory import ViewerMemory, read_viewer_memory_file
 
 
 class ViewerMemoryTests(unittest.TestCase):
@@ -71,6 +75,30 @@ class ViewerMemoryTests(unittest.TestCase):
     def test_retention_and_record_removal(self):
         self.assertFalse(ViewerMemory.viewer_memory_is_expired(0, 0, now=999999))
         self.assertTrue(ViewerMemory.viewer_memory_is_expired(0, 1, now=86400))
+    def test_file_retention_expires_store_after_inactivity(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "viewer_memory.json"
+            path.write_text('{"1001":{"preferred_name":"Ada"}}', encoding="utf-8")
+            old = time.time() - 2 * 86400
+            os.utime(path, (old, old))
+            self.assertEqual(read_viewer_memory_file(path, 1), "{}")
+            self.assertFalse(path.exists())
+
+    def test_file_retention_disabled_preserves_store_and_rejects_symlinks(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "viewer_memory.json"
+            path.write_text('{"1001":{"preferred_name":"Ada"}}', encoding="utf-8")
+            old = time.time() - 500 * 86400
+            os.utime(path, (old, old))
+            self.assertIn("1001", read_viewer_memory_file(path, 0))
+            link = Path(directory) / "linked.json"
+            link.symlink_to(path)
+            with self.assertRaises(ValueError):
+                read_viewer_memory_file(link, 0)
+    def test_file_retention_rejects_out_of_range_values(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaises(ValueError):
+                read_viewer_memory_file(Path(directory) / "missing.json", -1)
         raw = '{"1001":{"preferred_name":"Ada"},"1002":{"preferred_name":"Grace"}}'
         self.assertEqual(
             ViewerMemory.remove_viewer_memory_record(raw, "1001"),
