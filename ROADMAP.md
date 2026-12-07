@@ -1226,6 +1226,8 @@ The Docker web application now starts the chatbot runtime supervisor automatical
 - [x] Add validated trusted command context to the system prompt, separate from viewer text, so Number 5 receives the command type and exact RNG value even when active-viewer ID lookup is unavailable; preserve per-viewer memory recording when stable ID resolution succeeds.
 - [x] Add offline regression coverage for argument parsing (split and single-argument invocation, case-insensitivity, RNG range and non-PP compatibility), API metadata propagation and prompt disambiguation; test execution and deployed-container verification remain pending.
 - [x] Add regression coverage for range validation, five-entry retention, viewer-ID propagation and owner-edit preservation.
+
+- [x] Correct PP-command tone after live output sounded like a statistics dashboard: keep the exact fictional result as trusted context, but explicitly require a short, cheeky penis-related punchline; prohibit meta wording such as “PP RNG machine”, “benchmark” and database/statistics talk, and prohibit save/update follow-ups. Updated the permanent character glossary and added prompt regression assertions. Automated test execution and target Docker/Twitch verification remain pending.
 - [ ] Execute the automated tests and verify a real command invocation, prompt recall and per-viewer isolation on the target Docker deployment. No GitHub Actions used.
 
 
