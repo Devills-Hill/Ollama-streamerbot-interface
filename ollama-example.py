@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 """Drop-in Streamer.bot command client for Saint Prototype NR5.
 
-All arguments after the script name are joined into the viewer message.
-This deliberately does not parse Streamer.bot placeholders or require a
-viewer lookup: the expanded command text is forwarded unchanged to the
-working runtime-reply endpoint.
+All arguments after the script name are joined safely. The known !pp command
+is parsed into viewer name, unchanged joke text, and the already-rolled RNG
+value; other command text continues through the plain-message endpoint.
 
 Existing command remains:
     ollama-example.py %username% their pp measures out at %randomNumber% cm long make a joke about it!
@@ -63,8 +62,8 @@ def main() -> int:
     ).rstrip("/")
     api_url = base_url + "/api/v1/runtime/reply"
 
-    # Send only the message. Do not trigger optional viewer-name lookup:
-    # a lookup failure must never prevent an otherwise valid command reply.
+    # Structured PP metadata lets the backend resolve the invoking viewer for
+    # personal stats. That lookup is best-effort and must not block the reply.
     payload = json.dumps(payload).encode("utf-8")
     headers = {"Content-Type": "application/json"}
 
