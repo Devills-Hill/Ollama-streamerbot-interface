@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 90.38% (263/291 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).**
+**Roadmap completion: 89.46% (263/294 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).**
 
 ---
 
@@ -66,6 +66,14 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 - [x] **Connect character continuity to existing memory** — character prompts now distinguish static fictional backstory from current-stream conversation context and the existing exact-viewer owner-curated memory. Existing per-viewer isolation, privacy and retention controls remain authoritative; stream-local state and reference cooldowns reset at stream/transport boundaries.
 - [x] **Evolve emotional and curiosity behaviour over time** — existing deterministic personality-state momentum now advances across addressed replies with a bounded three-turn carry and decays on neutral messages. Curiosity cues and the voice guide encourage specific, useful follow-ups; state resets with stream context and never claims literal human feelings.
 - [x] **Add character-consistency regression coverage** — added `tests/test_character_guide.py` and expanded personality/runtime tests for prompt composition, original examples, relevance, cooldowns, mood carry/decay and reset. Tests are added but have not yet been executed; multi-model and deployed Twitch validation remain pending.
+
+### Number 5 Character Engine — deeper development opportunities
+
+The initial character-engine scope above is implemented. These are additional development items identified during the implementation review, not blockers to the current prompt-based character system:
+
+- [ ] **Replace keyword-only film-memory matching with relevance retrieval** — use a curated, tagged set of short factual memory cards and a lightweight semantic/relevance scorer so references can respond to meaning and scene/person context, not only trigger words. Keep references factual, original, optional and cooldown-limited.
+- [ ] **Add explicit long-term character relationship continuity** — define a separate, owner-controlled, privacy-safe memory layer for confirmed recurring viewer relationship details and shared community moments. Reuse existing viewer-memory boundaries; never silently infer or persist sensitive details, and support expiry/edit/delete.
+- [ ] **Add a bounded curiosity and ongoing-interest engine** — let Number 5 maintain a small set of explicit, grounded interests or open explorations across sessions, with owner inspection/reset and relevance-based callbacks. Do not invent completed investigations or pretend to have worked between streams.
 
 ## Phase 2 — Personality interface and tuning
 
