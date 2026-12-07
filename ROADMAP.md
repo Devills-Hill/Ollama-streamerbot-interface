@@ -1269,3 +1269,9 @@ The Docker web application now starts the chatbot runtime supervisor automatical
 - [x] Refresh inference readiness automatically every four seconds so the dashboard shows when the model is genuinely ready without manual refreshing.
 - [x] Add offline regression tests for loading (HTTP 503), fully ready, server-not-started and health/model-list disagreement states.
 - [ ] Rebuild the backend and verify the loading-to-ready transition against the selected Qwen3.5 GGUF on the target RTX 2070 SUPER. llama.cpp does not expose a dependable percentage for model loading here, so the dashboard reports truthful phases rather than inventing a progress percentage.
+
+### Persistent GGUF automatic recovery — December 2026
+
+- [x] When neither the dashboard selection nor `MODEL_FILE` specifies a path, scan the existing persistent `/models` volume for valid GGUF files without following symlinks or accepting paths outside the volume.
+- [x] Prefer the installed GGUF whose filename matches the legacy `LLAMA_MODEL` value; if there is exactly one valid GGUF, select it automatically. If multiple files exist without a unique match, leave inference stopped rather than guessing.
+- [ ] Run shell syntax checks and verify recovery against the existing `Qwen3.5-9B-Q4_K_M.gguf` volume on the target Docker host. No GitHub Actions used.
