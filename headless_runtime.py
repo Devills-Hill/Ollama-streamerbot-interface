@@ -20,7 +20,7 @@ from character_guide import select_movie_reference
 from character_continuity import load_curiosity_context
 from streamerbot_connection import StreamerBotConnection
 from streamerbot_protocol import StreamerBotProtocol
-from viewer_memory import ViewerMemory
+from viewer_memory import ViewerMemory, read_viewer_memory_file
 from runtime_settings import validate_local_llama_url
 
 
@@ -1097,10 +1097,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         if curiosity_context:
             system_prompt += "\n\n" + curiosity_context
         if viewer_id:
-            try:
-                memory_raw = self.viewer_memory_file.read_text(encoding="utf-8")
-            except FileNotFoundError:
-                memory_raw = "{}"
+            retention_days = self._bounded_int_setting(
+                settings, "viewer_memory_retention_days", 0, 0, 3650,
+            )
+            memory_raw = read_viewer_memory_file(self.viewer_memory_file, retention_days)
             if settings.get("viewer_memory_enabled"):
                 memory_context = self.format_viewer_memory_context(memory_raw, viewer_id)
             else:
