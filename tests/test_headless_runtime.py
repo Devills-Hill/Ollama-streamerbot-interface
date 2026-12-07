@@ -307,6 +307,9 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertFalse(runtime.stream_live.is_set())
         self.assertGreater(runtime.session_generation, generation)
         self.assertEqual(runtime.conversation_history, [])
+        self.assertEqual(runtime.character_state, "thoughtful")
+        self.assertEqual(runtime.character_state_remaining, 0)
+        self.assertEqual(runtime.recent_movie_reference_keys, [])
         self.assertEqual(runtime.stream_topic_counts, {})
 
     def test_stream_offline_clears_temporary_context_but_preserves_persistent_viewer_memory(self):
@@ -670,9 +673,44 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime.connection.request.assert_not_called()
         self.assertEqual(runtime.conversation_history, [])
 
+    def test_character_emotional_state_carries_and_decays_between_replies(self):
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        settings = {"context_messages": 0, "personality_state": "auto"}
+        with patch("headless_runtime.llama_chat_completion", return_value={"choices": [{"message": {"content": "Hello"}}]}) as infer, \
+             patch("headless_runtime.llama_response_text", return_value="Hello"), \
+             patch.object(runtime, "_model_id", return_value="nr5-model"):
+            runtime._generate_and_send_inner("Viewer", "I'm thrilled about this!", settings, runtime.session_generation, send_to_chat=False)
+            first_prompt = infer.call_args.args[2][0]["content"]
+            runtime._generate_and_send_inner("Viewer", "hello again", settings, runtime.session_generation, send_to_chat=False)
+            second_prompt = infer.call_args.args[2][0]["content"]
+        self.assertIn("Current personality state: excited", first_prompt)
+        self.assertIn("Current personality state: excited", second_prompt)
+        self.assertEqual(runtime.character_state_remaining, 2)
+
+    def test_movie_reference_is_relevant_and_has_a_recent_reference_cooldown(self):
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        settings = {"context_messages": 0}
+        with patch("headless_runtime.llama_chat_completion", return_value={"choices": [{"message": {"content": "Interesting"}}]}) as infer, \
+             patch("headless_runtime.llama_response_text", return_value="Interesting"), \
+             patch.object(runtime, "_model_id", return_value="nr5-model"):
+            runtime._generate_and_send_inner("Viewer", "I love reading books", settings, runtime.session_generation, send_to_chat=False)
+            first_prompt = infer.call_args.args[2][0]["content"]
+            runtime._generate_and_send_inner("Viewer", "I found another book", settings, runtime.session_generation, send_to_chat=False)
+            second_prompt = infer.call_args.args[2][0]["content"]
+            runtime._generate_and_send_inner("Viewer", "Good evening", settings, runtime.session_generation, send_to_chat=False)
+            third_prompt = infer.call_args.args[2][0]["content"]
+        self.assertIn("early fascination with absorbing information", first_prompt)
+        self.assertNotIn("early fascination with absorbing information", second_prompt)
+        self.assertNotIn("fictional film memory", third_prompt)
+
     def test_reset_stream_context_clears_all_stream_local_state(self):
         runtime = self.make_runtime()
         runtime.conversation_history.append({"role": "user", "content": "hello"})
+        runtime.character_state = "excited"
+        runtime.character_state_remaining = 2
+        runtime.recent_movie_reference_keys.append("information_hunger")
         runtime.stream_topic_counts["robotics"] = 2
         runtime.stream_event_context.append("Twitch/Follow")
         runtime.stream_event_counts["Twitch/Follow"] = 1
