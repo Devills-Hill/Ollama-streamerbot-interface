@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 90.1% (256/284 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).**
+**Roadmap completion: 87.97% (256/291 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).**
 
 ---
 
@@ -57,6 +57,15 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
   - Angry and Sad are character-performance modes, not claims that the AI literally experiences human emotions.
   - [x] Define conservative, deterministic cue rules with a thoughtful default, including frustration and sadness cues; regression tests added, execution pending.
   - [x] Allow configured or automatically selected state to influence tone without replacing permanent identity (UI selection remains planned).
+
+
+- [ ] **Build the Number 5 Character Bible and film-grounded identity** — create a versioned, model-independent reference describing the character's fictional background, self-awareness, values, curiosity, relationships with humans, interests and development in *Short Circuit*. Use it as internal character knowledge, not as exposition to repeat to viewers. Keep the portrayal original and do not reproduce film dialogue.
+- [ ] **Create a dedicated Number 5 voice guide** — define distinctive speech rhythm, vocabulary, enthusiasm, literal interpretations, humour, conversational habits and when to be quiet or sincere; distinguish recognizable character voice from repetitive catchphrases.
+- [ ] **Add curated example conversations** — provide original few-shot examples for greetings, discoveries, jokes, confusion, teasing, kindness, disagreement and emotional conversations. Examples demonstrate behaviour and reasoning style, not reusable movie lines.
+- [ ] **Add contextual movie-memory references** — curate factual, concise references to relevant characters, events and themes from the film; retrieve them only when the current conversation makes them relevant, never inject references randomly, and apply cooldowns to avoid repetition.
+- [ ] **Connect character continuity to existing memory** — distinguish film backstory, current-stream events and retained viewer memories; allow appropriate callbacks to prior conversations while respecting existing per-viewer isolation, retention and privacy controls.
+- [ ] **Evolve emotional and curiosity behaviour over time** — let existing personality states and curiosity cues influence follow-up behaviour across interactions with bounded decay and reset rules; preserve a stable core identity and avoid claiming literal human feelings or unsupported experiences.
+- [ ] **Add character-consistency regression coverage** — test voice-guide composition, relevant versus irrelevant film references, reference cooldowns, original dialogue, memory boundaries, emotional-state continuity and behaviour across supported inference models.
 
 ## Phase 2 — Personality interface and tuning
 
