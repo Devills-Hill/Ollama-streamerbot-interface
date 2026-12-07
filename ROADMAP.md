@@ -1228,6 +1228,7 @@ The Docker web application now starts the chatbot runtime supervisor automatical
 - [x] Add regression coverage for range validation, five-entry retention, viewer-ID propagation and owner-edit preservation.
 
 - [x] Correct PP-command tone after live output sounded like a statistics dashboard: keep the exact fictional result as trusted context, but explicitly require a short, cheeky penis-related punchline; prohibit meta wording such as “PP RNG machine”, “benchmark” and database/statistics talk, and prohibit save/update follow-ups. Updated the permanent character glossary and added prompt regression assertions. Automated test execution and target Docker/Twitch verification remain pending.
+- [x] Tighten the PP joke itself after live responses still relied on unrelated size metaphors: require the actual penis to be explicitly named and the supplied centimetre value to be part of the punchline; explicitly reject gadget/engine/book/bookmark comparisons and generic indirect metaphors. Update the prompt regression test to assert these constraints.
 - [ ] Execute the automated tests and verify a real command invocation, prompt recall and per-viewer isolation on the target Docker deployment. No GitHub Actions used.
 
 
