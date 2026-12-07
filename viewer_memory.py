@@ -138,7 +138,7 @@ class ViewerMemory:
             if not isinstance(user_id, str) or not user_id.isdigit() or not (1 <= len(user_id) <= 32):
                 raise ValueError("Each viewer key must be a numeric, stable platform user ID.")
             if not isinstance(record, dict) or set(record) - allowed:
-                raise ValueError(f"Viewer {user_id} must contain only preferred_name, interests, community_jokes, and pp_measurements.")
+                raise ValueError(f"Viewer {user_id} contains unsupported fields; allowed fields are {sorted(allowed)}.")
             preferred = record.get("preferred_name", "")
             if not isinstance(preferred, str) or len(preferred) > 40:
                 raise ValueError(f"Viewer {user_id}: preferred_name must be text of at most 40 characters.")
