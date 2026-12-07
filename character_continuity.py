@@ -4,7 +4,15 @@ import json
 import re
 from typing import Any
 
-STOP = {"the","and","for","that","this","with","from","you","your","are","was","have","about","what","when","where","how","why","but","not","into","our","they","them","his","her","can","could","would","should","did","does","been","being"}
+
+def _contains_phrase(tokens: list[str], phrase: str) -> bool:
+    """Match a whole word or contiguous phrase, never an arbitrary substring."""
+    wanted = re.findall(r"[a-z0-9]+", phrase.casefold())
+    if not wanted or len(wanted) > len(tokens):
+        return False
+    width = len(wanted)
+    return any(tokens[index:index + width] == wanted for index in range(len(tokens) - width + 1))
+
 
 def validate_curiosity_store(raw: str) -> dict[str, list[dict[str, Any]]]:
     try: value = json.loads(raw)
@@ -29,15 +37,15 @@ def validate_curiosity_store(raw: str) -> dict[str, list[dict[str, Any]]]:
 def load_curiosity_context(raw: str, message: str) -> str:
     try: cards=validate_curiosity_store(raw)["interests"]
     except ValueError: return ""
-    text=str(message or "").casefold()
-    words=set(re.findall(r"[a-z0-9]{3,}",text))-STOP
+    tokens=re.findall(r"[a-z0-9]+",str(message or "").casefold())
     scored=[]
     for card in cards:
         if not card["active"]: continue
-        hits=sum(1 for keyword in card["keywords"] if keyword in text or (len(keyword)>3 and keyword in words))
-        # One exact topic/keyword plus at least one separate signal avoids
-        # resurfacing a long-term interest on a merely generic word.
-        topic_hit=card["topic"].casefold() in text
+        hits=sum(1 for keyword in card["keywords"] if _contains_phrase(tokens, keyword))
+        # A complete topic phrase is a strong standalone match. Otherwise,
+        # require two distinct whole-word/phrase keyword signals; substrings
+        # such as "art" inside "party" must never wake an unrelated card.
+        topic_hit=_contains_phrase(tokens, card["topic"])
         score=hits+(2 if topic_hit else 0)
         if score>=2: scored.append((score,card))
     if not scored:return ""
