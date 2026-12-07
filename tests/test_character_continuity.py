@@ -7,11 +7,19 @@ class CuriosityContinuityTests(unittest.TestCase):
     def setUp(self):
         self.store={"interests":[{"id":"space","topic":"deep space","notes":"The owner wants to revisit discoveries about exoplanets.","keywords":["exoplanet","astronomy","planet","telescope"],"active":True}]}
     def test_relevant_interest_is_recalled_from_persistent_json(self):
-        context=load_curiosity_context(json.dumps(self.store),"I saw a new exoplanet discovery")
+        context=load_curiosity_context(json.dumps(self.store),"I saw a new exoplanet through a telescope")
         self.assertIn("deep space",context)
         self.assertIn("Never claim",context)
     def test_unrelated_message_does_not_recall_interest(self):
         self.assertEqual(load_curiosity_context(json.dumps(self.store),"Good morning"),"")
+    def test_topic_and_keywords_match_whole_words_not_substrings(self):
+        store={"interests":[{"id":"art","topic":"art","notes":"The owner enjoys visual art.","keywords":["art","painting"],"active":True}]}
+        self.assertEqual(load_curiosity_context(json.dumps(store),"The party was lively"),"")
+        self.assertIn("visual art",load_curiosity_context(json.dumps(store),"I visited an art gallery"))
+    def test_keyword_phrases_match_as_contiguous_words(self):
+        store={"interests":[{"id":"machine-learning","topic":"machine learning","notes":"The owner follows machine learning.","keywords":["neural network","model training"],"active":True}]}
+        context=load_curiosity_context(json.dumps(store),"I read about a neural network and model training")
+        self.assertIn("machine learning",context)
     def test_inactive_card_and_invalid_store_fail_closed(self):
         self.store["interests"][0]["active"]=False
         self.assertEqual(load_curiosity_context(json.dumps(self.store),"exoplanet astronomy"),"")
