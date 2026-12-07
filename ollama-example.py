@@ -17,12 +17,42 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 
+PP_COMMAND_PATTERN = re.compile(
+    r"^(?P<viewer>[A-Za-z0-9_]{1,25})\\s+"
+    r"(?P<message>.*?\\b(?:their|your)\\s+pp\\s+"
+    r"(?:measures?\\s+out\\s+at|is)\\s+"
+    r"(?P<measurement>\\d{1,2})\\s*cm\\b.*)$",
+    re.IGNORECASE,
+)
+
+
+def build_payload(arguments: list[str]) -> dict[str, object]:
+    """Build the API payload from Streamer.bot's expanded command arguments."""
+    expanded = " ".join(str(item) for item in arguments).strip()
+    if not expanded:
+        return {}
+    match = PP_COMMAND_PATTERN.match(expanded)
+    if match:
+        value = int(match.group("measurement"))
+        if 1 <= value <= 30:
+            # The first command token is Streamer.bot's invoking viewer name.
+            # Keep the actual joke text intact and pass the known command meaning
+            # and the already-rolled RNG value as separate trusted metadata.
+            return {
+                "message": match.group("message").strip(),
+                "viewer_name": match.group("viewer"),
+                "pp_measurement": value,
+                "command_type": "pp_rng_joke",
+            }
+    # Non-PP commands remain compatible with the original plain-message route.
+    return {"message": expanded}
+
+
 def main() -> int:
-    # Streamer.bot may pass the command as many argv tokens or as one
-    # combined argument. Joining handles both forms without argparse
-    # consuming the username or treating message words as options.
-    message = " ".join(sys.argv[1:]).strip()
-    if not message:
+    # Streamer.bot may pass command arguments as several tokens or one combined
+    # argument. Joining supports both without argparse consuming message words.
+    payload = build_payload(sys.argv[1:])
+    if not payload:
         print("Number 5: no command message was supplied.", file=sys.stderr)
         return 2
 
@@ -34,7 +64,7 @@ def main() -> int:
 
     # Send only the message. Do not trigger optional viewer-name lookup:
     # a lookup failure must never prevent an otherwise valid command reply.
-    payload = json.dumps({"message": message}).encode("utf-8")
+    payload = json.dumps(payload).encode("utf-8")
     headers = {"Content-Type": "application/json"}
 
     token = os.environ.get("SAINT_API_TOKEN", "").strip()
