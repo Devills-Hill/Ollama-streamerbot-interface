@@ -16,11 +16,22 @@ BRANCH="$(git branch --show-current)"
 if ! git diff --quiet || ! git diff --cached --quiet; then
   fail "Tracked changes are present. Commit or stash them before deploying; this script will not overwrite local work."
 fi
-UNTRACKED="$(git ls-files --others --exclude-standard)"
-[[ -z "$UNTRACKED" ]] || fail "Untracked files are present. Move/commit them before deploying; this script will not overwrite local work."
-
 info "Fetching the latest origin/develop..."
 git fetch --prune origin develop
+
+# Preserve unrelated untracked files. Block only when an incoming tracked path
+# would collide with an untracked file/directory (including parent/child paths).
+mapfile -d '' -t UNTRACKED_PATHS < <(git ls-files --others --exclude-standard -z)
+mapfile -d '' -t INCOMING_PATHS < <(git diff --diff-filter=ACMRT --name-only -z HEAD FETCH_HEAD)
+for incoming in "${INCOMING_PATHS[@]}"; do
+  for local_path in "${UNTRACKED_PATHS[@]}"; do
+    if [[ "$local_path" == "$incoming" || "$local_path" == "$incoming/"* || "$incoming" == "$local_path/"* ]]; then
+      fail "Incoming Git path '$incoming' conflicts with your untracked local path '$local_path'. Move that specific path safely, then rerun; no local files were deleted."
+    fi
+  done
+done
+
+info "Fast-forwarding the develop checkout (unrelated untracked files are preserved)..."
 git merge --ff-only FETCH_HEAD
 
 [[ -f .env ]] || fail "Missing .env. Create it from .env.example and configure the RTX 2070 SUPER UUID first."
