@@ -1210,9 +1210,9 @@ The Docker web application now starts the chatbot runtime supervisor automatical
 
 ### Fictional viewer command stats — December 2026
 
-- [x] Support username-only PP commands: the Python client extracts the invoking username and the exact 1–30 RNG value already present in the command text.
+- [x] Support the existing username-only PP command format without changing Streamer.bot: the Python bridge parses the invoking username and the exact 1–30 RNG result from the expanded command arguments, preserving the original joke text.
 - [x] Resolve the username to a stable Twitch user ID through Streamer.bot's authenticated WebSocket `GetActiveViewers` request, matching Twitch login first and display name only when unique.
-- [x] Keep the existing `ollama-example.py %username% ... %randomNumber%` argument format; no separate `%userId%` placeholder or second RNG roll is needed.
+- [x] Keep the existing `ollama-example.py %username% their pp measures out at %randomNumber% cm long make a joke about it!` command unchanged; send `pp_rng_joke`, viewer name and the already-generated integer as structured API metadata, with no second RNG roll.
 - [x] Add regression coverage for login/display-name resolution and the username-based HTTP command path.
 - [x] Make active-viewer lookup best-effort: if Streamer.bot cannot resolve the supplied username, still generate and send the command reply; skip only the viewer-specific measurement/memory update.
 - [x] Add a regression test proving a missing active-viewer match cannot block the Twitch command reply.
@@ -1222,6 +1222,9 @@ The Docker web application now starts the chatbot runtime supervisor automatical
 - [x] Record a value automatically when that viewer invokes the Streamer.bot command; no viewer opt-in or manual owner entry is required. The command passes Streamer.bot's numeric Twitch user ID and the same RNG value used in the joke.
 - [x] Pass the invoking viewer ID through the command bridge so Number 5 can use only that viewer's own history; preserve the history when owner edits other viewer notes.
 - [x] Explicitly label the values in prompt context and dashboard memory documentation as fictional RNG joke stats, never real or inferred body measurements.
+- [x] Add a model-independent character glossary defining PP in this command as the fictional penis-measurement gag, not a profile picture; only infer this meaning outside the command context when conversation supports it.
+- [x] Add validated trusted command context to the system prompt, separate from viewer text, so Number 5 receives the command type and exact RNG value even when active-viewer ID lookup is unavailable; preserve per-viewer memory recording when stable ID resolution succeeds.
+- [x] Add offline regression coverage for argument parsing (split and single-argument invocation, case-insensitivity, RNG range and non-PP compatibility), API metadata propagation and prompt disambiguation; test execution and deployed-container verification remain pending.
 - [x] Add regression coverage for range validation, five-entry retention, viewer-ID propagation and owner-edit preservation.
 - [ ] Execute the automated tests and verify a real command invocation, prompt recall and per-viewer isolation on the target Docker deployment. No GitHub Actions used.
 
