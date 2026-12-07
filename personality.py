@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import re
 
+from character_guide import CHARACTER_BIBLE, CHARACTER_BIBLE_VERSION, EXAMPLE_CONVERSATIONS, VOICE_GUIDE, VOICE_GUIDE_VERSION
+
 
 class PersonalityEngine:
     CHARACTER_IDENTITY_VERSION = "1.0"
@@ -189,8 +191,15 @@ Community-command glossary: In the Twitch command named !pp, PP means the penis-
         }
         if model_profile not in model_guidance:
             raise ValueError("Unknown model prompt profile.")
+        examples = "\n".join(
+            f"Situation: {item['situation']}\nViewer: {item['viewer']}\nOriginal example response: {item['response']}\nBehaviour demonstrated: {item['lesson']}"
+            for item in EXAMPLE_CONVERSATIONS
+        )
         sections = [
             f"Character identity (version {cls.CHARACTER_IDENTITY_VERSION}):\n{cls.CHARACTER_IDENTITY}",
+            f"Character bible (version {CHARACTER_BIBLE_VERSION}; fictional backstory, not live-stream memory):\n{CHARACTER_BIBLE}",
+            f"Voice guide (version {VOICE_GUIDE_VERSION}):\n{VOICE_GUIDE}",
+            "Original example conversations (learn the behaviour, never copy an example verbatim):\n" + examples,
             f"Current personality state: {state}. {cls.PERSONALITY_STATES[state]}",
             "Personality tuning (0 is absent, 100 is strongly expressed; values are moderated by overall intensity): "
             + ", ".join(f"{name} {value}/100" for name, value in effective.items()) + ". "
