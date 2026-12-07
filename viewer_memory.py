@@ -253,6 +253,9 @@ def read_viewer_memory_file(path: str | Path, retention_days: int = 0) -> str:
     Retention is based on the atomic store file's modification time (last owner
     edit or command-history update). Zero disables expiry. Symlinks fail closed.
     """
+    if (not isinstance(retention_days, int) or isinstance(retention_days, bool)
+            or not 0 <= retention_days <= 3650):
+        raise ValueError("Viewer memory retention days must be between 0 and 3650.")
     target = Path(path)
     with VIEWER_MEMORY_FILE_LOCK:
         try:
