@@ -12,16 +12,17 @@ Existing command remains:
 
 import json
 import os
+import re
 import sys
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 
 PP_COMMAND_PATTERN = re.compile(
-    r"^(?P<viewer>[A-Za-z0-9_]{1,25})\\s+"
-    r"(?P<message>.*?\\b(?:their|your)\\s+pp\\s+"
-    r"(?:measures?\\s+out\\s+at|is)\\s+"
-    r"(?P<measurement>\\d{1,2})\\s*cm\\b.*)$",
+    r"^(?P<viewer>[A-Za-z0-9_]{1,25})\s+"
+    r"(?P<message>.*?\b(?:their|your)\s+pp\s+"
+    r"(?:measures?\s+out\s+at|is)\s+"
+    r"(?P<measurement>\d{1,2})\s*cm\b.*)$",
     re.IGNORECASE,
 )
 
