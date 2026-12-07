@@ -171,6 +171,16 @@ class WebSettingsTests(unittest.TestCase):
             with self.subTest(payload=payload), self.assertRaises(ValueError):
                 webapp.validate_settings(payload)
 
+    def test_viewer_memory_retention_setting_is_bounded_and_defaults_to_disabled(self):
+        self.assertEqual(webapp.safe_settings().get("viewer_memory_retention_days", 0), 0)
+        self.assertEqual(
+            webapp.validate_settings({"viewer_memory_retention_days": 365})["viewer_memory_retention_days"],
+            365,
+        )
+        for value in (-1, 3651, True):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                webapp.validate_settings({"viewer_memory_retention_days": value})
+
     def test_model_setting_can_be_cleared_to_use_first_loaded_model(self):
         merged = webapp.validate_settings({"model": ""})
         self.assertEqual(merged["model"], "")
