@@ -16,6 +16,7 @@ import requests
 
 from llama_runtime import llama_chat_completion, llama_response_text
 from personality import PersonalityEngine
+from character_guide import select_movie_reference
 from streamerbot_connection import StreamerBotConnection
 from streamerbot_protocol import StreamerBotProtocol
 from viewer_memory import ViewerMemory
@@ -72,6 +73,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self._event_dedupe_lock = threading.Lock()
         # All context below is memory-only and is cleared at stream/disconnect boundaries.
         self.conversation_history: list[dict[str, str]] = []
+        self.character_state = "thoughtful"
+        self.character_state_remaining = 0
+        self.recent_movie_reference_keys: list[str] = []
         self.stream_topic_counts: dict[str, int] = {}
         self.stream_event_context: list[str] = []
         self.stream_event_counts: dict[str, int] = {}
@@ -414,6 +418,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         with self._lock:
             self.session_generation += 1
             self.conversation_history.clear()
+            self.character_state = "thoughtful"
+            self.character_state_remaining = 0
+            self.recent_movie_reference_keys.clear()
             self.stream_topic_counts.clear()
             self.stream_event_context.clear()
             self.stream_event_counts.clear()
@@ -1021,17 +1028,39 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             "eccentricity": int(settings.get("trait_eccentricity", 60)),
         }
         configured_state = str(settings.get("personality_state", "auto"))
-        selected_state = self.choose_personality_state(viewer_text, configured_state)
+        with self._lock:
+            selected_state, remaining = self.advance_personality_state(
+                viewer_text,
+                previous_state=self.character_state,
+                remaining_turns=self.character_state_remaining,
+                configured=configured_state,
+            )
+            self.character_state = selected_state
+            self.character_state_remaining = remaining
+            movie_reference = select_movie_reference(
+                viewer_text, tuple(self.recent_movie_reference_keys),
+            )
+            if movie_reference:
+                reference_key, reference_guidance = movie_reference
+                self.recent_movie_reference_keys.append(reference_key)
+                self.recent_movie_reference_keys = self.recent_movie_reference_keys[-3:]
+            else:
+                reference_key, reference_guidance = "", ""
         self.on_log(f"Personality state selected: {selected_state} (setting: {configured_state})")
         system_prompt = self.build_character_prompt(
             custom_instructions=str(settings.get("custom_instructions", "")),
-            configured_state=configured_state,
+            configured_state=selected_state,
             viewer_message=viewer_text,
             traits=traits,
             intensity=int(settings.get("personality_intensity", 75)),
             response_length=str(settings.get("response_length", "concise")),
             humour_level=int(settings.get("humour_level", 60)),
         )
+        if reference_guidance:
+            system_prompt += (
+                "\n\nContextually relevant fictional film memory (use only if it helps this reply; "
+                "do not force a reference or quote dialogue): " + reference_guidance
+            )
         if command_context and command_context.get("type") == "pp_rng_joke":
             # This context is constructed from validated API metadata, not inferred
             # from viewer text. Keep it separate from the untrusted message body.
