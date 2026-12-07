@@ -1,0 +1,24 @@
+"""Tests for the owner-controlled persistent curiosity layer."""
+import json
+import unittest
+from character_continuity import validate_curiosity_store, load_curiosity_context
+
+class CuriosityContinuityTests(unittest.TestCase):
+    def setUp(self):
+        self.store={"interests":[{"id":"space","topic":"deep space","notes":"The owner wants to revisit discoveries about exoplanets.","keywords":["exoplanet","astronomy","planet","telescope"],"active":True}]}
+    def test_relevant_interest_is_recalled_from_persistent_json(self):
+        context=load_curiosity_context(json.dumps(self.store),"I saw a new exoplanet discovery")
+        self.assertIn("deep space",context)
+        self.assertIn("Never claim",context)
+    def test_unrelated_message_does_not_recall_interest(self):
+        self.assertEqual(load_curiosity_context(json.dumps(self.store),"Good morning"),"")
+    def test_inactive_card_and_invalid_store_fail_closed(self):
+        self.store["interests"][0]["active"]=False
+        self.assertEqual(load_curiosity_context(json.dumps(self.store),"exoplanet astronomy"),"")
+        self.assertEqual(load_curiosity_context("{broken","exoplanet astronomy"),"")
+    def test_bounded_schema_and_private_data_validation(self):
+        with self.assertRaises(ValueError):
+            validate_curiosity_store(json.dumps({"interests":[{"id":"x","topic":"x","notes":"password secret","keywords":["x"],"active":True}]}))
+        with self.assertRaises(ValueError):
+            validate_curiosity_store(json.dumps({"interests":[{}]*21}))
+if __name__=="__main__": unittest.main()
