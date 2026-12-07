@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 90.48% (266/294 checklist items complete; calculated from checked/unchecked roadmap boxes, not weighted by effort).**
+**Roadmap completion: 90.43% (274/303 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).**
 
 ---
 
