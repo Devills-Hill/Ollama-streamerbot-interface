@@ -229,7 +229,7 @@ Fix failures caused by the change. Do not hide failures by deleting assertions, 
 ### 3.4 Compile Python files
 
 ```bash
-python -m compileall -q .
+python -m compileall -q *.py tests
 ```
 
 This checks syntax/bytecode compilation; it does not prove imports, runtime behaviour, network connectivity or model inference.
