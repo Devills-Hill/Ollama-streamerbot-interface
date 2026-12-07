@@ -7,6 +7,21 @@ from viewer_memory import ViewerMemory
 
 
 class ViewerMemoryTests(unittest.TestCase):
+    def test_owner_confirmed_relationship_notes_are_validated_and_scoped(self):
+        raw = json.dumps({
+            "1001": {"preferred_name": "Ada", "relationship_context": ["Regular robotics collaborator"],
+                    "shared_moments": ["Celebrated the stream's first robot build"]},
+            "1002": {"preferred_name": "Grace"},
+        })
+        context = ViewerMemory.format_viewer_memory_context(raw, "1001")
+        self.assertIn("Regular robotics collaborator", context)
+        self.assertIn("first robot build", context)
+        self.assertNotIn("Regular robotics collaborator", ViewerMemory.format_viewer_memory_context(raw, "1002"))
+        with self.assertRaises(ValueError):
+            ViewerMemory.parse_viewer_memory(json.dumps({
+                "1001": {"relationship_context": ["email me at viewer@example.com"]}
+            }))
+
     def test_records_are_isolated_by_numeric_platform_user_id(self):
         raw = json.dumps({
             "1001": {"preferred_name": "Ada", "interests": ["robotics"]},
