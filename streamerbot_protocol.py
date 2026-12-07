@@ -33,12 +33,35 @@ class StreamerBotProtocol:
                 raise ValueError("Every event category must have a non-empty name.")
             if not isinstance(names, list) or any(not isinstance(name, str) or not name.strip() for name in names):
                 raise ValueError(f"Events for category {category!r} must be a list of non-empty names.")
-            unique = list(dict.fromkeys(name.strip() for name in names))
-            if unique:
-                cleaned[category.strip()] = unique
+            category_name = category.strip()
+            canonical = next(
+                (existing for existing in cleaned if existing.casefold() == category_name.casefold()),
+                category_name,
+            )
+            target = cleaned.setdefault(canonical, [])
+            seen = {name.casefold() for name in target}
+            for name in names:
+                normalized = name.strip()
+                if normalized.casefold() not in seen:
+                    target.append(normalized)
+                    seen.add(normalized.casefold())
+        cleaned = {category: names for category, names in cleaned.items() if names}
         if not cleaned:
             raise ValueError("Choose at least one Streamer.bot event subscription.")
         return cleaned
+
+    @staticmethod
+    def subscription_events(subscriptions: Any, category: str) -> list[str]:
+        """Return the merged event list for a category regardless of API casing."""
+        if not isinstance(subscriptions, dict) or not isinstance(category, str):
+            return []
+        return [
+            name
+            for key, names in subscriptions.items()
+            if isinstance(key, str) and key.casefold() == category.casefold()
+            and isinstance(names, list)
+            for name in names if isinstance(name, str)
+        ]
 
     @staticmethod
     def validate_subscriptions_against_catalog(
