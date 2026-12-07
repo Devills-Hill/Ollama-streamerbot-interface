@@ -32,6 +32,7 @@ from runtime_settings import validate_local_llama_url
 from llama_runtime import llama_chat_completion, llama_response_text
 from personality import PersonalityEngine
 from viewer_memory import ViewerMemory
+from character_continuity import validate_curiosity_store
 from streamerbot_protocol import StreamerBotProtocol
 from model_manager import (DownloadCancelled, download_gguf, estimate_model_suitability, get_model_details, list_gguf_files, normalize_hf_repo_reference, search_gguf_models)
 
@@ -140,6 +141,35 @@ def get_token() -> str:
     return token
 
 TOKEN = get_token()
+
+
+def read_character_continuity() -> dict:
+    with CHARACTER_CONTINUITY_LOCK:
+        try:
+            raw = CHARACTER_CONTINUITY_FILE.read_text(encoding="utf-8")
+        except FileNotFoundError:
+            return {"interests": []}
+        return validate_curiosity_store(raw)
+
+
+def save_character_continuity(payload: object) -> dict:
+    if not isinstance(payload, dict) or set(payload) != {"interests"}:
+        raise ValueError('Continuity payload must contain only "interests".')
+    clean = validate_curiosity_store(json.dumps(payload, ensure_ascii=False))
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    with CHARACTER_CONTINUITY_LOCK:
+        temporary = None
+        try:
+            with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=DATA_DIR, prefix=".character-continuity-", suffix=".tmp", delete=False) as handle:
+                temporary = Path(handle.name)
+                handle.write(json.dumps(clean, ensure_ascii=False, indent=2) + "\\n")
+            temporary.chmod(0o600)
+            os.replace(temporary, CHARACTER_CONTINUITY_FILE)
+            temporary = None
+        finally:
+            if temporary:
+                temporary.unlink(missing_ok=True)
+    return clean
 
 
 def read_settings(*, strict: bool = False) -> dict:
@@ -323,7 +353,7 @@ MODEL_SELECTION_FILE = DATA_DIR / "model-selection.json"
 RUNTIME = None
 RUNTIME_LOCK = threading.RLock()
 SETTINGS_LOCK = threading.RLock()
-VIEWER_MEMORY_LOCK = threading.RLock()
+VIEWER_MEMORY_LOCK = threading.RLock()\nCHARACTER_CONTINUITY_FILE = DATA_DIR / "character_continuity.json"\nCHARACTER_CONTINUITY_LOCK = threading.RLock()
 AUDIT_LOCK = threading.RLock()
 
 
@@ -882,6 +912,11 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(200, {"viewers": read_viewer_memory()})
             except ValueError:
                 self.send_json(503, {"error": "Stored viewer memory is invalid or unreadable"})
+        elif self.path == "/api/v1/character/continuity":
+            try:
+                self.send_json(200, {"continuity": read_character_continuity()})
+            except ValueError:
+                self.send_json(503, {"error": "Stored character continuity is invalid or unreadable"})
         elif self.path == "/api/v1/models/download":
             self.send_json(200, {"download": model_download_snapshot()})
         elif self.path == "/api/v1/models/files":
@@ -905,7 +940,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(404, {"error": "Unknown API endpoint"})
 
     def do_POST(self):
-        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute"}:
+        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute"}:
             self.send_json(404, {"error": "Unknown API endpoint"})
             return
         if not self.authorized():
@@ -1089,6 +1124,18 @@ class Handler(BaseHTTPRequestHandler):
                 viewers = update_viewer_memory(payload)
                 append_audit_event("viewer_memory_saved", {"viewer_id_hash": hashlib.sha256(payload["user_id"].encode()).hexdigest()[:16]})
                 self.send_json(200, {"saved": True, "viewers": viewers})
+                return
+            if self.path == "/api/v1/character/continuity":
+                continuity = save_character_continuity(payload)
+                append_audit_event("character_continuity_saved", {"card_count": len(continuity["interests"])})
+                self.send_json(200, {"saved": True, "continuity": continuity})
+                return
+            if self.path == "/api/v1/character/continuity/reset":
+                if payload != {}:
+                    raise ValueError("Continuity reset request body must be an empty object.")
+                continuity = save_character_continuity({"interests": []})
+                append_audit_event("character_continuity_reset")
+                self.send_json(200, {"reset": True, "continuity": continuity})
                 return
             # Merge and replace under one lock so concurrent partial updates cannot
             # overwrite one another's settings changes.
