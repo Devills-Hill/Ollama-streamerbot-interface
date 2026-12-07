@@ -110,11 +110,15 @@ class HeadlessRuntimeTests(unittest.TestCase):
                 command_context={"type": "pp_rng_joke", "measurement": 17},
             )
         system_prompt = infer.call_args.args[2][0]["content"]
-        self.assertIn("Twitch !pp RNG joke", system_prompt)
-        self.assertIn("PP means penis", system_prompt)
-        self.assertIn("not profile picture", system_prompt)
+        self.assertIn("explicit !pp command", system_prompt)
+        self.assertIn("PP means a fictional penis-size joke", system_prompt)
+        self.assertIn("not a profile picture", system_prompt)
         self.assertIn("17 cm", system_prompt)
-        self.assertIn("not a real or measured body attribute", system_prompt)
+        self.assertIn("short, cheeky, naturally funny Twitch-chat punchline", system_prompt)
+        self.assertIn("Never say", system_prompt)
+        self.assertIn("RNG machine", system_prompt)
+        self.assertIn("Do not ask a follow-up question", system_prompt)
+        self.assertIn("not a real body measurement", system_prompt)
 
     def test_command_reply_includes_only_its_viewers_fictional_history_when_profile_notes_off(self):
         runtime = self.make_runtime()
