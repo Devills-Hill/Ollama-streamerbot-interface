@@ -1095,7 +1095,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             curiosity_raw = '{"interests":[]}'
         curiosity_context = load_curiosity_context(curiosity_raw, viewer_text)
         if curiosity_context:
-            system_prompt += "\\n\\n" + curiosity_context
+            system_prompt += "\n\n" + curiosity_context
         if viewer_id:
             try:
                 memory_raw = self.viewer_memory_file.read_text(encoding="utf-8")
