@@ -1,5 +1,6 @@
 """Offline regression tests for the Docker web control plane."""
 import importlib
+import importlib.util
 import json
 import os
 import tempfile
@@ -16,6 +17,48 @@ os.environ["APP_DATA_DIR"] = _TEMP.name
 os.environ["WEB_UI_TOKEN"] = "test-token-that-is-long-enough-123456"
 os.environ["WEB_AUTH_MODE"] = "token"
 import webapp
+
+
+class CommandBridgeTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        script = Path(__file__).resolve().parents[1] / "ollama-example.py"
+        spec = importlib.util.spec_from_file_location("nr5_command_bridge", script)
+        cls.bridge = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.bridge)
+
+    def test_pp_command_extracts_viewer_and_same_rng_from_expanded_argv(self):
+        payload = self.bridge.build_payload([
+            "ExampleUser", "their", "pp", "measures", "out", "at", "17",
+            "cm", "long", "make", "a", "joke", "about", "it!",
+        ])
+        self.assertEqual(payload, {
+            "message": "their pp measures out at 17 cm long make a joke about it!",
+            "viewer_name": "ExampleUser",
+            "pp_measurement": 17,
+            "command_type": "pp_rng_joke",
+        })
+
+    def test_pp_command_supports_streamerbot_single_argument_and_case(self):
+        payload = self.bridge.build_payload([
+            "ExampleUser THEIR PP MEASURES OUT AT 30 cm long make a joke!"
+        ])
+        self.assertEqual(payload["viewer_name"], "ExampleUser")
+        self.assertEqual(payload["pp_measurement"], 30)
+        self.assertEqual(payload["command_type"], "pp_rng_joke")
+
+    def test_invalid_pp_rng_does_not_create_trusted_command_metadata(self):
+        payload = self.bridge.build_payload([
+            "ExampleUser their pp measures out at 31 cm long make a joke!"
+        ])
+        self.assertEqual(set(payload), {"message"})
+        self.assertNotIn("command_type", payload)
+
+    def test_non_pp_command_keeps_plain_message_compatibility(self):
+        self.assertEqual(
+            self.bridge.build_payload(["Viewer", "hello", "Number", "5"]),
+            {"message": "Viewer hello Number 5"},
+        )
 
 
 class WebSettingsTests(unittest.TestCase):
@@ -591,9 +634,10 @@ class WebRuntimeControlTests(unittest.TestCase):
         request = urllib.request.Request(
             base + "/api/v1/runtime/reply",
             data=json.dumps({
-                "message": "Viewer their pp measures out at 18 cm long make a joke!",
+                "message": "their pp measures out at 18 cm long make a joke!",
                 "viewer_name": "ExampleUser",
                 "pp_measurement": 18,
+                "command_type": "pp_rng_joke",
             }).encode("utf-8"),
             method="POST",
             headers={
@@ -615,7 +659,9 @@ class WebRuntimeControlTests(unittest.TestCase):
                 )
         runtime.resolve_twitch_user_id.assert_called_once_with("ExampleUser")
         runtime.generate_command_reply.assert_called_once_with(
-            "Viewer their pp measures out at 18 cm long make a joke!", viewer_id="123456",
+            "their pp measures out at 18 cm long make a joke!",
+            display="ExampleUser", viewer_id="123456",
+            command_context={"type": "pp_rng_joke", "measurement": 18},
         )
 
     def test_command_reply_still_sends_when_active_viewer_lookup_fails(self):
