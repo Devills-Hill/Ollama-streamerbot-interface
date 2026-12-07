@@ -1,0 +1,167 @@
+# Source Code Audit and Component Compliance
+
+**Audit branch:** `develop`  
+**Audit date:** 2026-12-08  
+**Scope:** Production Python modules, desktop application, dashboard/API, Streamer.bot WebSocket integration, llama.cpp client and container, Hugging Face Model Manager, Docker deployment/backup scripts, and regression-test coverage.
+
+This is a source and documentation audit. It is not a claim that the project has been built or run on the target Linux host, Windows VM, GPU, or live Streamer.bot instance. Automated tests and deployment checks still need to be executed using [the development and verification guide](DEVELOPMENT_TESTING_AND_VERIFICATION.md).
+
+## 1. Findings fixed during this audit
+
+### 1.1 Docker image omitted required Python modules — critical
+
+**Files:** `Dockerfile`, `webapp.py`, `headless_runtime.py`
+
+The dashboard imports `character_continuity.py`, and the headless runtime imports both `character_guide.py` and `character_continuity.py`. The Dockerfile copied the runtime entry points but omitted those two modules. A newly built image could therefore fail while importing the application, despite the modules being present in the repository.
+
+**Fix:** Added both modules to the Docker image's `COPY` instruction. Added a regression test that checks the runtime modules are included in the image build context.
+
+**Still required:** Build the image and verify the backend reaches `/healthz` and `/readyz` on the target host.
+
+### 1.2 Audit allowlist rejected events used by new features — high
+
+**Files:** `webapp.py`, `tests/test_webapp.py`
+
+The PP measurement route and character-continuity save/reset routes emitted `viewer_pp_measurement_recorded`, `character_continuity_saved`, and `character_continuity_reset`. Those event names were missing from the audit-log allowlist. The data operation could complete, then the audit call could raise an exception and make the API return an error. For PP commands, that could stop reply generation after the measurement had already been recorded.
+
+**Fix:** Added all three event types to the allowlist and added regression coverage for writing them.
+
+**Still required:** Exercise a real PP command with a resolvable Twitch user ID and save/reset curiosity cards through the live dashboard.
+
+### 1.3 GGUF filename could be mistaken for a llama.cpp API model ID — high
+
+**Files:** `llama_runtime.py`, `headless_runtime.py`, `webapp.py`
+
+The deployment compatibility logic accepts `LLAMA_MODEL` as a legacy GGUF filename, while the inference runtime also used that value directly as the OpenAI-compatible API `model` field. llama.cpp advertises its loaded model IDs through `/v1/models`; a filename is not necessarily the ID returned by that endpoint. This could produce an invalid model selection even though the GGUF had loaded correctly.
+
+**Fix:** Added `select_loaded_model_id()`. Explicit dashboard model IDs must match a loaded ID. The legacy environment hint is used only if it exactly matches a loaded ID; otherwise the first advertised model is selected. Personality preview and runtime generation now use the same rule.
+
+**Still required:** Verify the actual `/v1/models` ID returned by the deployed `server-cuda` image and generate a reply with the selected GGUF.
+
+### 1.4 Streamer.bot event-category casing was inconsistent — high
+
+**Files:** `streamerbot_protocol.py`, `headless_runtime.py`, `webapp.py`, `web/index.html`, `migrate-desktop.sh`
+
+Streamer.bot's documented `GetEvents` example uses lowercase category keys such as `twitch`, while the `Subscribe` example uses `Twitch`. The dashboard could also retain both `Twitch` and `twitch` after changing a checkbox, leaving old subscriptions in place. Backend validation and runtime startup previously looked up the exact key `Twitch`.
+
+**Fix:** Subscription parsing now merges category keys case-insensitively and de-duplicates event names. Runtime and settings validation find the Twitch category without assuming its case. The dashboard removes casing variants before saving a category, and the desktop migration reads the category case-insensitively. Regression tests cover the parser and lowercase settings.
+
+**Still required:** Verify the actual subscription acknowledgement and delivered events against the user's installed Streamer.bot version.
+
+### 1.5 Desktop replies were incorrectly gated on stream-live state — high
+
+**Files:** `streamerbot_ai.py`, `tests/test_stream_lifecycle.py`
+
+The Docker/headless runtime already permits addressed chat replies whenever the WebSocket connection and session generation are current. The legacy desktop runtime still required `stream_is_live` for addressed replies, so a mention or direct reply while the channel was offline could be discarded. The desktop mention check also matched username prefixes, and its reply-target fallback could confuse a thread root with the directly replied-to user.
+
+**Fix:** Desktop addressed replies now require a current connection/session, not a live broadcast. Proactive/event reactions remain live-only. Exact mention boundaries are enforced, and direct-reply matching no longer falls back to the thread root. Regression tests cover these cases.
+
+### 1.6 Docker Compose minimum version was not enforced by scripts — medium
+
+**Files:** `docker-up.sh`, `docker-deploy.sh`
+
+The Compose file uses `depends_on.required: false`, and the project documentation already requires Docker Compose v2.20 or newer. The scripts checked only that the plugin existed, so older versions could fail later with a less useful configuration error.
+
+**Fix:** Both startup and deployment scripts now parse the installed Compose version and stop with a clear error below v2.20.0.
+
+## 2. Component documentation review
+
+### Streamer.bot WebSocket API
+
+Reviewed the official [WebSocket Requests reference](https://docs.streamer.bot/api/websocket/requests), [request guide](https://docs.streamer.bot/api/websocket/guide/requests), [event guide](https://docs.streamer.bot/api/websocket/guide/events), [event reference](https://docs.streamer.bot/api/websocket/events), and [authentication guide](https://docs.streamer.bot/api/websocket/guide/authentication).
+
+The implementation's request/response correlation, `Hello` handshake, SHA-256/base64 challenge-response calculation, `Subscribe`, `GetEvents`, `GetBroadcaster`, `GetActiveViewers`, `GetActions`, `DoAction`, `GetCodeTriggers`, `ExecuteCodeTrigger`, and `SendMessage` payloads were compared with the documented schemas.
+
+Important documented requirements reflected in the code:
+- Requests and responses use matching string IDs and `status: ok|error`.
+- A direct WebSocket client must subscribe before it receives events.
+- Event envelopes use `timeStamp`, `event.source`, `event.type`, and `data`.
+- `SendMessage` requires authentication; the other discovery and action requests do not have that requirement in the current guide.
+- The authentication calculation is the two-stage SHA-256/base64 challenge described by Streamer.bot.
+
+The chat parser accepts both the legacy nested message shape and the newer top-level text/user/reply fields. Event source and category comparisons are case-insensitive.
+
+**Runtime caveat:** The current WebSocket documentation does not provide a dependable request in the inspected request reference for asking whether a Twitch broadcast is already live. The app derives live state from `StreamOnline` and `StreamOffline` events. If it starts after `StreamOnline` has already fired, or reconnects during an ongoing broadcast, proactive/event reactions can remain disabled until a later lifecycle event. Addressed chat replies are not gated by this state. A safe live-state synchronization design remains open below.
+
+### llama.cpp server
+
+Reviewed the [official server README](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md) and current server parameter documentation.
+
+The Compose command uses the documented CUDA server image, model path, host/port, context-size and GPU-layer options. The healthcheck uses the documented `/health` endpoint; the official CUDA Dockerfile installs `curl`, so the healthcheck client is present in that image build. The application uses the OpenAI-compatible `/v1/models` and `/v1/chat/completions` endpoints. The server documentation describes `reasoning_effort: none` as disabling reasoning; the existing request setting matches that contract.
+
+The model-ID correction in section 1.3 now selects from the IDs actually returned by `/v1/models`, rather than assuming a GGUF filename is an API ID.
+
+**Runtime caveat:** Model-template support and the practical effect of reasoning controls still depend on the exact GGUF and llama.cpp build. The target model must be exercised after deployment.
+
+### Docker Compose and NVIDIA Container Toolkit
+
+Reviewed the [Compose service reference](https://docs.docker.com/reference/compose-file/services/), [Compose profiles documentation](https://docs.docker.com/compose/how-tos/profiles/), and [NVIDIA Container Toolkit Docker guide](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/docker-specialized.html).
+
+The optional inference profile and non-required health dependency are consistent with Compose's profile/dependency model. The GPU reservation uses the documented device reservation structure with `driver: nvidia`, a specific `device_ids` value and `capabilities: [gpu]`. The matching `NVIDIA_VISIBLE_DEVICES` value uses the same configured UUID. The deployment scripts separately check that the UUID identifies the RTX 2070 SUPER, preserving the Quadro P4000 for transcoding.
+
+The repository README already specifies Compose v2.20 or newer; the deployment scripts now enforce it.
+
+**Runtime caveat:** Source inspection cannot prove that the host's NVIDIA Container Toolkit, driver, GPU UUID and CUDA runtime work together. That requires the target-host GPU verification steps in the guide.
+
+### Hugging Face Model Manager
+
+Reviewed the [Hugging Face Hub API documentation](https://huggingface.co/docs/hub/api) and [model download/network documentation](https://huggingface.co/docs/hub/models-downloading).
+
+The Model Manager uses the Hub model-info endpoint for repository metadata, the tree endpoint for file metadata when needed, and revision-pinned `resolve` URLs for downloads. It validates repository IDs and GGUF paths, follows redirects only to HTTPS Hugging Face/CDN host families, disables automatic redirects so each destination can be checked, requests identity encoding for byte-accurate range resumes, and verifies size, GGUF magic and published SHA-256 when available. The permitted host suffixes cover the Hub's documented `hf.co` storage/CDN endpoints.
+
+**Open issue:** The resumable partial file is currently keyed by destination filename, not by repository, path and immutable revision. If two different sources use the same destination filename, a stale partial could be offered to the second download. Published checksums or size metadata normally catch corruption, but when those are unavailable and sizes match, the partial could be mixed. Source-bound partial identity should be implemented before treating cross-source resume as fully safe.
+
+**Runtime caveat:** No live Hub inspection or multi-gigabyte resume was performed in this audit.
+
+### Python archive and HTTP handling
+
+The backup restore path uses Python's `tarfile` extraction `data` filter. This is supported by the Docker image's Python 3.12 base and is the documented filter for blocking dangerous archive paths, links and special files. Model downloads use streamed Requests responses rather than buffering entire GGUF files in memory; this matches Requests' documented `stream=True` / `iter_content` behavior.
+
+### Dashboard, API and persistent state
+
+Reviewed the dashboard's API routes, token/LAN authorization paths, settings validation, atomic JSON persistence, audit logging, model-download controls, viewer-memory handling, and character-continuity routes.
+
+Dynamic dashboard values are inserted through DOM text/value properties rather than interpolated into executable HTML. The settings and memory paths use bounded validation and atomic replacement. Viewer memory is keyed by stable numeric Twitch user ID; relationship notes are owner-entered and only supplied for the matching viewer. Curiosity cards are bounded and only relevant cards are inserted into the prompt.
+
+The audit allowlist defect described in section 1.2 is fixed. The character-continuity read path still deserves a dedicated symlink and file-size hardening test before it is treated as hostile-local-filesystem safe.
+
+### Desktop application and Windows command bridge
+
+Reviewed the desktop chat event path, lifecycle invalidation, message chunking, action/code-trigger allowlists, and shared llama.cpp client. The desktop path has been aligned with the headless runtime for offline addressed chat, exact bot mentions and direct reply targets.
+
+The Streamer.bot Python command bridge remains a separate standard-library client of the dashboard API. Its argument forwarding and structured PP context are covered by regression tests in the repository; the exact Windows VM invocation and placeholder expansion still require a real Streamer.bot test.
+
+## 3. Remaining development work
+
+- [ ] **Synchronize live-stream state on startup and reconnect.** Determine a supported, authenticated way to establish current Twitch live state, or explicitly design a conservative fallback. Do not infer live state from broadcaster authentication alone.
+- [ ] **Bind partial-download resume state to its source.** Include repository ID, GGUF path and immutable revision in the partial identity, and test that two repositories with the same filename cannot reuse each other's partial bytes.
+- [ ] **Reject unsafe character-continuity file paths and bound reads.** Add symlink/regular-file and maximum-size checks consistent with viewer-memory handling.
+
+## 4. Verification still required
+
+The following were not executed as part of this source audit:
+- Python unittest suites.
+- Python compilation and shell syntax checks.
+- Docker Compose configuration/build.
+- Docker backend startup and health/readiness probes.
+- NVIDIA GPU visibility and llama.cpp model loading.
+- Actual Hugging Face inspection, download, cancellation and resume.
+- Browser tests for category persistence, memory controls and model selection.
+- Streamer.bot authentication, subscriptions, reconnects and action acknowledgement on the target instance.
+- Twitch offline addressed chat, live reactions and Windows VM command-bridge end-to-end tests.
+
+No GitHub Actions were used. No containers, volumes, host files or user data were changed by this source audit.
+
+## 5. Primary external references
+
+- [Streamer.bot WebSocket Requests](https://docs.streamer.bot/api/websocket/requests)
+- [Streamer.bot Receiving Events](https://docs.streamer.bot/api/websocket/guide/events)
+- [Streamer.bot Authentication](https://docs.streamer.bot/api/websocket/guide/authentication)
+- [llama.cpp server README](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md)
+- [Docker Compose services reference](https://docs.docker.com/reference/compose-file/services/)
+- [Docker Compose profiles](https://docs.docker.com/compose/how-tos/profiles/)
+- [NVIDIA Container Toolkit Docker guide](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/docker-specialized.html)
+- [Hugging Face Hub API](https://huggingface.co/docs/hub/api)
+- [Hugging Face model downloads and network requirements](https://huggingface.co/docs/hub/models-downloading)
+- [Python 3.12 tarfile extraction filters](https://docs.python.org/3.12/library/tarfile.html)
+- [Requests streaming response API](https://docs.python-requests.org/en/stable/api/)
