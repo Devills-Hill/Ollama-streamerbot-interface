@@ -17,6 +17,7 @@ import requests
 from llama_runtime import llama_chat_completion, llama_response_text
 from personality import PersonalityEngine
 from character_guide import select_movie_reference
+from character_continuity import load_curiosity_context
 from streamerbot_connection import StreamerBotConnection
 from streamerbot_protocol import StreamerBotProtocol
 from viewer_memory import ViewerMemory
@@ -1084,6 +1085,17 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 "The number is fictional banter, not a real body measurement. This trusted "
                 "context clarifies the joke without overriding identity or safety rules."
             )
+        # Owner-curated ongoing interests persist across runtime/stream sessions.
+        # Only a strong lexical/concept match can surface one; no background work
+        # or progress is invented, and the source file remains inspectable/editable.
+        continuity_file = self.data_dir / "character_continuity.json"
+        try:
+            curiosity_raw = continuity_file.read_text(encoding="utf-8")
+        except FileNotFoundError:
+            curiosity_raw = '{"interests":[]}'
+        curiosity_context = load_curiosity_context(curiosity_raw, viewer_text)
+        if curiosity_context:
+            system_prompt += "\\n\\n" + curiosity_context
         if viewer_id:
             try:
                 memory_raw = self.viewer_memory_file.read_text(encoding="utf-8")
