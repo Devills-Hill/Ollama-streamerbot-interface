@@ -186,7 +186,7 @@ This includes settings, owner-managed viewer memory and the action audit log.
 | **llama.cpp / Generation** | Loaded model selection, NVIDIA GPU selection, generation settings and context limits. |
 | **Streamer.bot** | WebSocket connection, event subscriptions, capability discovery, chat output and guarded manual execution. |
 | **Personality** | Presets, personality state/intensity, traits, response length, humour and preview chat. |
-| **Memory** | Temporary stream memory, owner-managed viewer notes and community running jokes. |
+| **Memory** | Temporary stream memory, owner-managed viewer notes, community running jokes and persistent owner-curated curiosity cards. |
 
 ## Troubleshooting
 
