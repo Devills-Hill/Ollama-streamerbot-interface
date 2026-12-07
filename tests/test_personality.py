@@ -68,6 +68,11 @@ class PersonalityEngineTests(unittest.TestCase):
         self.assertIn("Current personality state: angry", prompt)
         self.assertIn("never threaten", prompt)
         self.assertIn("Response length:", prompt)
+        self.assertIn("Character bible (version", prompt)
+        self.assertIn("Voice guide (version", prompt)
+        self.assertIn("Original example conversations", prompt)
+        self.assertIn("never copy an example verbatim", prompt)
+        self.assertIn("life matters", prompt.lower())
 
     def test_invalid_personality_configuration_is_rejected(self):
         with self.assertRaises(ValueError):
