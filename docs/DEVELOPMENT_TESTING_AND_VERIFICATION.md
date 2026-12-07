@@ -2,15 +2,15 @@
 
 This guide is the operating procedure for making changes to **Ollama-streamerbot-interface** and proving that each change works. It covers the developer workflow, local tests, Docker deployment, model/inference checks, Streamer.bot checks, Windows-VM command bridge checks, data safety and recovery.
 
-The project is developed on the \`develop\` branch. The supported deployment is the Docker/browser dashboard with llama.cpp inference and Streamer.bot. The legacy desktop app still exists, so changes to shared modules may affect both paths.
+The project is developed on the `develop` branch. The supported deployment is the Docker/browser dashboard with llama.cpp inference and Streamer.bot. The legacy desktop app still exists, so changes to shared modules may affect both paths.
 
 > **Project rules**
 >
 > - Work only in [fabianvdbussche-star/Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface).
-> - Read \`ROADMAP.md\` before choosing work. Update it when work is completed, deferred or newly discovered.
+> - Read `ROADMAP.md` before choosing work. Update it when work is completed, deferred or newly discovered.
 > - Never use GitHub Actions. Run checks manually in a developer checkout or on the target host.
 > - Never claim a test, deployment, Twitch delivery or GPU check passed unless it was actually run and its result inspected.
-> - Preserve the persistent Docker volumes. Never use \`docker compose down -v\` as a routine update or troubleshooting step.
+> - Preserve the persistent Docker volumes. Never use `docker compose down -v` as a routine update or troubleshooting step.
 > - Keep the RTX 2070 SUPER assigned to inference. The Quadro P4000 is reserved for transcoding.
 > - Keep secrets out of source, commits, screenshots and chat. Do not paste bearer tokens, Streamer.bot passwords or private backup contents into issue reports.
 
@@ -22,17 +22,17 @@ The project is developed on the \`develop\` branch. The supported deployment is 
 
 | Component | Responsibility | Important files |
 |---|---|---|
-| Browser dashboard and API | Settings, model manager, memory controls, diagnostics and owner actions | \`web/index.html\`, \`webapp.py\` |
-| Headless runtime | Addressed Twitch chat, prompt assembly, conversation state and sending replies | \`headless_runtime.py\` |
-| Personality | Number 5 character, voice, prompt construction and state | \`personality.py\`, \`character_guide.py\` |
-| Viewer memory | Owner-managed per-viewer notes, validation, privacy and retention | \`viewer_memory.py\` |
-| Character continuity | Owner-curated persistent curiosity cards | \`character_continuity.py\` |
-| Streamer.bot transport/protocol | WebSocket, authentication, subscriptions and request correlation | \`streamerbot_connection.py\`, \`streamerbot_protocol.py\` |
-| llama.cpp integration | Local inference requests and response validation | \`llama_runtime.py\` |
-| Model manager | GGUF discovery, download, validation and selection | \`model_manager.py\` |
-| Settings | Defaults, validation and persisted configuration | \`runtime_settings.py\`, \`settings_storage.py\` |
-| Docker deployment | Build, startup, GPU selection, model recovery and persistent volumes | \`Dockerfile\`, \`docker-compose.yml\`, \`docker-up.sh\`, \`docker-deploy.sh\` |
-| Streamer.bot command bridge | Receives the existing Streamer.bot command arguments and calls the dashboard API | \`ollama-example.py\` |
+| Browser dashboard and API | Settings, model manager, memory controls, diagnostics and owner actions | `web/index.html`, `webapp.py` |
+| Headless runtime | Addressed Twitch chat, prompt assembly, conversation state and sending replies | `headless_runtime.py` |
+| Personality | Number 5 character, voice, prompt construction and state | `personality.py`, `character_guide.py` |
+| Viewer memory | Owner-managed per-viewer notes, validation, privacy and retention | `viewer_memory.py` |
+| Character continuity | Owner-curated persistent curiosity cards | `character_continuity.py` |
+| Streamer.bot transport/protocol | WebSocket, authentication, subscriptions and request correlation | `streamerbot_connection.py`, `streamerbot_protocol.py` |
+| llama.cpp integration | Local inference requests and response validation | `llama_runtime.py` |
+| Model manager | GGUF discovery, download, validation and selection | `model_manager.py` |
+| Settings | Defaults, validation and persisted configuration | `runtime_settings.py`, `settings_storage.py` |
+| Docker deployment | Build, startup, GPU selection, model recovery and persistent volumes | `Dockerfile`, `docker-compose.yml`, `docker-up.sh`, `docker-deploy.sh` |
+| Streamer.bot command bridge | Receives the existing Streamer.bot command arguments and calls the dashboard API | `ollama-example.py` |
 
 Read the relevant code and tests before editing. A change to a shared module may affect both the browser runtime and desktop application. A dashboard control is not complete just because its HTML exists: it must load the setting, validate it, save it, affect runtime behaviour, and survive a reload.
 
@@ -41,9 +41,9 @@ Read the relevant code and tests before editing. A change to a shared module may
 The current setup described by the project is:
 
 - Linux host: Docker Engine, dashboard container and llama.cpp container.
-- Dashboard: normally \`http://127.0.0.1:8000\` on the Linux host.
+- Dashboard: normally `http://127.0.0.1:8000` on the Linux host.
 - Streamer.bot and its Python command bridge: Windows QEMU VM, separate from Docker.
-- The Windows VM reaches the Linux host through the configured host/VM network. In the existing libvirt NAT setup the host gateway has been \`192.168.122.1\`; verify the actual network before relying on it.
+- The Windows VM reaches the Linux host through the configured host/VM network. In the existing libvirt NAT setup the host gateway has been `192.168.122.1`; verify the actual network before relying on it.
 - Inference GPU: RTX 2070 SUPER, 8 GB VRAM.
 - Quadro P4000: reserved for transcoding, not llama.cpp.
 
@@ -59,34 +59,34 @@ Use this cycle for every feature or bug fix. Do not combine a large collection o
 
 From the repository checkout:
 
-\`\`\`bash
+```bash
 cd ~/Ollama-streamerbot-interface
 git branch --show-current
 git status --short
 git log -5 --oneline
-\`\`\`
+```
 
-Expected branch: \`develop\`.
+Expected branch: `develop`.
 
 - If the working tree has changes, inspect them before doing anything. Do not discard work you do not understand.
 - Do not deploy with uncommitted tracked changes. The deployment script deliberately refuses to overwrite tracked local work.
 - Preserve unrelated untracked files. The deploy script checks whether an incoming tracked path would collide with one.
-- If the checkout is not on \`develop\`, stop and deliberately switch to the intended branch only after protecting local work.
+- If the checkout is not on `develop`, stop and deliberately switch to the intended branch only after protecting local work.
 
 Update the checkout when it is safe to do so:
 
-\`\`\`bash
+```bash
 git fetch origin
 git pull --ff-only origin develop
-\`\`\`
+```
 
 Do not use a merge commit to paper over divergence. If fast-forward fails, inspect the branch and reconcile the local work first.
 
 ### Step 2 — Read the roadmap
 
-\`\`\`bash
+```bash
 less ROADMAP.md
-\`\`\`
+```
 
 Before coding:
 
@@ -150,24 +150,24 @@ Run focused tests first, then the relevant suite, then the full suite. Follow se
 
 ### Step 7 — Review the diff
 
-\`\`\`bash
+```bash
 git diff --check
 git diff --stat
 git diff
 git status --short
-\`\`\`
+```
 
 Look for unrelated changes, secrets, generated files, debug output, accidental default changes and tests that assert implementation details rather than behaviour.
 
 ### Step 8 — Commit a coherent change
 
-\`\`\`bash
+```bash
 git add path/to/changed_file.py path/to/test_file.py
 git commit -m "Describe the behaviour changed"
 git status --short
-\`\`\`
+```
 
-Use a clear commit message. Do not add \`.env\`, model files, logs, backups, tokens or local data.
+Use a clear commit message. Do not add `.env`, model files, logs, backups, tokens or local data.
 
 ### Step 9 — Update the roadmap
 
@@ -181,17 +181,17 @@ Use the deployment procedure in section 5. Do not use GitHub Actions.
 
 ## 3. Automated tests and static checks
 
-Run tests on a developer checkout with the project's Python dependencies installed. Use a virtual environment where practical. The repository's tests use Python's standard \`unittest\` discovery.
+Run tests on a developer checkout with the project's Python dependencies installed. Use a virtual environment where practical. The repository's tests use Python's standard `unittest` discovery.
 
 ### 3.1 Prepare the Python environment
 
-\`\`\`bash
+```bash
 python3 --version
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
-\`\`\`
+```
 
 If a test reports a missing optional dependency, inspect the import and project packaging before installing random packages. Do not change production dependencies just to make a local test command work without understanding why.
 
@@ -199,22 +199,22 @@ If a test reports a missing optional dependency, inspect the import and project 
 
 Use the test file related to the changed component. Examples:
 
-\`\`\`bash
+```bash
 python -m unittest discover -s tests -p 'test_viewer_memory.py' -v
 python -m unittest discover -s tests -p 'test_webapp.py' -v
 python -m unittest discover -s tests -p 'test_headless_runtime.py' -v
 python -m unittest discover -s tests -p 'test_character_continuity.py' -v
 python -m unittest discover -s tests -p 'test_streamerbot_connection.py' -v
 python -m unittest discover -s tests -p 'test_model_manager.py' -v
-\`\`\`
+```
 
 Run the test that covers the changed module and the tests for the layer that calls it. For example, a viewer-memory change should normally run both viewer-memory tests and web-app/runtime tests.
 
 ### 3.3 Run the complete test suite
 
-\`\`\`bash
+```bash
 python -m unittest discover -s tests -v
-\`\`\`
+```
 
 Record:
 
@@ -228,32 +228,32 @@ Fix failures caused by the change. Do not hide failures by deleting assertions, 
 
 ### 3.4 Compile Python files
 
-\`\`\`bash
+```bash
 python -m compileall -q .
-\`\`\`
+```
 
 This checks syntax/bytecode compilation; it does not prove imports, runtime behaviour, network connectivity or model inference.
 
 ### 3.5 Check shell scripts
 
-\`\`\`bash
+```bash
 bash -n docker-deploy.sh
 bash -n docker-up.sh
 bash -n backup.sh
 bash -n restore.sh
 bash -n migrate-desktop.sh
 bash -n install.sh
-\`\`\`
+```
 
-A successful \`bash -n\` means the shell parser accepted the script. It does not execute Docker commands or prove the script is safe on the target host.
+A successful `bash -n` means the shell parser accepted the script. It does not execute Docker commands or prove the script is safe on the target host.
 
 ### 3.6 Validate Docker Compose syntax
 
-On a host with Docker Compose and a configured \`.env\`:
+On a host with Docker Compose and a configured `.env`:
 
-\`\`\`bash
+```bash
 docker compose config --quiet
-\`\`\`
+```
 
 This validates the rendered Compose configuration. It does not build images, start containers, verify GPU access or load the model.
 
@@ -283,21 +283,21 @@ Do this after unit tests and before Twitch-facing tests.
 
 On the Docker host:
 
-\`\`\`bash
+```bash
 docker compose ps
 docker compose logs --tail=200 backend
 curl -fsS http://127.0.0.1:8000/healthz
 curl -i http://127.0.0.1:8000/readyz
-\`\`\`
+```
 
 Interpretation:
 
-- \`/healthz\` is a liveness check: the backend process is responding.
-- \`/readyz\` is a model-readiness check: it depends on llama.cpp being available and ready.
+- `/healthz` is a liveness check: the backend process is responding.
+- `/readyz` is a model-readiness check: it depends on llama.cpp being available and ready.
 - A healthy backend with an unavailable model can be correct during first-run model download.
-- Do not treat HTTP success from \`/healthz\` as proof that inference is ready.
+- Do not treat HTTP success from `/healthz` as proof that inference is ready.
 
-If the configured web port is not 8000, use the actual \`WEB_PORT\` from the private \`.env\`.
+If the configured web port is not 8000, use the actual `WEB_PORT` from the private `.env`.
 
 ### 4.2 Check the dashboard
 
@@ -317,8 +317,8 @@ For LAN access, use a second trusted device on the same private network. Do not 
 
 Test the configured mode, not an assumed mode:
 
-- In \`lan\` mode, private/loopback clients are permitted according to the application's access checks; public client addresses must be rejected.
-- In \`token\` mode, requests must include the bearer token.
+- In `lan` mode, private/loopback clients are permitted according to the application's access checks; public client addresses must be rejected.
+- In `token` mode, requests must include the bearer token.
 - Verify that unauthenticated requests are rejected where required.
 - Never put a real token in a committed script, shell history that will be shared, issue report or screenshot.
 - Do not change firewall rules or publish the dashboard publicly to make a test easier.
@@ -327,17 +327,17 @@ Test the configured mode, not an assumed mode:
 
 Inspect volume names and mounts without deleting anything:
 
-\`\`\`bash
+```bash
 docker volume ls | grep -E 'nr5-(data|models)'
 docker inspect saint-nr5-web --format '{{json .Mounts}}'
-\`\`\`
+```
 
 The expected persistent data and model volumes are normally named with the Compose project prefix, for example:
 
-- \`ollama-streamerbot-interface_nr5-data\`
-- \`ollama-streamerbot-interface_nr5-models\`
+- `ollama-streamerbot-interface_nr5-data`
+- `ollama-streamerbot-interface_nr5-models`
 
-Verify the actual names before running any maintenance command. Never use \`docker compose down -v\` to test persistence.
+Verify the actual names before running any maintenance command. Never use `docker compose down -v` to test persistence.
 
 ---
 
@@ -347,20 +347,20 @@ Verify the actual names before running any maintenance command. Never use \`dock
 
 On the Linux host:
 
-\`\`\`bash
+```bash
 cd ~/Ollama-streamerbot-interface
 git branch --show-current
 git status --short
 git log -3 --oneline
-\`\`\`
+```
 
 Confirm:
 
-- Branch is \`develop\`.
+- Branch is `develop`.
 - All intended changes are committed.
 - No tracked changes are pending.
 - Any untracked local files are understood and will not collide with incoming repository files.
-- \`.env\` exists and has the correct RTX 2070 SUPER UUID.
+- `.env` exists and has the correct RTX 2070 SUPER UUID.
 - There is sufficient disk space for the image build and any model operation.
 - The current persistent data/model volumes are present.
 - The current deployment can be backed up.
@@ -369,15 +369,15 @@ Confirm:
 
 Use the repository backup helper:
 
-\`\`\`bash
+```bash
 bash backup.sh
-\`\`\`
+```
 
 Or choose a private destination:
 
-\`\`\`bash
+```bash
 bash backup.sh /secure/path/nr5-backup
-\`\`\`
+```
 
 Protect the backup. It may contain the bearer token, settings, viewer notes, audit data, model files and private environment configuration. Do not upload it to a public issue or repository.
 
@@ -385,50 +385,50 @@ Check that the backup command completed successfully and that the expected backu
 
 ### 5.3 Run the supported update helper
 
-\`\`\`bash
+```bash
 bash docker-deploy.sh
-\`\`\`
+```
 
 The helper is designed to:
 
-1. Require the \`develop\` branch and a safe tracked working tree.
-2. Fetch \`origin/develop\` and fast-forward only.
+1. Require the `develop` branch and a safe tracked working tree.
+2. Fetch `origin/develop` and fast-forward only.
 3. Detect collisions between incoming tracked paths and local untracked paths.
 4. Validate Docker, Compose, credentials configuration and the configured web port before stopping the project.
 5. Stop/remove this Compose project's containers without deleting volumes.
 6. Remove only recognized stale fixed-name containers for this application.
 7. Pull the current llama.cpp server image.
 8. Rebuild the backend.
-9. Invoke \`docker-up.sh\` to validate the GPU and select/recover the model.
+9. Invoke `docker-up.sh` to validate the GPU and select/recover the model.
 10. Preserve the named data and model volumes.
 
-Read the output. If it stops with an error, do not improvise with broad \`docker rm\`, \`docker system prune\`, volume deletion or killing unrelated processes. Diagnose the exact reported precondition first.
+Read the output. If it stops with an error, do not improvise with broad `docker rm`, `docker system prune`, volume deletion or killing unrelated processes. Diagnose the exact reported precondition first.
 
-The deploy script fetches the latest \`develop\` branch. Therefore, commit/push the intended change to that branch before using it on the target host.
+The deploy script fetches the latest `develop` branch. Therefore, commit/push the intended change to that branch before using it on the target host.
 
 ### 5.4 Post-deploy checks
 
-\`\`\`bash
+```bash
 docker compose ps
 docker compose logs --tail=200 backend
 docker compose logs --tail=200 llama
 curl -fsS http://127.0.0.1:8000/healthz
 curl -i http://127.0.0.1:8000/readyz
-\`\`\`
+```
 
 Then verify the dashboard, persisted settings, selected model and runtime status. Do not infer success solely from the deploy script's final message.
 
 ### 5.5 If deployment fails
 
 1. Save the exact terminal output.
-2. Check \`docker compose ps -a\`.
+2. Check `docker compose ps -a`.
 3. Inspect only the relevant service logs.
 4. Check whether the backend or inference container is actually running.
 5. Check the named volumes still exist.
 6. Identify whether the failure is Git, Docker/Compose, port conflict, GPU validation, model selection, model load or application startup.
 7. Fix the specific cause and rerun the documented procedure.
 
-Do not delete volumes or manually remove containers belonging to other projects. If rollback is necessary, restore using the repository's \`restore.sh\` only after confirming the backup and understanding that restore replaces current persistent data.
+Do not delete volumes or manually remove containers belonging to other projects. If rollback is necessary, restore using the repository's `restore.sh` only after confirming the backup and understanding that restore replaces current persistent data.
 
 ---
 
@@ -438,13 +438,13 @@ The target machine's actual GPU and VRAM behaviour cannot be proven by unit test
 
 ### 6.1 Confirm GPU identity
 
-\`\`\`bash
+```bash
 nvidia-smi --query-gpu=name,uuid,memory.total,memory.used --format=csv
-\`\`\`
+```
 
 Verify that:
 
-- The configured \`NVIDIA_GPU_UUID\` is the RTX 2070 SUPER.
+- The configured `NVIDIA_GPU_UUID` is the RTX 2070 SUPER.
 - The Quadro P4000 is not assigned to llama.cpp.
 - Docker can access the intended GPU.
 - No unexpected GPU UUID is configured in the Compose environment.
@@ -453,13 +453,13 @@ Do not change GPU-layer settings simply to make a model start. First collect the
 
 ### 6.2 Verify model file selection
 
-The model must be in the persistent \`nr5-models\` volume and must be a real GGUF file. The startup helper validates the GGUF signature and guards against unsafe paths and symlinks.
+The model must be in the persistent `nr5-models` volume and must be a real GGUF file. The startup helper validates the GGUF signature and guards against unsafe paths and symlinks.
 
-Check the dashboard's selected model and the \`MODEL_FILE\` fallback. The dashboard selection takes precedence when present. Do not assume a filename in \`.env\` means the file exists in the volume.
+Check the dashboard's selected model and the `MODEL_FILE` fallback. The dashboard selection takes precedence when present. Do not assume a filename in `.env` means the file exists in the volume.
 
 A safe inventory check:
 
-\`\`\`bash
+```bash
 docker compose exec -T backend python - <<'PY'
 from pathlib import Path
 root = Path("/models").resolve()
@@ -477,17 +477,17 @@ for path in sorted(root.rglob("*.gguf")):
     except OSError as exc:
         print("UNREADABLE", path.relative_to(root), type(exc).__name__)
 PY
-\`\`\`
+```
 
 This inventories files; it does not verify a full model checksum or prove the model can load.
 
 ### 6.3 Verify llama.cpp startup
 
-\`\`\`bash
+```bash
 docker compose --profile inference ps
 docker compose logs --tail=250 llama
 curl -i http://127.0.0.1:8000/readyz
-\`\`\`
+```
 
 The llama.cpp service is internal to the Compose network and normally has no published host port. Use the backend's readiness endpoint and container logs rather than exposing the inference port.
 
@@ -557,24 +557,24 @@ Test offline addressed chat without enabling proactive output.
 
 The existing Streamer.bot command must remain unchanged unless the task explicitly calls for changing it. The known command shape is:
 
-\`\`\`text
+```text
 ollama-example.py %username%  their pp measures out at %randomNumber% cm long make a joke about it!
-\`\`\`
+```
 
 The exact spacing and Streamer.bot argument expansion should be checked in the actual action. Do not silently replace it with a new command syntax.
 
-The Windows VM should point the script at the Linux host dashboard. In the existing network arrangement the host gateway has been \`192.168.122.1\`, but verify the address first. Example PowerShell environment setup for the current terminal:
+The Windows VM should point the script at the Linux host dashboard. In the existing network arrangement the host gateway has been `192.168.122.1`, but verify the address first. Example PowerShell environment setup for the current terminal:
 
-\`\`\`powershell
+```powershell
 $env:SAINT_API_URL = "http://192.168.122.1:8000"
 py .\ollama-example.py testusername "their pp measures out at 12 cm long make a joke about it!"
-\`\`\`
+```
 
 Use a safe test username and a known measurement for the manual test. Do not share a real API token. If token mode is enabled, configure the token privately in the VM's environment using the approved secret-handling method; never hardcode it in the script or commit it.
 
 Verify:
 
-1. Streamer.bot expands \`%username%\` and \`%randomNumber%\` as expected.
+1. Streamer.bot expands `%username%` and `%randomNumber%` as expected.
 2. The Python script receives the intended argument boundaries.
 3. The backend recognises the PP joke as a fictional RNG measurement gag, not a profile picture.
 4. The prompt receives the exact numeric measurement and viewer context where supported.
@@ -694,27 +694,27 @@ Collect the smallest relevant evidence before changing code or restarting servic
 
 ### Backend/API problem
 
-\`\`\`bash
+```bash
 docker compose ps -a
 docker compose logs --since=10m --tail=250 backend
 curl -i http://127.0.0.1:8000/healthz
 curl -i http://127.0.0.1:8000/readyz
-\`\`\`
+```
 
 ### Inference/model problem
 
-\`\`\`bash
+```bash
 docker compose --profile inference ps -a
 docker compose logs --since=10m --tail=300 llama
 nvidia-smi
-\`\`\`
+```
 
 ### GPU identity problem
 
-\`\`\`bash
+```bash
 nvidia-smi --query-gpu=name,uuid,memory.total,memory.used --format=csv
 grep '^NVIDIA_GPU_UUID=' .env
-\`\`\`
+```
 
 Redact private configuration before sharing. The GPU UUID is not a password, but there is usually no need to publish it.
 
@@ -744,13 +744,13 @@ Collect:
 
 Collect:
 
-- \`git status --short\`, branch and latest commit.
+- `git status --short`, branch and latest commit.
 - Exact failing deploy output.
-- \`docker compose ps -a\`.
+- `docker compose ps -a`.
 - Relevant service logs.
 - Whether data/model volumes still exist.
 
-Do not run \`docker system prune -a\`, remove volumes, or delete model files as a first diagnostic step.
+Do not run `docker system prune -a`, remove volumes, or delete model files as a first diagnostic step.
 
 ---
 
@@ -767,11 +767,11 @@ Prefer a reviewed code fix and redeploy. If the current deployment is broken and
 5. Verify health, readiness, dashboard and runtime.
 6. Do not rewrite shared branch history to make rollback convenient.
 
-The standard deploy helper follows the latest \`origin/develop\`; it is not a version selector. Do not assume it can deploy an arbitrary old commit without a deliberate checkout procedure.
+The standard deploy helper follows the latest `origin/develop`; it is not a version selector. Do not assume it can deploy an arbitrary old commit without a deliberate checkout procedure.
 
 ### Data restore
 
-Use \`restore.sh\` only when a data/model restore is genuinely needed and the backup is known to be valid. Restore replaces current persistent data. Confirm the target and backup before proceeding. Never delete the only known-good backup until recovery is verified.
+Use `restore.sh` only when a data/model restore is genuinely needed and the backup is known to be valid. Restore replaces current persistent data. Confirm the target and backup before proceeding. Never delete the only known-good backup until recovery is verified.
 
 ---
 
@@ -798,7 +798,7 @@ This order reduces repeated deploys and prevents testing higher-level Twitch beh
 
 Copy this into the pull request/commit notes or project work log for each meaningful change:
 
-\`\`\`text
+```text
 Change:
 Roadmap item:
 Commit:
@@ -823,21 +823,21 @@ Observed result:
 Known limitations:
 Follow-up work:
 Roadmap status:
-\`\`\`
+```
 
-Use \`Not run\` rather than implying success. Use \`Not applicable\` only when the check genuinely does not apply to that change.
+Use `Not run` rather than implying success. Use `Not applicable` only when the check genuinely does not apply to that change.
 
 ---
 
 ## 14. Non-negotiable safety reminders
 
-- Never run \`docker compose down -v\` during a normal update.
-- Never delete the \`nr5-data\` or \`nr5-models\` volumes to fix an application bug.
+- Never run `docker compose down -v` during a normal update.
+- Never delete the `nr5-data` or `nr5-models` volumes to fix an application bug.
 - Never assign the Quadro P4000 to llama.cpp; keep inference on the RTX 2070 SUPER.
 - Never expose the dashboard or llama.cpp service directly to the public internet.
 - Never enable a potentially destructive Streamer.bot action merely to see whether action execution works.
 - Never test public chat reactions without knowing exactly what message will be sent.
-- Never commit \`.env\`, bearer tokens, passwords, private viewer notes, logs or backups.
+- Never commit `.env`, bearer tokens, passwords, private viewer notes, logs or backups.
 - Never use GitHub Actions for this project.
 - Never mark unverified host-dependent work complete.
 
