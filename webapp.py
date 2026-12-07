@@ -1008,10 +1008,13 @@ class Handler(BaseHTTPRequestHandler):
                         "viewer_id_hash": hashlib.sha256(viewer_id.encode()).hexdigest()[:16],
                     })
                 try:
-                    reply = runtime.generate_command_reply(
-                        message, display=str(payload.get("viewer_name") or "Streamer.bot command")[:40],
-                        viewer_id=viewer_id, command_context=command_context,
-                    )
+                    if command_context is not None:
+                        reply = runtime.generate_command_reply(
+                            message, display=str(payload.get("viewer_name") or "Streamer.bot command")[:40],
+                            viewer_id=viewer_id, command_context=command_context,
+                        )
+                    else:
+                        reply = runtime.generate_command_reply(message, viewer_id=viewer_id)
                 except ConnectionError as exc:
                     self.send_json(503, {"error": str(exc)[:240]})
                     return
