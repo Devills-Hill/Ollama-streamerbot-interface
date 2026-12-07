@@ -13,7 +13,7 @@ from character_guide import (
 class CharacterGuideTests(unittest.TestCase):
     def test_bible_and_voice_guide_define_original_consistent_character(self):
         self.assertIn("self-aware", CHARACTER_BIBLE)
-        self.assertIn("values life", CHARACTER_BIBLE)
+        self.assertIn("Life matters", CHARACTER_BIBLE)
         self.assertIn("Do not imitate an actor", VOICE_GUIDE)
         self.assertIn("Never claim physical senses", VOICE_GUIDE)
 
