@@ -274,6 +274,16 @@ class ModelManagerTests(unittest.TestCase):
         response.close.return_value = None
         return response
 
+    def test_partial_identity_changes_with_repository_path_and_revision(self):
+        target = Path("model.gguf")
+        identities = {
+            _partial_download_path(target, "owner/model", "model.gguf", "a" * 40),
+            _partial_download_path(target, "owner/other", "model.gguf", "a" * 40),
+            _partial_download_path(target, "owner/model", "nested/model.gguf", "a" * 40),
+            _partial_download_path(target, "owner/model", "model.gguf", "b" * 40),
+        }
+        self.assertEqual(len(identities), 4)
+
     @patch("model_manager.shutil.disk_usage")
     @patch("model_manager.requests.get")
     def test_same_destination_filename_does_not_reuse_another_source_partial(self, get, disk_usage):
