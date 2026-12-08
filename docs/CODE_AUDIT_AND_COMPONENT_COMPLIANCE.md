@@ -220,14 +220,6 @@ Streamer.bot documents each event envelope with `event.source` and `event.type` 
 
 **Fix:** Object-form event metadata must now contain non-empty string-typed source and type fields. The legacy string-form compatibility path remains available but requires a non-empty event name. Regression tests cover missing metadata, missing fields and incorrect field types.
 
-### 1.27 Viewer-memory reader had a symlink race and no file-size bound — medium
-
-**Files:** `viewer_memory.py`, `tests/test_viewer_memory.py`
-
-The shared viewer-memory reader checked `lstat()` and then reopened the path with `Path.read_text()`. A filesystem change between those operations could replace the validated regular file with a symlink before the read. The reader also loaded the entire file without a byte limit, even though the API accepts owner-managed records and the persistent volume may contain damaged or unexpectedly large data.
-
-**Fix:** The reader now opens with `O_NOFOLLOW` where supported, performs a cross-platform symlink/regular-file precheck and descriptor-level `fstat`, and caps the file at 2 MiB before decoding/parsing. Regression coverage verifies symlink rejection and oversized-file rejection.
-
 ### 1.26 Headless WebSocket transport could silently lose a concurrent restart — medium
 
 **Files:** `streamerbot_connection.py`, `tests/test_streamerbot_connection.py`
@@ -235,6 +227,14 @@ The shared viewer-memory reader checked `lstat()` and then reopened the path wit
 The transport's `start()` returned whenever its worker thread was alive, even when `stop_event` had already been set by a concurrent `stop()`. A Start arriving during shutdown could therefore clear the stop signal or return without creating a fresh worker, leaving lifecycle behaviour dependent on thread timing. `stop()` also did not serialize its state transition with `start()`.
 
 **Fix:** Start and Stop now serialize their lifecycle transition. Start waits for a previous stopping worker to exit and fails explicitly if it does not; Stop sets the stop state and publishes Disconnected while holding the lifecycle lock, then closes and joins the worker outside the lock. A regression test covers restarting while the prior worker is winding down.
+
+### 1.27 Viewer-memory reader had a symlink race and no file-size bound — medium
+
+**Files:** `viewer_memory.py`, `tests/test_viewer_memory.py`
+
+The shared viewer-memory reader checked `lstat()` and then reopened the path with `Path.read_text()`. A filesystem change between those operations could replace the validated regular file with a symlink before the read. The reader also loaded the entire file without a byte limit, even though the API accepts owner-managed records and the persistent volume may contain damaged or unexpectedly large data.
+
+**Fix:** The reader now opens with `O_NOFOLLOW` where supported, performs a cross-platform symlink/regular-file precheck and descriptor-level `fstat`, and caps the file at 2 MiB before decoding/parsing. Regression coverage verifies symlink rejection and oversized-file rejection.
 
 ### Streamer.bot WebSocket API
 
