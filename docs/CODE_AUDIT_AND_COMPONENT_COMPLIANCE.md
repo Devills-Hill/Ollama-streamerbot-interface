@@ -154,7 +154,7 @@ Python floating-point comparisons with `NaN` are false, so the evaluation runner
 
 `cancel_model_download` marks the active job as `cancelling` while its worker is still unwinding and may still be writing the source-bound partial file. Both model-download entry points previously blocked only the `downloading` state, so a second request could start another worker against the same partial during that cancellation window.
 
-**Fix:** Both the catalogue and direct-URL start paths now reject `downloading` and `cancelling` states before making Hub requests and recheck under the lock immediately before starting the worker. Regression tests cover both the initial guard and a cancellation race occurring during metadata lookup.
+**Fix:** Both the catalogue and direct-URL start paths now reject `downloading` and `cancelling` states before making Hub requests and recheck under the lock immediately before starting the worker. The dashboard disables both catalogue and direct-URL start buttons while cancellation is pending and displays an explicit cancelling state. Regression tests cover both the initial guard and a cancellation race occurring during metadata lookup.
 
 ### Streamer.bot WebSocket API
 
