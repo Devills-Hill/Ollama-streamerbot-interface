@@ -236,6 +236,14 @@ The shared viewer-memory reader checked `lstat()` and then reopened the path wit
 
 **Fix:** The reader now opens with `O_NOFOLLOW` where supported, performs a cross-platform symlink/regular-file precheck and descriptor-level `fstat`, and caps the file at 2 MiB before decoding/parsing. Regression coverage verifies symlink rejection and oversized-file rejection.
 
+### 1.29 Webapp module contained literal escaped line breaks — critical
+
+**Files:** `webapp.py`
+
+A module-level declaration block contained the two-character escape sequence `\\n` between Python statements instead of actual line breaks. This makes the source syntactically invalid and prevents the Docker web application from importing, so the dashboard/runtime cannot start.
+
+**Fix:** Replaced the literal escape sequences with real source line breaks and scanned the other runtime modules for the same malformed pattern. The remaining `\\n` occurrences are intentional newline escapes inside string literals. Python compilation and the test suite still need to be executed on the project environment.
+
 ### 1.28 Desktop viewer-memory editing bypassed safe persistence and could erase history — medium
 
 **Files:** `streamerbot_ai.py`, `viewer_memory.py`, `tests/test_viewer_memory.py`
