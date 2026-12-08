@@ -675,9 +675,11 @@ def update_viewer_memory(payload: object) -> dict:
         records = read_viewer_memory()
         existing = records.get(user_id, {})
         updated = dict(record)
-        # Structured owner edits must not erase the automatically tracked command history.
-        if "pp_measurements" not in updated and "pp_measurements" in existing:
-            updated["pp_measurements"] = existing["pp_measurements"]
+        # Partial owner edits must not erase generated history or relationship
+        # continuity fields that are managed by separate dashboard controls.
+        for field in ("pp_measurements", "relationship_context", "shared_moments"):
+            if field not in updated and field in existing:
+                updated[field] = existing[field]
         records[user_id] = updated
         return save_viewer_memory(records)
 
