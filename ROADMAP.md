@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 90.91% (310/341 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).
+**Roadmap completion: 90.94% (311/342 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).
 
 ---
 
@@ -1354,6 +1354,7 @@ A dedicated `docker-deploy.sh` updates only the `develop` checkout using `git fe
 
 - [x] Synchronize live-stream state safely when the runtime starts mid-broadcast or reconnects during an ongoing broadcast: Streamer.bot exposes lifecycle notifications but no current-live query, so the runtime now reports an explicit `unknown` state until `StreamOnline`/`StreamOffline` arrives; reconnect resets it to unknown and live-only features remain gated. Dashboard and regression tests updated.
 - [x] Ignore Streamer.bot/Twitch test lifecycle events before they can mutate the real live-stream state; regression tests cover simulated StreamOnline and StreamOffline notifications.
+- [x] Apply the same top-level and metadata `isTest` lifecycle-event filter to the legacy desktop runtime; regression tests verify synthetic StreamOnline/StreamOffline events cannot reset or toggle its real session.
 - [x] Bind resumable GGUF partial-download state to the repository ID, file path and full immutable commit SHA. Direct `resolve/main` and tag URLs are resolved through the Hub API and catalogue to that SHA before download; mutable names never reach the downloader. Regression coverage proves same-filename downloads from different sources cannot reuse partial bytes.
 
 **Audit status:** Source changes and regression tests are committed; test execution, Docker build, GPU validation, live Hugging Face transfer and real Streamer.bot/Twitch verification remain pending. No GitHub Actions were used.
