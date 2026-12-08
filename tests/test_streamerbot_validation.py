@@ -1264,7 +1264,7 @@ class ActiveViewerSummaryTests(unittest.TestCase):
                  "subscribed": False, "role": "Broadcaster"},
                 {"id": "789", "login": "carol", "display": "Carol",
                  "subscribed": True, "role": "Viewer"},
-                "malformed": "ignored",
+                {"malformed": "ignored"},
             ],
         }
         summary = Chatbot.summarize_active_viewers(response)
