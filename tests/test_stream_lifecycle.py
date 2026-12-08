@@ -130,6 +130,24 @@ class StreamLifecycleTests(unittest.TestCase):
         self.assertTrue(bot.reply_thread.started)
         self.assertTrue(bot.proactive_thread.started)
 
+    def test_desktop_ignores_test_stream_lifecycle_events(self):
+        bot = self.make_bot()
+        bot.reset_stream_session_state = Mock()
+        bot._remember_stream_event = Mock()
+        bot._maybe_react_to_event = Mock()
+        with patch.object(Chatbot, "_is_duplicate_event", return_value=False):
+            for event_type in ("StreamOnline", "StreamOffline"):
+                with self.subTest(event_type=event_type):
+                    bot._handle_event({
+                        "event": {"source": "Twitch", "type": event_type},
+                        "data": {"isTest": True},
+                    })
+        self.assertTrue(bot.stream_is_live)
+        self.assertEqual(bot.stream_session_generation, 0)
+        bot.reset_stream_session_state.assert_not_called()
+        bot._remember_stream_event.assert_not_called()
+        bot._maybe_react_to_event.assert_not_called()
+
     def test_event_reactions_are_live_only_and_keep_their_originating_generation(self):
         bot = object.__new__(Chatbot)
         bot.settings = Settings(
