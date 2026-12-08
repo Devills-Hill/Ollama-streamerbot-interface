@@ -95,9 +95,10 @@ def llama_chat_completion(base_url: str, model: str, messages: list[dict[str, st
         "top_k": options.get("top_k", 40),
         "repeat_penalty": options.get("repeat_penalty", 1.1),
         "max_tokens": options.get("num_predict", 180),
-        # Number 5 needs a user-facing reply, not a long hidden reasoning trace.
-        # llama.cpp supports this per-request for hybrid reasoning models.
+        # Keep reasoning disabled for the user-facing Number 5 reply. The pinned
+        # Qwen3.5 GGUF explicitly documents enable_thinking=false for llama.cpp.
         "reasoning_effort": "none",
+        "chat_template_kwargs": {"enable_thinking": False},
     }
     response = requests.post(base_url.rstrip("/") + "/chat/completions",
                              json=payload, timeout=timeout)
