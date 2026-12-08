@@ -90,6 +90,9 @@ class StreamerBotProtocolTests(unittest.TestCase):
         for metadata in ({"source": "Twitch"}, {"type": "ChatMessage"}):
             with self.subTest(metadata=metadata), self.assertRaises(ValueError):
                 StreamerBotProtocol.normalize_event({"event": metadata, "data": {}})
+        for metadata in ({"source": 1, "type": "ChatMessage"}, {"source": "Twitch", "type": []}):
+            with self.subTest(metadata=metadata), self.assertRaises(TypeError):
+                StreamerBotProtocol.normalize_event({"event": metadata, "data": {}})
 
     def test_discovery_response_validation_accepts_documented_catalog_shapes(self):
         self.assertEqual(
