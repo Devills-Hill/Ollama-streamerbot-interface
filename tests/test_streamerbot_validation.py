@@ -1461,6 +1461,14 @@ class ActionExecutionSafetyTests(unittest.TestCase):
                 bot.execute_allowed_action("approved-action", confirmed=True)
             bot.request.assert_not_called()
 
+    def test_first_action_is_not_blocked_by_low_monotonic_uptime(self):
+        with tempfile.TemporaryDirectory() as directory, patch.object(streamerbot_ai, "APP_DIR", Path(directory)):
+            bot = self.make_bot(directory)
+            with patch("streamerbot_ai.time.monotonic", side_effect=[0.1, 0.2]):
+                result = bot.execute_allowed_action("approved-action", confirmed=True)
+            self.assertEqual(result["status"], "ok")
+            bot.request.assert_called_once()
+
     def test_action_timeout_retains_cooldown(self):
         with tempfile.TemporaryDirectory() as directory, patch.object(streamerbot_ai, "APP_DIR", Path(directory)):
             bot = self.make_bot(directory)
@@ -1555,6 +1563,14 @@ class CodeTriggerExecutionSafetyTests(unittest.TestCase):
             with self.assertRaises(PermissionError):
                 bot.execute_allowed_code_trigger("approved_event", confirmed=True)
             bot.request.assert_not_called()
+
+    def test_first_code_trigger_is_not_blocked_by_low_monotonic_uptime(self):
+        with tempfile.TemporaryDirectory() as directory, patch.object(streamerbot_ai, "APP_DIR", Path(directory)):
+            bot = self.make_bot(directory)
+            with patch("streamerbot_ai.time.monotonic", side_effect=[0.1, 0.2]):
+                result = bot.execute_allowed_code_trigger("approved_event", confirmed=True)
+            self.assertEqual(result["status"], "ok")
+            bot.request.assert_called_once()
 
     def test_code_trigger_timeout_retains_cooldown(self):
         with tempfile.TemporaryDirectory() as directory, patch.object(streamerbot_ai, "APP_DIR", Path(directory)):
