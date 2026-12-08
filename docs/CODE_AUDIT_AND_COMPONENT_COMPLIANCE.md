@@ -220,6 +220,14 @@ Streamer.bot documents each event envelope with `event.source` and `event.type` 
 
 **Fix:** Object-form event metadata must now contain non-empty string-typed source and type fields. The legacy string-form compatibility path remains available but requires a non-empty event name. Regression tests cover missing metadata, missing fields and incorrect field types.
 
+### 1.27 Viewer-memory reader had a symlink race and no file-size bound — medium
+
+**Files:** `viewer_memory.py`, `tests/test_viewer_memory.py`
+
+The shared viewer-memory reader checked `lstat()` and then reopened the path with `Path.read_text()`. A filesystem change between those operations could replace the validated regular file with a symlink before the read. The reader also loaded the entire file without a byte limit, even though the API accepts owner-managed records and the persistent volume may contain damaged or unexpectedly large data.
+
+**Fix:** The reader now opens with `O_NOFOLLOW` where supported, performs a cross-platform symlink/regular-file precheck and descriptor-level `fstat`, and caps the file at 2 MiB before decoding/parsing. Regression coverage verifies symlink rejection and oversized-file rejection.
+
 ### 1.26 Headless WebSocket transport could silently lose a concurrent restart — medium
 
 **Files:** `streamerbot_connection.py`, `tests/test_streamerbot_connection.py`
