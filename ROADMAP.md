@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 90.48% (304/336 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).
+**Roadmap completion: 90.50% (305/337 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).
 
 ---
 
@@ -249,6 +249,7 @@ The current application uses the WebSocket for a narrow subscription to chat and
 - [x] Make the llama.cpp connectivity control perform a real, bounded local inference smoke test against the selected model (short generation, background thread, UI-safe result/error reporting; regression tests added, execution pending).
 - [x] Migrate the repeatable model-evaluation runner to llama.cpp OpenAI-compatible model discovery and chat completions; update regression tests and README instructions.
 - [x] Add an in-app model-evaluation launcher with a user-selected JSON report destination, saved sampling settings, streamed progress, and cancellation; restrict the endpoint to loopback, use safe argument-list subprocess execution, and keep it separate from Twitch/Streamer.bot runtime (command validation tests added, execution pending).
+- [x] Use the shared strict local llama.cpp URL validator in the evaluation launcher so malformed ports and non-/v1 local paths are rejected before launching; regression tests added.
 - [x] Add per-model evaluation report summaries (completed/error counts and mean/median/min/max successful-case latency) while keeping subjective quality scoring manual; invoke the runner unbuffered so progress reaches the desktop log promptly (regression tests added, not run).
 - [x] Keep prompt construction model-independent under llama.cpp using the neutral standard profile because its model list does not expose dependable parameter-size metadata.
 - [x] Verify that switching models does not change the character's core identity, boundaries or configured personality traits at the prompt-contract level (the permanent identity/prompt builder is model-independent and regression tests assert invariant identity/boundaries across all eight states; real model output comparison remains pending).
