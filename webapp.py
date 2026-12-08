@@ -830,8 +830,9 @@ class Handler(BaseHTTPRequestHandler):
         try:
             parsed = urlsplit("//" + self.headers.get("Host", ""))
             hostname = (parsed.hostname or "").rstrip(".").casefold()
+            port = parsed.port
             if (not hostname or parsed.username or parsed.password or parsed.path
-                    or parsed.query or parsed.fragment):
+                    or parsed.query or parsed.fragment or (port is not None and not 1 <= port <= 65535)):
                 return False
             if hostname in {"localhost", "host.docker.internal"}:
                 return True
