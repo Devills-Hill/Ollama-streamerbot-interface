@@ -524,7 +524,7 @@ def start_model_download(payload: object) -> None:
 
 
 def start_model_download_url(payload: object) -> None:
-    """Download a user-supplied public Hugging Face resolve URL without catalogue API calls."""
+    """Resolve a direct public Hub URL to a pinned catalogue entry before downloading."""
     global MODEL_DOWNLOAD_THREAD, MODEL_DOWNLOAD_CANCEL
     if not isinstance(payload, dict) or set(payload) != {"url"} or not isinstance(payload["url"], str):
         raise ValueError("Paste one direct Hugging Face .gguf file URL.")
@@ -541,28 +541,45 @@ def start_model_download_url(payload: object) -> None:
             or not parts[-1].casefold().endswith(".gguf")):
         raise ValueError("Use a direct https://huggingface.co/owner/model/resolve/revision/file.gguf URL.")
     repo_id = normalize_hf_repo_reference("/".join(parts[:2]))
-    revision = parts[3]
-    if not re.fullmatch(r"[A-Za-z0-9._-]{1,128}", revision):
+    requested_revision = parts[3]
+    if not re.fullmatch(r"[A-Za-z0-9._-]{1,128}", requested_revision):
         raise ValueError("The URL contains an invalid repository revision.")
     path = "/".join(parts[4:])
     from model_manager import validate_repo_path
     path = validate_repo_path(path)
+
+    # A user-facing resolve URL commonly contains a mutable branch such as
+    # "main". Resolve that exact revision through the Hub API, then pin the
+    # download and partial identity to the returned full commit SHA.
+    details = get_model_details(repo_id, revision=requested_revision)
+    if details.get("access") != "public":
+        raise ValueError("Only public Hugging Face repositories can be downloaded.")
+    resolved_revision = details.get("sha")
+    if not isinstance(resolved_revision, str) or not re.fullmatch(r"[0-9a-fA-F]{40}", resolved_revision):
+        raise ValueError("Hugging Face did not return a full immutable commit SHA for this URL revision.")
+    catalogue = list_gguf_files(repo_id, details=details)
+    selected = next((item for item in catalogue if item["path"] == path), None)
+    if selected is None or selected["revision"] != resolved_revision:
+        raise ValueError("The URL does not identify a GGUF file in the requested repository revision.")
+    size = selected["size"]
+    checksum = selected["sha256"]
+
     with MODEL_DOWNLOAD_LOCK:
         if MODEL_DOWNLOAD["status"] == "downloading":
             raise RuntimeError("A model download is already running.")
         cancel_event = threading.Event()
         MODEL_DOWNLOAD_CANCEL = cancel_event
         MODEL_DOWNLOAD.update({"status":"downloading","repo_id":repo_id,"path":path,
-                               "downloaded":0,"total":None,"error":"","result":""})
+                               "downloaded":0,"total":size,"error":"","result":""})
     def progress(downloaded, total):
         with MODEL_DOWNLOAD_LOCK:
             MODEL_DOWNLOAD["downloaded"] = int(downloaded)
-            MODEL_DOWNLOAD["total"] = total
+            MODEL_DOWNLOAD["total"] = total if isinstance(total, int) and total > 0 else size
     def worker():
         try:
             target = download_gguf(repo_id, path, MODEL_DIR, progress=progress,
-                                   cancel_event=cancel_event, revision=revision,
-                                   expected_size=None, expected_sha256=None, resume=True)
+                                   cancel_event=cancel_event, revision=resolved_revision,
+                                   expected_size=size, expected_sha256=checksum, resume=True)
             with MODEL_DOWNLOAD_LOCK:
                 MODEL_DOWNLOAD.update({"status":"completed","result":str(target.relative_to(MODEL_DIR.resolve()))})
         except DownloadCancelled:
