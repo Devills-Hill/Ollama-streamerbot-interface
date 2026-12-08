@@ -164,6 +164,7 @@ The Streamer.bot Python command bridge remains a separate standard-library clien
 ## 3. Remaining development work
 
 - [ ] **Synchronize live-stream state on startup and reconnect.** Determine a supported, authenticated way to establish current Twitch live state, or explicitly design a conservative fallback. Do not infer live state from broadcaster authentication alone.
+- [ ] **Replace the standard-library HTTP server before broader exposure.** Python documents `http.server` as unsuitable for production; retain it only for the current trusted-LAN deployment and move to a maintained WSGI/ASGI server before exposing the dashboard beyond that boundary.
 - [x] **Bind partial-download resume state to its source.** Partial filenames include repository ID, GGUF path and immutable commit SHA; mutable branch names are rejected. Regression coverage proves same-filename cross-repository downloads cannot reuse each other's partial bytes. Existing unbound partials are not reused.
 
 ## 4. Verification still required
