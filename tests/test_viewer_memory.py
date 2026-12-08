@@ -95,6 +95,13 @@ class ViewerMemoryTests(unittest.TestCase):
             link.symlink_to(path)
             with self.assertRaises(ValueError):
                 read_viewer_memory_file(link, 0)
+    def test_viewer_memory_reader_rejects_oversized_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "viewer_memory.json"
+            path.write_bytes(b" " * (2 * 1024 * 1024 + 1))
+            with self.assertRaisesRegex(ValueError, "maximum supported size"):
+                read_viewer_memory_file(path, 0)
+
     def test_file_retention_rejects_out_of_range_values(self):
         with tempfile.TemporaryDirectory() as directory:
             with self.assertRaises(ValueError):
