@@ -496,9 +496,11 @@ The llama.cpp service is internal to the Compose network and normally has no pub
 Confirm:
 
 - The expected GGUF path is loaded.
+- The llama.cpp Compose command includes `--jinja` so the GGUF's Jinja chat template is used.
+- Qwen3.5 requests include `chat_template_kwargs: {enable_thinking: false}` (and `reasoning_effort: none`) as specified by the pinned model card.
 - llama.cpp reaches its ready/healthy state.
 - The backend reports inference readiness.
-- A real local generation succeeds.
+- A real local generation returns non-empty user-facing `message.content`; reasoning metadata must not be mistaken for the reply.
 - No CUDA allocation, model-format, context-size or out-of-memory error is present.
 
 ### 6.4 Verify generation quality and performance
