@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 90.12% (292/324 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).
+**Roadmap completion: 90.15% (293/325 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).
 
 ---
 
@@ -193,6 +193,7 @@ The current application uses the WebSocket for a narrow subscription to chat and
 - [x] Let the user select allowed actions from the discovered GetActions list and configure safe argument schemas/defaults (action selection/removal UI, fixed scalar defaults, and optional per-action type/required/range/length/enum validation implemented; runtime verification pending).
 - [x] Never let raw viewer messages or model-generated text directly choose arbitrary action IDs, action names, code triggers or arguments (manual action and code-trigger APIs accept only explicit owner confirmation and fixed saved defaults; runtime/model-supplied arguments are rejected).
 - [x] Validate every action request against the allowlist, argument schema, cooldown and permission policy before sending it. (Actions and code triggers each have independent allowlists, fixed argument schemas/defaults, cooldowns and default-off execution switches; code triggers are checked against the latest GetCodeTriggers discovery result. Runtime verification remains outstanding.)
+- [x] Ensure a first approved action/code-trigger is not blocked by a monotonic-clock value below the configured cooldown; cooldown applies only after a prior execution timestamp exists, with regression tests for both paths.
 - [x] Require explicit confirmation or disable high-impact actions (implemented conservatively: every manual action run requires a fresh UI confirmation showing action name, ID and fixed arguments; the execution API rejects unconfirmed calls; runtime verification pending).
 - [x] Log action requests and outcomes, with sensitive arguments redacted (owner-only JSONL audit records timestamp, action ID/name, request/acknowledgement/failure outcome and response ID; configured argument values are never written; runtime verification pending).
 - [x] Add a global kill switch, defaulting to off, that blocks all guarded action execution (implemented; runtime verification pending).
