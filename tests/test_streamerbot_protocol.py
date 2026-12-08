@@ -77,14 +77,19 @@ class StreamerBotProtocolTests(unittest.TestCase):
 
     def test_event_normalizer_rejects_falsey_malformed_event_metadata(self):
         for metadata in (None, [], "", 0, False):
-            with self.subTest(metadata=metadata), self.assertRaises(TypeError):
+            with self.subTest(metadata=metadata), self.assertRaises((TypeError, ValueError)):
                 StreamerBotProtocol.normalize_event({"event": metadata, "data": {}})
 
     def test_event_normalizer_rejects_malformed_envelopes(self):
         with self.assertRaises(TypeError):
             StreamerBotProtocol.normalize_event([])
-        with self.assertRaises(TypeError):
+        with self.assertRaises(ValueError):
             StreamerBotProtocol.normalize_event({"event": {}, "data": []})
+        with self.assertRaises(ValueError):
+            StreamerBotProtocol.normalize_event({"data": {}})
+        for metadata in ({"source": "Twitch"}, {"type": "ChatMessage"}):
+            with self.subTest(metadata=metadata), self.assertRaises(ValueError):
+                StreamerBotProtocol.normalize_event({"event": metadata, "data": {}})
 
     def test_discovery_response_validation_accepts_documented_catalog_shapes(self):
         self.assertEqual(
