@@ -116,6 +116,14 @@ The desktop WebSocket supervisor cleared its connected/live flags on transport l
 
 **Fix:** The runtime now treats every `Reconnecting` status as a session boundary even when the transport has already cleared its connection flag. It clears live state, advances the session generation, discards both queues and resets stream-local context. A regression test reproduces the exact callback ordering and verifies stale work is invalidated.
 
+### 1.14 Qwen recovery disk preflight blocked resumable downloads — medium
+
+**Files:** `docker-up.sh`, `model_manager.py`, `tests/test_model_manager.py`
+
+The Qwen recovery block in `docker-up.sh` checked for free space equal to 105% of the entire 5.63 GB model before calling the downloader. After an interrupted download, this could reject a nearly complete source-bound partial even when enough space remained for the bytes still missing. `download_gguf` already performs a more accurate preflight using `expected_size - partial_offset`.
+
+**Fix:** Removed the redundant full-size preflight and rely on the downloader's remaining-byte calculation. Added a regression test where a partial has 8 of 12 bytes and only 4 bytes remain free; resume must proceed.
+
 ### 1.13 Desktop Start could silently ignore an immediate restart — medium
 
 **Files:** `streamerbot_ai.py`, `tests/test_stream_lifecycle.py`
