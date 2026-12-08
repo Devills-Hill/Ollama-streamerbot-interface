@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 90.39% (301/333 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).
+**Roadmap completion: NaN% (0/0 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).
 
 ---
 
@@ -792,6 +792,7 @@ Expanded `install.sh` from a Python-dependency bootstrapper into an interactive 
 - [x] When an interrupted partial is already complete and the Hub confirms it with HTTP 416, report the full byte count through the progress callback so the dashboard shows completion accurately; regression test added.
 - [x] Ensure both Qwen recovery and the dashboard Model Manager do not preflight the full model size when a resumable partial exists; rely on the downloader's remaining-byte disk-space check and test both sufficient and insufficient remaining space.
 - [x] Keep the Docker Model Manager service tests genuinely offline: stub Hub catalogue calls, use full 40-character commit revisions, and verify downloader space errors through the worker status.
+- [x] Prevent overlapping catalogue/direct-URL download workers while a prior job is in `cancelling`; check both before Hub lookup and again under the lock before worker creation, with race regression tests.
 - [x] Support nested GGUF paths and resolve the repository's current default-branch commit SHA instead of assuming `main`, while retaining strict relative-path validation.
 
 ### In-app GGUF model manager
