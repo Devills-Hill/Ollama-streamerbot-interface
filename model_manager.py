@@ -388,6 +388,16 @@ def _partial_download_path(target: Path, repo_id: str, repo_path: str, revision:
     return target.parent / ("." + target.name + "." + identity + ".part")
 
 
+def _promote_partial_without_overwrite(partial: Path, target: Path) -> None:
+    """Atomically publish a verified partial without replacing an existing model."""
+    # A check followed by os.replace() has a TOCTOU window: another process can
+    # create the target between the check and replace. A same-filesystem hard
+    # link is atomic and fails if the destination already exists. If hard links
+    # are unsupported, fail closed and retain the verified partial.
+    os.link(partial, target)
+    partial.unlink()
+
+
 def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
                   progress: Callable[[int, int | None], None] | None = None,
                   timeout: float = 30, cancel_event: threading.Event | None = None,
@@ -447,7 +457,7 @@ def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
                 progress(offset, expected_size if expected_size is not None else offset)
             if target.exists():
                 raise FileExistsError(f"Model appeared during download: {target}")
-            os.replace(partial, target)
+            _promote_partial_without_overwrite(partial, target)
             return target
         partial.unlink(missing_ok=True)
         return download_gguf(repo_id, repo_path, destination, progress, timeout, cancel_event,
@@ -543,7 +553,7 @@ def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
             raise ValueError("Downloaded file SHA-256 does not match Hugging Face's published checksum.")
         if target.exists():
             raise FileExistsError(f"Model appeared during download: {target}")
-        os.replace(partial, target)
+        _promote_partial_without_overwrite(partial, target)
         return target
     except DownloadCancelled:
         raise
