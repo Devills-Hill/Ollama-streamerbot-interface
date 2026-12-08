@@ -110,15 +110,14 @@ def _json_get(url: str, *, params=None, timeout=15):
     return payload
 
 
-def get_model_details(repo_id: str, timeout: float = 15) -> dict:
+def get_model_details(repo_id: str, timeout: float = 15, revision: str | None = None) -> dict:
     repo_id = normalize_hf_repo_reference(repo_id)
     model_url = f"{HF_API}/models/{quote(repo_id, safe='/')}"
-    # Use the canonical model-info endpoint without optional blob metadata.
-    # Hugging Face's REST response reliably supplies the immutable revision and
-    # sibling filenames; file sizes are enriched separately from the repository
-    # tree. This avoids making inspection depend on an optional query flag that
-    # can be rejected with HTTP 400 by the Hub.
-    data = _json_get(model_url, timeout=timeout)
+    # The Hub model-info API resolves branch names and tags to an immutable SHA
+    # when the optional revision parameter is supplied. Keep metadata inspection
+    # on the canonical endpoint without optional blob metadata.
+    params = {"revision": revision} if revision else None
+    data = _json_get(model_url, params=params, timeout=timeout)
     if not isinstance(data, dict):
         raise ValueError("Hugging Face returned invalid model metadata.")
     gated = data.get("gated", False)
@@ -127,7 +126,7 @@ def get_model_details(repo_id: str, timeout: float = 15) -> dict:
     card = data.get("cardData") if isinstance(data.get("cardData"), dict) else {}
     license_id = card.get("license") or data.get("license")
     sha = data.get("sha")
-    if not isinstance(sha, str) or not re.fullmatch(r"[0-9a-fA-F]{7,64}", sha):
+    if not isinstance(sha, str) or not re.fullmatch(r"[0-9a-fA-F]{40}", sha):
         sha = None
     return {
         "id": repo_id, "access": access, "gated": bool(gated), "private": bool(private),
