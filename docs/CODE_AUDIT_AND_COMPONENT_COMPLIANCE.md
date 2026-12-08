@@ -242,7 +242,7 @@ The shared viewer-memory reader checked `lstat()` and then reopened the path wit
 
 The legacy desktop application still read and wrote the viewer-memory JSON file directly, bypassing the shared reader's symlink/size protections and using non-atomic writes. In addition, saving the desktop-editable preferred name/interests/community jokes replaced the complete viewer record, silently dropping newer `pp_measurements`, `relationship_context` and `shared_moments` fields.
 
-**Fix:** Desktop inference and the memory editor now use the shared bounded no-follow reader and a new atomic mode-0600 writer. The editable-field merge preserves fields the desktop UI does not expose, including PP history and relationship continuity. Deletion uses the atomic writer, and clearing is serialized with shared reads/writes. Regression tests cover atomic symlink replacement, file permissions and preservation of the non-desktop fields.
+**Fix:** Desktop inference and the memory editor now use the shared bounded no-follow reader and a new atomic writer. On POSIX, the temporary file is created and retained with mode 0600; on Windows, the file uses the current user's filesystem ACLs because Python's chmod API does not provide POSIX permission semantics there. The editable-field merge preserves fields the desktop UI does not expose, including PP history and relationship continuity. Deletion uses the atomic writer, and clearing is serialized with shared reads/writes. Regression tests cover atomic symlink replacement, file permissions and preservation of the non-desktop fields.
 
 ### 1.29 Webapp module contained literal escaped line breaks — critical
 
