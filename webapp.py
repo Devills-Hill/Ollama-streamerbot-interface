@@ -454,6 +454,9 @@ def save_model_selection(payload: object) -> dict:
 
 def start_model_download(payload: object) -> None:
     global MODEL_DOWNLOAD_THREAD, MODEL_DOWNLOAD_CANCEL
+    with MODEL_DOWNLOAD_LOCK:
+        if MODEL_DOWNLOAD["status"] in {"downloading", "cancelling"}:
+            raise RuntimeError("A model download is already running or cancelling.")
     if not isinstance(payload, dict) or set(payload) != {"repo_id", "path", "revision", "size", "sha256"}:
         raise ValueError("Download request requires repo_id, path, revision, size and sha256.")
     repo_id = normalize_hf_repo_reference(payload["repo_id"])
@@ -486,8 +489,8 @@ def start_model_download(payload: object) -> None:
     # download_gguf performs the authoritative free-space check using the
     # remaining bytes after any source-bound partial, avoiding false resume failures.
     with MODEL_DOWNLOAD_LOCK:
-        if MODEL_DOWNLOAD["status"] == "downloading":
-            raise RuntimeError("A model download is already running.")
+        if MODEL_DOWNLOAD["status"] in {"downloading", "cancelling"}:
+            raise RuntimeError("A model download is already running or cancelling.")
         cancel_event = threading.Event()
         MODEL_DOWNLOAD_CANCEL = cancel_event
         MODEL_DOWNLOAD.update({
@@ -525,6 +528,9 @@ def start_model_download(payload: object) -> None:
 def start_model_download_url(payload: object) -> None:
     """Resolve a direct public Hub URL to a pinned catalogue entry before downloading."""
     global MODEL_DOWNLOAD_THREAD, MODEL_DOWNLOAD_CANCEL
+    with MODEL_DOWNLOAD_LOCK:
+        if MODEL_DOWNLOAD["status"] in {"downloading", "cancelling"}:
+            raise RuntimeError("A model download is already running or cancelling.")
     if not isinstance(payload, dict) or set(payload) != {"url"} or not isinstance(payload["url"], str):
         raise ValueError("Paste one direct Hugging Face .gguf file URL.")
     parsed = urlparse(payload["url"].strip())
