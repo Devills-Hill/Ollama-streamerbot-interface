@@ -162,7 +162,7 @@ Python floating-point comparisons with `NaN` are false, so the evaluation runner
 
 When Hugging Face returned HTTP 416 for a retained partial whose byte count matched the remote file, the downloader verified the GGUF signature and checksum, then promoted the partial with `os.replace`. Unlike the normal completion path, this branch did not recheck whether another process had created the destination model after the initial existence check. That could silently replace a user's file.
 
-**Fix:** The HTTP 416 recovery path now performs the same destination-exists guard as normal completion before promotion. A regression test creates a destination file during the mocked 416 response and verifies that the existing file remains untouched and the partial is retained.
+**Fix:** Both normal completion and HTTP 416 recovery now promote verified partials with an atomic same-filesystem hard link, which fails if the destination already exists; the partial name is removed only after the link succeeds. This closes the check/replace race rather than relying on a separate existence check. If hard links are unsupported, promotion fails closed and retains the partial. Regression tests cover an existing destination and successful normal/416 promotion.
 
 ### 1.19 Evaluation launcher accepted noncanonical local llama.cpp URLs — medium
 
