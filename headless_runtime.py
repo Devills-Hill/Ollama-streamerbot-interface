@@ -17,7 +17,7 @@ import requests
 from llama_runtime import llama_chat_completion, llama_response_text, select_loaded_model_id
 from personality import PersonalityEngine
 from character_guide import select_movie_reference
-from character_continuity import load_curiosity_context
+from character_continuity import load_curiosity_context, read_curiosity_store_file
 from streamerbot_connection import StreamerBotConnection
 from streamerbot_protocol import StreamerBotProtocol
 from viewer_memory import ViewerMemory, read_viewer_memory_file
@@ -1093,10 +1093,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         # or progress is invented, and the source file remains inspectable/editable.
         continuity_file = self.data_dir / "character_continuity.json"
         try:
-            curiosity_raw = continuity_file.read_text(encoding="utf-8")
-        except FileNotFoundError:
-            curiosity_raw = '{"interests":[]}'
-        curiosity_context = load_curiosity_context(curiosity_raw, viewer_text)
+            curiosity_store = read_curiosity_store_file(continuity_file)
+        except (OSError, ValueError):
+            curiosity_store = {"interests": []}
+            self._log("Curiosity store was invalid or unsafe; ignored for this reply.")
+        curiosity_context = load_curiosity_context(curiosity_store, viewer_text)
         if curiosity_context:
             system_prompt += "\n\n" + curiosity_context
         if viewer_id:
