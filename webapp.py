@@ -601,6 +601,7 @@ def cancel_model_download() -> None:
         if MODEL_DOWNLOAD["status"] != "downloading" or MODEL_DOWNLOAD_CANCEL is None:
             raise RuntimeError("No model download is currently running.")
         MODEL_DOWNLOAD_CANCEL.set()
+        MODEL_DOWNLOAD["status"] = "cancelling"
 
 
 def _append_audit_event_locked(event: str, metadata: dict | None = None) -> None:
