@@ -383,6 +383,44 @@ class WebDownloadedModelSelectionTests(unittest.TestCase):
             webapp.MODEL_DOWNLOAD = previous_download
 
 
+    def test_cancelling_download_blocks_new_starts_before_hub_lookup(self):
+        state = {"status": "cancelling"}
+        with patch.object(webapp, "MODEL_DOWNLOAD", state), \
+             patch("webapp.get_model_details") as lookup:
+            with self.assertRaisesRegex(RuntimeError, "cancelling"):
+                webapp.start_model_download({})
+            with self.assertRaisesRegex(RuntimeError, "cancelling"):
+                webapp.start_model_download_url({"url": "not a URL"})
+        lookup.assert_not_called()
+
+    def test_cancellation_race_is_rechecked_after_hub_metadata_lookup(self):
+        details = {"access": "public", "sha": "a" * 40}
+        catalogue = [{
+            "path": "nested/model.gguf", "revision": "a" * 40,
+            "size": 100, "sha256": "b" * 64,
+        }]
+        for starter, payload in (
+            (webapp.start_model_download, {
+                "repo_id": "owner/model", "path": "nested/model.gguf",
+                "revision": "a" * 40, "size": 100, "sha256": "b" * 64,
+            }),
+            (webapp.start_model_download_url, {
+                "url": "https://huggingface.co/owner/model/resolve/main/nested/model.gguf",
+            }),
+        ):
+            with self.subTest(starter=starter.__name__), tempfile.TemporaryDirectory() as directory:
+                state = {"status": "idle"}
+                def resolve(*args, **kwargs):
+                    state["status"] = "cancelling"
+                    return details
+                with patch.object(webapp, "MODEL_DOWNLOAD", state), \
+                     patch.object(webapp, "MODEL_DIR", Path(directory)), \
+                     patch("webapp.get_model_details", side_effect=resolve), \
+                     patch("webapp.list_gguf_files", return_value=catalogue):
+                    with self.assertRaisesRegex(RuntimeError, "cancelling"):
+                        starter(payload)
+
+
 class WebModelServiceFailureTests(unittest.TestCase):
     def _server(self):
         server = ThreadingHTTPServer(("127.0.0.1", 0), webapp.Handler)
