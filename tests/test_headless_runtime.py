@@ -21,6 +21,23 @@ class HeadlessRuntimeTests(unittest.TestCase):
             data_dir=Path(tempfile.gettempdir()),
         )
 
+    def test_stream_state_starts_unknown_until_a_lifecycle_event_arrives(self):
+        runtime = self.make_runtime()
+        self.assertEqual(runtime.snapshot()["stream_state"], "unknown")
+        self.assertFalse(runtime.snapshot()["stream_live"])
+
+    def test_stream_state_transitions_only_on_stream_lifecycle_events(self):
+        runtime = self.make_runtime()
+        runtime._handle_event({"source": "Twitch", "type": "StreamOnline", "data": {}}, 0)
+        self.assertEqual(runtime.snapshot()["stream_state"], "live")
+        self.assertTrue(runtime.snapshot()["stream_live"])
+        runtime._handle_event(
+            {"source": "Twitch", "type": "StreamOffline", "data": {}},
+            runtime.session_generation,
+        )
+        self.assertEqual(runtime.snapshot()["stream_state"], "offline")
+        self.assertFalse(runtime.snapshot()["stream_live"])
+
     def test_runtime_log_callback_failure_does_not_escape_or_lose_log(self):
         runtime = self.make_runtime()
         runtime.on_log = Mock(side_effect=RuntimeError("consumer logger failed"))
@@ -50,6 +67,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
 
         self.assertFalse(runtime.connected.is_set())
         self.assertFalse(runtime.stream_live.is_set())
+        self.assertEqual(runtime.snapshot()["stream_state"], "unknown")
         self.assertEqual(runtime.session_generation, 5)
         self.assertEqual(runtime.conversation_history, [])
         self.assertEqual(runtime.event_queue.qsize(), 0)
