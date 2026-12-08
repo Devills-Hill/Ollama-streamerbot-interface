@@ -132,6 +132,14 @@ Both the Qwen recovery block in `docker-up.sh` and the dashboard's `start_model_
 
 **Fix:** Removed both redundant full-size preflights and rely on the downloader's remaining-byte calculation. Regression tests cover a partial with 8 of 12 bytes and only 4 bytes free (resume proceeds), plus insufficient remaining space (rejected before network access). The dashboard reports downloader space failures in its download status.
 
+### 1.16 Evaluation CLI accepted NaN sampling values — medium
+
+**Files:** `tools/evaluate_llama_cpp_models.py`, `tests/test_llama_cpp_evaluation_harness.py`
+
+Python floating-point comparisons with `NaN` are false, so the evaluation runner's range-only checks accepted `temperature=nan`, `top_p=nan` and `repeat_penalty=nan`. It also accepted booleans and fractional values for integer-only `top_k`/`max_tokens` through implicit numeric coercion. Those values could be serialized as non-standard JSON or rejected unpredictably by llama.cpp.
+
+**Fix:** The evaluation option builder now enforces finite numeric floats, rejects booleans, and requires actual integers for `top_k` and `max_tokens`. Regression tests cover NaN, booleans and fractional integer options.
+
 ### 1.15 Model Manager service tests were not fully offline — medium
 
 **Files:** `tests/test_web_model_manager.py`
