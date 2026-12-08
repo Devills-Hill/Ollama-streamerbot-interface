@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 91.12% (318/349 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).
+**Roadmap completion: 91.14% (319/350 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).
 
 ---
 
@@ -1368,4 +1368,5 @@ A dedicated `docker-deploy.sh` updates only the `develop` checkout using `git fe
 - [x] Document isolated local test data setup so test discovery never tries to write to Docker's `/data` path.
 - [ ] Repair/use the host Python environment, install `requirements.txt`, and rerun focused plus full tests with a temporary writable `APP_DATA_DIR`. The host's Python 3.14 `pyexpat` currently fails to load because of an Expat symbol mismatch; the attempted run consequently lacked `websocket-client` and also exposed one authentication-test failure that still needs investigation. The operator has explicitly deferred tests until the bot is running.
 - [x] Rebuild the backend image and restart the deployment without deleting volumes; confirmed container `saint-nr5-web` is healthy, `/healthz` returns HTTP 200, dashboard APIs respond, Streamer.bot 1.0.7 connects, event subscriptions are acknowledged and all 6/6 capability-discovery endpoints succeed.
-- [ ] Start the `llama` service with the Compose `inference` profile (the service is profile-gated, so `docker compose up -d backend` alone does not start it); verify `NVIDIA_GPU_UUID` and `MODEL_FILE` are set, then confirm the selected GGUF is loaded/ready and verify an addressed Twitch message or configured command receives a reply. Preserve persistent model/data volumes; never use `docker compose down -v` or remove volumes.
+- [x] Start the profile-gated `llama` service, set `MODEL_FILE=Qwen3.5-9B-Q4_K_M.gguf` to the GGUF already present in the persistent model volume, and confirm llama.cpp loads it and reaches healthy status on the configured RTX 2070 SUPER deployment. The initial failure was the empty `MODEL_FILE` falling back to the nonexistent `__model_not_selected__.gguf`; corrected without deleting or recreating volumes.
+- [ ] Verify an addressed Twitch message or configured Streamer.bot command receives a real reply from the loaded model. Preserve persistent model/data volumes; never use `docker compose down -v` or remove volumes.
