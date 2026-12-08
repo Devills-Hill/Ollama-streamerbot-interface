@@ -1337,6 +1337,6 @@ A dedicated `docker-deploy.sh` updates only the `develop` checkout using `git fe
 - [x] Add `docs/CODE_AUDIT_AND_COMPONENT_COMPLIANCE.md` recording source findings, official component-documentation checks, fixed defects and remaining verification.
 
 - [ ] Synchronize live-stream state safely when the runtime starts mid-broadcast or reconnects during an ongoing broadcast. Do not treat broadcaster authentication as proof that the channel is live; use a documented status source or retain a conservative, explicit unavailable state.
-- [x] Bind resumable GGUF partial-download state to the repository ID, file path and immutable commit revision. Partial paths are source-specific, mutable branch names are rejected, and regression coverage proves same-filename downloads from different repositories cannot reuse partial bytes.
+- [x] Bind resumable GGUF partial-download state to the repository ID, file path and full immutable commit SHA. Direct `resolve/main` and tag URLs are resolved through the Hub API and catalogue to that SHA before download; mutable names never reach the downloader. Regression coverage proves same-filename downloads from different sources cannot reuse partial bytes.
 
 **Audit status:** Source changes and regression tests are committed; test execution, Docker build, GPU validation, live Hugging Face transfer and real Streamer.bot/Twitch verification remain pending. No GitHub Actions were used.
