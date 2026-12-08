@@ -337,6 +337,8 @@ The Streamer.bot Python command bridge remains a separate standard-library clien
 
 ## 4. Verification still required
 
+The live roadmap currently has 31 unchecked items: 30 are execution/validation tasks (automated tests, builds, browser checks, model downloads, GPU and live Streamer.bot/Twitch verification), and one is a development follow-up to replace the standard-library HTTP server before any exposure beyond the trusted LAN. The separate live-stream-state item is complete: the runtime deliberately reports `unknown` until it receives a fresh lifecycle event, because Streamer.bot's documented request API does not expose a current-live query.
+
 The following were not executed as part of this source audit:
 - Python unittest suites.
 - Python compilation and shell syntax checks.
