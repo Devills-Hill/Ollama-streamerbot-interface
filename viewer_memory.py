@@ -260,6 +260,14 @@ def read_viewer_memory_file(path: str | Path, retention_days: int = 0) -> str:
     target = Path(path)
     with VIEWER_MEMORY_FILE_LOCK:
         try:
+            path_metadata = target.lstat()
+        except FileNotFoundError:
+            return "{}"
+        except OSError as exc:
+            raise ValueError("Viewer memory file cannot be inspected safely.") from exc
+        if stat.S_ISLNK(path_metadata.st_mode) or not stat.S_ISREG(path_metadata.st_mode):
+            raise ValueError("Viewer memory must be a regular, non-symlink file.")
+        try:
             descriptor = os.open(target, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
         except FileNotFoundError:
             return "{}"
