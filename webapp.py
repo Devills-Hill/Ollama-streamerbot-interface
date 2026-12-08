@@ -825,6 +825,24 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def request_host_is_local(self) -> bool:
+        """Reject attacker-controlled public Host names, including DNS-rebinding origins."""
+        try:
+            parsed = urlsplit("//" + self.headers.get("Host", ""))
+            hostname = (parsed.hostname or "").rstrip(".").casefold()
+            if (not hostname or parsed.username or parsed.password or parsed.path
+                    or parsed.query or parsed.fragment):
+                return False
+            if hostname in {"localhost", "host.docker.internal"}:
+                return True
+            try:
+                address = ipaddress.ip_address(hostname)
+            except ValueError:
+                return False
+            return address.is_private or address.is_loopback
+        except ValueError:
+            return False
+
     def authorized(self) -> bool:
         if WEB_AUTH_MODE == "lan":
             try:
@@ -861,6 +879,9 @@ class Handler(BaseHTTPRequestHandler):
             return False
 
     def do_GET(self):
+        if not self.request_host_is_local():
+            self.send_json(421, {"error": "Request Host must be a local address"})
+            return
         # Container liveness probe: reveals no dependency, model, configuration,
         # or credential information and does not require bearer authentication.
         if self.path == "/healthz":
@@ -965,6 +986,9 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(404, {"error": "Unknown API endpoint"})
 
     def do_POST(self):
+        if not self.request_host_is_local():
+            self.send_json(421, {"error": "Request Host must be a local address"})
+            return
         if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute"}:
             self.send_json(404, {"error": "Unknown API endpoint"})
             return
@@ -1209,6 +1233,9 @@ class Handler(BaseHTTPRequestHandler):
 
 
     def do_DELETE(self):
+        if not self.request_host_is_local():
+            self.send_json(421, {"error": "Request Host must be a local address"})
+            return
         if not self.authorized():
             self.send_json(401, {"error": "Authentication required"})
             return
