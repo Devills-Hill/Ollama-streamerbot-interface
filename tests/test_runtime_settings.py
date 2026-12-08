@@ -47,9 +47,17 @@ class RuntimeSettingsTests(unittest.TestCase):
             "http://example.com:8081/v1",
             "http://user:pass@127.0.0.1:8081/v1",
             "http://127.0.0.1:8081/v1?token=x",
+            "http://127.0.0.1:8081/v1//",
+            "http://127.0.0.1:8081/v1/extra",
+            "http://127.0.0.1:99999/v1",
+            "http://127.0.0.1:bad/v1",
         ):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 validate_local_llama_url(value)
+
+    def test_inference_url_allows_only_the_canonical_optional_trailing_slash(self):
+        self.assertEqual(validate_local_llama_url("http://127.0.0.1:8081/v1/"),
+                         "http://127.0.0.1:8081/v1/")
 
     def test_only_explicit_internal_inference_hosts_are_allowed(self):
         self.assertEqual(
