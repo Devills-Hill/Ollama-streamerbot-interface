@@ -64,6 +64,14 @@ The persistent curiosity store was read directly from disk without rejecting sym
 
 **Fix:** Added a shared reader using `O_NOFOLLOW` where available, regular-file validation, a 64 KiB size cap and UTF-8 validation. Both dashboard and runtime use it; the runtime fails closed and ignores unsafe content rather than losing the chat reply. Added tests for missing, oversized and symlinked files, plus dictionary-backed context.
 
+### 1.9 LAN-authenticated mutation endpoints lacked CSRF protections — high
+
+**Files:** `webapp.py`, `tests/test_webapp.py`
+
+LAN mode authorizes clients by private/loopback source address. The API previously accepted state-changing POST bodies without checking their media type or browser request origin, and bodyless runtime start/stop routes were also callable by a cross-site form submission from a page opened on the same LAN.
+
+**Fix:** All POST and DELETE mutations now reject browser `Sec-Fetch-Site: cross-site` requests and validate any supplied `Origin` against the request Host and port. JSON-body POST endpoints require `Content-Type: application/json`; bodyless runtime start/stop remain bodyless but still receive the origin check. Non-browser clients without an Origin header remain supported, including the Streamer.bot command bridge. Regression tests cover same-origin, cross-origin, no-Origin client, cross-site bodyless mutation and `text/plain` rejection.
+
 ### 1.8 Resumable GGUF partials were not bound to their source — high
 
 **Files:** `model_manager.py`, `docker-up.sh`, `tests/test_model_manager.py`
@@ -137,7 +145,7 @@ The backup restore path uses Python's `tarfile` extraction `data` filter. This i
 
 ### Dashboard, API and persistent state
 
-Reviewed the dashboard's API routes, token/LAN authorization paths, settings validation, atomic JSON persistence, audit logging, model-download controls, viewer-memory handling, and character-continuity routes.
+Reviewed the dashboard's API routes, token/LAN authorization paths, settings validation, atomic JSON persistence, audit logging, model-download controls, viewer-memory handling, and character-continuity routes. LAN-mode mutation requests now also enforce browser Origin/Fetch Metadata checks and JSON content types to prevent cross-site state changes from pages loaded on the same private network.
 
 Dynamic dashboard values are inserted through DOM text/value properties rather than interpolated into executable HTML. The settings and memory paths use bounded validation and atomic replacement. Viewer memory is keyed by stable numeric Twitch user ID; relationship notes are owner-entered and only supplied for the matching viewer. Curiosity cards are bounded and only relevant cards are inserted into the prompt.
 
