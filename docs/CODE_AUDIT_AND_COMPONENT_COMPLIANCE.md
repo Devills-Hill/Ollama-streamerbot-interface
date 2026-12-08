@@ -78,7 +78,7 @@ LAN mode authorizes clients by private/loopback source address. The API previous
 
 A partial download was named only from the destination filename. Two different repositories, paths or revisions that install to the same filename could therefore reuse the same byte prefix. The downloader also accepted mutable branch names, so the partial identity could not guarantee an immutable source.
 
-**Fix:** Partial filenames now include a truncated SHA-256 identity of repository ID, repository path and immutable commit SHA. The downloader accepts only 7–64 character hexadecimal commit IDs. The automatic Qwen recovery uses the model repository revision `bdc3d03184b1bc6faf697517fa48980878915111`, rather than the mutable `main` branch. Tests cover same-name cross-repository isolation and rejection of mutable branch names.
+**Fix:** Partial filenames now include a truncated SHA-256 identity of repository ID, repository path and immutable commit SHA. The downloader accepts only full 40-character hexadecimal commit IDs; abbreviated SHAs and mutable branch names are rejected. The automatic Qwen recovery uses the model repository revision `bdc3d03184b1bc6faf697517fa48980878915111`, rather than the mutable `main` branch. Tests cover same-name cross-repository isolation and rejection of mutable branch names.
 
 **Compatibility:** Legacy unbound partial files are not resumed or automatically deleted; their provenance is unknowable. They can be inspected and removed manually after confirming they are no longer needed.
 
