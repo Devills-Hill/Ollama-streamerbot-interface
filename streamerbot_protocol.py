@@ -259,8 +259,12 @@ class StreamerBotProtocol:
         # (None, [], "", 0, False) must not masquerade as an empty event.
         metadata = packet.get("event", {})
         if isinstance(metadata, dict):
-            source = str(metadata.get("source") or "").strip()
-            event_type = str(metadata.get("type") or "").strip()
+            source_value = metadata.get("source")
+            type_value = metadata.get("type")
+            if not isinstance(source_value, str) or not isinstance(type_value, str):
+                raise TypeError("event source and type fields must be strings")
+            source = source_value.strip()
+            event_type = type_value.strip()
             if not source or not event_type:
                 raise ValueError("event metadata must contain non-empty source and type fields")
         elif isinstance(metadata, str):
