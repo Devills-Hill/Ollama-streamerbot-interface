@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 90.24% (296/328 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).
+**Roadmap completion: NaN% (0/0 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).
 
 ---
 
@@ -1334,6 +1334,7 @@ A dedicated `docker-deploy.sh` updates only the `develop` checkout using `git fe
 - [x] Canonicalize Streamer.bot event-category names to the protocol's expected source casing (for example `twitch` to `Twitch` and `youTube` to `YouTube`), merge case variants, and keep dashboard checkbox persistence and desktop migration case-insensitive; add parser/settings regression coverage.
 - [x] Align the desktop runtime with offline addressed-chat behaviour, exact bot-mention boundaries and direct reply-target matching; add lifecycle regression tests.
 - [x] Invalidate desktop queued/in-flight replies and clear chat-rhythm state on every WebSocket transport teardown; make event reactions live-only and bind their workers to the event's originating session generation.
+- [x] Treat the headless transport's `Reconnecting` status as a session boundary even though its connection flag is already cleared; advance generation, discard queued events/replies and clear stream-local context.
 - [x] Enforce the documented Docker Compose v2.20.0 minimum in both startup and deployment scripts.
 - [x] Add a shared character-continuity file reader with no-follow symlink protection, regular-file validation, a 64 KiB cap and fail-closed runtime handling; add missing/oversize/symlink regression tests.
 - [x] Protect LAN dashboard access against DNS rebinding with local Host validation; protect POST/DELETE mutations with Origin/Fetch Metadata checks; require JSON content types for JSON-body endpoints; add regression coverage while preserving non-browser command-bridge clients.
