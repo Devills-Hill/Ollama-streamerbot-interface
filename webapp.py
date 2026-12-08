@@ -835,6 +835,31 @@ class Handler(BaseHTTPRequestHandler):
         supplied = self.headers.get("Authorization", "")
         return secrets.compare_digest(supplied, "Bearer " + TOKEN)
 
+    def mutation_origin_allowed(self) -> bool:
+        """Reject browser cross-origin mutations while allowing non-browser clients."""
+        fetch_site = self.headers.get("Sec-Fetch-Site", "").strip().casefold()
+        if fetch_site == "cross-site":
+            return False
+        origin = self.headers.get("Origin")
+        if not origin:
+            # Streamer.bot command bridge and other local API clients do not send Origin.
+            return True
+        try:
+            parsed_origin = urlsplit(origin)
+            request_host = urlsplit("//" + self.headers.get("Host", ""))
+            if (parsed_origin.scheme not in {"http", "https"} or not parsed_origin.hostname
+                    or not request_host.hostname or parsed_origin.username or parsed_origin.password
+                    or parsed_origin.path not in {"", "/"} or parsed_origin.query or parsed_origin.fragment):
+                return False
+            origin_port = parsed_origin.port or (443 if parsed_origin.scheme == "https" else 80)
+            request_port = request_host.port or origin_port
+            return (
+                parsed_origin.hostname.casefold() == request_host.hostname.casefold()
+                and origin_port == request_port
+            )
+        except ValueError:
+            return False
+
     def do_GET(self):
         # Container liveness probe: reveals no dependency, model, configuration,
         # or credential information and does not require bearer authentication.
@@ -946,6 +971,14 @@ class Handler(BaseHTTPRequestHandler):
         if not self.authorized():
             self.send_json(401, {"error": "Authentication required"})
             return
+        if not self.mutation_origin_allowed():
+            self.send_json(403, {"error": "Cross-origin mutation request rejected"})
+            return
+        if self.path not in {"/api/v1/runtime/start", "/api/v1/runtime/stop"}:
+            content_type = self.headers.get("Content-Type", "").split(";", 1)[0].strip().casefold()
+            if content_type != "application/json":
+                self.send_json(415, {"error": "Content-Type must be application/json"})
+                return
         if self.path == "/api/v1/runtime/start":
             try:
                 runtime = get_runtime()
@@ -1178,6 +1211,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_DELETE(self):
         if not self.authorized():
             self.send_json(401, {"error": "Authentication required"})
+            return
+        if not self.mutation_origin_allowed():
+            self.send_json(403, {"error": "Cross-origin mutation request rejected"})
             return
         match = re.fullmatch(r"/api/v1/viewers/([0-9]{1,32})", self.path)
         if not match:
