@@ -50,6 +50,7 @@ services:
       retries: 3
       start_period: 120s
     command:
+      - --jinja
       - --model
       - /models/${MODEL_FILE:-__model_not_selected__.gguf}
       - --host
