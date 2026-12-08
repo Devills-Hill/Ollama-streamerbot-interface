@@ -471,6 +471,8 @@ class WebAccessModeTests(unittest.TestCase):
             ("localhost:8000", True),
             ("attacker.example:8000", False),
             ("8.8.8.8:8000", False),
+            ("127.0.0.1:99999", False),
+            ("127.0.0.1:bad", False),
         ):
             handler.headers = {"Host": host}
             with self.subTest(host=host):
