@@ -462,6 +462,20 @@ class WebAccessModeTests(unittest.TestCase):
         handler.headers = {}
         self.assertTrue(handler.mutation_origin_allowed())
 
+    def test_request_host_guard_accepts_local_addresses_and_rejects_public_domains(self):
+        handler = object.__new__(webapp.Handler)
+        for host, expected in (
+            ("127.0.0.1:8000", True),
+            ("192.168.1.20:8000", True),
+            ("[::1]:8000", True),
+            ("localhost:8000", True),
+            ("attacker.example:8000", False),
+            ("8.8.8.8:8000", False),
+        ):
+            handler.headers = {"Host": host}
+            with self.subTest(host=host):
+                self.assertEqual(handler.request_host_is_local(), expected)
+
 
 class LlamaReadinessTests(unittest.TestCase):
     def test_reports_model_loading_when_health_endpoint_returns_503(self):
@@ -513,6 +527,23 @@ class WebHealthEndpointTests(unittest.TestCase):
                 self.assertEqual(response.status, 200)
                 self.assertEqual(response.headers.get("Cache-Control"), "no-store")
                 self.assertEqual(response.read(), b'{"status": "ok"}')
+        finally:
+            server.shutdown()
+            server.server_close()
+            worker.join(timeout=2)
+
+    def test_healthz_rejects_public_host_header(self):
+        server = ThreadingHTTPServer(("127.0.0.1", 0), webapp.Handler)
+        worker = threading.Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        try:
+            request = urllib.request.Request(
+                f"http://127.0.0.1:{server.server_port}/healthz",
+                headers={"Host": "attacker.example"},
+            )
+            with self.assertRaises(urllib.error.HTTPError) as caught:
+                urllib.request.urlopen(request, timeout=2)
+            self.assertEqual(caught.exception.code, 421)
         finally:
             server.shutdown()
             server.server_close()
