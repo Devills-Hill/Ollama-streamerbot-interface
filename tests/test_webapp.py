@@ -445,6 +445,23 @@ class WebAccessModeTests(unittest.TestCase):
             handler.headers = {"Authorization": "Bearer wrong"}
             self.assertFalse(handler.authorized())
 
+    def test_mutation_origin_guard_rejects_cross_origin_and_allows_same_origin_or_cli(self):
+        handler = object.__new__(webapp.Handler)
+        handler.headers = {
+            "Origin": "https://attacker.example",
+            "Host": "127.0.0.1:8000",
+            "Sec-Fetch-Site": "cross-site",
+        }
+        self.assertFalse(handler.mutation_origin_allowed())
+        handler.headers = {
+            "Origin": "http://127.0.0.1:8000",
+            "Host": "127.0.0.1:8000",
+            "Sec-Fetch-Site": "same-origin",
+        }
+        self.assertTrue(handler.mutation_origin_allowed())
+        handler.headers = {}
+        self.assertTrue(handler.mutation_origin_allowed())
+
 
 class LlamaReadinessTests(unittest.TestCase):
     def test_reports_model_loading_when_health_endpoint_returns_503(self):
@@ -586,6 +603,43 @@ class WebRuntimeControlTests(unittest.TestCase):
                 self.assertEqual(response.status, 202)
                 self.assertTrue(json.loads(response.read())["started"])
         runtime.start.assert_called_once()
+
+    def test_lan_mode_rejects_cross_site_bodyless_runtime_mutation(self):
+        base = self._server()
+        runtime = Mock()
+        original = webapp.RUNTIME
+        webapp.RUNTIME = runtime
+        try:
+            request = urllib.request.Request(
+                base + "/api/v1/runtime/stop",
+                data=b"",
+                method="POST",
+                headers={"Origin": "http://attacker.example", "Sec-Fetch-Site": "cross-site"},
+            )
+            with patch.object(webapp, "WEB_AUTH_MODE", "lan"):
+                with self.assertRaises(urllib.error.HTTPError) as caught:
+                    urllib.request.urlopen(request, timeout=2)
+            self.assertEqual(caught.exception.code, 403)
+            runtime.stop.assert_not_called()
+        finally:
+            webapp.RUNTIME = original
+
+    def test_json_mutation_rejects_simple_text_plain_content_type(self):
+        base = self._server()
+        request = urllib.request.Request(
+            base + "/api/v1/character/continuity/reset",
+            data=b"{}",
+            method="POST",
+            headers={
+                "Authorization": "Bearer " + webapp.TOKEN,
+                "Content-Type": "text/plain",
+            },
+        )
+        with patch("webapp.save_character_continuity") as save:
+            with self.assertRaises(urllib.error.HTTPError) as caught:
+                urllib.request.urlopen(request, timeout=2)
+        self.assertEqual(caught.exception.code, 415)
+        save.assert_not_called()
 
     def test_authenticated_stream_context_clear_endpoint_clears_and_audits_ephemeral_runtime_state(self):
         base = self._server()
