@@ -231,7 +231,7 @@ class ViewerMemory:
             event_key = item["event"]
             every = item["every"]
             note = item["note"]
-            if not isinstance(event_key, str) or not re.fullmatch(r"[a-z0-9_-]{1,24}/[a-zA-Z0-9_-]{1,48}", event_key):
+            if not isinstance(event_key, str) or not re.fullmatch(r"[a-zA-Z0-9_-]{1,24}/[a-zA-Z0-9_-]{1,48}", event_key):
                 raise ValueError("Milestone event must use source/event form, e.g. twitch/Follow.")
             if not isinstance(every, int) or isinstance(every, bool) or not 1 <= every <= 100000:
                 raise ValueError("Milestone interval must be an integer from 1 to 100000.")
