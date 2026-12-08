@@ -108,6 +108,7 @@ class LlamaCppBackendTests(unittest.TestCase):
         )
         self.assertEqual(command[0], "llama-server")
         self.assertIn("--model", command)
+        self.assertIn("--jinja", command)
         self.assertIn("/models/number5.Q4_K_M.gguf", command)
         self.assertEqual(command[command.index("--device") + 1], "CUDA0")
         self.assertEqual(command[command.index("--ctx-size") + 1], "4096")
