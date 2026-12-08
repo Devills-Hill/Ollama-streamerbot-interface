@@ -24,6 +24,12 @@ class StreamLifecycleTests(unittest.TestCase):
         bot.stream_topic_turn = 4
         bot.current_personality_state = "angry"
         bot.personality_state_remaining_turns = 3
+        bot.connected = threading.Event()
+        bot.connected.set()
+        bot.stop_event = threading.Event()
+        bot.lifecycle_lock = threading.Lock()
+        bot.ws = None
+        bot.status = Mock()
         bot.stream_is_live = True
         bot.stream_session_generation = 0
         bot.chat_activity_lock = threading.Lock()
@@ -75,6 +81,12 @@ class StreamLifecycleTests(unittest.TestCase):
         self.assertFalse(bot.stream_is_live)
         self.assertEqual(list(bot.chat_activity_times), [])
         self.assertEqual(list(bot.viewer_reply_times), [])
+
+    def test_stop_resets_session_synchronously(self):
+        bot = self.make_bot()
+        bot.stop()
+        self.assert_cleared(bot)
+        bot.status.assert_called_once_with("Disconnected")
 
     def test_event_reactions_are_live_only_and_keep_their_originating_generation(self):
         bot = object.__new__(Chatbot)
