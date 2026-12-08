@@ -11,6 +11,26 @@ from viewer_memory import ViewerMemory, read_viewer_memory_file
 
 
 class ViewerMemoryTests(unittest.TestCase):
+    def test_desktop_edit_merge_preserves_pp_and_relationship_history(self):
+        raw = json.dumps({
+            "1001": {
+                "preferred_name": "Ada",
+                "interests": ["robotics"],
+                "pp_measurements": [4, 12, 27],
+                "relationship_context": ["long-time community regular"],
+                "shared_moments": ["helped test the bot"],
+            }
+        })
+        updated = ViewerMemory.merge_owner_editable_fields(
+            raw, "1001", "Ada Lovelace", ["AI"], ["robot joke"],
+        )
+        self.assertEqual(updated["1001"]["preferred_name"], "Ada Lovelace")
+        self.assertEqual(updated["1001"]["interests"], ["AI"])
+        self.assertEqual(updated["1001"]["community_jokes"], ["robot joke"])
+        self.assertEqual(updated["1001"]["pp_measurements"], [4, 12, 27])
+        self.assertEqual(updated["1001"]["relationship_context"], ["long-time community regular"])
+        self.assertEqual(updated["1001"]["shared_moments"], ["helped test the bot"])
+
     def test_owner_confirmed_relationship_notes_are_validated_and_scoped(self):
         raw = json.dumps({
             "1001": {"preferred_name": "Ada", "relationship_context": ["Regular robotics collaborator"],
