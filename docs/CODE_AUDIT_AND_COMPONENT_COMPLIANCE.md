@@ -148,6 +148,14 @@ Python floating-point comparisons with `NaN` are false, so the evaluation runner
 
 **Fix:** The evaluation option builder now enforces finite numeric floats, rejects booleans, and requires actual integers for `top_k` and `max_tokens`. Regression tests cover NaN, booleans and fractional integer options.
 
+### 1.19 Evaluation launcher accepted noncanonical local llama.cpp URLs — medium
+
+**Files:** `llama_runtime.py`, `tests/test_llama_runtime.py`
+
+`build_model_evaluation_command` performed a weaker localhost-only URL check than the shared llama.cpp client and the evaluation runner. It accepted arbitrary local paths (for example `/admin` or `/v1/extra`) and malformed/out-of-range ports, then launched a runner that would later reject the URL or query an unintended local endpoint.
+
+**Fix:** The launcher now calls `validate_local_llama_url`, enforcing the same loopback host, HTTP scheme, valid port, exact `/v1` path, and no credentials/query/fragment as the runtime client. Regression tests cover valid and invalid local URLs.
+
 ### 1.18 Completed-partial recovery could overwrite a concurrently created model — high
 
 **Files:** `model_manager.py`, `tests/test_model_manager.py`
