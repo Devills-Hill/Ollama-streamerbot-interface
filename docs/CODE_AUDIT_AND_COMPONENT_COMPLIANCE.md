@@ -204,6 +204,14 @@ The dashboard already contained a dedicated `cancelling` display state and the d
 
 **Fix:** The cancellation endpoint now changes the status to `cancelling` under the same lock as the cancellation signal. The worker changes it to `cancelled` when it has safely closed and retained the partial file. A regression test verifies the visible state and rejects a second cancellation request while the worker is unwinding.
 
+### 1.25 Event normalizer accepted missing required Streamer.bot envelope fields — medium
+
+**Files:** `streamerbot_protocol.py`, `tests/test_streamerbot_protocol.py`
+
+Streamer.bot documents each event envelope with `event.source` and `event.type` as required string fields. The normalizer previously defaulted a missing `event` object to `{}` and accepted an empty object, producing an event with blank source and type. Such malformed packets could silently pass transport validation and be discarded or misclassified downstream instead of being rejected at the boundary.
+
+**Fix:** Object-form event metadata must now contain non-empty source and type fields. The legacy string-form compatibility path remains available but requires a non-empty event name. Regression tests cover missing metadata and each missing required field.
+
 ### 1.24 Desktop runtime did not filter test stream lifecycle events — medium
 
 **Files:** `streamerbot_ai.py`, `tests/test_stream_lifecycle.py`
