@@ -26,6 +26,20 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(runtime.snapshot()["stream_state"], "unknown")
         self.assertFalse(runtime.snapshot()["stream_live"])
 
+    def test_test_lifecycle_events_do_not_change_real_stream_state(self):
+        runtime = self.make_runtime()
+        runtime._handle_event({
+            "source": "Twitch", "type": "StreamOnline", "data": {"isTest": True},
+        }, 0)
+        self.assertEqual(runtime.snapshot()["stream_state"], "unknown")
+        self.assertFalse(runtime.snapshot()["stream_live"])
+
+        runtime._handle_event({
+            "source": "Twitch", "type": "StreamOffline", "data": {"isTest": True},
+        }, 0)
+        self.assertEqual(runtime.snapshot()["stream_state"], "unknown")
+        self.assertFalse(runtime.snapshot()["stream_live"])
+
     def test_stream_state_transitions_only_on_stream_lifecycle_events(self):
         runtime = self.make_runtime()
         runtime._handle_event({"source": "Twitch", "type": "StreamOnline", "data": {}}, 0)
