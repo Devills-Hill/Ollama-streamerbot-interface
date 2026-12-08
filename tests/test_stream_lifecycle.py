@@ -88,6 +88,48 @@ class StreamLifecycleTests(unittest.TestCase):
         self.assert_cleared(bot)
         bot.status.assert_called_once_with("Disconnected")
 
+    def test_start_waits_for_a_stopping_worker_before_restarting(self):
+        bot = self.make_bot()
+        bot.stop_event.set()
+
+        class PreviousWorker:
+            def __init__(self):
+                self.alive = True
+                self.joined = False
+
+            def is_alive(self):
+                return self.alive
+
+            def join(self, timeout=None):
+                self.joined = True
+                self.alive = False
+
+        class StubThread:
+            def __init__(self, target, **kwargs):
+                self.target = target
+                self.kwargs = kwargs
+                self.started = False
+
+            def start(self):
+                self.started = True
+
+            def is_alive(self):
+                return self.started
+
+        previous = PreviousWorker()
+        bot.worker = previous
+        bot.reply_thread = None
+        bot.proactive_thread = None
+        with patch("streamerbot_ai.threading.Thread", StubThread):
+            bot.start()
+
+        self.assertTrue(previous.joined)
+        self.assertFalse(bot.stop_event.is_set())
+        self.assertIsInstance(bot.worker, StubThread)
+        self.assertTrue(bot.worker.started)
+        self.assertTrue(bot.reply_thread.started)
+        self.assertTrue(bot.proactive_thread.started)
+
     def test_event_reactions_are_live_only_and_keep_their_originating_generation(self):
         bot = object.__new__(Chatbot)
         bot.settings = Settings(
