@@ -1369,4 +1369,8 @@ A dedicated `docker-deploy.sh` updates only the `develop` checkout using `git fe
 ### Syntax repair and deployment recovery — December 8, 2026
 
 - [x] Correct the unterminated character-bible string and malformed regression-test context managers/viewer fixture in `character_guide.py`, `tests/test_headless_runtime.py`, `tests/test_webapp.py` and `tests/test_streamerbot_validation.py`.
-- [ ] Pull the repair on the deployment host, run `compileall` and the full test suite, then rebuild/restart the backend and verify a healthy container. The prior deployment attempt exposed these syntax errors and left the backend restarting; persistent model/data volumes must be preserved.
+- [x] Confirm the deployment checkout is on `develop` at the repaired revision and that `python3 -m compileall -q .` completes successfully.
+- [x] Fix test-discovered regressions in GGUF quantization parsing, known-size disk-space preflight, Streamer.bot missing-field validation and canonical event-category persistence; accept case-insensitive source names in owner-curated community milestones.
+- [x] Document isolated local test data setup so test discovery never tries to write to Docker's `/data` path.
+- [ ] Create/use the project virtual environment, install `requirements.txt`, and rerun focused plus full tests with a temporary writable `APP_DATA_DIR`. The first host run used system Python 3.14 without `websocket-client`, so 29 import/environment errors and the remaining failures are not yet a clean validation result.
+- [ ] After all automated tests pass, rebuild/restart the backend and verify a healthy container, model readiness and Streamer.bot connection. Preserve persistent model/data volumes; do not use `docker compose down -v` or remove volumes.
