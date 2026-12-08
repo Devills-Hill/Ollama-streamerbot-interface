@@ -143,7 +143,6 @@ if [[ -z "$MODEL_FILE" ]]; then
   if [[ "$LEGACY_MODEL_ID" == "Qwen3.5-9B-Q4_K_M.gguf" ]]; then
     info "Qwen GGUF is missing; downloading the verified model into the persistent models volume (about 5.63 GB)..."
     docker compose exec -T backend python -c '
-import shutil
 from pathlib import Path
 from model_manager import download_gguf
 
@@ -170,8 +169,7 @@ if target.exists():
         raise SystemExit(0)
     target.unlink()
 
-if shutil.disk_usage(destination).free < int(expected_size * 1.05):
-    raise SystemExit("Not enough free space in the persistent models volume for the 5.63 GB Qwen GGUF.")
+# download_gguf checks free space for only the remaining source-bound partial bytes.
 def progress(done, total):
     if done == total or done % (256 * 1024 * 1024) < 1024 * 1024:
         print(f"Qwen GGUF download: {done:,}/{total or expected_size:,} bytes", flush=True)
