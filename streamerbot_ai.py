@@ -156,7 +156,11 @@ class Chatbot(PersonalityEngine, StreamerBotProtocol, ViewerMemory):
         """Start one socket supervisor and at most one reply consumer."""
         with self.lifecycle_lock:
             if self.worker and self.worker.is_alive():
-                return
+                if not self.stop_event.is_set():
+                    return
+                self.worker.join(timeout=5.0)
+                if self.worker.is_alive():
+                    raise RuntimeError("Previous Streamer.bot worker is still shutting down; retry Start shortly.")
             self.stop_event.clear()
             self.worker = threading.Thread(target=self._run_socket, daemon=True)
             self.worker.start()
