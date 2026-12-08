@@ -1,6 +1,10 @@
 """Stream lifecycle reset regression tests."""
 import threading
 import unittest
+from collections import deque
+from unittest.mock import Mock, patch
+
+from runtime_settings import Settings
 
 from streamerbot_ai import Chatbot
 
@@ -22,6 +26,10 @@ class StreamLifecycleTests(unittest.TestCase):
         bot.personality_state_remaining_turns = 3
         bot.stream_is_live = True
         bot.stream_session_generation = 0
+        bot.chat_activity_lock = threading.Lock()
+        bot.chat_activity_times = deque([1.0])
+        bot.viewer_reply_times = deque([1.0])
+        bot.last_chat_activity = 1.0
         import queue
         bot.reply_queue = queue.Queue()
         bot.reply_queue.put(("viewer", "old prompt", "123", "viewer", 0))
@@ -59,6 +67,45 @@ class StreamLifecycleTests(unittest.TestCase):
         self.assertTrue(Chatbot.reply_session_is_current(5, 5, True, False))
         self.assertFalse(Chatbot.reply_session_is_current(5, 5, False, True))
         self.assertTrue(Chatbot.reply_session_is_current(5, 5, True, True))
+
+    def test_transport_disconnect_invalidates_replies_and_clears_chat_rhythm(self):
+        bot = self.make_bot()
+        bot._handle_transport_disconnect()
+        self.assert_cleared(bot)
+        self.assertFalse(bot.stream_is_live)
+        self.assertEqual(list(bot.chat_activity_times), [])
+        self.assertEqual(list(bot.viewer_reply_times), [])
+
+    def test_event_reactions_are_live_only_and_keep_their_originating_generation(self):
+        bot = object.__new__(Chatbot)
+        bot.settings = Settings(
+            event_reactions_enabled=True,
+            event_reaction_categories_json='["community"]',
+            event_reaction_cooldown_seconds=1,
+            event_reaction_max_per_hour=2,
+        )
+        bot.connected = threading.Event()
+        bot.connected.set()
+        bot.stream_is_live = False
+        bot.stream_session_generation = 5
+        bot.event_reaction_times = []
+        bot.event_reaction_lock = threading.Lock()
+        bot.log = Mock()
+        bot._send_reply = Mock()
+        event = bot.normalize_event({
+            "event": {"source": "Twitch", "type": "Follow"},
+            "data": {},
+        })
+        with patch("streamerbot_ai.threading.Thread") as thread_factory:
+            bot._maybe_react_to_event(event)
+            thread_factory.assert_not_called()
+            bot.stream_is_live = True
+            bot._maybe_react_to_event(event)
+            thread_factory.assert_called_once()
+            worker = thread_factory.call_args.kwargs["target"]
+            bot.stream_session_generation = 6
+            worker()
+        bot._send_reply.assert_not_called()
 
     def test_direct_reply_target_does_not_confuse_thread_root(self):
         self.assertEqual(
