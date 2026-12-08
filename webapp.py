@@ -883,7 +883,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             parsed_origin = urlsplit(origin)
             request_host = urlsplit("//" + self.headers.get("Host", ""))
-            if (parsed_origin.scheme not in {"http", "https"} or not parsed_origin.hostname
+            if (parsed_origin.scheme != "http" or not parsed_origin.hostname
                     or not request_host.hostname or parsed_origin.username or parsed_origin.password
                     or parsed_origin.path not in {"", "/"} or parsed_origin.query or parsed_origin.fragment):
                 return False
