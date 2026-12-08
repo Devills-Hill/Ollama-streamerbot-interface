@@ -570,8 +570,8 @@ def start_model_download_url(payload: object) -> None:
     checksum = selected["sha256"]
 
     with MODEL_DOWNLOAD_LOCK:
-        if MODEL_DOWNLOAD["status"] == "downloading":
-            raise RuntimeError("A model download is already running.")
+        if MODEL_DOWNLOAD["status"] in {"downloading", "cancelling"}:
+            raise RuntimeError("A model download is already running or cancelling.")
         cancel_event = threading.Event()
         MODEL_DOWNLOAD_CANCEL = cancel_event
         MODEL_DOWNLOAD.update({"status":"downloading","repo_id":repo_id,"path":path,
