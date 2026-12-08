@@ -361,15 +361,23 @@ class WebDownloadedModelSelectionTests(unittest.TestCase):
         try:
             state = {"status": "completed", "repo_id": "owner/model", "path": "model.gguf",
                      "downloaded": 4, "total": 4, "error": "", "result": "model.gguf"}
+            details = {"id": "owner/model", "access": "public", "sha": "a" * 40}
+            catalogue = [{"path": "model.gguf", "revision": "a" * 40,
+                          "size": 123, "sha256": "b" * 64}]
             with patch.object(webapp, "MODEL_DOWNLOAD", state), \
                  patch.object(webapp, "MODEL_DOWNLOAD_THREAD", Mock(is_alive=lambda: True)), \
+                 patch("webapp.get_model_details", return_value=details) as lookup, \
+                 patch("webapp.list_gguf_files", return_value=catalogue) as list_files, \
                  patch("webapp.threading.Thread", StubThread):
                 webapp.start_model_download_url({
                     "url": "https://huggingface.co/owner/model/resolve/main/model.gguf",
                 })
                 self.assertEqual(state["status"], "downloading")
+                self.assertEqual(state["total"], 123)
                 self.assertIsInstance(webapp.MODEL_DOWNLOAD_THREAD, StubThread)
                 self.assertTrue(webapp.MODEL_DOWNLOAD_THREAD.started)
+                lookup.assert_called_once_with("owner/model", revision="main")
+                list_files.assert_called_once_with("owner/model", details=details)
         finally:
             webapp.MODEL_DOWNLOAD = previous_download
 
