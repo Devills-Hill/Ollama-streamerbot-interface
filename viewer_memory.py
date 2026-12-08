@@ -295,3 +295,32 @@ def read_viewer_memory_file(path: str | Path, retention_days: int = 0) -> str:
             return json.dumps(ViewerMemory.parse_viewer_memory(raw), ensure_ascii=False)
         except (UnicodeDecodeError, ValueError, TypeError) as exc:
             raise ValueError("Stored viewer memory is invalid or unreadable.") from exc
+
+def save_viewer_memory_file(path: str | Path, records: dict[str, Any]) -> None:
+    """Atomically persist validated viewer memory with restrictive permissions."""
+    target = Path(path)
+    try:
+        cleaned = ViewerMemory.parse_viewer_memory(json.dumps(records, ensure_ascii=False))
+    except (TypeError, ValueError) as exc:
+        raise ValueError("Viewer memory records are invalid; refusing to save.") from exc
+    with VIEWER_MEMORY_FILE_LOCK:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        descriptor, temporary_name = tempfile.mkstemp(
+            prefix=".viewer-memory-", suffix=".tmp", dir=target.parent,
+        )
+        temporary = Path(temporary_name)
+        try:
+            os.fchmod(descriptor, 0o600)
+            with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+                descriptor = -1
+                json.dump(cleaned, handle, indent=2, ensure_ascii=False)
+                handle.write("\\n")
+            os.replace(temporary, target)
+            try:
+                target.chmod(0o600)
+            except OSError:
+                pass
+        finally:
+            if descriptor >= 0:
+                os.close(descriptor)
+            temporary.unlink(missing_ok=True)
