@@ -1012,15 +1012,21 @@ class WebViewerMemoryTests(unittest.TestCase):
             root = Path(directory)
             memory_file = root / "viewer_memory.json"
             with patch.object(webapp, "VIEWER_MEMORY_FILE", memory_file), patch.object(webapp, "DATA_DIR", root):
-                webapp.record_pp_measurement("123456", 17)
+                webapp.save_viewer_memory({
+                    "123456": {
+                        "pp_measurements": [17],
+                        "relationship_context": ["long-time community regular"],
+                        "shared_moments": ["helped test the bot"],
+                    },
+                })
                 webapp.update_viewer_memory({
                     "user_id": "123456",
                     "record": {"preferred_name": "Viewer", "interests": ["robots"]},
                 })
-                self.assertEqual(
-                    webapp.read_viewer_memory()["123456"]["pp_measurements"],
-                    [17],
-                )
+                saved = webapp.read_viewer_memory()["123456"]
+                self.assertEqual(saved["pp_measurements"], [17])
+                self.assertEqual(saved["relationship_context"], ["long-time community regular"])
+                self.assertEqual(saved["shared_moments"], ["helped test the bot"])
 
     def test_command_records_only_last_five_generated_viewer_measurements(self):
         with tempfile.TemporaryDirectory() as directory:
