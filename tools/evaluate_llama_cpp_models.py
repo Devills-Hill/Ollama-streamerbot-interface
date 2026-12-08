@@ -176,16 +176,19 @@ def build_generation_options(temperature: float = 0.75, top_p: float = 0.9,
                             top_k: int = 40, repeat_penalty: float = 1.1,
                             max_tokens: int = 180) -> dict[str, Any]:
     """Validate and normalize sampling settings used consistently for every model."""
-    if not 0.0 <= temperature <= 2.0:
-        raise ValueError("temperature must be between 0 and 2")
-    if not 0.01 <= top_p <= 1.0:
-        raise ValueError("top_p must be between 0.01 and 1")
-    if not 0 <= top_k <= 1000:
-        raise ValueError("top_k must be between 0 and 1000")
-    if not 0.0 < repeat_penalty <= 2.0:
-        raise ValueError("repeat_penalty must be greater than 0 and at most 2")
-    if not 1 <= max_tokens <= 8192:
-        raise ValueError("max_tokens must be between 1 and 8192")
+    if (isinstance(temperature, bool) or not isinstance(temperature, (int, float))
+            or not math.isfinite(temperature) or not 0.0 <= temperature <= 2.0):
+        raise ValueError("temperature must be finite and between 0 and 2")
+    if (isinstance(top_p, bool) or not isinstance(top_p, (int, float))
+            or not math.isfinite(top_p) or not 0.01 <= top_p <= 1.0):
+        raise ValueError("top_p must be finite and between 0.01 and 1")
+    if isinstance(top_k, bool) or not isinstance(top_k, int) or not 0 <= top_k <= 1000:
+        raise ValueError("top_k must be an integer between 0 and 1000")
+    if (isinstance(repeat_penalty, bool) or not isinstance(repeat_penalty, (int, float))
+            or not math.isfinite(repeat_penalty) or not 0.0 < repeat_penalty <= 2.0):
+        raise ValueError("repeat_penalty must be finite, greater than 0 and at most 2")
+    if isinstance(max_tokens, bool) or not isinstance(max_tokens, int) or not 1 <= max_tokens <= 8192:
+        raise ValueError("max_tokens must be an integer between 1 and 8192")
     return {
         "temperature": float(temperature), "top_p": float(top_p), "top_k": int(top_k),
         "repeat_penalty": float(repeat_penalty), "num_predict": int(max_tokens),
