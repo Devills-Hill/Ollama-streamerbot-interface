@@ -44,6 +44,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self.stop_event = threading.Event()
         self.connected = threading.Event()
         self.stream_live = threading.Event()
+        # Streamer.bot sends lifecycle events but exposes no current-live query.
+        # Unknown is distinct from confirmed offline until an event arrives.
+        self.stream_state = "unknown"
         self.session_generation = 0
         self.event_queue: queue.Queue[tuple[dict[str, Any], int]] = queue.Queue(maxsize=64)
         self.reply_queue: queue.Queue[tuple[str, str, dict[str, Any], int, str | None]] = queue.Queue(maxsize=1000)
@@ -93,6 +96,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 "running": bool(self.worker and self.worker.is_alive()),
                 "connected": self.connected.is_set(),
                 "stream_live": self.stream_live.is_set(),
+                "stream_state": self.stream_state,
                 "handled_events": self._handled_events,
                 "replies_sent": self._replies_sent,
                 "dropped_events": self._dropped_events,
@@ -179,6 +183,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self.stop_event.set()
         self.connected.clear()
         self.stream_live.clear()
+        self.stream_state = "unknown"
         with self._lock:
             self._connection_generation += 1
             self.session_generation += 1
@@ -211,6 +216,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 self.connected.clear()
                 if disconnected or reconnecting:
                     self.stream_live.clear()
+                    self.stream_state = "unknown"
                     self.session_generation += 1
                     self.capabilities = {}
                     self.capability_status = "not_loaded"
@@ -848,6 +854,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     return
                 self._reset_stream_context()
                 self.last_chat_activity = time.monotonic()
+                self.stream_state = "live"
                 self.stream_live.set()
             self._remember_stream_context("", source, event_type, generation)
             self._maybe_react_to_event(source, event_type, generation)
@@ -858,6 +865,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 if generation != self.session_generation:
                     return
                 self.stream_live.clear()
+                self.stream_state = "offline"
                 self.session_generation += 1
             self._discard_queued_events()
             self._discard_queued_replies()
