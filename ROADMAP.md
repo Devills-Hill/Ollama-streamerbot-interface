@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 91.01% (314/345 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).
+**Roadmap completion: 91.04% (315/346 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).
 
 ---
 
@@ -1358,6 +1358,7 @@ A dedicated `docker-deploy.sh` updates only the `develop` checkout using `git fe
 - [x] Enforce Streamer.bot's required event-envelope `source` and `type` fields as non-empty strings at the shared normalization boundary; retain only non-empty legacy string event names and add malformed-envelope/type tests.
 - [x] Serialize headless Streamer.bot transport Start/Stop transitions; a restart waits for the previous worker to exit and has regression coverage for a stopping worker.
 - [x] Bound viewer-memory file reads to 2 MiB and use no-follow open plus descriptor validation, retaining a symlink precheck on platforms without `O_NOFOLLOW`; add oversized-file coverage.
+- [x] Route legacy desktop viewer-memory reads/writes through the shared bounded no-follow reader and atomic mode-0600 writer; preserve PP and relationship fields when editing other notes, with regression tests.
 - [x] Bind resumable GGUF partial-download state to the repository ID, file path and full immutable commit SHA. Direct `resolve/main` and tag URLs are resolved through the Hub API and catalogue to that SHA before download; mutable names never reach the downloader. Regression coverage proves same-filename downloads from different sources cannot reuse partial bytes.
 
 **Audit status:** Source changes and regression tests are committed; test execution, Docker build, GPU validation, live Hugging Face transfer and real Streamer.bot/Twitch verification remain pending. No GitHub Actions were used.
