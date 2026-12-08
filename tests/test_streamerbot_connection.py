@@ -189,6 +189,39 @@ class StreamerBotConnectionTests(unittest.TestCase):
         with self.assertRaises(ConnectionError):
             connection.discover_capabilities()
 
+    def test_start_waits_for_a_stopping_worker_before_restarting(self):
+        connection = self.make_connection()
+        connection.stop_event.set()
+
+        class PreviousWorker:
+            def __init__(self):
+                self.alive = True
+                self.joined = False
+            def is_alive(self):
+                return self.alive
+            def join(self, timeout=None):
+                self.joined = True
+                self.alive = False
+
+        class StubThread:
+            def __init__(self, target, **kwargs):
+                self.target = target
+                self.kwargs = kwargs
+                self.started = False
+            def start(self):
+                self.started = True
+            def is_alive(self):
+                return self.started
+
+        previous = PreviousWorker()
+        connection._thread = previous
+        with patch("streamerbot_connection.threading.Thread", StubThread):
+            connection.start()
+        self.assertTrue(previous.joined)
+        self.assertFalse(connection.stop_event.is_set())
+        self.assertIsInstance(connection._thread, StubThread)
+        self.assertTrue(connection._thread.started)
+
     def test_start_is_idempotent(self):
         connection = self.make_connection()
         worker = Mock()
