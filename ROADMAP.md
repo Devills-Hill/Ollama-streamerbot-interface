@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 90.40% (292/323 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).
+**Roadmap completion: NaN% (0/0 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).
 
 ---
 
@@ -1333,6 +1333,7 @@ A dedicated `docker-deploy.sh` updates only the `develop` checkout using `git fe
 - [x] Enforce the documented Docker Compose v2.20.0 minimum in both startup and deployment scripts.
 - [x] Add a shared character-continuity file reader with no-follow symlink protection, regular-file validation, a 64 KiB cap and fail-closed runtime handling; add missing/oversize/symlink regression tests.
 - [x] Protect LAN dashboard access against DNS rebinding with local Host validation; protect POST/DELETE mutations with Origin/Fetch Metadata checks; require JSON content types for JSON-body endpoints; add regression coverage while preserving non-browser command-bridge clients.
+- [ ] Before any deployment beyond a trusted private LAN, replace Python's standard-library `http.server` control plane with a maintained production WSGI/ASGI server; preserve SSE streaming, request limits, authentication, Host validation and mutation protections.
 - [x] Add `docs/CODE_AUDIT_AND_COMPONENT_COMPLIANCE.md` recording source findings, official component-documentation checks, fixed defects and remaining verification.
 
 - [ ] Synchronize live-stream state safely when the runtime starts mid-broadcast or reconnects during an ongoing broadcast. Do not treat broadcaster authentication as proof that the channel is live; use a documented status source or retain a conservative, explicit unavailable state.
