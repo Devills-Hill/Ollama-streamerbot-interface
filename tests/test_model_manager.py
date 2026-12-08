@@ -183,6 +183,16 @@ class ModelManagerTests(unittest.TestCase):
         get.assert_called_once()
         self.assertIsNone(get.call_args.kwargs.get("params"))
 
+    @patch("model_manager._json_get")
+    def test_model_details_resolves_the_requested_branch_or_tag(self, get):
+        get.return_value = {
+            "id": "owner/model", "sha": "b" * 40,
+            "siblings": [{"rfilename": "model-Q4.gguf"}],
+        }
+        details = get_model_details("owner/model", revision="release-tag")
+        self.assertEqual(details["sha"], "b" * 40)
+        self.assertEqual(get.call_args.kwargs.get("params"), {"revision": "release-tag"})
+
     @patch("model_manager._tree_page")
     @patch("model_manager.get_model_details")
     def test_list_gguf_files_enriches_canonical_siblings_from_tree(self, details, tree):
