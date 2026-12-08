@@ -770,9 +770,11 @@ class HeadlessRuntimeTests(unittest.TestCase):
                 encoding="utf-8",
             )
             settings = {"context_messages": 0}
-            with patch("headless_runtime.llama_chat_completion", return_value={"choices": [{"message": {"content": "Hello"}}]}) as infer, \\
-                 patch("headless_runtime.llama_response_text", return_value="Hello"), \\
-                 patch.object(runtime, "_model_id", return_value="nr5-model"):
+            with (
+                patch("headless_runtime.llama_chat_completion", return_value={"choices": [{"message": {"content": "Hello"}}]}) as infer,
+                patch("headless_runtime.llama_response_text", return_value="Hello"),
+                patch.object(runtime, "_model_id", return_value="nr5-model"),
+            ):
                 runtime._generate_and_send_inner("Viewer", "Tell me about a new exoplanet", settings, runtime.session_generation, send_to_chat=False)
                 prompt = infer.call_args.args[2][0]["content"]
                 runtime._generate_and_send_inner("Viewer", "Good morning", settings, runtime.session_generation, send_to_chat=False)
