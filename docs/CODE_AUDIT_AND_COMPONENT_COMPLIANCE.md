@@ -188,6 +188,14 @@ The documented Twitch `StreamOnline` and `StreamOffline` payloads include `isTes
 
 **Fix:** Test events are now rejected before any event-specific state mutation. Regression tests verify that test StreamOnline and StreamOffline notifications leave the state unknown and do not mark the stream live.
 
+### 1.23 Model cancellation did not publish its cancelling state — medium
+
+**Files:** `webapp.py`, `tests/test_webapp.py`, `web/index.html`
+
+The dashboard already contained a dedicated `cancelling` display state and the download-start guards rejected it, but `cancel_model_download()` only set the worker's cancellation event while leaving the public status as `downloading`. Consequently, the browser could not show that cancellation was pending, and the explicit state guard was not actually exercised during normal cancellation.
+
+**Fix:** The cancellation endpoint now changes the status to `cancelling` under the same lock as the cancellation signal. The worker changes it to `cancelled` when it has safely closed and retained the partial file. A regression test verifies the visible state and rejects a second cancellation request while the worker is unwinding.
+
 ### 1.22 Mutation Origin guard could accept a mismatched port when Host omitted it — medium
 
 **Files:** `webapp.py`, `tests/test_webapp.py`
