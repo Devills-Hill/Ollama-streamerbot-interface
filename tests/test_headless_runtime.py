@@ -136,9 +136,6 @@ class HeadlessRuntimeTests(unittest.TestCase):
                 "Viewer", "hello @saint_prototype_nr5", {}, runtime.session_generation,
                 send_to_chat=False,
             )
-                "Viewer", "hello @saint_prototype_nr5", {}, runtime.session_generation,
-                send_to_chat=False,
-            )
         self.assertEqual(infer.call_args.kwargs["timeout"], 90)
 
     def test_command_reply_uses_shared_generation_and_sends_to_chat(self):
