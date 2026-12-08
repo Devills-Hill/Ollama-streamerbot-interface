@@ -64,6 +64,16 @@ The persistent curiosity store was read directly from disk without rejecting sym
 
 **Fix:** Added a shared reader using `O_NOFOLLOW` where available, regular-file validation, a 64 KiB size cap and UTF-8 validation. Both dashboard and runtime use it; the runtime fails closed and ignores unsafe content rather than losing the chat reply. Added tests for missing, oversized and symlinked files, plus dictionary-backed context.
 
+### 1.8 Resumable GGUF partials were not bound to their source — high
+
+**Files:** `model_manager.py`, `docker-up.sh`, `tests/test_model_manager.py`
+
+A partial download was named only from the destination filename. Two different repositories, paths or revisions that install to the same filename could therefore reuse the same byte prefix. The downloader also accepted mutable branch names, so the partial identity could not guarantee an immutable source.
+
+**Fix:** Partial filenames now include a truncated SHA-256 identity of repository ID, repository path and immutable commit SHA. The downloader accepts only 7–64 character hexadecimal commit IDs. The automatic Qwen recovery uses the model repository revision `bdc3d03`, rather than the mutable `main` branch. Tests cover same-name cross-repository isolation and rejection of mutable branch names.
+
+**Compatibility:** Legacy unbound partial files are not resumed or automatically deleted; their provenance is unknowable. They can be inspected and removed manually after confirming they are no longer needed.
+
 ### 1.7 Docker Compose minimum version was not enforced by scripts — medium
 
 **Files:** `docker-up.sh`, `docker-deploy.sh`
@@ -117,7 +127,7 @@ Reviewed the [Hugging Face Hub API documentation](https://huggingface.co/docs/hu
 
 The Model Manager uses the Hub model-info endpoint for repository metadata, the tree endpoint for file metadata when needed, and revision-pinned `resolve` URLs for downloads. It validates repository IDs and GGUF paths, follows redirects only to HTTPS Hugging Face/CDN host families, disables automatic redirects so each destination can be checked, requests identity encoding for byte-accurate range resumes, and verifies size, GGUF magic and published SHA-256 when available. The permitted host suffixes cover the Hub's documented `hf.co` storage/CDN endpoints.
 
-**Open issue:** The resumable partial file is currently keyed by destination filename, not by repository, path and immutable revision. If two different sources use the same destination filename, a stale partial could be offered to the second download. Published checksums or size metadata normally catch corruption, but when those are unavailable and sizes match, the partial could be mixed. Source-bound partial identity should be implemented before treating cross-source resume as fully safe.
+**Finding fixed during this continuation:** resumable partials are now named from a SHA-256 identity over repository ID, GGUF repository path and an immutable Hugging Face commit SHA. Branch names such as `main` are rejected by the downloader, and the automatic Qwen recovery path is pinned to the verified `bdc3d03` repository revision. A regression test proves that a same-named file from a second repository starts from byte zero and leaves the first source partial untouched. Existing legacy `.<filename>.part` files are deliberately not reused because their source cannot be established; they remain on disk for manual inspection/removal rather than being silently mixed or deleted.
 
 **Runtime caveat:** No live Hub inspection or multi-gigabyte resume was performed in this audit.
 
@@ -142,7 +152,7 @@ The Streamer.bot Python command bridge remains a separate standard-library clien
 ## 3. Remaining development work
 
 - [ ] **Synchronize live-stream state on startup and reconnect.** Determine a supported, authenticated way to establish current Twitch live state, or explicitly design a conservative fallback. Do not infer live state from broadcaster authentication alone.
-- [ ] **Bind partial-download resume state to its source.** Include repository ID, GGUF path and immutable revision in the partial identity, and test that two repositories with the same filename cannot reuse each other's partial bytes.
+- [x] **Bind partial-download resume state to its source.** Partial filenames include repository ID, GGUF path and immutable commit SHA; mutable branch names are rejected. Regression coverage proves same-filename cross-repository downloads cannot reuse each other's partial bytes. Existing unbound partials are not reused.
 
 ## 4. Verification still required
 
