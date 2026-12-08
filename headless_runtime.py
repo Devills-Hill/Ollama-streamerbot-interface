@@ -833,7 +833,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         source = str(event.get("source") or "")
         event_type = str(event.get("type") or "")
         data = event.get("data") or {}
-        if not isinstance(data, dict):
+        if not isinstance(data, dict) or data.get("isTest") is True:
+            # Twitch lifecycle payloads also carry isTest; never let a test event
+            # mutate the real stream state or trigger live-only behaviour.
             return
         event_name = (source + "." + event_type).casefold()
         with self._lock:
@@ -878,8 +880,6 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             return
         # Addressed chat remains available while the channel is offline; stream_live
         # gates proactive/event features, not the always-on chat listener.
-        if data.get("isTest") is True:
-            return
         meta = data.get("meta")
         if isinstance(meta, dict) and (meta.get("isTest") is True or meta.get("internal") is True):
             return
