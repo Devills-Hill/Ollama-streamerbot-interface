@@ -356,6 +356,28 @@ class ModelManagerTests(unittest.TestCase):
                               revision="a" * 40)
 
     @patch("model_manager.requests.get")
+    def test_completed_partial_does_not_overwrite_model_created_during_recovery(self, get):
+        payload = b"GGUF-complete"
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory) / "model.gguf"
+            partial = _partial_download_path(target, "owner/model", "model.gguf", "a" * 40)
+            partial.write_bytes(payload)
+
+            def create_target_then_return_416(*args, **kwargs):
+                target.write_bytes(b"existing-user-model")
+                return self._response([], len(payload), status=416,
+                                      content_range=f"bytes */{len(payload)}")
+
+            get.side_effect = create_target_then_return_416
+            with self.assertRaises(FileExistsError):
+                download_gguf(
+                    "owner/model", "model.gguf", directory,
+                    expected_size=len(payload), revision="a" * 40, resume=True,
+                )
+            self.assertEqual(target.read_bytes(), b"existing-user-model")
+            self.assertTrue(partial.exists())
+
+    @patch("model_manager.requests.get")
     def test_completed_partial_requires_remote_range_confirmation_before_finalizing(self, get):
         payload = b"GGUF-complete"
         response = self._response([], len(payload), status=416,
