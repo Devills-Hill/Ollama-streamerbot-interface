@@ -381,6 +381,14 @@ def _get_trusted_download_response(url: str, *, headers: dict[str, str],
     raise ValueError("Hugging Face exceeded the allowed number of download redirects.")
 
 
+def _partial_download_path(target: Path, repo_id: str, repo_path: str, revision: str) -> Path:
+    """Return a stable partial path bound to one immutable Hugging Face file."""
+    identity = hashlib.sha256(
+        (repo_id + chr(0) + repo_path + chr(0) + revision).encode("utf-8")
+    ).hexdigest()[:24]
+    return target.parent / ("." + target.name + "." + identity + ".part")
+
+
 def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
                   progress: Callable[[int, int | None], None] | None = None,
                   timeout: float = 30, cancel_event: threading.Event | None = None,
@@ -405,7 +413,8 @@ def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
     if not revision or not re.fullmatch(r"[A-Za-z0-9._-]{1,128}", revision):
         raise ValueError("A valid repository revision is required.")
     url = f"https://{HF_HOST}/{quote(repo_id, safe='/')}/resolve/{quote(revision, safe='')}/{quote(repo_path, safe='/')}"
-    partial = target.parent / ("." + target.name + ".part")
+    # Bind retained bytes to this exact repository, path and immutable revision.
+    partial = _partial_download_path(target, repo_id, repo_path, revision)
     if partial.is_symlink():
         raise ValueError("Refusing to follow a symbolic link at the partial-download path.")
     offset = partial.stat().st_size if resume and partial.exists() else 0
