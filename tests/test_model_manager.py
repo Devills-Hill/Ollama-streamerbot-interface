@@ -9,7 +9,8 @@ from unittest.mock import Mock, patch
 from model_manager import (
     DownloadCancelled, download_gguf, estimate_model_suitability, get_model_details,
     list_gguf_files, search_gguf_models, validate_gguf_filename, _partial_download_path,
-    validate_repo_id, validate_repo_path, normalize_hf_repo_reference, _json_get, _tree_page,\n    _promote_partial_without_overwrite,
+    validate_repo_id, validate_repo_path, normalize_hf_repo_reference, _json_get, _tree_page,
+    _promote_partial_without_overwrite,
 )
 
 
