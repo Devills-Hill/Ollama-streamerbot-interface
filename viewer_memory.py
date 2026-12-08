@@ -181,6 +181,24 @@ class ViewerMemory:
         return cleaned
 
     @staticmethod
+    def merge_owner_editable_fields(
+        raw: str, user_id: str, preferred_name: str,
+        interests: list[str], community_jokes: list[str],
+    ) -> dict[str, dict[str, Any]]:
+        """Update desktop-editable fields without discarding PP or relationship history."""
+        if not isinstance(user_id, str) or not user_id.isdigit() or not 1 <= len(user_id) <= 32:
+            raise ValueError("A numeric Twitch user ID is required.")
+        records = ViewerMemory.parse_viewer_memory(raw)
+        existing = records.get(user_id, {})
+        records[user_id] = {
+            **existing,
+            "preferred_name": preferred_name,
+            "interests": interests,
+            "community_jokes": community_jokes,
+        }
+        return ViewerMemory.parse_viewer_memory(json.dumps(records, ensure_ascii=False))
+
+    @staticmethod
     def parse_community_jokes(raw: str) -> list[str]:
         """Validate globally shared, owner-curated community jokes."""
         try:
