@@ -467,6 +467,12 @@ class WebAccessModeTests(unittest.TestCase):
             "Sec-Fetch-Site": "same-origin",
         }
         self.assertTrue(handler.mutation_origin_allowed())
+        handler.headers = {
+            "Origin": "https://127.0.0.1:8000",
+            "Host": "127.0.0.1:8000",
+            "Sec-Fetch-Site": "same-site",
+        }
+        self.assertFalse(handler.mutation_origin_allowed())
         handler.headers = {}
         self.assertTrue(handler.mutation_origin_allowed())
 
