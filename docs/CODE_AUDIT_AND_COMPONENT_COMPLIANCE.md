@@ -188,13 +188,13 @@ The documented Twitch `StreamOnline` and `StreamOffline` payloads include `isTes
 
 **Fix:** Test events are now rejected before any event-specific state mutation. Regression tests verify that test StreamOnline and StreamOffline notifications leave the state unknown and do not mark the stream live.
 
-### 1.24 Desktop runtime did not filter test stream lifecycle events — medium
+### 1.22 Mutation Origin guard could accept a mismatched port when Host omitted it — medium
 
-**Files:** `streamerbot_ai.py`, `tests/test_stream_lifecycle.py`
+**Files:** `webapp.py`, `tests/test_webapp.py`
 
-The headless runtime rejected `isTest` lifecycle events before changing stream state, but the desktop `Chatbot._handle_event` applied its test-event filter only to `ChatMessage`. A synthetic `Twitch.StreamOnline` or `Twitch.StreamOffline` event could therefore reset the real desktop conversation and incorrectly toggle live-only behaviour.
+The origin check used the port from the `Origin` header as the fallback when the `Host` header omitted a port. That made an origin such as `http://127.0.0.1:9999` appear same-origin with `Host: 127.0.0.1`, even though HTTP's default port is 80. This weakens the cross-origin mutation guard in edge cases where a Host header omits its port.
 
-**Fix:** The desktop event handler now rejects top-level and metadata-level test flags before event deduplication or any event-specific handling, preventing synthetic event IDs from suppressing later real events. Regression coverage verifies test StreamOnline and StreamOffline events leave the current session and live state untouched and never enter the deduplication cache.
+**Fix:** Both sides now use the HTTP default port 80 when no explicit port is present. A regression test verifies that a non-default Origin port is rejected when Host omits its port.
 
 ### 1.23 Model cancellation did not publish its cancelling state — medium
 
@@ -204,13 +204,13 @@ The dashboard already contained a dedicated `cancelling` display state and the d
 
 **Fix:** The cancellation endpoint now changes the status to `cancelling` under the same lock as the cancellation signal. The worker changes it to `cancelled` when it has safely closed and retained the partial file. A regression test verifies the visible state and rejects a second cancellation request while the worker is unwinding.
 
-### 1.22 Mutation Origin guard could accept a mismatched port when Host omitted it — medium
+### 1.24 Desktop runtime did not filter test stream lifecycle events — medium
 
-**Files:** `webapp.py`, `tests/test_webapp.py`
+**Files:** `streamerbot_ai.py`, `tests/test_stream_lifecycle.py`
 
-The origin check used the port from the `Origin` header as the fallback when the `Host` header omitted a port. That made an origin such as `http://127.0.0.1:9999` appear same-origin with `Host: 127.0.0.1`, even though HTTP's default port is 80. This weakens the cross-origin mutation guard in edge cases where a Host header omits its port.
+The headless runtime rejected `isTest` lifecycle events before changing stream state, but the desktop `Chatbot._handle_event` applied its test-event filter only to `ChatMessage`. A synthetic `Twitch.StreamOnline` or `Twitch.StreamOffline` event could therefore reset the real desktop conversation and incorrectly toggle live-only behaviour.
 
-**Fix:** Both sides now use the HTTP default port 80 when no explicit port is present. A regression test verifies that a non-default Origin port is rejected when Host omits its port.
+**Fix:** The desktop event handler now rejects top-level and metadata-level test flags before event deduplication or any event-specific handling, preventing synthetic event IDs from suppressing later real events. Regression coverage verifies test StreamOnline and StreamOffline events leave the current session and live state untouched and never enter the deduplication cache.
 
 ### Streamer.bot WebSocket API
 
