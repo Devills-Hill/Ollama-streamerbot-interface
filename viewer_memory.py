@@ -329,7 +329,8 @@ def save_viewer_memory_file(path: str | Path, records: dict[str, Any]) -> None:
         )
         temporary = Path(temporary_name)
         try:
-            os.fchmod(descriptor, 0o600)
+            if hasattr(os, "fchmod"):
+                os.fchmod(descriptor, 0o600)
             with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
                 descriptor = -1
                 json.dump(cleaned, handle, indent=2, ensure_ascii=False)
