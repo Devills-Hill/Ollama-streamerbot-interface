@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 90.18% (294/326 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).
+**Roadmap completion: NaN% (0/0 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).
 
 ---
 
@@ -206,7 +206,7 @@ The current application uses the WebSocket for a narrow subscription to chat and
 - [x] Associate eligible Twitch Follow/Cheer/Sub/Resub/GiftSub/reward/FirstWord events with the exact stable numeric viewer ID for short-lived reply context; retain only sanitized event labels in a bounded in-memory map (10-minute expiry, three hints per viewer, 100 viewer keys), never persist IDs/events or modify owner-curated notes (regression tests added; execution pending).
 - [x] Classify stream-awareness events into community, stream, OBS, milestone and other categories; expose in-memory category counts and recent summaries in diagnostics (implemented; runtime verification pending).
 - [x] Add optional, category-configurable prewritten reactions for recognized community, stream, milestone and OBS event types; keep disabled by default, avoid event payload/model text, and apply a global cooldown plus rolling hourly cap (implemented; runtime verification pending).
-- [x] Guard event reactions with a default-off master switch, validated category selection, global cooldown, rolling hourly cap and background send thread (implemented; runtime verification pending).
+- [x] Guard event reactions with a default-off master switch, validated category selection, live-stream requirement, originating-session generation check, global cooldown, rolling hourly cap and background send thread (implemented; runtime verification pending).
 - [x] Keep event awareness separate from the mention/reply trigger so receiving an event does not automatically cause a chat response (implemented; runtime verification pending).
 - [x] Preserve recognized event timestamps and source attribution in stream-awareness summaries (implemented; runtime verification pending).
 
@@ -1332,6 +1332,7 @@ A dedicated `docker-deploy.sh` updates only the `develop` checkout using `git fe
 - [x] Resolve inference model selection only against IDs advertised by llama.cpp `/v1/models`; treat legacy `LLAMA_MODEL` filenames as hints, not blindly as API model IDs.
 - [x] Canonicalize Streamer.bot event-category names to the protocol's expected source casing (for example `twitch` to `Twitch` and `youTube` to `YouTube`), merge case variants, and keep dashboard checkbox persistence and desktop migration case-insensitive; add parser/settings regression coverage.
 - [x] Align the desktop runtime with offline addressed-chat behaviour, exact bot-mention boundaries and direct reply-target matching; add lifecycle regression tests.
+- [x] Invalidate desktop queued/in-flight replies and clear chat-rhythm state on every WebSocket transport teardown; make event reactions live-only and bind their workers to the event's originating session generation.
 - [x] Enforce the documented Docker Compose v2.20.0 minimum in both startup and deployment scripts.
 - [x] Add a shared character-continuity file reader with no-follow symlink protection, regular-file validation, a 64 KiB cap and fail-closed runtime handling; add missing/oversize/symlink regression tests.
 - [x] Protect LAN dashboard access against DNS rebinding with local Host validation; protect POST/DELETE mutations with Origin/Fetch Metadata checks; require JSON content types for JSON-body endpoints; add regression coverage while preserving non-browser command-bridge clients.
