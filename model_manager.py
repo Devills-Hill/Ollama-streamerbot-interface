@@ -445,6 +445,8 @@ def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
                 raise ValueError("Retained partial file SHA-256 does not match Hugging Face's published checksum.")
             if progress:
                 progress(offset, expected_size if expected_size is not None else offset)
+            if target.exists():
+                raise FileExistsError(f"Model appeared during download: {target}")
             os.replace(partial, target)
             return target
         partial.unlink(missing_ok=True)
