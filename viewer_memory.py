@@ -314,7 +314,7 @@ def save_viewer_memory_file(path: str | Path, records: dict[str, Any]) -> None:
             with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
                 descriptor = -1
                 json.dump(cleaned, handle, indent=2, ensure_ascii=False)
-                handle.write("\\n")
+                handle.write("\n")
             os.replace(temporary, target)
             try:
                 target.chmod(0o600)
