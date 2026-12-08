@@ -148,6 +148,14 @@ Python floating-point comparisons with `NaN` are false, so the evaluation runner
 
 **Fix:** The evaluation option builder now enforces finite numeric floats, rejects booleans, and requires actual integers for `top_k` and `max_tokens`. Regression tests cover NaN, booleans and fractional integer options.
 
+### 1.18 Completed-partial recovery could overwrite a concurrently created model — high
+
+**Files:** `model_manager.py`, `tests/test_model_manager.py`
+
+When Hugging Face returned HTTP 416 for a retained partial whose byte count matched the remote file, the downloader verified the GGUF signature and checksum, then promoted the partial with `os.replace`. Unlike the normal completion path, this branch did not recheck whether another process had created the destination model after the initial existence check. That could silently replace a user's file.
+
+**Fix:** The HTTP 416 recovery path now performs the same destination-exists guard as normal completion before promotion. A regression test creates a destination file during the mocked 416 response and verifies that the existing file remains untouched and the partial is retained.
+
 ### 1.17 A cancelling download could overlap a new worker — high
 
 **Files:** `webapp.py`, `tests/test_webapp.py`
