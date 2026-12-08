@@ -172,14 +172,6 @@ When Hugging Face returned HTTP 416 for a retained partial whose byte count matc
 
 **Fix:** The launcher now calls `validate_local_llama_url`, enforcing the same loopback host, HTTP scheme, valid port, exact `/v1` path, and no credentials/query/fragment as the runtime client. Regression tests cover valid and invalid local URLs.
 
-### 1.21 Test lifecycle notifications could change the real stream state — medium
-
-**Files:** `headless_runtime.py`, `tests/test_headless_runtime.py`
-
-The documented Twitch `StreamOnline` and `StreamOffline` payloads include `isTest`. The runtime previously filtered test chat messages after handling lifecycle events, so a simulated StreamOnline could incorrectly enable live-only reactions and proactive behaviour, while a simulated StreamOffline could clear a real session.
-
-**Fix:** Test events are now rejected before any event-specific state mutation. Regression tests verify that test StreamOnline and StreamOffline notifications leave the state unknown and do not mark the stream live.
-
 ### 1.20 Shared llama.cpp URL validation accepted arbitrary trailing path slashes — low
 
 **Files:** `runtime_settings.py`, `tests/test_runtime_settings.py`
@@ -187,6 +179,14 @@ The documented Twitch `StreamOnline` and `StreamOffline` payloads include `isTes
 The shared validator used `parsed.path.rstrip() == "/v1"` semantics (implemented with `rstrip("/")`), which unintentionally accepted paths such as `/v1//` and normalized them later into malformed endpoint URLs. The intended API base path is exactly `/v1`, with one optional trailing slash.
 
 **Fix:** The validator now accepts only `/v1` or `/v1/`. Regression tests cover repeated slashes, extra path segments, malformed/out-of-range ports, and the one supported trailing slash.
+
+### 1.21 Test lifecycle notifications could change the real stream state — medium
+
+**Files:** `headless_runtime.py`, `tests/test_headless_runtime.py`
+
+The documented Twitch `StreamOnline` and `StreamOffline` payloads include `isTest`. The runtime previously filtered test chat messages after handling lifecycle events, so a simulated StreamOnline could incorrectly enable live-only reactions and proactive behaviour, while a simulated StreamOffline could clear a real session.
+
+**Fix:** Test events are now rejected before any event-specific state mutation. Regression tests verify that test StreamOnline and StreamOffline notifications leave the state unknown and do not mark the stream live.
 
 ### Streamer.bot WebSocket API
 
