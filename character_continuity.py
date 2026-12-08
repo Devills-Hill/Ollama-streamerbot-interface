@@ -1,8 +1,13 @@
 """Owner-curated persistent curiosity cards; no autonomous or fabricated progress."""
 from __future__ import annotations
 import json
+import os
 import re
+import stat
+from pathlib import Path
 from typing import Any
+
+MAX_CONTINUITY_FILE_BYTES = 64 * 1024
 
 
 def _contains_phrase(tokens: list[str], phrase: str) -> bool:
@@ -12,6 +17,31 @@ def _contains_phrase(tokens: list[str], phrase: str) -> bool:
         return False
     width = len(wanted)
     return any(tokens[index:index + width] == wanted for index in range(len(tokens) - width + 1))
+
+
+def read_curiosity_store_file(path: str | Path) -> dict[str, list[dict[str, Any]]]:
+    """Read a bounded regular JSON file without following a symlink."""
+    target = Path(path)
+    try:
+        descriptor = os.open(target, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    except FileNotFoundError:
+        return {"interests": []}
+    except OSError as exc:
+        raise ValueError("Curiosity store must be a regular, non-symlink file.") from exc
+    with os.fdopen(descriptor, "rb") as handle:
+        metadata = os.fstat(handle.fileno())
+        if not stat.S_ISREG(metadata.st_mode):
+            raise ValueError("Curiosity store must be a regular, non-symlink file.")
+        if metadata.st_size > MAX_CONTINUITY_FILE_BYTES:
+            raise ValueError("Curiosity store exceeds the maximum supported file size.")
+        raw_bytes = handle.read(MAX_CONTINUITY_FILE_BYTES + 1)
+    if len(raw_bytes) > MAX_CONTINUITY_FILE_BYTES:
+        raise ValueError("Curiosity store exceeds the maximum supported file size.")
+    try:
+        raw = raw_bytes.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise ValueError("Curiosity store must contain UTF-8 JSON.") from exc
+    return validate_curiosity_store(raw)
 
 
 def validate_curiosity_store(raw: str) -> dict[str, list[dict[str, Any]]]:
@@ -34,9 +64,12 @@ def validate_curiosity_store(raw: str) -> dict[str, list[dict[str, Any]]]:
         seen.add(ident); cleaned.append({"id":ident,"topic":topic.strip(),"notes":notes.strip(),"keywords":list(dict.fromkeys(k.strip().casefold() for k in keywords)),"active":active})
     return {"interests":cleaned}
 
-def load_curiosity_context(raw: str, message: str) -> str:
-    try: cards=validate_curiosity_store(raw)["interests"]
-    except ValueError: return ""
+def load_curiosity_context(raw: str | dict[str, Any], message: str) -> str:
+    try:
+        store = validate_curiosity_store(json.dumps(raw, ensure_ascii=False)) if isinstance(raw, dict) else validate_curiosity_store(raw)
+        cards = store["interests"]
+    except (ValueError, TypeError):
+        return ""
     tokens=re.findall(r"[a-z0-9]+",str(message or "").casefold())
     scored=[]
     for card in cards:
