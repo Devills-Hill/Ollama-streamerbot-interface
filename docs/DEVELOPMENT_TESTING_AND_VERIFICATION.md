@@ -653,7 +653,9 @@ Retention applies to the whole viewer-memory store based on its file modificatio
 5. Confirm subscriptions are restored.
 6. Confirm pending requests time out/resolve safely and do not get misattributed to later requests.
 7. Confirm no duplicate chat replies are emitted after reconnect.
-8. Confirm shutdown exits cleanly.
+8. Force a disconnect while a reply is queued or inference is in flight; verify the old session generation is invalidated and no stale reply is delivered after reconnect.
+9. Verify event reactions remain live-only and a reaction queued before disconnect is discarded rather than sent in the next session.
+10. Confirm shutdown exits cleanly.
 
 ### 8.5 Model Manager and downloads
 
