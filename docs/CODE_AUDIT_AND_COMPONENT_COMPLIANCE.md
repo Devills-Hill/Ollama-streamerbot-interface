@@ -64,13 +64,13 @@ The persistent curiosity store was read directly from disk without rejecting sym
 
 **Fix:** Added a shared reader using `O_NOFOLLOW` where available, regular-file validation, a 64 KiB size cap and UTF-8 validation. Both dashboard and runtime use it; the runtime fails closed and ignores unsafe content rather than losing the chat reply. Added tests for missing, oversized and symlinked files, plus dictionary-backed context.
 
-### 1.9 LAN-authenticated mutation endpoints lacked CSRF protections — high
+### 1.9 LAN API lacked cross-site and DNS-rebinding protections — high
 
 **Files:** `webapp.py`, `tests/test_webapp.py`
 
-LAN mode authorizes clients by private/loopback source address. The API previously accepted state-changing POST bodies without checking their media type or browser request origin, and bodyless runtime start/stop routes were also callable by a cross-site form submission from a page opened on the same LAN.
+LAN mode authorizes clients by private/loopback source address. The API previously accepted state-changing POST bodies without checking their media type or browser request origin, and bodyless runtime start/stop routes were also callable by a cross-site form submission from a page opened on the same LAN. Public Host names were also accepted, leaving a DNS-rebinding route to make an attacker-controlled origin appear same-origin.
 
-**Fix:** All POST and DELETE mutations now reject browser `Sec-Fetch-Site: cross-site` requests and validate any supplied `Origin` against the request Host and port. JSON-body POST endpoints require `Content-Type: application/json`; bodyless runtime start/stop remain bodyless but still receive the origin check. Non-browser clients without an Origin header remain supported, including the Streamer.bot command bridge. Regression tests cover same-origin, cross-origin, no-Origin client, cross-site bodyless mutation and `text/plain` rejection.
+**Fix:** Requests are accepted only when the Host header identifies a private/loopback IP or the explicit local aliases `localhost`/`host.docker.internal`; public hostnames are rejected to block DNS rebinding. All POST and DELETE mutations also reject browser `Sec-Fetch-Site: cross-site` requests and validate any supplied `Origin` against the request Host and port. JSON-body POST endpoints require `Content-Type: application/json`; bodyless runtime start/stop remain bodyless but still receive the origin check. Non-browser clients without an Origin header remain supported, including the Streamer.bot command bridge. Regression tests cover local/public Host values, same-origin, cross-origin, no-Origin client, cross-site bodyless mutation and `text/plain` rejection.
 
 ### 1.8 Resumable GGUF partials were not bound to their source — high
 
@@ -149,7 +149,7 @@ Python's official `http.server` documentation explicitly says it is not recommen
 
 ### Dashboard, API and persistent state
 
-Reviewed the dashboard's API routes, token/LAN authorization paths, settings validation, atomic JSON persistence, audit logging, model-download controls, viewer-memory handling, and character-continuity routes. LAN-mode mutation requests now also enforce browser Origin/Fetch Metadata checks and JSON content types to prevent cross-site state changes from pages loaded on the same private network.
+Reviewed the dashboard's API routes, token/LAN authorization paths, settings validation, atomic JSON persistence, audit logging, model-download controls, viewer-memory handling, and character-continuity routes. LAN-mode requests also reject public Host names (mitigating DNS rebinding), enforce browser Origin/Fetch Metadata checks on mutations and require JSON content types for JSON-body endpoints.
 
 Dynamic dashboard values are inserted through DOM text/value properties rather than interpolated into executable HTML. The settings and memory paths use bounded validation and atomic replacement. Viewer memory is keyed by stable numeric Twitch user ID; relationship notes are owner-entered and only supplied for the matching viewer. Curiosity cards are bounded and only relevant cards are inserted into the prompt.
 
