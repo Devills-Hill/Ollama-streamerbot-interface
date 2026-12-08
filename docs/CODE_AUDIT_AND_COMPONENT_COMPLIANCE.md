@@ -194,7 +194,7 @@ The documented Twitch `StreamOnline` and `StreamOffline` payloads include `isTes
 
 The headless runtime rejected `isTest` lifecycle events before changing stream state, but the desktop `Chatbot._handle_event` applied its test-event filter only to `ChatMessage`. A synthetic `Twitch.StreamOnline` or `Twitch.StreamOffline` event could therefore reset the real desktop conversation and incorrectly toggle live-only behaviour.
 
-**Fix:** The desktop event handler now rejects top-level and metadata-level test flags before any event-specific handling. Regression coverage verifies test StreamOnline and StreamOffline events leave the current session and live state untouched.
+**Fix:** The desktop event handler now rejects top-level and metadata-level test flags before event deduplication or any event-specific handling, preventing synthetic event IDs from suppressing later real events. Regression coverage verifies test StreamOnline and StreamOffline events leave the current session and live state untouched and never enter the deduplication cache.
 
 ### 1.23 Model cancellation did not publish its cancelling state — medium
 
