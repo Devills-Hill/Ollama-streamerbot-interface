@@ -64,6 +64,14 @@ The persistent curiosity store was read directly from disk without rejecting sym
 
 **Fix:** Added a shared reader using `O_NOFOLLOW` where available, regular-file validation, a 64 KiB size cap and UTF-8 validation. Both dashboard and runtime use it; the runtime fails closed and ignores unsafe content rather than losing the chat reply. Added tests for missing, oversized and symlinked files, plus dictionary-backed context.
 
+### 1.12 Headless reconnect callback ordering skipped session invalidation — high
+
+**Files:** `headless_runtime.py`, `tests/test_headless_runtime.py`
+
+`StreamerBotConnection` clears its own `connected` flag before emitting the `Reconnecting in ...` status. `HeadlessChatbotRuntime._connection_status` previously inferred a disconnect only from its own prior connected flag, so the callback could miss the lifecycle boundary and leave queued events, queued replies and conversation context valid across the reconnect.
+
+**Fix:** The runtime now treats every `Reconnecting` status as a session boundary even when the transport has already cleared its connection flag. It clears live state, advances the session generation, discards both queues and resets stream-local context. A regression test reproduces the exact callback ordering and verifies stale work is invalidated.
+
 ### 1.11 Desktop transport disconnect could release stale replies and event reactions — high
 
 **Files:** `streamerbot_ai.py`, `tests/test_stream_lifecycle.py`
