@@ -56,7 +56,15 @@ The Docker/headless runtime already permits addressed chat replies whenever the 
 
 **Fix:** Desktop addressed replies now require a current connection/session, not a live broadcast. Proactive/event reactions remain live-only. Exact mention boundaries are enforced, and direct-reply matching no longer falls back to the thread root. Regression tests cover these cases.
 
-### 1.6 Docker Compose minimum version was not enforced by scripts — medium
+### 1.6 Character-continuity file reads lacked filesystem bounds — medium
+
+**Files:** `character_continuity.py`, `webapp.py`, `headless_runtime.py`, `tests/test_character_continuity.py`
+
+The persistent curiosity store was read directly from disk without rejecting symlinks/non-regular files or bounding the file size. The dashboard and runtime could therefore follow an unexpected link or read an unnecessarily large file.
+
+**Fix:** Added a shared reader using `O_NOFOLLOW` where available, regular-file validation, a 64 KiB size cap and UTF-8 validation. Both dashboard and runtime use it; the runtime fails closed and ignores unsafe content rather than losing the chat reply. Added tests for missing, oversized and symlinked files, plus dictionary-backed context.
+
+### 1.7 Docker Compose minimum version was not enforced by scripts — medium
 
 **Files:** `docker-up.sh`, `docker-deploy.sh`
 
@@ -123,7 +131,7 @@ Reviewed the dashboard's API routes, token/LAN authorization paths, settings val
 
 Dynamic dashboard values are inserted through DOM text/value properties rather than interpolated into executable HTML. The settings and memory paths use bounded validation and atomic replacement. Viewer memory is keyed by stable numeric Twitch user ID; relationship notes are owner-entered and only supplied for the matching viewer. Curiosity cards are bounded and only relevant cards are inserted into the prompt.
 
-The audit allowlist defect described in section 1.2 is fixed. The character-continuity read path still deserves a dedicated symlink and file-size hardening test before it is treated as hostile-local-filesystem safe.
+The audit allowlist defect described in section 1.2 and the character-continuity file-read gap described in section 1.6 are fixed with regression coverage.
 
 ### Desktop application and Windows command bridge
 
@@ -135,7 +143,6 @@ The Streamer.bot Python command bridge remains a separate standard-library clien
 
 - [ ] **Synchronize live-stream state on startup and reconnect.** Determine a supported, authenticated way to establish current Twitch live state, or explicitly design a conservative fallback. Do not infer live state from broadcaster authentication alone.
 - [ ] **Bind partial-download resume state to its source.** Include repository ID, GGUF path and immutable revision in the partial identity, and test that two repositories with the same filename cannot reuse each other's partial bytes.
-- [ ] **Reject unsafe character-continuity file paths and bound reads.** Add symlink/regular-file and maximum-size checks consistent with viewer-memory handling.
 
 ## 4. Verification still required
 
@@ -157,6 +164,7 @@ No GitHub Actions were used. No containers, volumes, host files or user data wer
 - [Streamer.bot WebSocket Requests](https://docs.streamer.bot/api/websocket/requests)
 - [Streamer.bot Receiving Events](https://docs.streamer.bot/api/websocket/guide/events)
 - [Streamer.bot Authentication](https://docs.streamer.bot/api/websocket/guide/authentication)
+- [Official Streamer.bot client event-source names](https://github.com/Streamerbot/client/blob/main/packages/client/src/ws/types/events/events.const.ts)
 - [llama.cpp server README](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md)
 - [Docker Compose services reference](https://docs.docker.com/reference/compose-file/services/)
 - [Docker Compose profiles](https://docs.docker.com/compose/how-tos/profiles/)
