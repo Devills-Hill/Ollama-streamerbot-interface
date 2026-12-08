@@ -228,6 +228,14 @@ The transport's `start()` returned whenever its worker thread was alive, even wh
 
 **Fix:** Start and Stop now serialize their lifecycle transition. Start waits for a previous stopping worker to exit and fails explicitly if it does not; Stop sets the stop state and publishes Disconnected while holding the lifecycle lock, then closes and joins the worker outside the lock. A regression test covers restarting while the prior worker is winding down.
 
+### 1.28 Desktop viewer-memory editing bypassed safe persistence and could erase history — medium
+
+**Files:** `streamerbot_ai.py`, `viewer_memory.py`, `tests/test_viewer_memory.py`
+
+The legacy desktop application still read and wrote the viewer-memory JSON file directly, bypassing the shared reader's symlink/size protections and using non-atomic writes. In addition, saving the desktop-editable preferred name/interests/community jokes replaced the complete viewer record, silently dropping newer `pp_measurements`, `relationship_context` and `shared_moments` fields.
+
+**Fix:** Desktop inference and the memory editor now use the shared bounded no-follow reader and a new atomic mode-0600 writer. The editable-field merge preserves fields the desktop UI does not expose, including PP history and relationship continuity. Deletion uses the atomic writer, and clearing is serialized with shared reads/writes. Regression tests cover atomic symlink replacement, file permissions and preservation of the non-desktop fields.
+
 ### 1.27 Viewer-memory reader had a symlink race and no file-size bound — medium
 
 **Files:** `viewer_memory.py`, `tests/test_viewer_memory.py`
