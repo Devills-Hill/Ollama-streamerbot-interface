@@ -64,45 +64,15 @@ The persistent curiosity store was read directly from disk without rejecting sym
 
 **Fix:** Added a shared reader using `O_NOFOLLOW` where available, regular-file validation, a 64 KiB size cap and UTF-8 validation. Both dashboard and runtime use it; the runtime fails closed and ignores unsafe content rather than losing the chat reply. Added tests for missing, oversized and symlinked files, plus dictionary-backed context.
 
-### 1.13 Desktop Start could silently ignore an immediate restart — medium
+### 1.7 Docker Compose minimum version was not enforced by scripts — medium
 
-**Files:** `streamerbot_ai.py`, `tests/test_stream_lifecycle.py`
+**Files:** `docker-up.sh`, `docker-deploy.sh`
 
-The desktop `start()` method returned whenever the previous socket worker was still alive. Since `stop()` signals the worker but does not join it, an immediate Stop/Start could call `start()` during the worker's shutdown window; the method would silently return and leave the runtime stopped.
+The Compose file uses `depends_on.required: false`, and the project documentation already requires Docker Compose v2.20 or newer. The scripts checked only that the plugin existed, so older versions could fail later with a less useful configuration error.
 
-**Fix:** If the prior worker is alive and the stop event is set, `start()` now waits up to five seconds for it to exit, then creates the new socket/reply/proactive workers. If it does not exit, the caller receives an explicit `RuntimeError` instead of a false-success no-op. A regression test covers the immediate restart race.
+**Fix:** Both startup and deployment scripts now parse the installed Compose version and stop with a clear error below v2.20.0.
 
-### 1.12 Headless reconnect callback ordering skipped session invalidation — high
-
-**Files:** `headless_runtime.py`, `tests/test_headless_runtime.py`
-
-`StreamerBotConnection` clears its own `connected` flag before emitting the `Reconnecting in ...` status. `HeadlessChatbotRuntime._connection_status` previously inferred a disconnect only from its own prior connected flag, so the callback could miss the lifecycle boundary and leave queued events, queued replies and conversation context valid across the reconnect.
-
-**Fix:** The runtime now treats every `Reconnecting` status as a session boundary even when the transport has already cleared its connection flag. It clears live state, advances the session generation, discards both queues and resets stream-local context. A regression test reproduces the exact callback ordering and verifies stale work is invalidated.
-
-### 1.11 Desktop transport disconnect could release stale replies and event reactions — high
-
-**Files:** `streamerbot_ai.py`, `tests/test_stream_lifecycle.py`
-
-The desktop WebSocket supervisor cleared its connected/live flags on transport loss but did not advance the stream-session generation or empty the reply queue. If the socket reconnected before a queued worker resumed, an old addressed message could appear current and be delivered in the new connection. Desktop event reactions also lacked the headless runtime's live-stream gate and launched a worker without capturing the originating session generation.
-
-**Fix:** Every desktop transport teardown now resets the stream session, invalidates queued/in-flight reply generations and clears chat-rhythm timestamps. `Stop` performs the same reset synchronously as well, covering the race where it is pressed before the socket worker enters its loop. Event reactions require a live stream, capture the generation at event receipt and discard themselves if the stream/session changes before dispatch. Regression tests cover disconnect invalidation, chat-rhythm reset, offline reaction suppression and stale reaction generation.
-
-### 1.10 First Streamer.bot action could be blocked by system uptime — medium
-
-**Files:** `streamerbot_ai.py`, `tests/test_streamerbot_validation.py`
-
-The first approved action and code-trigger cooldown calculations treated a missing last-run timestamp as monotonic time zero. On a freshly booted host whose monotonic uptime was shorter than the configured cooldown, the very first execution was incorrectly rejected as if it had already run.
-
-**Fix:** Cooldown is now enforced only when a previous run timestamp exists. A first execution is immediately eligible; successful or ambiguous executions still establish the cooldown timestamp. Regression tests exercise both action and code-trigger execution with a monotonic clock at 0.1 seconds.
-
-### 1.9 LAN API lacked cross-site and DNS-rebinding protections — high
-
-**Files:** `webapp.py`, `tests/test_webapp.py`
-
-LAN mode authorizes clients by private/loopback source address. The API previously accepted state-changing POST bodies without checking their media type or browser request origin, and bodyless runtime start/stop routes were also callable by a cross-site form submission from a page opened on the same LAN. Public Host names were also accepted, leaving a DNS-rebinding route to make an attacker-controlled origin appear same-origin.
-
-**Fix:** Requests are accepted only when the Host header identifies a private/loopback IP or the explicit local aliases `localhost`/`host.docker.internal`; public hostnames are rejected to block DNS rebinding. All POST and DELETE mutations also reject browser `Sec-Fetch-Site: cross-site` requests and validate any supplied `Origin` against the request Host, port and actual HTTP scheme. JSON-body POST endpoints require `Content-Type: application/json`; bodyless runtime start/stop remain bodyless but still receive the origin check. Non-browser clients without an Origin header remain supported, including the Streamer.bot command bridge. Regression tests cover local/public Host values, same-origin, cross-origin, no-Origin client, cross-site bodyless mutation and `text/plain` rejection.
+## 2. Component documentation review
 
 ### 1.8 Resumable GGUF partials were not bound to their source — high
 
@@ -114,15 +84,45 @@ A partial download was named only from the destination filename. Two different r
 
 **Compatibility:** Legacy unbound partial files are not resumed or automatically deleted; their provenance is unknowable. They can be inspected and removed manually after confirming they are no longer needed.
 
-### 1.7 Docker Compose minimum version was not enforced by scripts — medium
+### 1.9 LAN API lacked cross-site and DNS-rebinding protections — high
 
-**Files:** `docker-up.sh`, `docker-deploy.sh`
+**Files:** `webapp.py`, `tests/test_webapp.py`
 
-The Compose file uses `depends_on.required: false`, and the project documentation already requires Docker Compose v2.20 or newer. The scripts checked only that the plugin existed, so older versions could fail later with a less useful configuration error.
+LAN mode authorizes clients by private/loopback source address. The API previously accepted state-changing POST bodies without checking their media type or browser request origin, and bodyless runtime start/stop routes were also callable by a cross-site form submission from a page opened on the same LAN. Public Host names were also accepted, leaving a DNS-rebinding route to make an attacker-controlled origin appear same-origin.
 
-**Fix:** Both startup and deployment scripts now parse the installed Compose version and stop with a clear error below v2.20.0.
+**Fix:** Requests are accepted only when the Host header identifies a private/loopback IP or the explicit local aliases `localhost`/`host.docker.internal`; public hostnames are rejected to block DNS rebinding. All POST and DELETE mutations also reject browser `Sec-Fetch-Site: cross-site` requests and validate any supplied `Origin` against the request Host, port and actual HTTP scheme. JSON-body POST endpoints require `Content-Type: application/json`; bodyless runtime start/stop remain bodyless but still receive the origin check. Non-browser clients without an Origin header remain supported, including the Streamer.bot command bridge. Regression tests cover local/public Host values, same-origin, cross-origin, no-Origin client, cross-site bodyless mutation and `text/plain` rejection.
 
-## 2. Component documentation review
+### 1.10 First Streamer.bot action could be blocked by system uptime — medium
+
+**Files:** `streamerbot_ai.py`, `tests/test_streamerbot_validation.py`
+
+The first approved action and code-trigger cooldown calculations treated a missing last-run timestamp as monotonic time zero. On a freshly booted host whose monotonic uptime was shorter than the configured cooldown, the very first execution was incorrectly rejected as if it had already run.
+
+**Fix:** Cooldown is now enforced only when a previous run timestamp exists. A first execution is immediately eligible; successful or ambiguous executions still establish the cooldown timestamp. Regression tests exercise both action and code-trigger execution with a monotonic clock at 0.1 seconds.
+
+### 1.11 Desktop transport disconnect could release stale replies and event reactions — high
+
+**Files:** `streamerbot_ai.py`, `tests/test_stream_lifecycle.py`
+
+The desktop WebSocket supervisor cleared its connected/live flags on transport loss but did not advance the stream-session generation or empty the reply queue. If the socket reconnected before a queued worker resumed, an old addressed message could appear current and be delivered in the new connection. Desktop event reactions also lacked the headless runtime's live-stream gate and launched a worker without capturing the originating session generation.
+
+**Fix:** Every desktop transport teardown now resets the stream session, invalidates queued/in-flight reply generations and clears chat-rhythm timestamps. `Stop` performs the same reset synchronously as well, covering the race where it is pressed before the socket worker enters its loop. Event reactions require a live stream, capture the generation at event receipt and discard themselves if the stream/session changes before dispatch. Regression tests cover disconnect invalidation, chat-rhythm reset, offline reaction suppression and stale reaction generation.
+
+### 1.12 Headless reconnect callback ordering skipped session invalidation — high
+
+**Files:** `headless_runtime.py`, `tests/test_headless_runtime.py`
+
+`StreamerBotConnection` clears its own `connected` flag before emitting the `Reconnecting in ...` status. `HeadlessChatbotRuntime._connection_status` previously inferred a disconnect only from its own prior connected flag, so the callback could miss the lifecycle boundary and leave queued events, queued replies and conversation context valid across the reconnect.
+
+**Fix:** The runtime now treats every `Reconnecting` status as a session boundary even when the transport has already cleared its connection flag. It clears live state, advances the session generation, discards both queues and resets stream-local context. A regression test reproduces the exact callback ordering and verifies stale work is invalidated.
+
+### 1.13 Desktop Start could silently ignore an immediate restart — medium
+
+**Files:** `streamerbot_ai.py`, `tests/test_stream_lifecycle.py`
+
+The desktop `start()` method returned whenever the previous socket worker was still alive. Since `stop()` signals the worker but does not join it, an immediate Stop/Start could call `start()` during the worker's shutdown window; the method would silently return and leave the runtime stopped.
+
+**Fix:** If the prior worker is alive and the stop event is set, `start()` now waits up to five seconds for it to exit, then creates the new socket/reply/proactive workers. If it does not exit, the caller receives an explicit `RuntimeError` instead of a false-success no-op. A regression test covers the immediate restart race.
 
 ### Streamer.bot WebSocket API
 
