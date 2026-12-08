@@ -7,7 +7,7 @@ import time
 import unittest
 from pathlib import Path
 
-from viewer_memory import ViewerMemory, read_viewer_memory_file, save_viewer_memory_file
+from viewer_memory import MAX_VIEWER_MEMORY_FILE_BYTES, ViewerMemory, read_viewer_memory_file, save_viewer_memory_file
 
 
 class ViewerMemoryTests(unittest.TestCase):
@@ -132,7 +132,7 @@ class ViewerMemoryTests(unittest.TestCase):
     def test_viewer_memory_reader_rejects_oversized_files(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "viewer_memory.json"
-            path.write_bytes(b" " * (2 * 1024 * 1024 + 1))
+            path.write_bytes(b" " * (MAX_VIEWER_MEMORY_FILE_BYTES + 1))
             with self.assertRaisesRegex(ValueError, "maximum supported size"):
                 read_viewer_memory_file(path, 0)
 
