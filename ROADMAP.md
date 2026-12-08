@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 90.96% (312/343 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).
+**Roadmap completion: 90.99% (313/344 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).
 
 ---
 
@@ -1356,6 +1356,7 @@ A dedicated `docker-deploy.sh` updates only the `develop` checkout using `git fe
 - [x] Ignore Streamer.bot/Twitch test lifecycle events before they can mutate the real live-stream state; regression tests cover simulated StreamOnline and StreamOffline notifications.
 - [x] Apply the same top-level and metadata `isTest` filter to the legacy desktop runtime before event deduplication; regression tests verify synthetic StreamOnline/StreamOffline events cannot reset, toggle or poison deduplication for the real session.
 - [x] Enforce Streamer.bot's required event-envelope `source` and `type` fields as non-empty strings at the shared normalization boundary; retain only non-empty legacy string event names and add malformed-envelope/type tests.
+- [x] Serialize headless Streamer.bot transport Start/Stop transitions; a restart waits for the previous worker to exit and has regression coverage for a stopping worker.
 - [x] Bind resumable GGUF partial-download state to the repository ID, file path and full immutable commit SHA. Direct `resolve/main` and tag URLs are resolved through the Hub API and catalogue to that SHA before download; mutable names never reach the downloader. Regression coverage proves same-filename downloads from different sources cannot reuse partial bytes.
 
 **Audit status:** Source changes and regression tests are committed; test execution, Docker build, GPU validation, live Hugging Face transfer and real Streamer.bot/Twitch verification remain pending. No GitHub Actions were used.
