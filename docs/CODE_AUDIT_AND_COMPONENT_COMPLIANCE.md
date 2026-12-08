@@ -148,13 +148,13 @@ Python floating-point comparisons with `NaN` are false, so the evaluation runner
 
 **Fix:** The evaluation option builder now enforces finite numeric floats, rejects booleans, and requires actual integers for `top_k` and `max_tokens`. Regression tests cover NaN, booleans and fractional integer options.
 
-### 1.19 Evaluation launcher accepted noncanonical local llama.cpp URLs — medium
+### 1.17 A cancelling download could overlap a new worker — high
 
-**Files:** `llama_runtime.py`, `tests/test_llama_runtime.py`
+**Files:** `webapp.py`, `tests/test_webapp.py`
 
-`build_model_evaluation_command` performed a weaker localhost-only URL check than the shared llama.cpp client and the evaluation runner. It accepted arbitrary local paths (for example `/admin` or `/v1/extra`) and malformed/out-of-range ports, then launched a runner that would later reject the URL or query an unintended local endpoint.
+`cancel_model_download` marks the active job as `cancelling` while its worker is still unwinding and may still be writing the source-bound partial file. Both model-download entry points previously blocked only the `downloading` state, so a second request could start another worker against the same partial during that cancellation window.
 
-**Fix:** The launcher now calls `validate_local_llama_url`, enforcing the same loopback host, HTTP scheme, valid port, exact `/v1` path, and no credentials/query/fragment as the runtime client. Regression tests cover valid and invalid local URLs.
+**Fix:** Both the catalogue and direct-URL start paths now reject `downloading` and `cancelling` states before making Hub requests and recheck under the lock immediately before starting the worker. The dashboard disables both catalogue and direct-URL start buttons while cancellation is pending and displays an explicit cancelling state. Regression tests cover both the initial guard and a cancellation race occurring during metadata lookup.
 
 ### 1.18 Completed-partial recovery could overwrite a concurrently created model — high
 
@@ -164,13 +164,13 @@ When Hugging Face returned HTTP 416 for a retained partial whose byte count matc
 
 **Fix:** The HTTP 416 recovery path now performs the same destination-exists guard as normal completion before promotion. A regression test creates a destination file during the mocked 416 response and verifies that the existing file remains untouched and the partial is retained.
 
-### 1.17 A cancelling download could overlap a new worker — high
+### 1.19 Evaluation launcher accepted noncanonical local llama.cpp URLs — medium
 
-**Files:** `webapp.py`, `tests/test_webapp.py`
+**Files:** `llama_runtime.py`, `tests/test_llama_runtime.py`
 
-`cancel_model_download` marks the active job as `cancelling` while its worker is still unwinding and may still be writing the source-bound partial file. Both model-download entry points previously blocked only the `downloading` state, so a second request could start another worker against the same partial during that cancellation window.
+`build_model_evaluation_command` performed a weaker localhost-only URL check than the shared llama.cpp client and the evaluation runner. It accepted arbitrary local paths (for example `/admin` or `/v1/extra`) and malformed/out-of-range ports, then launched a runner that would later reject the URL or query an unintended local endpoint.
 
-**Fix:** Both the catalogue and direct-URL start paths now reject `downloading` and `cancelling` states before making Hub requests and recheck under the lock immediately before starting the worker. The dashboard disables both catalogue and direct-URL start buttons while cancellation is pending and displays an explicit cancelling state. Regression tests cover both the initial guard and a cancellation race occurring during metadata lookup.
+**Fix:** The launcher now calls `validate_local_llama_url`, enforcing the same loopback host, HTTP scheme, valid port, exact `/v1` path, and no credentials/query/fragment as the runtime client. Regression tests cover valid and invalid local URLs.
 
 ### Streamer.bot WebSocket API
 
