@@ -61,6 +61,9 @@ class LlamaCppEvaluationHarnessTests(unittest.TestCase):
             {"top_p": 0}, {"top_p": 1.1},
             {"top_k": -1}, {"top_k": 1001},
             {"repeat_penalty": 0}, {"repeat_penalty": 2.1},
+            {"temperature": float("nan")}, {"top_p": float("nan")},
+            {"repeat_penalty": float("nan")}, {"top_k": True},
+            {"top_k": 32.5}, {"max_tokens": True},
             {"max_tokens": 0}, {"max_tokens": 8193},
         ]
         for kwargs in invalid:
