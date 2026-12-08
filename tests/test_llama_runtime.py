@@ -1,9 +1,14 @@
 """Regression tests for the UI-independent llama.cpp runtime helpers."""
 
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import Mock, patch
 
-from llama_runtime import llama_chat_completion, llama_response_text, select_loaded_model_id
+from llama_runtime import (
+    build_model_evaluation_command, llama_chat_completion, llama_response_text,
+    select_loaded_model_id,
+)
 
 
 class LlamaRuntimeTests(unittest.TestCase):
@@ -87,6 +92,28 @@ class LlamaRuntimeTests(unittest.TestCase):
                 5,
                 allowed_hosts={"llama"},
             )
+
+    def test_evaluation_launcher_uses_the_same_strict_local_v1_url_validation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            script = Path(directory) / "evaluate.py"
+            script.write_text("# local test runner\\n", encoding="utf-8")
+            command = build_model_evaluation_command(
+                str(script), "python", "http://127.0.0.1:8081/v1",
+                str(Path(directory) / "report.json"), {},
+            )
+            self.assertEqual(command[command.index("--url") + 1], "http://127.0.0.1:8081/v1")
+            for invalid in (
+                "http://127.0.0.1:8081/admin",
+                "http://127.0.0.1:8081/v1/extra",
+                "http://127.0.0.1:99999/v1",
+                "http://127.0.0.1:bad/v1",
+                "http://127.0.0.1/v1?x=1",
+            ):
+                with self.subTest(url=invalid), self.assertRaises(ValueError):
+                    build_model_evaluation_command(
+                        str(script), "python", invalid,
+                        str(Path(directory) / "report.json"), {},
+                    )
 
     def test_completion_rejects_remote_inference_endpoint(self):
         with self.assertRaises(ValueError):
