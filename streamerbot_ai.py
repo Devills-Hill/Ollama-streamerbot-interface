@@ -3293,14 +3293,10 @@ class App(tk.Tk):
             records = self._viewer_memory_records_from_editor()
             interests = [line.strip() for line in self.viewer_interests_widget.get("1.0", "end").splitlines() if line.strip()]
             jokes = [line.strip() for line in self.viewer_jokes_widget.get("1.0", "end").splitlines() if line.strip()]
-            candidate = dict(records)
-            candidate[user_id] = {
-                **records.get(user_id, {}),
-                "preferred_name": self.viewer_preferred_name_var.get().strip(),
-                "interests": interests,
-                "community_jokes": jokes,
-            }
-            validated = Chatbot.parse_viewer_memory(json.dumps(candidate, ensure_ascii=False))
+            validated = ViewerMemory.merge_owner_editable_fields(
+                json.dumps(records, ensure_ascii=False), user_id,
+                self.viewer_preferred_name_var.get().strip(), interests, jokes,
+            )
             self.viewer_memory_editor.delete("1.0", "end")
             self.viewer_memory_editor.insert("1.0", json.dumps(validated, indent=2, ensure_ascii=False))
             if self.save_viewer_memory():
