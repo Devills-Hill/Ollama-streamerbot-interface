@@ -175,7 +175,9 @@ class Chatbot(PersonalityEngine, StreamerBotProtocol, ViewerMemory):
             self.stop_event.set()
             self.connected.clear()
             self.stream_is_live = False
-            self.invalidate_pending_replies()
+            # Reset synchronously as well as in the worker's finally block so a
+            # Stop issued before the worker enters its loop cannot preserve old context.
+            self._handle_transport_disconnect()
             try:
                 if self.ws:
                     self.ws.close()
