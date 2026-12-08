@@ -178,7 +178,7 @@ def progress(done, total):
 download_gguf(
     repo, filename, destination, progress=progress,
     expected_size=expected_size, expected_sha256=expected_sha256,
-    revision="bdc3d03", resume=True,
+    revision="bdc3d03184b1bc6faf697517fa48980878915111", resume=True,
 )
 print(filename)
 ' || fail "Automatic Qwen GGUF download failed. Check disk space and network access; the partial download is retained for resuming."
