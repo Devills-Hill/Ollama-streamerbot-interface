@@ -32,7 +32,7 @@ def validate_local_llama_url(value: str, allowed_hosts: set[str] | None = None) 
     trusted_hosts = {"localhost", "127.0.0.1", "::1"} | {host.casefold() for host in (allowed_hosts or set())}
     if (parsed.scheme != "http" or parsed.hostname is None or parsed.hostname.casefold() not in trusted_hosts
             or parsed.username or parsed.password or parsed.query or parsed.fragment
-            or parsed.path.rstrip("/") != "/v1"):
+            or parsed.path not in {"/v1", "/v1/"}):
         raise ValueError("llama.cpp must use an allowed http:// host and end in /v1, without credentials, query, or fragment.")
     if port is not None and not 1 <= port <= 65535:
         raise ValueError("llama.cpp port must be between 1 and 65535.")
