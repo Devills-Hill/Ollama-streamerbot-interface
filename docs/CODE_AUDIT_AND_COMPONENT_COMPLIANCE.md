@@ -193,6 +193,7 @@ No GitHub Actions were used. No containers, volumes, host files or user data wer
 - [Docker Compose profiles](https://docs.docker.com/compose/how-tos/profiles/)
 - [NVIDIA Container Toolkit Docker guide](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/docker-specialized.html)
 - [Hugging Face Hub API](https://huggingface.co/docs/hub/api)
+- [Hugging Face `model_info` revision parameter](https://huggingface.co/docs/huggingface_hub/package_reference/hf_api)
 - [Hugging Face model downloads and network requirements](https://huggingface.co/docs/hub/models-downloading)
 - [Python 3.12 tarfile extraction filters](https://docs.python.org/3.12/library/tarfile.html)
 - [Python 3.12 http.server documentation and production warning](https://docs.python.org/3.12/library/http.server.html)
