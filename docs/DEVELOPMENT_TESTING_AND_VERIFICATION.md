@@ -858,3 +858,18 @@ Use `Not run` rather than implying success. Use `Not applicable` only when the c
 - Never mark unverified host-dependent work complete.
 
 **The goal is not merely to make a change. The goal is to make the change, test it at the right level, deploy it safely, verify the real workflow and record evidence so the next update is repeatable.**
+
+
+## Inference troubleshooting — KV-cache exhaustion and parallel slots
+
+The Docker inference service defaults to `LLAMA_PARALLEL=1`. llama.cpp's `--parallel` option controls the number of simultaneous server slots. More slots allow concurrent requests but increase the KV-cache memory requirement. On an 8 GB RTX 2070 SUPER running a roughly 5.6 GB Q4 model, keep one slot unless measured free VRAM supports more.
+
+After changing `.env`, recreate only the inference service:
+
+```bash
+docker compose --profile inference up -d --force-recreate llama
+docker compose --profile inference ps
+docker compose --profile inference logs --tail=100 llama
+```
+
+Confirm the startup log reports `n_slots = 1`. Then send one short addressed chat message or a short personality preview and inspect the llama.cpp logs for a completed task without `failed to find a memory slot` or `Context size has been exceeded`. Do not increase context size or GPU layers as the first response to KV-cache errors. Preserve `nr5-data` and `nr5-models`; never use `docker compose down -v`.
