@@ -218,7 +218,7 @@ The headless runtime rejected `isTest` lifecycle events before changing stream s
 
 Streamer.bot documents each event envelope with `event.source` and `event.type` as required string fields. The normalizer previously defaulted a missing `event` object to `{}` and accepted an empty object, producing an event with blank source and type. Such malformed packets could silently pass transport validation and be discarded or misclassified downstream instead of being rejected at the boundary.
 
-**Fix:** Object-form event metadata must now contain non-empty source and type fields. The legacy string-form compatibility path remains available but requires a non-empty event name. Regression tests cover missing metadata and each missing required field.
+**Fix:** Object-form event metadata must now contain non-empty string-typed source and type fields. The legacy string-form compatibility path remains available but requires a non-empty event name. Regression tests cover missing metadata, missing fields and incorrect field types.
 
 ### Streamer.bot WebSocket API
 
