@@ -311,13 +311,13 @@ Open the dashboard from the Linux host at the configured address. Verify:
 6. Verify that controls are disabled or hidden when their prerequisites are unavailable.
 7. Confirm that no secrets are rendered into the page or returned in normal diagnostics.
 
-For LAN access, use a second trusted device on the same private network. Do not expose port 8000 to the public internet as a test.
+For LAN access, use a second trusted device on the same private network and connect using the host's private IP address (or localhost on the host). Public DNS hostnames are deliberately rejected by the Host check to reduce DNS-rebinding risk. Do not expose port 8000 to the public internet as a test.
 
 ### 4.3 API authentication
 
 Test the configured mode, not an assumed mode:
 
-- In `lan` mode, private/loopback clients are permitted according to the application's access checks; public client addresses must be rejected.
+- In `lan` mode, private/loopback clients are permitted according to the application's access checks; public client addresses and public Host names must be rejected.
 - In `token` mode, requests must include the bearer token.
 - Verify that unauthenticated requests are rejected where required.
 - In LAN mode, verify same-origin dashboard mutations succeed but cross-site POST/DELETE requests are rejected, including bodyless runtime start/stop requests.
