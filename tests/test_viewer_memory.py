@@ -126,7 +126,8 @@ class ViewerMemoryTests(unittest.TestCase):
             self.assertFalse(link.is_symlink())
             self.assertEqual(target.read_text(encoding="utf-8"), '{"1002":{"preferred_name":"Grace"}}')
             self.assertEqual(read_viewer_memory_file(link), '{"1001": {"preferred_name": "Ada"}}')
-            self.assertEqual(link.stat().st_mode & 0o777, 0o600)
+            if os.name == "posix":
+                self.assertEqual(link.stat().st_mode & 0o777, 0o600)
             self.assertTrue(link.read_text(encoding="utf-8").endswith("\n"))
 
     def test_viewer_memory_reader_rejects_oversized_files(self):
