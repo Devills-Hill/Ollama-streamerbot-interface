@@ -251,7 +251,7 @@ The Streamer.bot Python command bridge remains a separate standard-library clien
 
 ## 3. Remaining development work
 
-- [ ] **Synchronize live-stream state on startup and reconnect.** Determine a supported, authenticated way to establish current Twitch live state, or explicitly design a conservative fallback. Do not infer live state from broadcaster authentication alone.
+- [x] **Represent live-stream state conservatively on startup and reconnect.** Streamer.bot's documented WebSocket API exposes `StreamOnline`/`StreamOffline` notifications but no current-live-state query; `GetBroadcaster` reports connected accounts, not broadcast status. The runtime now reports `unknown` until a lifecycle event arrives, resets to `unknown` after reconnect, and only enables live-only features after `StreamOnline`. Dashboard labels distinguish unknown from confirmed offline. Regression tests cover startup, transitions and reconnect.
 - [ ] **Replace the standard-library HTTP server before broader exposure.** Python documents `http.server` as unsuitable for production; retain it only for the current trusted-LAN deployment and move to a maintained WSGI/ASGI server before exposing the dashboard beyond that boundary.
 - [x] **Bind partial-download resume state to its source.** Partial filenames include repository ID, GGUF path and immutable commit SHA; mutable branch names are rejected. Regression coverage proves same-filename cross-repository downloads cannot reuse each other's partial bytes. Existing unbound partials are not reused.
 
@@ -273,6 +273,8 @@ No GitHub Actions were used. No containers, volumes, host files or user data wer
 ## 5. Primary external references
 
 - [Streamer.bot WebSocket Requests](https://docs.streamer.bot/api/websocket/requests)
+- [Streamer.bot Twitch.StreamOnline event schema](https://docs.streamer.bot/api/websocket/events/twitch/stream-online)
+- [Streamer.bot Twitch.StreamOffline event schema](https://docs.streamer.bot/api/websocket/events/twitch/stream-offline)
 - [Streamer.bot Receiving Events](https://docs.streamer.bot/api/websocket/guide/events)
 - [Streamer.bot Twitch.ChatMessage event schema](https://docs.streamer.bot/api/websocket/events/twitch/chat-message)
 - [Streamer.bot changelog (EventSub migration and legacy message removal)](https://docs.streamer.bot/changelogs)
