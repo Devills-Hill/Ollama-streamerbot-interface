@@ -44,7 +44,7 @@ The deployment compatibility logic accepts `LLAMA_MODEL` as a legacy GGUF filena
 
 Streamer.bot's documented `GetEvents` example uses lowercase category keys such as `twitch`, while the `Subscribe` example uses `Twitch`. The dashboard could also retain both `Twitch` and `twitch` after changing a checkbox, leaving old subscriptions in place. Backend validation and runtime startup previously looked up the exact key `Twitch`.
 
-**Fix:** Subscription parsing now merges category keys case-insensitively and de-duplicates event names. Runtime and settings validation find the Twitch category without assuming its case. The dashboard removes casing variants before saving a category, and the desktop migration reads the category case-insensitively. Regression tests cover the parser and lowercase settings.
+**Fix:** Subscription parsing now canonicalizes known categories to the event-source names used by Streamer.bot's client/API (for example `twitch` to `Twitch` and `youTube` to `YouTube`), merges casing variants and de-duplicates event names. Runtime and settings validation find the Twitch category without assuming the incoming catalog's case. The dashboard removes casing variants before saving a category, and the desktop migration reads the category case-insensitively. Regression tests cover lowercase GetEvents keys, canonical Subscribe names, parser merging and lowercase settings.
 
 **Still required:** Verify the actual subscription acknowledgement and delivered events against the user's installed Streamer.bot version.
 
