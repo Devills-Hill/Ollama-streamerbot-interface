@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 VIEWER_MEMORY_FILE_LOCK = threading.RLock()
-MAX_VIEWER_MEMORY_FILE_BYTES = 2 * 1024 * 1024
+MAX_VIEWER_MEMORY_FILE_BYTES = 20 * 1024 * 1024
 
 class ViewerMemory:
     @staticmethod
