@@ -17,7 +17,6 @@ import re
 import os
 import secrets
 import socket
-import shutil
 import tempfile
 import threading
 import time
@@ -484,8 +483,8 @@ def start_model_download(payload: object) -> None:
             or (selected["sha256"] or "").casefold() != (checksum or "").casefold()):
         raise ValueError("Selected GGUF metadata is stale or does not match the repository catalogue; refresh the model files and try again.")
     MODEL_DIR.mkdir(parents=True, exist_ok=True)
-    if size is not None and shutil.disk_usage(MODEL_DIR).free < int(size * 1.05):
-        raise ValueError("Insufficient free disk space for this GGUF and a small safety margin.")
+    # download_gguf performs the authoritative free-space check using the
+    # remaining bytes after any source-bound partial, avoiding false resume failures.
     with MODEL_DOWNLOAD_LOCK:
         if MODEL_DOWNLOAD["status"] == "downloading":
             raise RuntimeError("A model download is already running.")
