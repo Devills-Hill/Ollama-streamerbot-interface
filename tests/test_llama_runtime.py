@@ -61,6 +61,7 @@ class LlamaRuntimeTests(unittest.TestCase):
         self.assertEqual(kwargs["json"]["model"], "nr5-model")
         self.assertEqual(kwargs["json"]["temperature"], 0.6)
         self.assertEqual(kwargs["json"]["reasoning_effort"], "none")
+        self.assertEqual(kwargs["json"]["chat_template_kwargs"], {"enable_thinking": False})
         self.assertEqual(kwargs["timeout"], 12)
 
     @patch("llama_runtime.requests.post")
