@@ -164,14 +164,6 @@ When Hugging Face returned HTTP 416 for a retained partial whose byte count matc
 
 **Fix:** The HTTP 416 recovery path now performs the same destination-exists guard as normal completion before promotion. A regression test creates a destination file during the mocked 416 response and verifies that the existing file remains untouched and the partial is retained.
 
-### 1.20 Shared llama.cpp URL validation accepted arbitrary trailing path slashes — low
-
-**Files:** `runtime_settings.py`, `tests/test_runtime_settings.py`
-
-The shared validator used `parsed.path.rstrip() == "/v1"` semantics (implemented with `rstrip("/")`), which unintentionally accepted paths such as `/v1//` and normalized them later into malformed endpoint URLs. The intended API base path is exactly `/v1`, with one optional trailing slash.
-
-**Fix:** The validator now accepts only `/v1` or `/v1/`. Regression tests cover repeated slashes, extra path segments, malformed/out-of-range ports, and the one supported trailing slash.
-
 ### 1.19 Evaluation launcher accepted noncanonical local llama.cpp URLs — medium
 
 **Files:** `llama_runtime.py`, `tests/test_llama_runtime.py`
@@ -179,6 +171,14 @@ The shared validator used `parsed.path.rstrip() == "/v1"` semantics (implemented
 `build_model_evaluation_command` performed a weaker localhost-only URL check than the shared llama.cpp client and the evaluation runner. It accepted arbitrary local paths (for example `/admin` or `/v1/extra`) and malformed/out-of-range ports, then launched a runner that would later reject the URL or query an unintended local endpoint.
 
 **Fix:** The launcher now calls `validate_local_llama_url`, enforcing the same loopback host, HTTP scheme, valid port, exact `/v1` path, and no credentials/query/fragment as the runtime client. Regression tests cover valid and invalid local URLs.
+
+### 1.20 Shared llama.cpp URL validation accepted arbitrary trailing path slashes — low
+
+**Files:** `runtime_settings.py`, `tests/test_runtime_settings.py`
+
+The shared validator used `parsed.path.rstrip() == "/v1"` semantics (implemented with `rstrip("/")`), which unintentionally accepted paths such as `/v1//` and normalized them later into malformed endpoint URLs. The intended API base path is exactly `/v1`, with one optional trailing slash.
+
+**Fix:** The validator now accepts only `/v1` or `/v1/`. Regression tests cover repeated slashes, extra path segments, malformed/out-of-range ports, and the one supported trailing slash.
 
 ### Streamer.bot WebSocket API
 
