@@ -261,9 +261,14 @@ class StreamerBotProtocol:
         if isinstance(metadata, dict):
             source = str(metadata.get("source") or "").strip()
             event_type = str(metadata.get("type") or "").strip()
+            if not source or not event_type:
+                raise ValueError("event metadata must contain non-empty source and type fields")
         elif isinstance(metadata, str):
             # Retain compatibility with older/non-standard event packets.
-            source, event_type = "", metadata.strip()
+            event_type = metadata.strip()
+            source = ""
+            if not event_type:
+                raise ValueError("legacy event metadata must contain a non-empty event name")
         else:
             raise TypeError("event metadata must be an object or string")
 
