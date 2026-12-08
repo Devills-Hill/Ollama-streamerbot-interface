@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 90.15% (293/325 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).
+**Roadmap completion: NaN% (0/0 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).
 
 ---
 
@@ -788,6 +788,7 @@ Expanded `install.sh` from a Python-dependency bootstrapper into an interactive 
 - [x] Display model-card description/metadata and license/access information before installation; distinguish public, gated/private and unavailable repositories (only public downloads are enabled).
 - [x] Add safe download cancellation and resumable HTTP range transfers; retain valid partial files and resume in the same destination when the server supports ranges.
 - [x] Verify downloaded model integrity against Hugging Face LFS SHA-256 when published, in addition to GGUF magic signature and reported content length/file size.
+- [x] When an interrupted partial is already complete and the Hub confirms it with HTTP 416, report the full byte count through the progress callback so the dashboard shows completion accurately; regression test added.
 - [x] Support nested GGUF paths and resolve the repository's current default-branch commit SHA instead of assuming `main`, while retaining strict relative-path validation.
 
 ### In-app GGUF model manager
