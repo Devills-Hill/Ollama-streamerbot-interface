@@ -481,6 +481,25 @@ class ModelManagerTests(unittest.TestCase):
             self.assertEqual(list(Path(directory).iterdir()), [])
 
     @patch("model_manager.shutil.disk_usage")
+    @patch("model_manager.requests.get")
+    def test_resume_disk_preflight_only_requires_remaining_bytes(self, get, disk_usage):
+        payload = b"GGUFabcdefgh"
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory) / "model.gguf"
+            partial = _partial_download_path(target, "owner/model", "model.gguf", "a" * 40)
+            partial.write_bytes(payload[:8])
+            disk_usage.return_value = Mock(free=4)
+            get.return_value = self._response(
+                [payload[8:]], len(payload) - 8, status=206,
+                content_range="bytes 8-11/12",
+            )
+            result = download_gguf(
+                "owner/model", "model.gguf", directory, expected_size=len(payload),
+                revision="a" * 40, resume=True,
+            )
+            self.assertEqual(result.read_bytes(), payload)
+
+    @patch("model_manager.shutil.disk_usage")
     @patch("model_manager.get_model_details")
     @patch("model_manager.requests.get")
     def test_cancel_retains_partial_and_retry_resumes(self, get, details, disk_usage):
