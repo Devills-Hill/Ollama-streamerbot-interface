@@ -2111,16 +2111,16 @@ class Chatbot(PersonalityEngine, StreamerBotProtocol, ViewerMemory):
 
     def _handle_event(self, event: dict[str, Any]):
         normalized = self.normalize_event(event)
-        if self._is_duplicate_event(normalized):
-            return
-        event_name = f"{normalized.source}.{normalized.event_type}".lower()
         data = normalized.data
         metadata = data.get("meta")
         if (data.get("isTest") is True
                 or (isinstance(metadata, dict) and metadata.get("isTest") is True)):
-            # Streamer.bot test lifecycle events must never mutate the real
-            # stream session or trigger live-only behaviour in the desktop app.
+            # Filter synthetic events before deduplication too, so a test event
+            # cannot reserve a real event ID and suppress the later live event.
             return
+        if self._is_duplicate_event(normalized):
+            return
+        event_name = f"{normalized.source}.{normalized.event_type}".lower()
         if "chatmessage" in event_name and not self.is_eligible_chat_message(data):
             return
         if "streamoffline" in event_name or str(data.get("type", "")).lower() == "offline":
