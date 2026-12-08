@@ -36,6 +36,25 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertTrue(runtime.connected.is_set())
         runtime.on_status.assert_called_once_with("Connected")
 
+    def test_reconnecting_status_invalidates_session_after_transport_clears_connected(self):
+        runtime = self.make_runtime()
+        runtime._connection_generation = 3
+        runtime.connected.set()
+        runtime.stream_live.set()
+        runtime.session_generation = 4
+        runtime.conversation_history.append({"role": "user", "content": "old session"})
+        runtime.event_queue.put({"source": "Twitch", "type": "Follow", "data": {}})
+        runtime.reply_queue.put(("Viewer", "old reply", {}, 4, "123"))
+
+        runtime._connection_status("Reconnecting in 2s", 3)
+
+        self.assertFalse(runtime.connected.is_set())
+        self.assertFalse(runtime.stream_live.is_set())
+        self.assertEqual(runtime.session_generation, 5)
+        self.assertEqual(runtime.conversation_history, [])
+        self.assertEqual(runtime.event_queue.qsize(), 0)
+        self.assertEqual(runtime.reply_queue.qsize(), 0)
+
     def test_resolve_twitch_user_id_matches_login_case_insensitively(self):
         runtime = self.make_runtime()
         runtime.connected.set()
