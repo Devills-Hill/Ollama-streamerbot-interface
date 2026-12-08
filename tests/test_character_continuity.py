@@ -14,6 +14,7 @@ class CuriosityContinuityTests(unittest.TestCase):
         context=load_curiosity_context(json.dumps(self.store),"I saw a new exoplanet through a telescope")
         self.assertIn("deep space",context)
         self.assertIn("Never claim",context)
+        self.assertIn("deep space", load_curiosity_context(self.store, "I saw a new exoplanet through a telescope"))
     def test_unrelated_message_does_not_recall_interest(self):
         self.assertEqual(load_curiosity_context(json.dumps(self.store),"Good morning"),"")
     def test_topic_and_keywords_match_whole_words_not_substrings(self):
