@@ -140,14 +140,6 @@ The service tests mocked the Hub model-info lookup and downloader but did not mo
 
 **Fix:** The tests now provide a deterministic catalogue fixture with a full 40-character revision and matching size/checksum, mock all Hub access, and assert low-space failures through the downloader worker. The suite remains network-independent.
 
-### 1.17 A cancelling download could overlap a new worker — high
-
-**Files:** `webapp.py`, `tests/test_webapp.py`
-
-`cancel_model_download` marks the active job as `cancelling` while its worker is still unwinding and may still be writing the source-bound partial file. Both model-download entry points previously blocked only the `downloading` state, so a second request could start another worker against the same partial during that cancellation window.
-
-**Fix:** Both the catalogue and direct-URL start paths now reject `downloading` and `cancelling` states before making Hub requests and recheck under the lock immediately before starting the worker. Regression tests cover both the initial guard and a cancellation race occurring during metadata lookup.
-
 ### 1.16 Evaluation CLI accepted NaN sampling values — medium
 
 **Files:** `tools/evaluate_llama_cpp_models.py`, `tests/test_llama_cpp_evaluation_harness.py`
@@ -155,6 +147,14 @@ The service tests mocked the Hub model-info lookup and downloader but did not mo
 Python floating-point comparisons with `NaN` are false, so the evaluation runner's range-only checks accepted `temperature=nan`, `top_p=nan` and `repeat_penalty=nan`. It also accepted booleans and fractional values for integer-only `top_k`/`max_tokens` through implicit numeric coercion. Those values could be serialized as non-standard JSON or rejected unpredictably by llama.cpp.
 
 **Fix:** The evaluation option builder now enforces finite numeric floats, rejects booleans, and requires actual integers for `top_k` and `max_tokens`. Regression tests cover NaN, booleans and fractional integer options.
+
+### 1.17 A cancelling download could overlap a new worker — high
+
+**Files:** `webapp.py`, `tests/test_webapp.py`
+
+`cancel_model_download` marks the active job as `cancelling` while its worker is still unwinding and may still be writing the source-bound partial file. Both model-download entry points previously blocked only the `downloading` state, so a second request could start another worker against the same partial during that cancellation window.
+
+**Fix:** Both the catalogue and direct-URL start paths now reject `downloading` and `cancelling` states before making Hub requests and recheck under the lock immediately before starting the worker. Regression tests cover both the initial guard and a cancellation race occurring during metadata lookup.
 
 ### Streamer.bot WebSocket API
 
