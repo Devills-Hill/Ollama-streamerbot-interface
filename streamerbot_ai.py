@@ -4203,7 +4203,7 @@ class App(tk.Tk):
         if not isinstance(context_size, int) or isinstance(context_size, bool) or not 256 <= context_size <= 131072:
             raise ValueError("Context size must be between 256 and 131072 tokens.")
         return [
-            executable, "--model", model_path, "--host", host, "--port", str(port),
+            executable, "--jinja", "--model", model_path, "--host", host, "--port", str(port),
             "--n-gpu-layers", "99", "--ctx-size", str(context_size), "--device", "CUDA0",
         ]
 
