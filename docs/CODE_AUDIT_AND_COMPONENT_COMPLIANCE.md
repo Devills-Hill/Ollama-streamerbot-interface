@@ -64,6 +64,14 @@ The persistent curiosity store was read directly from disk without rejecting sym
 
 **Fix:** Added a shared reader using `O_NOFOLLOW` where available, regular-file validation, a 64 KiB size cap and UTF-8 validation. Both dashboard and runtime use it; the runtime fails closed and ignores unsafe content rather than losing the chat reply. Added tests for missing, oversized and symlinked files, plus dictionary-backed context.
 
+### 1.10 First Streamer.bot action could be blocked by system uptime — medium
+
+**Files:** `streamerbot_ai.py`, `tests/test_streamerbot_validation.py`
+
+The first approved action and code-trigger cooldown calculations treated a missing last-run timestamp as monotonic time zero. On a freshly booted host whose monotonic uptime was shorter than the configured cooldown, the very first execution was incorrectly rejected as if it had already run.
+
+**Fix:** Cooldown is now enforced only when a previous run timestamp exists. A first execution is immediately eligible; successful or ambiguous executions still establish the cooldown timestamp. Regression tests exercise both action and code-trigger execution with a monotonic clock at 0.1 seconds.
+
 ### 1.9 LAN API lacked cross-site and DNS-rebinding protections — high
 
 **Files:** `webapp.py`, `tests/test_webapp.py`
