@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 91.14% (319/350 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).
+**Roadmap completion: 91.14% (322/353 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).
 
 ---
 
@@ -1359,6 +1359,12 @@ A dedicated `docker-deploy.sh` updates only the `develop` checkout using `git fe
 
 **Audit status:** Source changes and regression tests are committed; test execution, Docker build, GPU validation, live Hugging Face transfer and real Streamer.bot/Twitch verification remain pending. No GitHub Actions were used.
 
+
+### llama.cpp KV-cache pressure on the RTX 2070 SUPER — December 8, 2026
+
+- [x] Add a configurable `LLAMA_PARALLEL` Compose setting and default it to one server slot. The live logs showed four concurrent slots, repeated KV-cache allocation failures and `Context size has been exceeded`; the RTX 2070 SUPER had only about 1 GiB of VRAM free while the Qwen3.5 model was loaded. Keep the existing GGUF, 4096-token context and GPU selection unchanged.
+- [x] Document the slot setting, its concurrency/memory trade-off and the safe inference-only restart procedure.
+- [ ] Recreate llama.cpp with one slot on the target host; confirm `n_slots = 1`, run one short real inference request, and verify it completes without KV-cache/context errors. If it still fails, inspect the exact prompt size and GPU memory before changing context or offload settings. No GitHub Actions used.
 
 ### Syntax repair and deployment recovery — December 8, 2026
 
