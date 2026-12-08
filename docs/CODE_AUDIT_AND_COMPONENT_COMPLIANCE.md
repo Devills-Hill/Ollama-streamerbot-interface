@@ -121,7 +121,7 @@ Important documented requirements reflected in the code:
 - `SendMessage` requires authentication; the other discovery and action requests do not have that requirement in the current guide.
 - The authentication calculation is the two-stage SHA-256/base64 challenge described by Streamer.bot.
 
-The chat parser accepts both the legacy nested message shape and the newer top-level text/user/reply fields. Event source and category comparisons are case-insensitive.
+The chat parser accepts both the legacy nested message shape and the newer top-level text/user/reply fields. The current `Twitch.ChatMessage` schema was checked separately: `data.user` contains stable `id`, canonical `login` and display `name`; message text and ID are top-level `text`/`messageId`; test/internal flags are in `meta`; and direct reply metadata uses `reply.userLogin` while `reply.threadUserLogin` identifies the thread root. The handlers use these fields and deliberately match the direct reply target rather than the thread root. Event source and category comparisons are case-insensitive. This is a source/schema check; real event payload verification on the connected Streamer.bot version is still pending.
 
 **Runtime caveat:** The current WebSocket documentation does not provide a dependable request in the inspected request reference for asking whether a Twitch broadcast is already live. The app derives live state from `StreamOnline` and `StreamOffline` events. If it starts after `StreamOnline` has already fired, or reconnects during an ongoing broadcast, proactive/event reactions can remain disabled until a later lifecycle event. Addressed chat replies are not gated by this state. A safe live-state synchronization design remains open below.
 
@@ -202,6 +202,7 @@ No GitHub Actions were used. No containers, volumes, host files or user data wer
 
 - [Streamer.bot WebSocket Requests](https://docs.streamer.bot/api/websocket/requests)
 - [Streamer.bot Receiving Events](https://docs.streamer.bot/api/websocket/guide/events)
+- [Streamer.bot Twitch.ChatMessage event schema](https://docs.streamer.bot/api/websocket/events/twitch/chat-message)
 - [Streamer.bot Authentication](https://docs.streamer.bot/api/websocket/guide/authentication)
 - [Official Streamer.bot client event-source names](https://github.com/Streamerbot/client/blob/main/packages/client/src/ws/types/events/events.const.ts)
 - [llama.cpp server README](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md)
