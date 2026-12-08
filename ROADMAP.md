@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 90.36% (300/332 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).
+**Roadmap completion: NaN% (0/0 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).
 
 ---
 
@@ -254,6 +254,7 @@ The current application uses the WebSocket for a narrow subscription to chat and
 - [x] Verify that switching models does not change the character's core identity, boundaries or configured personality traits at the prompt-contract level (the permanent identity/prompt builder is model-independent and regression tests assert invariant identity/boundaries across all eight states; real model output comparison remains pending).
 - [x] Add repeatable test cases for long conversations, ambiguity, literal misunderstandings, prompt-injection attempts and model failures (eight fixed evaluation cases and offline runner tests cover the scenarios and timeout reporting; execution against actual local models remains pending).
 - [x] Document conservative starting settings for the RTX 2070 SUPER's 8 GB VRAM and configurable evaluation-runner sampling options; model-specific winners remain pending real local benchmark runs and human review.
+- [x] Reject non-finite floating-point values, booleans and fractional values for integer-only sampling options in the evaluation CLI; regression tests cover NaN and invalid types.
 
 ## Phase 7 — Integration, reliability and release
 
