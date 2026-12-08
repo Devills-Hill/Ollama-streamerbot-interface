@@ -7,6 +7,57 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any
 
+# GetEvents examples have historically varied in category casing. Subscribe uses
+# the canonical event-source names (e.g. Twitch, YouTube), not lowercase keys.
+_EVENT_CATEGORY_CANONICAL = {
+    "application": "Application",
+    "command": "Command",
+    "crowdcontrol": "CrowdControl",
+    "custom": "Custom",
+    "donordrive": "DonorDrive",
+    "elgato": "Elgato",
+    "filetail": "FileTail",
+    "filewatcher": "FileWatcher",
+    "fourthwall": "Fourthwall",
+    "general": "General",
+    "group": "Group",
+    "hyperate": "HypeRate",
+    "inputs": "Inputs",
+    "kick": "Kick",
+    "kofi": "Kofi",
+    "meldstudio": "MeldStudio",
+    "midi": "Midi",
+    "misc": "Misc",
+    "obs": "Obs",
+    "obsbot": "Obsbot",
+    "pallygg": "Pallygg",
+    "patreon": "Patreon",
+    "pulsoid": "Pulsoid",
+    "quote": "Quote",
+    "raw": "Raw",
+    "shopify": "Shopify",
+    "speechToText".casefold(): "SpeechToText",
+    "streamDeck".casefold(): "StreamDeck",
+    "streamElements".casefold(): "StreamElements",
+    "streamLoots".casefold(): "StreamLoots",
+    "streamerbot": "StreamerBot",
+    "streamerbotRemote".casefold(): "StreamerBotRemote",
+    "streamlabs": "Streamlabs",
+    "streamlabsDesktop".casefold(): "StreamlabsDesktop",
+    "system": "System",
+    "tipeeeStream".casefold(): "TipeeeStream",
+    "treatStream".casefold(): "TreatStream",
+    "throne": "Throne",
+    "tits": "Tits",
+    "twitch": "Twitch",
+    "voiceMod".casefold(): "VoiceMod",
+    "vtubeStudio".casefold(): "VTubeStudio",
+    "websocketClient".casefold(): "WebsocketClient",
+    "websocketCustomServer".casefold(): "WebsocketCustomServer",
+    "youtube": "YouTube",
+}
+
+
 @dataclass(frozen=True)
 class NormalizedEvent:
     """Consistent representation of a Streamer.bot event envelope."""
@@ -19,6 +70,13 @@ class NormalizedEvent:
 
 
 class StreamerBotProtocol:
+    @staticmethod
+    def canonical_event_category(category: str) -> str:
+        value = str(category or "").strip()
+        if not value:
+            return ""
+        return _EVENT_CATEGORY_CANONICAL.get(value.casefold(), value[:1].upper() + value[1:])
+
     @staticmethod
     def parse_subscriptions(raw: str) -> dict[str, list[str]]:
         try:
@@ -33,7 +91,7 @@ class StreamerBotProtocol:
                 raise ValueError("Every event category must have a non-empty name.")
             if not isinstance(names, list) or any(not isinstance(name, str) or not name.strip() for name in names):
                 raise ValueError(f"Events for category {category!r} must be a list of non-empty names.")
-            category_name = category.strip()
+            category_name = StreamerBotProtocol.canonical_event_category(category)
             canonical = next(
                 (existing for existing in cleaned if existing.casefold() == category_name.casefold()),
                 category_name,
