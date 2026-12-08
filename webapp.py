@@ -975,7 +975,7 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/api/v1/runtime":
             with RUNTIME_LOCK:
                 runtime = RUNTIME
-            self.send_json(200, {"runtime": runtime.snapshot() if runtime else {"running": False, "connected": False, "stream_live": False}})
+            self.send_json(200, {"runtime": runtime.snapshot() if runtime else {"running": False, "connected": False, "stream_live": False, "stream_state": "unknown"}})
         elif self.path == "/api/v1/viewers":
             try:
                 self.send_json(200, {"viewers": read_viewer_memory()})
