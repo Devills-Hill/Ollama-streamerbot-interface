@@ -32,7 +32,7 @@ from model_manager import (DownloadCancelled, download_gguf, estimate_model_suit
                             get_model_details, list_gguf_files, search_gguf_models)
 from personality import PersonalityEngine
 from streamerbot_protocol import NormalizedEvent, StreamerBotProtocol
-from viewer_memory import ViewerMemory, read_viewer_memory_file, save_viewer_memory_file
+from viewer_memory import (VIEWER_MEMORY_FILE_LOCK, ViewerMemory, read_viewer_memory_file, save_viewer_memory_file)
 from runtime_settings import Settings as RuntimeSettings, validate_local_llama_url
 from llama_runtime import (build_model_evaluation_command, llama_chat_completion,
                          llama_response_text, llama_smoke_test)
@@ -3295,6 +3295,7 @@ class App(tk.Tk):
             jokes = [line.strip() for line in self.viewer_jokes_widget.get("1.0", "end").splitlines() if line.strip()]
             candidate = dict(records)
             candidate[user_id] = {
+                **records.get(user_id, {}),
                 "preferred_name": self.viewer_preferred_name_var.get().strip(),
                 "interests": interests,
                 "community_jokes": jokes,
@@ -3336,9 +3337,7 @@ class App(tk.Tk):
                 messagebox.showinfo("Viewer not found", "No notes exist for that Twitch user ID.")
                 return
             records = Chatbot.remove_viewer_memory_record(raw, user_id)
-            APP_DIR.mkdir(parents=True, exist_ok=True)
-            VIEWER_MEMORY_FILE.write_text(json.dumps(records, indent=2, ensure_ascii=False), encoding="utf-8")
-            VIEWER_MEMORY_FILE.chmod(0o600)
+            save_viewer_memory_file(VIEWER_MEMORY_FILE, records)
             self.viewer_memory_editor.delete("1.0", "end")
             self.viewer_memory_editor.insert("1.0", json.dumps(records, indent=2, ensure_ascii=False))
             self.log(f"Deleted viewer notes for Twitch user ID {user_id}.")
@@ -3351,7 +3350,8 @@ class App(tk.Tk):
         if not messagebox.askyesno("Delete all viewer notes", "Permanently delete every locally stored viewer note?"):
             return
         try:
-            VIEWER_MEMORY_FILE.unlink(missing_ok=True)
+            with VIEWER_MEMORY_FILE_LOCK:
+                VIEWER_MEMORY_FILE.unlink(missing_ok=True)
             self.viewer_memory_editor.delete("1.0", "end")
             self.viewer_memory_editor.insert("1.0", "{}")
             self.log("All local viewer notes deleted.")
