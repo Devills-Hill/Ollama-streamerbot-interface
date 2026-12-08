@@ -1364,3 +1364,9 @@ A dedicated `docker-deploy.sh` updates only the `develop` checkout using `git fe
 - [x] Bind resumable GGUF partial-download state to the repository ID, file path and full immutable commit SHA. Direct `resolve/main` and tag URLs are resolved through the Hub API and catalogue to that SHA before download; mutable names never reach the downloader. Regression coverage proves same-filename downloads from different sources cannot reuse partial bytes.
 
 **Audit status:** Source changes and regression tests are committed; test execution, Docker build, GPU validation, live Hugging Face transfer and real Streamer.bot/Twitch verification remain pending. No GitHub Actions were used.
+
+
+### Syntax repair and deployment recovery — December 8, 2026
+
+- [x] Correct the unterminated character-bible string and malformed regression-test context managers/viewer fixture in `character_guide.py`, `tests/test_headless_runtime.py`, `tests/test_webapp.py` and `tests/test_streamerbot_validation.py`.
+- [ ] Pull the repair on the deployment host, run `compileall` and the full test suite, then rebuild/restart the backend and verify a healthy container. The prior deployment attempt exposed these syntax errors and left the backend restarting; persistent model/data volumes must be preserved.
