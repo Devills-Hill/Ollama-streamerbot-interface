@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 90.83% (307/338 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).
+**Roadmap completion: 90.86% (308/339 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).
 
 ---
 
@@ -1351,6 +1351,7 @@ A dedicated `docker-deploy.sh` updates only the `develop` checkout using `git fe
 - [x] Add `docs/CODE_AUDIT_AND_COMPONENT_COMPLIANCE.md` recording source findings, official component-documentation checks, fixed defects and remaining verification.
 
 - [x] Synchronize live-stream state safely when the runtime starts mid-broadcast or reconnects during an ongoing broadcast: Streamer.bot exposes lifecycle notifications but no current-live query, so the runtime now reports an explicit `unknown` state until `StreamOnline`/`StreamOffline` arrives; reconnect resets it to unknown and live-only features remain gated. Dashboard and regression tests updated.
+- [x] Ignore Streamer.bot/Twitch test lifecycle events before they can mutate the real live-stream state; regression tests cover simulated StreamOnline and StreamOffline notifications.
 - [x] Bind resumable GGUF partial-download state to the repository ID, file path and full immutable commit SHA. Direct `resolve/main` and tag URLs are resolved through the Hub API and catalogue to that SHA before download; mutable names never reach the downloader. Regression coverage proves same-filename downloads from different sources cannot reuse partial bytes.
 
 **Audit status:** Source changes and regression tests are committed; test execution, Docker build, GPU validation, live Hugging Face transfer and real Streamer.bot/Twitch verification remain pending. No GitHub Actions were used.
