@@ -24,7 +24,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from datetime import datetime, timezone
-from urllib.parse import urlsplit, urlparse, parse_qs
+from urllib.parse import urlsplit, urlparse, parse_qs, unquote
 
 import requests
 
