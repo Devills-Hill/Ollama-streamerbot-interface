@@ -14,6 +14,19 @@ class StreamerBotProtocolTests(unittest.TestCase):
             {"Twitch": ["ChatMessage", "StreamOnline"]},
         )
 
+    def test_subscription_parser_canonicalizes_lowercase_get_events_categories(self):
+        parsed = StreamerBotProtocol.parse_subscriptions(
+            '{"twitch":["ChatMessage"],"youTube":["Message"],"speechToText":["Command"]}'
+        )
+        self.assertEqual(
+            parsed,
+            {
+                "Twitch": ["ChatMessage"],
+                "YouTube": ["Message"],
+                "SpeechToText": ["Command"],
+            },
+        )
+
     def test_subscription_parser_merges_case_variants_of_event_categories(self):
         parsed = StreamerBotProtocol.parse_subscriptions(
             '{"Twitch":["ChatMessage","StreamOnline"],"twitch":["Follow","chatmessage"]}'
