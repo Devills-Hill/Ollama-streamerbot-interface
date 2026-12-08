@@ -188,6 +188,14 @@ The documented Twitch `StreamOnline` and `StreamOffline` payloads include `isTes
 
 **Fix:** Test events are now rejected before any event-specific state mutation. Regression tests verify that test StreamOnline and StreamOffline notifications leave the state unknown and do not mark the stream live.
 
+### 1.24 Desktop runtime did not filter test stream lifecycle events — medium
+
+**Files:** `streamerbot_ai.py`, `tests/test_stream_lifecycle.py`
+
+The headless runtime rejected `isTest` lifecycle events before changing stream state, but the desktop `Chatbot._handle_event` applied its test-event filter only to `ChatMessage`. A synthetic `Twitch.StreamOnline` or `Twitch.StreamOffline` event could therefore reset the real desktop conversation and incorrectly toggle live-only behaviour.
+
+**Fix:** The desktop event handler now rejects top-level and metadata-level test flags before any event-specific handling. Regression coverage verifies test StreamOnline and StreamOffline events leave the current session and live state untouched.
+
 ### 1.23 Model cancellation did not publish its cancelling state — medium
 
 **Files:** `webapp.py`, `tests/test_webapp.py`, `web/index.html`
