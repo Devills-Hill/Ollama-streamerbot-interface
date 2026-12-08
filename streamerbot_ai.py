@@ -2115,6 +2115,12 @@ class Chatbot(PersonalityEngine, StreamerBotProtocol, ViewerMemory):
             return
         event_name = f"{normalized.source}.{normalized.event_type}".lower()
         data = normalized.data
+        metadata = data.get("meta")
+        if (data.get("isTest") is True
+                or (isinstance(metadata, dict) and metadata.get("isTest") is True)):
+            # Streamer.bot test lifecycle events must never mutate the real
+            # stream session or trigger live-only behaviour in the desktop app.
+            return
         if "chatmessage" in event_name and not self.is_eligible_chat_message(data):
             return
         if "streamoffline" in event_name or str(data.get("type", "")).lower() == "offline":
