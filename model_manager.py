@@ -443,6 +443,8 @@ def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
             if expected_sha256 and digest.lower() != expected_sha256.lower():
                 partial.unlink(missing_ok=True)
                 raise ValueError("Retained partial file SHA-256 does not match Hugging Face's published checksum.")
+            if progress:
+                progress(offset, expected_size if expected_size is not None else offset)
             os.replace(partial, target)
             return target
         partial.unlink(missing_ok=True)
