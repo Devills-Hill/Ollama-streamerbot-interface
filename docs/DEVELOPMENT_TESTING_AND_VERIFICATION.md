@@ -320,6 +320,8 @@ Test the configured mode, not an assumed mode:
 - In `lan` mode, private/loopback clients are permitted according to the application's access checks; public client addresses must be rejected.
 - In `token` mode, requests must include the bearer token.
 - Verify that unauthenticated requests are rejected where required.
+- In LAN mode, verify same-origin dashboard mutations succeed but cross-site POST/DELETE requests are rejected, including bodyless runtime start/stop requests.
+- Verify JSON-body endpoints reject `text/plain` and other non-JSON media types; the Streamer.bot command bridge must continue to work as a non-browser client without an `Origin` header.
 - Never put a real token in a committed script, shell history that will be shared, issue report or screenshot.
 - Do not change firewall rules or publish the dashboard publicly to make a test easier.
 
