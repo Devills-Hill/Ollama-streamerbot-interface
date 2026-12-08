@@ -9,7 +9,7 @@ from unittest.mock import Mock, patch
 from model_manager import (
     DownloadCancelled, download_gguf, estimate_model_suitability, get_model_details,
     list_gguf_files, search_gguf_models, validate_gguf_filename, _partial_download_path,
-    validate_repo_id, validate_repo_path, normalize_hf_repo_reference, _json_get, _tree_page,
+    validate_repo_id, validate_repo_path, normalize_hf_repo_reference, _json_get, _tree_page,\n    _promote_partial_without_overwrite,
 )
 
 
@@ -332,6 +332,18 @@ class ModelManagerTests(unittest.TestCase):
             self.assertEqual(Path(result).read_bytes(), payload)
             self.assertEqual(get.call_args.kwargs["headers"].get("Accept-Encoding"), "identity")
             self.assertFalse((_partial_download_path(Path(directory) / "model.gguf", "owner/model", "model.gguf", "a" * 40)).exists())
+
+    def test_partial_promotion_is_atomic_and_never_replaces_existing_target(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            partial = root / ".model.gguf.test.part"
+            target = root / "model.gguf"
+            partial.write_bytes(b"GGUF-verified-partial")
+            target.write_bytes(b"existing-user-model")
+            with self.assertRaises(FileExistsError):
+                _promote_partial_without_overwrite(partial, target)
+            self.assertEqual(target.read_bytes(), b"existing-user-model")
+            self.assertEqual(partial.read_bytes(), b"GGUF-verified-partial")
 
     def test_download_rejects_mutable_or_abbreviated_revision(self):
         with tempfile.TemporaryDirectory() as directory:
