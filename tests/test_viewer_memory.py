@@ -7,7 +7,7 @@ import time
 import unittest
 from pathlib import Path
 
-from viewer_memory import ViewerMemory, read_viewer_memory_file
+from viewer_memory import ViewerMemory, read_viewer_memory_file, save_viewer_memory_file
 
 
 class ViewerMemoryTests(unittest.TestCase):
@@ -115,6 +115,20 @@ class ViewerMemoryTests(unittest.TestCase):
             link.symlink_to(path)
             with self.assertRaises(ValueError):
                 read_viewer_memory_file(link, 0)
+    def test_atomic_private_save_replaces_symlink_without_overwriting_target(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            target = root / "viewer_memory.json"
+            target.write_text('{"1002":{"preferred_name":"Grace"}}', encoding="utf-8")
+            link = root / "linked.json"
+            link.symlink_to(target)
+            save_viewer_memory_file(link, {"1001": {"preferred_name": "Ada"}})
+            self.assertFalse(link.is_symlink())
+            self.assertEqual(target.read_text(encoding="utf-8"), '{"1002":{"preferred_name":"Grace"}}')
+            self.assertEqual(read_viewer_memory_file(link), '{"1001": {"preferred_name": "Ada"}}')
+            self.assertEqual(link.stat().st_mode & 0o777, 0o600)
+            self.assertTrue(link.read_text(encoding="utf-8").endswith("\n"))
+
     def test_viewer_memory_reader_rejects_oversized_files(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "viewer_memory.json"
