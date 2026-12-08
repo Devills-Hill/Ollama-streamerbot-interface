@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 90.06% (290/322 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).
+**Roadmap completion: 90.37% (291/322 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).
 
 ---
 
@@ -1335,6 +1335,6 @@ A dedicated `docker-deploy.sh` updates only the `develop` checkout using `git fe
 - [x] Add `docs/CODE_AUDIT_AND_COMPONENT_COMPLIANCE.md` recording source findings, official component-documentation checks, fixed defects and remaining verification.
 
 - [ ] Synchronize live-stream state safely when the runtime starts mid-broadcast or reconnects during an ongoing broadcast. Do not treat broadcaster authentication as proof that the channel is live; use a documented status source or retain a conservative, explicit unavailable state.
-- [ ] Bind resumable GGUF partial-download state to the repository ID, file path and immutable revision so downloads with the same destination filename cannot reuse each other's partial bytes.
+- [x] Bind resumable GGUF partial-download state to the repository ID, file path and immutable commit revision. Partial paths are source-specific, mutable branch names are rejected, and regression coverage proves same-filename downloads from different repositories cannot reuse partial bytes.
 
 **Audit status:** Source changes and regression tests are committed; test execution, Docker build, GPU validation, live Hugging Face transfer and real Streamer.bot/Twitch verification remain pending. No GitHub Actions were used.
