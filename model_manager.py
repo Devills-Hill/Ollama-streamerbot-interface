@@ -285,7 +285,7 @@ def estimate_model_suitability(filename: str, file_size: int | None, context_tok
                                system_ram_gib: float | None = None, vram_gib: float = 8.0) -> dict:
     """Conservative fit heuristic for RTX 2070 SUPER; never guarantees a model will fit."""
     name = str(filename or "").upper()
-    match = re.search(r"(IQ[1-4](?:_[A-Z0-9]+)?|Q[2-8](?:_[A-Z0-9]+)?|BF16|F16|F32)", name)
+    match = re.search(r"(IQ[1-4](?:_[A-Z0-9]+)*|Q[2-8](?:_[A-Z0-9]+)*|BF16|F16|F32)", name)
     quant = match.group(1) if match else "unknown quantization"
     if system_ram_gib is None:
         try:
@@ -430,6 +430,16 @@ def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
     if expected_size is not None and offset > expected_size:
         partial.unlink(missing_ok=True)
         offset = 0
+    # Reject known-size downloads before opening a network connection when the
+    # destination volume cannot hold the remaining bytes. This is especially
+    # important for multi-gigabyte GGUF files and resumable partial downloads.
+    if expected_size is not None:
+        available = shutil.disk_usage(destination).free
+        required = max(0, expected_size - offset)
+        if required > available:
+            raise ValueError(
+                f"Insufficient free disk space for the remaining {required:,} bytes."
+            )
     # GGUF downloads and byte-range resumes must operate on the exact stored
     # bytes. Requests otherwise advertises compression encodings and may
     # transparently decode a response, making Content-Length/Content-Range
