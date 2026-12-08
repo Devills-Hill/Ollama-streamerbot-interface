@@ -198,6 +198,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self._status("Stopped")
 
     def _connection_status(self, status: str, connection_generation: int | None = None) -> None:
+        reconnecting = status.casefold().startswith("reconnecting")
         with self._lock:
             if (connection_generation is not None
                     and connection_generation != self._connection_generation):
@@ -208,14 +209,17 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             else:
                 disconnected = self.connected.is_set()
                 self.connected.clear()
-                if disconnected:
+                if disconnected or reconnecting:
                     self.stream_live.clear()
                     self.session_generation += 1
                     self.capabilities = {}
                     self.capability_status = "not_loaded"
         if status == "Connected":
             self.refresh_capabilities()
-        elif disconnected:
+        elif disconnected or reconnecting:
+            # StreamerBotConnection clears its own connected flag before it
+            # emits "Reconnecting". Treat that status as a lifecycle boundary
+            # even though this runtime's flag may already be clear.
             self._discard_queued_events()
             self._discard_queued_replies()
             self._reset_stream_context()
