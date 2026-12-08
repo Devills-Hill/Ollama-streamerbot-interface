@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 91.09% (317/348 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).
+**Roadmap completion: 91.12% (318/349 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).
 
 ---
 
@@ -398,7 +398,6 @@ Temporary stream memory now maintains up to eight topic-thread clusters formed f
 ### Phase 5 progress — optional spontaneous messages
 
 A separate default-off proactive scheduler now runs alongside the WebSocket/reply workers. It only considers messages after a StreamOnline event while connected, after a configurable global chat quiet period, and while the normal reply queue and generation worker are idle. It rechecks chat activity after Ollama generation before sending, so a new message arriving during generation cancels that spontaneous send. Defaults are 300 seconds quiet, 900 seconds between sends and 2 successfully acknowledged sends per rolling hour; cooldown/cap timestamps are recorded only after a Streamer.bot acknowledgement, while [SKIP] and failed sends do not consume quota. Validation bounds quiet/cooldown to 60–86400 seconds and cap to 1–12. The prompt receives only bounded topic-thread keywords, recurring topic counts and selected event-awareness summaries; with no such context it does not generate. Stop or WebSocket disconnect clears the known-live state; spontaneous messages remain blocked until a fresh StreamOnline event. The model can return [SKIP], and factual claims are discouraged unless well-established. This is separate from prewritten event reactions. Regression tests cover default-off, connected/live/idle/quiet eligibility, cooldown/hourly cap and context-grounded skip behaviour. Tests and live-stream verification remain outstanding.
-
 ### Phase 5 progress — anonymous community chat rhythm
 
 The app now tracks a bounded deque of monotonic timestamps for incoming non-bot chat messages. It retains no message bodies, usernames, Twitch IDs or viewer-specific activity profiles. A snapshot reports counts over 20 seconds, one minute and five minutes, a coarse quiet/steady/busy/very-busy pace and whether at least three messages arrived in the last 20 seconds. Entries older than five minutes expire; the snapshot is exposed in the Memory tab and diagnostics and is reset at StreamOnline/StreamOffline. Reply prompts receive aggregate pace guidance to adapt brevity and avoid competing with active conversations, without inferring any individual's interest. The proactive gate additionally rejects busy/very-busy pace. Regression tests cover classifications, active-conversation signal, expiry, clearing, privacy-safe snapshot shape and proactive suppression. Test execution and live-stream verification remain outstanding.
@@ -798,7 +797,6 @@ Expanded `install.sh` from a Python-dependency bootstrapper into an interactive 
 - [x] Publish `cancelling` immediately when the owner requests cancellation, keep new starts blocked until the worker closes the partial file, and test the visible transition.
 - [x] Support nested GGUF paths and resolve the repository's current default-branch commit SHA instead of assuming `main`, while retaining strict relative-path validation.
 ### In-app GGUF model manager
-
 The Model Manager now resolves Hugging Face repository metadata to the current default-branch commit SHA, displays model-card description/metadata and license/access status, and lists GGUF files in nested folders. Gated/private and unavailable repositories are distinguished and blocked because authenticated downloads are not enabled. Each selected file receives a conservative RTX 2070 SUPER suitability estimate based on GGUF size, filename-derived quantization, selected context/KV-cache reserve and detected available system RAM; impractical choices trigger a warning, and no fit is guaranteed. Downloads support safe cancellation and HTTP range resume using a hidden destination-local partial file. Completed files are checked against reported size, GGUF magic and Hugging Face LFS SHA-256 when published before atomic installation. A checksum mismatch is rejected and the invalid partial removed. The installed absolute path is filled into the existing GGUF model setting; the owner then starts/restarts llama-server to load it. Existing local GGUF browsing remains available. HTTPS, repository/path validation and redirect-host checks remain enforced. RTX 2070 SUPER-only process isolation and P4000 transcoding reservation are unchanged. Focused offline regression tests were added for repository metadata, nested paths, suitability, checksum verification, cancellation/resume and cleanup; they have not been executed. Live Hugging Face download, UI and hardware fit verification remain pending.
 
 
@@ -1197,8 +1195,7 @@ The operator verified backend-to-llama.cpp model discovery from inside `saint-nr
 
 ### Personality preview local-inference timeout correction — December 2026
 - [x] Correct the preview's fixed 45-second timeout to use the validated owner-configurable `inference_timeout` setting (5–120 seconds), defaulting to 90 seconds for slower local GPUs and first-token latency.
-- [x] Distinguish local llama.cpp preview timeouts and request failures from Hugging Face Model Manager failures. Preview timeouts now return HTTP 504 with a local-inference-specific message; other preview transport failures return a local-inference-specific HTTP 502.
-- [x] Add regression coverage for the default preview timeout and configured timeout propagation.
+- [x] Distinguish local llama.cpp preview timeouts and request failures from Hugging Face Model Manager failures. Preview timeouts now return HTTP 504 with a local-inference-specific message; other preview transport failures return a local-inference-specific HTTP 502.- [x] Add regression coverage for the default preview timeout and configured timeout propagation.
 - [x] Rebuild the running Docker backend and verify actual personality-preview generation against the loaded GGUF model. Target-host API returned HTTP 200 with a non-empty Number 5 response from `Qwen3.5-9B-Q4_K_M.gguf`; no GitHub Actions used.
 
 ### Dashboard inference-timeout default consistency
@@ -1372,4 +1369,3 @@ A dedicated `docker-deploy.sh` updates only the `develop` checkout using `git fe
 - [ ] Repair/use the host Python environment, install `requirements.txt`, and rerun focused plus full tests with a temporary writable `APP_DATA_DIR`. The host's Python 3.14 `pyexpat` currently fails to load because of an Expat symbol mismatch; the attempted run consequently lacked `websocket-client` and also exposed one authentication-test failure that still needs investigation. The operator has explicitly deferred tests until the bot is running.
 - [x] Rebuild the backend image and restart the deployment without deleting volumes; confirmed container `saint-nr5-web` is healthy, `/healthz` returns HTTP 200, dashboard APIs respond, Streamer.bot 1.0.7 connects, event subscriptions are acknowledged and all 6/6 capability-discovery endpoints succeed.
 - [ ] Confirm llama.cpp reports the selected GGUF as loaded/ready, then verify an actual addressed Twitch message or configured command receives a reply. Preserve persistent model/data volumes; never use `docker compose down -v` or remove volumes.
-
