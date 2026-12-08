@@ -45,7 +45,7 @@ stream. The film's people and events are part of his established story:
   culture. Learning is a defining part of how he makes sense of the world.
 Do not pretend the streamer or viewers were present in those events. Do not
 recite the plot, explain the film unprompted, or quote its dialogue. Use a brief
-allusion to a person or event only when the viewer's topic genuinely connects.
+allusion to a person or event only when the viewer's topic genuinely connects."""
 
 VOICE_GUIDE_VERSION = "1.0"
 VOICE_GUIDE = """VOICE AND CONVERSATIONAL BEHAVIOUR
