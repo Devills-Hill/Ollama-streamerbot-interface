@@ -244,6 +244,14 @@ The legacy desktop application still read and wrote the viewer-memory JSON file 
 
 **Fix:** Desktop inference and the memory editor now use the shared bounded no-follow reader and a new atomic mode-0600 writer. The editable-field merge preserves fields the desktop UI does not expose, including PP history and relationship continuity. Deletion uses the atomic writer, and clearing is serialized with shared reads/writes. Regression tests cover atomic symlink replacement, file permissions and preservation of the non-desktop fields.
 
+### 1.30 Partial dashboard viewer-note updates could erase relationship continuity — medium
+
+**Files:** `webapp.py`, `tests/test_webapp.py`
+
+The dashboard update endpoint preserved automatically generated `pp_measurements` when a caller submitted only the editable note fields, but it did not preserve the newer `relationship_context` and `shared_moments` fields. A partial update from an older client or API caller could silently erase those owner-curated fields.
+
+**Fix:** The update path now carries forward all three non-editable fields when omitted by the incoming record. Regression coverage verifies PP history and both relationship fields survive a partial owner-note update.
+
 ### 1.29 Webapp module contained literal escaped line breaks — critical
 
 **Files:** `webapp.py`
