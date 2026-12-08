@@ -127,9 +127,11 @@ class HeadlessRuntimeTests(unittest.TestCase):
     def test_addressed_reply_uses_90_second_default_inference_timeout(self):
         runtime = self.make_runtime()
         runtime.connected.set()
-        with patch("headless_runtime.llama_chat_completion", return_value={"choices": [{"message": {"content": "Hello"}}]}) as infer, \
-             patch("headless_runtime.llama_response_text", return_value="Hello"), \
-             patch.object(runtime, "_model_id", return_value="nr5-model"):
+            with (
+                patch("headless_runtime.llama_chat_completion", return_value={"choices": [{"message": {"content": "Hello"}}]}) as infer,
+                patch("headless_runtime.llama_response_text", return_value="Hello"),
+                patch.object(runtime, "_model_id", return_value="nr5-model"),
+            ):
             runtime._generate_and_send_inner(
                 "Viewer", "hello @saint_prototype_nr5", {}, runtime.session_generation,
                 send_to_chat=False,
