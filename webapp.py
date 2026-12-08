@@ -30,7 +30,7 @@ import requests
 from runtime_settings import validate_local_llama_url
 from llama_runtime import llama_chat_completion, llama_response_text, select_loaded_model_id
 from personality import PersonalityEngine
-from viewer_memory import VIEWER_MEMORY_FILE_LOCK, ViewerMemory, read_viewer_memory_file
+from viewer_memory import VIEWER_MEMORY_FILE_LOCK, ViewerMemory, read_viewer_memory_file, save_viewer_memory_file
 from character_continuity import read_curiosity_store_file, validate_curiosity_store
 from streamerbot_protocol import StreamerBotProtocol
 from model_manager import (DownloadCancelled, download_gguf, estimate_model_suitability, get_model_details, list_gguf_files, normalize_hf_repo_reference, search_gguf_models)
@@ -657,21 +657,8 @@ def read_viewer_memory() -> dict:
 
 
 def save_viewer_memory(records: dict) -> dict:
-    cleaned = ViewerMemory.parse_viewer_memory(json.dumps(records))
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
-    temporary = None
-    try:
-        with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=DATA_DIR,
-                                         prefix=".viewer-memory-", suffix=".tmp",
-                                         delete=False) as handle:
-            temporary = Path(handle.name)
-            handle.write(json.dumps(cleaned, ensure_ascii=False, indent=2) + "\n")
-        temporary.chmod(0o600)
-        os.replace(temporary, VIEWER_MEMORY_FILE)
-        temporary = None
-    finally:
-        if temporary:
-            temporary.unlink(missing_ok=True)
+    cleaned = ViewerMemory.parse_viewer_memory(json.dumps(records, ensure_ascii=False))
+    save_viewer_memory_file(VIEWER_MEMORY_FILE, cleaned)
     return cleaned
 
 
