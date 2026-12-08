@@ -323,10 +323,12 @@ class ModelManagerTests(unittest.TestCase):
             self.assertEqual(get.call_args.kwargs["headers"].get("Accept-Encoding"), "identity")
             self.assertFalse((_partial_download_path(Path(directory) / "model.gguf", "owner/model", "model.gguf", "a" * 40)).exists())
 
-    def test_download_rejects_mutable_branch_revision(self):
+    def test_download_rejects_mutable_or_abbreviated_revision(self):
         with tempfile.TemporaryDirectory() as directory:
-            with self.assertRaisesRegex(ValueError, "immutable Hugging Face commit SHA"):
-                download_gguf("owner/model", "model.gguf", directory, revision="main")
+            for revision in ("main", "bdc3d03"):
+                with self.subTest(revision=revision):
+                    with self.assertRaisesRegex(ValueError, "full 40-character immutable Hugging Face commit SHA"):
+                        download_gguf("owner/model", "model.gguf", directory, revision=revision)
 
     def test_nested_download_rejects_symlink_escape(self):
         with tempfile.TemporaryDirectory() as root:
