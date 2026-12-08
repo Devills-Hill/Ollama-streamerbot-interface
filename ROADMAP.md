@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 90.21% (295/327 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).
+**Roadmap completion: NaN% (0/0 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).
 
 ---
 
@@ -1330,6 +1330,7 @@ A dedicated `docker-deploy.sh` updates only the `develop` checkout using `git fe
 - [x] Audit the Docker runtime import graph and add the missing character guide and character continuity modules to the backend image; add a packaging regression test.
 - [x] Add the missing PP-history and character-continuity audit event types to the web API allowlist; add regression coverage so persisted writes do not fail after the audit call.
 - [x] Resolve inference model selection only against IDs advertised by llama.cpp `/v1/models`; treat legacy `LLAMA_MODEL` filenames as hints, not blindly as API model IDs.
+- [x] Match the pinned Qwen3.5 GGUF's documented non-thinking configuration: explicitly enable llama.cpp Jinja templates and send `chat_template_kwargs: {enable_thinking: false}` alongside `reasoning_effort: none`; add request-payload regression coverage.
 - [x] Canonicalize Streamer.bot event-category names to the protocol's expected source casing (for example `twitch` to `Twitch` and `youTube` to `YouTube`), merge case variants, and keep dashboard checkbox persistence and desktop migration case-insensitive; add parser/settings regression coverage.
 - [x] Align the desktop runtime with offline addressed-chat behaviour, exact bot-mention boundaries and direct reply-target matching; add lifecycle regression tests.
 - [x] Invalidate desktop queued/in-flight replies and clear chat-rhythm state on every WebSocket transport teardown; make event reactions live-only and bind their workers to the event's originating session generation.
