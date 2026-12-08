@@ -828,10 +828,12 @@ class WebRuntimeControlTests(unittest.TestCase):
         )
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            with patch.object(webapp, "RUNTIME", runtime), \
-                 patch.object(webapp, "VIEWER_MEMORY_FILE", root / "viewer_memory.json"), \
-                 patch.object(webapp, "DATA_DIR", root), \
-                 patch.object(webapp, "append_audit_event"):
+            with (
+                patch.object(webapp, "RUNTIME", runtime),
+                patch.object(webapp, "VIEWER_MEMORY_FILE", root / "viewer_memory.json"),
+                patch.object(webapp, "DATA_DIR", root),
+                patch.object(webapp, "append_audit_event"),
+            ):
                 with urllib.request.urlopen(request, timeout=2) as response:
                     self.assertEqual(json.loads(response.read())["reply"], "A silly reply")
                 self.assertEqual(
