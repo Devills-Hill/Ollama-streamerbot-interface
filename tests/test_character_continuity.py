@@ -1,7 +1,11 @@
 """Tests for the owner-controlled persistent curiosity layer."""
 import json
+import tempfile
 import unittest
-from character_continuity import validate_curiosity_store, load_curiosity_context
+from pathlib import Path
+from character_continuity import (
+    validate_curiosity_store, load_curiosity_context, read_curiosity_store_file,
+)
 
 class CuriosityContinuityTests(unittest.TestCase):
     def setUp(self):
@@ -24,6 +28,27 @@ class CuriosityContinuityTests(unittest.TestCase):
         self.store["interests"][0]["active"]=False
         self.assertEqual(load_curiosity_context(json.dumps(self.store),"exoplanet astronomy"),"")
         self.assertEqual(load_curiosity_context("{broken","exoplanet astronomy"),"")
+    def test_file_reader_defaults_when_missing_and_rejects_oversized_content(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "character_continuity.json"
+            self.assertEqual(read_curiosity_store_file(path), {"interests": []})
+            path.write_text(" " * (64 * 1024 + 1), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "maximum supported file size"):
+                read_curiosity_store_file(path)
+
+    def test_file_reader_rejects_symlinks(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            target = root / "outside.json"
+            target.write_text('{"interests":[]}', encoding="utf-8")
+            link = root / "character_continuity.json"
+            try:
+                link.symlink_to(target)
+            except (OSError, NotImplementedError):
+                self.skipTest("File symlinks are unavailable on this platform.")
+            with self.assertRaisesRegex(ValueError, "non-symlink"):
+                read_curiosity_store_file(link)
+
     def test_bounded_schema_and_private_data_validation(self):
         with self.assertRaises(ValueError):
             validate_curiosity_store(json.dumps({"interests":[{"id":"x","topic":"x","notes":"password secret","keywords":["x"],"active":True}]}))
