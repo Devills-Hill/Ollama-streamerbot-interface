@@ -1516,7 +1516,8 @@ class Chatbot(PersonalityEngine, StreamerBotProtocol, ViewerMemory):
             now = time.monotonic()
             if action_id in self.actions_in_flight:
                 raise PermissionError("This action is already running.")
-            remaining = cooldown - (now - self.action_last_run.get(action_id, 0.0))
+            last_run = self.action_last_run.get(action_id)
+            remaining = cooldown - (now - last_run) if last_run is not None else 0.0
             if remaining > 0:
                 raise PermissionError(f"Action cooldown active; retry in {remaining:.1f} seconds.")
             self.action_last_run[action_id] = now
@@ -1572,7 +1573,8 @@ class Chatbot(PersonalityEngine, StreamerBotProtocol, ViewerMemory):
             now = time.monotonic()
             if trigger_name in self.code_triggers_in_flight:
                 raise PermissionError("This code trigger is already running.")
-            remaining = cooldown - (now - self.code_trigger_last_run.get(trigger_name, 0.0))
+            last_run = self.code_trigger_last_run.get(trigger_name)
+            remaining = cooldown - (now - last_run) if last_run is not None else 0.0
             if remaining > 0:
                 raise PermissionError(f"Code-trigger cooldown active; retry in {remaining:.1f} seconds.")
             self.code_trigger_last_run[trigger_name] = now
