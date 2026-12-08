@@ -32,7 +32,7 @@ from model_manager import (DownloadCancelled, download_gguf, estimate_model_suit
                             get_model_details, list_gguf_files, search_gguf_models)
 from personality import PersonalityEngine
 from streamerbot_protocol import NormalizedEvent, StreamerBotProtocol
-from viewer_memory import ViewerMemory
+from viewer_memory import ViewerMemory, read_viewer_memory_file, save_viewer_memory_file
 from runtime_settings import Settings as RuntimeSettings, validate_local_llama_url
 from llama_runtime import (build_model_evaluation_command, llama_chat_completion,
                          llama_response_text, llama_smoke_test)
@@ -2636,16 +2636,10 @@ class Chatbot(PersonalityEngine, StreamerBotProtocol, ViewerMemory):
             messages.append({"role": "system", "content": global_context})
         if viewer_id:
             try:
-                stat = VIEWER_MEMORY_FILE.stat()
-                if self.viewer_memory_is_expired(stat.st_mtime, self.settings.viewer_memory_retention_days):
-                    VIEWER_MEMORY_FILE.unlink(missing_ok=True)
-                    viewer_context = ""
-                    self.log("Viewer memory expired by the configured inactivity retention period and was deleted.")
-                else:
-                    raw_viewer_memory = VIEWER_MEMORY_FILE.read_text(encoding="utf-8")
-                    viewer_context = self.format_viewer_memory_context(raw_viewer_memory, viewer_id)
-            except FileNotFoundError:
-                viewer_context = ""
+                raw_viewer_memory = read_viewer_memory_file(
+                    VIEWER_MEMORY_FILE, self.settings.viewer_memory_retention_days,
+                )
+                viewer_context = self.format_viewer_memory_context(raw_viewer_memory, viewer_id)
             except (OSError, ValueError) as exc:
                 self.log(f"Viewer memory unavailable; continuing without it: {exc}")
                 viewer_context = ""
@@ -3253,7 +3247,9 @@ class App(tk.Tk):
 
     def load_viewer_memory_text(self):
         try:
-            raw = VIEWER_MEMORY_FILE.read_text(encoding="utf-8")
+            raw = read_viewer_memory_file(
+                VIEWER_MEMORY_FILE, self.settings.viewer_memory_retention_days,
+            )
             parsed = Chatbot.parse_viewer_memory(raw)
             return json.dumps(parsed, indent=2, ensure_ascii=False)
         except FileNotFoundError:
@@ -3317,9 +3313,7 @@ class App(tk.Tk):
     def save_viewer_memory(self):
         try:
             records = Chatbot.parse_viewer_memory(self.viewer_memory_editor.get("1.0", "end").strip())
-            APP_DIR.mkdir(parents=True, exist_ok=True)
-            VIEWER_MEMORY_FILE.write_text(json.dumps(records, indent=2, ensure_ascii=False), encoding="utf-8")
-            VIEWER_MEMORY_FILE.chmod(0o600)
+            save_viewer_memory_file(VIEWER_MEMORY_FILE, records)
             self.log(f"Saved {len(records)} owner-managed viewer note record(s). No chat messages were collected.")
             return True
         except (OSError, ValueError) as exc:
@@ -3334,7 +3328,9 @@ class App(tk.Tk):
         if not messagebox.askyesno("Delete viewer notes", f"Permanently delete notes for Twitch user ID {user_id}?"):
             return
         try:
-            raw = VIEWER_MEMORY_FILE.read_text(encoding="utf-8")
+            raw = read_viewer_memory_file(
+                VIEWER_MEMORY_FILE, self.settings.viewer_memory_retention_days,
+            )
             records = Chatbot.parse_viewer_memory(raw)
             if user_id not in records:
                 messagebox.showinfo("Viewer not found", "No notes exist for that Twitch user ID.")
