@@ -364,11 +364,14 @@ class ModelManagerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             partial = _partial_download_path(Path(directory) / "model.gguf", "owner/model", "model.gguf", "a" * 40)
             partial.write_bytes(payload)
+            progress = []
             with patch.object(Path, "read_bytes", side_effect=AssertionError("must hash incrementally")):
                 result = download_gguf(
                     "owner/model", "model.gguf", directory,
                     expected_size=len(payload), revision="a" * 40, resume=True,
+                    progress=lambda downloaded, total: progress.append((downloaded, total)),
                 )
+            self.assertEqual(progress, [(len(payload), len(payload))])
             self.assertEqual(get.call_args.kwargs["headers"]["Range"], f"bytes={len(payload)}-")
             with Path(result).open("rb") as handle:
                 self.assertEqual(handle.read(), payload)
