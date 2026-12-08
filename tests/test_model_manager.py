@@ -8,7 +8,7 @@ from unittest.mock import Mock, patch
 
 from model_manager import (
     DownloadCancelled, download_gguf, estimate_model_suitability, get_model_details,
-    list_gguf_files, search_gguf_models, validate_gguf_filename,
+    list_gguf_files, search_gguf_models, validate_gguf_filename, _partial_download_path,
     validate_repo_id, validate_repo_path, normalize_hf_repo_reference, _json_get, _tree_page,
 )
 
@@ -275,6 +275,26 @@ class ModelManagerTests(unittest.TestCase):
         return response
 
     @patch("model_manager.shutil.disk_usage")
+    @patch("model_manager.requests.get")
+    def test_same_destination_filename_does_not_reuse_another_source_partial(self, get, disk_usage):
+        payload = b"GGUF-model-from-repository-two"
+        response = self._response([payload], len(payload))
+        get.return_value = response
+        disk_usage.return_value = Mock(free=1000)
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory) / "model.gguf"
+            first_partial = _partial_download_path(target, "owner/first", "model.gguf", "a" * 40)
+            second_partial = _partial_download_path(target, "owner/second", "model.gguf", "b" * 40)
+            first_partial.write_bytes(b"GGUF-prefix-from-first-source")
+            self.assertNotEqual(first_partial, second_partial)
+            result = download_gguf("owner/second", "model.gguf", directory,
+                                   expected_size=len(payload), revision="b" * 40)
+            self.assertEqual(Path(result).read_bytes(), payload)
+            self.assertNotIn("Range", get.call_args.kwargs["headers"])
+            self.assertEqual(first_partial.read_bytes(), b"GGUF-prefix-from-first-source")
+            self.assertFalse(second_partial.exists())
+
+    @patch("model_manager.shutil.disk_usage")
     @patch("model_manager.get_model_details")
     @patch("model_manager.requests.get")
     def test_download_writes_file_and_verifies_checksum(self, get, details, disk_usage):
@@ -291,7 +311,7 @@ class ModelManagerTests(unittest.TestCase):
             )
             self.assertEqual(Path(result).read_bytes(), payload)
             self.assertEqual(get.call_args.kwargs["headers"].get("Accept-Encoding"), "identity")
-            self.assertFalse((Path(directory) / ".model.gguf.part").exists())
+            self.assertFalse((_partial_download_path(Path(directory) / "model.gguf", "owner/model", "model.gguf", "a" * 40)").exists())
 
     def test_nested_download_rejects_symlink_escape(self):
         with tempfile.TemporaryDirectory() as root:
@@ -315,7 +335,7 @@ class ModelManagerTests(unittest.TestCase):
                                   content_range=f"bytes */{len(payload)}")
         get.return_value = response
         with tempfile.TemporaryDirectory() as directory:
-            partial = Path(directory) / ".model.gguf.part"
+            partial = _partial_download_path(Path(directory) / "model.gguf", "owner/model", "model.gguf", "a" * 40)"
             partial.write_bytes(payload)
             with patch.object(Path, "read_bytes", side_effect=AssertionError("must hash incrementally")):
                 result = download_gguf(
@@ -348,7 +368,7 @@ class ModelManagerTests(unittest.TestCase):
         get.return_value = response
         disk_usage.return_value = Mock(free=1000)
         with tempfile.TemporaryDirectory() as directory:
-            partial = Path(directory) / ".model.gguf.part"
+            partial = _partial_download_path(Path(directory) / "model.gguf", "owner/model", "model.gguf", "a" * 40)"
             partial.write_bytes(payload)
             with self.assertRaisesRegex(IOError, "inconsistent range metadata"):
                 download_gguf("owner/model", "model.gguf", directory,
@@ -378,7 +398,7 @@ class ModelManagerTests(unittest.TestCase):
             with self.assertRaisesRegex(IOError, "does not match the expected model size"):
                 download_gguf("owner/model", "model.gguf", directory,
                               expected_size=100, revision="a" * 40)
-            self.assertFalse((Path(directory) / ".model.gguf.part").exists())
+            self.assertFalse((_partial_download_path(Path(directory) / "model.gguf", "owner/model", "model.gguf", "a" * 40)").exists())
         response.close.assert_called_once()
 
     @patch("model_manager.shutil.disk_usage")
@@ -402,7 +422,7 @@ class ModelManagerTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "untrusted host"):
                 download_gguf("owner/model", "model.gguf", directory, revision="a" * 40)
         get.assert_called_once()
-        self.assertFalse((Path(directory) / ".model.gguf.part").exists())
+        self.assertFalse((_partial_download_path(Path(directory) / "model.gguf", "owner/model", "model.gguf", "a" * 40)").exists())
 
     @patch("model_manager.requests.get")
     def test_download_follows_only_trusted_https_redirects(self, get):
@@ -448,7 +468,7 @@ class ModelManagerTests(unittest.TestCase):
             with self.assertRaises(DownloadCancelled):
                 download_gguf("owner/model", "model.gguf", directory, progress=cancel_after_first,
                               cancel_event=event, expected_size=len(payload), revision="a" * 40)
-            partial = Path(directory) / ".model.gguf.part"
+            partial = _partial_download_path(Path(directory) / "model.gguf", "owner/model", "model.gguf", "a" * 40)"
             self.assertEqual(partial.read_bytes(), b"GGUF-")
             result = download_gguf("owner/model", "model.gguf", directory,
                                    expected_size=len(payload), revision="a" * 40)
@@ -465,7 +485,7 @@ class ModelManagerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             with self.assertRaises(IOError):
                 download_gguf("owner/model", "model.gguf", directory, revision="a" * 40)
-            self.assertEqual((Path(directory) / ".model.gguf.part").read_bytes(), b"GGUF-short")
+            self.assertEqual((_partial_download_path(Path(directory) / "model.gguf", "owner/model", "model.gguf", "a" * 40)").read_bytes(), b"GGUF-short")
 
     @patch("model_manager.shutil.disk_usage")
     @patch("model_manager.get_model_details")
