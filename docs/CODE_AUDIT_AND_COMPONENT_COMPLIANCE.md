@@ -64,6 +64,14 @@ The persistent curiosity store was read directly from disk without rejecting sym
 
 **Fix:** Added a shared reader using `O_NOFOLLOW` where available, regular-file validation, a 64 KiB size cap and UTF-8 validation. Both dashboard and runtime use it; the runtime fails closed and ignores unsafe content rather than losing the chat reply. Added tests for missing, oversized and symlinked files, plus dictionary-backed context.
 
+### 1.13 Desktop Start could silently ignore an immediate restart — medium
+
+**Files:** `streamerbot_ai.py`, `tests/test_stream_lifecycle.py`
+
+The desktop `start()` method returned whenever the previous socket worker was still alive. Since `stop()` signals the worker but does not join it, an immediate Stop/Start could call `start()` during the worker's shutdown window; the method would silently return and leave the runtime stopped.
+
+**Fix:** If the prior worker is alive and the stop event is set, `start()` now waits up to five seconds for it to exit, then creates the new socket/reply/proactive workers. If it does not exit, the caller receives an explicit `RuntimeError` instead of a false-success no-op. A regression test covers the immediate restart race.
+
 ### 1.12 Headless reconnect callback ordering skipped session invalidation — high
 
 **Files:** `headless_runtime.py`, `tests/test_headless_runtime.py`
