@@ -3,8 +3,6 @@ from __future__ import annotations
 
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlsplit
-
 import requests
 
 from runtime_settings import validate_local_llama_url
@@ -55,17 +53,13 @@ def build_model_evaluation_command(script_path: str, python_executable: str,
                                        base_url: str, output_path: str,
                                        options: dict[str, Any]) -> list[str]:
     """Build a safe CLI invocation, constrained to a local llama.cpp endpoint."""
-    parsed = urlsplit(str(base_url or "").strip())
-    if parsed.scheme != "http" or parsed.hostname not in ("127.0.0.1", "localhost", "::1"):
-        raise ValueError("Model evaluation is restricted to a local http:// llama.cpp endpoint.")
-    if parsed.username or parsed.password or parsed.query or parsed.fragment:
-        raise ValueError("Evaluation URL must not contain credentials, query parameters, or fragments.")
+    base_url = validate_local_llama_url(str(base_url or "").strip())
     script = Path(script_path).expanduser().resolve()
     if not script.is_file():
         raise FileNotFoundError(f"Evaluation runner not found: {script}")
     output = Path(output_path).expanduser().resolve()
     return [
-        str(python_executable), "-u", str(script), "--url", base_url.strip(),
+        str(python_executable), "-u", str(script), "--url", base_url,
         "--output", str(output),
         "--temperature", str(options.get("temperature", 0.75)),
         "--top-p", str(options.get("top_p", 0.9)),
