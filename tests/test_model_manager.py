@@ -482,6 +482,18 @@ class ModelManagerTests(unittest.TestCase):
 
     @patch("model_manager.shutil.disk_usage")
     @patch("model_manager.requests.get")
+    def test_download_rejects_insufficient_remaining_disk_space_before_network(self, get, disk_usage):
+        disk_usage.return_value = Mock(free=11)
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaisesRegex(ValueError, "Insufficient free disk space"):
+                download_gguf(
+                    "owner/model", "model.gguf", directory, expected_size=12,
+                    revision="a" * 40, resume=True,
+                )
+        get.assert_not_called()
+
+    @patch("model_manager.shutil.disk_usage")
+    @patch("model_manager.requests.get")
     def test_resume_disk_preflight_only_requires_remaining_bytes(self, get, disk_usage):
         payload = b"GGUFabcdefgh"
         with tempfile.TemporaryDirectory() as directory:
