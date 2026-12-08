@@ -34,11 +34,22 @@ class ModelDownloadServiceTests(unittest.TestCase):
         webapp.MODEL_DOWNLOAD_THREAD = self.old_thread
         webapp.MODEL_DOWNLOAD_CANCEL = self.old_cancel
 
+    def details(self):
+        return {"access": "public", "sha": "a" * 40}
+
+    def catalogue(self):
+        return [{
+            "path": "nested/model.Q4_K_M.gguf",
+            "revision": "a" * 40,
+            "size": 100,
+            "sha256": "a" * 64,
+        }]
+
     def payload(self):
         return {
             "repo_id": "owner/model",
             "path": "nested/model.Q4_K_M.gguf",
-            "revision": "abcdef1234567",
+            "revision": "a" * 40,
             "size": 100,
             "sha256": "a" * 64,
         }
@@ -49,7 +60,8 @@ class ModelDownloadServiceTests(unittest.TestCase):
             progress(100, 100)
             return Path(destination) / path
 
-        with patch("webapp.get_model_details", return_value={"access": "public"}), \
+        with patch("webapp.get_model_details", return_value=self.details()), \
+             patch("webapp.list_gguf_files", return_value=self.catalogue()), \
              patch("webapp.download_gguf", side_effect=fake_download):
             webapp.start_model_download(self.payload())
             worker = webapp.MODEL_DOWNLOAD_THREAD
@@ -59,14 +71,23 @@ class ModelDownloadServiceTests(unittest.TestCase):
         self.assertEqual(snapshot["downloaded"], 100)
         self.assertEqual(snapshot["result"], "nested/model.Q4_K_M.gguf")
 
-    def test_private_repositories_and_low_disk_space_are_rejected(self):
+    def test_private_repository_is_rejected(self):
         with patch("webapp.get_model_details", return_value={"access": "gated"}):
             with self.assertRaises(ValueError):
                 webapp.start_model_download(self.payload())
-        with patch("webapp.get_model_details", return_value={"access": "public"}), \
-             patch("webapp.shutil.disk_usage", return_value=type("Usage", (), {"free": 1})()):
-            with self.assertRaises(ValueError):
-                webapp.start_model_download(self.payload())
+
+    def test_downloader_reports_insufficient_remaining_disk_space(self):
+        def fail_for_space(*args, **kwargs):
+            raise ValueError("Insufficient free disk space for remaining bytes.")
+
+        with patch("webapp.get_model_details", return_value=self.details()), \
+             patch("webapp.list_gguf_files", return_value=self.catalogue()), \
+             patch("webapp.download_gguf", side_effect=fail_for_space):
+            webapp.start_model_download(self.payload())
+            webapp.MODEL_DOWNLOAD_THREAD.join(timeout=2)
+        snapshot = webapp.model_download_snapshot()
+        self.assertEqual(snapshot["status"], "failed")
+        self.assertIn("Insufficient free disk space", snapshot["error"])
 
     def test_download_can_be_cancelled_and_partial_is_reported_as_retained(self):
         def wait_for_cancel(repo_id, path, destination, progress, cancel_event, **kwargs):
@@ -74,7 +95,8 @@ class ModelDownloadServiceTests(unittest.TestCase):
                 progress(25, 100)
             raise DownloadCancelled()
 
-        with patch("webapp.get_model_details", return_value={"access": "public"}), \
+        with patch("webapp.get_model_details", return_value=self.details()), \
+             patch("webapp.list_gguf_files", return_value=self.catalogue()), \
              patch("webapp.download_gguf", side_effect=wait_for_cancel):
             webapp.start_model_download(self.payload())
             deadline = time.monotonic() + 2
