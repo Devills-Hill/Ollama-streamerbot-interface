@@ -124,13 +124,21 @@ The desktop `start()` method returned whenever the previous socket worker was st
 
 **Fix:** If the prior worker is alive and the stop event is set, `start()` now waits up to five seconds for it to exit, then creates the new socket/reply/proactive workers. If it does not exit, the caller receives an explicit `RuntimeError` instead of a false-success no-op. A regression test covers the immediate restart race.
 
+### 1.15 Model Manager service tests were not fully offline — medium
+
+**Files:** `tests/test_web_model_manager.py`
+
+The service tests mocked the Hub model-info lookup and downloader but did not mock `list_gguf_files`, even though `start_model_download` now revalidates the selected file against the Hub catalogue. Those tests therefore attempted real network access despite being labelled offline. Their fixture also used a 13-character revision although the downloader now requires a full immutable 40-character commit SHA.
+
+**Fix:** The tests now provide a deterministic catalogue fixture with a full 40-character revision and matching size/checksum, mock all Hub access, and assert low-space failures through the downloader worker. The suite remains network-independent.
+
 ### 1.14 Qwen recovery disk preflight blocked resumable downloads — medium
 
 **Files:** `docker-up.sh`, `model_manager.py`, `tests/test_model_manager.py`
 
-The Qwen recovery block in `docker-up.sh` checked for free space equal to 105% of the entire 5.63 GB model before calling the downloader. After an interrupted download, this could reject a nearly complete source-bound partial even when enough space remained for the bytes still missing. `download_gguf` already performs a more accurate preflight using `expected_size - partial_offset`.
+Both the Qwen recovery block in `docker-up.sh` and the dashboard's `start_model_download` endpoint checked free space against the entire model size before calling the downloader. After an interrupted download, either path could reject a nearly complete source-bound partial even when enough space remained for the bytes still missing. `download_gguf` already performs the authoritative preflight using `expected_size - partial_offset`.
 
-**Fix:** Removed the redundant full-size preflight and rely on the downloader's remaining-byte calculation. Added a regression test where a partial has 8 of 12 bytes and only 4 bytes remain free; resume must proceed.
+**Fix:** Removed both redundant full-size preflights and rely on the downloader's remaining-byte calculation. Regression tests cover a partial with 8 of 12 bytes and only 4 bytes free (resume proceeds), plus insufficient remaining space (rejected before network access). The dashboard reports downloader space failures in its download status.
 
 ### Streamer.bot WebSocket API
 
