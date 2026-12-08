@@ -139,9 +139,13 @@ The Model Manager uses the Hub model-info endpoint for repository metadata, the 
 
 **Runtime caveat:** No live Hub inspection or multi-gigabyte resume was performed in this audit.
 
-### Python archive and HTTP handling
+### Python archive, HTTP and WebSocket client handling
 
 The backup restore path uses Python's `tarfile` extraction `data` filter. This is supported by the Docker image's Python 3.12 base and is the documented filter for blocking dangerous archive paths, links and special files. Model downloads use streamed Requests responses rather than buffering entire GGUF files in memory; this matches Requests' documented `stream=True` / `iter_content` behavior.
+
+The `websocket-client` transport uses its documented `create_connection`, `settimeout`, `send`, `recv` and `close` APIs. One receiver thread owns incoming frames after the Hello/authentication/Subscribe handshake; application requests are correlated through UUID IDs and synchronized waiters. The dependency is pinned by a minimum version in `requirements.txt`, not a fixed upper bound, so future library releases still need regression testing.
+
+Python's official `http.server` documentation explicitly says it is not recommended for production and implements only basic security checks. This project currently uses `BaseHTTPRequestHandler`/`ThreadingHTTPServer` as a small, authenticated, LAN-oriented control plane, not as a public internet web server. The Origin/Fetch Metadata and JSON media-type checks added in finding 1.9 are application-level hardening, not a replacement for a mature production WSGI/ASGI server. Do not expose port 8000 directly to the public internet; a future internet-facing deployment should move to a maintained production HTTP server behind TLS and an explicit access-control layer.
 
 ### Dashboard, API and persistent state
 
@@ -190,4 +194,6 @@ No GitHub Actions were used. No containers, volumes, host files or user data wer
 - [Hugging Face Hub API](https://huggingface.co/docs/hub/api)
 - [Hugging Face model downloads and network requirements](https://huggingface.co/docs/hub/models-downloading)
 - [Python 3.12 tarfile extraction filters](https://docs.python.org/3.12/library/tarfile.html)
+- [Python 3.12 http.server documentation and production warning](https://docs.python.org/3.12/library/http.server.html)
+- [websocket-client documentation](https://websocket-client.readthedocs.io/en/latest/)
 - [Requests streaming response API](https://docs.python-requests.org/en/stable/api/)
