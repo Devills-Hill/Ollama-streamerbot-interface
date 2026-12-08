@@ -383,6 +383,17 @@ class WebDownloadedModelSelectionTests(unittest.TestCase):
             webapp.MODEL_DOWNLOAD = previous_download
 
 
+    def test_cancel_request_publishes_cancelling_state_until_worker_finishes(self):
+        state = {"status": "downloading"}
+        cancel_event = threading.Event()
+        with patch.object(webapp, "MODEL_DOWNLOAD", state), \
+             patch.object(webapp, "MODEL_DOWNLOAD_CANCEL", cancel_event):
+            webapp.cancel_model_download()
+            self.assertTrue(cancel_event.is_set())
+            self.assertEqual(webapp.model_download_snapshot()["status"], "cancelling")
+            with self.assertRaisesRegex(RuntimeError, "No model download"):
+                webapp.cancel_model_download()
+
     def test_cancelling_download_blocks_new_starts_before_hub_lookup(self):
         state = {"status": "cancelling"}
         with patch.object(webapp, "MODEL_DOWNLOAD", state), \
