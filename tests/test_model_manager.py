@@ -311,7 +311,7 @@ class ModelManagerTests(unittest.TestCase):
             )
             self.assertEqual(Path(result).read_bytes(), payload)
             self.assertEqual(get.call_args.kwargs["headers"].get("Accept-Encoding"), "identity")
-            self.assertFalse((_partial_download_path(Path(directory) / "model.gguf", "owner/model", "model.gguf", "a" * 40)").exists())
+            self.assertFalse((_partial_download_path(Path(directory) / "model.gguf", "owner/model", "model.gguf", "a" * 40)).exists())
 
     def test_nested_download_rejects_symlink_escape(self):
         with tempfile.TemporaryDirectory() as root:
@@ -335,7 +335,7 @@ class ModelManagerTests(unittest.TestCase):
                                   content_range=f"bytes */{len(payload)}")
         get.return_value = response
         with tempfile.TemporaryDirectory() as directory:
-            partial = _partial_download_path(Path(directory) / "model.gguf", "owner/model", "model.gguf", "a" * 40)"
+            partial = _partial_download_path(Path(directory) / "model.gguf", "owner/model", "model.gguf", "a" * 40)
             partial.write_bytes(payload)
             with patch.object(Path, "read_bytes", side_effect=AssertionError("must hash incrementally")):
                 result = download_gguf(
@@ -368,7 +368,7 @@ class ModelManagerTests(unittest.TestCase):
         get.return_value = response
         disk_usage.return_value = Mock(free=1000)
         with tempfile.TemporaryDirectory() as directory:
-            partial = _partial_download_path(Path(directory) / "model.gguf", "owner/model", "model.gguf", "a" * 40)"
+            partial = _partial_download_path(Path(directory) / "model.gguf", "owner/model", "model.gguf", "a" * 40)
             partial.write_bytes(payload)
             with self.assertRaisesRegex(IOError, "inconsistent range metadata"):
                 download_gguf("owner/model", "model.gguf", directory,
@@ -398,7 +398,7 @@ class ModelManagerTests(unittest.TestCase):
             with self.assertRaisesRegex(IOError, "does not match the expected model size"):
                 download_gguf("owner/model", "model.gguf", directory,
                               expected_size=100, revision="a" * 40)
-            self.assertFalse((_partial_download_path(Path(directory) / "model.gguf", "owner/model", "model.gguf", "a" * 40)").exists())
+            self.assertFalse((_partial_download_path(Path(directory) / "model.gguf", "owner/model", "model.gguf", "a" * 40)).exists())
         response.close.assert_called_once()
 
     @patch("model_manager.shutil.disk_usage")
@@ -422,7 +422,7 @@ class ModelManagerTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "untrusted host"):
                 download_gguf("owner/model", "model.gguf", directory, revision="a" * 40)
         get.assert_called_once()
-        self.assertFalse((_partial_download_path(Path(directory) / "model.gguf", "owner/model", "model.gguf", "a" * 40)").exists())
+        self.assertFalse((_partial_download_path(Path(directory) / "model.gguf", "owner/model", "model.gguf", "a" * 40)).exists())
 
     @patch("model_manager.requests.get")
     def test_download_follows_only_trusted_https_redirects(self, get):
@@ -468,7 +468,7 @@ class ModelManagerTests(unittest.TestCase):
             with self.assertRaises(DownloadCancelled):
                 download_gguf("owner/model", "model.gguf", directory, progress=cancel_after_first,
                               cancel_event=event, expected_size=len(payload), revision="a" * 40)
-            partial = _partial_download_path(Path(directory) / "model.gguf", "owner/model", "model.gguf", "a" * 40)"
+            partial = _partial_download_path(Path(directory) / "model.gguf", "owner/model", "model.gguf", "a" * 40)
             self.assertEqual(partial.read_bytes(), b"GGUF-")
             result = download_gguf("owner/model", "model.gguf", directory,
                                    expected_size=len(payload), revision="a" * 40)
@@ -485,7 +485,7 @@ class ModelManagerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             with self.assertRaises(IOError):
                 download_gguf("owner/model", "model.gguf", directory, revision="a" * 40)
-            self.assertEqual((_partial_download_path(Path(directory) / "model.gguf", "owner/model", "model.gguf", "a" * 40)").read_bytes(), b"GGUF-short")
+            self.assertEqual((_partial_download_path(Path(directory) / "model.gguf", "owner/model", "model.gguf", "a" * 40)).read_bytes(), b"GGUF-short")
 
     @patch("model_manager.shutil.disk_usage")
     @patch("model_manager.get_model_details")
