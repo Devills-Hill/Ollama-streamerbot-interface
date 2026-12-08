@@ -127,7 +127,7 @@ The chat parser accepts both the legacy nested message shape and the newer top-l
 
 ### llama.cpp server
 
-Reviewed the [official server README](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md) and current server parameter documentation.
+Reviewed the [official server README](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md) and current server parameter documentation. The server documents `reasoning_effort: none` as disabling reasoning, but the pinned Qwen3.5 GGUF's own model card gives the more specific instruction to use the GGUF Jinja template with `chat_template_kwargs: {"enable_thinking": false}`. The Compose command now explicitly enables `--jinja`, and every chat-completion request passes that exact template flag alongside `reasoning_effort: none`; a request-payload regression test covers it.
 
 The Compose command uses the documented CUDA server image, model path, host/port, context-size and GPU-layer options. The healthcheck uses the documented `/health` endpoint; the official CUDA Dockerfile installs `curl`, so the healthcheck client is present in that image build. The application uses the OpenAI-compatible `/v1/models` and `/v1/chat/completions` endpoints. The server documentation describes `reasoning_effort: none` as disabling reasoning; the existing request setting matches that contract.
 
@@ -212,6 +212,7 @@ No GitHub Actions were used. No containers, volumes, host files or user data wer
 - [Hugging Face Hub API](https://huggingface.co/docs/hub/api)
 - [Hugging Face `model_info` revision parameter](https://huggingface.co/docs/huggingface_hub/package_reference/hf_api)
 - [Hugging Face model downloads and network requirements](https://huggingface.co/docs/hub/models-downloading)
+- [Pinned Qwen3.5 GGUF model card and llama.cpp template guidance](https://huggingface.co/Canfield/Qwen3.5-9B-Q4_K_M-GGUF/commit/bdc3d03184b1bc6faf697517fa48980878915111)
 - [Python 3.12 tarfile extraction filters](https://docs.python.org/3.12/library/tarfile.html)
 - [Python 3.12 http.server documentation and production warning](https://docs.python.org/3.12/library/http.server.html)
 - [websocket-client documentation](https://websocket-client.readthedocs.io/en/latest/)
