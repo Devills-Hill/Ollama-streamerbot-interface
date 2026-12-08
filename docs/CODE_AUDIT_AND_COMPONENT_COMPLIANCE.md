@@ -78,7 +78,7 @@ The persistent curiosity store was read directly from disk without rejecting sym
 
 The desktop WebSocket supervisor cleared its connected/live flags on transport loss but did not advance the stream-session generation or empty the reply queue. If the socket reconnected before a queued worker resumed, an old addressed message could appear current and be delivered in the new connection. Desktop event reactions also lacked the headless runtime's live-stream gate and launched a worker without capturing the originating session generation.
 
-**Fix:** Every desktop transport teardown now resets the stream session, invalidates queued/in-flight reply generations and clears chat-rhythm timestamps. Event reactions require a live stream, capture the generation at event receipt and discard themselves if the stream/session changes before dispatch. Regression tests cover disconnect invalidation, chat-rhythm reset, offline reaction suppression and stale reaction generation.
+**Fix:** Every desktop transport teardown now resets the stream session, invalidates queued/in-flight reply generations and clears chat-rhythm timestamps. `Stop` performs the same reset synchronously as well, covering the race where it is pressed before the socket worker enters its loop. Event reactions require a live stream, capture the generation at event receipt and discard themselves if the stream/session changes before dispatch. Regression tests cover disconnect invalidation, chat-rhythm reset, offline reaction suppression and stale reaction generation.
 
 ### 1.10 First Streamer.bot action could be blocked by system uptime — medium
 
