@@ -892,8 +892,11 @@ class Handler(BaseHTTPRequestHandler):
                     or not request_host.hostname or parsed_origin.username or parsed_origin.password
                     or parsed_origin.path not in {"", "/"} or parsed_origin.query or parsed_origin.fragment):
                 return False
-            origin_port = parsed_origin.port or (443 if parsed_origin.scheme == "https" else 80)
-            request_port = request_host.port or origin_port
+            # A missing Host port means the HTTP default (80), not whatever
+            # port an attacker supplied in Origin. Otherwise Origin :9999 with
+            # Host lacking a port could be misclassified as same-origin.
+            origin_port = parsed_origin.port or 80
+            request_port = request_host.port or 80
             return (
                 parsed_origin.hostname.casefold() == request_host.hostname.casefold()
                 and origin_port == request_port
