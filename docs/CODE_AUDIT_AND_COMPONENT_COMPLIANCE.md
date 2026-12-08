@@ -234,7 +234,7 @@ The transport's `start()` returned whenever its worker thread was alive, even wh
 
 The shared viewer-memory reader checked `lstat()` and then reopened the path with `Path.read_text()`. A filesystem change between those operations could replace the validated regular file with a symlink before the read. The reader also loaded the entire file without a byte limit, even though the API accepts owner-managed records and the persistent volume may contain damaged or unexpectedly large data.
 
-**Fix:** The reader now opens with `O_NOFOLLOW` where supported, performs a cross-platform symlink/regular-file precheck and descriptor-level `fstat`, and caps the file at 2 MiB before decoding/parsing. Regression coverage verifies symlink rejection and oversized-file rejection.
+**Fix:** The reader now opens with `O_NOFOLLOW` where supported, performs a cross-platform symlink/regular-file precheck and descriptor-level `fstat`, and caps the file at 20 MiB before decoding/parsing, large enough for the documented maximum of 500 validated viewer records with their bounded notes. Regression coverage verifies symlink rejection and oversized-file rejection.
 
 ### 1.28 Desktop viewer-memory editing bypassed safe persistence and could erase history — medium
 
