@@ -657,11 +657,13 @@ Retention applies to the whole viewer-memory store based on its file modificatio
 2. Confirm only valid GGUF weights are offered for inference.
 3. Confirm unsafe paths and symlinks are rejected.
 4. Start a small or controlled download first.
-5. Interrupt it deliberately and verify resume behaviour.
-6. Verify final file size and checksum when a trusted checksum is available.
-7. Select the downloaded GGUF and verify selection persists after dashboard/container restart.
-8. Start inference and verify the selected model actually loads.
-9. Confirm a missing/invalid selected model does not leave an old unintended model serving.
+5. Interrupt it deliberately and verify resume behaviour against the same repository, file path and immutable commit revision.
+6. Confirm a second repository/revision using the same destination filename does not reuse the first source's partial bytes; mutable branch names must be rejected for direct downloads.
+7. Note that legacy `.<filename>.part` files from earlier versions are intentionally not resumed because their source identity cannot be proven; inspect and remove them manually only after confirming they are obsolete.
+8. Verify final file size and checksum when a trusted checksum is available.
+9. Select the downloaded GGUF and verify selection persists after dashboard/container restart.
+10. Start inference and verify the selected model actually loads.
+11. Confirm a missing/invalid selected model does not leave an old unintended model serving.
 
 A mocked downloader test does not prove a real Hugging Face transfer can resume. A successful download does not prove llama.cpp can load the file.
 
