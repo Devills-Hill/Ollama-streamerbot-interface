@@ -544,7 +544,7 @@ def start_model_download_url(payload: object) -> None:
     requested_revision = parts[3]
     if not re.fullmatch(r"[A-Za-z0-9._-]{1,128}", requested_revision):
         raise ValueError("The URL contains an invalid repository revision.")
-    path = "/".join(parts[4:])
+    path = unquote("/".join(parts[4:]))
     from model_manager import validate_repo_path
     path = validate_repo_path(path)
 
