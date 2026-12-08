@@ -188,6 +188,14 @@ The documented Twitch `StreamOnline` and `StreamOffline` payloads include `isTes
 
 **Fix:** Test events are now rejected before any event-specific state mutation. Regression tests verify that test StreamOnline and StreamOffline notifications leave the state unknown and do not mark the stream live.
 
+### 1.22 Mutation Origin guard could accept a mismatched port when Host omitted it — medium
+
+**Files:** `webapp.py`, `tests/test_webapp.py`
+
+The origin check used the port from the `Origin` header as the fallback when the `Host` header omitted a port. That made an origin such as `http://127.0.0.1:9999` appear same-origin with `Host: 127.0.0.1`, even though HTTP's default port is 80. This weakens the cross-origin mutation guard in edge cases where a Host header omits its port.
+
+**Fix:** Both sides now use the HTTP default port 80 when no explicit port is present. A regression test verifies that a non-default Origin port is rejected when Host omits its port.
+
 ### Streamer.bot WebSocket API
 
 Reviewed the official [WebSocket Requests reference](https://docs.streamer.bot/api/websocket/requests), [request guide](https://docs.streamer.bot/api/websocket/guide/requests), [event guide](https://docs.streamer.bot/api/websocket/guide/events), [event reference](https://docs.streamer.bot/api/websocket/events), and [authentication guide](https://docs.streamer.bot/api/websocket/guide/authentication).
