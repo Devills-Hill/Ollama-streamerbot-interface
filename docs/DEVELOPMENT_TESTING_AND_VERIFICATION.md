@@ -212,9 +212,16 @@ Run the test that covers the changed module and the tests for the layer that cal
 
 ### 3.3 Run the complete test suite
 
+The web application defaults to `/data` in Docker. On a host machine, set `APP_DATA_DIR` to a disposable writable directory before starting test discovery. This matters because unittest imports test modules in filename order, and some modules import `webapp` before `test_webapp.py` has configured its own temporary directory. Never point this variable at the live Docker data volume for tests.
+
 ```bash
+TEST_DATA_DIR="$(mktemp -d)"
+trap 'rm -rf "$TEST_DATA_DIR"' EXIT
+export APP_DATA_DIR="$TEST_DATA_DIR"
 python -m unittest discover -s tests -v
 ```
+
+Run the command from the repository root with the project's virtual environment activated. Do not run the suite with bare system Python unless its dependencies are installed and `APP_DATA_DIR` is set as above.
 
 Record:
 
