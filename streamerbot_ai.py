@@ -281,6 +281,7 @@ class Chatbot(PersonalityEngine, StreamerBotProtocol, ViewerMemory):
                 if connection_generation is not None and self.connection_generation == connection_generation:
                     self.connection_generation += 1
                 self._fail_pending_requests("Streamer.bot disconnected")
+                self._handle_transport_disconnect()
         self.status("Disconnected")
 
     def _send(self, payload: dict[str, Any]):
@@ -1731,7 +1732,8 @@ class Chatbot(PersonalityEngine, StreamerBotProtocol, ViewerMemory):
 
     def _maybe_react_to_event(self, normalized: NormalizedEvent):
         """Optional generic event reactions, guarded by explicit opt-in and strict rate limits."""
-        if not self.settings.event_reactions_enabled or not self.connected.is_set():
+        if (not self.settings.event_reactions_enabled or not self.connected.is_set()
+                or not self.stream_is_live):
             return
         category = self.classify_stream_event(normalized)
         allowed = self.parse_event_reaction_categories(self.settings.event_reaction_categories_json)
@@ -1761,8 +1763,18 @@ class Chatbot(PersonalityEngine, StreamerBotProtocol, ViewerMemory):
                 return
             self.event_reaction_times.append(now)
         self.log(f"Optional event reaction queued for category {category}; cooldown/hourly cap applied.")
+        # Capture the event's session now; never let a delayed worker adopt a
+        # newer generation after the stream ends or the transport reconnects.
+        session_generation = self.stream_session_generation
+        def send_reaction():
+            if not self.stream_is_live or not self.reply_session_is_current(
+                session_generation, self.stream_session_generation,
+                self.connected.is_set(), self.stream_is_live,
+            ):
+                return
+            self._send_reply(templates[category], session_generation)
         # Send off the WebSocket event-dispatch thread so the response reader stays free.
-        threading.Thread(target=self._send_reply, args=(templates[category],), daemon=True).start()
+        threading.Thread(target=send_reaction, daemon=True).start()
 
     @staticmethod
     def extract_stream_topics(message: str) -> list[str]:
@@ -2010,6 +2022,11 @@ class Chatbot(PersonalityEngine, StreamerBotProtocol, ViewerMemory):
                 self.stream_event_type_counts, normalized.source, normalized.event_type
             )
         self.log(f"Stream awareness updated [{category}]: {normalized.source or 'Streamer.bot'} {normalized.event_type}")
+
+    def _handle_transport_disconnect(self) -> None:
+        """Invalidate queued/in-flight replies and clear session context on socket loss."""
+        self.reset_stream_session_state(False)
+        self.clear_chat_rhythm()
 
     def invalidate_pending_replies(self) -> int:
         """Invalidate in-flight generations and discard queued prompts from an old session."""
