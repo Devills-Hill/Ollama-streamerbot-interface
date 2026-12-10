@@ -39,6 +39,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self.llama_url = validate_local_llama_url(llama_url, allowed_hosts={"llama"}).rstrip("/")
         self.data_dir = Path(data_dir)
         self.viewer_memory_file = self.data_dir / "viewer_memory.json"
+        self.chat_history_file = self.data_dir / "chat_history.jsonl"
         self.on_status = on_status or (lambda value: None)
         self.on_log = on_log or logging.getLogger("nr5-runtime").info
         self.stop_event = threading.Event()
@@ -75,8 +76,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self._actions_in_flight: set[str] = set()
         self.recent_event_ids: dict[str, float] = {}
         self._event_dedupe_lock = threading.Lock()
-        # All context below is memory-only and is cleared at stream/disconnect boundaries.
-        self.conversation_history: list[dict[str, str]] = []
+        # The full transcript is persistent; this in-memory tail is the bounded prompt context.
+        self.conversation_history: list[dict[str, str]] = self._load_recent_chat_context()
         self.character_state = "thoughtful"
         self.character_state_remaining = 0
         self.recent_movie_reference_keys: list[str] = []
@@ -89,6 +90,68 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self.proactive_worker: threading.Thread | None = None
         self._proactive_sent = 0
         self._event_reactions_sent = 0
+
+    def _load_recent_chat_context(self, limit: int = 200) -> list[dict[str, str]]:
+        """Restore the latest transcript entries after a backend restart."""
+        try:
+            if self.chat_history_file.is_symlink() or not self.chat_history_file.is_file():
+                return []
+            if self.chat_history_file.stat().st_size > 64 * 1024 * 1024:
+                self._notify(self.on_log, "Persistent chat transcript exceeds 64 MiB; recent context was not loaded.")
+                return []
+            lines = self.chat_history_file.read_text(encoding="utf-8").splitlines()[-limit:]
+        except (OSError, UnicodeError):
+            return []
+        history: list[dict[str, str]] = []
+        for line in lines:
+            try:
+                item = json.loads(line)
+            except (TypeError, ValueError):
+                continue
+            role = item.get("role") if isinstance(item, dict) else None
+            content = item.get("content") if isinstance(item, dict) else None
+            if role in {"user", "assistant"} and isinstance(content, str) and content:
+                history.append({"role": role, "content": content[:1000]})
+        return history
+
+    def _record_chat_message(
+        self, role: str, username: str, login: str, message: str, generation: int,
+    ) -> None:
+        """Append one public chat line to the persistent transcript and prompt tail."""
+        if role not in {"user", "assistant"} or not message.strip():
+            return
+        entry = {
+            "timestamp": time.time(),
+            "role": role,
+            "username": str(username or "")[:100],
+            "login": str(login or "")[:100],
+            "content": (f"{username}: {message}" if role == "user" else message)[:1000],
+        }
+        encoded = (json.dumps(entry, ensure_ascii=False, separators=(",", ":")) + "\\n").encode("utf-8")
+        with self._lock:
+            if generation != self.session_generation:
+                return
+            try:
+                self.data_dir.mkdir(parents=True, exist_ok=True)
+                flags = os.O_WRONLY | os.O_CREAT | os.O_APPEND
+                if hasattr(os, "O_NOFOLLOW"):
+                    flags |= os.O_NOFOLLOW
+                fd = os.open(self.chat_history_file, flags, 0o600)
+                try:
+                    info = os.fstat(fd)
+                    if not __import__("stat").S_ISREG(info.st_mode):
+                        raise OSError("chat transcript is not a regular file")
+                    os.fchmod(fd, 0o600)
+                    view = memoryview(encoded)
+                    while view:
+                        written = os.write(fd, view)
+                        view = view[written:]
+                finally:
+                    os.close(fd)
+            except OSError as exc:
+                self._log(f"Could not persist chat transcript: {type(exc).__name__}.")
+            self.conversation_history.append({"role": role, "content": entry["content"]})
+            self.conversation_history = self.conversation_history[-200:]
 
     def snapshot(self) -> dict[str, Any]:
         with self._lock:
@@ -908,6 +971,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             if generation != self.session_generation:
                 return
             self._chat_messages_seen += 1
+        # Every valid channel message enters the transcript, not only @mentions.
+        self._record_chat_message("user", display, login, text, generation)
         mentioned = bool(re.search(
             r"(?<![A-Za-z0-9_])@" + re.escape(bot_login) + r"(?![A-Za-z0-9_])",
             text, re.IGNORECASE,
@@ -1200,18 +1265,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 return
             if send_to_chat:
                 self._replies_sent += 1
-            history_limit = settings.get("context_messages", 20)
-            if isinstance(history_limit, int) and not isinstance(history_limit, bool) and history_limit > 0:
-                self.conversation_history.extend([
-                    {"role": "user", "content": viewer_text[:1000]},
-                    {"role": "assistant", "content": answer[:1000]},
-                ])
-                history_keep = min(200, max(2, history_limit))
-                if history_keep % 2:
-                    history_keep -= 1
-                self.conversation_history = self.conversation_history[-history_keep:]
-            else:
-                self.conversation_history.clear()
+        # Viewer messages were already logged when received; add only Number 5's
+        # reply here so the transcript remains chronological and contains no duplicates.
+        self._record_chat_message("assistant", "Number 5", "saint_prototype_nr5", answer, generation)
         if send_to_chat:
             self._log(f"Number 5 sent a reply in {len(chunks)} chat message chunk(s).")
         else:
