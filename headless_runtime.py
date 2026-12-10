@@ -7,6 +7,7 @@ import hashlib
 import os
 import queue
 import re
+import stat
 import threading
 import time
 from pathlib import Path
@@ -127,7 +128,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             "login": str(login or "")[:100],
             "content": (f"{username}: {message}" if role == "user" else message)[:1000],
         }
-        encoded = (json.dumps(entry, ensure_ascii=False, separators=(",", ":")) + "\\n").encode("utf-8")
+        encoded = (json.dumps(entry, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
         with self._lock:
             if generation != self.session_generation:
                 return
@@ -139,7 +140,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 fd = os.open(self.chat_history_file, flags, 0o600)
                 try:
                     info = os.fstat(fd)
-                    if not __import__("stat").S_ISREG(info.st_mode):
+                    if not stat.S_ISREG(info.st_mode):
                         raise OSError("chat transcript is not a regular file")
                     os.fchmod(fd, 0o600)
                     view = memoryview(encoded)
@@ -501,12 +502,19 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         # Events already queued carry the previous generation and are ignored by
         # the consumer; replies are explicitly drained to free bounded queue slots.
         self._discard_queued_replies()
-        self._log("Owner cleared temporary conversation and stream context.")
+        # Explicit owner clearing removes the persisted transcript as well as the prompt tail.
+        try:
+            if self.chat_history_file.is_symlink():
+                self._log("Refused to clear a symlinked chat transcript.")
+            elif self.chat_history_file.is_file():
+                self.chat_history_file.unlink()
+        except OSError:
+            self._log("Could not clear the persistent chat transcript.")
+        self._log("Owner cleared the persistent chat transcript and temporary stream context.")
 
     def _reset_stream_context(self) -> None:
-        """Clear all non-persistent chat context at a stream or transport boundary."""
+        """Reset stream-local signals while preserving the persistent channel conversation."""
         with self._lock:
-            self.conversation_history.clear()
             self.character_state = "thoughtful"
             self.character_state_remaining = 0
             self.recent_movie_reference_keys.clear()
