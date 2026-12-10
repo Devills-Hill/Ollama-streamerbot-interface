@@ -97,11 +97,26 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         try:
             if self.chat_history_file.is_symlink() or not self.chat_history_file.is_file():
                 return []
-            if self.chat_history_file.stat().st_size > 64 * 1024 * 1024:
-                self._notify(self.on_log, "Persistent chat transcript exceeds 64 MiB; recent context was not loaded.")
-                return []
-            lines = self.chat_history_file.read_text(encoding="utf-8").splitlines()[-limit:]
-        except (OSError, UnicodeError):
+            flags = os.O_RDONLY
+            if hasattr(os, "O_NOFOLLOW"):
+                flags |= os.O_NOFOLLOW
+            fd = os.open(self.chat_history_file, flags)
+            try:
+                info = os.fstat(fd)
+                if not stat.S_ISREG(info.st_mode):
+                    return []
+                with os.fdopen(fd, "rb") as stream:
+                    fd = -1
+                    size = info.st_size
+                    stream.seek(max(0, size - 1024 * 1024))
+                    tail = stream.read()
+                if size > 1024 * 1024:
+                    tail = tail.split(b"\\n", 1)[-1]
+                lines = tail.decode("utf-8", errors="replace").splitlines()[-limit:]
+            finally:
+                if fd >= 0:
+                    os.close(fd)
+        except OSError:
             return []
         history: list[dict[str, str]] = []
         for line in lines:
