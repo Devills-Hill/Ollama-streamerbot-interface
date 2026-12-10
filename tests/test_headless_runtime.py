@@ -52,6 +52,44 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(runtime.snapshot()["stream_state"], "offline")
         self.assertFalse(runtime.snapshot()["stream_live"])
 
+    def test_all_channel_chat_is_persisted_and_restored_as_prompt_context(self):
+        with tempfile.TemporaryDirectory() as directory:
+            data_dir = Path(directory)
+            settings = lambda: {
+                "bot_login": "saint_prototype_nr5",
+                "stream_url": "ws://host.docker.internal:8080/",
+                "context_messages": 20,
+            }
+            runtime = HeadlessChatbotRuntime(
+                settings_provider=settings,
+                llama_url="http://llama:8080/v1",
+                data_dir=data_dir,
+            )
+            runtime._handle_event({
+                "source": "Twitch",
+                "type": "ChatMessage",
+                "data": {
+                    "user": {"login": "alice", "name": "Alice"},
+                    "message": {"text": "The boss is almost defeated!"},
+                },
+            }, runtime.session_generation)
+
+            self.assertEqual(len(runtime.conversation_history), 1)
+            self.assertEqual(
+                runtime.conversation_history[0]["content"],
+                "Alice: The boss is almost defeated!",
+            )
+            transcript = data_dir / "chat_history.jsonl"
+            self.assertTrue(transcript.is_file())
+            self.assertIn("The boss is almost defeated!", transcript.read_text(encoding="utf-8"))
+
+            restored = HeadlessChatbotRuntime(
+                settings_provider=settings,
+                llama_url="http://llama:8080/v1",
+                data_dir=data_dir,
+            )
+            self.assertEqual(restored.conversation_history, runtime.conversation_history)
+
     def test_runtime_log_callback_failure_does_not_escape_or_lose_log(self):
         runtime = self.make_runtime()
         runtime.on_log = Mock(side_effect=RuntimeError("consumer logger failed"))
