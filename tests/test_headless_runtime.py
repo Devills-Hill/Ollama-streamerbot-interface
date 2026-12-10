@@ -121,7 +121,11 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertFalse(runtime.stream_live.is_set())
         self.assertEqual(runtime.snapshot()["stream_state"], "unknown")
         self.assertEqual(runtime.session_generation, 5)
-        self.assertEqual(runtime.conversation_history, [])
+        # The transport session resets ephemeral state, but the persistent
+        # channel transcript remains available as conversation context.
+        self.assertEqual(runtime.conversation_history, [
+            {"role": "user", "content": "old session"},
+        ])
         self.assertEqual(runtime.event_queue.qsize(), 0)
         self.assertEqual(runtime.reply_queue.qsize(), 0)
 
