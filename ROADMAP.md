@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 90.93% (321/353 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).
+**Roadmap completion: 89.92% (321/357 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).
 
 ---
 
@@ -117,6 +117,15 @@ The three deeper character-engine items below are now implemented. This remains 
   - Keep persistent viewer memory separate from temporary conversation and stream memory.
 - [x] Test memory isolation so one viewer's private context is not exposed to another viewer (focused cross-viewer prompt tests added; execution pending).
 - [x] Test that memory is used naturally and does not cause Number 5 to pretend to remember information that was never retained (prompt-level generation test checks natural preferred-name use and forbids invented visits or unsupported welcome-back claims; multi-model runtime validation remains pending).
+
+### Full-channel chat transcript and context — December 10, 2026
+
+The current Docker runtime only adds messages that directly address Number 5 to its in-memory conversation history. Ordinary chat messages are ignored, and the in-memory history is cleared at stream/transport boundaries. This explains why Number 5 can appear unaware of messages that have scrolled out of Streamer.bot's visible chat window.
+
+- [ ] Record every valid incoming Twitch ChatMessage in chronological order, including chatter identity, timestamp and text; exclude Streamer.bot test/internal events and the bot's own echoed messages.
+- [ ] Persist the complete chat transcript in the existing `nr5-data` volume so scrolling, dashboard refreshes and backend restarts do not erase the record; provide safe bounded file handling and owner-controlled clearing/retention.
+- [ ] Build prompt context from the channel conversation, not only direct mentions: include ordinary viewer messages and Number 5's replies in chronological order, while preserving viewer-memory isolation and untrusted-message boundaries.
+- [ ] Handle the finite llama.cpp context window by prioritizing recent chat and maintaining a compact summary of older conversation; expose transcript/context diagnostics and verify with a real multi-viewer chat session. No GitHub Actions used.
 
 ## Phase 4 — Full Streamer.bot WebSocket integration
 
