@@ -111,7 +111,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     stream.seek(max(0, size - 1024 * 1024))
                     tail = stream.read()
                 if size > 1024 * 1024:
-                    tail = tail.split(b"\\n", 1)[-1]
+                    tail = tail.split(b"\n", 1)[-1]
                 lines = tail.decode("utf-8", errors="replace").splitlines()[-limit:]
             finally:
                 if fd >= 0:
