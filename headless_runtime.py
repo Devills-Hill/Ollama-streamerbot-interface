@@ -315,17 +315,12 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self._status(status)
 
     def _ensure_background_workers(self) -> None:
-        """Start at most one reply worker and one proactive worker for this runtime."""
+        """Start only the worker that handles explicitly addressed chat replies."""
         if self.reply_worker is None or not self.reply_worker.is_alive():
             self.reply_worker = threading.Thread(
                 target=self._reply_worker_loop, name="nr5-reply-worker", daemon=True,
             )
             self.reply_worker.start()
-        if self.proactive_worker is None or not self.proactive_worker.is_alive():
-            self.proactive_worker = threading.Thread(
-                target=self._proactive_worker, name="nr5-proactive", daemon=True,
-            )
-            self.proactive_worker.start()
 
     def _discard_queued_replies(self) -> None:
         # Serialize draining with producers so an old-generation item cannot
@@ -617,8 +612,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
     def _maybe_react_to_event(self, source: str, event_type: str,
                               expected_generation: int | None = None) -> None:
         settings = self.settings_provider()
+        is_stream_offline = "streamoffline" in (source + "." + event_type).casefold()
         if (settings.get("event_reactions_enabled") is not True
-                or not self.connected.is_set() or not self.stream_live.is_set()):
+                or not self.connected.is_set()
+                or (not self.stream_live.is_set() and not is_stream_offline)):
             return
         try:
             response_events = json.loads(settings.get("event_response_events_json", "{}"))
@@ -660,7 +657,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             generation = self.session_generation
         def send() -> None:
             try:
-                if self._send_runtime_message(templates[category], generation):
+                if self._send_runtime_message(
+                    templates[category], generation, allow_offline=is_stream_offline,
+                ):
                     with self._lock:
                         self._event_reactions_sent += 1
                     self._log(f"Optional {category} event reaction sent.")
@@ -670,6 +669,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
 
     def _send_runtime_message(
         self, answer: str, generation: int, expected_activity: float | None = None,
+        allow_offline: bool = False,
     ) -> bool:
         connection = self.connection
         if not answer or not connection:
@@ -686,7 +686,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     or self.last_chat_activity == expected_activity
                 )
             if (generation != current_generation or not activity_unchanged
-                    or not self.connected.is_set() or not self.stream_live.is_set()
+                    or not self.connected.is_set()
+                    or (not self.stream_live.is_set() and not allow_offline)
                     or connection is not self.connection):
                 return False
             connection.request(
@@ -958,6 +959,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             self._discard_queued_events()
             self._discard_queued_replies()
             self._reset_stream_context()
+            self._maybe_react_to_event(source, event_type, self.session_generation)
             self._log("Stream ended; pending addressed-chat replies and temporary stream context were discarded.")
             return
         if "chatmessage" not in event_name:
@@ -1000,8 +1002,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             r"(?<![A-Za-z0-9_])@" + re.escape(bot_login) + r"(?![A-Za-z0-9_])",
             text, re.IGNORECASE,
         ))
-        replied_to_bot = self._reply_target_login(reply) == bot_login
-        if mentioned or replied_to_bot:
+        if mentioned:
             viewer_id = self.extract_twitch_user_id(source, chatter, data)
             self._queue_reply(display, text, settings, generation, viewer_id)
 
