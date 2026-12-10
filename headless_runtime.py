@@ -1209,7 +1209,21 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             history_keep = min(200, max(2, history_limit))
             if history_keep % 2:
                 history_keep -= 1
-            history = list(self.conversation_history[-history_keep:]) if history_limit > 0 else []
+            candidates = list(self.conversation_history[-history_keep:]) if history_limit > 0 else []
+            # Keep the newest channel messages within a conservative character budget;
+            # the full transcript remains on disk and is never truncated by this prompt limit.
+            history: list[dict[str, str]] = []
+            history_chars = 0
+            for item in reversed(candidates):
+                content = item.get("content", "")[:1000]
+                if history_chars + len(content) > 5000:
+                    remaining = max(0, 5000 - history_chars)
+                    if remaining >= 80:
+                        history.append({"role": item["role"], "content": content[-remaining:]})
+                    break
+                history.append({"role": item["role"], "content": content})
+                history_chars += len(content)
+            history.reverse()
             topic_summary = sorted(self.stream_topic_counts.items(), key=lambda item: (-item[1], item[0]))[:8]
             event_summary = list(self.stream_event_context[-8:])
         if settings.get("stream_memory_enabled") and (topic_summary or event_summary):
