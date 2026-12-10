@@ -1210,6 +1210,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             if history_keep % 2:
                 history_keep -= 1
             candidates = list(self.conversation_history[-history_keep:]) if history_limit > 0 else []
+            # The current addressed message is also supplied in the final user prompt;
+            # avoid placing that same line in the preceding history a second time.
+            if (candidates and candidates[-1].get("role") == "user"
+                    and candidates[-1].get("content", "").endswith(viewer_text[:1000])):
+                candidates = candidates[:-1]
             # Keep the newest channel messages within a conservative character budget;
             # the full transcript remains on disk and is never truncated by this prompt limit.
             history: list[dict[str, str]] = []
