@@ -269,7 +269,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
         }, 0)
         runtime._queue_reply.assert_called_once()
 
-    def test_replies_to_direct_reply_target_but_not_thread_root(self):
+    def test_reply_to_bot_without_explicit_mention_does_not_trigger_response(self):
         runtime = self.make_runtime()
         runtime.connected.set()
         runtime.stream_live.set()
@@ -283,7 +283,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
                 "reply": {"userLogin": "saint_prototype_nr5", "threadUserLogin": "another_viewer"},
             },
         }, 0)
-        runtime._queue_reply.assert_called_once()
+        runtime._queue_reply.assert_not_called()
 
     def test_mention_requires_exact_bot_login_token(self):
         runtime = self.make_runtime()
