@@ -963,6 +963,13 @@ class HeadlessRuntimeTests(unittest.TestCase):
         ))
         runtime.connection.request.assert_not_called()
 
+    def test_background_workers_do_not_start_unsolicited_proactive_sender(self):
+        runtime = self.make_runtime()
+        with patch("headless_runtime.threading.Thread") as thread_class:
+            runtime._ensure_background_workers()
+        self.assertEqual(thread_class.call_count, 1)
+        self.assertEqual(thread_class.call_args.kwargs["name"], "nr5-reply-worker")
+
     def test_event_category_classifier_uses_generic_reaction_for_other_catalog_events(self):
         self.assertEqual(HeadlessChatbotRuntime._event_category("TwitchFollow"), "community")
         self.assertEqual(HeadlessChatbotRuntime._event_category("HypeTrainLevelUp"), "milestone")
