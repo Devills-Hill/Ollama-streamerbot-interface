@@ -118,6 +118,13 @@ The three deeper character-engine items below are now implemented. This remains 
 - [x] Test memory isolation so one viewer's private context is not exposed to another viewer (focused cross-viewer prompt tests added; execution pending).
 - [x] Test that memory is used naturally and does not cause Number 5 to pretend to remember information that was never retained (prompt-level generation test checks natural preferred-name use and forbids invented visits or unsupported welcome-back claims; multi-model runtime validation remains pending).
 
+### Strict response triggers — December 10, 2026
+
+- [x] Only queue chat replies when the message contains an exact `@bot_login` mention; replying to a bot message/thread without an explicit mention is not sufficient.
+- [x] Stop starting the proactive/quiet-period sender so silence or ambient chat can never trigger an unsolicited bot message.
+- [x] Keep event reactions opt-in: the global event-reactions switch, exact source/event checkbox selection and allowed event category must all permit the event. Explicitly selected StreamOffline events can also be delivered after the stream state changes to offline.
+- [ ] Verify on the live Streamer.bot installation that unchecked events and ordinary chat produce no outbound messages, while a mention and each checked event produce exactly the intended response. No GitHub Actions used.
+
 ### Full-channel chat transcript and context — December 10, 2026
 
 The current Docker runtime only adds messages that directly address Number 5 to its in-memory conversation history. Ordinary chat messages are ignored, and the in-memory history is cleared at stream/transport boundaries. This explains why Number 5 can appear unaware of messages that have scrolled out of Streamer.bot's visible chat window.
