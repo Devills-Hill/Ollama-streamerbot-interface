@@ -28,7 +28,7 @@ _EVENT_CATEGORY_CANONICAL = {
     "meldstudio": "MeldStudio",
     "midi": "Midi",
     "misc": "Misc",
-    "obs": "Obs",
+    "obs": "OBS",
     "obsbot": "Obsbot",
     "pallygg": "Pallygg",
     "patreon": "Patreon",
