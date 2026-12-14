@@ -1184,6 +1184,18 @@ class WebViewerMemoryTests(unittest.TestCase):
                 )
                 self.assertEqual(saved["interests"], ["astronomy", "robotics"])
 
+    def test_dashboard_profile_save_rejects_malformed_fields_without_attribute_error(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            memory_file = root / "viewer_memory.json"
+            with patch.object(webapp, "VIEWER_MEMORY_FILE", memory_file), patch.object(webapp, "DATA_DIR", root):
+                with self.assertRaisesRegex(ValueError, "preferred_name"):
+                    webapp.update_viewer_memory({
+                        "user_id": "123456",
+                        "record": {"preferred_name": 123, "interests": []},
+                    })
+                self.assertEqual(webapp.read_viewer_memory(), {})
+
     def test_command_records_only_last_five_generated_viewer_measurements(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
