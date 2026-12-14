@@ -93,43 +93,90 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self._proactive_sent = 0
         self._event_reactions_sent = 0
 
-    def _load_recent_chat_context(self, limit: int = 200) -> list[dict[str, str]]:
-        """Restore the latest transcript entries after a backend restart."""
+    @staticmethod
+    def _chat_history_policy() -> tuple[int, int]:
+        """Return bounded transcript rotation size and inactivity retention days."""
         try:
-            if self.chat_history_file.is_symlink() or not self.chat_history_file.is_file():
-                return []
-            flags = os.O_RDONLY
-            if hasattr(os, "O_NOFOLLOW"):
-                flags |= os.O_NOFOLLOW
-            fd = os.open(self.chat_history_file, flags)
+            max_bytes = int(os.environ.get("CHAT_HISTORY_MAX_BYTES", str(10 * 1024 * 1024)))
+        except (TypeError, ValueError):
+            max_bytes = 10 * 1024 * 1024
+        try:
+            retention_days = int(os.environ.get("CHAT_HISTORY_RETENTION_DAYS", "0"))
+        except (TypeError, ValueError):
+            retention_days = 0
+        return min(max(max_bytes, 1024 * 1024), 100 * 1024 * 1024), min(max(retention_days, 0), 3650)
+
+    def _maintain_chat_history(self, incoming_bytes: int = 0) -> None:
+        """Expire old transcript segments and rotate one bounded backup without following symlinks."""
+        max_bytes, retention_days = self._chat_history_policy()
+        backup = self.chat_history_file.with_name(self.chat_history_file.name + ".1")
+        for path in (backup, self.chat_history_file):
             try:
-                info = os.fstat(fd)
-                if not stat.S_ISREG(info.st_mode):
-                    return []
-                with os.fdopen(fd, "rb") as stream:
-                    fd = -1
-                    size = info.st_size
-                    stream.seek(max(0, size - 1024 * 1024))
-                    tail = stream.read()
-                if size > 1024 * 1024:
-                    tail = tail.split(b"\n", 1)[-1]
-                lines = tail.decode("utf-8", errors="replace").splitlines()[-limit:]
-            finally:
-                if fd >= 0:
-                    os.close(fd)
-        except OSError:
-            return []
-        history: list[dict[str, str]] = []
-        for line in lines:
-            try:
-                item = json.loads(line)
-            except (TypeError, ValueError):
+                info = path.lstat()
+            except FileNotFoundError:
                 continue
-            role = item.get("role") if isinstance(item, dict) else None
-            content = item.get("content") if isinstance(item, dict) else None
-            if role in {"user", "assistant"} and isinstance(content, str) and content:
-                history.append({"role": role, "content": content[:1000]})
-        return history
+            if stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode):
+                raise OSError("chat transcript segment is not a regular file")
+            if retention_days and time.time() - info.st_mtime >= retention_days * 86400:
+                path.unlink()
+        try:
+            info = self.chat_history_file.lstat()
+        except FileNotFoundError:
+            return
+        if info.st_size + max(0, incoming_bytes) <= max_bytes:
+            return
+        try:
+            old_backup = backup.lstat()
+        except FileNotFoundError:
+            old_backup = None
+        if old_backup is not None:
+            if stat.S_ISLNK(old_backup.st_mode) or not stat.S_ISREG(old_backup.st_mode):
+                raise OSError("chat transcript backup is not a regular file")
+            backup.unlink()
+        os.replace(self.chat_history_file, backup)
+        os.chmod(backup, 0o600)
+
+    def _load_recent_chat_context(self, limit: int = 200) -> list[dict[str, str]]:
+        """Restore the latest transcript entries from the active and rotated segments."""
+        history: list[dict[str, str]] = []
+        _, retention_days = self._chat_history_policy()
+        for path in (self.chat_history_file.with_name(self.chat_history_file.name + ".1"), self.chat_history_file):
+            try:
+                info = path.lstat()
+            except FileNotFoundError:
+                continue
+            try:
+                if stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode):
+                    continue
+                if retention_days and time.time() - info.st_mtime >= retention_days * 86400:
+                    path.unlink()
+                    continue
+                fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+                try:
+                    info = os.fstat(fd)
+                    if not stat.S_ISREG(info.st_mode):
+                        continue
+                    with os.fdopen(fd, "rb") as stream:
+                        fd = -1
+                        stream.seek(max(0, info.st_size - 1024 * 1024))
+                        tail = stream.read()
+                    if info.st_size > 1024 * 1024:
+                        tail = tail.split(b"\\n", 1)[-1]
+                finally:
+                    if fd >= 0:
+                        os.close(fd)
+            except OSError:
+                continue
+            for line in tail.decode("utf-8", errors="replace").splitlines():
+                try:
+                    item = json.loads(line)
+                except (TypeError, ValueError):
+                    continue
+                role = item.get("role") if isinstance(item, dict) else None
+                content = item.get("content") if isinstance(item, dict) else None
+                if role in {"user", "assistant"} and isinstance(content, str) and content:
+                    history.append({"role": role, "content": content[:1000]})
+        return history[-limit:]
 
     def _record_chat_message(
         self, role: str, username: str, login: str, message: str, generation: int,
@@ -150,6 +197,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 return
             try:
                 self.data_dir.mkdir(parents=True, exist_ok=True)
+                self._maintain_chat_history(len(encoded))
                 flags = os.O_WRONLY | os.O_CREAT | os.O_APPEND
                 if hasattr(os, "O_NOFOLLOW"):
                     flags |= os.O_NOFOLLOW
