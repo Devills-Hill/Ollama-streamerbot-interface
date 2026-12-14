@@ -82,6 +82,33 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertIn("A simulated reply", runtime.snapshot()["offline_outputs"][0])
         self.assertIn("OFFLINE TEST", runtime.snapshot()["recent_logs"][-1])
 
+    def test_offline_chat_reply_runs_inference_but_never_sends_or_persists(self):
+        with tempfile.TemporaryDirectory() as directory:
+            settings = {
+                "bot_login": "saint_prototype_nr5",
+                "offline_mode": True,
+                "send_platform": "twitch",
+                "context_messages": 0,
+            }
+            runtime = HeadlessChatbotRuntime(
+                settings_provider=lambda: settings,
+                llama_url="http://llama:8080/v1",
+                data_dir=Path(directory),
+            )
+            runtime.connection = Mock()
+            runtime.connected.set()
+            with patch.object(runtime, "_model_id", return_value="nr5-local"), \
+                 patch("headless_runtime.llama_chat_completion", return_value={"choices": [{"message": {"content": "Hello from dry-run!"}}]}), \
+                 patch("headless_runtime.llama_response_text", return_value="Hello from dry-run!"):
+                reply = runtime._generate_and_send_inner(
+                    "Alice", "@saint_prototype_nr5 hello", settings,
+                    runtime.session_generation, send_to_chat=True,
+                )
+            self.assertEqual(reply, "Hello from dry-run!")
+            runtime.connection.request.assert_not_called()
+            self.assertTrue(any("Hello from dry-run!" in item for item in runtime.snapshot()["offline_outputs"]))
+            self.assertFalse((Path(directory) / "chat_history.jsonl").exists())
+
     def test_offline_test_chat_is_not_written_to_persistent_transcript(self):
         with tempfile.TemporaryDirectory() as directory:
             runtime = HeadlessChatbotRuntime(
