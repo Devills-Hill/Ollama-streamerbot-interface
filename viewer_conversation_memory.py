@@ -52,7 +52,7 @@ def _read(path: Path, retention_days: int = 0) -> list[dict[str, Any]]:
         if isinstance(item, dict) and item.get("role") in {"user", "assistant"} and isinstance(item.get("content"), str):
             result.append({
                 "role": item["role"], "display": str(item.get("display") or "")[:100],
-                "content": item["content"][:1000], "timestamp": float(item.get("timestamp", 0)),
+                "content": item["content"][:1000], "timestamp": float(item.get("timestamp", 0)), "pinned": bool(item.get("pinned", False)),
             })
     return result
 
@@ -148,7 +148,7 @@ def _merge_summary(existing: list[dict[str, Any]], evicted: list[dict[str, Any]]
                                  "there", "they", "this", "those", "what", "when", "where", "which",
                                  "with", "would", "your", "you", "the", "and", "for"}}
         # Prefer specific, information-rich utterances while retaining recent context.
-        score = min(len(terms), 10) + min(len(content) // 55, 3)
+        score = min(len(terms), 10) + min(len(content) // 55, 3) + (5 if item.get("pinned") else 0)
         if item.get("role") == "user":
             score += 1
         candidates.append((score, float(item.get("timestamp", 0)), {
@@ -156,6 +156,7 @@ def _merge_summary(existing: list[dict[str, Any]], evicted: list[dict[str, Any]]
             "display": str(item.get("display") or "")[:100],
             "content": content[:_MAX_SUMMARY_ITEM_CHARS],
             "timestamp": float(item.get("timestamp", 0)),
+            "pinned": bool(item.get("pinned", False)),
         }))
     chosen = sorted(candidates, key=lambda entry: (entry[0], entry[1]), reverse=True)[:_MAX_SUMMARY_ITEMS]
     result = [entry[2] for entry in chosen]
@@ -294,3 +295,55 @@ def delete_viewer_history(directory: str | Path, user_id: str) -> None:
             if stat.S_ISLNK(meta.st_mode) or not stat.S_ISREG(meta.st_mode):
                 raise ValueError("Viewer history must be a regular, non-symlink file.")
             target.unlink()
+
+
+def list_viewer_digests(directory: str | Path, retention_days: int = 0) -> dict[str, list[dict[str, Any]]]:
+    """Return bounded owner-inspectable digests, keyed by stable viewer ID."""
+    folder = Path(directory)
+    if not folder.exists():
+        return {}
+    meta = folder.lstat()
+    if stat.S_ISLNK(meta.st_mode) or not stat.S_ISDIR(meta.st_mode):
+        raise ValueError("Viewer history directory must be a regular directory.")
+    result: dict[str, list[dict[str, Any]]] = {}
+    for path in folder.glob("*.summary.json"):
+        identity = path.name[:-len(".summary.json")]
+        if not re.fullmatch(r"[0-9]{1,32}", identity):
+            continue
+        with _LOCK:
+            items = _read_summary(path, identity, retention_days)
+        if items:
+            result[identity] = items
+    return result
+
+
+def update_viewer_digest_item(
+    directory: str | Path, user_id: str, index: int, action: str,
+) -> list[dict[str, Any]]:
+    """Owner-only caller may pin/unpin or remove one exact digest excerpt."""
+    identity = _identity(user_id)
+    if not isinstance(index, int) or isinstance(index, bool) or index < 0:
+        raise ValueError("Digest item index must be a non-negative integer.")
+    if action not in {"pin", "unpin", "delete"}:
+        raise ValueError("Unsupported digest item action.")
+    folder = Path(directory)
+    path = _summary_path(folder, identity)
+    with _LOCK:
+        items = _read_summary(path, identity)
+        if index >= len(items):
+            raise ValueError("Digest item no longer exists; refresh the viewer digest.")
+        if action == "delete":
+            items.pop(index)
+        else:
+            items[index]["pinned"] = action == "pin"
+        if items:
+            _write_summary(path, identity, items)
+        else:
+            try:
+                meta = path.lstat()
+            except FileNotFoundError:
+                return []
+            if stat.S_ISLNK(meta.st_mode) or not stat.S_ISREG(meta.st_mode):
+                raise ValueError("Viewer summary must be a regular, non-symlink file.")
+            path.unlink()
+        return items
