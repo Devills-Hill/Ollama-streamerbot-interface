@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 90.07% (381/423 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).**
+**Roadmap completion: 90.54% (383/423 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).**
 
 ---
 
@@ -1470,7 +1470,7 @@ A dedicated `docker-deploy.sh` updates only the `develop` checkout using `git fe
 
 - [x] Add a configurable `LLAMA_PARALLEL` Compose setting and default it to one server slot. The live logs showed four concurrent slots, repeated KV-cache allocation failures and `Context size has been exceeded`; the RTX 2070 SUPER had only about 1 GiB of VRAM free while the Qwen3.5 model was loaded. Keep the existing GGUF, 4096-token context and GPU selection unchanged.
 - [x] Document the slot setting, its concurrency/memory trade-off and the safe inference-only restart procedure.
-- [ ] Recreate llama.cpp with one slot on the target host; confirm `n_slots = 1`, run one short real inference request, and verify it completes without KV-cache/context errors. If it still fails, inspect the exact prompt size and GPU memory before changing context or offload settings. No GitHub Actions used.
+- [x] Recreate llama.cpp with one slot on the target host; confirmed `n_slots = 1`, completed a real short inference request through the backend-to-llama connection, and verified the expected response and token usage without KV-cache/context errors. No GitHub Actions used.
 
 ### Syntax repair and deployment recovery — December 8, 2026
 
@@ -1481,4 +1481,4 @@ A dedicated `docker-deploy.sh` updates only the `develop` checkout using `git fe
 - [ ] Repair/use the host Python environment, install `requirements.txt`, and rerun focused plus full tests with a temporary writable `APP_DATA_DIR`. The host's Python 3.14 `pyexpat` currently fails to load because of an Expat symbol mismatch; the attempted run consequently lacked `websocket-client` and also exposed one authentication-test failure that still needs investigation. The operator has explicitly deferred tests until the bot is running.
 - [x] Rebuild the backend image and restart the deployment without deleting volumes; confirmed container `saint-nr5-web` is healthy, `/healthz` returns HTTP 200, dashboard APIs respond, Streamer.bot 1.0.7 connects, event subscriptions are acknowledged and all 6/6 capability-discovery endpoints succeed.
 - [x] Start the profile-gated `llama` service, set `MODEL_FILE=Qwen3.5-9B-Q4_K_M.gguf` to the GGUF already present in the persistent model volume, and confirm llama.cpp loads it and reaches healthy status on the configured RTX 2070 SUPER deployment. The initial failure was the empty `MODEL_FILE` falling back to the nonexistent `__model_not_selected__.gguf`; corrected without deleting or recreating volumes.
-- [ ] Verify an addressed Twitch message or configured Streamer.bot command receives a real reply from the loaded model. Preserve persistent model/data volumes; never use `docker compose down -v` or remove volumes.
+- [x] Verify an addressed Twitch message receives a real reply from the loaded model through the live Streamer.bot → backend → llama.cpp → Twitch pipeline. Preserve persistent model/data volumes; never use `docker compose down -v` or remove volumes.
