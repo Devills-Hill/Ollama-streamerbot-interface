@@ -61,6 +61,45 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertTrue(any("Visual environment changed" in item for item in snapshot["offline_outputs"]))
         connection.request.assert_not_called()
 
+    def test_offline_obs_scene_change_uses_local_model_and_captures_named_reaction(self):
+        settings = {
+            "bot_login": "saint_prototype_nr5", "stream_url": "ws://host.docker.internal:8080/",
+            "offline_mode": True, "event_reactions_enabled": True,
+            "event_response_events_json": '{"OBS":["SceneChanged"]}',
+            "event_reaction_cooldown_seconds": 1, "event_reaction_max_per_hour": 5,
+            "inference_timeout": 30, "num_predict": 90,
+        }
+        runtime = HeadlessChatbotRuntime(
+            settings_provider=lambda: settings, llama_url="http://llama:8080/v1",
+            data_dir=Path(tempfile.mkdtemp()),
+        )
+        runtime.connection = Mock()
+        runtime.connected.set()
+        answer = "Oho, the BRB scene! Time for a tiny robot intermission. 🤖"
+        with patch("headless_runtime.llama_chat_completion", return_value={"choices": [{"message": {"content": answer}}]}) as inference:
+            with patch("headless_runtime.llama_response_text", return_value=answer):
+                runtime._handle_event({
+                    "source": "OBS", "type": "SceneChanged",
+                    "data": {"sceneName": "BRB scene", "isTest": True},
+                }, runtime.session_generation)
+                deadline = time.monotonic() + 2
+                while not runtime.snapshot()["offline_outputs"] and time.monotonic() < deadline:
+                    time.sleep(0.01)
+        inference.assert_called_once()
+        self.assertTrue(any("BRB scene" in item for item in runtime.snapshot()["offline_outputs"]))
+        runtime.connection.request.assert_not_called()
+        self.assertEqual(runtime.snapshot()["stream_state"], "unknown")
+
+    def test_scene_name_extraction_handles_nested_obs_payload_and_rejects_long_values(self):
+        self.assertEqual(
+            HeadlessChatbotRuntime._scene_name_from_event({"scene": {"name": "Starting Soon"}}),
+            "Starting Soon",
+        )
+        self.assertEqual(
+            HeadlessChatbotRuntime._scene_name_from_event({"sceneName": "x" * 101}),
+            "",
+        )
+
     def test_offline_mode_blocks_streamerbot_action_execution(self):
         runtime = self.make_runtime()
         runtime.settings_provider = lambda: {"offline_mode": True}
