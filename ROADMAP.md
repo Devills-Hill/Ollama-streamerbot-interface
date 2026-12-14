@@ -150,6 +150,14 @@ The three deeper character-engine items below are now implemented. This remains 
 - [x] Add owner-only Memory-tab inspection/preview of each viewer's compact digest, with source timestamps and explicit controls to pin/unpin or remove individual excerpts; expose authenticated read/update endpoints, preserve pinned priority during digest compaction, and add focused regression coverage. Tests are added but have not been executed.
 - [ ] Verify long-term recall, digest refresh/expiry, cross-viewer isolation and deletion in the live Docker/Twitch deployment. No GitHub Actions used.
 
+### Production HTTP server migration — December 14, 2026
+
+- [x] Replace the production `http.server` listener with the maintained Waitress WSGI server; configure a bounded 16-thread worker pool and 120-second channel timeout.
+- [x] Adapt the existing GET/POST/DELETE route handlers through a WSGI request/response adapter so route validation and API behavior are shared rather than duplicated.
+- [x] Preserve local Host validation, LAN/token authorization, cross-origin mutation rejection, JSON content-type enforcement, request-body limits, response security headers and health/readiness endpoints.
+- [x] Add offline regression coverage for WSGI health probes, authentication, hostile Host rejection, unsupported methods and production server selection; add Waitress to the container requirements.
+- [ ] Execute the full webapp regression suite, build the Docker image, verify Compose startup and confirm dashboard/API/SSE/model downloads/runtime controls on the live deployment. No GitHub Actions used.
+
 ### Channel-wide long-term conversation continuity — December 14, 2026
 
 - [x] Add a separate, bounded extractive digest for public channel conversation across viewers; preserve speaker labels and timestamps without mixing it into per-viewer private profiles.
