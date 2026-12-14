@@ -15,10 +15,64 @@ input,textarea{width:100%;margin:6px 0 12px}textarea{min-height:90px;background:
 label{display:block;color:#b9c5d5;font-size:.9rem}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#b9c5d5}.hidden{display:none}
 small{color:#9aa8bb}#notice{min-height:1.5em;color:#f5c46b;margin:10px 0}.tabs{position:sticky;top:0;z-index:20;display:flex;gap:8px;overflow-x:auto;padding:12px 0 14px;margin:0 0 18px;border-bottom:1px solid #30394a;background:#10141c}.tabs button{flex:0 0 auto;background:#191f2b;color:#aebbd0;border:1px solid #30394a;padding:11px 18px;border-radius:10px;white-space:nowrap}.tabs button:hover{background:#242d3b;color:#fff}.tabs button.active{background:#315fba;color:#fff;border-color:#527fd2;box-shadow:0 3px 12px #0005}.tabs button:focus-visible{outline:2px solid #8db4ff;outline-offset:2px}[data-tab-section][hidden]{display:none!important}@media(max-width:640px){main{margin:16px auto;padding:0 14px}.tabs{gap:6px}.tabs button{padding:9px 13px;font-size:.92rem}}
+
+/* NR5 modern dashboard refresh */
+:root{color-scheme:dark;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#090e18;color:#edf3ff;font-synthesis:none;text-rendering:optimizeLegibility}
+html{scroll-behavior:smooth}
+body{min-height:100vh;background:radial-gradient(ellipse at 12% -8%,rgba(51,105,196,.24),transparent 38%),radial-gradient(ellipse at 92% 8%,rgba(25,190,173,.12),transparent 32%),#090e18}
+header{position:relative;overflow:hidden;padding:28px max(22px,calc((100vw - 1180px)/2));background:linear-gradient(115deg,rgba(20,31,51,.97),rgba(14,24,39,.94) 58%,rgba(14,37,48,.94));border-bottom:1px solid rgba(126,160,205,.18);box-shadow:0 12px 40px rgba(0,0,0,.2)}
+header:after{content:"";position:absolute;width:420px;height:220px;right:5%;top:-145px;border-radius:50%;background:rgba(48,133,190,.18);filter:blur(35px);pointer-events:none}
+.brand-lockup{position:relative;z-index:1;max-width:1180px;margin:auto;display:flex;align-items:center;gap:16px}
+.brand-mark{width:54px;height:54px;display:grid;place-items:center;border-radius:17px;background:linear-gradient(145deg,#65d8d0,#4779dc 72%);color:#07121d;font-size:1.75rem;font-weight:900;box-shadow:0 8px 26px rgba(64,157,205,.25)}
+.brand-kicker{font-size:.68rem;letter-spacing:.2em;font-weight:800;color:#75d8d2;margin-bottom:3px}
+header h1{font-size:1.55rem;letter-spacing:-.035em;font-weight:760}
+.brand-subtitle{color:#9eafc6;font-size:.88rem;margin-top:2px}
+.header-status{margin-left:auto;display:flex;align-items:center;gap:9px;color:#a8bdd2;font-size:.68rem;letter-spacing:.12em;font-weight:750}
+.status-pulse{width:8px;height:8px;border-radius:50%;background:#56d6ad;box-shadow:0 0 0 5px rgba(86,214,173,.12),0 0 16px rgba(86,214,173,.65)}
+main{max-width:1180px;margin:30px auto;padding:0 22px 56px}
+.card{background:linear-gradient(145deg,rgba(23,34,52,.96),rgba(17,26,41,.96));border:1px solid rgba(125,153,190,.18);border-radius:18px;padding:22px;margin-bottom:18px;box-shadow:0 12px 34px rgba(0,0,0,.14);transition:border-color .18s ease,transform .18s ease}
+.card h2{font-size:1.08rem;letter-spacing:-.015em;font-weight:750;color:#f1f6ff;margin-bottom:12px}
+h3{font-size:.96rem;color:#e5efff}
+.muted,small{color:#9eafc5}
+p{line-height:1.65}
+.grid{gap:14px}
+.tabs{top:0;gap:7px;padding:13px 10px 15px;margin:0 0 22px;background:rgba(9,14,24,.88);border-bottom:1px solid rgba(126,160,205,.16);backdrop-filter:blur(18px);scrollbar-width:thin}
+.tabs button{background:rgba(23,34,52,.72);border:1px solid rgba(126,160,205,.16);border-radius:12px;padding:10px 16px;color:#a9bad0;font-size:.88rem;font-weight:700;transition:all .18s ease}
+.tabs button:hover{background:#24364f;border-color:#41628a;transform:translateY(-1px)}
+.tabs button.active{background:linear-gradient(120deg,#3974cf,#286d88);border-color:rgba(121,190,224,.55);color:white;box-shadow:0 5px 18px rgba(41,112,175,.25)}
+input,select,button,textarea{border-radius:11px;border:1px solid rgba(128,155,190,.28);background:#0d1726;color:#edf3ff;transition:border-color .16s ease,box-shadow .16s ease,background .16s ease}
+input,select,textarea{padding:11px 13px}
+input:focus,select:focus,textarea:focus{outline:none;border-color:#55b9c9;box-shadow:0 0 0 3px rgba(65,174,190,.15)}
+input::placeholder,textarea::placeholder{color:#657992}
+button{background:linear-gradient(120deg,#3977d4,#286d91);padding:10px 16px;font-weight:750;box-shadow:0 4px 14px rgba(30,93,155,.16)}
+button:hover:not(:disabled){filter:brightness(1.12);transform:translateY(-1px);box-shadow:0 7px 20px rgba(30,93,155,.24)}
+button:active:not(:disabled){transform:translateY(0)}
+button:disabled{opacity:.42;cursor:not-allowed}
+button.secondary{background:rgba(47,64,88,.78);border:1px solid rgba(132,158,192,.2);box-shadow:none}
+label{color:#c4d2e5;font-weight:600}
+input[type=checkbox]{accent-color:#58c9c2;width:17px!important;height:17px;flex:0 0 17px;padding:0;border:0;box-shadow:none!important;cursor:pointer}
+input[type=number],input[type=url],input[type=password]{font-variant-numeric:tabular-nums}
+textarea{line-height:1.55}
+pre{padding:12px 14px;border:1px solid rgba(126,153,186,.14);border-radius:12px;background:rgba(5,11,20,.38)}
+hr{border:0;border-top:1px solid rgba(126,153,186,.18);margin:24px 0}
+#notice{position:sticky;top:64px;z-index:15;padding:7px 12px;border-radius:10px;background:rgba(12,21,34,.88);backdrop-filter:blur(12px)}
+#login{max-width:500px;margin:54px auto}
+#login h2{font-size:1.2rem}
+#event-subscription-list{align-items:start}
+.event-source-card{padding:16px!important;background:linear-gradient(145deg,rgba(26,41,62,.92),rgba(15,25,40,.96))}
+.event-source-card h3{margin:0 0 12px;font-size:1rem;letter-spacing:.02em}
+.event-control-head{display:grid;grid-template-columns:24px 24px minmax(0,1fr);gap:10px;padding:0 8px 8px;color:#8fa7c2;font-size:.68rem;letter-spacing:.08em;text-transform:uppercase;font-weight:800}
+.event-option{display:grid!important;grid-template-columns:24px 24px minmax(0,1fr);gap:10px;align-items:start;padding:11px 8px!important;border-top:1px solid rgba(126,153,186,.13)!important;border-radius:8px;transition:background .15s ease}
+.event-option:hover{background:rgba(74,119,164,.12)}
+.event-option input{margin:3px 0 0!important}
+.event-option .event-name{display:block;color:#e6effc;font-size:.88rem;font-weight:750}
+.event-option .event-description{display:block;margin-top:2px;color:#8fa3bd;font-size:.76rem;line-height:1.45;font-weight:450}
+@media(max-width:700px){header{padding:22px 16px}.brand-lockup{gap:12px}.brand-mark{width:46px;height:46px;border-radius:14px}.header-status{display:none}main{margin:18px auto;padding:0 14px 36px}.card{padding:17px;border-radius:15px}.tabs{margin:0 -2px 18px}.tabs button{padding:9px 12px;font-size:.82rem}.event-source-card{padding:12px!important}.event-control-head,.event-option{grid-template-columns:22px 22px minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
-<header><h1>Saint Prototype NR5</h1><div class="muted">Local stream companion · Docker control panel</div></header>
+<header><div class="brand-lockup"><div class="brand-mark" aria-hidden="true">5</div><div><div class="brand-kicker">LOCAL STREAM COMPANION</div><h1>Saint Prototype NR5</h1><div class="brand-subtitle">Your stream. Your bot. Your rules.</div></div><div class="header-status"><span class="status-pulse"></span> SELF-HOSTED CONTROL CENTER</div></div></header>
 <main>
 <section class="card" id="login">
 <h2>Unlock dashboard</h2><p class="muted">Enter the web UI token from the first-run container log. The token stays in this browser session.</p>
@@ -136,18 +190,22 @@ function renderEventSubscriptions(){
  let total=0;
  categories.forEach(function(entry){
   const source=entry[0],events=entry[1].map(function(item){return typeof item==="string"?item:(item&&typeof item.name==="string"?item.name:null)}).filter(Boolean).sort(function(a,b){return a.localeCompare(b)});
-  const card=document.createElement("section");card.className="card";card.style.margin="0";card.style.padding="12px";
+  const card=document.createElement("section");card.className="card event-source-card";card.style.margin="0";
   const heading=document.createElement("h3");heading.textContent=source;card.appendChild(heading);total+=events.length;
-  const controls=document.createElement("small");controls.style.cssText="display:block;padding:4px 0;color:#aab4c5";controls.textContent="Subscribe     Number 5 responds";card.appendChild(controls);
+  const controls=document.createElement("div");controls.className="event-control-head";
+  const subscribeHeading=document.createElement("span");subscribeHeading.textContent="On";
+  const responseHeading=document.createElement("span");responseHeading.textContent="React";
+  const eventHeading=document.createElement("span");eventHeading.textContent="Event";
+  controls.append(subscribeHeading,responseHeading,eventHeading);card.appendChild(controls);
   events.forEach(function(name){
-   const label=document.createElement("label");label.style.cssText="display:block;padding:7px 0;border-top:1px solid #30394a";
-   const row=document.createElement("span");row.style.cssText="display:flex;gap:8px;align-items:flex-start";
+   const label=document.createElement("label");label.className="event-option";
+   const row=document.createElement("span");row.style.cssText="display:contents";
    const checkbox=document.createElement("input");checkbox.type="checkbox";checkbox.title="Subscribe to "+source+" / "+name;checkbox.style.cssText="width:auto;margin:4px 0 0";checkbox.dataset.control="subscription";checkbox.dataset.source=source;checkbox.dataset.eventName=name;
    checkbox.checked=selected[source.toLowerCase()]?selected[source.toLowerCase()].has(name):false;
    const responseCheckbox=document.createElement("input");responseCheckbox.type="checkbox";responseCheckbox.title="Allow Number 5 to respond to "+source+" / "+name;responseCheckbox.style.cssText="width:auto;margin:4px 0 0";responseCheckbox.dataset.control="response";responseCheckbox.dataset.source=source;responseCheckbox.dataset.eventName=name;
    responseCheckbox.checked=responding[source.toLowerCase()]?responding[source.toLowerCase()].has(name):false;
-   const textWrap=document.createElement("span");const title=document.createElement("strong");title.textContent=name;
-   const description=document.createElement("small");description.style.cssText="display:block;font-weight:400";description.textContent=describeStreamerBotEvent(name);
+   const textWrap=document.createElement("span");const title=document.createElement("strong");title.className="event-name";title.textContent=name;
+   const description=document.createElement("small");description.className="event-description";description.textContent=describeStreamerBotEvent(name);
    textWrap.append(title,description);row.append(checkbox,responseCheckbox,textWrap);label.appendChild(row);card.appendChild(label);
    checkbox.addEventListener("change",function(){
     let next={};try{next=JSON.parse($("stream-events-json").value||"{}")}catch(e){next={}}
