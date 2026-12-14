@@ -363,7 +363,7 @@ class EventPresetTests(unittest.TestCase):
 
     def test_preset_reports_no_matching_events(self):
         with self.assertRaisesRegex(ValueError, "No events"):
-            Chatbot.build_event_preset("Community", {"Twitch": ["ChatMessage"]})
+            Chatbot.build_event_preset("Community", {"Twitch": ["MysteryEvent"]})
 
 
 class ActionValidationTests(unittest.TestCase):
