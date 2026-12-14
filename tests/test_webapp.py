@@ -66,7 +66,8 @@ class WaitressWSGIAdapterTests(unittest.TestCase):
         self.assertEqual(captured["headers"]["Content-Type"], "application/json; charset=utf-8")
 
     def test_api_authentication_is_preserved_in_wsgi_adapter(self):
-        captured, body = self._request("/api/health")
+        with patch.object(webapp, "WEB_AUTH_MODE", "token"):
+            captured, body = self._request("/api/health")
         self.assertTrue(captured["status"].startswith("401 "))
         self.assertEqual(json.loads(body), {"error": "Authentication required"})
 
@@ -785,8 +786,9 @@ class WebRuntimeControlTests(unittest.TestCase):
 
     def test_runtime_status_requires_authentication(self):
         base = self._server()
-        with self.assertRaises(urllib.error.HTTPError) as caught:
-            urllib.request.urlopen(base + "/api/v1/runtime", timeout=2)
+        with patch.object(webapp, "WEB_AUTH_MODE", "token"):
+            with self.assertRaises(urllib.error.HTTPError) as caught:
+                urllib.request.urlopen(base + "/api/v1/runtime", timeout=2)
         self.assertEqual(caught.exception.code, 401)
 
     def test_authenticated_event_stream_pushes_runtime_snapshots(self):
