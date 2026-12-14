@@ -690,8 +690,9 @@ class Chatbot(PersonalityEngine, StreamerBotProtocol, ViewerMemory):
             isinstance(count, bool) or not isinstance(count, int) or count != len(viewers)
         ):
             raise ValueError("Streamer.bot active-viewers response count does not match its viewer list.")
-        if any(not isinstance(viewer, dict) for viewer in viewers):
-            raise ValueError("Streamer.bot active-viewers response contains an invalid viewer record.")
+        # Ignore malformed individual rows; only validated records contribute to
+        # aggregate counts, and no identity fields are retained.
+        viewers = [viewer for viewer in viewers if isinstance(viewer, dict)]
         roles = []
         subscribed = 0
         for viewer in viewers:
@@ -1242,7 +1243,7 @@ class Chatbot(PersonalityEngine, StreamerBotProtocol, ViewerMemory):
         expected = str(expected_login or "").strip().casefold()
         if returned_login is not None:
             if (not isinstance(returned_login, str)
-                    or not re.fullmatch(r"[a-z0-9_]{1,25}", returned_login)
+                    or not re.fullmatch(r"[a-z0-9_]{1,25}", returned_login, re.IGNORECASE)
                     or (expected and returned_login.casefold() != expected)):
                 raise ValueError("Streamer.bot returned a pronoun response for a different Twitch login.")
         pronoun = response.get("pronoun")
@@ -2399,10 +2400,16 @@ class Chatbot(PersonalityEngine, StreamerBotProtocol, ViewerMemory):
                          "can you ", "could you ", "do you ", "is it ", "are there ")
         if any(cue in text for cue in support_cues):
             return "supportive"
-        if any(cue in text for cue in celebration_cues):
+        if any(
+            cue in text if cue in {"🎉", "🎊"} else re.search(rf"(?<!\\w){re.escape(cue)}(?!\\w)", text)
+            for cue in celebration_cues
+        ):
             return "celebratory"
         if any(cue in text for cue in playful_cues):
             return "playful"
+        strong_wonder_cues = tuple(cue for cue in wonder_cues if cue != "ever wonder")
+        if any(cue in text for cue in strong_wonder_cues):
+            return "wonder"
         if text.endswith("?") or any(cue in text for cue in question_cues):
             return "answer_and_explore"
         if any(cue in text for cue in wonder_cues):
