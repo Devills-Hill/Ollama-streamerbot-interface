@@ -340,7 +340,6 @@ def update_viewer_digest_item(
             items.pop(index)
         elif action == "edit":
             items[index]["content"] = content
-            items[index]["timestamp"] = time.time()
         else:
             items[index]["pinned"] = action == "pin"
         if items:
