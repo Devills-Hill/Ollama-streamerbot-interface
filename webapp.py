@@ -31,6 +31,7 @@ from runtime_settings import validate_local_llama_url
 from llama_runtime import llama_chat_completion, llama_response_text, select_loaded_model_id
 from personality import PersonalityEngine
 from viewer_memory import VIEWER_MEMORY_FILE_LOCK, ViewerMemory, read_viewer_memory_file, save_viewer_memory_file
+from viewer_conversation_memory import delete_viewer_history
 from character_continuity import read_curiosity_store_file, validate_curiosity_store
 from streamerbot_protocol import StreamerBotProtocol
 from model_manager import (DownloadCancelled, download_gguf, estimate_model_suitability, get_model_details, list_gguf_files, normalize_hf_repo_reference, search_gguf_models)
@@ -705,7 +706,9 @@ def record_pp_measurement(user_id: str, measurement: int) -> dict:
 def delete_viewer_memory(user_id: str) -> dict:
     with VIEWER_MEMORY_LOCK:
         records = ViewerMemory.remove_viewer_memory_record(json.dumps(read_viewer_memory()), user_id)
-        return save_viewer_memory(records)
+        saved = save_viewer_memory(records)
+        delete_viewer_history(DATA_DIR / "viewer_conversations", user_id)
+        return saved
 
 
 def preview_personality(payload: object) -> dict:
