@@ -2147,7 +2147,7 @@ class Chatbot(PersonalityEngine, StreamerBotProtocol, ViewerMemory):
         # a different thread root, so direct-target matching must take priority.
         return str(
             reply.get("userLogin") or reply.get("parentUserLogin")
-            or reply.get("parent_user_login") or reply.get("threadUserLogin") or ""
+            or reply.get("parent_user_login") or ""
         ).strip().casefold()
 
     def _handle_event(self, event: dict[str, Any]):
