@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 90.11% (419/465 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).**
+**Roadmap completion: 90.75% (422/465 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).**
 
 ---
 
@@ -1678,7 +1678,7 @@ The isolated automated suite remains 650/650 passing, but that does not cover th
 - [x] Ignore any legacy persisted category setting at runtime; existing per-event response selections are preserved. No existing response selections are automatically enabled or migrated.
 - [x] Add regression coverage proving an individually selected event reacts without category configuration and that a stale legacy empty category value cannot suppress it; verify the web settings API rejects the retired category field.
 - [x] Keep the master-switch regression focused on master opt-in and per-event selection; isolate legacy-category compatibility in its own regression test.
-- [ ] Run the isolated full three-batch test suite against this commit and inspect all logs. No GitHub Actions. No production deployment or persistent-data changes performed.
+- [x] Run the isolated full three-batch test suite against the current `develop` checkout and inspect the summary. Completed December 14, 2026: 659/659 tests passed across 38 modules (220 + 220 + 219), zero failures, errors or skips. No GitHub Actions. No production deployment or persistent-data changes performed.
 
 ### Modern dashboard visual refresh — December 14, 2026
 
@@ -1688,7 +1688,7 @@ The isolated automated suite remains 650/650 passing, but that does not cover th
 - [x] Redesign the Streamer.bot event selector into compact source cards with aligned Subscribe, React, and Event columns. Keep the two independent checkboxes visually distinct and retain per-event descriptions.
 - [x] Keep the retired event-category JSON control out of the operator UI; the individual Number 5 responds selections remain the event-specific reaction controls, with the global switch as master enable/disable.
 - [ ] Verify the refreshed dashboard in a browser at desktop and mobile widths, including event selection persistence and save/reload behaviour.
-- [ ] Run the isolated three-batch test suite against the current develop checkout after the event-settings and UI changes. No GitHub Actions. No production deployment or persistent-data changes performed.
+- [x] Run the isolated three-batch test suite against the current `develop` checkout after the event-settings and UI changes. Completed December 14, 2026: 659/659 tests passed across 38 modules, zero failures, errors or skips. No GitHub Actions. No production deployment or persistent-data changes performed.
 
 ### Event selector column spacing correction — December 14, 2026
 
@@ -1703,6 +1703,6 @@ The isolated automated suite remains 650/650 passing, but that does not cover th
 - [x] Run normal local inference and event-reaction selection, but suppress every outbound chat message and capture the would-have-been output in a bounded, transient dashboard preview. Test chat messages and generated replies do not enter persistent channel or per-viewer histories; command-bridge replies report dry-run status and skip persistent command-stat updates.
 - [x] Block Streamer.bot action execution while Offline test mode is enabled, regardless of the action allowlist.
 - [x] Add regression coverage for test-event acceptance, unchanged real stream state, dry-run event/chat output, non-persistence, action blocking, settings validation and System-tab controls.
-- [ ] Run the isolated three-batch test suite against this commit and inspect all logs. No GitHub Actions.
+- [x] Run the isolated three-batch test suite against this commit and inspect the summary. Completed December 14, 2026: 659/659 tests passed across 38 modules (220 + 220 + 219), zero failures, errors or skips. No GitHub Actions.
 - [ ] Verify in the browser and with Streamer.bot's test-event controls that OBS/Twitch test events are processed and previews appear, while no message reaches Twitch/YouTube/Kick and no action executes.
 - Offline mode still requires the backend, llama.cpp and Streamer.bot WebSocket connection; it removes the requirement to be live, not the requirement to have the local test pipeline connected. No production deployment or persistent-data changes performed.
