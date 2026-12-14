@@ -94,7 +94,7 @@ def _read_summary(path: Path, identity: str, retention_days: int = 0) -> list[di
             items.append({
                 "role": item["role"], "display": str(item.get("display") or "")[:100],
                 "content": item["content"][:_MAX_SUMMARY_ITEM_CHARS],
-                "timestamp": float(item.get("timestamp", 0)),
+                "timestamp": float(item.get("timestamp", 0)), "pinned": bool(item.get("pinned", False)),
             })
     return items
 
