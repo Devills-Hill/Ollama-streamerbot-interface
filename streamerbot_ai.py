@@ -2144,15 +2144,15 @@ class Chatbot(PersonalityEngine, StreamerBotProtocol, ViewerMemory):
 
     @staticmethod
     def reply_target_login(reply: Any) -> str:
-        """Return the author of the directly replied-to message, not the thread root."""
+        """Return the direct reply target, falling back to the thread root."""
         if not isinstance(reply, dict):
             return ""
-        # Streamer.bot distinguishes the directly replied-to userLogin from
-        # threadUserLogin (the root author). A nested reply to the bot can have
-        # a different thread root, so direct-target matching must take priority.
+        # A direct target must win: a nested reply to the bot can have a
+        # different thread root. The root is useful only when no direct target
+        # metadata was supplied by Streamer.bot.
         return str(
             reply.get("userLogin") or reply.get("parentUserLogin")
-            or reply.get("parent_user_login") or ""
+            or reply.get("parent_user_login") or reply.get("threadUserLogin") or ""
         ).strip().casefold()
 
     def _handle_event(self, event: dict[str, Any]):
