@@ -1567,3 +1567,12 @@ The corresponding regression fixtures were also corrected where they still descr
 - Tighten celebration cue matching with real word boundaries so 'won' cannot match the start of 'wonder'.
 - The full suite has not yet been rerun after these changes. Keep all full-suite and production verification checklist items pending until the isolated runner provides fresh evidence.
 - Tighten the desktop-managed NVIDIA UUID validator to accept the hexadecimal UUID format returned by NVIDIA tooling; the previous permissive pattern accepted the test's malformed P4000 placeholder. The command still receives only the explicitly selected GPU UUID and remains loopback-only. Regression execution is pending.
+
+### Conversation-thread and transport-default follow-up — December 14, 2026
+
+- Preserve the documented uppercase OBS event-source name when canonicalizing Streamer.bot subscription categories.
+- Let STREAMERBOT_HOST and STREAMERBOT_PORT override the shipped host.docker.internal placeholder, while retaining a genuinely saved custom WebSocket URL as the higher-priority setting.
+- Remove generic filler/adjectives from the bounded stream-topic keyword index so repeated messages about the same technical subject group into one thread rather than creating separate threads around words such as 'fascinating' or 'evolving'.
+- Classify a topic as cooling from six addressed turns old, matching the documented active (0–2), recent (3–5), cooling (6–12), dormant (13+) boundaries.
+- Correct tests whose expected model name, zero-based turn fixture, or case-sensitive prompt wording no longer matched the implementation contract.
+- These changes are committed but await the next isolated test-suite execution. No deployment was performed.
