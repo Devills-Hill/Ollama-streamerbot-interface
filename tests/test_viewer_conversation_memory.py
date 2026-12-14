@@ -1,4 +1,6 @@
 import json
+import os
+import time
 import tempfile
 import unittest
 from pathlib import Path
@@ -54,6 +56,18 @@ class ViewerConversationMemoryTests(unittest.TestCase):
         delete_viewer_history(self.directory, "12345")
         self.assertEqual(format_viewer_conversation_context(self.directory, "12345"), "")
         self.assertIn("other history", format_viewer_conversation_context(self.directory, "67890"))
+
+    def test_inactivity_retention_expires_only_that_viewers_history(self):
+        append_viewer_message(self.directory, "12345", "user", "Boogaa", "old history")
+        append_viewer_message(self.directory, "67890", "user", "Other", "recent history")
+        old_path = self.directory / "12345.json"
+        old_time = time.time() - (3 * 86400)
+        os.utime(old_path, (old_time, old_time))
+        self.assertEqual(
+            format_viewer_conversation_context(self.directory, "12345", retention_days=1), ""
+        )
+        self.assertFalse(old_path.exists())
+        self.assertIn("recent history", format_viewer_conversation_context(self.directory, "67890"))
 
     def test_rejects_non_numeric_identity(self):
         with self.assertRaises(ValueError):
