@@ -750,7 +750,7 @@ class StreamConversationThreadTests(unittest.TestCase):
         thread_context = next(item["content"] for item in messages
                               if "These are stream-local topic hints" in item["content"])
         self.assertIn("engineering + robotics: 3 mentions; active (0 addressed turns ago)", thread_context)
-        self.assertIn("Do not claim a question is still unanswered", thread_context)
+        self.assertIn("Never claim a question remains unanswered", thread_context)
         self.assertNotIn("What about robotics?", thread_context)
 
     def test_thread_freshness_uses_subsequent_messages_addressed_to_number_five(self):
