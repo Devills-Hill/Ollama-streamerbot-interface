@@ -75,7 +75,10 @@ class ViewerMemory:
             for item in record.get(field, []):
                 overlap = len(query_terms & ViewerMemory._memory_terms(item))
                 phrase_match = bool(viewer_message and item.casefold() in viewer_message.casefold())
-                if overlap or phrase_match:
+                # A missing message is the compatibility/full-profile mode used by
+                # profile inspection and callers that explicitly request the viewer's
+                # stored context. During a real chat turn, retain relevance filtering.
+                if not viewer_message.strip() or overlap or phrase_match:
                     ranked.append((overlap + (3 if phrase_match else 0), item))
             ranked.sort(key=lambda pair: (-pair[0], pair[1].casefold()))
             if ranked:
