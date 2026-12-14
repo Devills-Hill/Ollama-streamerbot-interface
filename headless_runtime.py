@@ -21,7 +21,7 @@ from character_guide import select_movie_reference
 from character_continuity import load_curiosity_context, read_curiosity_store_file
 from streamerbot_connection import StreamerBotConnection
 from streamerbot_protocol import StreamerBotProtocol
-from viewer_memory import ViewerMemory, read_viewer_memory_file
+from viewer_memory import VIEWER_MEMORY_FILE_LOCK, ViewerMemory, merge_explicit_viewer_facts, read_viewer_memory_file, save_viewer_memory_file
 from viewer_conversation_memory import append_viewer_message, format_viewer_conversation_context
 from runtime_settings import validate_local_llama_url
 
@@ -1004,6 +1004,17 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 append_viewer_message(self.data_dir / "viewer_conversations", viewer_id, "user", display, text)
             except (OSError, ValueError) as exc:
                 self._log(f"Could not update private viewer conversation memory: {type(exc).__name__}.")
+            try:
+                retention_days = self._bounded_int_setting(settings, "viewer_memory_retention_days", 0, 0, 3650)
+                with VIEWER_MEMORY_FILE_LOCK:
+                    memory_raw = read_viewer_memory_file(self.viewer_memory_file, retention_days)
+                    existing_records = ViewerMemory.parse_viewer_memory(memory_raw)
+                    updated_records = merge_explicit_viewer_facts(memory_raw, viewer_id, text)
+                    if updated_records != existing_records:
+                        save_viewer_memory_file(self.viewer_memory_file, updated_records)
+                        self._log("Updated explicit, non-sensitive viewer profile facts.")
+            except (OSError, ValueError, TypeError) as exc:
+                self._log(f"Automatic viewer profile update was skipped: {type(exc).__name__}.")
         self._record_chat_message("user", display, login, text, generation)
         mentioned = bool(re.search(
             r"(?<![A-Za-z0-9_])@" + re.escape(bot_login) + r"(?![A-Za-z0-9_])",
