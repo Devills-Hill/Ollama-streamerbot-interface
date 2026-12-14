@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 90.00% (378/420 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).**
+**Roadmap completion: 90.05% (381/423 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).**
 
 ---
 
@@ -103,6 +103,12 @@ The three deeper character-engine items below are now implemented. This remains 
 
 - [x] Validate the submitted profile against the shared viewer-memory schema before calling reconciliation helpers, and ignore client-supplied provenance data.
 - [x] Add regression coverage proving malformed field types are rejected cleanly without a server-side AttributeError or partial persistence. Test execution remains pending.
+
+### Harden audit-log filesystem handling — December 14, 2026
+
+- [x] Reject symlink and non-regular active audit-log paths before rotation or append; open with no-follow semantics and verify the opened descriptor is a regular file.
+- [x] Validate the rotated audit-log destination before replacing it, preventing unsafe symlink/non-regular rotation targets.
+- [x] Add regression coverage proving symlink targets remain untouched and non-regular paths are rejected. Test execution remains pending.
 
 ## Phase 3 — Memory system
 
