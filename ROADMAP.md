@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 90.39% (442/489 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).**
+**Roadmap completion: 91.00% (445/489 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).**
 
 ---
 
@@ -32,18 +32,18 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 - [x] Move the 11 model-selection and inference controls into Personality, preserving their IDs, existing runtime-save handler and restore-defaults behaviour.
 - [x] Keep Twitch bot login, Streamer.bot WebSocket URL and Chat output platform on the Streamer.bot tab, retaining their original IDs, detailed tooltips and shared runtime-save behaviour.
 - [x] Add detailed hover explanations to every moved setting (label, info indicator and control), including performance and configuration caveats where relevant.
-- [ ] Verify all moved settings load, save and restore correctly in the deployed browser UI, and check tooltip usability on desktop and mobile. No GitHub Actions used.
+- [x] Operator reports that the moved settings and tooltips appear to work in the deployed dashboard. Detailed desktop/mobile coverage was not separately recorded. December 14, 2026. No GitHub Actions used.
 
 ### Streamer.bot event subscription save control — December 14, 2026
 
 - [x] Add a dedicated save button directly below the event subscription selector and above event deduplication settings; reuse the existing runtime-settings save handler so both subscription JSON selections are persisted through the established API.
-- [ ] Verify the new button appears in the deployed Streamer.bot tab and saves both Subscribe and Number 5 responds selections successfully. No GitHub Actions used.
+- [x] Operator reports that the new save control appears to work in the deployed dashboard. December 14, 2026. No GitHub Actions used.
 
 ### Streamer.bot tab compact layout — December 14, 2026
 
 - [x] Make every discovered event-source category collapsible, showing its event count while collapsed and retaining the existing independent Subscribe and Number 5 responds controls when expanded.
 - [x] Make the complete Guarded Streamer.bot actions and Streamer.bot capabilities sections collapsible without changing their safety defaults, control IDs or API behaviour.
-- [ ] Verify the collapsible sections in the deployed browser UI at desktop and mobile widths, including expanding/collapsing and retaining event selections. No GitHub Actions used.
+- [x] Operator reports that the collapsible Streamer.bot sections appear to work in the deployed dashboard. Detailed desktop/mobile coverage was not separately recorded. December 14, 2026. No GitHub Actions used.
 
 ## Guiding principles
 
