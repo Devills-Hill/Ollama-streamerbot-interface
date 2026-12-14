@@ -41,6 +41,17 @@ class ViewerConversationMemoryTests(unittest.TestCase):
         self.assertIn("Earlier topic", context)
         self.assertNotIn("Current question", context)
 
+    def test_retrieves_relevant_older_exchange_alongside_recent_context(self):
+        append_viewer_message(self.directory, "12345", "user", "Boogaa", "We were discussing astronomy and exoplanets.")
+        append_viewer_message(self.directory, "12345", "assistant", "Number 5", "The universe is enormous.")
+        for index in range(8):
+            append_viewer_message(self.directory, "12345", "user", "Boogaa", f"Unrelated topic {index}")
+        context = format_viewer_conversation_context(
+            self.directory, "12345", current_message="Any new astronomy discoveries?"
+        )
+        self.assertIn("astronomy and exoplanets", context)
+        self.assertIn("Unrelated topic 7", context)
+
     def test_history_is_bounded_and_file_permissions_are_private(self):
         for index in range(120):
             append_viewer_message(self.directory, "12345", "user", "Boogaa", f"Message {index}")
