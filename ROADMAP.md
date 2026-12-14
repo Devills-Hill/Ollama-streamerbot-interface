@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 89.09% (351/394 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).
+**Roadmap completion: 89.14% (353/396 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).
 
 ---
 
@@ -159,6 +159,8 @@ The three deeper character-engine items below are now implemented. This remains 
 - [ ] Add dated fact provenance (source message/time and learned-vs-owner status), confidence/status review, and safe conflict handling without silently overwriting owner edits.
 - [x] Add bounded long-term conversation summaries so important topics survive the 100-message rolling history and limited prompt budget; implemented as a viewer-isolated, retention-aware extractive digest with relevance retrieval, owner inspection, timestamps, pin/unpin and per-excerpt deletion. It is not a semantic or model-generated summary; tests added, execution pending.
 - [ ] Add Memory-tab search, per-viewer timeline, source inspection, pin/edit/delete controls and a prompt-context preview.
+  - [x] Add owner-only per-viewer timeline inspection with source timestamps, text filtering and a bounded prompt-context preview; all requests are authenticated and keyed by stable numeric Twitch user ID.
+  - [x] Add digest excerpt pin/unpin and deletion controls; individual excerpt editing and dated fact provenance remain outstanding.
 - [ ] Live-verify relevant recall, corrections, cross-viewer isolation, retention and deletion on Docker/Twitch. No GitHub Actions used.
 
 ### Speaker attribution and conversational turn-taking — December 14, 2026
