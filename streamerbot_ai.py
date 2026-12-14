@@ -19,8 +19,40 @@ import tempfile
 import time
 import uuid
 from datetime import datetime, timezone
-import tkinter as tk
-from tkinter import filedialog, messagebox, ttk
+# Tkinter is optional for importing the legacy compatibility module. The
+# production web runtime and headless tests must not require a system Tcl/Tk
+# installation. Keep GUI construction fail-closed when Tk is unavailable.
+try:
+    import tkinter as tk
+    from tkinter import filedialog, messagebox, ttk
+    GUI_AVAILABLE = True
+    _TK_IMPORT_ERROR = None
+except (ImportError, OSError) as exc:
+    GUI_AVAILABLE = False
+    _TK_IMPORT_ERROR = exc
+
+    class _TkUnavailable:
+        def __init__(self, *args, **kwargs):
+            raise RuntimeError(
+                "The legacy desktop interface requires Python Tkinter and the "
+                "system Tcl/Tk libraries. Use the browser-based web interface "
+                "or install the operating-system Tk package to launch desktop mode."
+            ) from _TK_IMPORT_ERROR
+
+    class _TkNamespace:
+        Tk = _TkUnavailable
+        Widget = object
+        Variable = object
+        TclError = RuntimeError
+
+        def __getattr__(self, _name):
+            return _TkUnavailable
+
+    tk = _TkNamespace()
+    ttk = _TkNamespace()
+    filedialog = _TkNamespace()
+    messagebox = _TkNamespace()
+
 from dataclasses import dataclass, asdict
 from pathlib import Path
 from typing import Any
@@ -4762,4 +4794,10 @@ class App(tk.Tk):
 
 
 if __name__ == "__main__":
+    if not GUI_AVAILABLE:
+        raise SystemExit(
+            "Cannot launch the legacy desktop interface: Python Tkinter or its "
+            "system Tcl/Tk libraries are unavailable. Use the browser-based web "
+            "interface, or install the operating-system Tk package for desktop mode."
+        ) from _TK_IMPORT_ERROR
     App().mainloop()
