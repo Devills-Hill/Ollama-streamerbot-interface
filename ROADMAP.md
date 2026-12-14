@@ -128,7 +128,7 @@ The three deeper character-engine items below are now implemented. This remains 
 ### Persistent individual viewer conversation memory — December 14, 2026
 
 - [x] Persist public chat contributions and Number 5's replies in separate per-viewer histories keyed only by stable numeric Twitch user ID; never fall back to mutable login/display names.
-- [x] Keep the latest 100 messages per viewer in atomic mode-0600 JSON files under the persistent data directory; reject symlinks, malformed identities and oversized files.
+- [x] Keep the latest 100 messages per viewer in atomic mode-0600 JSON files under the persistent data directory; reject symlinks, malformed identities and oversized files. The existing per-viewer delete control also removes that viewer's conversation history.
 - [x] When viewer memory is enabled, supply only the matching viewer's bounded recent history (up to 16 messages/3,000 characters) to their addressed reply; exclude the current message to prevent duplication.
 - [ ] Verify persistence across backend/stream restarts, cross-viewer isolation, owner deletion/retention behaviour and natural recall in a live Twitch session. No GitHub Actions used.
 
