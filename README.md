@@ -165,7 +165,7 @@ For the Docker deployment, set `STREAMERBOT_HOST` and `STREAMERBOT_PORT` in `.en
 
 ## Safety and privacy
 
-- Viewer notes are owner-managed, keyed by numeric Twitch user ID, and only supplied to the matching viewer's reply context. When viewer memory is enabled, the latest 100 public chat contributions per numeric Twitch user ID are also retained in separate mode-0600 files under the persistent data directory; only that viewer's bounded recent excerpt is supplied to their replies. These transcripts are not mined into inferred personal facts.
+- Viewer notes are owner-managed, keyed by numeric Twitch user ID, and only supplied to the matching viewer's reply context. When viewer memory is enabled, the latest 100 public chat contributions per numeric Twitch user ID are also retained in separate mode-0600 files under the persistent data directory; only that viewer's bounded recent excerpt is supplied to their replies. These transcripts are not mined into inferred personal facts. Deleting a viewer record also deletes that viewer's conversation history. The feature is off by default and is controlled by the existing viewer-memory setting.
 - The channel owner uses the channel rules as the viewer notice mechanism; there is no separate chatbot opt-in command.
 - Streamer.bot action execution is **off by default**. It requires an explicit allowlist, fixed owner-configured arguments, cooldown checks and a fresh confirmation for each manual run. Discovering an action does not execute it.
 - WebSocket passwords and local settings are stored on your machine. Keep your configuration directory private.
