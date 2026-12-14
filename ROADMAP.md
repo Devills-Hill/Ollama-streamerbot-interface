@@ -1714,3 +1714,14 @@ The isolated automated suite remains 650/650 passing, but that does not cover th
 - [x] Run the isolated three-batch test suite against this commit and inspect the summary. Completed December 14, 2026: 659/659 tests passed across 38 modules (220 + 220 + 219), zero failures, errors or skips. No GitHub Actions.
 - [ ] Verify in the browser and with Streamer.bot's test-event controls that OBS/Twitch test events are processed and previews appear, while no message reaches Twitch/YouTube/Kick and no action executes.
 - Offline mode still requires the backend, llama.cpp and Streamer.bot WebSocket connection; it removes the requirement to be live, not the requirement to have the local test pipeline connected. No production deployment or persistent-data changes performed.
+
+
+### OBS scene-reaction llama.cpp chat-template compatibility — December 14, 2026
+
+- [x] Diagnose the deployed scene-reaction failure from the actual llama.cpp response: HTTP 500, Jinja chat-template error “No user query found in messages.”
+- [x] Correct the scene-reaction prompt to use a standard system + user message pair. Keep the scene label bounded and explicitly untrusted; no model, GPU, context-size or inference-server configuration changes.
+- [x] Improve event-reaction failure logs to include the HTTP status and a bounded response-body excerpt, so future inference failures are diagnosable without guessing.
+- [x] Extend the OBS scene-reaction regression test to assert the exact system/user role sequence and that the scene label reaches the user prompt.
+- [ ] Run the complete isolated three-batch test suite against this correction. The previous 659/659 result predates this fix and does not validate it.
+- [ ] Deploy the corrected backend and verify an actual OBS SceneChanged event produces captured AI output in Offline test mode, with no outbound chat or Streamer.bot action.
+- No GitHub Actions used. No production files, volumes or model files changed by this source update.
