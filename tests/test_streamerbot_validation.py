@@ -511,7 +511,7 @@ class ViewerMemoryPromptTests(unittest.TestCase):
     def _ollama_response(self):
         response = Mock()
         response.raise_for_status.return_value = None
-        response.json.return_value = {"message": {"content": "Hello there!"}}
+        response.json.return_value = {"choices": [{"message": {"role": "assistant", "content": "Hello there!"}}]}
         return response
 
     def test_generate_includes_only_current_viewer_record(self):
@@ -619,7 +619,7 @@ class RecurringStreamTopicPromptTests(unittest.TestCase):
     def test_prompt_includes_topic_recurrence_without_raw_chat_text(self):
         response = Mock()
         response.raise_for_status.return_value = None
-        response.json.return_value = {"message": {"content": "Robots are fascinating!"}}
+        response.json.return_value = {"choices": [{"message": {"role": "assistant", "content": "Robots are fascinating!"}}]}
         bot = Chatbot(Settings(model="test-model", stream_memory_enabled=True), lambda _: None, lambda _: None)
         bot.stream_topic_counts = {"robotics": 4, "keyboards": 2}
         with patch("streamerbot_ai.requests.post", return_value=response) as post:
@@ -636,7 +636,7 @@ class RecurringStreamTopicPromptTests(unittest.TestCase):
     def test_topic_context_is_absent_when_stream_memory_disabled(self):
         response = Mock()
         response.raise_for_status.return_value = None
-        response.json.return_value = {"message": {"content": "Hello!"}}
+        response.json.return_value = {"choices": [{"message": {"role": "assistant", "content": "Hello!"}}]}
         bot = Chatbot(Settings(model="test-model"), lambda _: None, lambda _: None)
         bot.stream_topic_counts = {"robotics": 4}
         with patch("streamerbot_ai.requests.post", return_value=response) as post:
@@ -667,7 +667,7 @@ class CommunityJokeMemoryTests(unittest.TestCase):
     def test_prompt_includes_only_explicitly_configured_community_jokes(self):
         response = Mock()
         response.raise_for_status.return_value = None
-        response.json.return_value = {"message": {"content": "Beep boop!"}}
+        response.json.return_value = {"choices": [{"message": {"role": "assistant", "content": "Beep boop!"}}]}
         bot = Chatbot(
             Settings(model="test-model", community_jokes_json='["the tiny robot dance"]'),
             lambda _: None, lambda _: None,
@@ -685,7 +685,7 @@ class CommunityJokeMemoryTests(unittest.TestCase):
     def test_prompt_omits_empty_community_joke_list(self):
         response = Mock()
         response.raise_for_status.return_value = None
-        response.json.return_value = {"message": {"content": "Hello!"}}
+        response.json.return_value = {"choices": [{"message": {"role": "assistant", "content": "Hello!"}}]}
         bot = Chatbot(Settings(model="test-model"), lambda _: None, lambda _: None)
         with patch("streamerbot_ai.requests.post", return_value=response) as post:
             bot._generate("Ada", "hello")
@@ -700,7 +700,7 @@ class ReturningViewerRecognitionGuidanceTests(unittest.TestCase):
     def test_viewer_notes_support_grounded_recognition_without_fake_history(self):
         response = Mock()
         response.raise_for_status.return_value = None
-        response.json.return_value = {"message": {"content": "Good to see you, Ada!"}}
+        response.json.return_value = {"choices": [{"message": {"role": "assistant", "content": "Good to see you, Ada!"}}]}
         bot = Chatbot(Settings(model="test-model"), lambda _: None, lambda _: None)
         with tempfile.TemporaryDirectory() as directory:
             memory_file = Path(directory) / "viewer_memory.json"
@@ -740,7 +740,7 @@ class StreamConversationThreadTests(unittest.TestCase):
     def test_thread_context_prompt_uses_only_keywords_and_recency_metadata(self):
         response = Mock()
         response.raise_for_status.return_value = None
-        response.json.return_value = {"message": {"content": "Engineering is amazing!"}}
+        response.json.return_value = {"choices": [{"message": {"role": "assistant", "content": "Engineering is amazing!"}}]}
         bot = Chatbot(Settings(model="test-model", stream_memory_enabled=True), lambda _: None, lambda _: None)
         bot.stream_topic_threads = {"engineering + robotics": {"mentions": 3, "last_turn": 7}}
         bot.stream_topic_turn = 7
@@ -781,7 +781,7 @@ class StreamConversationThreadTests(unittest.TestCase):
     def test_prompt_omits_cooling_and_dormant_threads(self):
         response = Mock()
         response.raise_for_status.return_value = None
-        response.json.return_value = {"message": {"content": "Let's talk robotics."}}
+        response.json.return_value = {"choices": [{"message": {"role": "assistant", "content": "Let's talk robotics."}}]}
         bot = Chatbot(Settings(model="test-model", stream_memory_enabled=True), lambda _: None, lambda _: None)
         bot.stream_topic_threads = {
             "fresh robotics": {"mentions": 2, "last_turn": 18},
@@ -874,7 +874,7 @@ class ProactiveMessageGuardTests(unittest.TestCase):
         }
         response = Mock()
         response.raise_for_status.return_value = None
-        response.json.return_value = {"message": {"content": "[SKIP]"}}
+        response.json.return_value = {"choices": [{"message": {"role": "assistant", "content": "[SKIP]"}}]}
         with patch("streamerbot_ai.requests.post", return_value=response) as post:
             self.assertEqual(bot._generate_proactive(), "")
         messages = post.call_args.kwargs["json"]["messages"]
@@ -1151,7 +1151,7 @@ class StreamQuestionContinuityTests(unittest.TestCase):
     def test_prompt_uses_question_theme_metadata_not_original_question(self):
         response = Mock()
         response.raise_for_status.return_value = None
-        response.json.return_value = {"message": {"content": "Quantum computing uses qubits."}}
+        response.json.return_value = {"choices": [{"message": {"role": "assistant", "content": "Quantum computing uses qubits."}}]}
         bot = Chatbot(Settings(model="test-model", stream_memory_enabled=True), lambda _: None, lambda _: None)
         bot.stream_topic_turn = 5
         bot.stream_question_threads = {"computing + quantum": {"occurrences": 2, "last_turn": 4}}
