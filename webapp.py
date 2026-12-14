@@ -682,7 +682,7 @@ def update_viewer_memory(payload: object) -> dict:
         existing = records.get(user_id, {})
         updated = dict(record)
         # Partial owner edits must not erase fields managed by separate controls.
-        editable_fields = ("preferred_name", "interests", "community_jokes")
+        editable_fields = ("preferred_name", "interests", "community_jokes", "preferences")
         preserved_fields = (
             "pp_measurements", "relationship_context", "shared_moments", "preferences",
         )
@@ -698,6 +698,7 @@ def update_viewer_memory(payload: object) -> dict:
             updated.get("preferred_name", ""),
             updated.get("interests", []),
             updated.get("community_jokes", []),
+            updated.get("preferences", []),
         )
         updated["fact_provenance"] = provenance_records.get(user_id, {}).get("fact_provenance", [])
         records[user_id] = updated
