@@ -1539,3 +1539,23 @@ The headless rerun after making Tkinter optional exposed one real regression in 
 - The runner uses the existing `ollama-streamerbot-interface-backend` image (override with `TEST_IMAGE`), mounts the checkout read-only, disables network access, provides only a disposable `/tmp` and isolated `APP_DATA_DIR`, and does not mount or modify production volumes/models or restart containers.
 - The script checks Docker and the test image before starting. If the image is missing, it prints the exact build command. It deliberately does not build, deploy, or restart anything automatically.
 - [ ] Execute the new one-command runner against the current checkout and resolve any full-suite failures. The existence of the runner does not mean the full suite has passed.
+
+### Full-suite failure triage — December 14, 2026
+
+The operator's isolated full-suite report recorded 650 tests with 32 failures and 25 errors. The report was read in full and grouped by runtime behaviour versus stale test contracts. The following code corrections have now been committed, but are **not yet verified by a rerun**:
+
+- Stop creating the legacy desktop quiet-period/proactive worker. The intended runtime contract is addressed-chat replies plus explicitly enabled event reactions; no unsolicited quiet-period sender should be started.
+- Clear the in-memory rolling prompt window at StreamOnline and StreamOffline while leaving persistent channel transcript files and persistent viewer memory untouched. Transport reconnects continue to preserve the persistent transcript.
+- Classify Streamer.bot application-source events before keyword matching, so names such as RawSubAction cannot be misclassified as community activity.
+- Restore threadUserLogin as a fallback reply target only when the direct reply target is absent.
+- Strip literal escaped newline/tab/carriage-return sequences from event-count keys before sanitization.
+- Recognize the documented REQUEST_NOT_FOUND error code as an unsupported request.
+- Treat unsuccessful credits-summary responses as an empty aggregate while continuing to reject malformed successful payloads.
+- Accept case-insensitive Twitch login casing in validated pronoun responses.
+- Ignore malformed individual active-viewer rows when producing identity-free aggregate counts.
+- Correct contribution-style matching so 'won' does not match inside 'wonder', and explicit wonder cues can win over generic question punctuation.
+- Recognize the ordinary sadness cue 'down'.
+
+The corresponding regression fixtures were also corrected where they still described the retired Ollama response envelope, omitted the mock decorator, asserted a generic RuntimeError for a now-typed permission rejection, expected the old Ollama endpoint default, or supplied inconsistent global-context mocks. The event-preset no-match fixture now uses an event that genuinely does not match the Community preset.
+
+**Still outstanding from the report:** WSGI authentication behaviour in both adapters, the remaining personality/thread/topic boundary failures, GPU command validation, remaining Streamer.bot schema/summary mismatches, and any newly exposed regressions. Run the isolated full suite again before deciding which failures are production defects versus obsolete assertions. No GitHub Actions were used; no deployment or persistent data was changed.
