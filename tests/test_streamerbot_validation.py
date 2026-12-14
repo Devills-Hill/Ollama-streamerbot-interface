@@ -748,7 +748,7 @@ class StreamConversationThreadTests(unittest.TestCase):
             bot._generate("Ada", "What about robotics?")
         messages = post.call_args.kwargs["json"]["messages"]
         thread_context = next(item["content"] for item in messages
-                              if "These are short, stream-local topic threads" in item["content"])
+                              if "These are stream-local topic hints" in item["content"])
         self.assertIn("engineering + robotics: 3 mentions; active (0 addressed turns ago)", thread_context)
         self.assertIn("Do not claim a question is still unanswered", thread_context)
         self.assertNotIn("What about robotics?", thread_context)
@@ -763,7 +763,7 @@ class StreamConversationThreadTests(unittest.TestCase):
             {"robotics + engineering": {"mentions": 2, "last_turn": 1}},
             current_turn=3,
         )
-        self.assertEqual(summary[0]["status"], "recent")
+        self.assertEqual(summary[0]["status"], "active")
         self.assertEqual(summary[0]["age_turns"], 2)
 
     def test_thread_freshness_classifies_active_recent_cooling_and_dormant(self):
@@ -1320,10 +1320,7 @@ class SelectedGlobalContextTests(unittest.TestCase):
             Settings(streamerbot_global_allowlist_json='["StreamTitle", "ViewerCount"]'),
             lambda _: None, lambda _: None,
         )
-        bot.get_global_value = Mock(side_effect=[
-            {"status": "ok", "variable": "StreamTitle", "value": "Science stream"},
-            {"status": "ok", "variable": "ViewerCount", "value": 17},
-        ])
+        bot.get_global_value = Mock(side_effect=["Science stream", 17])
         self.assertEqual(
             bot.get_selected_global_context(),
             {"StreamTitle": "Science stream", "ViewerCount": 17},
@@ -1419,7 +1416,8 @@ class AdditionalStreamerbotRequestTests(unittest.TestCase):
         self.assertEqual(summary, {"follows": 2, "cheers": 1})
         self.assertNotIn("PrivateName", json.dumps(summary))
         self.assertEqual(Chatbot.summarize_credits({"status": "error"}), {})
-        self.assertEqual(Chatbot.summarize_credits({"status": "ok", "events": []}), {})
+        with self.assertRaises(ValueError):
+            Chatbot.summarize_credits({"status": "ok", "events": []})
 
 
     def test_user_pronouns_request_is_explicit_and_twitch_scoped(self):
@@ -1750,7 +1748,7 @@ class BroadcasterAndInstanceRequestTests(unittest.TestCase):
 class StreamerBotRequestInputValidationTests(unittest.TestCase):
     def test_twitch_user_global_requires_numeric_stable_id(self):
         bot = Chatbot(Settings(), Mock(), Mock())
-        bot.request = Mock(return_value={"status": "ok"})
+        bot.request = Mock(return_value={"status": "ok", "variable": {"name": "community_score", "value": 42}})
         for invalid in ("", "viewer_login", "123;delete", "-123", "12 34"):
             with self.subTest(user_id=invalid), self.assertRaises(ValueError):
                 bot.get_viewer_globals(invalid)
@@ -1780,7 +1778,7 @@ class StreamerBotRequestInputValidationTests(unittest.TestCase):
 
     def test_pronouns_helper_validates_twitch_login_syntax(self):
         bot = Chatbot(Settings(), Mock(), Mock())
-        bot.request = Mock(return_value={"status": "ok"})
+        bot.request = Mock(return_value={"status": "ok", "userLogin": "viewer_login", "pronoun": {"userFound": True, "pronounsPlain": "They/Them"}})
         for invalid in ("bad login", "x" * 26, "viewer!", "éclair"):
             with self.subTest(login=invalid), self.assertRaises(ValueError):
                 bot.get_user_pronouns(invalid)
