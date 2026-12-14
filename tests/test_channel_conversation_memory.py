@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from channel_conversation_memory import append_channel_message, format_channel_context
+from channel_conversation_memory import append_channel_message, clear_channel_digest, format_channel_context
 
 
 class ChannelConversationMemoryTests(unittest.TestCase):
@@ -43,6 +43,24 @@ class ChannelConversationMemoryTests(unittest.TestCase):
         os.utime(path, (1, 1))
         self.assertEqual(format_channel_context(self.directory, retention_days=1), "")
         self.assertFalse(path.exists())
+
+    def test_owner_clear_removes_digest(self):
+        append_channel_message(self.directory, "user", "Alice", "I enjoy astronomy and telescopes.")
+        path = self.directory / "channel_conversation_digest.json"
+        self.assertTrue(path.exists())
+        clear_channel_digest(self.directory)
+        self.assertFalse(path.exists())
+
+    def test_symlink_digest_is_rejected_and_not_followed(self):
+        target = self.directory / "target.json"
+        target.write_text('{"version":1,"items":[]}', encoding="utf-8")
+        path = self.directory / "channel_conversation_digest.json"
+        path.symlink_to(target)
+        with self.assertRaises(ValueError):
+            format_channel_context(self.directory)
+        with self.assertRaises(ValueError):
+            clear_channel_digest(self.directory)
+        self.assertTrue(target.exists())
 
     def test_invalid_retention_is_rejected(self):
         with self.assertRaises(ValueError):
