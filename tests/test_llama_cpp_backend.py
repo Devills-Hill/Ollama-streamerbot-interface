@@ -12,7 +12,7 @@ class LlamaCppBackendTests(unittest.TestCase):
         compose = Path(__file__).resolve().parents[1] / "docker-compose.yml"
         self.assertRegex(compose.read_text(encoding="utf-8"), r"(?m)^\s+- --jinja$")
 
-    @patch("streamerbot_ai.llama_chat_completion")
+    @patch("llama_runtime.llama_chat_completion")
     def test_smoke_test_performs_generation_and_returns_assistant_text(self, completion):
         completion.return_value = {
             "choices": [{"message": {"role": "assistant", "content": "Hello from local inference"}}]
@@ -70,6 +70,7 @@ class LlamaCppBackendTests(unittest.TestCase):
                     "http://localhost:8081/v1", str(Path(directory) / "report.json"), {}
                 )
 
+    @patch("llama_runtime.llama_chat_completion")
     def test_smoke_test_rejects_malformed_model_response(self, completion):
         completion.return_value = {"choices": []}
         with self.assertRaises(ValueError):
