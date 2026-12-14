@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-****Roadmap completion: 89.06% (350/393 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).
+****Roadmap completion: 89.09% (351/394 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).
 
 ---
 
@@ -175,6 +175,7 @@ The current Docker runtime only adds messages that directly address Number 5 to 
 - [x] Persist the complete chat transcript in the existing `nr5-data` volume so scrolling, dashboard refreshes and backend restarts do not erase the record; provide safe bounded file handling and owner-controlled clearing/retention. JSONL persistence in `/data/chat_history.jsonl`, mode 0600, no-follow regular-file checks, bounded tail loading, owner clear, configurable inactivity expiry and one bounded rotated backup are implemented. The default rotation threshold is 10 MiB (1–100 MiB) and retention expiry is disabled by default; regression coverage added, execution pending.
 - [x] Build prompt context from the channel conversation, not only direct mentions: include ordinary viewer messages and Number 5's replies in chronological order, while preserving viewer-memory isolation and untrusted-message boundaries. The prompt uses a bounded recent chronological tail; the current addressed message is not duplicated.
 - [ ] Handle the finite llama.cpp context window by prioritizing recent chat and maintaining a compact summary of older conversation; expose transcript/context diagnostics and verify with a real multi-viewer chat session. No GitHub Actions used.
+  - [x] Expose privacy-safe transcript active/backup byte counts and prompt-context message/character counts in runtime diagnostics; no chat content is exposed by these counters.
 
 ## Phase 4 — Full Streamer.bot WebSocket integration
 
