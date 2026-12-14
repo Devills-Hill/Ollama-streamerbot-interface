@@ -681,6 +681,10 @@ def update_viewer_memory(payload: object) -> dict:
         records = read_viewer_memory()
         existing = records.get(user_id, {})
         updated = dict(record)
+        # The provenance ledger is server-owned. Discard client input before
+        # validating profile fields so malformed values fail as a clean 400
+        # rather than raising incidental AttributeError inside reconciliation.
+        updated.pop("fact_provenance", None)
         # Partial owner edits must not erase fields managed by separate controls.
         editable_fields = ("preferred_name", "interests", "community_jokes", "preferences")
         preserved_fields = (
@@ -689,6 +693,10 @@ def update_viewer_memory(payload: object) -> dict:
         for field in (*editable_fields, *preserved_fields):
             if field not in updated and field in existing:
                 updated[field] = existing[field]
+        validated = ViewerMemory.parse_viewer_memory(
+            json.dumps({user_id: updated}, ensure_ascii=False)
+        )
+        updated = validated.get(user_id, {})
         # Reconcile the provenance ledger against the new owner-curated profile.
         # Never accept a client-supplied provenance ledger as authoritative: the
         # server derives it from the previously validated record and this edit.
