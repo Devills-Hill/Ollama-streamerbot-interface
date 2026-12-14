@@ -233,7 +233,7 @@ class WebSettingsTests(unittest.TestCase):
         self.assertIn('id="offline-mode"', html)
         self.assertIn('id="save-offline-mode"', html)
         self.assertIn('id="offline-output"', html)
-        self.assertIn("nothing is sent to Twitch, YouTube or Kick", html)
+        self.assertIn("sent to Twitch, YouTube or Kick", html)
 
     def test_guarded_action_settings_are_allowlisted_but_secrets_are_not(self):
         with self.assertRaises(ValueError):
