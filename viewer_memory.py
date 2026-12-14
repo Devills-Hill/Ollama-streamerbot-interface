@@ -133,7 +133,7 @@ class ViewerMemory:
             raise ValueError("Viewer memory is limited to 500 viewer records.")
         cleaned: dict[str, dict[str, Any]] = {}
         allowed = {
-            "preferred_name", "interests", "community_jokes", "pp_measurements",
+            "preferred_name", "interests", "preferences", "community_jokes", "pp_measurements",
             "relationship_context", "shared_moments",
         }
         for user_id, record in value.items():
@@ -148,7 +148,7 @@ class ViewerMemory:
             if preferred.strip():
                 ViewerMemory.validate_viewer_note_text(preferred)
                 cleaned_record["preferred_name"] = preferred.strip()
-            for field in ("interests", "community_jokes"):
+            for field in ("interests", "preferences", "community_jokes"):
                 items = record.get(field, [])
                 if not isinstance(items, list) or len(items) > 20 or any(
                     not isinstance(item, str) or not item.strip() or len(item) > 120 for item in items
@@ -376,6 +376,17 @@ def extract_explicit_viewer_facts(message: str) -> dict[str, list[str] | str]:
                 facts["preferred_name"] = name
             except ValueError:
                 pass
+    preference_match = re.search(
+        r"\bI\s+(?:usually\s+)?prefer\s+([^.!?\n]{2,100})",
+        text, re.IGNORECASE,
+    )
+    if preference_match:
+        preference = preference_match.group(1).strip(" ,;:-")
+        try:
+            ViewerMemory.validate_viewer_note_text(preference)
+            facts["preferences"] = [preference]
+        except ValueError:
+            pass
     interest_patterns = (
         r"\bI\s+(?:really\s+)?(?:like|love|enjoy)\s+([^.!?\n]{2,100})",
         r"\bI(?:'m| am)\s+(?:really\s+)?(?:into|interested in|a fan of)\s+([^.!?\n]{2,100})",
@@ -423,7 +434,7 @@ def merge_explicit_viewer_facts(raw: str, user_id: str, message: str) -> dict[st
     existing = dict(records.get(user_id, {}))
     if "preferred_name" in extracted and not existing.get("preferred_name"):
         existing["preferred_name"] = extracted["preferred_name"]
-    for field in ("interests", "community_jokes"):
+    for field in ("interests", "preferences", "community_jokes"):
         incoming = extracted.get(field, [])
         if not isinstance(incoming, list):
             continue
