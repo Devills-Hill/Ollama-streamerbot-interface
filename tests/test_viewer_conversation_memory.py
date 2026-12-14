@@ -149,6 +149,11 @@ class ViewerConversationMemoryTests(unittest.TestCase):
         unpinned = update_viewer_digest_item(self.directory, "12345", 0, "unpin")
         self.assertFalse(unpinned[0]["pinned"])
         before = len(unpinned)
+        edited = update_viewer_digest_item(self.directory, "12345", 0, "edit", "Owner corrected this astronomy excerpt")
+        self.assertEqual(edited[0]["content"], "Owner corrected this astronomy excerpt")
+        with self.assertRaises(ValueError):
+            update_viewer_digest_item(self.directory, "12345", 0, "edit", "viewer@example.com")
+        before = len(edited)
         after = update_viewer_digest_item(self.directory, "12345", 0, "delete")
         self.assertEqual(len(after), before - 1)
 
