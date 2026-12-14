@@ -6,6 +6,7 @@ from pathlib import Path
 from viewer_memory import (
     extract_explicit_viewer_facts,
     merge_explicit_viewer_facts,
+    merge_owner_editable_fields,
     read_viewer_memory_file,
     save_viewer_memory_file,
 )
@@ -99,6 +100,53 @@ class ExplicitViewerProfileExtractionTests(unittest.TestCase):
         updated = merge_explicit_viewer_facts(raw, "12345", "I don't like Minecraft anymore.")
         self.assertEqual(updated["12345"]["interests"], ["Minecraft"])
         self.assertEqual(updated["12345"]["fact_provenance"][0]["status"], "active")
+
+    def test_partial_explicit_correction_retracts_matching_provenance(self):
+        raw = json.dumps({"12345": {
+            "interests": ["Minecraft games", "astronomy"],
+            "fact_provenance": [
+                {"field": "interests", "value": "Minecraft games", "origin": "viewer_explicit",
+                 "source_message": "I love Minecraft games.", "observed_at": 1000, "confidence": 0.9, "status": "active"},
+                {"field": "interests", "value": "astronomy", "origin": "viewer_explicit",
+                 "source_message": "I love astronomy.", "observed_at": 1001, "confidence": 0.9, "status": "active"},
+            ],
+        }})
+        updated = merge_explicit_viewer_facts(raw, "12345", "I don't like Minecraft anymore.")
+        self.assertEqual(updated["12345"]["interests"], ["astronomy"])
+        self.assertEqual(updated["12345"]["fact_provenance"][0]["status"], "retracted")
+        self.assertEqual(updated["12345"]["fact_provenance"][1]["status"], "active")
+
+    def test_owner_profile_edit_supersedes_stale_learned_and_owner_facts(self):
+        raw = json.dumps({"12345": {
+            "preferred_name": "OldName",
+            "interests": ["astronomy", "Minecraft", "chess"],
+            "community_jokes": ["old joke"],
+            "fact_provenance": [
+                {"field": "preferred_name", "value": "OldName", "origin": "viewer_explicit",
+                 "source_message": "Call me OldName.", "observed_at": 1000, "confidence": 0.9, "status": "active"},
+                {"field": "interests", "value": "astronomy", "origin": "viewer_explicit",
+                 "source_message": "I love astronomy.", "observed_at": 1001, "confidence": 0.9, "status": "active"},
+                {"field": "interests", "value": "Minecraft", "origin": "viewer_explicit",
+                 "source_message": "I love Minecraft.", "observed_at": 1002, "confidence": 0.9, "status": "active"},
+                {"field": "interests", "value": "chess", "origin": "owner",
+                 "source_message": "", "observed_at": 1003, "confidence": 1.0, "status": "active"},
+            ],
+        }})
+        updated = merge_owner_editable_fields(
+            raw, "12345", "Boogaa", ["astronomy"], ["new joke"],
+        )
+        facts = updated["12345"]["fact_provenance"]
+        self.assertEqual([fact["status"] for fact in facts[:4]], ["superseded"] * 4)
+        self.assertEqual(
+            [(fact["field"], fact["value"], fact["origin"], fact["status"])
+             for fact in facts[4:]],
+            [
+                ("preferred_name", "Boogaa", "owner", "active"),
+                ("interests", "astronomy", "owner", "active"),
+                ("community_jokes", "new joke", "owner", "active"),
+            ],
+        )
+        self.assertEqual(updated["12345"]["interests"], ["astronomy"])
 
     def test_profile_is_saved_through_private_atomic_store(self):
         with tempfile.TemporaryDirectory() as temp:
