@@ -111,7 +111,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
                 settings_provider=lambda: {"bot_login": "saint_prototype_nr5"},
                 llama_url="http://llama:8080/v1", data_dir=data_dir,
             )
-            runtime._record_chat_message("user", "Bob", "bob", "new line", runtime.session_generation)
+            runtime._record_chat_message("user", "Bob", "bob", "new line " * 120, runtime.session_generation)
             backup = data_dir / "chat_history.jsonl.1"
             self.assertTrue(backup.is_file())
             self.assertEqual(backup.stat().st_mode & 0o777, 0o600)
