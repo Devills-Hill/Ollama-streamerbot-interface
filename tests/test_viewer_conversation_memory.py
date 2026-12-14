@@ -1,0 +1,56 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from viewer_conversation_memory import (
+    append_viewer_message,
+    format_viewer_conversation_context,
+)
+
+
+class ViewerConversationMemoryTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.directory = Path(self.temp.name)
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_history_is_persistent_and_scoped_to_exact_numeric_id(self):
+        append_viewer_message(self.directory, "12345", "user", "Boogaa", "I like astronomy.")
+        append_viewer_message(self.directory, "12345", "assistant", "Number 5", "The stars are excellent data!")
+        append_viewer_message(self.directory, "67890", "user", "Other", "I like football.")
+
+        first = format_viewer_conversation_context(self.directory, "12345")
+        second = format_viewer_conversation_context(self.directory, "67890")
+        self.assertIn("I like astronomy.", first)
+        self.assertNotIn("I like football.", first)
+        self.assertIn("I like football.", second)
+        self.assertNotIn("I like astronomy.", second)
+
+    def test_current_message_is_not_duplicated_in_history(self):
+        append_viewer_message(self.directory, "12345", "user", "Boogaa", "Earlier topic")
+        append_viewer_message(self.directory, "12345", "user", "Boogaa", "Current question")
+        context = format_viewer_conversation_context(
+            self.directory, "12345", exclude_current_text="Current question",
+        )
+        self.assertIn("Earlier topic", context)
+        self.assertNotIn("Current question", context)
+
+    def test_history_is_bounded_and_file_permissions_are_private(self):
+        for index in range(120):
+            append_viewer_message(self.directory, "12345", "user", "Boogaa", f"Message {index}")
+        path = self.directory / "12345.json"
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        self.assertEqual(len(payload["messages"]), 100)
+        self.assertIn("Message 119", format_viewer_conversation_context(self.directory, "12345"))
+        self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+
+    def test_rejects_non_numeric_identity(self):
+        with self.assertRaises(ValueError):
+            append_viewer_message(self.directory, "boogaa", "user", "Boogaa", "hello")
+
+
+if __name__ == "__main__":
+    unittest.main()
