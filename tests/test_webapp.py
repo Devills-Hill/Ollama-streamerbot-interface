@@ -85,6 +85,35 @@ class WaitressWSGIAdapterTests(unittest.TestCase):
         self.assertIn("serve(application, host=HOST, port=PORT", source)
         self.assertNotIn("ThreadingHTTPServer((HOST, PORT)", source)
 
+    def test_server_sent_events_are_streamed_as_separate_wsgi_chunks(self):
+        from io import BytesIO
+        from wsgiref.util import setup_testing_defaults
+
+        environ = {}
+        setup_testing_defaults(environ)
+        environ.update({
+            "REQUEST_METHOD": "GET",
+            "PATH_INFO": "/api/v1/events",
+            "HTTP_HOST": "127.0.0.1",
+            "HTTP_AUTHORIZATION": "Bearer " + webapp.TOKEN,
+            "REMOTE_ADDR": "127.0.0.1",
+            "wsgi.input": BytesIO(),
+        })
+        captured = {}
+        def start_response(status, headers, exc_info=None):
+            captured["status"] = status
+            captured["headers"] = dict(headers)
+        stream = webapp.application(environ, start_response)
+        self.assertTrue(captured["status"].startswith("200 "))
+        self.assertEqual(captured["headers"]["Content-Type"], "text/event-stream; charset=utf-8")
+        self.assertNotIn("Content-Length", captured["headers"])
+        try:
+            first_event = next(stream)
+            self.assertTrue(first_event.startswith(b"data: "))
+            self.assertTrue(first_event.endswith(b"\\n\\n"))
+        finally:
+            stream.close()
+
 
 class CommandBridgeTests(unittest.TestCase):
     @classmethod
