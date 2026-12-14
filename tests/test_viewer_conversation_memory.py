@@ -10,6 +10,7 @@ from viewer_conversation_memory import (
     format_viewer_conversation_context,
     delete_viewer_history,
     list_viewer_digests,
+    read_viewer_history,
     update_viewer_digest_item,
 )
 
@@ -157,6 +158,17 @@ class ViewerConversationMemoryTests(unittest.TestCase):
             update_viewer_digest_item(self.directory, "../12345", 0, "delete")
         with self.assertRaises(ValueError):
             update_viewer_digest_item(self.directory, "12345", 0, "restore")
+
+
+    def test_owner_timeline_reader_is_scoped_and_retention_aware(self):
+        append_viewer_message(self.directory, "12345", "user", "Boogaa", "Astronomy question")
+        append_viewer_message(self.directory, "67890", "user", "Other", "Private football question")
+        first = read_viewer_history(self.directory, "12345")
+        self.assertEqual(len(first), 1)
+        self.assertEqual(first[0]["content"], "Astronomy question")
+        self.assertNotIn("football", json.dumps(first))
+        with self.assertRaises(ValueError):
+            read_viewer_history(self.directory, "not-a-numeric-id")
 
     def test_rejects_non_numeric_identity(self):
         with self.assertRaises(ValueError):
