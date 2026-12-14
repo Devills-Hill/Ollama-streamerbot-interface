@@ -1731,5 +1731,5 @@ The isolated automated suite remains 650/650 passing, but that does not cover th
 - [x] Update that test to supply a scene label and mock the local model path, asserting generated output while preserving offline suppression and unchanged stream state.
 - [x] Mock the runtime's model-ID lookup in both scene-reaction tests. The lookup is a separate HTTP request to llama.cpp and must not escape the isolated, network-disabled test environment; the inference call itself remains independently asserted.
 - [x] Re-run the complete isolated three-batch suite. Completed December 14, 2026: 661/661 tests passed across 38 modules (221 + 220 + 220), zero failures, errors or skips. No production runtime code changed for this test-only correction.
-- [ ] After a passing suite, deploy and verify the actual OBS scene-change preview.
+- [ ] After deployment is explicitly approved, verify the actual OBS scene-change preview in Offline test mode.
 - No GitHub Actions used. No production services, persistent volumes or model files changed.
