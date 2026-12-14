@@ -1054,6 +1054,36 @@ class WebRuntimeControlTests(unittest.TestCase):
             "Viewer asks for a joke", viewer_id="123456",
         )
 
+    def test_offline_command_reply_does_not_persist_viewer_rng_stat(self):
+        base = self._server()
+        runtime = Mock()
+        runtime.snapshot.return_value = {"running": True, "offline_mode": True}
+        runtime.generate_command_reply.return_value = "A dry-run reply"
+        request = urllib.request.Request(
+            base + "/api/v1/runtime/reply",
+            data=json.dumps({
+                "message": "Viewer asks for a joke",
+                "viewer_id": "123456",
+                "pp_measurement": 18,
+            }).encode("utf-8"),
+            method="POST",
+            headers={
+                "Authorization": "Bearer " + webapp.TOKEN,
+                "Content-Type": "application/json",
+            },
+        )
+        with patch.object(webapp, "RUNTIME", runtime), \
+             patch("webapp.record_pp_measurement") as record_measurement, \
+             patch("webapp.append_audit_event"):
+            with urllib.request.urlopen(request, timeout=2) as response:
+                payload = json.loads(response.read())
+            self.assertEqual(payload["reply"], "A dry-run reply")
+            self.assertTrue(payload["offline_mode"])
+        record_measurement.assert_not_called()
+        runtime.generate_command_reply.assert_called_once_with(
+            "Viewer asks for a joke", viewer_id="123456",
+        )
+
     def test_authenticated_stop_endpoint_stops_existing_runtime(self):
         base = self._server()
         runtime = Mock()
