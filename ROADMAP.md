@@ -1517,3 +1517,10 @@ The legacy `streamerbot_ai.py` compatibility module now treats Tkinter as an opt
 ### Viewer-memory context regression fix (2026-12-14)
 
 The headless rerun after making Tkinter optional exposed one real regression in the viewer-memory context test: the relevance filter removed every interest and community joke when the helper was called without a viewer message. The intended contract is now explicit: calls without a message return the bounded stored profile context (used by compatibility/profile inspection callers); calls with a real viewer message continue to rank and include only relevant notes. Viewer isolation and the existing per-field output bounds remain unchanged. Commit `b75dddb` contains the fix. Rerun the isolated viewer-context suite before marking this regression resolved; broader viewer-memory and full-suite validation remain pending.
+
+
+### Viewer-context regression verification — December 14, 2026
+
+- [x] Re-ran `test_viewer_event_context.py` and `test_viewer_memory_context.py` together in the isolated backend-image container after the optional-Tk and memory-context fixes: **11/11 tests passed**.
+- The earlier import failures caused by unavailable system Tcl/Tk libraries are resolved for these headless test imports. The viewer-memory regression (interests/community jokes omitted when no viewer message is supplied) is resolved.
+- This result covers only the two context modules. The complete viewer test group, remaining desktop compatibility tests, full suite, and deployment regression checks remain pending. The legacy desktop module remains in place; migration is not complete.
