@@ -140,6 +140,15 @@ The three deeper character-engine items below are now implemented. This remains 
 - [x] When viewer memory is enabled, supply only the matching viewer's bounded recent history (up to 16 messages/3,000 characters) to their addressed reply; exclude the current message to prevent duplication.
 - [ ] Verify persistence across backend/stream restarts, cross-viewer isolation, owner deletion/retention behaviour and natural recall in a live Twitch session. No GitHub Actions used.
 
+### Long-term viewer conversation digests — December 14, 2026
+
+- [x] Preserve older conversation continuity when entries roll out of the 100-message per-viewer history by maintaining a separate bounded extractive digest (up to 12 selected excerpts, approximately 2.2 KB).
+- [x] Keep each digest isolated by stable numeric Twitch user ID, atomically written with private file permissions, no-follow regular-file checks, and bounded reads.
+- [x] Retrieve only a few topic-relevant digest excerpts alongside recent and older relevant turns; clearly label the digest as incomplete historical context and prohibit inventing omitted turns.
+- [x] Reuse the existing viewer-memory enable switch, inactivity-retention setting and per-viewer deletion path; activity refreshes digest retention and deleting a viewer removes both history and digest.
+- [x] Add regression coverage for digest creation, relevance, cross-viewer isolation, deletion, retention and file permissions. Tests are added but have not been executed.
+- [ ] Verify long-term recall, digest refresh/expiry, cross-viewer isolation and deletion in the live Docker/Twitch deployment. No GitHub Actions used.
+
 ### Relevance-aware viewer memory and profile evolution — December 14, 2026
 
 - [x] Retrieve only profile facts that lexically match the current addressed message, while retaining the preferred name as lightweight identity context; do not inject unrelated interests, preferences, jokes or relationship notes into every prompt.
