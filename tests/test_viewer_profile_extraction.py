@@ -8,7 +8,6 @@ from viewer_memory import (
     merge_explicit_viewer_facts,
     read_viewer_memory_file,
     save_viewer_memory_file,
-    VIEWER_MEMORY_FILE_LOCK,
 )
 
 
