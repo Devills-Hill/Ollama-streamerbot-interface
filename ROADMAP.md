@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 90.11% (328/364 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).
+**Roadmap completion: 90.22% (331/367 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).
 
 ---
 
@@ -124,6 +124,13 @@ The three deeper character-engine items below are now implemented. This remains 
 - [x] Stop starting the proactive/quiet-period sender so silence or ambient chat can never trigger an unsolicited bot message.
 - [x] Keep event reactions opt-in: the global event-reactions switch, exact source/event checkbox selection and allowed event category must all permit the event. Explicitly selected StreamOffline events can also be delivered after the stream state changes to offline.
 - [ ] Verify on the live Streamer.bot installation that unchecked events and ordinary chat produce no outbound messages, while a mention and each checked event produce exactly the intended response. No GitHub Actions used.
+
+### Persistent individual viewer conversation memory — December 14, 2026
+
+- [x] Persist public chat contributions and Number 5's replies in separate per-viewer histories keyed only by stable numeric Twitch user ID; never fall back to mutable login/display names.
+- [x] Keep the latest 100 messages per viewer in atomic mode-0600 JSON files under the persistent data directory; reject symlinks, malformed identities and oversized files.
+- [x] When viewer memory is enabled, supply only the matching viewer's bounded recent history (up to 16 messages/3,000 characters) to their addressed reply; exclude the current message to prevent duplication.
+- [ ] Verify persistence across backend/stream restarts, cross-viewer isolation, owner deletion/retention behaviour and natural recall in a live Twitch session. No GitHub Actions used.
 
 ### Speaker attribution and conversational turn-taking — December 14, 2026
 
