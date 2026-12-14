@@ -9,6 +9,8 @@ from viewer_conversation_memory import (
     append_viewer_message,
     format_viewer_conversation_context,
     delete_viewer_history,
+    list_viewer_digests,
+    update_viewer_digest_item,
 )
 
 
@@ -129,6 +131,33 @@ class ViewerConversationMemoryTests(unittest.TestCase):
         )
         self.assertFalse(old_path.exists())
         self.assertIn("recent history", format_viewer_conversation_context(self.directory, "67890"))
+
+
+    def test_owner_can_inspect_pin_and_remove_digest_excerpts(self):
+        for index in range(110):
+            append_viewer_message(
+                self.directory, "12345", "user", "Boogaa",
+                f"Distinctive astronomy exoplanet telescope discussion number {index}",
+            )
+        digests = list_viewer_digests(self.directory)
+        self.assertIn("12345", digests)
+        self.assertTrue(digests["12345"])
+        pinned = update_viewer_digest_item(self.directory, "12345", 0, "pin")
+        self.assertTrue(pinned[0]["pinned"])
+        self.assertIn("pinned", json.loads((self.directory / "12345.summary.json").read_text())["items"][0])
+        unpinned = update_viewer_digest_item(self.directory, "12345", 0, "unpin")
+        self.assertFalse(unpinned[0]["pinned"])
+        before = len(unpinned)
+        after = update_viewer_digest_item(self.directory, "12345", 0, "delete")
+        self.assertEqual(len(after), before - 1)
+
+    def test_digest_management_rejects_bad_identity_and_actions(self):
+        with self.assertRaises(ValueError):
+            list_viewer_digests(self.directory / "missing")
+        with self.assertRaises(ValueError):
+            update_viewer_digest_item(self.directory, "../12345", 0, "delete")
+        with self.assertRaises(ValueError):
+            update_viewer_digest_item(self.directory, "12345", 0, "restore")
 
     def test_rejects_non_numeric_identity(self):
         with self.assertRaises(ValueError):
