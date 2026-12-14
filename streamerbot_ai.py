@@ -1836,7 +1836,8 @@ class Chatbot(PersonalityEngine, StreamerBotProtocol, ViewerMemory):
             "maybe", "more", "much", "need", "only", "please", "really", "should",
             "something", "still", "that", "their", "there", "these", "they", "thing",
             "think", "this", "those", "today", "want", "what", "when", "where", "which",
-            "with", "would", "your", "youre", "yeah", "about", "number", "five",
+            "with", "would", "your", "youre", "yeah", "about", "number", "five", "fascinating", "evolving",
+            "keep", "interesting", "amazing", "wonderful", "great", "cool", "nice",
         }
         tokens = re.findall(r"[a-zA-Z][a-zA-Z0-9_-]{3,}", text.lower())
         return list(dict.fromkeys(token for token in tokens if token not in stopwords))[:8]
@@ -1868,7 +1869,7 @@ class Chatbot(PersonalityEngine, StreamerBotProtocol, ViewerMemory):
             age = max(0, int(current_turn) - last_turn)
             if age > 12:
                 status = "dormant"
-            elif age > 6:
+            elif age >= 6:
                 status = "cooling"
             elif age > 2:
                 status = "recent"
