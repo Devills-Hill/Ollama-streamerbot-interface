@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 90.14% (376/418 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).**
+**Roadmap completion: 90.24% (378/420 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).**
 
 ---
 
@@ -98,6 +98,11 @@ The three deeper character-engine items below are now implemented. This remains 
 
 - [x] Pass the configured viewer-memory inactivity-retention policy through the owner digest-edit API into the storage layer; expired summaries are removed before pin/edit/delete operations.
 - [x] Add regression coverage proving an expired digest cannot be edited or pinned through the storage operation. Test execution and live API verification remain pending.
+
+### Validate owner viewer-profile edits before provenance reconciliation — December 14, 2026
+
+- [x] Validate the submitted profile against the shared viewer-memory schema before calling reconciliation helpers, and ignore client-supplied provenance data.
+- [x] Add regression coverage proving malformed field types are rejected cleanly without a server-side AttributeError or partial persistence. Test execution remains pending.
 
 ## Phase 3 — Memory system
 
