@@ -773,27 +773,37 @@ class HeadlessRuntimeTests(unittest.TestCase):
                 self.assertNotIn('"preferred_name": "Ada"', unrelated_prompt)
 
     def test_conversation_history_is_scoped_to_the_current_stream(self):
-        runtime = self.make_runtime()
-        runtime.connected.set()
-        runtime.stream_live.set()
-        runtime.connection = Mock()
-        settings = {"context_messages": 6}
-        with patch("headless_runtime.llama_chat_completion", return_value={"choices": [{"message": {"content": "First answer"}}]}) as completion, \
-             patch("headless_runtime.llama_response_text", side_effect=["First answer", "Second answer"]), \
-             patch.object(runtime, "_model_id", return_value="nr5-model"):
-            runtime._record_chat_message("user", "Viewer", "viewer", "first question", runtime.session_generation)
-            runtime._generate_and_send_inner("Viewer", "first question", settings, 0)
-            runtime._record_chat_message("user", "Viewer", "viewer", "second question", runtime.session_generation)
-            runtime._generate_and_send_inner("Viewer", "second question", settings, 0)
-        second_messages = completion.call_args_list[1].args[2]
-        self.assertTrue(any(
-            item.get("role") == "user" and "Viewer: first question" in item.get("content", "")
-            for item in second_messages
-        ))
-        self.assertIn({"role": "assistant", "content": "First answer"}, second_messages)
-        self.assertEqual(len(runtime.conversation_history), 4)
-        runtime._reset_stream_context(clear_conversation=True)
-        self.assertEqual(runtime.conversation_history, [])
+        # Use a private data directory: the default /tmp directory is shared
+        # across tests and may contain transcripts from earlier test modules.
+        with tempfile.TemporaryDirectory() as directory:
+            runtime = HeadlessChatbotRuntime(
+                settings_provider=lambda: {
+                    "bot_login": "saint_prototype_nr5",
+                    "stream_url": "ws://host.docker.internal:8080/",
+                },
+                llama_url="http://llama:8080/v1",
+                data_dir=Path(directory),
+            )
+            runtime.connected.set()
+            runtime.stream_live.set()
+            runtime.connection = Mock()
+            settings = {"context_messages": 6}
+            with patch("headless_runtime.llama_chat_completion", return_value={"choices": [{"message": {"content": "First answer"}}]}) as completion, \
+                 patch("headless_runtime.llama_response_text", side_effect=["First answer", "Second answer"]), \
+                 patch.object(runtime, "_model_id", return_value="nr5-model"):
+                runtime._record_chat_message("user", "Viewer", "viewer", "first question", runtime.session_generation)
+                runtime._generate_and_send_inner("Viewer", "first question", settings, 0)
+                runtime._record_chat_message("user", "Viewer", "viewer", "second question", runtime.session_generation)
+                runtime._generate_and_send_inner("Viewer", "second question", settings, 0)
+            second_messages = completion.call_args_list[1].args[2]
+            self.assertTrue(any(
+                item.get("role") == "user" and "Viewer: first question" in item.get("content", "")
+                for item in second_messages
+            ))
+            self.assertIn({"role": "assistant", "content": "First answer"}, second_messages)
+            self.assertEqual(len(runtime.conversation_history), 4)
+            runtime._reset_stream_context(clear_conversation=True)
+            self.assertEqual(runtime.conversation_history, [])
 
     def test_owner_clear_removes_temporary_history_and_stream_summaries(self):
         runtime = self.make_runtime()
