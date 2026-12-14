@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 89.81% (370/412 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).**
+**Roadmap completion: 89.83% (373/415 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).**
 
 ---
 
@@ -87,6 +87,12 @@ The three deeper character-engine items below are now implemented. This remains 
 - [x] Show the effective character prompt for the sample preview message (local UI preview; runtime/UI verification pending).
 - [x] Save personality settings persistently and validate them when loading (all personality fields round-trip; invalid enum/range/type values fall back individually to safe defaults without discarding unrelated settings; regression tests added, execution pending).
 - [x] Ensure settings and personality controls have clear explanatory tooltips (preset, state, intensity, each trait, humour frequency, response length and custom instructions are explained in the UI).
+
+### Owner-managed viewer preference editing — December 14, 2026
+
+- [x] Expose the existing per-viewer `preferences` field in the owner Memory-tab editor, using the same numeric-ID isolation and note validation as other profile fields.
+- [x] Reconcile owner-edited preferences through the server-generated provenance ledger; supersede replaced learned/owner facts and retain unrelated profile/history fields.
+- [x] Add focused regression coverage for owner preference edits and provenance status. Test execution and live dashboard verification remain pending.
 
 ## Phase 3 — Memory system
 
