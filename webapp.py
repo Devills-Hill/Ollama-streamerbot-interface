@@ -9,6 +9,9 @@ from __future__ import annotations
 
 import json
 import hashlib
+import io
+from http import HTTPStatus
+from email.message import Message
 import ipaddress
 import logging
 import logging.handlers
@@ -20,7 +23,6 @@ import socket
 import tempfile
 import threading
 import time
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from datetime import datetime, timezone
 from urllib.parse import urlsplit, urlparse, parse_qs, unquote
@@ -1310,6 +1312,97 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(400, {"error": str(exc)[:240]})
 
 
+
+class WSGIHandlerAdapter(Handler):
+    """Adapt the existing, tested route handlers to a production WSGI server."""
+
+    def __init__(self, environ):
+        self.environ = environ
+        self.command = str(environ.get("REQUEST_METHOD", "GET")).upper()
+        self.path = str(environ.get("PATH_INFO", "/"))
+        query = str(environ.get("QUERY_STRING", ""))
+        if query:
+            self.path += "?" + query
+        self.headers = Message()
+        for key, value in environ.items():
+            if key.startswith("HTTP_"):
+                self.headers[key[5:].replace("_", "-")] = str(value)
+        if environ.get("CONTENT_TYPE"):
+            self.headers["Content-Type"] = str(environ["CONTENT_TYPE"])
+        if environ.get("CONTENT_LENGTH"):
+            self.headers["Content-Length"] = str(environ["CONTENT_LENGTH"])
+        self.client_address = (
+            str(environ.get("REMOTE_ADDR", "")),
+            int(environ.get("REMOTE_PORT") or 0),
+        )
+        self.rfile = environ.get("wsgi.input", io.BytesIO())
+        self._status = 500
+        self._response_headers = []
+        self._body = io.BytesIO()
+
+    def send_response(self, status, message=None):
+        self._status = int(status)
+        self._response_headers = []
+
+    def send_header(self, keyword, value):
+        self._response_headers.append((str(keyword), str(value)))
+
+    def end_headers(self):
+        return None
+
+    def send_error(self, code, message=None, explain=None):
+        detail = str(message or HTTPStatus(code).phrase)
+        self.send_json(int(code), {"error": detail})
+
+    def address_string(self):
+        return self.client_address[0]
+
+    def log_message(self, fmt, *args):
+        LOG.info("%s - %s", self.address_string(), fmt % args)
+
+    def dispatch(self):
+        if self.command == "GET":
+            self.do_GET()
+        elif self.command == "POST":
+            self.do_POST()
+        elif self.command == "DELETE":
+            self.do_DELETE()
+        else:
+            self.send_json(405, {"error": "Method not allowed"})
+            self._response_headers.append(("Allow", "GET, POST, DELETE"))
+        body = self._body.getvalue()
+        if not any(name.casefold() == "content-length" for name, _ in self._response_headers):
+            self._response_headers.append(("Content-Length", str(len(body))))
+        if not any(name.casefold() == "cache-control" for name, _ in self._response_headers):
+            self._response_headers.append(("Cache-Control", "no-store"))
+        return body
+
+
+def application(environ, start_response):
+    """WSGI entry point served by Waitress; route logic remains shared with tests."""
+    try:
+        handler = WSGIHandlerAdapter(environ)
+        body = handler.dispatch()
+        try:
+            phrase = HTTPStatus(handler._status).phrase
+        except ValueError:
+            phrase = "Unknown"
+        start_response(
+            f"{handler._status} {phrase}",
+            handler._response_headers,
+        )
+        return [body]
+    except Exception:
+        LOG.exception("Unhandled WSGI request failure")
+        body = b'{"error":"Internal server error"}'
+        start_response("500 Internal Server Error", [
+            ("Content-Type", "application/json; charset=utf-8"),
+            ("Content-Length", str(len(body))),
+            ("Cache-Control", "no-store"),
+            ("X-Content-Type-Options", "nosniff"),
+        ])
+        return [body]
+
 def start_runtime_on_server_boot() -> bool:
     """Start the reconnecting chatbot supervisor whenever the web app process starts."""
     try:
@@ -1335,4 +1428,6 @@ if __name__ == "__main__":
         handlers=[logging.StreamHandler(), file_handler],
     )
     start_runtime_on_server_boot()
-    ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()
+    from waitress import serve
+    LOG.info("Starting Waitress WSGI server on %s:%s", HOST, PORT)
+    serve(application, host=HOST, port=PORT, threads=16, channel_timeout=120)
