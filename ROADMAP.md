@@ -1668,3 +1668,13 @@ Outstanding live issues observed in backend logs:
 - Run a controlled real Twitch event test (Follow first), verifying event receipt, opt-in gates, inference completion and outbound chat reply. Also verify unchecked events remain silent.
 
 The isolated automated suite remains 650/650 passing, but that does not cover these live data/configuration conditions. No production service was restarted, rebuilt or modified; persistent volumes and model files were untouched. No GitHub Actions were used.
+
+
+### Make per-event response checkboxes authoritative — December 14, 2026
+
+- [x] Remove the redundant event-reaction category JSON control from the web dashboard and settings API. The operator no longer has to configure broad category names in addition to selecting individual events.
+- [x] Make the per-source/per-event **Number 5 responds** selection the sole event-specific reaction filter in the headless runtime. The global event-reactions switch remains a master safety on/off control; cooldown and hourly limits remain unchanged.
+- [x] Keep **Subscribe** independent: it controls which events Streamer.bot delivers, while **Number 5 responds** controls which delivered events may trigger a reaction. A response selection cannot make an unsubscribed event arrive.
+- [x] Ignore any legacy persisted category setting at runtime; existing per-event response selections are preserved. No existing response selections are automatically enabled or migrated.
+- [x] Add regression coverage proving an individually selected event reacts without category configuration and that a stale legacy empty category value cannot suppress it; verify the web settings API rejects the retired category field.
+- [ ] Run the isolated full three-batch test suite against this commit and inspect all logs. No GitHub Actions. No production deployment or persistent-data changes performed.
