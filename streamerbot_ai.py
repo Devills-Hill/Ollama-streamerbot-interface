@@ -2401,7 +2401,7 @@ class Chatbot(PersonalityEngine, StreamerBotProtocol, ViewerMemory):
         if any(cue in text for cue in support_cues):
             return "supportive"
         if any(
-            cue in text if cue in {"🎉", "🎊"} else re.search(rf"(?<!\\w){re.escape(cue)}(?!\\w)", text)
+            cue in text if cue in {"🎉", "🎊"} else re.search(r"\b" + re.escape(cue) + r"\b", text)
             for cue in celebration_cues
         ):
             return "celebratory"
