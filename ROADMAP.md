@@ -156,7 +156,7 @@ The three deeper character-engine items below are now implemented. This remains 
 - [x] Select information-rich excerpts with recency and topic relevance, cap storage at 24 excerpts/64 KiB, and skip obvious contact or sensitive disclosures.
 - [x] Apply the existing transcript inactivity-retention policy and private data-directory/file permissions; clear the digest alongside active and rotated transcript segments through the owner Clear stream context control.
 - [x] Inject the digest as explicitly incomplete, untrusted channel context into addressed replies; instruct the model not to attribute excerpts to the current speaker without a matching label.
-- [x] Package the new module in the Docker backend and add focused tests for speaker labels, bounds, permissions, sensitive-content filtering and expiry. Tests are added but have not been executed.
+- [x] Package the new module in the Docker backend and add focused tests for speaker labels, bounds, permissions, sensitive-content filtering, expiry, owner clearing and symlink rejection. Tests are added but have not been executed.
 - [ ] Verify channel-topic continuity across transcript rotation and backend restart on the live Docker deployment; confirm owner clearing removes both transcript segments and the digest. No GitHub Actions used.
 
 ### Relevance-aware viewer memory and profile evolution — December 14, 2026
