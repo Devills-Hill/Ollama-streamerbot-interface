@@ -690,9 +690,14 @@ class Chatbot(PersonalityEngine, StreamerBotProtocol, ViewerMemory):
             isinstance(count, bool) or not isinstance(count, int) or count != len(viewers)
         ):
             raise ValueError("Streamer.bot active-viewers response count does not match its viewer list.")
-        # Ignore malformed individual rows; only validated records contribute to
-        # aggregate counts, and no identity fields are retained.
-        viewers = [viewer for viewer in viewers if isinstance(viewer, dict)]
+        # Ignore malformed and unknown-only rows; only recognizable viewer records
+        # contribute to aggregate counts, and no identity fields are retained.
+        known_fields = {"id", "login", "display", "name", "role", "subscribed", "type"}
+        viewers = [
+            viewer for viewer in viewers
+            if isinstance(viewer, dict)
+            and (not viewer or any(key in viewer for key in known_fields))
+        ]
         roles = []
         subscribed = 0
         for viewer in viewers:
