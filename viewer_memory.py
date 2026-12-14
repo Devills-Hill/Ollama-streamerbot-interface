@@ -158,7 +158,7 @@ class ViewerMemory:
         cleaned: dict[str, dict[str, Any]] = {}
         allowed = {
             "preferred_name", "interests", "preferences", "community_jokes", "pp_measurements",
-            "relationship_context", "shared_moments",
+            "relationship_context", "shared_moments", "fact_provenance",
         }
         for user_id, record in value.items():
             if not isinstance(user_id, str) or not user_id.isdigit() or not (1 <= len(user_id) <= 32):
@@ -200,6 +200,34 @@ class ViewerMemory:
                     for item in items:
                         ViewerMemory.validate_viewer_note_text(item)
                     cleaned_record[field] = list(dict.fromkeys(item.strip() for item in items))
+            provenance = record.get("fact_provenance", [])
+            if not isinstance(provenance, list) or len(provenance) > 200:
+                raise ValueError(f"Viewer {user_id}: fact_provenance must be a list of at most 200 entries.")
+            safe_provenance = []
+            for fact in provenance:
+                if not isinstance(fact, dict) or set(fact) != {"field", "value", "origin", "source_message", "observed_at", "confidence", "status"}:
+                    raise ValueError(f"Viewer {user_id}: invalid fact provenance entry.")
+                if fact["field"] not in {"preferred_name", "interests", "preferences", "community_jokes"}:
+                    raise ValueError(f"Viewer {user_id}: invalid provenance field.")
+                if fact["origin"] not in {"viewer_explicit", "owner"} or fact["status"] not in {"active", "superseded", "retracted"}:
+                    raise ValueError(f"Viewer {user_id}: invalid provenance origin or status.")
+                if not isinstance(fact["value"], str) or not fact["value"].strip() or len(fact["value"]) > 120:
+                    raise ValueError(f"Viewer {user_id}: invalid provenance value.")
+                if not isinstance(fact["source_message"], str) or len(fact["source_message"]) > 2000:
+                    raise ValueError(f"Viewer {user_id}: invalid provenance source message.")
+                if not isinstance(fact["observed_at"], (int, float)) or isinstance(fact["observed_at"], bool) or fact["observed_at"] < 0:
+                    raise ValueError(f"Viewer {user_id}: invalid provenance timestamp.")
+                if not isinstance(fact["confidence"], (int, float)) or isinstance(fact["confidence"], bool) or not 0 <= fact["confidence"] <= 1:
+                    raise ValueError(f"Viewer {user_id}: invalid provenance confidence.")
+                ViewerMemory.validate_viewer_note_text(fact["value"])
+                safe_provenance.append({
+                    "field": fact["field"], "value": fact["value"].strip(),
+                    "origin": fact["origin"], "source_message": fact["source_message"],
+                    "observed_at": float(fact["observed_at"]),
+                    "confidence": float(fact["confidence"]), "status": fact["status"],
+                })
+            if safe_provenance:
+                cleaned_record["fact_provenance"] = safe_provenance
             if cleaned_record:
                 cleaned[user_id] = cleaned_record
         return cleaned
@@ -485,8 +513,15 @@ def merge_explicit_viewer_facts(raw: str, user_id: str, message: str) -> dict[st
                 existing[field] = remaining
             else:
                 existing.pop(field, None)
+    provenance = list(existing.get("fact_provenance", []))
+    now = time.time()
     if "preferred_name" in extracted and not existing.get("preferred_name"):
         existing["preferred_name"] = extracted["preferred_name"]
+        provenance.append({
+            "field": "preferred_name", "value": extracted["preferred_name"],
+            "origin": "viewer_explicit", "source_message": str(message)[:2000],
+            "observed_at": now, "confidence": 0.9, "status": "active",
+        })
     for field in ("interests", "preferences", "community_jokes"):
         incoming = extracted.get(field, [])
         if not isinstance(incoming, list):
@@ -497,7 +532,19 @@ def merge_explicit_viewer_facts(raw: str, user_id: str, message: str) -> dict[st
             if item.casefold() not in known and len(current) < 20:
                 current.append(item)
                 known.add(item.casefold())
+                provenance.append({
+                    "field": field, "value": item, "origin": "viewer_explicit",
+                    "source_message": str(message)[:2000], "observed_at": now,
+                    "confidence": 0.9, "status": "active",
+                })
         if current:
             existing[field] = current
+    # Explicit corrections retire only learned facts; owner-authored values stay active.
+    if corrected:
+        for fact in provenance:
+            if fact.get("origin") == "viewer_explicit" and fact.get("status") == "active":
+                if any(old == fact.get("value", "").casefold() for old in corrected):
+                    fact["status"] = "retracted"
+    existing["fact_provenance"] = provenance[-200:]
     records[user_id] = existing
     return ViewerMemory.parse_viewer_memory(json.dumps(records, ensure_ascii=False))
