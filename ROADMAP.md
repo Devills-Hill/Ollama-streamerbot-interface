@@ -1677,4 +1677,5 @@ The isolated automated suite remains 650/650 passing, but that does not cover th
 - [x] Keep **Subscribe** independent: it controls which events Streamer.bot delivers, while **Number 5 responds** controls which delivered events may trigger a reaction. A response selection cannot make an unsubscribed event arrive.
 - [x] Ignore any legacy persisted category setting at runtime; existing per-event response selections are preserved. No existing response selections are automatically enabled or migrated.
 - [x] Add regression coverage proving an individually selected event reacts without category configuration and that a stale legacy empty category value cannot suppress it; verify the web settings API rejects the retired category field.
+- [x] Keep the master-switch regression focused on master opt-in and per-event selection; isolate legacy-category compatibility in its own regression test.
 - [ ] Run the isolated full three-batch test suite against this commit and inspect all logs. No GitHub Actions. No production deployment or persistent-data changes performed.
