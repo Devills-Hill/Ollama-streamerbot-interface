@@ -11,6 +11,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 ---
 
 ## Top priority
+
 ### Remaining acceptance validation — December 15, 2026
 
 The implementation work represented by the historical roadmap entries is present in the current source tree. The outstanding work is primarily acceptance against the actual browser, Streamer.bot, Twitch and target Docker host; these checks cannot be honestly completed from source inspection alone. Do not restart production services or alter model/data volumes merely to run validation.
