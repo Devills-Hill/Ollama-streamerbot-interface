@@ -1977,8 +1977,8 @@ class Chatbot(PersonalityEngine, StreamerBotProtocol, ViewerMemory):
         """Return bounded counts keyed only by sanitized Streamer.bot source/event names."""
         if not isinstance(limit, int) or isinstance(limit, bool) or limit < 1:
             raise ValueError("Event type count limit must be a positive integer.")
-        source_text = re.sub(r"\\\\[nrt]", "", str(source or "unknown"))
-        event_text = re.sub(r"\\\\[nrt]", "", str(event_type or ""))
+        source_text = re.sub(r"\\[nrt]", "", str(source or "unknown"))
+        event_text = re.sub(r"\\[nrt]", "", str(event_type or ""))
         safe_source = re.sub(r"[^a-zA-Z0-9_-]", "", source_text)[:24].casefold()
         safe_type = re.sub(r"[^a-zA-Z0-9_-]", "", event_text)[:48]
         if not safe_type:
