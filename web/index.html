@@ -301,15 +301,16 @@ async function refreshViewerDigests(){
     const body=document.createElement("p");body.textContent=item.content;entry.appendChild(body);
     const actions=document.createElement("div");actions.className="row";
     const pin=document.createElement("button");pin.className="secondary";pin.textContent=item.pinned?"Unpin":"Pin";pin.onclick=()=>updateDigestItem(userId,index,item.pinned?"unpin":"pin");
+    const edit=document.createElement("button");edit.className="secondary";edit.textContent="Edit excerpt";edit.onclick=()=>{const revised=window.prompt("Edit this saved historical excerpt (max 180 characters):",item.content);if(revised!==null&&revised.trim()!==item.content)updateDigestItem(userId,index,"edit",revised)};
     const remove=document.createElement("button");remove.className="secondary";remove.textContent="Remove excerpt";remove.onclick=()=>{if(window.confirm("Remove this historical excerpt for user "+userId+"?"))updateDigestItem(userId,index,"delete")};
-    actions.append(pin,remove);entry.appendChild(actions);card.appendChild(entry);
+    actions.append(pin,edit,remove);entry.appendChild(actions);card.appendChild(entry);
    });root.appendChild(card);
   });
   $("digest-status").textContent=count+" excerpt(s) across "+Object.keys(digests).length+" viewer(s).";
  }catch(e){$("digest-status").textContent=e.message}
 }
-async function updateDigestItem(userId,index,action){
- try{await api("/api/v1/viewer-digests/item",{method:"POST",body:JSON.stringify({user_id:userId,index,action})});await refreshViewerDigests()}
+async function updateDigestItem(userId,index,action,content){
+ try{const payload={user_id:userId,index,action};if(content!==undefined)payload.content=content;await api("/api/v1/viewer-digests/item",{method:"POST",body:JSON.stringify(payload)});await refreshViewerDigests()}
  catch(e){$("digest-status").textContent=e.message}
 }
 $("digest-refresh").onclick=refreshViewerDigests;
