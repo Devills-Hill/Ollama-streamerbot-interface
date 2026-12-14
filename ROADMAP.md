@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 89.95% (331/368 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).
+**Roadmap completion: 89.78% (334/372 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).
 
 ---
 
@@ -124,6 +124,13 @@ The three deeper character-engine items below are now implemented. This remains 
 - [x] Stop starting the proactive/quiet-period sender so silence or ambient chat can never trigger an unsolicited bot message.
 - [x] Keep event reactions opt-in: the global event-reactions switch, exact source/event checkbox selection and allowed event category must all permit the event. Explicitly selected StreamOffline events can also be delivered after the stream state changes to offline.
 - [ ] Verify on the live Streamer.bot installation that unchecked events and ordinary chat produce no outbound messages, while a mention and each checked event produce exactly the intended response. No GitHub Actions used.
+
+### Automatic explicit viewer profile learning — December 14, 2026
+
+- [x] Extract only clear first-person self-descriptions from public chat: preferred name, directly stated interests/favourites, and explicitly labelled community running jokes. Ignore ambiguous statements and never infer facts from conversational context.
+- [x] Reject sensitive disclosures and unsafe note content; deduplicate and bound profile fields, preserve owner-curated values, and never replace an owner-set preferred name.
+- [x] Merge profile updates into the existing numeric-Twitch-ID viewer store using its lock-protected atomic mode-0600 writer; the existing viewer-memory toggle and delete/retention controls govern the profile.
+- [ ] Verify extracted facts, owner overrides, cross-viewer isolation and deletion in the live Docker/Twitch deployment. No GitHub Actions used.
 
 ### Persistent individual viewer conversation memory — December 14, 2026
 
