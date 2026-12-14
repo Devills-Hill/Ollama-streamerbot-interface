@@ -1,0 +1,53 @@
+import os
+import tempfile
+import unittest
+from pathlib import Path
+
+from channel_conversation_memory import append_channel_message, format_channel_context
+
+
+class ChannelConversationMemoryTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.directory = Path(self.temp.name)
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_digest_retains_channel_topics_and_speaker_labels(self):
+        append_channel_message(self.directory, "user", "Alice", "I have been building a telescope for astronomy.")
+        append_channel_message(self.directory, "assistant", "Number 5", "A marvellous instrument for exploring the stars!")
+        context = format_channel_context(self.directory, current_message="Tell me about astronomy")
+        self.assertIn("Alice:", context)
+        self.assertIn("Number 5:", context)
+        self.assertIn("astronomy", context)
+        self.assertIn("not a complete transcript", context)
+
+    def test_digest_is_bounded_and_private(self):
+        for index in range(80):
+            append_channel_message(self.directory, "user", f"Viewer{index}", f"I enjoy topic number {index} and learning fascinating science.")
+        path = self.directory / "channel_conversation_digest.json"
+        self.assertLessEqual(path.stat().st_size, 64 * 1024)
+        self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+        self.assertLessEqual(len(__import__("json").loads(path.read_text())["items"]), 24)
+        self.assertEqual(self.directory.stat().st_mode & 0o777, 0o700)
+
+    def test_sensitive_or_contact_content_is_not_added(self):
+        append_channel_message(self.directory, "user", "Alice", "My email address is alice@example.com")
+        append_channel_message(self.directory, "user", "Alice", "My diagnosis is private")
+        self.assertEqual(format_channel_context(self.directory), "")
+
+    def test_retention_expires_digest(self):
+        append_channel_message(self.directory, "user", "Alice", "I enjoy astronomy and telescopes.")
+        path = self.directory / "channel_conversation_digest.json"
+        os.utime(path, (1, 1))
+        self.assertEqual(format_channel_context(self.directory, retention_days=1), "")
+        self.assertFalse(path.exists())
+
+    def test_invalid_retention_is_rejected(self):
+        with self.assertRaises(ValueError):
+            append_channel_message(self.directory, "user", "Alice", "I enjoy astronomy.", -1)
+
+
+if __name__ == "__main__":
+    unittest.main()
