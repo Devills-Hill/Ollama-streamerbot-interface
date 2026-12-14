@@ -31,7 +31,7 @@ from runtime_settings import validate_local_llama_url
 from llama_runtime import llama_chat_completion, llama_response_text, select_loaded_model_id
 from personality import PersonalityEngine
 from viewer_memory import VIEWER_MEMORY_FILE_LOCK, ViewerMemory, read_viewer_memory_file, save_viewer_memory_file
-from viewer_conversation_memory import delete_viewer_history, list_viewer_digests, update_viewer_digest_item
+from viewer_conversation_memory import delete_viewer_history, list_viewer_digests, read_viewer_history, format_viewer_conversation_context, update_viewer_digest_item
 from character_continuity import read_curiosity_store_file, validate_curiosity_store
 from streamerbot_protocol import StreamerBotProtocol
 from model_manager import (DownloadCancelled, download_gguf, estimate_model_suitability, get_model_details, list_gguf_files, normalize_hf_repo_reference, search_gguf_models)
@@ -976,6 +976,20 @@ class Handler(BaseHTTPRequestHandler):
             with RUNTIME_LOCK:
                 runtime = RUNTIME
             self.send_json(200, {"runtime": runtime.snapshot() if runtime else {"running": False, "connected": False, "stream_live": False, "stream_state": "unknown"}})
+        elif self.path == "/api/v1/viewer-history":
+            try:
+                query = parse_qs(urlsplit(self.path).query)
+                user_id = query.get("user_id", [""])[0]
+                search_text = query.get("q", [""])[0][:500]
+                retention = safe_settings().get("viewer_memory_retention_days", 0)
+                history = read_viewer_history(DATA_DIR / "viewer_conversations", user_id, retention)
+                preview = format_viewer_conversation_context(
+                    DATA_DIR / "viewer_conversations", user_id,
+                    retention_days=retention, current_message=search_text,
+                ) if search_text else ""
+                self.send_json(200, {"user_id": user_id, "messages": history, "context_preview": preview})
+            except (OSError, ValueError):
+                self.send_json(400, {"error": "Viewer history identity or stored history is invalid"})
         elif self.path == "/api/v1/viewer-digests":
             try:
                 retention = safe_settings().get("viewer_memory_retention_days", 0)
