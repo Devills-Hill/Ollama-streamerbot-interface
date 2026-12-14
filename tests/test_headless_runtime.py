@@ -104,7 +104,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
             old_line = json.dumps({
                 "timestamp": time.time(), "role": "user", "username": "Alice",
                 "login": "alice", "content": "Alice: older retained line",
-            }, ensure_ascii=False) + "\\n"
+            }, ensure_ascii=False) + "\n"
             transcript.write_text(old_line * max(1, (1024 * 1024 - 500) // len(old_line)), encoding="utf-8")
             runtime = HeadlessChatbotRuntime(
                 settings_provider=lambda: {"bot_login": "saint_prototype_nr5"},
@@ -129,7 +129,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
             data_dir = Path(directory)
             transcript = data_dir / "chat_history.jsonl"
             backup = data_dir / "chat_history.jsonl.1"
-            transcript.write_text('{"role":"user","content":"old"}\\n', encoding="utf-8")
+            transcript.write_text('{"role":"user","content":"old"}\n', encoding="utf-8")
             backup.write_text('{"role":"user","content":"old backup"}\\n', encoding="utf-8")
             expired = time.time() - 3 * 86400
             import os
