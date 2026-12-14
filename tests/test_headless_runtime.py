@@ -46,19 +46,23 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime.connection = connection
         runtime.connected.set()
 
-        runtime._handle_event({
-            "source": "OBS", "type": "SceneChanged", "data": {"isTest": True},
-        }, runtime.session_generation)
+        answer = "The Starting Soon scene is ready. 🤖"
+        with patch.object(runtime, "_model_id", return_value="nr5-local"), \
+             patch("headless_runtime.llama_chat_completion", return_value={"choices": [{"message": {"content": answer}}]}):
+            runtime._handle_event({
+                "source": "OBS", "type": "SceneChanged",
+                "data": {"sceneName": "Starting Soon", "isTest": True},
+            }, runtime.session_generation)
 
-        deadline = time.monotonic() + 1
-        while not runtime.snapshot()["offline_outputs"] and time.monotonic() < deadline:
-            time.sleep(0.01)
+            deadline = time.monotonic() + 2
+            while not runtime.snapshot()["offline_outputs"] and time.monotonic() < deadline:
+                time.sleep(0.01)
         snapshot = runtime.snapshot()
         self.assertEqual(snapshot["handled_events"], 1)
         self.assertTrue(snapshot["offline_mode"])
         self.assertEqual(snapshot["stream_state"], "unknown")
         self.assertFalse(snapshot["stream_live"])
-        self.assertTrue(any("Visual environment changed" in item for item in snapshot["offline_outputs"]))
+        self.assertTrue(any("Starting Soon" in item for item in snapshot["offline_outputs"]))
         connection.request.assert_not_called()
 
     def test_offline_obs_scene_change_uses_local_model_and_captures_named_reaction(self):
@@ -76,7 +80,8 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime.connection = Mock()
         runtime.connected.set()
         answer = "Oho, the BRB scene! Time for a tiny robot intermission. 🤖"
-        with patch("headless_runtime.llama_chat_completion", return_value={"choices": [{"message": {"content": answer}}]}) as inference:
+        with patch.object(runtime, "_model_id", return_value="nr5-local"), \
+             patch("headless_runtime.llama_chat_completion", return_value={"choices": [{"message": {"content": answer}}]}) as inference:
             with patch("headless_runtime.llama_response_text", return_value=answer):
                 runtime._handle_event({
                     "source": "OBS", "type": "SceneChanged",
