@@ -318,14 +318,18 @@ def list_viewer_digests(directory: str | Path, retention_days: int = 0) -> dict[
 
 
 def update_viewer_digest_item(
-    directory: str | Path, user_id: str, index: int, action: str,
+    directory: str | Path, user_id: str, index: int, action: str, content: str = "",
 ) -> list[dict[str, Any]]:
     """Owner-only caller may pin/unpin or remove one exact digest excerpt."""
     identity = _identity(user_id)
     if not isinstance(index, int) or isinstance(index, bool) or index < 0:
         raise ValueError("Digest item index must be a non-negative integer.")
-    if action not in {"pin", "unpin", "delete"}:
+    if action not in {"pin", "unpin", "delete", "edit"}:
         raise ValueError("Unsupported digest item action.")
+    if action == "edit":
+        content = str(content or "").strip()
+        if not content or len(content) > _MAX_SUMMARY_ITEM_CHARS or not _summary_text_is_safe(content):
+            raise ValueError("Edited excerpt must be 1–180 characters and contain no obvious sensitive/contact data.")
     folder = Path(directory)
     path = _summary_path(folder, identity)
     with _LOCK:
@@ -334,6 +338,9 @@ def update_viewer_digest_item(
             raise ValueError("Digest item no longer exists; refresh the viewer digest.")
         if action == "delete":
             items.pop(index)
+        elif action == "edit":
+            items[index]["content"] = content
+            items[index]["timestamp"] = time.time()
         else:
             items[index]["pinned"] = action == "pin"
         if items:
