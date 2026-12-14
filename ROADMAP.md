@@ -198,6 +198,7 @@ The current Docker runtime only adds messages that directly address Number 5 to 
 - [ ] Handle the finite llama.cpp context window by prioritizing recent chat and maintaining a compact summary of older conversation; expose transcript/context diagnostics and verify with a real multi-viewer chat session. No GitHub Actions used.
   - [x] Expose privacy-safe transcript active/backup byte counts and prompt-context message/character counts in runtime diagnostics; no chat content is exposed by these counters.
   - [x] Maintain a separate bounded channel-wide extractive digest of older public-chat excerpts, with topic relevance and recent turns, so selected topics can survive transcript rotation without exceeding the llama.cpp prompt budget.
+  - [x] Prioritize the most recent chronological channel turns within the configured message/character budget; supplement them with only a few relevant older viewer/channel excerpts rather than injecting the full transcript.
 
 ## Phase 4 — Full Streamer.bot WebSocket integration
 
