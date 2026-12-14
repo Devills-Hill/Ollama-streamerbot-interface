@@ -58,6 +58,10 @@ def append_viewer_message(directory: str | Path, user_id: str, role: str, displa
     entry = {"role": role, "display": str(display or "")[:100], "content": text[:1000], "timestamp": time.time()}
     with _LOCK:
         folder.mkdir(parents=True, exist_ok=True)
+        folder_meta = folder.lstat()
+        if stat.S_ISLNK(folder_meta.st_mode) or not stat.S_ISDIR(folder_meta.st_mode):
+            raise ValueError("Viewer history directory must be a regular directory.")
+        folder.chmod(0o700)
         messages = (_read(target) + [entry])[-_MAX_MESSAGES:]
         fd, temp_name = tempfile.mkstemp(prefix=".viewer-", suffix=".tmp", dir=folder)
         temp = Path(temp_name)
