@@ -212,7 +212,7 @@ class CharacterFoundationTests(unittest.TestCase):
         self.assertEqual(first, second)
         self.assertIn("Saint Prototypr NR5", first)
         self.assertIn("version 1.0", first)
-        self.assertIn("regardless of which Ollama model", first)
+        self.assertIn("regardless of which llama.cpp model", first)
 
     def test_all_six_personality_states_are_available(self):
         for state in ("curious", "excited", "playful", "sarcastic", "thoughtful", "confused"):
@@ -760,7 +760,7 @@ class StreamConversationThreadTests(unittest.TestCase):
         bot._remember_stream_thread("another question about cooking recipes")
         self.assertEqual(bot.stream_topic_turn, 3)
         summary = Chatbot.summarize_stream_threads(
-            {"robotics + engineering": {"mentions": 2, "last_turn": 0}},
+            {"robotics + engineering": {"mentions": 2, "last_turn": 1}},
             current_turn=3,
         )
         self.assertEqual(summary[0]["status"], "recent")
