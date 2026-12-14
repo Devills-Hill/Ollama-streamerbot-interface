@@ -1679,3 +1679,13 @@ The isolated automated suite remains 650/650 passing, but that does not cover th
 - [x] Add regression coverage proving an individually selected event reacts without category configuration and that a stale legacy empty category value cannot suppress it; verify the web settings API rejects the retired category field.
 - [x] Keep the master-switch regression focused on master opt-in and per-event selection; isolate legacy-category compatibility in its own regression test.
 - [ ] Run the isolated full three-batch test suite against this commit and inspect all logs. No GitHub Actions. No production deployment or persistent-data changes performed.
+
+### Modern dashboard visual refresh — December 14, 2026
+
+- [x] Refresh the dashboard visual system with a cohesive dark graphite/navy palette, subtle teal/blue accents, layered backgrounds, refined typography, consistent rounded surfaces, and clearer visual hierarchy.
+- [x] Modernize the brand header and responsive navigation, including improved hover/focus states, sticky translucent tabs, and reduced-motion support.
+- [x] Improve form controls, buttons, cards, status surfaces, spacing, and mobile layouts without changing backend APIs or runtime behaviour.
+- [x] Redesign the Streamer.bot event selector into compact source cards with aligned Subscribe, React, and Event columns. Keep the two independent checkboxes visually distinct and retain per-event descriptions.
+- [x] Keep the retired event-category JSON control out of the operator UI; the individual Number 5 responds selections remain the event-specific reaction controls, with the global switch as master enable/disable.
+- [ ] Verify the refreshed dashboard in a browser at desktop and mobile widths, including event selection persistence and save/reload behaviour.
+- [ ] Run the isolated three-batch test suite against the current develop checkout after the event-settings and UI changes. No GitHub Actions. No production deployment or persistent-data changes performed.
