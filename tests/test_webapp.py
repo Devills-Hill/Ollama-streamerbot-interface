@@ -1231,6 +1231,29 @@ class WebViewerMemoryTests(unittest.TestCase):
             )
             self.assertNotIn("secret", audit_path.read_text(encoding="utf-8"))
 
+    def test_audit_log_rejects_symlink_without_modifying_target(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            target = root / "outside.txt"
+            target.write_text("do not modify", encoding="utf-8")
+            audit_path = root / "audit.jsonl"
+            audit_path.symlink_to(target)
+            with patch.object(webapp, "DATA_DIR", root), patch.object(webapp, "AUDIT_FILE", audit_path):
+                with self.assertRaisesRegex(OSError, "non-regular audit log"):
+                    webapp.append_audit_event("runtime_started")
+            self.assertEqual(target.read_text(encoding="utf-8"), "do not modify")
+            self.assertTrue(audit_path.is_symlink())
+
+    def test_audit_log_rejects_non_regular_path(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            audit_path = root / "audit.jsonl"
+            audit_path.mkdir()
+            with patch.object(webapp, "DATA_DIR", root), patch.object(webapp, "AUDIT_FILE", audit_path):
+                with self.assertRaisesRegex(OSError, "non-regular audit log"):
+                    webapp.append_audit_event("runtime_started")
+            self.assertTrue(audit_path.is_dir())
+
     def test_viewer_memory_api_rejects_sensitive_notes_and_non_numeric_ids(self):
         with self.assertRaises(ValueError):
             webapp.update_viewer_memory({
