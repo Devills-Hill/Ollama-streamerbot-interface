@@ -253,12 +253,26 @@ class ViewerMemory:
             "interests": interests,
             "community_jokes": community_jokes,
         }
-        provenance = [
-            {**fact, "status": "superseded"}
-            if fact.get("origin") == "owner" and fact.get("field") in owner_fields
-            and fact.get("status") == "active" else fact
-            for fact in provenance
-        ]
+        normalized_owner_values = {
+            field: {str(value).strip().casefold() for value in values}
+            for field, values in owner_fields.items()
+        }
+        reconciled = []
+        for fact in provenance:
+            field = fact.get("field")
+            value = str(fact.get("value", "")).strip().casefold()
+            active = fact.get("status") == "active" and field in owner_fields
+            replaced_by_owner = (
+                active and fact.get("origin") == "viewer_explicit"
+                and value in normalized_owner_values[field]
+            )
+            removed_from_profile = active and value not in normalized_owner_values[field]
+            previous_owner_fact = active and fact.get("origin") == "owner"
+            if replaced_by_owner or removed_from_profile or previous_owner_fact:
+                reconciled.append({**fact, "status": "superseded"})
+            else:
+                reconciled.append(fact)
+        provenance = reconciled
         for field, values in owner_fields.items():
             for value in values:
                 provenance.append({
@@ -580,7 +594,8 @@ def merge_explicit_viewer_facts(raw: str, user_id: str, message: str) -> dict[st
     if corrected:
         for fact in provenance:
             if fact.get("origin") == "viewer_explicit" and fact.get("status") == "active":
-                if any(old == fact.get("value", "").casefold() for old in corrected):
+                fact_value = fact.get("value", "").casefold()
+                if any(old == fact_value or old in fact_value or fact_value in old for old in corrected):
                     fact["status"] = "retracted"
     existing["fact_provenance"] = provenance[-200:]
     records[user_id] = existing
