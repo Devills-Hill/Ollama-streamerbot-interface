@@ -1700,7 +1700,7 @@ The isolated automated suite remains 650/650 passing, but that does not cover th
 
 - [x] Add a persistent Offline test mode checkbox to the System tab, backed by the validated offline_mode setting. Changes apply immediately without restarting the chatbot.
 - [x] Allow Streamer.bot test events through the normal event pipeline only when Offline test mode is explicitly enabled. Test StreamOnline/StreamOffline events do not change real stream state or clear real conversation data.
-- [x] Run normal local inference and event-reaction selection, but suppress every outbound chat message and capture the would-have-been output in a bounded, transient dashboard preview. Test chat messages and generated replies do not enter persistent channel or per-viewer histories.
+- [x] Run normal local inference and event-reaction selection, but suppress every outbound chat message and capture the would-have-been output in a bounded, transient dashboard preview. Test chat messages and generated replies do not enter persistent channel or per-viewer histories; command-bridge replies report dry-run status and skip persistent command-stat updates.
 - [x] Block Streamer.bot action execution while Offline test mode is enabled, regardless of the action allowlist.
 - [x] Add regression coverage for test-event acceptance, unchanged real stream state, dry-run event/chat output, non-persistence, action blocking, settings validation and System-tab controls.
 - [ ] Run the isolated three-batch test suite against this commit and inspect all logs. No GitHub Actions.
