@@ -29,6 +29,63 @@ class DockerImagePackagingTests(unittest.TestCase):
                 self.assertIn(module, copied)
 
 
+class WaitressWSGIAdapterTests(unittest.TestCase):
+    @staticmethod
+    def _request(path, method="GET", headers=None, body=b""):
+        from io import BytesIO
+        from wsgiref.util import setup_testing_defaults
+
+        environ = {}
+        setup_testing_defaults(environ)
+        environ.update({
+            "REQUEST_METHOD": method,
+            "PATH_INFO": path,
+            "QUERY_STRING": "",
+            "SERVER_NAME": "127.0.0.1",
+            "HTTP_HOST": "127.0.0.1",
+            "REMOTE_ADDR": "127.0.0.1",
+            "REMOTE_PORT": "43210",
+            "wsgi.input": BytesIO(body),
+            "CONTENT_LENGTH": str(len(body)),
+        })
+        for key, value in (headers or {}).items():
+            environ["HTTP_" + key.upper().replace("-", "_")] = value
+        captured = {}
+        def start_response(status, response_headers, exc_info=None):
+            captured["status"] = status
+            captured["headers"] = dict(response_headers)
+        response = b"".join(webapp.application(environ, start_response))
+        return captured, response
+
+    def test_health_probe_runs_through_wsgi_adapter(self):
+        captured, body = self._request("/healthz")
+        self.assertTrue(captured["status"].startswith("200 "))
+        self.assertEqual(json.loads(body), {"status": "ok"})
+        self.assertEqual(captured["headers"]["Content-Type"], "application/json; charset=utf-8")
+
+    def test_api_authentication_is_preserved_in_wsgi_adapter(self):
+        captured, body = self._request("/api/health")
+        self.assertTrue(captured["status"].startswith("401 "))
+        self.assertEqual(json.loads(body), {"error": "Authentication required"})
+
+    def test_wsgi_adapter_rejects_non_local_host(self):
+        captured, body = self._request("/healthz", headers={"Host": "attacker.example"})
+        self.assertTrue(captured["status"].startswith("421 "))
+        self.assertIn("local address", json.loads(body)["error"])
+
+    def test_wsgi_adapter_rejects_unsupported_methods(self):
+        captured, body = self._request("/healthz", method="TRACE")
+        self.assertTrue(captured["status"].startswith("405 "))
+        self.assertEqual(captured["headers"]["Allow"], "GET, POST, DELETE")
+        self.assertEqual(json.loads(body), {"error": "Method not allowed"})
+
+    def test_production_bootstrap_uses_waitress_not_http_server(self):
+        source = (Path(__file__).resolve().parents[1] / "webapp.py").read_text(encoding="utf-8")
+        self.assertIn("from waitress import serve", source)
+        self.assertIn("serve(application, host=HOST, port=PORT", source)
+        self.assertNotIn("ThreadingHTTPServer((HOST, PORT)", source)
+
+
 class CommandBridgeTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
