@@ -110,7 +110,7 @@ class WaitressWSGIAdapterTests(unittest.TestCase):
         try:
             first_event = next(stream)
             self.assertTrue(first_event.startswith(b"data: "))
-            self.assertTrue(first_event.endswith(b"\\n\\n"))
+            self.assertTrue(first_event.endswith(b"\n\n"))
         finally:
             stream.close()
 
