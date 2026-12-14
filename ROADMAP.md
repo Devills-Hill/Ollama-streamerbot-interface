@@ -14,6 +14,8 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 ### AI-generated OBS scene-change test reactions — December 14, 2026
 
+**Deployment update — December 14, 2026:** The corrected backend was deployed successfully. Health/readiness checks passed, Streamer.bot reconnected, subscriptions were acknowledged, and capability discovery completed (6/6). The operator reports that OBS scene-change reactions now appear to work in Offline test mode. Final confirmation that the preview is captured without any outbound chat or Streamer.bot action is still pending; the checklist remains open until both are confirmed.
+
 - [x] Generate offline OBS scene-change reactions through the configured local llama.cpp model using a bounded scene label.
 - [x] Serialize inference with other model generations and retain offline suppression of outbound chat and actions.
 - [x] Add regression coverage for scene-name extraction, model invocation, captured preview, no outbound send, and unchanged stream state.
