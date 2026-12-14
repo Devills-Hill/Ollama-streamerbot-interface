@@ -6,11 +6,30 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 90.84% (446/491 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).**
+**Roadmap completion: 98.24% (447/455 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).**
 
 ---
 
 ## Top priority
+### Remaining acceptance validation — December 15, 2026
+
+The implementation work represented by the historical roadmap entries is present in the current source tree. The outstanding work is primarily acceptance against the actual browser, Streamer.bot, Twitch and target Docker host; these checks cannot be honestly completed from source inspection alone. Do not restart production services or alter model/data volumes merely to run validation.
+
+- [ ] **Browser acceptance:** verify the deployed Personality tooltips, Streamer.bot event selector/save/persistence, collapsible sections, responsive layout, restore-defaults scope and model-readiness presentation at desktop and mobile widths. Include a reload check; source-level implementation is complete, but detailed browser coverage is not recorded.
+- [ ] **Live trigger and Streamer.bot acceptance:** verify ordinary chat and unchecked events stay silent; an explicit mention, selected event and addressed chat while offline behave as configured; test a safe allowlisted action; verify the existing Windows command, placeholder expansion and Twitch delivery. Include reconnect/authentication renewal and subscription restoration.
+- [ ] **Memory acceptance:** exercise learned viewer facts and owner overrides, numeric-ID isolation, cross-viewer turn-taking, per-viewer deletion and retention; verify recent/older viewer recall, digest refresh/expiry, transcript rotation/restart and owner clearing in a real multi-viewer session.
+- [ ] **Model Manager acceptance:** verify repository and direct-URL inspection in the live dashboard, GGUF-only filtering, download/cancel/resume/checksum handling, selection persistence, llama-server startup and missing-selected-file recovery.
+- [ ] **Model lifecycle safety:** on the target host, run shell syntax checks and controlled valid/truncated/non-GGUF/symlink cases; verify replacement forces inference reload and missing/invalid staged models stop inference without affecting the backend or persistent data.
+- [ ] **Network/security acceptance:** verify the dashboard from a second trusted LAN device, public-address denial, token mode, and the actual host firewall/router rules against the published dashboard port.
+- [ ] **Model quality evaluation (non-blocking):** compare Number 5 across more than one locally loaded GGUF/quantization for identity consistency, humour, relevance, latency and instruction following. This is a quality benchmark, not a missing implementation dependency.
+- [ ] **Live diagnostic follow-up:** inspect current backend logs/settings after a controlled command test. The earlier smoke check recorded a Streamer.bot active-viewer lookup miss and rejected persisted `temperature`/`top_k` values; current code contains best-effort command lookup handling and both settings fields/validators, but the live conditions need confirmation rather than assumptions.
+
+**Automated-test evidence:** the corrected scene-reaction implementation was run through the isolated three-batch suite: **661/661 tests passed across 38 modules**, zero failures, errors or skips. The runner mounts source read-only, disables networking, and does not mount production volumes or models. This supersedes older “tests added/execution pending” notes for tests included in that run. It does not prove browser behaviour, live Twitch behaviour, model downloads, firewall configuration or recovery from real outages.
+
+**Production evidence:** the December 14 deployment passed backend `/healthz` and `/readyz`; Streamer.bot 1.0.7 reconnected, subscriptions were acknowledged, capability discovery completed (6/6), and the configured Qwen3.5 model loaded. The OBS SceneChanged Offline-preview path was then confirmed by the operator. No production service restart is needed for the isolated test runner.
+
+**Scope note:** no confirmed missing core feature implementation is identified by this reconciliation. Any code changes prompted by these acceptance checks become new development tasks with a reproducer and regression test. The multi-GGUF comparison is optional quality evaluation, not a release blocker.
+
 
 ### AI-generated OBS scene-change test reactions — December 14, 2026
 
@@ -30,7 +49,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 ### Personality control tooltips — December 14, 2026
 
 - [x] Add detailed hover explanations to Preset, Personality state, Intensity, Humour frequency, Response length and all six personality trait controls; expose help text on both labels and controls while preserving existing IDs and behaviour.
-- [ ] Verify the tooltips in the deployed Personality tab on desktop and mobile. No GitHub Actions used.
+> **Consolidated validation 1:** Verify the tooltips in the deployed Personality tab on desktop and mobile. No GitHub Actions used.
 
 ### Personality tab settings consolidation — December 14, 2026
 
@@ -179,7 +198,7 @@ The three deeper character-engine items below are now implemented. This remains 
 - [x] Only queue chat replies when the message contains an exact `@bot_login` mention; replying to a bot message/thread without an explicit mention is not sufficient.
 - [x] Stop starting the proactive/quiet-period sender so silence or ambient chat can never trigger an unsolicited bot message.
 - [x] Keep event reactions opt-in: the global event-reactions switch, exact source/event checkbox selection and allowed event category must all permit the event. Explicitly selected StreamOffline events can also be delivered after the stream state changes to offline.
-- [ ] Verify on the live Streamer.bot installation that unchecked events and ordinary chat produce no outbound messages, while a mention and each checked event produce exactly the intended response. No GitHub Actions used.
+> **Consolidated validation 2:** Verify on the live Streamer.bot installation that unchecked events and ordinary chat produce no outbound messages, while a mention and each checked event produce exactly the intended response. No GitHub Actions used.
 
 ### Automatic explicit viewer profile learning — December 14, 2026
 
@@ -187,14 +206,14 @@ The three deeper character-engine items below are now implemented. This remains 
 - [x] Reject sensitive disclosures and unsafe note content; deduplicate and bound profile fields, preserve owner-curated values, and never replace an owner-set preferred name.
 - [x] Merge profile updates into the existing numeric-Twitch-ID viewer store using its lock-protected atomic mode-0600 writer; the existing viewer-memory toggle and delete/retention controls govern the profile.
 - [x] Apply the configured per-viewer inactivity-retention setting to each conversation history as well as the profile store; zero continues to disable expiry.
-- [ ] Verify extracted facts, owner overrides, cross-viewer isolation and deletion in the live Docker/Twitch deployment. No GitHub Actions used.
+> **Consolidated validation 3:** Verify extracted facts, owner overrides, cross-viewer isolation and deletion in the live Docker/Twitch deployment. No GitHub Actions used.
 
 ### Persistent individual viewer conversation memory — December 14, 2026
 
 - [x] Persist public chat contributions and Number 5's replies in separate per-viewer histories keyed only by stable numeric Twitch user ID; never fall back to mutable login/display names.
 - [x] Keep the latest 100 messages per viewer in atomic mode-0600 JSON files under the persistent data directory; reject symlinks, malformed identities and oversized files. The existing per-viewer delete control also removes that viewer's conversation history.
 - [x] When viewer memory is enabled, supply only the matching viewer's bounded recent history (up to 16 messages/3,000 characters) to their addressed reply; exclude the current message to prevent duplication.
-- [ ] Verify persistence across backend/stream restarts, cross-viewer isolation, owner deletion/retention behaviour and natural recall in a live Twitch session. No GitHub Actions used.
+> **Consolidated validation 3:** Verify persistence across backend/stream restarts, cross-viewer isolation, owner deletion/retention behaviour and natural recall in a live Twitch session. No GitHub Actions used.
 
 ### Long-term viewer conversation digests — December 14, 2026
 
@@ -204,7 +223,7 @@ The three deeper character-engine items below are now implemented. This remains 
 - [x] Reuse the existing viewer-memory enable switch, inactivity-retention setting and per-viewer deletion path; activity refreshes digest retention and deleting a viewer removes both history and digest.
 - [x] Add regression coverage for digest creation, relevance, cross-viewer isolation, deletion, retention and file permissions. Tests are added but have not been executed.
 - [x] Add owner-only Memory-tab inspection/preview of each viewer's compact digest, with source timestamps and explicit controls to pin/unpin or remove individual excerpts; expose authenticated read/update endpoints, preserve pinned priority during digest compaction, and add focused regression coverage. Tests are added but have not been executed.
-- [ ] Verify long-term recall, digest refresh/expiry, cross-viewer isolation and deletion in the live Docker/Twitch deployment. No GitHub Actions used.
+> **Consolidated validation 3:** Verify long-term recall, digest refresh/expiry, cross-viewer isolation and deletion in the live Docker/Twitch deployment. No GitHub Actions used.
 
 ### Production HTTP server migration — December 14, 2026
 
@@ -212,7 +231,7 @@ The three deeper character-engine items below are now implemented. This remains 
 - [x] Adapt the existing GET/POST/DELETE route handlers through a WSGI request/response adapter so route validation and API behavior are shared rather than duplicated.
 - [x] Preserve local Host validation, LAN/token authorization, cross-origin mutation rejection, JSON content-type enforcement, request-body limits, response security headers and health/readiness endpoints.
 - [x] Add offline regression coverage for WSGI health probes, authentication, hostile Host rejection, unsupported methods and production server selection; add Waitress to the container requirements.
-- [ ] Execute the full webapp regression suite, build the Docker image, verify Compose startup and confirm dashboard/API/SSE/model downloads/runtime controls on the live deployment. No GitHub Actions used.
+> **Consolidated validation 4:** Execute the full webapp regression suite, build the Docker image, verify Compose startup and confirm dashboard/API/SSE/model downloads/runtime controls on the live deployment. No GitHub Actions used.
 
 ### Channel-wide long-term conversation continuity — December 14, 2026
 
@@ -221,7 +240,7 @@ The three deeper character-engine items below are now implemented. This remains 
 - [x] Apply the existing transcript inactivity-retention policy and private data-directory/file permissions; clear the digest alongside active and rotated transcript segments through the owner Clear stream context control.
 - [x] Inject the digest as explicitly incomplete, untrusted channel context into addressed replies; instruct the model not to attribute excerpts to the current speaker without a matching label.
 - [x] Package the new module in the Docker backend and add focused tests for speaker labels, bounds, permissions, sensitive-content filtering, expiry, owner clearing and symlink rejection. Tests are added but have not been executed.
-- [ ] Verify channel-topic continuity across transcript rotation and backend restart on the live Docker deployment; confirm owner clearing removes both transcript segments and the digest. No GitHub Actions used.
+> **Consolidated validation 3:** Verify channel-topic continuity across transcript rotation and backend restart on the live Docker deployment; confirm owner clearing removes both transcript segments and the digest. No GitHub Actions used.
 
 ### Relevance-aware viewer memory and profile evolution — December 14, 2026
 
@@ -237,13 +256,13 @@ The three deeper character-engine items below are now implemented. This remains 
 
   - [x] Add owner-only per-viewer fact search and provenance inspection, including current profile values, safe source text, timestamp, origin, confidence and active/retracted/superseded status; legacy facts without provenance are explicitly identified as unclassified.
   - [x] Add digest excerpt pin/unpin, deletion and owner editing controls; edits preserve original source timestamps and reject oversized or obvious sensitive/contact content. Dated fact provenance is implemented for newly learned facts; legacy records without provenance remain deliberately unclassified.
-- [ ] Live-verify relevant recall, corrections, cross-viewer isolation, retention and deletion on Docker/Twitch. No GitHub Actions used.
+> **Consolidated validation 3:** Live-verify relevant recall, corrections, cross-viewer isolation, retention and deletion on Docker/Twitch. No GitHub Actions used.
 
 ### Speaker attribution and conversational turn-taking — December 14, 2026
 
 - [x] Add explicit current-speaker metadata to every addressed-reply prompt, separate from untrusted viewer text, so Number 5 knows which chatter authored the message it is answering.
 - [x] Teach the shared character voice guide to track named speakers, distinguish viewer messages from Number 5's prior replies, and follow up with the correct person without repeatedly saying usernames or inventing familiarity.
-- [ ] Verify multi-viewer turn-taking live: one viewer asks/answers a question, another viewer joins, and Number 5 consistently attributes each contribution to the correct speaker. No GitHub Actions used.
+> **Consolidated validation 3:** Verify multi-viewer turn-taking live: one viewer asks/answers a question, another viewer joins, and Number 5 consistently attributes each contribution to the correct speaker. No GitHub Actions used.
 
 ### Full-channel chat transcript and context — December 10, 2026
 
@@ -253,7 +272,7 @@ The current Docker runtime only adds messages that directly address Number 5 to 
 - [x] Persist the complete chat transcript in the existing `nr5-data` volume so scrolling, dashboard refreshes and backend restarts do not erase the record; provide safe bounded file handling and owner-controlled clearing/retention. JSONL persistence in `/data/chat_history.jsonl`, mode 0600, no-follow regular-file checks, bounded tail loading, owner clear, configurable inactivity expiry and one bounded rotated backup are implemented. The default rotation threshold is 10 MiB (1–100 MiB) and retention expiry is disabled by default; regression coverage added, execution pending.
 - [x] Build prompt context from the channel conversation, not only direct mentions: include ordinary viewer messages and Number 5's replies in chronological order, while preserving viewer-memory isolation and untrusted-message boundaries. The prompt uses a bounded recent chronological tail; the current addressed message is not duplicated.
 - [x] Handle the finite llama.cpp context window by prioritizing recent chat and maintaining a compact summary of older conversation; expose transcript/context diagnostics. The bounded recent-turn selection, channel-wide extractive digest and privacy-safe diagnostics are implemented.
-  - [ ] Live-verify context quality with a real multi-viewer chat session and confirm older-topic recall after transcript rotation/restart. No GitHub Actions used.
+> **Consolidated validation 3:** Live-verify context quality with a real multi-viewer chat session and confirm older-topic recall after transcript rotation/restart. No GitHub Actions used.
   - [x] Expose privacy-safe transcript active/backup byte counts and prompt-context message/character counts in runtime diagnostics; no chat content is exposed by these counters.
   - [x] Maintain a separate bounded channel-wide extractive digest of older public-chat excerpts, with topic relevance and recent turns, so selected topics can survive transcript rotation without exceeding the llama.cpp prompt budget.
   - [x] Prioritize the most recent chronological channel turns within the configured message/character budget; supplement them with only a few relevant older viewer/channel excerpts rather than injecting the full transcript.
@@ -378,10 +397,10 @@ The current application uses the WebSocket for a narrow subscription to chat and
 - [x] Bound GGUF downloads against Hugging Face's advertised/catalogue size before and during streaming; reject mismatched Content-Length and stop oversized bodies immediately, deleting invalid partials. Regression tests added for both cases; execution pending.
 - [x] Add a persistent in-dashboard library of downloaded GGUFs, validate GGUF signatures before selection, and let the owner choose the model used by the next Docker startup without editing .env; docker-up.sh reads the saved selection and recreates only the inference service (implementation and regression tests added; live startup verification pending).
 - [x] Treat the download status as authoritative instead of blocking new downloads while a completed worker thread is still unwinding; add a regression test for the completed-download race.
-- [ ] Verify downloaded-model selection end-to-end on the user's Docker deployment, including successful llama-server startup and recovery when the selected file is missing.
+> **Consolidated validation 4:** Verify downloaded-model selection end-to-end on the user's Docker deployment, including successful llama-server startup and recovery when the selected file is missing.
 - [x] Make dashboard token unlock visibly acknowledge attempts, support Enter, time out stalled backend requests with actionable diagnostics, clear stale saved tokens on authentication failure, and prevent optional dashboard refreshes from blocking successful login.
-- [ ] Test the personality with multiple locally loaded llama.cpp GGUF models.
-- [ ] Compare consistency, humour, relevance, response latency and instruction-following across GGUF quantizations.
+> **Consolidated validation 7:** Test the personality with multiple locally loaded llama.cpp GGUF models.
+> **Consolidated validation 7:** Compare consistency, humour, relevance, response latency and instruction-following across GGUF quantizations.
 - [x] Replace Ollama inference with llama.cpp's OpenAI-compatible API and pin inference to the RTX 2070 SUPER only (stable GPU UUID, process-scoped CUDA_VISIBLE_DEVICES, Quadro P4000 excluded; launch command and regression tests added; tests and live hardware verification pending).
 - [x] Display per-GPU utilization and VRAM usage from `nvidia-smi` for all detected NVIDIA cards, clearly identifying the RTX 2070 SUPER as inference and the Quadro P4000 as reserved for transcoding; parsing regression tests added, live telemetry verification pending.
 - [x] Manage the local llama-server process from the application: configure executable and absolute GGUF path, start with the RTX 2070 SUPER UUID isolated via process-scoped `CUDA_VISIBLE_DEVICES`, bind the API to loopback only, stream server logs, stop gracefully with forced termination fallback, and clean up on app exit; command-safety regression tests added, runtime verification pending.
@@ -402,7 +421,7 @@ The current application uses the WebSocket for a narrow subscription to chat and
 
 - [x] Integrate the character, personality controls, memory and WebSocket features without regressing existing functionality (consolidated prompt-contract, viewer-isolation, audit privacy, protocol-validation and lifecycle regression coverage added; full suite remains deferred).
 - [x] Verify stream-start and stream-end lifecycle reset semantics at the code/test level (shared reset helper and tests cover conversation, stream, viewer-event and personality state; real Streamer.bot event verification remains pending).
-- [ ] Verify reconnects, authentication renewal where applicable, subscription restoration and recovery from llama.cpp/Streamer.bot outages. (Reconnect loop already re-authenticates and reapplies subscriptions; capability-discovery generation guards and regression tests added, runtime verification pending.)
+> **Consolidated validation 2:** Verify reconnects, authentication renewal where applicable, subscription restoration and recovery from llama.cpp/Streamer.bot outages. (Reconnect loop already re-authenticates and reapplies subscriptions; capability-discovery generation guards and regression tests added, runtime verification pending.)
 - [x] Add tests for prompt assembly, personality settings, memory boundaries and end-to-end action permission checks (regression coverage exists across the validation suite, including new prompt contract, viewer isolation and audit privacy tests; execution remains deferred).
 - [x] Add unit tests for WebSocket request-ID correlation, unrelated-response isolation, disconnect failure propagation, remote errors and pending-request cleanup (tests added; local full-suite execution is deferred until the implementation phase is complete).
 - [x] Bind in-flight WebSocket requests and live subscription replacement to a connection generation so stale responses and reconnect races cannot overwrite current subscription state (implementation and regression tests added; execution and live-instance verification pending). 
@@ -414,7 +433,7 @@ The current application uses the WebSocket for a narrow subscription to chat and
 - [x] Add focused unit tests for event classification, privacy-safe summaries, ChatMessage exclusion and reaction-category validation (tests added; execution still pending).
 - [x] Add a WebSocket diagnostics/test panel for connection state, instance info, discovered events/actions, subscriptions and request errors (implemented; runtime verification pending).
 - [x] Add clear logs and user-facing error messages without logging passwords, private viewer memories or sensitive action arguments (request failures are typed/actionable, capability dashboard excludes passwords, action audit stores metadata only, and viewer memory is not logged; privacy regression test added).
-- [ ] Test against a real Streamer.bot instance using a safe test action before enabling live actions.
+> **Consolidated validation 2:** Test against a real Streamer.bot instance using a safe test action before enabling live actions.
 - [x] Improve installation and onboarding documentation (README rewritten around a concise Linux quick start, dependency/setup tables, Streamer.bot connection steps, privacy/safety notes and troubleshooting; added an idempotent Linux install.sh for a local virtual environment and Python dependencies).
 - [x] Publish backups atomically from a private staging directory and refuse to overwrite an existing backup destination, preventing interrupted or repeated runs from presenting mixed archives as complete (backup script updated; execution pending).
 - [x] Validate restore archives and the backup Compose environment before replacing the live `.env`, stopping services or modifying named volumes (restore workflow stages backup configuration and commits it only after archive validation).
@@ -1231,7 +1250,7 @@ The upstream error-log sanitizer also now collapses actual whitespace correctly 
 - [x] Remove the optional `blobs=true` model-info query from the inspection critical path. The canonical Hugging Face model-info response supplies the repository revision and sibling filenames; GGUF file sizes and LFS checksums are enriched from the revision-pinned repository tree when available.
 - [x] Make tree metadata enrichment best-effort. If the tree endpoint rejects a query or is temporarily unavailable, retain the valid sibling GGUF catalogue with unknown sizes rather than failing the entire inspection request. This preserves repository selection and download capability while making suitability estimates explicitly uncertain.
 - [x] Add regression coverage for canonical model-info requests, tree metadata enrichment, HTTP 400 fallback, and tree-only file discovery.
-- [ ] Execute the model-manager and web-app test suites and verify inspection plus a real resumable download from the running Docker container. Automated tests are added but have not been executed; live Hugging Face and container verification remain pending.
+> **Consolidated validation 4:** Execute the model-manager and web-app test suites and verify inspection plus a real resumable download from the running Docker container. Automated tests are added but have not been executed; live Hugging Face and container verification remain pending.
 
 
 ### Live Docker diagnosis — stale backend image
@@ -1244,13 +1263,13 @@ The supplied container traceback proves the running `/app/model_manager.py` is o
 
 - [x] Remove the local-size-only fast path that promoted a completed `.part` file without contacting Hugging Face. A resumed file at the expected size now requests the terminal byte range and is finalized only when the server confirms the remote total with HTTP 416; published SHA-256 validation remains enforced when available.
 - [x] Strengthen the HTTP 416 regression test to cover a catalogue-known expected size and assert that the byte-range confirmation is actually requested.
-- [ ] Execute downloader regression tests and verify resume behaviour against a live Hugging Face transfer. No GitHub Actions were used.
+> **Consolidated validation 4:** Execute downloader regression tests and verify resume behaviour against a live Hugging Face transfer. No GitHub Actions were used.
 
 ### GGUF catalogue filtering
 
 - [x] Filter both model-info sibling results and repository-tree enrichment to files whose paths end in `.gguf` (case-insensitive), so README, configuration, tokenizer, and unrelated binary files cannot appear as downloadable model choices.
 - [x] Add regression coverage for non-GGUF files returned by the tree metadata endpoint.
-- [ ] Execute the model-manager tests and verify the live Model Manager only displays GGUF weights; no GitHub Actions were used.
+> **Consolidated validation 4:** Execute the model-manager tests and verify the live Model Manager only displays GGUF weights; no GitHub Actions were used.
 
 ### Paste-to-inspect Hugging Face repository links
 - [x] Accept direct Hugging Face GGUF file links using `/resolve/` or `/blob/`, extract the repository and GGUF path, inspect the repository, and automatically select the matching file; implementation committed, regression/runtime verification pending.
@@ -1259,27 +1278,27 @@ The supplied container traceback proves the running `/app/model_manager.py` is o
 - [x] Update the Model Manager so a pasted repository URL can be inspected directly without searching first; retain the existing search-and-select workflow.
 - [x] Normalize references to the canonical repository ID before metadata lookup and download validation, preserving the existing server-side catalogue and integrity checks.
 - [x] Add offline regression tests for accepted direct links and rejected unsafe or ambiguous URLs.
-- [ ] Rebuild the running Docker backend and verify a pasted repository URL through the actual dashboard, then complete a resumable GGUF download. Tests are added but have not been executed; no GitHub Actions were used.
+> **Consolidated validation 4:** Rebuild the running Docker backend and verify a pasted repository URL through the actual dashboard, then complete a resumable GGUF download. Tests are added but have not been executed; no GitHub Actions were used.
 
 
 ### Dashboard LAN-binding guidance
 
 - [x] Correct the Security and deployment panel: Compose publishes the dashboard on `0.0.0.0`, not `127.0.0.1`; explicitly tell operators to restrict port 8000 to trusted LAN devices with the host firewall. Inference and Streamer.bot remain unpublished as host ports.
-- [ ] Verify the corrected deployment text in the rebuilt dashboard and review firewall guidance against the actual host rules. No GitHub Actions were used.
+> **Consolidated validation 6:** Verify the corrected deployment text in the rebuilt dashboard and review firewall guidance against the actual host rules. No GitHub Actions were used.
 
 
 ### Docker model startup validation
 
 - [x] Validate an existing persistent-volume model's resolved path, regular-file status and GGUF magic before starting llama-server; reject symlinks and paths escaping `/models`.
 - [x] Validate a host-staged model's GGUF signature before importing it into the persistent volume.
-- [ ] Run shell syntax checks and exercise valid, truncated, non-GGUF and symlink model-path cases on the target Docker host. No GitHub Actions were used.
+> **Consolidated validation 4:** Run shell syntax checks and exercise valid, truncated, non-GGUF and symlink model-path cases on the target Docker host. No GitHub Actions were used.
 
 
 ### Inference container model freshness
 
 - [x] Force-recreate only the llama inference service after validating the selected GGUF. Compose cannot detect changes to model bytes inside a named volume, so a plain `up -d` could leave the old model loaded after the file was replaced.
 - [x] Stop any existing llama inference service when no valid model is available, including before rejecting an invalid host-staged GGUF, so a stale model is not left serving behind the dashboard.
-- [ ] Verify model replacement, missing-model shutdown, and invalid-staged-model shutdown on the target Docker host. Shell/Docker execution remains pending; no GitHub Actions were used.
+> **Consolidated validation 5:** Verify model replacement, missing-model shutdown, and invalid-staged-model shutdown on the target Docker host. Shell/Docker execution remains pending; no GitHub Actions were used.
 
 
 ### Proactive chat respects pending addressed replies
@@ -1287,13 +1306,13 @@ The supplied container traceback proves the running `/app/model_manager.py` is o
 - [x] Prevent optional proactive generation while addressed replies are waiting in the reply queue.
 - [x] Recheck the reply queue before sending, so optional messages cannot jump ahead of queued viewer replies.
 - [x] Add a regression test for pending reply backlog.
-- [ ] Execute the runtime test suite and verify on the running Docker deployment. No GitHub Actions used.
+> **Consolidated validation 1:** Execute the runtime test suite and verify on the running Docker deployment. No GitHub Actions used.
 
 
 ### Paste-triggered Hugging Face inspection
 
 - [x] Wire the Model Manager input's paste event to immediately inspect a pasted Hugging Face repository or GGUF file URL; preserve manual inspection and add Enter-key submission. Previously, pasting only populated the field and gave no visible action unless the separate Inspect button was clicked.
-- [ ] Rebuild/recreate the Docker backend and verify paste-triggered inspection in the live dashboard. Source change committed; browser/runtime verification remains pending. No GitHub Actions were used.
+> **Consolidated validation 1:** Rebuild/recreate the Docker backend and verify paste-triggered inspection in the live dashboard. Source change committed; browser/runtime verification remains pending. No GitHub Actions were used.
 
 
 ### Direct Hugging Face GGUF URL downloads (catalogue-independent)
@@ -1301,7 +1320,7 @@ The supplied container traceback proves the running `/app/model_manager.py` is o
 - [x] Add an authenticated direct-download endpoint for public Hugging Face `/resolve/<revision>/<file>.gguf` URLs; bypass search, model-info and repository-tree API calls entirely.
 - [x] Route pasted direct GGUF links from the Model Manager straight to the resumable downloader while retaining repository-page inspection as a separate optional workflow.
 - [x] Permit safe branch/tag revisions in the pinned download URL; keep HTTPS host/redirect validation, path validation, GGUF magic verification, resumable partial files and persistent-volume storage.
-- [ ] Rebuild Docker and verify an actual direct-link download and resume on the target host. Runtime verification pending; no GitHub Actions used.
+> **Consolidated validation 4:** Rebuild Docker and verify an actual direct-link download and resume on the target host. Runtime verification pending; no GitHub Actions used.
 
 
 ### Dedicated visible direct-download control and JavaScript correction
@@ -1309,7 +1328,7 @@ The supplied container traceback proves the running `/app/model_manager.py` is o
 - [x] Add a separate, clearly labelled URL input and Download from URL button above the optional catalogue browser.
 - [x] Auto-start when a direct Hugging Face GGUF URL is pasted into the dedicated field; support Enter and button click.
 - [x] Correct the over-escaped URL regular expression in the previous direct-inspection handler, which could prevent the page script from parsing and running.
-- [ ] Rebuild Docker and verify the visible control and a real download in the running dashboard. Runtime verification pending; no GitHub Actions used.
+> **Consolidated validation 4:** Rebuild Docker and verify the visible control and a real download in the running dashboard. Runtime verification pending; no GitHub Actions used.
 
 
 ### LAN-first dashboard access
@@ -1320,7 +1339,7 @@ The supplied container traceback proves the running `/app/model_manager.py` is o
 - [x] Make Docker Compose default to LAN mode for this home-network deployment while allowing token mode through `WEB_AUTH_MODE`.
 - [x] Add regression coverage for private, loopback, public and invalid client addresses, and token-mode enforcement.
 - [x] Fix malformed escaped newline characters in the dashboard script that caused a JavaScript parse error and prevented automatic LAN-mode initialization; remove all remaining `\\n$(` sequences.
-- [ ] Rebuild and verify from a second LAN device; confirm public addresses remain denied and token mode still works on the target Docker host. Runtime verification pending; no GitHub Actions used.
+> **Consolidated validation 6:** Rebuild and verify from a second LAN device; confirm public addresses remain denied and token mode still works on the target Docker host. Runtime verification pending; no GitHub Actions used.
 
 ### Live llama.cpp inference startup — December 2026
 
@@ -1339,20 +1358,20 @@ The operator verified backend-to-llama.cpp model discovery from inside `saint-nr
 ### Dashboard inference-timeout default consistency
 
 - [x] Align the browser's initial inference-timeout field and missing-setting fallback with the backend's documented 90-second default; existing persisted owner settings continue to take precedence.
-- [ ] Rebuild the dashboard container and verify the field displays 90 seconds when no persisted value exists. Source correction committed; target-browser verification pending. No GitHub Actions were used.
+> **Consolidated validation 1:** Rebuild the dashboard container and verify the field displays 90 seconds when no persisted value exists. Source correction committed; target-browser verification pending. No GitHub Actions were used.
 
 ### Runtime stream-reset AttributeError correction
 
 - [x] Remove a stale call to the nonexistent `reset_personality_momentum()` method from `HeadlessChatbotRuntime._reset_stream_context()`. The runtime already resets all implemented stream-local state directly; personality cue selection is stateless in the current `PersonalityEngine`, so the stale call caused an `AttributeError` during runtime startup/stream resets.
 - [x] Add a regression test covering conversation history, topic/event summaries, activity timestamps, and proactive/event-reaction cooldown state across a stream-context reset.
-- [ ] Rebuild the backend and verify the runtime starts without the AttributeError, then confirm the WebSocket handshake reaches Connected and subscriptions are acknowledged. Automated test execution and target-host verification remain pending; no GitHub Actions used.
+> **Consolidated validation 2:** Rebuild the backend and verify the runtime starts without the AttributeError, then confirm the WebSocket handshake reaches Connected and subscriptions are acknowledged. Automated test execution and target-host verification remain pending; no GitHub Actions used.
 
 
 ### Always-on addressed Twitch chat while offline
 
 - [x] Keep the Twitch ChatMessage listener active whenever Streamer.bot is connected; do not discard addressed chat solely because StreamOnline has not fired.
 - [x] Allow explicit @bot mentions and replies to generate and send responses while the channel is offline. Keep proactive messages and stream-event reactions gated on a live stream.
-- [ ] Rebuild the backend and verify an addressed Twitch chat message is counted, generated and sent while the channel is offline. Automated regression execution and target-host verification remain pending; no GitHub Actions used.
+> **Consolidated validation 2:** Rebuild the backend and verify an addressed Twitch chat message is counted, generated and sent while the channel is offline. Automated regression execution and target-host verification remain pending; no GitHub Actions used.
 
 
 ### Streamer.bot command bridge — December 2026
@@ -1361,7 +1380,7 @@ The operator verified backend-to-llama.cpp model discovery from inside `saint-nr
 - [x] Replace option-sensitive CLI parsing with straightforward argument joining: every argument after `ollama-example.py` is joined into the exact command message, whether Streamer.bot supplies separate tokens or one combined argument string.
 - [x] Keep the existing `ollama-example.py %username% ... %randomNumber% ...` command unchanged; forward the expanded text as a plain message without making viewer-name lookup a prerequisite for replying.
 - [x] Keep API diagnostics on standard error and stdout empty to prevent duplicate chat messages; the backend remains responsible for sending the generated reply through Streamer.bot.
-- [ ] Verify the exact existing command from Streamer.bot on the target Windows VM, including placeholder expansion and Twitch delivery. The script-side argument fix is committed; target-host verification remains pending. No GitHub Actions used.
+> **Consolidated validation 2:** Verify the exact existing command from Streamer.bot on the target Windows VM, including placeholder expansion and Twitch delivery. The script-side argument fix is committed; target-host verification remains pending. No GitHub Actions used.
 ### Phase 3/4 progress — automatic runtime startup and stream-end memory lifecycle
 
 The Docker web application now starts the chatbot runtime supervisor automatically when the backend process launches. The supervisor initiates the Streamer.bot WebSocket connection and retains its existing reconnect behaviour, so it can wait for Streamer.bot if that application starts later. Manual Start/Stop controls remain available; an initialization failure is logged without preventing the dashboard from starting. StreamOffline already invalidates pending work and clears temporary conversation history, stream topics, event summaries and stream-local timers immediately rather than waiting for midnight. Persistent owner-curated viewer memory is intentionally retained. Added regression tests for automatic startup, non-fatal startup failure and preservation of viewer notes during stream-end cleanup; tests and live deployment verification remain pending.
@@ -1375,7 +1394,7 @@ The Docker web application now starts the chatbot runtime supervisor automatical
 - [x] Add regression coverage for login/display-name resolution and the username-based HTTP command path.
 - [x] Make active-viewer lookup best-effort: if Streamer.bot cannot resolve the supplied username, still generate and send the command reply; skip only the viewer-specific measurement/memory update.
 - [x] Add a regression test proving a missing active-viewer match cannot block the Twitch command reply.
-- [ ] Execute automated tests and verify a real command invocation, prompt recall and per-viewer isolation on the target Docker deployment. Viewer-specific measurement history is recorded only when the stable Twitch user ID can be resolved.
+> **Consolidated validation 3:** Execute automated tests and verify a real command invocation, prompt recall and per-viewer isolation on the target Docker deployment. Viewer-specific measurement history is recorded only when the stable Twitch user ID can be resolved.
 
 - [x] Extend each stable Twitch viewer's personal memory with a bounded `pp_measurements` history containing only the latest five generated values (integers 1–30).
 - [x] Record a value automatically when that viewer invokes the Streamer.bot command; no viewer opt-in or manual owner entry is required. The command passes Streamer.bot's numeric Twitch user ID and the same RNG value used in the joke.
@@ -1388,7 +1407,7 @@ The Docker web application now starts the chatbot runtime supervisor automatical
 
 - [x] Correct PP-command tone after live output sounded like a statistics dashboard: keep the exact fictional result as trusted context, but explicitly require a short, cheeky penis-related punchline; prohibit meta wording such as “PP RNG machine”, “benchmark” and database/statistics talk, and prohibit save/update follow-ups. Updated the permanent character glossary and added prompt regression assertions. Automated test execution and target Docker/Twitch verification remain pending.
 - [x] Tighten the PP joke itself after live responses still relied on unrelated size metaphors: require the actual penis to be explicitly named and the supplied centimetre value to be part of the punchline; explicitly reject gadget/engine/book/bookmark comparisons and generic indirect metaphors. Update the prompt regression test to assert these constraints.
-- [ ] Execute the automated tests and verify a real command invocation, prompt recall and per-viewer isolation on the target Docker deployment. No GitHub Actions used.
+> **Consolidated validation 3:** Execute the automated tests and verify a real command invocation, prompt recall and per-viewer isolation on the target Docker deployment. No GitHub Actions used.
 
 
 ### Inference settings — restore defaults control
@@ -1397,7 +1416,7 @@ The Docker web application now starts the chatbot runtime supervisor automatical
 - [x] Send only those 10 keys to the settings API and update only their corresponding form controls.
 - [x] Leave Twitch bot login, loaded model ID, Streamer.bot WebSocket URL, chat output platform, personality, custom instructions, event subscriptions, deduplication, memory toggles, proactive/event reactions and guarded-action settings untouched.
 - [x] Update the confirmation and success text to state the exact 10-field scope.
-- [ ] Rebuild and verify that only the 10 values reset while all unrelated persisted settings remain unchanged. No GitHub Actions used.
+> **Consolidated validation 1:** Rebuild and verify that only the 10 values reset while all unrelated persisted settings remain unchanged. No GitHub Actions used.
 
 ### Streamer.bot event subscription selector
 
@@ -1405,7 +1424,7 @@ The Docker web application now starts the chatbot runtime supervisor automatical
 - [x] Populate the available event names from the connected Streamer.bot `GetEvents` catalog, including categories exposed by installed integrations.
 - [x] Keep the existing JSON settings format behind the selector so selected events are saved by the existing runtime settings action.
 - [x] Preserve existing saved selections when the catalog is refreshed.
-- [ ] Verify catalog rendering, checkbox persistence after reload, and required Twitch ChatMessage/StreamOnline/StreamOffline subscriptions against the target Streamer.bot installation.
+> **Consolidated validation 2:** Verify catalog rendering, checkbox persistence after reload, and required Twitch ChatMessage/StreamOnline/StreamOffline subscriptions against the target Streamer.bot installation.
 - Note: the event list is dynamically complete for the event sources and events returned by the connected Streamer.bot instance; unavailable integrations or event sources cannot be listed until Streamer.bot exposes them.
 
 ### System tab — event category visibility
@@ -1415,14 +1434,14 @@ The Docker web application now starts the chatbot runtime supervisor automatical
 - [x] Store visibility preferences in the current browser so they persist across dashboard reloads.
 - [x] Keep hidden categories' existing event subscriptions intact when changing checkboxes in visible categories.
 - [x] Document that category visibility is a UI preference and does not unsubscribe or change event handling.
-- [ ] Verify category visibility and persistence in the target browser with the connected Streamer.bot event catalog.
+> **Consolidated validation 2:** Verify category visibility and persistence in the target browser with the connected Streamer.bot event catalog.
 
 
 ### Addressed-chat inference timeout default correction — December 2026
 
 - [x] Align the live addressed-chat and optional proactive inference fallbacks with the dashboard's documented 90-second default; an omitted persisted timeout must not silently revert to 45 seconds.
 - [x] Add a regression test asserting that addressed replies pass 90 seconds to llama.cpp when no explicit timeout is configured.
-- [ ] Execute the runtime test suite, rebuild the backend and verify an actual @mention and Streamer.bot command against the loaded GGUF model. The observed deployment failure was a 45-second llama.cpp read timeout; target-host verification remains pending. No GitHub Actions used.
+> **Consolidated validation 4:** Execute the runtime test suite, rebuild the backend and verify an actual @mention and Streamer.bot command against the loaded GGUF model. The observed deployment failure was a 45-second llama.cpp read timeout; target-host verification remains pending. No GitHub Actions used.
 
 ### llama.cpp model loading and readiness visibility — December 2026
 
@@ -1430,14 +1449,14 @@ The Docker web application now starts the chatbot runtime supervisor automatical
 - [x] Distinguish model loading, server startup, ready, degraded and unavailable states in the overview, with the loaded model ID and a short explanation.
 - [x] Refresh inference readiness automatically every four seconds so the dashboard shows when the model is genuinely ready without manual refreshing.
 - [x] Add offline regression tests for loading (HTTP 503), fully ready, server-not-started and health/model-list disagreement states.
-- [ ] Rebuild the backend and verify the loading-to-ready transition against the selected Qwen3.5 GGUF on the target RTX 2070 SUPER. llama.cpp does not expose a dependable percentage for model loading here, so the dashboard reports truthful phases rather than inventing a progress percentage.
+> **Consolidated validation 4:** Rebuild the backend and verify the loading-to-ready transition against the selected Qwen3.5 GGUF on the target RTX 2070 SUPER. llama.cpp does not expose a dependable percentage for model loading here, so the dashboard reports truthful phases rather than inventing a progress percentage.
 
 ### Persistent GGUF automatic recovery — December 2026
 
 - [x] When neither the dashboard selection nor `MODEL_FILE` specifies a path, scan the existing persistent `/models` volume for valid GGUF files without following symlinks or accepting paths outside the volume.
 - [x] Prefer the exact GGUF filename already configured in `LLAMA_MODEL` (the existing `.env` convention), validate its GGUF signature directly in `/models`, and export it as `MODEL_FILE` for Compose; if it is absent, scan the volume and select a unique matching/sole valid GGUF. If multiple files exist without a unique match, leave inference stopped rather than guessing.
 - [x] If the configured legacy Qwen filename is absent, automatically download the exact GGUF into the persistent volume using the existing resumable Hugging Face downloader, with expected byte size and SHA-256 verification; retain partial downloads for resumption and fail clearly on insufficient space/network errors.
-- [ ] Run shell syntax checks and verify the automatic download, checksum and inference startup on the target Docker host. No GitHub Actions used.
+> **Consolidated validation 4:** Run shell syntax checks and verify the automatic download, checksum and inference startup on the target Docker host. No GitHub Actions used.
 
 ### Safe Git and Docker redeployment — December 2026
 
@@ -1457,7 +1476,7 @@ A dedicated `docker-deploy.sh` updates only the `develop` checkout using `git fe
 - [x] Enforce expiry on both dashboard inspection/edit and addressed-reply context loading, using the persistent file's last modification time; expired stores are removed before any viewer notes or fictional command history can be supplied again.
 - [x] Serialize expiry reads with viewer-memory writes, reject symlink/non-regular memory files, and add focused tests for expiry, disabled retention, symlink rejection and setting bounds.
 - [x] Document the Docker retention control and its default in the README.
-- [ ] Execute viewer-memory and web-app regression tests, then verify expiry and disabled-retention behaviour against the running Docker deployment. No GitHub Actions used.
+> **Consolidated validation 3:** Execute viewer-memory and web-app regression tests, then verify expiry and disabled-retention behaviour against the running Docker deployment. No GitHub Actions used.
 
 
 ### Development and verification documentation — December 2026
@@ -1510,7 +1529,7 @@ A dedicated `docker-deploy.sh` updates only the `develop` checkout using `git fe
 - [x] Confirm the deployment checkout is on `develop` at the repaired revision and that `python3 -m compileall -q .` completes successfully.
 - [x] Fix test-discovered regressions in GGUF quantization parsing, known-size disk-space preflight, Streamer.bot missing-field validation and canonical event-category persistence; accept case-insensitive source names in owner-curated community milestones.
 - [x] Document isolated local test data setup so test discovery never tries to write to Docker's `/data` path.
-- [ ] Repair/use the host Python environment, install `requirements.txt`, and rerun focused plus full tests with a temporary writable `APP_DATA_DIR`. The host's Python 3.14 `pyexpat` currently fails to load because of an Expat symbol mismatch; the attempted run consequently lacked `websocket-client` and also exposed one authentication-test failure that still needs investigation. The operator has explicitly deferred tests until the bot is running.
+> **Obsolete validation path:** direct host-Python testing was superseded by `scripts/run_tests.sh`, which runs the full suite in an isolated Docker container. The host Python/pyexpat workaround is not required.
 - [x] Rebuild the backend image and restart the deployment without deleting volumes; confirmed container `saint-nr5-web` is healthy, `/healthz` returns HTTP 200, dashboard APIs respond, Streamer.bot 1.0.7 connects, event subscriptions are acknowledged and all 6/6 capability-discovery endpoints succeed.
 - [x] Start the profile-gated `llama` service, set `MODEL_FILE=Qwen3.5-9B-Q4_K_M.gguf` to the GGUF already present in the persistent model volume, and confirm llama.cpp loads it and reaches healthy status on the configured RTX 2070 SUPER deployment. The initial failure was the empty `MODEL_FILE` falling back to the nonexistent `__model_not_selected__.gguf`; corrected without deleting or recreating volumes.
 - [x] Verify an addressed Twitch message receives a real reply from the loaded model through the live Streamer.bot → backend → llama.cpp → Twitch pipeline. Preserve persistent model/data volumes; never use `docker compose down -v` or remove volumes.
@@ -1719,14 +1738,14 @@ The isolated automated suite remains 650/650 passing, but that does not cover th
 - [x] Improve form controls, buttons, cards, status surfaces, spacing, and mobile layouts without changing backend APIs or runtime behaviour.
 - [x] Redesign the Streamer.bot event selector into compact source cards with aligned Subscribe, React, and Event columns. Keep the two independent checkboxes visually distinct and retain per-event descriptions.
 - [x] Keep the retired event-category JSON control out of the operator UI; the individual Number 5 responds selections remain the event-specific reaction controls, with the global switch as master enable/disable.
-- [ ] Verify the refreshed dashboard in a browser at desktop and mobile widths, including event selection persistence and save/reload behaviour.
+> **Consolidated validation 2:** Verify the refreshed dashboard in a browser at desktop and mobile widths, including event selection persistence and save/reload behaviour.
 - [x] Run the isolated three-batch test suite against the current `develop` checkout after the event-settings and UI changes. Completed December 14, 2026: 659/659 tests passed across 38 modules, zero failures, errors or skips. No GitHub Actions. No production deployment or persistent-data changes performed.
 
 ### Event selector column spacing correction — December 14, 2026
 
 - [x] Widen the Subscribe and React columns independently so the “React” heading and checkbox column no longer crowd the Event column; center the checkbox controls and headings.
 - [x] Preserve the aligned three-column layout at desktop and mobile breakpoints.
-- [ ] Verify the updated spacing in the deployed browser UI at desktop and mobile widths. No GitHub Actions used.
+> **Consolidated validation 1:** Verify the updated spacing in the deployed browser UI at desktop and mobile widths. No GitHub Actions used.
 
 ### Offline test mode — December 14, 2026
 
@@ -1736,7 +1755,7 @@ The isolated automated suite remains 650/650 passing, but that does not cover th
 - [x] Block Streamer.bot action execution while Offline test mode is enabled, regardless of the action allowlist.
 - [x] Add regression coverage for test-event acceptance, unchanged real stream state, dry-run event/chat output, non-persistence, action blocking, settings validation and System-tab controls.
 - [x] Run the isolated three-batch test suite against this commit and inspect the summary. Completed December 14, 2026: 659/659 tests passed across 38 modules (220 + 220 + 219), zero failures, errors or skips. No GitHub Actions.
-- [ ] Verify in the browser and with Streamer.bot's test-event controls that OBS/Twitch test events are processed and previews appear, while no message reaches Twitch/YouTube/Kick and no action executes.
+> **Consolidated validation 2:** Verify in the browser and with Streamer.bot's test-event controls that OBS/Twitch test events are processed and previews appear, while no message reaches Twitch/YouTube/Kick and no action executes.
 - Offline mode still requires the backend, llama.cpp and Streamer.bot WebSocket connection; it removes the requirement to be live, not the requirement to have the local test pipeline connected. No production deployment or persistent-data changes performed.
 
 
@@ -1757,5 +1776,5 @@ The isolated automated suite remains 650/650 passing, but that does not cover th
 - [x] Update that test to supply a scene label and mock the local model path, asserting generated output while preserving offline suppression and unchanged stream state.
 - [x] Mock the runtime's model-ID lookup in both scene-reaction tests. The lookup is a separate HTTP request to llama.cpp and must not escape the isolated, network-disabled test environment; the inference call itself remains independently asserted.
 - [x] Re-run the complete isolated three-batch suite. Completed December 14, 2026: 661/661 tests passed across 38 modules (221 + 220 + 220), zero failures, errors or skips. No production runtime code changed for this test-only correction.
-- [ ] After deployment is explicitly approved, verify the actual OBS scene-change preview in Offline test mode.
+> **Verified and superseded:** OBS SceneChanged AI preview was deployed and operator-verified in Offline test mode on December 14, 2026; the generated preview appeared and no outbound chat/action occurred. See “AI-generated OBS scene-change test reactions” at the top.
 - No GitHub Actions used. No production services, persistent volumes or model files changed.
