@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 90.44% (435/481 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).**
+**Roadmap completion: 90.46% (436/482 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).**
 
 ---
 
@@ -14,7 +14,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 ### AI-generated OBS scene-change test reactions — December 14, 2026
 
-**Deployment update — December 14, 2026:** The corrected backend was deployed successfully. Health/readiness checks passed, Streamer.bot reconnected, subscriptions were acknowledged, and capability discovery completed (6/6). The operator reports that OBS scene-change reactions now appear to work in Offline test mode. Final confirmation that the preview is captured without any outbound chat or Streamer.bot action is still pending; the checklist remains open until both are confirmed.
+**Deployment update — December 14, 2026:** The corrected backend was deployed successfully. Health/readiness checks passed, Streamer.bot reconnected, subscriptions were acknowledged, and capability discovery completed (6/6). The operator confirmed that OBS scene-change reactions appear in the Offline preview and no message is sent to Twitch or action executed. Verification completed December 14, 2026.
 
 - [x] Generate offline OBS scene-change reactions through the configured local llama.cpp model using a bounded scene label.
 - [x] Serialize inference with other model generations and retain offline suppression of outbound chat and actions.
@@ -26,6 +26,12 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 - [x] **Add an independent response checkbox to each event** — implemented as a separate per-source/per-event setting in the Streamer.bot event browser. The Subscribe checkbox controls delivery to the application; Number 5 responds is independently opt-in and gates optional event reactions in the runtime. Choices persist separately and hidden/unavailable event categories retain their saved selections. Regression tests added; execution and target-dashboard/runtime verification pending.
 
 ---
+
+### Streamer.bot tab compact layout — December 14, 2026
+
+- [x] Make every discovered event-source category collapsible, showing its event count while collapsed and retaining the existing independent Subscribe and Number 5 responds controls when expanded.
+- [x] Make the complete Guarded Streamer.bot actions and Streamer.bot capabilities sections collapsible without changing their safety defaults, control IDs or API behaviour.
+- [ ] Verify the collapsible sections in the deployed browser UI at desktop and mobile widths, including expanding/collapsing and retaining event selections. No GitHub Actions used.
 
 ## Guiding principles
 
