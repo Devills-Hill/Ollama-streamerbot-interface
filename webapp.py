@@ -1114,6 +1114,7 @@ class Handler(BaseHTTPRequestHandler):
                 updated = update_viewer_digest_item(
                     DATA_DIR / "viewer_conversations", payload["user_id"], payload["index"],
                     payload["action"], payload.get("content", ""),
+                    safe_settings().get("viewer_memory_retention_days", 0),
                 )
                 append_audit_event("viewer_memory_saved", {"operation": "digest_" + str(payload["action"])})
                 self.send_json(200, {"items": updated})
