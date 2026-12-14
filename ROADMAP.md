@@ -12,6 +12,14 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 ## Top priority
 
+### AI-generated OBS scene-change test reactions — December 14, 2026
+
+- [x] Generate offline OBS scene-change reactions through the configured local llama.cpp model using a bounded scene label.
+- [x] Serialize inference with other model generations and retain offline suppression of outbound chat and actions.
+- [x] Add regression coverage for scene-name extraction, model invocation, captured preview, no outbound send, and unchanged stream state.
+- [ ] Run the complete isolated test suite and verify distinct scene changes on the target installation. No GitHub Actions used.
+
+
 - [x] **Add an independent response checkbox to each event** — implemented as a separate per-source/per-event setting in the Streamer.bot event browser. The Subscribe checkbox controls delivery to the application; Number 5 responds is independently opt-in and gates optional event reactions in the runtime. Choices persist separately and hidden/unavailable event categories retain their saved selections. Regression tests added; execution and target-dashboard/runtime verification pending.
 
 ---
