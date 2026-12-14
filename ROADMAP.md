@@ -1482,3 +1482,11 @@ A dedicated `docker-deploy.sh` updates only the `develop` checkout using `git fe
 - [x] Rebuild the backend image and restart the deployment without deleting volumes; confirmed container `saint-nr5-web` is healthy, `/healthz` returns HTTP 200, dashboard APIs respond, Streamer.bot 1.0.7 connects, event subscriptions are acknowledged and all 6/6 capability-discovery endpoints succeed.
 - [x] Start the profile-gated `llama` service, set `MODEL_FILE=Qwen3.5-9B-Q4_K_M.gguf` to the GGUF already present in the persistent model volume, and confirm llama.cpp loads it and reaches healthy status on the configured RTX 2070 SUPER deployment. The initial failure was the empty `MODEL_FILE` falling back to the nonexistent `__model_not_selected__.gguf`; corrected without deleting or recreating volumes.
 - [x] Verify an addressed Twitch message receives a real reply from the loaded model through the live Streamer.bot → backend → llama.cpp → Twitch pipeline. Preserve persistent model/data volumes; never use `docker compose down -v` or remove volumes.
+
+
+### Automated test execution — December 14, 2026
+
+- Initial isolated viewer-test run used the backend image's Python 3.12 environment, a read-only source mount, no network, and no production data/model mounts.
+- 30 tests passed; one relationship-context test exposed a test-fixture mismatch (it omitted the message needed by relevance filtering), and was updated to exercise relevant retrieval.
+- The profile-extraction tests exposed a missing module-level compatibility entry point for the existing `ViewerMemory.merge_owner_editable_fields` implementation; a delegating public wrapper was added.
+- Three test-module import errors remain to resolve: two require the desktop module's Tk dependency in the headless test image, and one is expected to clear with the module-level wrapper. Full-suite execution and regression reruns remain pending. No test-execution checklist item is marked complete yet.
