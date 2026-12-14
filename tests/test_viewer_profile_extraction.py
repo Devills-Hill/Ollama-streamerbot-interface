@@ -50,6 +50,25 @@ class ExplicitViewerProfileExtractionTests(unittest.TestCase):
         self.assertEqual(updated["67890"]["interests"], ["chess"])
         self.assertEqual(updated["12345"]["interests"], ["astronomy"])
 
+    def test_explicit_correction_removes_outdated_learned_interest(self):
+        raw = json.dumps({"12345": {"interests": ["Minecraft", "astronomy"]}})
+        updated = merge_explicit_viewer_facts(raw, "12345", "I don't like Minecraft anymore.")
+        self.assertEqual(updated["12345"]["interests"], ["astronomy"])
+
+    def test_profile_context_only_includes_relevant_facts_and_preferred_name(self):
+        raw = json.dumps({"12345": {
+            "preferred_name": "Boogaa",
+            "interests": ["astronomy", "Minecraft"],
+            "preferences": ["tea over coffee"],
+            "community_jokes": ["the toaster is sentient"],
+        }})
+        from viewer_memory import ViewerMemory
+        context = ViewerMemory.format_viewer_memory_context(raw, "12345", "I found a new planet in astronomy")
+        self.assertIn("Boogaa", context)
+        self.assertIn("astronomy", context)
+        self.assertNotIn("Minecraft", context)
+        self.assertNotIn("toaster", context)
+
     def test_profile_is_saved_through_private_atomic_store(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "viewer_memory.json"
