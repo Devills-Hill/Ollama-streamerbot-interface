@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 90.62% (425/469 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).**
+**Roadmap completion: 91.06% (428/470 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).
 
 ---
 
@@ -17,7 +17,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 - [x] Generate offline OBS scene-change reactions through the configured local llama.cpp model using a bounded scene label.
 - [x] Serialize inference with other model generations and retain offline suppression of outbound chat and actions.
 - [x] Add regression coverage for scene-name extraction, model invocation, captured preview, no outbound send, and unchanged stream state.
-- [ ] Run the complete isolated test suite and verify distinct scene changes on the target installation. No GitHub Actions used.
+- [x] Run the complete isolated three-batch test suite against the corrected scene-reaction implementation. Completed December 14, 2026: 661/661 tests passed across 38 modules (221 + 220 + 220), zero failures, errors or skips. [ ] Verify distinct scene changes on the target installation. No GitHub Actions used.
 
 
 - [x] **Add an independent response checkbox to each event** — implemented as a separate per-source/per-event setting in the Streamer.bot event browser. The Subscribe checkbox controls delivery to the application; Number 5 responds is independently opt-in and gates optional event reactions in the runtime. Choices persist separately and hidden/unavailable event categories retain their saved selections. Regression tests added; execution and target-dashboard/runtime verification pending.
@@ -598,7 +598,6 @@ Added an owner-configured JSON allowlist for up to 30 exact Streamer.bot global 
 
 
 ### Phase 4 progress — owner-facing global allowlist editor
-
 Added a Selected global variables JSON editor to the Streamer.bot tab. The owner can enter and review up to 30 exact variable names; saving validates the JSON and rejects secret-like names. The existing retrieval helper remains explicit-call only and returns bounded scalar values. No automatic polling, persistence of fetched values, or Ollama prompt injection is enabled. The opt-in prompt bridge remains planned. Runtime/UI verification and automated test execution remain outstanding.
 
 
@@ -1197,8 +1196,7 @@ The previous inspection path depended on a second `/tree/{revision}` request, wh
 ### Hugging Face inspection fallback and upstream diagnostics
 
 Repository inspection now retries the standard model-info endpoint without the optional `blobs=true` metadata flag when the Hub explicitly rejects that flag with HTTP 400. The repository's file names and revision remain available from the fallback response; size and LFS checksum are treated as unknown when the Hub omits them, while the downloader retains its GGUF signature and transfer-length checks. Failed upstream requests now log a bounded response-body excerpt (without request headers or full URLs) so a future Hub-side rejection is diagnosable instead of appearing as a generic outage. Added regression coverage for the fallback path. Tests and live Hugging Face inspection remain unverified; no GitHub Actions were used.
-### GGUF inspection state and revision consistency
-The Model Manager now clears any previously inspected model and disables download before inspecting a newly selected repository, preventing stale file selections from remaining downloadable after an inspection failure. Download validation reuses the already-resolved repository metadata rather than issuing a second metadata request, so the public-access check and selected-file catalogue comparison use the same pinned revision and avoid redundant Hub traffic. A regression test asserts metadata reuse. Tests and live Hugging Face inspection remain unverified; no GitHub Actions were used.
+### GGUF inspection state and revision consistencyThe Model Manager now clears any previously inspected model and disables download before inspecting a newly selected repository, preventing stale file selections from remaining downloadable after an inspection failure. Download validation reuses the already-resolved repository metadata rather than issuing a second metadata request, so the public-access check and selected-file catalogue comparison use the same pinned revision and avoid redundant Hub traffic. A regression test asserts metadata reuse. Tests and live Hugging Face inspection remain unverified; no GitHub Actions were used.
 The upstream error-log sanitizer also now collapses actual whitespace correctly before truncating Hugging Face response details, keeping multi-line error bodies readable and bounded. Regression suite execution remains pending.
 
 
@@ -1722,7 +1720,7 @@ The isolated automated suite remains 650/650 passing, but that does not cover th
 - [x] Correct the scene-reaction prompt to use a standard system + user message pair. Keep the scene label bounded and explicitly untrusted; no model, GPU, context-size or inference-server configuration changes.
 - [x] Improve event-reaction failure logs to include the HTTP status and a bounded response-body excerpt, so future inference failures are diagnosable without guessing.
 - [x] Extend the OBS scene-reaction regression test to assert the exact system/user role sequence and that the scene label reaches the user prompt.
-- [ ] Run the complete isolated three-batch test suite against this correction. The previous 659/659 result predates this fix and does not validate it.
+- [x] Run the complete isolated three-batch test suite against this correction. Completed December 14, 2026: 661/661 tests passed across 38 modules (221 + 220 + 220), zero failures, errors or skips. No GitHub Actions used.
 - [ ] Deploy the corrected backend and verify an actual OBS SceneChanged event produces captured AI output in Offline test mode, with no outbound chat or Streamer.bot action.
 - No GitHub Actions used. No production files, volumes or model files changed by this source update.
 
@@ -1732,6 +1730,6 @@ The isolated automated suite remains 650/650 passing, but that does not cover th
 - [x] Inspect both failures from the 661-test run. The older offline SceneChanged test still expected the retired fixed template, although offline OBS scene changes now intentionally use AI inference.
 - [x] Update that test to supply a scene label and mock the local model path, asserting generated output while preserving offline suppression and unchanged stream state.
 - [x] Mock the runtime's model-ID lookup in both scene-reaction tests. The lookup is a separate HTTP request to llama.cpp and must not escape the isolated, network-disabled test environment; the inference call itself remains independently asserted.
-- [ ] Re-run the complete isolated three-batch suite. No production runtime code changed for this test-only correction.
+- [x] Re-run the complete isolated three-batch suite. Completed December 14, 2026: 661/661 tests passed across 38 modules (221 + 220 + 220), zero failures, errors or skips. No production runtime code changed for this test-only correction.
 - [ ] After a passing suite, deploy and verify the actual OBS scene-change preview.
 - No GitHub Actions used. No production services, persistent volumes or model files changed.
