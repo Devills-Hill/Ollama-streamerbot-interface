@@ -117,6 +117,28 @@ class HeadlessRuntimeTests(unittest.TestCase):
             self.assertTrue(any("older retained line" in item["content"] for item in restored.conversation_history))
             self.assertTrue(any("Bob: new line" in item["content"] for item in restored.conversation_history))
 
+
+    def test_chat_history_retention_expires_old_transcript_segments(self):
+        with tempfile.TemporaryDirectory() as directory, patch.dict(
+            "os.environ", {"CHAT_HISTORY_RETENTION_DAYS": "1"},
+        ):
+            data_dir = Path(directory)
+            transcript = data_dir / "chat_history.jsonl"
+            backup = data_dir / "chat_history.jsonl.1"
+            transcript.write_text('{"role":"user","content":"old"}\\n', encoding="utf-8")
+            backup.write_text('{"role":"user","content":"old backup"}\\n', encoding="utf-8")
+            expired = time.time() - 3 * 86400
+            import os
+            os.utime(transcript, (expired, expired))
+            os.utime(backup, (expired, expired))
+            runtime = HeadlessChatbotRuntime(
+                settings_provider=lambda: {"bot_login": "saint_prototype_nr5"},
+                llama_url="http://llama:8080/v1", data_dir=data_dir,
+            )
+            self.assertEqual(runtime.conversation_history, [])
+            self.assertFalse(transcript.exists())
+            self.assertFalse(backup.exists())
+
     def test_runtime_log_callback_failure_does_not_escape_or_lose_log(self):
         runtime = self.make_runtime()
         runtime.on_log = Mock(side_effect=RuntimeError("consumer logger failed"))
