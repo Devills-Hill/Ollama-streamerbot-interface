@@ -52,6 +52,48 @@ class ViewerConversationMemoryTests(unittest.TestCase):
         self.assertIn("astronomy and exoplanets", context)
         self.assertIn("Unrelated topic 7", context)
 
+    def test_long_term_digest_is_created_when_rolling_history_evicts_old_turns(self):
+        for index in range(110):
+            append_viewer_message(
+                self.directory, "12345", "user" if index % 2 == 0 else "assistant",
+                "Boogaa" if index % 2 == 0 else "Number 5",
+                f"Conversation about astronomy exoplanets and telescope discovery {index}",
+            )
+        summary_path = self.directory / "12345.summary.json"
+        self.assertTrue(summary_path.exists())
+        self.assertEqual(summary_path.stat().st_mode & 0o777, 0o600)
+        context = format_viewer_conversation_context(
+            self.directory, "12345", current_message="Any astronomy exoplanet discoveries?"
+        )
+        self.assertIn("LONG-TERM VIEWER CONVERSATION DIGEST", context)
+        self.assertIn("astronomy", context)
+        self.assertIn("Conversation about astronomy", context)
+
+    def test_long_term_digest_is_isolated_and_deleted_with_viewer_history(self):
+        for index in range(105):
+            append_viewer_message(self.directory, "12345", "user", "Boogaa", f"Viewer-specific robotics memory {index}")
+            append_viewer_message(self.directory, "67890", "user", "Other", f"Other viewer football memory {index}")
+        first = format_viewer_conversation_context(self.directory, "12345", current_message="robotics")
+        second = format_viewer_conversation_context(self.directory, "67890", current_message="football")
+        self.assertIn("robotics", first)
+        self.assertNotIn("football", first)
+        self.assertIn("football", second)
+        self.assertNotIn("robotics", second)
+        delete_viewer_history(self.directory, "12345")
+        self.assertFalse((self.directory / "12345.json").exists())
+        self.assertFalse((self.directory / "12345.summary.json").exists())
+        self.assertIn("football", format_viewer_conversation_context(self.directory, "67890"))
+
+    def test_long_term_digest_obeys_inactivity_retention(self):
+        for index in range(101):
+            append_viewer_message(self.directory, "12345", "user", "Boogaa", f"Old retained astronomy turn {index}")
+        summary_path = self.directory / "12345.summary.json"
+        old = time.time() - 3 * 86400
+        os.utime(summary_path, (old, old))
+        context = format_viewer_conversation_context(self.directory, "12345", retention_days=1)
+        self.assertNotIn("LONG-TERM VIEWER CONVERSATION DIGEST", context)
+        self.assertFalse(summary_path.exists())
+
     def test_history_is_bounded_and_file_permissions_are_private(self):
         for index in range(120):
             append_viewer_message(self.directory, "12345", "user", "Boogaa", f"Message {index}")
