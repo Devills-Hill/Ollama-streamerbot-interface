@@ -12,6 +12,7 @@ import hashlib
 import io
 from http import HTTPStatus
 from email.message import Message
+from http.server import BaseHTTPRequestHandler
 import ipaddress
 import logging
 import logging.handlers
