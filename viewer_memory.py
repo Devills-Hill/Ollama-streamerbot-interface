@@ -240,6 +240,7 @@ class ViewerMemory:
     def merge_owner_editable_fields(
         raw: str, user_id: str, preferred_name: str,
         interests: list[str], community_jokes: list[str],
+        preferences: list[str] | None = None,
     ) -> dict[str, dict[str, Any]]:
         """Update desktop-editable fields without discarding PP or relationship history."""
         if not isinstance(user_id, str) or not user_id.isdigit() or not 1 <= len(user_id) <= 32:
@@ -252,6 +253,7 @@ class ViewerMemory:
             "preferred_name": [preferred_name] if preferred_name.strip() else [],
             "interests": interests,
             "community_jokes": community_jokes,
+            "preferences": preferences if preferences is not None else existing.get("preferences", []),
         }
         normalized_owner_values = {
             field: {str(value).strip().casefold() for value in values}
@@ -285,6 +287,7 @@ class ViewerMemory:
             "preferred_name": preferred_name,
             "interests": interests,
             "community_jokes": community_jokes,
+            "preferences": owner_fields["preferences"],
             "fact_provenance": provenance[-200:],
         }
         return ViewerMemory.parse_viewer_memory(json.dumps(records, ensure_ascii=False))
