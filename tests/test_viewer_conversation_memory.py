@@ -86,7 +86,7 @@ class ViewerConversationMemoryTests(unittest.TestCase):
 
     def test_long_term_digest_does_not_retain_obvious_sensitive_disclosures(self):
         for index in range(101):
-            message = "A normal astronomy discussion about exoplanets" if index < 100 else "My email address is viewer@example.com and password is secret"
+            message = "My email address is viewer@example.com and password is secret" if index == 0 else "A normal astronomy discussion about exoplanets"
             append_viewer_message(self.directory, "12345", "user", "Boogaa", message)
         context = format_viewer_conversation_context(self.directory, "12345")
         self.assertNotIn("viewer@example.com", context)
