@@ -1654,3 +1654,17 @@ These corrections are committed to `develop`. They have **not yet been rerun**; 
 - This closes the outstanding isolated full-suite validation gate for the current `develop` checkout, including the test-runner permission/discovery fixes and the two final test corrections.
 - The result is isolated automated validation only. It does not replace a post-deployment smoke test or live Twitch/Streamer.bot verification after any future deployment. No deployment was performed for this test run; production containers, persistent volumes and model files were not changed.
 - No GitHub Actions were used.
+
+
+### Live Docker smoke-check observations — December 14, 2026
+
+The operator inspected the currently running deployment without restarting or rebuilding services. Both Docker services were healthy; backend `/healthz` returned `{"status": "ok"}` and `/readyz` returned `{"status": "ready"}`. Backend logs confirmed Streamer.bot 1.0.7 connected, event subscriptions acknowledged, and capability discovery completed (6/6 endpoints).
+
+The llama.cpp log confirms the configured Qwen3.5-9B model loaded and inference is operational. One request processed a 2,761-token prompt in approximately 84 seconds before its task was cancelled, consistent with the backend's observed 90-second HTTP read timeout. Subsequent smaller requests completed in approximately 0.7–1.7 seconds. Investigate prompt-size/context assembly and request cancellation before changing timeout or GPU settings.
+
+Outstanding live issues observed in backend logs:
+- Viewer lookup raised `LookupError`; the command continued without viewer-specific memory. Investigate the lookup failure and verify stable numeric Twitch identity, data-store availability and fail-open behaviour.
+- Stored `temperature` and `top_k` settings were rejected by settings validation. Identify the source/legacy schema and reconcile persisted settings safely without discarding unrelated valid settings.
+- Run a controlled real Twitch event test (Follow first), verifying event receipt, opt-in gates, inference completion and outbound chat reply. Also verify unchecked events remain silent.
+
+The isolated automated suite remains 650/650 passing, but that does not cover these live data/configuration conditions. No production service was restarted, rebuilt or modified; persistent volumes and model files were untouched. No GitHub Actions were used.
