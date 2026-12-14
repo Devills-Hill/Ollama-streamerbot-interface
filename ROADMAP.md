@@ -130,6 +130,7 @@ The three deeper character-engine items below are now implemented. This remains 
 - [x] Extract only clear first-person self-descriptions from public chat: preferred name, directly stated interests/favourites/preferences, and explicitly labelled community running jokes. Ignore ambiguous statements and never infer facts from conversational context.
 - [x] Reject sensitive disclosures and unsafe note content; deduplicate and bound profile fields, preserve owner-curated values, and never replace an owner-set preferred name.
 - [x] Merge profile updates into the existing numeric-Twitch-ID viewer store using its lock-protected atomic mode-0600 writer; the existing viewer-memory toggle and delete/retention controls govern the profile.
+- [x] Apply the configured per-viewer inactivity-retention setting to each conversation history as well as the profile store; zero continues to disable expiry.
 - [ ] Verify extracted facts, owner overrides, cross-viewer isolation and deletion in the live Docker/Twitch deployment. No GitHub Actions used.
 
 ### Persistent individual viewer conversation memory — December 14, 2026
