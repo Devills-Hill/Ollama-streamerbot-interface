@@ -37,10 +37,12 @@ class WaitressWSGIAdapterTests(unittest.TestCase):
 
         environ = {}
         setup_testing_defaults(environ)
+        from urllib.parse import urlsplit
+        parsed = urlsplit(path)
         environ.update({
             "REQUEST_METHOD": method,
-            "PATH_INFO": path,
-            "QUERY_STRING": "",
+            "PATH_INFO": parsed.path,
+            "QUERY_STRING": parsed.query,
             "SERVER_NAME": "127.0.0.1",
             "HTTP_HOST": "127.0.0.1",
             "REMOTE_ADDR": "127.0.0.1",
@@ -67,6 +69,39 @@ class WaitressWSGIAdapterTests(unittest.TestCase):
         captured, body = self._request("/api/health")
         self.assertTrue(captured["status"].startswith("401 "))
         self.assertEqual(json.loads(body), {"error": "Authentication required"})
+
+    def test_viewer_fact_endpoint_filters_and_returns_source_provenance(self):
+        record = {
+            "12345": {
+                "interests": ["astronomy", "cooking"],
+                "fact_provenance": [
+                    {"field": "interests", "value": "astronomy", "origin": "viewer_explicit",
+                     "source_message": "I love astronomy.", "observed_at": 1700000000,
+                     "confidence": 0.9, "status": "active"},
+                    {"field": "interests", "value": "cooking", "origin": "viewer_explicit",
+                     "source_message": "I enjoy cooking.", "observed_at": 1700000001,
+                     "confidence": 0.9, "status": "active"},
+                ],
+            },
+        }
+        with patch("webapp.read_viewer_memory", return_value=record):
+            captured, body = self._request(
+                "/api/v1/viewer-facts?user_id=12345&q=astronomy",
+                headers={"Authorization": "Bearer " + webapp.TOKEN},
+            )
+        self.assertTrue(captured["status"].startswith("200 "))
+        payload = json.loads(body)
+        self.assertEqual(payload["profile"]["interests"], ["astronomy", "cooking"])
+        self.assertEqual(len(payload["facts"]), 1)
+        self.assertEqual(payload["facts"][0]["source_message"], "I love astronomy.")
+
+    def test_viewer_fact_endpoint_requires_numeric_stable_id(self):
+        captured, body = self._request(
+            "/api/v1/viewer-facts?user_id=alice",
+            headers={"Authorization": "Bearer " + webapp.TOKEN},
+        )
+        self.assertTrue(captured["status"].startswith("400 "))
+        self.assertIn("invalid", json.loads(body)["error"])
 
     def test_wsgi_adapter_rejects_non_local_host(self):
         captured, body = self._request("/healthz", headers={"Host": "attacker.example"})
