@@ -1226,7 +1226,10 @@ class Handler(BaseHTTPRequestHandler):
                 except (RuntimeError, requests.RequestException, ValueError) as exc:
                     self.send_json(502, {"error": f"Number 5 generation failed: {type(exc).__name__}: {exc}"[:240]})
                     return
-                self.send_json(200, {"reply": reply})
+                self.send_json(200, {
+                    "reply": reply,
+                    "offline_mode": runtime.snapshot().get("offline_mode") is True,
+                })
                 return
             if self.path == "/api/v1/models/details":
                 if not isinstance(payload, dict) or set(payload) != {"repo_id"} or not isinstance(payload["repo_id"], str):
