@@ -1610,3 +1610,11 @@ The latest isolated run completed 650 tests with **3 failures and 0 errors**. Th
 
 These corrections are committed to `develop`. They have **not yet been rerun**; do not mark validation complete until the isolated test runner confirms the result. Production services, model files and persistent volumes remain untouched. No GitHub Actions were used.
 
+
+
+### Three-batch test reporting — December 14, 2026
+
+- [x] Add a deterministic three-batch test runner that discovers the complete unittest suite, keeps each test module together, and balances modules across three batches by test count.
+- [x] Save detailed verbose output and tracebacks separately as `test-results/batch-1.log`, `batch-2.log`, and `batch-3.log`; print and save a concise `SUMMARY.txt` suitable for pasting into ChatGPT.
+- [x] Update `scripts/run_tests.sh` to create and mount only the dedicated test-results directory as writable. The source remains read-only, networking is disabled, and production volumes/models/containers are not touched.
+- [ ] Run the revised three-batch runner on the operator's host and inspect all three batch logs; implementation is committed but not yet execution-verified. No GitHub Actions used.
