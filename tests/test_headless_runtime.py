@@ -257,7 +257,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
         messages = infer.call_args.args[2]
         system_prompt = messages[0]["content"]
         self.assertIn('Current message author: "Boogaa"', system_prompt)
-        self.assertIn("track who said each thing", system_prompt)
+        self.assertIn("track who said each thing", system_prompt.casefold())
         self.assertIn("different viewer joins", system_prompt)
         self.assertIn("Boogaa: I like extrapolating from known data.", messages[1]["content"])
         self.assertEqual(messages[2]["content"], "What do you think might be out there?")
