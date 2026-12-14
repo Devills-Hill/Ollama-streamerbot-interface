@@ -253,8 +253,9 @@ class ViewerMemory:
             "preferred_name": [preferred_name] if preferred_name.strip() else [],
             "interests": interests,
             "community_jokes": community_jokes,
-            "preferences": preferences if preferences is not None else existing.get("preferences", []),
         }
+        if preferences is not None:
+            owner_fields["preferences"] = preferences
         normalized_owner_values = {
             field: {str(value).strip().casefold() for value in values}
             for field, values in owner_fields.items()
@@ -287,7 +288,7 @@ class ViewerMemory:
             "preferred_name": preferred_name,
             "interests": interests,
             "community_jokes": community_jokes,
-            "preferences": owner_fields["preferences"],
+            **({"preferences": preferences} if preferences is not None else {}),
             "fact_provenance": provenance[-200:],
         }
         return ViewerMemory.parse_viewer_memory(json.dumps(records, ensure_ascii=False))
