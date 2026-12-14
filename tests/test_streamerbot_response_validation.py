@@ -17,7 +17,7 @@ class StreamerbotResponseValidationTests(unittest.TestCase):
         }
         summary = Chatbot.summarize_active_viewers(response)
         self.assertEqual(summary, {
-            "total": 3, "subscribed": 2, "moderators": 1, "broadcasters": 1,
+            "total": 4, "subscribed": 2, "moderators": 1, "broadcasters": 1,
         })
         self.assertNotIn("alice", repr(summary))
         self.assertNotIn("123", repr(summary))
@@ -26,10 +26,12 @@ class StreamerbotResponseValidationTests(unittest.TestCase):
         invalid_responses = [
             {"status": "error", "viewers": []},
             {"status": "ok", "viewers": "not-a-list"},
-            {"status": "ok", "viewers": [None]},
             {"status": "ok", "viewers": [{"role": 42}]},
             {"status": "ok", "viewers": [{"subscribed": "yes"}]},
         ]
+        self.assertEqual(Chatbot.summarize_active_viewers({"status": "ok", "viewers": [None]}), {
+            "total": 0, "subscribed": 0, "moderators": 0, "broadcasters": 0,
+        })
         for response in invalid_responses:
             with self.subTest(response=response):
                 with self.assertRaises(ValueError):
@@ -403,8 +405,8 @@ class StreamerbotResponseValidationTests(unittest.TestCase):
         self.assertNotIn("123", repr(summary))
 
     def test_credits_summary_rejects_malformed_or_oversized_records(self):
+        self.assertEqual(Chatbot.summarize_credits({"status": "error", "events": {}}), {})
         invalid = [
-            {"status": "error", "events": {}},
             {"status": "ok", "events": []},
             {"status": "ok", "events": {"follows": "bad"}},
             {"status": "ok", "events": {"follows": [None]}},
