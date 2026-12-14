@@ -976,7 +976,7 @@ class Handler(BaseHTTPRequestHandler):
             with RUNTIME_LOCK:
                 runtime = RUNTIME
             self.send_json(200, {"runtime": runtime.snapshot() if runtime else {"running": False, "connected": False, "stream_live": False, "stream_state": "unknown"}})
-        elif self.path == "/api/v1/viewer-history":
+        elif urlsplit(self.path).path == "/api/v1/viewer-history":
             try:
                 query = parse_qs(urlsplit(self.path).query)
                 user_id = query.get("user_id", [""])[0]
