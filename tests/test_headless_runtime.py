@@ -964,7 +964,6 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime.settings_provider = lambda: {
             "event_reactions_enabled": True,
             "event_response_events_json": "{}",
-            "event_reaction_categories_json": '["community"]',
             "event_reaction_cooldown_seconds": 120,
             "event_reaction_max_per_hour": 2,
         }
@@ -975,7 +974,6 @@ class HeadlessRuntimeTests(unittest.TestCase):
             runtime.settings_provider = lambda: {
                 "event_reactions_enabled": True,
                 "event_response_events_json": '{"twitch":["follow"]}',
-                "event_reaction_categories_json": '["community"]',
                 "event_reaction_cooldown_seconds": 120,
                 "event_reaction_max_per_hour": 2,
             }
@@ -986,7 +984,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
                 time.sleep(0.01)
             send.assert_called_once()
 
-    def test_event_reactions_require_opt_in_and_supported_category(self):
+    def test_event_reactions_require_master_opt_in_and_per_event_selection(self):
         runtime = self.make_runtime()
         runtime.connected.set()
         runtime.stream_live.set()
@@ -1007,6 +1005,23 @@ class HeadlessRuntimeTests(unittest.TestCase):
                 "event_reaction_cooldown_seconds": 120,
                 "event_reaction_max_per_hour": 2,
             }
+            runtime._maybe_react_to_event("Twitch", "Follow")
+            self.assertTrue(send_done.wait(1))
+        send.assert_called_once()
+
+    def test_legacy_reaction_category_setting_does_not_override_event_checkbox(self):
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        runtime.stream_live.set()
+        runtime.settings_provider = lambda: {
+            "event_reactions_enabled": True,
+            "event_response_events_json": '{"Twitch":["Follow"]}',
+            "event_reaction_categories_json": "[]",
+            "event_reaction_cooldown_seconds": 1,
+            "event_reaction_max_per_hour": 2,
+        }
+        send_done = __import__("threading").Event()
+        with patch.object(runtime, "_send_runtime_message", side_effect=lambda *args, **kwargs: send_done.set() or True) as send:
             runtime._maybe_react_to_event("Twitch", "Follow")
             self.assertTrue(send_done.wait(1))
         send.assert_called_once()
