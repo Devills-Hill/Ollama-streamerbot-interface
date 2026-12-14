@@ -157,6 +157,22 @@ class ViewerConversationMemoryTests(unittest.TestCase):
         after = update_viewer_digest_item(self.directory, "12345", 0, "delete")
         self.assertEqual(len(after), before - 1)
 
+    def test_digest_edit_obeys_configured_inactivity_retention(self):
+        for index in range(110):
+            append_viewer_message(
+                self.directory, "12345", "user", "Boogaa",
+                f"Distinctive astronomy exoplanet telescope discussion number {index}",
+            )
+        summary_path = self.directory / "12345.summary.json"
+        self.assertTrue(summary_path.exists())
+        expired_at = time.time() - (3 * 86400)
+        os.utime(summary_path, (expired_at, expired_at))
+        with self.assertRaisesRegex(ValueError, "no longer exists"):
+            update_viewer_digest_item(
+                self.directory, "12345", 0, "pin", retention_days=1,
+            )
+        self.assertFalse(summary_path.exists())
+
     def test_digest_management_rejects_bad_identity_and_actions(self):
         self.assertEqual(list_viewer_digests(self.directory / "missing"), {})
         with self.assertRaises(ValueError):
