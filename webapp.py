@@ -979,6 +979,25 @@ class Handler(BaseHTTPRequestHandler):
             with RUNTIME_LOCK:
                 runtime = RUNTIME
             self.send_json(200, {"runtime": runtime.snapshot() if runtime else {"running": False, "connected": False, "stream_live": False, "stream_state": "unknown"}})
+        elif urlsplit(self.path).path == "/api/v1/viewer-facts":
+            try:
+                query = parse_qs(urlsplit(self.path).query)
+                user_id = query.get("user_id", [""])[0]
+                search_text = query.get("q", [""])[0][:300].casefold()
+                if not user_id.isdigit() or not 1 <= len(user_id) <= 32:
+                    raise ValueError("A numeric stable Twitch user ID is required.")
+                record = read_viewer_memory().get(user_id, {})
+                fields = ("preferred_name", "interests", "preferences", "community_jokes",
+                          "relationship_context", "shared_moments")
+                profile = {field: record[field] for field in fields if field in record}
+                facts = record.get("fact_provenance", [])
+                if search_text:
+                    facts = [fact for fact in facts if search_text in " ".join(
+                        str(fact.get(key, "")) for key in ("field", "value", "origin", "source_message", "status")
+                    ).casefold()]
+                self.send_json(200, {"user_id": user_id, "profile": profile, "facts": facts})
+            except (OSError, ValueError, TypeError):
+                self.send_json(400, {"error": "Viewer identity or stored fact provenance is invalid"})
         elif urlsplit(self.path).path == "/api/v1/viewer-history":
             try:
                 query = parse_qs(urlsplit(self.path).query)
