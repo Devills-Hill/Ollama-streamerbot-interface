@@ -347,3 +347,13 @@ def update_viewer_digest_item(
                 raise ValueError("Viewer summary must be a regular, non-symlink file.")
             path.unlink()
         return items
+
+
+def read_viewer_history(
+    directory: str | Path, user_id: str, retention_days: int = 0,
+) -> list[dict[str, Any]]:
+    """Read the bounded recent timeline for one exact stable viewer identity."""
+    identity = _identity(user_id)
+    folder = Path(directory)
+    with _LOCK:
+        return _read(folder / (identity + ".json"), retention_days)
