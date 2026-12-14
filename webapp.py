@@ -1339,6 +1339,7 @@ class WSGIHandlerAdapter(Handler):
         self._status = 500
         self._response_headers = []
         self._body = io.BytesIO()
+        self.wfile = self._body
 
     def send_response(self, status, message=None):
         self._status = int(status)
