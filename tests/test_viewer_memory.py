@@ -37,7 +37,9 @@ class ViewerMemoryTests(unittest.TestCase):
                     "shared_moments": ["Celebrated the stream's first robot build"]},
             "1002": {"preferred_name": "Grace"},
         })
-        context = ViewerMemory.format_viewer_memory_context(raw, "1001")
+        context = ViewerMemory.format_viewer_memory_context(
+            raw, "1001", "Let us talk about robotics and the first robot build."
+        )
         self.assertIn("Regular robotics collaborator", context)
         self.assertIn("first robot build", context)
         self.assertNotIn("Regular robotics collaborator", ViewerMemory.format_viewer_memory_context(raw, "1002"))
