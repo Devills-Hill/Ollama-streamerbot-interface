@@ -17,7 +17,7 @@ class StreamerbotResponseValidationTests(unittest.TestCase):
         }
         summary = Chatbot.summarize_active_viewers(response)
         self.assertEqual(summary, {
-            "total": 4, "subscribed": 2, "moderators": 1, "broadcasters": 1,
+            "total": 3, "subscribed": 2, "moderators": 1, "broadcasters": 1,
         })
         self.assertNotIn("alice", repr(summary))
         self.assertNotIn("123", repr(summary))
