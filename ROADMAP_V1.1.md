@@ -144,6 +144,146 @@ The UI must distinguish application configuration from host/container infrastruc
 - [ ] Where an infrastructure value has a safe application-level equivalent, expose only that supported abstraction and explain its limits.
 - [ ] Never imply that selecting a GPU in the UI installs drivers or changes host hardware support.
 
+## V1.1 — Operator experience, reliability and extensibility
+
+The following capabilities extend the configuration work above. They are planned scope, not claims about existing functionality. Priority labels guide sequencing; they do not imply that lower-priority work is optional.
+
+### 8. Configuration profiles and presets — High
+
+- [ ] Create named configuration profiles for common operating modes, including Normal Streaming, Quiet Stream, High Energy, Offline Testing, CPU-only fallback and Low Resource.
+- [ ] Allow a profile to bundle supported model/hardware choices, character/personality settings, inference parameters, event reactions, cooldowns and memory behaviour.
+- [ ] Support creating, duplicating, renaming, editing, exporting and deleting profiles with clear confirmation.
+- [ ] Keep Twitch/Streamer.bot credentials and other secrets separate from profiles; never include secrets in ordinary profile exports.
+- [ ] Show a before/after summary and identify settings that take effect immediately versus those requiring a controlled restart.
+- [ ] Validate a profile as a whole before applying it; preserve the last known-good configuration and provide rollback.
+- [ ] Provide a safe default profile and make the active profile visible throughout the dashboard.
+
+### 9. Hardware detection and automatic optimisation — High
+
+- [ ] Detect and display available CPU, GPU, RAM and VRAM information where the host/container exposes it reliably.
+- [ ] Offer an explainable recommended configuration for backend, CPU threads, GPU offload and context size based on detected hardware and selected model.
+- [ ] Provide distinct Automatic/Recommended and Manual modes; manual choices must never be silently overwritten.
+- [ ] Explain trade-offs between response quality, context capacity, speed and resource consumption.
+- [ ] Warn before applying settings likely to exceed available memory or make the inference service unstable.
+- [ ] Provide conservative fallback guidance when GPU support is unavailable or fails, including CPU-only operation where supported.
+- [ ] Show detected values, recommended values, effective values and the reason for any enforced limit separately.
+- [ ] Never attempt to install drivers, change host operating-system settings or modify physical hardware.
+
+### 10. Backup and restore centre — Critical
+
+- [ ] Provide a dashboard view of available backups, timestamps, sizes, included data and backup status.
+- [ ] Support on-demand backups of application configuration, character definition, profiles and supported viewer-memory/continuity data.
+- [ ] Support optional scheduled backups with configurable frequency and retention limits.
+- [ ] Provide restore-point selection and a pre-restore summary of what will be replaced.
+- [ ] Validate backup format/schema and compatibility before restore; offer a dry-run/inspection step where practical.
+- [ ] Create a safety backup of current state before any restore operation.
+- [ ] Preserve current data if backup validation or restore fails; provide a clear recovery path.
+- [ ] Redact or separately protect credentials, tokens and other secrets; never expose them in backup listings, logs or ordinary exports.
+- [ ] Exclude model binaries by default to avoid needless duplication; make model inclusion an explicit, clearly explained optional choice.
+- [ ] Never delete Docker volumes, model directories or unrelated backups as part of backup rotation or restore.
+
+### 11. Integration and capability manager — High
+
+- [ ] Add a capability overview for supported components and integrations, initially covering local inference/model management, Twitch, Streamer.bot, OBS-related event handling and viewer memory where implemented.
+- [ ] Show each capability's availability, enabled/disabled state, connection/health state, required dependencies, permission scope and last successful operation where known.
+- [ ] Distinguish unavailable, unsupported, not configured, disconnected, disabled and unhealthy states instead of presenting them as the same error.
+- [ ] Explain which dashboard features depend on each capability and link to the relevant setup/diagnostic section.
+- [ ] Provide safe enable/disable and connection-test controls where supported, with no unintended public messages or real actions.
+- [ ] Make permission grants and action scopes explicit and least-privilege by default.
+- [ ] Do not claim an integration is supported until its implementation and acceptance tests exist.
+- [ ] Keep future integrations modular; do not allow arbitrary third-party code or unrestricted execution through a capability manifest.
+
+### 12. Diagnostics and troubleshooting centre — Critical
+
+- [ ] Provide a consolidated health view for the backend, llama.cpp/model, Twitch, Streamer.bot and other implemented capabilities.
+- [ ] Show actionable connection details such as WebSocket connectivity, authentication state, subscription status, model readiness and recent inference failures where available.
+- [ ] Surface recent errors with timestamps, affected component, severity and operator-focused remediation guidance.
+- [ ] Include resource and inference bottleneck indicators when reliable measurements are available.
+- [ ] Provide a safe diagnostic report that can be copied/exported for support.
+- [ ] Redact Twitch credentials, WebSocket/API tokens, authorization headers, private viewer content and other sensitive values from diagnostic output.
+- [ ] Distinguish current failures from historical warnings and avoid presenting stale status as live.
+- [ ] Include a safe self-check/test action for each supported subsystem; tests must not unexpectedly send public chat, execute real Streamer.bot actions or interrupt the running bot.
+- [ ] Keep diagnostics read-only by default; any repair action must describe its effect and require explicit operator initiation.
+
+### 13. Prompt laboratory and response preview — High
+
+- [ ] Provide a sandbox for drafting character instructions, owner guidance and supported prompt components without immediately changing the live bot.
+- [ ] Preview the effective prompt with system-owned identity/safety instructions protected and secrets/private viewer data excluded.
+- [ ] Run test prompts against the selected local model and show generated responses without posting to Twitch or triggering real actions.
+- [ ] Support comparison of candidate prompts and, where practical, models/settings using the same test inputs.
+- [ ] Show relevant generation settings alongside each result so comparisons are reproducible.
+- [ ] Allow successful drafts to be saved as named presets or promoted to the active character/configuration through an explicit apply action.
+- [ ] Support discard, restore and version history for drafts.
+- [ ] Keep test transcripts local, bounded and subject to clear retention/deletion controls.
+
+### 14. Central permissions, action controls and emergency stop — Critical
+
+- [ ] Provide one central view of permissions and outbound capabilities, including Twitch chat output, event reactions, Streamer.bot actions, OBS-related actions, commands and memory writes where supported.
+- [ ] Show the scope and effect of every permission, with conservative defaults and explicit opt-in for potentially disruptive actions.
+- [ ] Provide a prominent global emergency stop that immediately blocks all outbound messages and external action side effects.
+- [ ] Keep the emergency stop distinct from Offline Test Mode: Offline mode is for controlled testing, while emergency stop is an operator override that takes precedence over normal operating modes.
+- [ ] Ensure the emergency stop remains active across reconnects and configuration/profile changes until the operator explicitly clears it.
+- [ ] Show clearly when the stop is active and which operations are being suppressed.
+- [ ] Ensure internal diagnostics and safe local testing remain available while outbound effects are blocked.
+- [ ] Test races, reconnects, queued messages and pending actions so the stop cannot be bypassed by work already in progress.
+- [ ] Require explicit confirmation for clearing the emergency stop and for expanding high-impact permissions.
+
+### 15. Application update and migration manager — High
+
+- [ ] Display the installed application version and, where a supported release source is configured, whether a newer version is available.
+- [ ] Present release notes, compatibility information and required configuration/data migrations before an update.
+- [ ] Provide a pre-update backup checkpoint and verify it before proceeding.
+- [ ] Validate update prerequisites and report the exact planned application changes and affected components.
+- [ ] Support a controlled, operator-initiated update path that does not depend on GitHub Actions.
+- [ ] Keep model files, viewer data, configuration and backups intact during application updates.
+- [ ] Provide a documented rollback path to the previous application version where technically safe, including compatible configuration restoration.
+- [ ] Detect interrupted or incomplete updates and preserve a recoverable last-known-good state.
+- [ ] Never silently update production or restart services without clear operator consent and an explanation of impact.
+
+### 16. Usage and performance analytics — Medium
+
+- [ ] Provide an overview of messages received/responded to, event reactions, inference latency, token usage and failures where those metrics are available.
+- [ ] Show trends over selectable time ranges without implying precision beyond the underlying measurements.
+- [ ] Include model/backend utilisation and resource trends where supported by reliable telemetry.
+- [ ] Distinguish generated, suppressed, failed and successfully delivered responses.
+- [ ] Make collection optional/configurable where appropriate and explain what is recorded.
+- [ ] Minimise viewer-identifying data; do not turn analytics into unnecessary viewer profiling or expose private conversation content.
+- [ ] Provide bounded retention, clear deletion controls and privacy-safe exports.
+- [ ] Ensure analytics collection does not materially degrade inference or the running bot.
+
+### 17. First-time setup and recovery wizard — High
+
+- [ ] Provide a guided first-run setup for hardware/inference, model selection, character identity, Twitch, Streamer.bot, event reactions and memory.
+- [ ] Include preflight checks for required services, model availability, connection settings and supported hardware.
+- [ ] Validate each step and explain errors in operator-friendly language with links to relevant settings.
+- [ ] Include a safe local inference test and Offline event-reaction test before enabling live outbound behaviour.
+- [ ] Summarise the resulting configuration and show unresolved warnings before completion.
+- [ ] Allow users to skip optional steps, use manual configuration and resume an incomplete setup later.
+- [ ] Detect existing installations and offer a non-destructive setup/recovery path rather than overwriting working settings.
+- [ ] Never require a live Twitch message or real external action to complete the wizard.
+
+### 18. Modular capability architecture — Architectural priority
+
+- [ ] Define clear internal interfaces for inference backends, model management, chat platforms, event sources, memory providers and action handlers.
+- [ ] Keep the dashboard capability catalogue driven by supported capability metadata rather than hard-coded assumptions wherever practical.
+- [ ] Define versioned capability manifests describing compatibility, dependencies, configuration schema and required permissions.
+- [ ] Validate manifests and permission scopes before enabling a capability.
+- [ ] Isolate failures so an unavailable optional integration does not take down core inference or unrelated integrations.
+- [ ] Make capability status, compatibility and configuration discoverable in the dashboard.
+- [ ] Establish extension boundaries that prohibit arbitrary host shell execution, unrestricted filesystem access or implicit privilege escalation.
+- [ ] Treat future Discord, YouTube and additional OBS/platform integrations as separate planned capabilities requiring their own implementation and acceptance tests; do not imply they are included in V1.1 merely because the architecture supports extension.
+
+## Priority and delivery order
+
+The recommended delivery order is:
+
+1. **Critical foundation:** backup/restore, diagnostics/troubleshooting, central permissions and emergency stop.
+2. **High-value operator controls:** configuration profiles, hardware detection/optimisation, capability manager and first-time setup wizard.
+3. **Configuration quality:** prompt laboratory and update/migration manager.
+4. **Longer-term visibility and extensibility:** privacy-preserving analytics and modular capability architecture.
+
+Dependencies should be respected: establish reliable settings/schema and backup/restore foundations before profile import/export or automated migrations; establish permission boundaries before adding more external capabilities; build diagnostics alongside each subsystem rather than postponing all diagnostics to the end.
+
 ## V1.1 validation and acceptance
 
 - [ ] Add unit/API tests for every new setting, validation boundary, persistence path, migration and reset behaviour.
