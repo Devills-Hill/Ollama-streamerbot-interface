@@ -242,11 +242,32 @@ class ViewerMemory:
             raise ValueError("A numeric Twitch user ID is required.")
         records = ViewerMemory.parse_viewer_memory(raw)
         existing = records.get(user_id, {})
+        provenance = list(existing.get("fact_provenance", []))
+        now = time.time()
+        owner_fields = {
+            "preferred_name": [preferred_name] if preferred_name.strip() else [],
+            "interests": interests,
+            "community_jokes": community_jokes,
+        }
+        provenance = [
+            {**fact, "status": "superseded"}
+            if fact.get("origin") == "owner" and fact.get("field") in owner_fields
+            and fact.get("status") == "active" else fact
+            for fact in provenance
+        ]
+        for field, values in owner_fields.items():
+            for value in values:
+                provenance.append({
+                    "field": field, "value": value.strip(), "origin": "owner",
+                    "source_message": "", "observed_at": now,
+                    "confidence": 1.0, "status": "active",
+                })
         records[user_id] = {
             **existing,
             "preferred_name": preferred_name,
             "interests": interests,
             "community_jokes": community_jokes,
+            "fact_provenance": provenance[-200:],
         }
         return ViewerMemory.parse_viewer_memory(json.dumps(records, ensure_ascii=False))
 
@@ -502,18 +523,25 @@ def merge_explicit_viewer_facts(raw: str, user_id: str, message: str) -> dict[st
         match = re.search(pattern, message, re.IGNORECASE)
         if match:
             corrected.append(match.group(1).strip(" ,;:-").casefold())
+    provenance = list(existing.get("fact_provenance", []))
     if corrected:
         for field in ("interests", "preferences"):
             values = list(existing.get(field, []))
-            remaining = [item for item in values if not any(
-                old == item.casefold() or old in item.casefold() or item.casefold() in old
-                for old in corrected
+            learned_values = {
+                fact.get("value", "").casefold() for fact in provenance
+                if fact.get("field") == field and fact.get("origin") == "viewer_explicit"
+                and fact.get("status") == "active"
+            }
+            remaining = [item for item in values if not (
+                item.casefold() in learned_values and any(
+                    old == item.casefold() or old in item.casefold() or item.casefold() in old
+                    for old in corrected
+                )
             )]
             if remaining:
                 existing[field] = remaining
             else:
                 existing.pop(field, None)
-    provenance = list(existing.get("fact_provenance", []))
     now = time.time()
     if "preferred_name" in extracted and not existing.get("preferred_name"):
         existing["preferred_name"] = extracted["preferred_name"]
