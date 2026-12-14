@@ -215,6 +215,10 @@ class ViewerMemory:
                     raise ValueError(f"Viewer {user_id}: invalid provenance value.")
                 if not isinstance(fact["source_message"], str) or len(fact["source_message"]) > 2000:
                     raise ValueError(f"Viewer {user_id}: invalid provenance source message.")
+                try:
+                    ViewerMemory.validate_viewer_note_text(fact["source_message"])
+                except ValueError as exc:
+                    raise ValueError(f"Viewer {user_id}: provenance source contains unsafe content.") from exc
                 if not isinstance(fact["observed_at"], (int, float)) or isinstance(fact["observed_at"], bool) or fact["observed_at"] < 0:
                     raise ValueError(f"Viewer {user_id}: invalid provenance timestamp.")
                 if not isinstance(fact["confidence"], (int, float)) or isinstance(fact["confidence"], bool) or not 0 <= fact["confidence"] <= 1:
@@ -543,11 +547,16 @@ def merge_explicit_viewer_facts(raw: str, user_id: str, message: str) -> dict[st
             else:
                 existing.pop(field, None)
     now = time.time()
+    source_message = str(message)[:2000]
+    try:
+        ViewerMemory.validate_viewer_note_text(source_message)
+    except ValueError:
+        source_message = ""
     if "preferred_name" in extracted and not existing.get("preferred_name"):
         existing["preferred_name"] = extracted["preferred_name"]
         provenance.append({
             "field": "preferred_name", "value": extracted["preferred_name"],
-            "origin": "viewer_explicit", "source_message": str(message)[:2000],
+            "origin": "viewer_explicit", "source_message": source_message,
             "observed_at": now, "confidence": 0.9, "status": "active",
         })
     for field in ("interests", "preferences", "community_jokes"):
@@ -562,7 +571,7 @@ def merge_explicit_viewer_facts(raw: str, user_id: str, message: str) -> dict[st
                 known.add(item.casefold())
                 provenance.append({
                     "field": field, "value": item, "origin": "viewer_explicit",
-                    "source_message": str(message)[:2000], "observed_at": now,
+                    "source_message": source_message, "observed_at": now,
                     "confidence": 0.9, "status": "active",
                 })
         if current:
