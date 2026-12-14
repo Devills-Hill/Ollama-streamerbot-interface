@@ -604,3 +604,15 @@ def merge_explicit_viewer_facts(raw: str, user_id: str, message: str) -> dict[st
     existing["fact_provenance"] = provenance[-200:]
     records[user_id] = existing
     return ViewerMemory.parse_viewer_memory(json.dumps(records, ensure_ascii=False))
+
+
+
+def merge_owner_editable_fields(
+    raw: str, user_id: str, preferred_name: str,
+    interests: list[str], community_jokes: list[str],
+    preferences: list[str] | None = None,
+) -> dict[str, dict[str, Any]]:
+    """Public module-level wrapper for owner-managed viewer profile reconciliation."""
+    return ViewerMemory.merge_owner_editable_fields(
+        raw, user_id, preferred_name, interests, community_jokes, preferences,
+    )
