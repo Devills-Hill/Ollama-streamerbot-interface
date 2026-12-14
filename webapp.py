@@ -1371,7 +1371,7 @@ class WSGIHandlerAdapter(Handler):
             }
             payload = "data: " + json.dumps({
                 "runtime": snapshot, "download": model_download_snapshot(),
-            }) + "\\n\\n"
+            }) + "\n\n"
             yield payload.encode("utf-8")
             time.sleep(1)
 
