@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 90.30% (326/361 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).
+**Roadmap completion: 90.11% (328/364 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).
 
 ---
 
@@ -124,6 +124,12 @@ The three deeper character-engine items below are now implemented. This remains 
 - [x] Stop starting the proactive/quiet-period sender so silence or ambient chat can never trigger an unsolicited bot message.
 - [x] Keep event reactions opt-in: the global event-reactions switch, exact source/event checkbox selection and allowed event category must all permit the event. Explicitly selected StreamOffline events can also be delivered after the stream state changes to offline.
 - [ ] Verify on the live Streamer.bot installation that unchecked events and ordinary chat produce no outbound messages, while a mention and each checked event produce exactly the intended response. No GitHub Actions used.
+
+### Speaker attribution and conversational turn-taking — December 14, 2026
+
+- [x] Add explicit current-speaker metadata to every addressed-reply prompt, separate from untrusted viewer text, so Number 5 knows which chatter authored the message it is answering.
+- [x] Teach the shared character voice guide to track named speakers, distinguish viewer messages from Number 5's prior replies, and follow up with the correct person without repeatedly saying usernames or inventing familiarity.
+- [ ] Verify multi-viewer turn-taking live: one viewer asks/answers a question, another viewer joins, and Number 5 consistently attributes each contribution to the correct speaker. No GitHub Actions used.
 
 ### Full-channel chat transcript and context — December 10, 2026
 
