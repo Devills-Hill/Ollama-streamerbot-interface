@@ -1593,3 +1593,10 @@ Corrections committed to `develop`:
 
 The code and fixture updates are committed, but **the complete suite has not yet been rerun**. Do not mark the full-suite validation item complete until the operator runs `bash scripts/run_tests.sh` on the updated checkout and supplies the result. Production containers, persistent volumes, model files and live data were not changed. No GitHub Actions were used.
 
+### Active-viewer aggregate validation refinement — December 14, 2026
+
+- Ignore non-dictionary and unknown-only active-viewer rows before computing aggregate totals; accept empty dictionaries as anonymous minimal rows for compatibility with the documented optional-field response shape.
+- Keep role and subscription-flag type validation strict, preserve count consistency checks, and return no viewer identifiers or row contents.
+- Update the response-validation regression fixtures to distinguish ignored malformed rows from invalid typed fields.
+- This refinement is committed but awaits isolated test execution. Full-suite and production validation remain pending.
+
