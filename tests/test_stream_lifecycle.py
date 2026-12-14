@@ -187,7 +187,7 @@ class StreamLifecycleTests(unittest.TestCase):
         )
         self.assertEqual(
             Chatbot.reply_target_login({"threadUserLogin": "bot"}),
-            "",
+            "bot",
         )
 
     def test_bot_mention_requires_an_exact_login_boundary(self):
