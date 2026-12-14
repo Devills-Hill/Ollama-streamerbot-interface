@@ -146,3 +146,16 @@ def format_channel_context(directory: str | Path, retention_days: int = 0, curre
         "Do not attribute an excerpt to the current speaker unless the speaker label matches. "
         "Selected lines may omit intervening turns.\n" + "\n".join(lines)
     )
+
+def clear_channel_digest(directory: str | Path) -> None:
+    """Remove only the channel digest when an owner clears persistent chat context."""
+    folder = Path(directory)
+    path = folder / "channel_conversation_digest.json"
+    with _LOCK:
+        try:
+            meta = path.lstat()
+        except FileNotFoundError:
+            return
+        if stat.S_ISLNK(meta.st_mode) or not stat.S_ISREG(meta.st_mode):
+            raise ValueError("Channel digest must be a regular, non-symlink file.")
+        path.unlink()
