@@ -681,11 +681,25 @@ def update_viewer_memory(payload: object) -> dict:
         records = read_viewer_memory()
         existing = records.get(user_id, {})
         updated = dict(record)
-        # Partial owner edits must not erase generated history or relationship
-        # continuity fields that are managed by separate dashboard controls.
-        for field in ("pp_measurements", "relationship_context", "shared_moments", "preferences"):
+        # Partial owner edits must not erase fields managed by separate controls.
+        editable_fields = ("preferred_name", "interests", "community_jokes")
+        preserved_fields = (
+            "pp_measurements", "relationship_context", "shared_moments", "preferences",
+        )
+        for field in (*editable_fields, *preserved_fields):
             if field not in updated and field in existing:
                 updated[field] = existing[field]
+        # Reconcile the provenance ledger against the new owner-curated profile.
+        # Never accept a client-supplied provenance ledger as authoritative: the
+        # server derives it from the previously validated record and this edit.
+        provenance_records = ViewerMemory.merge_owner_editable_fields(
+            json.dumps({user_id: existing}, ensure_ascii=False),
+            user_id,
+            updated.get("preferred_name", ""),
+            updated.get("interests", []),
+            updated.get("community_jokes", []),
+        )
+        updated["fact_provenance"] = provenance_records.get(user_id, {}).get("fact_provenance", [])
         records[user_id] = updated
         return save_viewer_memory(records)
 
