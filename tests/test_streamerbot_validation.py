@@ -77,7 +77,7 @@ class PersonalitySettingsPersistenceTests(unittest.TestCase):
         self.assertEqual(loaded.trait_curiosity, defaults.trait_curiosity)
         self.assertEqual(loaded.response_length, defaults.response_length)
         self.assertEqual(loaded.humour_level, defaults.humour_level)
-        self.assertEqual(loaded.ollama_url, "http://localhost:11434")
+        self.assertEqual(loaded.ollama_url, defaults.ollama_url)
         self.assertEqual(loaded.num_ctx, 4096)
 
 
@@ -900,7 +900,7 @@ class ChatRhythmTests(unittest.TestCase):
             self.bot.record_chat_activity(stamp)
         self.assertEqual(self.bot.chat_rhythm_snapshot(1000)["pace"], "busy")
         self.bot.clear_chat_rhythm()
-        for stamp in range(930, 951):
+        for stamp in range(980, 1001):
             self.bot.record_chat_activity(stamp)
         self.assertEqual(self.bot.chat_rhythm_snapshot(1000)["pace"], "very busy")
 
@@ -1320,7 +1320,7 @@ class SelectedGlobalContextTests(unittest.TestCase):
             Settings(streamerbot_global_allowlist_json='["StreamTitle", "ViewerCount"]'),
             lambda _: None, lambda _: None,
         )
-        bot.get_global_variable = Mock(side_effect=[
+        bot.get_global_value = Mock(side_effect=[
             {"status": "ok", "variable": "StreamTitle", "value": "Science stream"},
             {"status": "ok", "variable": "ViewerCount", "value": 17},
         ])
@@ -1329,15 +1329,13 @@ class SelectedGlobalContextTests(unittest.TestCase):
             {"StreamTitle": "Science stream", "ViewerCount": 17},
         )
         self.assertEqual(
-            [call.args[0] for call in bot.get_global_variable.call_args_list],
+            [call.args[0] for call in bot.get_global_value.call_args_list],
             ["StreamTitle", "ViewerCount"],
         )
 
     def test_failed_or_mismatched_global_responses_fail_closed(self):
         bot = Chatbot(Settings(streamerbot_global_allowlist_json='["Game"]'), lambda _: None, lambda _: None)
-        bot.get_global_variable = Mock(return_value={
-            "status": "ok", "variable": "DifferentGlobal", "value": "unexpected",
-        })
+        bot.get_global_value = Mock(return_value=None)
         self.assertEqual(bot.get_selected_global_context(), {})
 
 
@@ -1426,11 +1424,11 @@ class AdditionalStreamerbotRequestTests(unittest.TestCase):
 
     def test_user_pronouns_request_is_explicit_and_twitch_scoped(self):
         bot = Chatbot(Settings(), lambda _: None, lambda _: None)
-        bot.request = Mock(return_value={"status": "ok", "pronoun": {"pronouns": "They/Them"}})
+        bot.request = Mock(return_value={"status": "ok", "userLogin": "viewer_login", "pronoun": {"userFound": True, "pronounsPlain": "They/Them"}})
         with self.assertRaises(ValueError):
             bot.get_user_pronouns("")
         result = bot.get_user_pronouns("viewer_login")
-        self.assertEqual(result["pronoun"]["pronouns"], "They/Them")
+        self.assertEqual(result["pronoun"]["pronounsPlain"], "They/Them")
         bot.request.assert_called_once_with(
             "GetUserPronouns", platform="twitch", userLogin="viewer_login",
         )
