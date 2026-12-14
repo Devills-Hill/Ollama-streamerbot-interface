@@ -301,7 +301,13 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         settings = self.settings_provider()
         streamerbot_host = os.environ.get("STREAMERBOT_HOST", "host.docker.internal").strip() or "host.docker.internal"
         streamerbot_port = int(os.environ.get("STREAMERBOT_PORT", "8080"))
-        url = str(settings.get("stream_url") or f"ws://{streamerbot_host}:{streamerbot_port}/")
+        configured_url = str(settings.get("stream_url") or "").strip()
+        # The shipped default is a placeholder for Docker Desktop. Explicit
+        # host/port environment overrides must win over that placeholder, while
+        # a genuinely saved custom WebSocket URL remains authoritative.
+        default_url = "ws://host.docker.internal:8080/"
+        url = (configured_url if configured_url and configured_url != default_url
+               else f"ws://{streamerbot_host}:{streamerbot_port}/")
         raw_subscriptions = settings.get(
             "stream_events_json",
             '{"Twitch":["ChatMessage","StreamOnline","StreamOffline"]}',
