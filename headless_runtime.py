@@ -218,8 +218,23 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             self.conversation_history.append({"role": role, "content": entry["content"]})
             self.conversation_history = self.conversation_history[-200:]
 
+    def _transcript_diagnostics(self) -> tuple[int, int]:
+        """Expose file sizes only; never return transcript contents or viewer text."""
+        sizes = []
+        for path in (self.chat_history_file, self.chat_history_file.with_name(self.chat_history_file.name + ".1")):
+            try:
+                info = path.lstat()
+                if stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode):
+                    sizes.append(0)
+                else:
+                    sizes.append(min(info.st_size, 100 * 1024 * 1024))
+            except OSError:
+                sizes.append(0)
+        return sizes[0], sizes[1]
+
     def snapshot(self) -> dict[str, Any]:
         with self._lock:
+            transcript_bytes, transcript_backup_bytes = self._transcript_diagnostics()
             return {
                 "running": bool(self.worker and self.worker.is_alive()),
                 "connected": self.connected.is_set(),
@@ -233,6 +248,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 "current_viewer": self._current_viewer,
                 "capability_status": self.capability_status,
                 "conversation_context_messages": len(self.conversation_history),
+                "conversation_context_characters": sum(len(item.get("content", "")) for item in self.conversation_history),
+                "transcript_bytes": transcript_bytes,
+                "transcript_backup_bytes": transcript_backup_bytes,
                 "stream_memory_topics": len(self.stream_topic_counts),
                 "proactive_messages_sent": self._proactive_sent,
                 "event_reactions_sent": self._event_reactions_sent,
