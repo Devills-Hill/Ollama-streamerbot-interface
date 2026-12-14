@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 88.52% (347/392 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).
+**Roadmap completion: 88.30% (347/393 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).
 
 ---
 
@@ -147,6 +147,7 @@ The three deeper character-engine items below are now implemented. This remains 
 - [x] Retrieve only a few topic-relevant digest excerpts alongside recent and older relevant turns; clearly label the digest as incomplete historical context and prohibit inventing omitted turns.
 - [x] Reuse the existing viewer-memory enable switch, inactivity-retention setting and per-viewer deletion path; activity refreshes digest retention and deleting a viewer removes both history and digest.
 - [x] Add regression coverage for digest creation, relevance, cross-viewer isolation, deletion, retention and file permissions. Tests are added but have not been executed.
+- [ ] Add owner-only Memory-tab inspection/preview of each viewer's compact digest, with source timestamps and explicit controls to pin or remove individual excerpts.
 - [ ] Verify long-term recall, digest refresh/expiry, cross-viewer isolation and deletion in the live Docker/Twitch deployment. No GitHub Actions used.
 
 ### Relevance-aware viewer memory and profile evolution — December 14, 2026
