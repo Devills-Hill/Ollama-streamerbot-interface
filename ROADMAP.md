@@ -1559,3 +1559,10 @@ The operator's isolated full-suite report recorded 650 tests with 32 failures an
 The corresponding regression fixtures were also corrected where they still described the retired Ollama response envelope, omitted the mock decorator, asserted a generic RuntimeError for a now-typed permission rejection, expected the old Ollama endpoint default, or supplied inconsistent global-context mocks. The event-preset no-match fixture now uses an event that genuinely does not match the Community preset.
 
 **Still outstanding from the report:** WSGI authentication behaviour in both adapters, the remaining personality/thread/topic boundary failures, GPU command validation, remaining Streamer.bot schema/summary mismatches, and any newly exposed regressions. Run the isolated full suite again before deciding which failures are production defects versus obsolete assertions. No GitHub Actions were used; no deployment or persistent data was changed.
+
+### Test-contract follow-up — December 14, 2026
+
+- Correct the WSGI authentication tests to explicitly exercise token mode. The configured default is LAN mode, which intentionally authorizes private/loopback clients; expecting an unauthenticated localhost request to receive 401 without selecting token mode was an invalid test assumption. Production authentication policy was not weakened or changed.
+- Correct the GetCodeTriggers fixture to include the eventName identifier required by the shared discovery validator.
+- Tighten celebration cue matching with real word boundaries so 'won' cannot match the start of 'wonder'.
+- The full suite has not yet been rerun after these changes. Keep all full-suite and production verification checklist items pending until the isolated runner provides fresh evidence.
