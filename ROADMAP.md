@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 90.57% (442/488 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).**
+**Roadmap completion: 90.39% (442/489 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).**
 
 ---
 
@@ -33,6 +33,11 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 - [x] Keep Twitch bot login, Streamer.bot WebSocket URL and Chat output platform on the Streamer.bot tab, retaining their original IDs, detailed tooltips and shared runtime-save behaviour.
 - [x] Add detailed hover explanations to every moved setting (label, info indicator and control), including performance and configuration caveats where relevant.
 - [ ] Verify all moved settings load, save and restore correctly in the deployed browser UI, and check tooltip usability on desktop and mobile. No GitHub Actions used.
+
+### Streamer.bot event subscription save control — December 14, 2026
+
+- [x] Add a dedicated save button directly below the event subscription selector and above event deduplication settings; reuse the existing runtime-settings save handler so both subscription JSON selections are persisted through the established API.
+- [ ] Verify the new button appears in the deployed Streamer.bot tab and saves both Subscribe and Number 5 responds selections successfully. No GitHub Actions used.
 
 ### Streamer.bot tab compact layout — December 14, 2026
 
