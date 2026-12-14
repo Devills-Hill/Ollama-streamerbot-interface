@@ -90,6 +90,33 @@ class HeadlessRuntimeTests(unittest.TestCase):
             )
             self.assertEqual(restored.conversation_history, runtime.conversation_history)
 
+
+    def test_chat_transcript_rotates_and_restores_bounded_backup(self):
+        with tempfile.TemporaryDirectory() as directory, patch.dict(
+            "os.environ", {"CHAT_HISTORY_MAX_BYTES": str(1024 * 1024), "CHAT_HISTORY_RETENTION_DAYS": "0"},
+        ):
+            data_dir = Path(directory)
+            transcript = data_dir / "chat_history.jsonl"
+            old_line = json.dumps({
+                "timestamp": time.time(), "role": "user", "username": "Alice",
+                "login": "alice", "content": "Alice: older retained line",
+            }, ensure_ascii=False) + "\\n"
+            transcript.write_text(old_line * 40000, encoding="utf-8")
+            runtime = HeadlessChatbotRuntime(
+                settings_provider=lambda: {"bot_login": "saint_prototype_nr5"},
+                llama_url="http://llama:8080/v1", data_dir=data_dir,
+            )
+            runtime._record_chat_message("user", "Bob", "bob", "new line", runtime.session_generation)
+            backup = data_dir / "chat_history.jsonl.1"
+            self.assertTrue(backup.is_file())
+            self.assertLessEqual(backup.stat().st_mode & 0o777, 0o600)
+            restored = HeadlessChatbotRuntime(
+                settings_provider=lambda: {"bot_login": "saint_prototype_nr5"},
+                llama_url="http://llama:8080/v1", data_dir=data_dir,
+            )
+            self.assertTrue(any("older retained line" in item["content"] for item in restored.conversation_history))
+            self.assertTrue(any("Bob: new line" in item["content"] for item in restored.conversation_history))
+
     def test_runtime_log_callback_failure_does_not_escape_or_lose_log(self):
         runtime = self.make_runtime()
         runtime.on_log = Mock(side_effect=RuntimeError("consumer logger failed"))
