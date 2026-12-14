@@ -17,6 +17,7 @@ class ExplicitViewerProfileExtractionTests(unittest.TestCase):
             "I love astronomy. My favorite game is Minecraft."
         )
         self.assertEqual(facts["interests"], ["astronomy", "Minecraft"])
+        self.assertEqual(extract_explicit_viewer_facts("I prefer tea over coffee.")["preferences"], ["tea over coffee"])
 
     def test_extracts_explicit_preferred_name_and_running_joke(self):
         facts = extract_explicit_viewer_facts(
