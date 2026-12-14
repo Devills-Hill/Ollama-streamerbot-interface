@@ -766,12 +766,13 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             try:
                 if self._send_runtime_message(
                     templates[category], generation, allow_offline=is_stream_offline,
+                    offline_test=offline_mode,
                 ):
                     with self._lock:
                         self._event_reactions_sent += 1
                     self._log(
                         f"Optional {category} event reaction captured in Offline test mode."
-                        if self.settings_provider().get("offline_mode") is True
+                        if offline_mode or self.settings_provider().get("offline_mode") is True
                         else f"Optional {category} event reaction sent."
                     )
             except Exception as exc:
@@ -780,7 +781,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
 
     def _send_runtime_message(
         self, answer: str, generation: int, expected_activity: float | None = None,
-        allow_offline: bool = False,
+        allow_offline: bool = False, offline_test: bool = False,
     ) -> bool:
         connection = self.connection
         if not answer or not connection:
@@ -790,7 +791,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         platform = str(settings.get("send_platform") or "twitch")
         if platform not in {"twitch", "youtube", "kick"}:
             return False
-        if settings.get("offline_mode") is True:
+        if offline_test or settings.get("offline_mode") is True:
             with self._lock:
                 if (generation != self.session_generation or not self.connected.is_set()
                         or connection is not self.connection
@@ -1463,7 +1464,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         if not answer:
             return ""
         chunks = self._chat_chunks(answer)
-        offline_mode = settings.get("offline_mode") is True
+        offline_mode = (
+            settings.get("offline_mode") is True
+            or self.settings_provider().get("offline_mode") is True
+        )
         if send_to_chat and offline_mode:
             for chunk in chunks:
                 self._record_offline_output("chat reply", chunk)
