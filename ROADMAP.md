@@ -1538,7 +1538,7 @@ The headless rerun after making Tkinter optional exposed one real regression in 
 - [x] Add `scripts/run_tests.sh` so the operator can execute the complete `unittest` discovery suite with one host command: `bash scripts/run_tests.sh`.
 - The runner uses the existing `ollama-streamerbot-interface-backend` image (override with `TEST_IMAGE`), mounts the checkout read-only, disables network access, provides only a disposable `/tmp` and isolated `APP_DATA_DIR`, and does not mount or modify production volumes/models or restart containers.
 - The script checks Docker and the test image before starting. If the image is missing, it prints the exact build command. It deliberately does not build, deploy, or restart anything automatically.
-- [ ] Execute the new one-command runner against the current checkout and resolve any full-suite failures. The existence of the runner does not mean the full suite has passed.
+- [x] Execute the one-command runner against the current checkout and resolve full-suite failures. Completed: the isolated three-batch run passed all 650 tests; see “Complete isolated test-suite validation passed” below.
 
 ### Full-suite failure triage — December 14, 2026
 
@@ -1617,25 +1617,25 @@ These corrections are committed to `develop`. They have **not yet been rerun**; 
 - [x] Add a deterministic three-batch test runner that discovers the complete unittest suite, keeps each test module together, and balances modules across three batches by test count.
 - [x] Save detailed verbose output and tracebacks separately as `test-results/batch-1.log`, `batch-2.log`, and `batch-3.log`; print and save a concise `SUMMARY.txt` suitable for pasting into ChatGPT.
 - [x] Update `scripts/run_tests.sh` to create and mount only the dedicated test-results directory as writable. The source remains read-only, networking is disabled, and production volumes/models/containers are not touched.
-- [ ] Run the revised three-batch runner on the operator's host and inspect all three batch logs; implementation is committed but not yet execution-verified. No GitHub Actions used.
+- [x] Run the revised three-batch runner on the operator's host and inspect all three batch logs. Completed: all 650 tests passed; see final validation entry below. No GitHub Actions used.
 
 
 ### Three-batch runner image-name correction — December 14, 2026
 
 - [x] Correct the default test image reference in `scripts/run_tests.sh` to match the actual `ollama-streamerbot-interface-backend` image name used by the deployment build. The first operator run stopped before test execution because of this typo; no test containers were started and no production services or data were changed.
-- [ ] Re-run the one-command test runner after pulling this correction; three-batch execution and results remain unverified. No GitHub Actions used.
+- [x] Re-run the one-command test runner after pulling this correction. Completed: all three batches passed, 650/650 tests; see final validation entry below. No GitHub Actions used.
 
 
 ### Test batch discovery compatibility fix — December 14, 2026
 
 - [x] Change the batch runner to discover from the repository's non-package `tests/` directory, matching the existing `python -m unittest discover -s tests` convention; explicitly add the project root to `sys.path` for application-module imports.
-- [ ] Re-run the isolated three-batch suite after the discovery correction. The previous attempt failed before executing tests because discovery incorrectly required `tests/__init__.py`; no test cases ran and production services/data were untouched. No GitHub Actions used.
+- [x] Re-run the isolated three-batch suite after the discovery correction. Completed: all 650 tests passed; see final validation entry below. The earlier discovery failure occurred before tests ran; production services/data were untouched. No GitHub Actions used.
 
 
 ### Test-results mount permission correction — December 14, 2026
 
 - [x] Run the isolated test container with the invoking host user's numeric UID/GID so it can write batch logs to the host-mounted results directory without making that directory world-writable or running tests as root.
-- [ ] Re-run the three-batch suite and inspect its summary/logs. The preceding attempt successfully discovered the suite but stopped before executing tests because the container user could not create `/test-results/batch-1.log`. Production services, persistent volumes and model files remain untouched. No GitHub Actions used.
+- [x] Re-run the three-batch suite and inspect its summary/logs. Completed: all 650 tests passed; see final validation entry below. The earlier permission failure occurred before tests ran. Production services, persistent volumes and model files remain untouched. No GitHub Actions used.
 
 
 ### Three-batch suite: isolate shared test data and align reply fallback — December 14, 2026
@@ -1644,7 +1644,7 @@ These corrections are committed to `develop`. They have **not yet been rerun**; 
 - Fix the conversation-history test to use a private temporary data directory. The test previously used the shared /tmp directory, allowing persisted transcripts from other tests/modules to contaminate its expected in-memory history count. This was a test-isolation defect, not evidence that production stream history was being duplicated.
 - Align the stream-lifecycle assertion with the intentional reply-target contract: a direct reply target takes precedence, and threadUserLogin is used as a fallback only when direct target metadata is absent. The independent protocol tests already cover both precedence and fallback.
 - Both changes are test-only. No production runtime code, live containers, persistent production volumes or model files were changed.
-- [ ] Re-run the complete three-batch suite and inspect the summary. Full-suite validation remains pending; no GitHub Actions used.
+- [x] Re-run the complete three-batch suite and inspect the summary. Completed: all 650 tests passed; see “Complete isolated test-suite validation passed” below. No GitHub Actions used.
 
 
 ### Complete isolated test-suite validation passed — December 14, 2026
