@@ -75,7 +75,7 @@ Community-command glossary: In the Twitch command named !pp, PP means the penis-
             ),
             "sad": (
                 (r"\b(?:heartbroken|devastated|grief-stricken)\b", 5),
-                (r"\b(?:sad|upset|lonely|miserable|disappointed|wistful)\b", 3),
+                (r"\b(?:sad|down|upset|lonely|miserable|disappointed|wistful)\b", 3),
                 (r"\b(?:act|sound|feel|be)\s+(?:sad|heartbroken|disappointed)\b", 4),
             ),
             "confused": (
