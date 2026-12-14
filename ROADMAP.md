@@ -1725,3 +1725,13 @@ The isolated automated suite remains 650/650 passing, but that does not cover th
 - [ ] Run the complete isolated three-batch test suite against this correction. The previous 659/659 result predates this fix and does not validate it.
 - [ ] Deploy the corrected backend and verify an actual OBS SceneChanged event produces captured AI output in Offline test mode, with no outbound chat or Streamer.bot action.
 - No GitHub Actions used. No production files, volumes or model files changed by this source update.
+
+
+### Isolated OBS scene-reaction test corrections — December 14, 2026
+
+- [x] Inspect both failures from the 661-test run. The older offline SceneChanged test still expected the retired fixed template, although offline OBS scene changes now intentionally use AI inference.
+- [x] Update that test to supply a scene label and mock the local model path, asserting generated output while preserving offline suppression and unchanged stream state.
+- [x] Mock the runtime's model-ID lookup in both scene-reaction tests. The lookup is a separate HTTP request to llama.cpp and must not escape the isolated, network-disabled test environment; the inference call itself remains independently asserted.
+- [ ] Re-run the complete isolated three-batch suite. No production runtime code changed for this test-only correction.
+- [ ] After a passing suite, deploy and verify the actual OBS scene-change preview.
+- No GitHub Actions used. No production services, persistent volumes or model files changed.
