@@ -1241,7 +1241,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             )
             memory_raw = read_viewer_memory_file(self.viewer_memory_file, retention_days)
             if settings.get("viewer_memory_enabled"):
-                memory_context = self.format_viewer_memory_context(memory_raw, viewer_id)
+                memory_context = self.format_viewer_memory_context(memory_raw, viewer_id, viewer_text)
             else:
                 # The owner toggle controls curated profile notes, not the explicit
                 # fictional RNG stats earned by invoking the community command.
@@ -1254,6 +1254,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     self.data_dir / "viewer_conversations", viewer_id,
                     exclude_current_text=viewer_text,
                     retention_days=self._bounded_int_setting(settings, "viewer_memory_retention_days", 0, 0, 3650),
+                    current_message=viewer_text,
                 )
             except (OSError, ValueError) as exc:
                 conversation_context = ""
