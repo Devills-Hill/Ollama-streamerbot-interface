@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 88.55% (348/393 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).
+****Roadmap completion: NaN% (0/0 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).nchecked roadmap box, not weighted by effort).
 
 ---
 
@@ -157,7 +157,7 @@ The three deeper character-engine items below are now implemented. This remains 
 - [x] Retire a learned interest/preference when the same viewer explicitly says it no longer applies (for example, "I don't like X anymore"); do not infer corrections or overwrite owner-curated preferred names/notes.
 - [x] Add focused regression coverage for relevance filtering, old-turn recall, current-turn behaviour and explicit corrections. Tests are added but have not been executed.
 - [ ] Add dated fact provenance (source message/time and learned-vs-owner status), confidence/status review, and safe conflict handling without silently overwriting owner edits.
-- [ ] Add bounded long-term conversation summaries so important topics survive the 100-message rolling history and limited prompt budget; summaries must be viewer-isolated, inspectable, deletable and retention-aware.
+- [x] Add bounded long-term conversation summaries so important topics survive the 100-message rolling history and limited prompt budget; implemented as a viewer-isolated, retention-aware extractive digest with relevance retrieval, owner inspection, timestamps, pin/unpin and per-excerpt deletion. It is not a semantic or model-generated summary; tests added, execution pending.
 - [ ] Add Memory-tab search, per-viewer timeline, source inspection, pin/edit/delete controls and a prompt-context preview.
 - [ ] Live-verify relevant recall, corrections, cross-viewer isolation, retention and deletion on Docker/Twitch. No GitHub Actions used.
 
@@ -172,7 +172,7 @@ The three deeper character-engine items below are now implemented. This remains 
 The current Docker runtime only adds messages that directly address Number 5 to its in-memory conversation history. Ordinary chat messages are ignored, and the in-memory history is cleared at stream/transport boundaries. This explains why Number 5 can appear unaware of messages that have scrolled out of Streamer.bot's visible chat window.
 
 - [x] Record every valid incoming Twitch ChatMessage in chronological order, including chatter identity, timestamp and text; exclude Streamer.bot test/internal events and the bot's own echoed messages. Implemented in the Docker runtime.
-- [ ] Persist the complete chat transcript in the existing `nr5-data` volume so scrolling, dashboard refreshes and backend restarts do not erase the record; provide safe bounded file handling and owner-controlled clearing/retention. JSONL persistence in `/data/chat_history.jsonl`, mode 0600, no-follow regular-file checks, bounded tail loading and owner clear are implemented; configurable retention/rotation remains.
+- [x] Persist the complete chat transcript in the existing `nr5-data` volume so scrolling, dashboard refreshes and backend restarts do not erase the record; provide safe bounded file handling and owner-controlled clearing/retention. JSONL persistence in `/data/chat_history.jsonl`, mode 0600, no-follow regular-file checks, bounded tail loading, owner clear, configurable inactivity expiry and one bounded rotated backup are implemented. The default rotation threshold is 10 MiB (1–100 MiB) and retention expiry is disabled by default; regression coverage added, execution pending.
 - [x] Build prompt context from the channel conversation, not only direct mentions: include ordinary viewer messages and Number 5's replies in chronological order, while preserving viewer-memory isolation and untrusted-message boundaries. The prompt uses a bounded recent chronological tail; the current addressed message is not duplicated.
 - [ ] Handle the finite llama.cpp context window by prioritizing recent chat and maintaining a compact summary of older conversation; expose transcript/context diagnostics and verify with a real multi-viewer chat session. No GitHub Actions used.
 
