@@ -51,7 +51,15 @@ class ExplicitViewerProfileExtractionTests(unittest.TestCase):
         self.assertEqual(updated["12345"]["interests"], ["astronomy"])
 
     def test_explicit_correction_removes_outdated_learned_interest(self):
-        raw = json.dumps({"12345": {"interests": ["Minecraft", "astronomy"]}})
+        raw = json.dumps({"12345": {
+            "interests": ["Minecraft", "astronomy"],
+            "fact_provenance": [
+                {"field": "interests", "value": "Minecraft", "origin": "viewer_explicit",
+                 "source_message": "I like Minecraft.", "observed_at": 1000, "confidence": 0.9, "status": "active"},
+                {"field": "interests", "value": "astronomy", "origin": "viewer_explicit",
+                 "source_message": "I like astronomy.", "observed_at": 1001, "confidence": 0.9, "status": "active"},
+            ],
+        }})
         updated = merge_explicit_viewer_facts(raw, "12345", "I don't like Minecraft anymore.")
         self.assertEqual(updated["12345"]["interests"], ["astronomy"])
 
@@ -68,6 +76,29 @@ class ExplicitViewerProfileExtractionTests(unittest.TestCase):
         self.assertIn("astronomy", context)
         self.assertNotIn("Minecraft", context)
         self.assertNotIn("toaster", context)
+
+    def test_explicit_facts_record_source_timestamp_and_confidence(self):
+        updated = merge_explicit_viewer_facts("{}", "12345", "I love astronomy.")
+        fact = updated["12345"]["fact_provenance"][0]
+        self.assertEqual(fact["field"], "interests")
+        self.assertEqual(fact["value"], "astronomy")
+        self.assertEqual(fact["origin"], "viewer_explicit")
+        self.assertEqual(fact["source_message"], "I love astronomy.")
+        self.assertGreater(fact["observed_at"], 0)
+        self.assertEqual(fact["confidence"], 0.9)
+        self.assertEqual(fact["status"], "active")
+
+    def test_owner_provenance_is_not_retracted_by_viewer_correction(self):
+        raw = json.dumps({"12345": {
+            "interests": ["Minecraft"],
+            "fact_provenance": [
+                {"field": "interests", "value": "Minecraft", "origin": "owner",
+                 "source_message": "", "observed_at": 1000, "confidence": 1.0, "status": "active"},
+            ],
+        }})
+        updated = merge_explicit_viewer_facts(raw, "12345", "I don't like Minecraft anymore.")
+        self.assertEqual(updated["12345"]["interests"], ["Minecraft"])
+        self.assertEqual(updated["12345"]["fact_provenance"][0]["status"], "active")
 
     def test_profile_is_saved_through_private_atomic_store(self):
         with tempfile.TemporaryDirectory() as temp:
