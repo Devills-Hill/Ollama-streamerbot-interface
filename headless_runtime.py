@@ -725,7 +725,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
     def _scene_name_from_event(data: dict[str, Any]) -> str:
         """Extract a bounded scene label from common OBS event payload shapes."""
         candidates = [data.get("sceneName"), data.get("scene_name"), data.get("currentScene"),
-                      data.get("current_scene")]
+                      data.get("current_scene"), data.get("scene")]
         for key in ("scene", "currentScene", "current_scene", "eventData"):
             nested = data.get(key)
             if isinstance(nested, dict):
@@ -792,7 +792,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 for name in enabled_events):
             return
         category = self._event_category(event_type)
-        normalized_event = re.sub(r"[_\\-\\s]", "", event_type.casefold())
+        normalized_event = re.sub(r"[_\-\s]", "", event_type.casefold())
         is_scene_change = category == "obs" and "scenechange" in normalized_event
         scene_name = self._scene_name_from_event(event_data or {}) if is_scene_change else ""
         templates = {
