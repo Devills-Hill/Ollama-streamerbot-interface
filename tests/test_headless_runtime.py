@@ -82,6 +82,10 @@ class HeadlessRuntimeTests(unittest.TestCase):
             transcript = data_dir / "chat_history.jsonl"
             self.assertTrue(transcript.is_file())
             self.assertIn("The boss is almost defeated!", transcript.read_text(encoding="utf-8"))
+            diagnostics = runtime.snapshot()
+            self.assertGreater(diagnostics["transcript_bytes"], 0)
+            self.assertGreater(diagnostics["conversation_context_characters"], 0)
+            self.assertEqual(diagnostics["transcript_backup_bytes"], 0)
 
             restored = HeadlessChatbotRuntime(
                 settings_provider=settings,
