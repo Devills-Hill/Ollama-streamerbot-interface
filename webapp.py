@@ -1340,6 +1340,7 @@ class WSGIHandlerAdapter(Handler):
         self._response_headers = []
         self._body = io.BytesIO()
         self.wfile = self._body
+        self.streaming_body = None
 
     def send_response(self, status, message=None):
         self._status = int(status)
@@ -1361,8 +1362,34 @@ class WSGIHandlerAdapter(Handler):
     def log_message(self, fmt, *args):
         LOG.info("%s - %s", self.address_string(), fmt % args)
 
+    def _event_stream(self):
+        while True:
+            with RUNTIME_LOCK:
+                runtime = RUNTIME
+            snapshot = runtime.snapshot() if runtime else {
+                "running": False, "connected": False, "stream_live": False,
+            }
+            payload = "data: " + json.dumps({
+                "runtime": snapshot, "download": model_download_snapshot(),
+            }) + "\\n\\n"
+            yield payload.encode("utf-8")
+            time.sleep(1)
+
     def dispatch(self):
-        if self.command == "GET":
+        # WSGI responses must stream SSE chunks instead of buffering the
+        # original infinite handler into memory.
+        if self.command == "GET" and self.path == "/api/v1/events":
+            if not self.request_host_is_local():
+                self.send_json(421, {"error": "Request Host must be a local address"})
+            elif not self.authorized():
+                self.send_json(401, {"error": "Authentication required"})
+            else:
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("X-Accel-Buffering", "no")
+                self.streaming_body = self._event_stream()
+        elif self.command == "GET":
             self.do_GET()
         elif self.command == "POST":
             self.do_POST()
@@ -1371,6 +1398,8 @@ class WSGIHandlerAdapter(Handler):
         else:
             self.send_json(405, {"error": "Method not allowed"})
             self._response_headers.append(("Allow", "GET, POST, DELETE"))
+        if self.streaming_body is not None:
+            return b""
         body = self._body.getvalue()
         if not any(name.casefold() == "content-length" for name, _ in self._response_headers):
             self._response_headers.append(("Content-Length", str(len(body))))
@@ -1392,6 +1421,8 @@ def application(environ, start_response):
             f"{handler._status} {phrase}",
             handler._response_headers,
         )
+        if handler.streaming_body is not None:
+            return handler.streaming_body
         return [body]
     except Exception:
         LOG.exception("Unhandled WSGI request failure")
