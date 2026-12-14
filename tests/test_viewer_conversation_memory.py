@@ -84,6 +84,14 @@ class ViewerConversationMemoryTests(unittest.TestCase):
         self.assertFalse((self.directory / "12345.summary.json").exists())
         self.assertIn("football", format_viewer_conversation_context(self.directory, "67890"))
 
+    def test_long_term_digest_does_not_retain_obvious_sensitive_disclosures(self):
+        for index in range(101):
+            message = "A normal astronomy discussion about exoplanets" if index < 100 else "My email address is viewer@example.com and password is secret"
+            append_viewer_message(self.directory, "12345", "user", "Boogaa", message)
+        context = format_viewer_conversation_context(self.directory, "12345")
+        self.assertNotIn("viewer@example.com", context)
+        self.assertNotIn("password is secret", context)
+
     def test_long_term_digest_obeys_inactivity_retention(self):
         for index in range(101):
             append_viewer_message(self.directory, "12345", "user", "Boogaa", f"Old retained astronomy turn {index}")
