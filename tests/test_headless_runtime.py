@@ -990,7 +990,6 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime.stream_live.set()
         runtime.settings_provider = lambda: {
             "event_reactions_enabled": False,
-            "event_reaction_categories_json": '["community"]',
             "event_reaction_cooldown_seconds": 120,
             "event_reaction_max_per_hour": 2,
         }
@@ -1001,7 +1000,6 @@ class HeadlessRuntimeTests(unittest.TestCase):
             runtime.settings_provider = lambda: {
                 "event_reactions_enabled": True,
                 "event_response_events_json": '{"Twitch":["Follow"]}',
-                "event_reaction_categories_json": '["community"]',
                 "event_reaction_cooldown_seconds": 120,
                 "event_reaction_max_per_hour": 2,
             }
