@@ -28,7 +28,6 @@ class LlamaCppBackendTests(unittest.TestCase):
             {"temperature": 0.5}, 12,
         )
 
-    @patch("streamerbot_ai.llama_chat_completion")
     def test_evaluation_command_uses_local_url_and_persisted_sampling_options(self):
         with tempfile.TemporaryDirectory() as directory:
             script = Path(directory) / "evaluate.py"
