@@ -1566,3 +1566,4 @@ The corresponding regression fixtures were also corrected where they still descr
 - Correct the GetCodeTriggers fixture to include the eventName identifier required by the shared discovery validator.
 - Tighten celebration cue matching with real word boundaries so 'won' cannot match the start of 'wonder'.
 - The full suite has not yet been rerun after these changes. Keep all full-suite and production verification checklist items pending until the isolated runner provides fresh evidence.
+- Tighten the desktop-managed NVIDIA UUID validator to accept the hexadecimal UUID format returned by NVIDIA tooling; the previous permissive pattern accepted the test's malformed P4000 placeholder. The command still receives only the explicitly selected GPU UUID and remains loopback-only. Regression execution is pending.
