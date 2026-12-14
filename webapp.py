@@ -1186,6 +1186,7 @@ class Handler(BaseHTTPRequestHandler):
                 if runtime is None or not runtime.snapshot().get("running"):
                     self.send_json(503, {"error": "Number 5 runtime is not running. Start the chatbot first."})
                     return
+                offline_mode = runtime.snapshot().get("offline_mode") is True
                 viewer_id = payload.get("viewer_id")
                 if "viewer_name" in payload:
                     viewer_name = payload["viewer_name"]
@@ -1208,10 +1209,11 @@ class Handler(BaseHTTPRequestHandler):
                 if viewer_id is not None:
                     if not isinstance(viewer_id, str) or not viewer_id.isdigit() or not 1 <= len(viewer_id) <= 32:
                         raise ValueError("Command viewer_id must be a numeric stable Twitch user ID.")
-                    record_pp_measurement(viewer_id, measurement)
-                    append_audit_event("viewer_pp_measurement_recorded", {
-                        "viewer_id_hash": hashlib.sha256(viewer_id.encode()).hexdigest()[:16],
-                    })
+                    if not offline_mode:
+                        record_pp_measurement(viewer_id, measurement)
+                        append_audit_event("viewer_pp_measurement_recorded", {
+                            "viewer_id_hash": hashlib.sha256(viewer_id.encode()).hexdigest()[:16],
+                        })
                 try:
                     if command_context is not None:
                         reply = runtime.generate_command_reply(
@@ -1228,7 +1230,7 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 self.send_json(200, {
                     "reply": reply,
-                    "offline_mode": runtime.snapshot().get("offline_mode") is True,
+                    "offline_mode": offline_mode,
                 })
                 return
             if self.path == "/api/v1/models/details":
