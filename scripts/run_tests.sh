@@ -4,7 +4,7 @@
 set -Eeuo pipefail
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
-IMAGE="${TEST_IMAGE:-ollama-streambot-interface-backend}"
+IMAGE="${TEST_IMAGE:-ollama-streamerbot-interface-backend}"
 RESULTS_DIR="${TEST_RESULTS_DIR:-$ROOT/test-results}"
 
 if ! command -v docker >/dev/null 2>&1; then
