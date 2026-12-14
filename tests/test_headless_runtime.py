@@ -27,6 +27,74 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(runtime.snapshot()["stream_state"], "unknown")
         self.assertFalse(runtime.snapshot()["stream_live"])
 
+    def test_offline_mode_accepts_test_events_without_changing_real_stream_state(self):
+        settings = {
+            "bot_login": "saint_prototype_nr5",
+            "stream_url": "ws://host.docker.internal:8080/",
+            "offline_mode": True,
+            "event_reactions_enabled": True,
+            "event_response_events_json": '{"OBS":["SceneChanged"]}',
+            "event_reaction_cooldown_seconds": 1,
+            "event_reaction_max_per_hour": 5,
+        }
+        runtime = HeadlessChatbotRuntime(
+            settings_provider=lambda: settings,
+            llama_url="http://llama:8080/v1",
+            data_dir=Path(tempfile.mkdtemp()),
+        )
+        connection = Mock()
+        runtime.connection = connection
+        runtime.connected.set()
+
+        runtime._handle_event({
+            "source": "OBS", "type": "SceneChanged", "data": {"isTest": True},
+        }, runtime.session_generation)
+
+        deadline = time.monotonic() + 1
+        while not runtime.snapshot()["offline_outputs"] and time.monotonic() < deadline:
+            time.sleep(0.01)
+        snapshot = runtime.snapshot()
+        self.assertEqual(snapshot["handled_events"], 1)
+        self.assertTrue(snapshot["offline_mode"])
+        self.assertEqual(snapshot["stream_state"], "unknown")
+        self.assertFalse(snapshot["stream_live"])
+        self.assertTrue(any("Visual environment changed" in item for item in snapshot["offline_outputs"]))
+        connection.request.assert_not_called()
+
+    def test_offline_mode_suppresses_runtime_messages_and_captures_preview(self):
+        runtime = self.make_runtime()
+        runtime.settings_provider = lambda: {"offline_mode": True, "send_platform": "twitch"}
+        runtime.connection = Mock()
+        runtime.connected.set()
+
+        self.assertTrue(runtime._send_runtime_message("A simulated reply", runtime.session_generation))
+
+        runtime.connection.request.assert_not_called()
+        self.assertIn("A simulated reply", runtime.snapshot()["offline_outputs"][0])
+        self.assertIn("OFFLINE TEST", runtime.snapshot()["recent_logs"][-1])
+
+    def test_offline_test_chat_is_not_written_to_persistent_transcript(self):
+        with tempfile.TemporaryDirectory() as directory:
+            runtime = HeadlessChatbotRuntime(
+                settings_provider=lambda: {
+                    "bot_login": "saint_prototype_nr5",
+                    "offline_mode": True,
+                },
+                llama_url="http://llama:8080/v1",
+                data_dir=Path(directory),
+            )
+            runtime._handle_event({
+                "source": "Twitch",
+                "type": "ChatMessage",
+                "data": {
+                    "isTest": True,
+                    "user": {"login": "alice", "name": "Alice"},
+                    "message": {"text": "Testing the bot"},
+                },
+            }, runtime.session_generation)
+            self.assertEqual(len(runtime.conversation_history), 1)
+            self.assertFalse((Path(directory) / "chat_history.jsonl").exists())
+
     def test_test_lifecycle_events_do_not_change_real_stream_state(self):
         runtime = self.make_runtime()
         runtime._handle_event({
