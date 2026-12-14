@@ -1624,3 +1624,9 @@ These corrections are committed to `develop`. They have **not yet been rerun**; 
 
 - [x] Correct the default test image reference in `scripts/run_tests.sh` to match the actual `ollama-streamerbot-interface-backend` image name used by the deployment build. The first operator run stopped before test execution because of this typo; no test containers were started and no production services or data were changed.
 - [ ] Re-run the one-command test runner after pulling this correction; three-batch execution and results remain unverified. No GitHub Actions used.
+
+
+### Test batch discovery compatibility fix — December 14, 2026
+
+- [x] Change the batch runner to discover from the repository's non-package `tests/` directory, matching the existing `python -m unittest discover -s tests` convention; explicitly add the project root to `sys.path` for application-module imports.
+- [ ] Re-run the isolated three-batch suite after the discovery correction. The previous attempt failed before executing tests because discovery incorrectly required `tests/__init__.py`; no test cases ran and production services/data were untouched. No GitHub Actions used.
