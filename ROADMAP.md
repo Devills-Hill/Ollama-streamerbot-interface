@@ -1618,3 +1618,9 @@ These corrections are committed to `develop`. They have **not yet been rerun**; 
 - [x] Save detailed verbose output and tracebacks separately as `test-results/batch-1.log`, `batch-2.log`, and `batch-3.log`; print and save a concise `SUMMARY.txt` suitable for pasting into ChatGPT.
 - [x] Update `scripts/run_tests.sh` to create and mount only the dedicated test-results directory as writable. The source remains read-only, networking is disabled, and production volumes/models/containers are not touched.
 - [ ] Run the revised three-batch runner on the operator's host and inspect all three batch logs; implementation is committed but not yet execution-verified. No GitHub Actions used.
+
+
+### Three-batch runner image-name correction — December 14, 2026
+
+- [x] Correct the default test image reference in `scripts/run_tests.sh` to match the actual `ollama-streamerbot-interface-backend` image name used by the deployment build. The first operator run stopped before test execution because of this typo; no test containers were started and no production services or data were changed.
+- [ ] Re-run the one-command test runner after pulling this correction; three-batch execution and results remain unverified. No GitHub Actions used.
