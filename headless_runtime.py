@@ -220,7 +220,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 _, retention_days = self._chat_history_policy()
                 append_channel_message(
                     self.data_dir, role, str(username or ("Number 5" if role == "assistant" else "Viewer")),
-                    entry["content"], retention_days,
+                    (message if role == "user" else entry["content"]), retention_days,
                 )
             except (OSError, ValueError, TypeError) as exc:
                 self._log(f"Could not update channel continuity digest: {type(exc).__name__}.")
