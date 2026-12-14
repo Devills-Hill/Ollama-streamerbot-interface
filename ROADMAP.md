@@ -1531,3 +1531,11 @@ The headless rerun after making Tkinter optional exposed one real regression in 
 - [x] Executed every test module matching `tests/test_viewer*.py` in the isolated backend-image container (read-only source mount, no network, no production data/model mounts): **55/55 tests passed**.
 - Coverage includes viewer conversation history and digest retention, viewer event-context boundaries and expiry, private viewer-memory storage and validation, viewer-specific context retrieval, and explicit profile extraction/correction/provenance.
 - This completes the current viewer-prefixed test group only. The full repository test suite, remaining legacy desktop compatibility tests, and post-deployment regression checks are still outstanding. Do not treat this as full-suite or production sign-off.
+
+
+### One-command isolated full-suite test runner — December 14, 2026
+
+- [x] Add `scripts/run_tests.sh` so the operator can execute the complete `unittest` discovery suite with one host command: `bash scripts/run_tests.sh`.
+- The runner uses the existing `ollama-streamerbot-interface-backend` image (override with `TEST_IMAGE`), mounts the checkout read-only, disables network access, provides only a disposable `/tmp` and isolated `APP_DATA_DIR`, and does not mount or modify production volumes/models or restart containers.
+- The script checks Docker and the test image before starting. If the image is missing, it prints the exact build command. It deliberately does not build, deploy, or restart anything automatically.
+- [ ] Execute the new one-command runner against the current checkout and resolve any full-suite failures. The existence of the runner does not mean the full suite has passed.
