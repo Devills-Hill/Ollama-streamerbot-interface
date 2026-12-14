@@ -6,6 +6,7 @@ from pathlib import Path
 from viewer_conversation_memory import (
     append_viewer_message,
     format_viewer_conversation_context,
+    delete_viewer_history,
 )
 
 
@@ -46,6 +47,13 @@ class ViewerConversationMemoryTests(unittest.TestCase):
         self.assertEqual(len(payload["messages"]), 100)
         self.assertIn("Message 119", format_viewer_conversation_context(self.directory, "12345"))
         self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+
+    def test_delete_removes_only_the_selected_viewer(self):
+        append_viewer_message(self.directory, "12345", "user", "Boogaa", "private history")
+        append_viewer_message(self.directory, "67890", "user", "Other", "other history")
+        delete_viewer_history(self.directory, "12345")
+        self.assertEqual(format_viewer_conversation_context(self.directory, "12345"), "")
+        self.assertIn("other history", format_viewer_conversation_context(self.directory, "67890"))
 
     def test_rejects_non_numeric_identity(self):
         with self.assertRaises(ValueError):
