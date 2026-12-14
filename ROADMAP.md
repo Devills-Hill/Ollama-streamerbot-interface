@@ -1524,3 +1524,10 @@ The headless rerun after making Tkinter optional exposed one real regression in 
 - [x] Re-ran `test_viewer_event_context.py` and `test_viewer_memory_context.py` together in the isolated backend-image container after the optional-Tk and memory-context fixes: **11/11 tests passed**.
 - The earlier import failures caused by unavailable system Tcl/Tk libraries are resolved for these headless test imports. The viewer-memory regression (interests/community jokes omitted when no viewer message is supplied) is resolved.
 - This result covers only the two context modules. The complete viewer test group, remaining desktop compatibility tests, full suite, and deployment regression checks remain pending. The legacy desktop module remains in place; migration is not complete.
+
+
+### Complete viewer test-group verification — December 14, 2026
+
+- [x] Executed every test module matching `tests/test_viewer*.py` in the isolated backend-image container (read-only source mount, no network, no production data/model mounts): **55/55 tests passed**.
+- Coverage includes viewer conversation history and digest retention, viewer event-context boundaries and expiry, private viewer-memory storage and validation, viewer-specific context retrieval, and explicit profile extraction/correction/provenance.
+- This completes the current viewer-prefixed test group only. The full repository test suite, remaining legacy desktop compatibility tests, and post-deployment regression checks are still outstanding. Do not treat this as full-suite or production sign-off.
