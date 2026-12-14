@@ -1600,3 +1600,13 @@ The code and fixture updates are committed, but **the complete suite has not yet
 - Update the response-validation regression fixtures to distinguish ignored malformed rows from invalid typed fields.
 - This refinement is committed but awaits isolated test execution. Full-suite and production validation remain pending.
 
+### Final three test failures — December 14, 2026
+
+The latest isolated run completed 650 tests with **3 failures and 0 errors**. The remaining failures were traced to two stale test expectations and one over-correction in reply-target handling.
+
+- Restore `threadUserLogin` as a fallback only when no direct reply-target field is present. A direct `userLogin` / parent target always takes precedence, preventing a nested thread root from being mistaken for the directly replied-to author.
+- Update the stream-scoped history test to assert the retained speaker-labelled transcript entry. The runtime intentionally stores channel history as a transcript rather than the old per-message protected prompt wrapper.
+- Align the topic-hint assertion with the current safety wording, which explicitly forbids claiming that a question remains unanswered.
+
+These corrections are committed to `develop`. They have **not yet been rerun**; do not mark validation complete until the isolated test runner confirms the result. Production services, model files and persistent volumes remain untouched. No GitHub Actions were used.
+
