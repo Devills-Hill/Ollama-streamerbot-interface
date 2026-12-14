@@ -344,3 +344,96 @@ def save_viewer_memory_file(path: str | Path, records: dict[str, Any]) -> None:
             if descriptor >= 0:
                 os.close(descriptor)
             temporary.unlink(missing_ok=True)
+
+
+def extract_explicit_viewer_facts(message: str) -> dict[str, list[str] | str]:
+    """Extract only simple, explicit, non-sensitive self-descriptions from public chat.
+
+    This intentionally avoids model-generated inference. Unmatched statements,
+    third-party claims, sensitive details and arbitrary instructions are ignored.
+    """
+    if not isinstance(message, str) or not message.strip() or len(message) > 2000:
+        return {}
+    text = " ".join(message.strip().split())
+    if re.search(
+        r"\b(?:diagnos(?:ed|is)|medication|disability|religion|religious|"
+        r"sexual orientation|gender identity|ethnicity|race|political party|"
+        r"vote for|union membership|immigration status|criminal record)\b",
+        text, re.IGNORECASE,
+    ):
+        return {}
+    facts: dict[str, list[str] | str] = {}
+    name_match = re.search(
+        r"\b(?:you can call me|call me|my name is)\s+"
+        r"([A-Za-z][A-Za-z0-9 _'-]{1,38})\s*[.!?,]*$",
+        text, re.IGNORECASE,
+    )
+    if name_match:
+        name = name_match.group(1).strip(" _'-")
+        if name and len(name) <= 40:
+            try:
+                ViewerMemory.validate_viewer_note_text(name)
+                facts["preferred_name"] = name
+            except ValueError:
+                pass
+    interest_patterns = (
+        r"\bI\s+(?:really\s+)?(?:like|love|enjoy)\s+([^.!?\n]{2,100})",
+        r"\bI(?:'m| am)\s+(?:really\s+)?(?:into|interested in|a fan of)\s+([^.!?\n]{2,100})",
+        r"\bmy favorite\s+[^.!?\n]{1,45}?\s+is\s+([^.!?\n]{2,80})",
+    )
+    interests: list[str] = []
+    for pattern in interest_patterns:
+        match = re.search(pattern, text, re.IGNORECASE)
+        if not match:
+            continue
+        value = match.group(1).strip(" ,;:-")
+        if not value or len(value) > 120:
+            continue
+        try:
+            ViewerMemory.validate_viewer_note_text(value)
+        except ValueError:
+            continue
+        if value.casefold() not in {item.casefold() for item in interests}:
+            interests.append(value)
+    if interests:
+        facts["interests"] = interests[:2]
+    joke_match = re.search(
+        r"\b(?:our running joke is|the running joke is|our community joke is)\s+"
+        r"([^.!?\n]{3,100})",
+        text, re.IGNORECASE,
+    )
+    if joke_match:
+        joke = joke_match.group(1).strip(" ,;:-")
+        try:
+            ViewerMemory.validate_viewer_note_text(joke)
+            facts["community_jokes"] = [joke]
+        except ValueError:
+            pass
+    return facts
+
+
+def merge_explicit_viewer_facts(raw: str, user_id: str, message: str) -> dict[str, dict[str, Any]]:
+    """Merge explicit safe facts without overwriting existing owner-curated fields."""
+    if not isinstance(user_id, str) or not user_id.isdigit() or not 1 <= len(user_id) <= 32:
+        return ViewerMemory.parse_viewer_memory(raw)
+    records = ViewerMemory.parse_viewer_memory(raw)
+    extracted = extract_explicit_viewer_facts(message)
+    if not extracted:
+        return records
+    existing = dict(records.get(user_id, {}))
+    if "preferred_name" in extracted and not existing.get("preferred_name"):
+        existing["preferred_name"] = extracted["preferred_name"]
+    for field in ("interests", "community_jokes"):
+        incoming = extracted.get(field, [])
+        if not isinstance(incoming, list):
+            continue
+        current = list(existing.get(field, []))
+        known = {item.casefold() for item in current}
+        for item in incoming:
+            if item.casefold() not in known and len(current) < 20:
+                current.append(item)
+                known.add(item.casefold())
+        if current:
+            existing[field] = current
+    records[user_id] = existing
+    return ViewerMemory.parse_viewer_memory(json.dumps(records, ensure_ascii=False))
