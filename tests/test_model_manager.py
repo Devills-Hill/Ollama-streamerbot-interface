@@ -1,0 +1,600 @@
+"""Offline regression tests for safe Hugging Face GGUF management."""
+import hashlib
+import tempfile
+import threading
+import unittest
+from pathlib import Path
+from unittest.mock import Mock, patch
+
+from model_manager import (
+    DownloadCancelled, download_gguf, estimate_model_suitability, get_model_details,
+    list_gguf_files, search_gguf_models, validate_gguf_filename, _partial_download_path,
+    validate_repo_id, validate_repo_path, normalize_hf_repo_reference, _json_get, _tree_page,
+    _promote_partial_without_overwrite,
+)
+
+
+class ModelManagerTests(unittest.TestCase):
+    def test_hugging_face_repository_reference_accepts_direct_model_urls(self):
+        self.assertEqual(
+            normalize_hf_repo_reference("https://huggingface.co/nace-ai/Qwen3.5-9B-GGUF"),
+            "nace-ai/Qwen3.5-9B-GGUF",
+        )
+        self.assertEqual(normalize_hf_repo_reference("owner/model"), "owner/model")
+
+    def test_hugging_face_repository_reference_rejects_non_repository_urls(self):
+        for value in (
+            "http://huggingface.co/owner/model",
+            "https://evil.example/owner/model",
+            "https://huggingface.co/owner/model/tree/main",
+            "https://huggingface.co/owner/model?download=true",
+            "https://user:pass@huggingface.co/owner/model",
+        ):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                normalize_hf_repo_reference(value)
+
+    def test_repository_and_path_validation(self):
+        self.assertEqual(validate_repo_id("owner/model-name"), "owner/model-name")
+        for value in ("../model", "owner", "owner/model/extra", "owner/model?x=1"):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                validate_repo_id(value)
+        self.assertEqual(validate_gguf_filename("model-Q4_K_M.gguf"), "model-Q4_K_M.gguf")
+        self.assertEqual(validate_repo_path("quantized/model-Q4.gguf"), "quantized/model-Q4.gguf")
+        for value in ("../model.gguf", "/absolute.gguf", "folder/../model.gguf",
+                      "folder\\model.gguf", "model.bin", ""):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                validate_repo_path(value)
+        with self.assertRaises(ValueError):
+            validate_gguf_filename("sub/model.gguf")
+
+    @patch("model_manager.requests.get")
+    def test_search_returns_only_valid_repo_ids(self, get):
+        response = Mock()
+        response.status_code = 200
+        response.json.return_value = [
+            {"id": "owner/model", "downloads": 120},
+            {"id": "../bad", "downloads": 999},
+            {"id": "owner/another", "downloads": "unknown"},
+        ]
+        response.raise_for_status.return_value = None
+        get.return_value = response
+        rows = search_gguf_models("7b")
+        self.assertEqual([row["id"] for row in rows], ["owner/model", "owner/another"])
+        self.assertEqual(rows[0]["downloads"], 120)
+        self.assertEqual(rows[1]["downloads"], 0)
+
+    @patch("model_manager.requests.get")
+    def test_unavailable_repository_is_reported_distinctly(self, get):
+        response = Mock()
+        response.status_code = 404
+        response.raise_for_status.side_effect = AssertionError("404 should be translated before raise_for_status")
+        get.return_value = response
+        with self.assertRaisesRegex(LookupError, "unavailable"):
+            get_model_details("owner/missing")
+
+    @patch("model_manager.requests.get")
+    def test_json_api_rejects_redirects_instead_of_following_them(self, get):
+        response = Mock(status_code=302)
+        get.return_value = response
+        with self.assertRaisesRegex(ValueError, "unexpected redirect"):
+            _json_get("https://huggingface.co/api/models/owner/model")
+        self.assertFalse(get.call_args.kwargs["allow_redirects"])
+
+    @patch("model_manager.requests.get")
+    def test_tree_listing_uses_non_expanded_page_size(self, get):
+        response = Mock(status_code=200)
+        response.json.return_value = []
+        response.links = {}
+        response.raise_for_status.return_value = None
+        get.return_value = response
+        self.assertEqual(_tree_page("owner/model", "a" * 40, 15), [])
+        self.assertEqual(get.call_args.kwargs["params"], {
+            "recursive": "true", "limit": 1000,
+        })
+        self.assertNotIn("expand", get.call_args.kwargs["params"])
+
+    @patch("model_manager.requests.get")
+    def test_tree_pagination_rejects_untrusted_port(self, get):
+        response = Mock(status_code=200)
+        response.json.return_value = []
+        response.links = {"next": {"url": "https://huggingface.co:444/next"}}
+        response.raise_for_status.return_value = None
+        get.return_value = response
+        with self.assertRaisesRegex(ValueError, "untrusted pagination URL"):
+            _tree_page("owner/model", "a" * 40, 15)
+        get.assert_called_once()
+        self.assertFalse(get.call_args.kwargs["allow_redirects"])
+
+    @patch("model_manager.get_model_details")
+    def test_list_gguf_files_uses_model_metadata_siblings(self, get_details):
+        get_details.return_value = {
+            "id": "owner/model", "sha": "a" * 40,
+            "siblings": [
+                {"rfilename": "model-Q4.gguf", "size": 123},
+                {"rfilename": "nested/model-IQ4.gguf", "lfs": {
+                    "size": 456, "sha256": "b" * 64,
+                }},
+                {"rfilename": "README.md", "size": 10},
+            ],
+        }
+        rows = list_gguf_files("owner/model")
+        self.assertEqual([row["path"] for row in rows],
+                         ["model-Q4.gguf", "nested/model-IQ4.gguf"])
+        self.assertEqual(rows[1]["size"], 456)
+        self.assertEqual(rows[1]["sha256"], "b" * 64)
+        self.assertEqual(rows[0]["revision"], "a" * 40)
+
+    @patch("model_manager._tree_page")
+    @patch("model_manager.get_model_details")
+    def test_tree_enrichment_never_adds_non_gguf_files(self, get_details, tree_page):
+        get_details.return_value = {
+            "id": "owner/model", "sha": "a" * 40,
+            "siblings": [{"rfilename": "model-Q4.gguf"}],
+        }
+        tree_page.return_value = [
+            {"path": "model-Q4.gguf", "size": 123},
+            {"path": "README.md", "size": 10},
+            {"path": "config.json", "size": 20},
+            {"path": "tokenizer/model.bin", "size": 30},
+            {"path": "nested/model-IQ4.GGUF", "size": 456},
+        ]
+        rows = list_gguf_files("owner/model")
+        self.assertEqual(
+            [row["path"] for row in rows],
+            ["model-Q4.gguf", "nested/model-IQ4.GGUF"],
+        )
+
+    @patch("model_manager.time.sleep")
+    @patch("model_manager.requests.get")
+    def test_hugging_face_api_retries_rate_limit_once(self, get, sleep):
+        limited = Mock(status_code=429, headers={"Retry-After": "0"})
+        limited.close.return_value = None
+        success = Mock(status_code=200)
+        success.json.return_value = []
+        success.raise_for_status.return_value = None
+        get.side_effect = [limited, success]
+        self.assertEqual(search_gguf_models("model"), [])
+        self.assertEqual(get.call_count, 2)
+        sleep.assert_called_once_with(0.0)
+
+    @patch("model_manager._json_get")
+    def test_model_details_expose_license_and_access(self, get):
+        get.return_value = {
+            "id": "owner/model", "gated": "auto", "private": False, "sha": "a" * 40,
+            "cardData": {"license": "apache-2.0", "description": "A test model", "language": ["en"]},
+            "siblings": [{"rfilename": "model.gguf", "size": 123}],
+            "downloads": 10,
+        }
+        details = get_model_details("owner/model")
+        self.assertEqual(details["access"], "gated")
+        self.assertEqual(details["license"], "apache-2.0")
+        self.assertEqual(details["description"], "A test model")
+        self.assertEqual(details["sha"], "a" * 40)
+        self.assertEqual(details["siblings"][0]["rfilename"], "model.gguf")
+        self.assertIsNone(get.call_args.kwargs.get("params"))
+
+    @patch("model_manager._json_get")
+    def test_model_details_uses_canonical_endpoint_without_optional_blob_query(self, get):
+        get.return_value = {
+            "id": "owner/model", "sha": "a" * 40,
+            "siblings": [{"rfilename": "model-Q4.gguf"}],
+        }
+        details = get_model_details("owner/model")
+        self.assertEqual(details["siblings"][0]["rfilename"], "model-Q4.gguf")
+        get.assert_called_once()
+        self.assertIsNone(get.call_args.kwargs.get("params"))
+
+    @patch("model_manager._json_get")
+    def test_model_details_resolves_the_requested_branch_or_tag(self, get):
+        get.return_value = {
+            "id": "owner/model", "sha": "b" * 40,
+            "siblings": [{"rfilename": "model-Q4.gguf"}],
+        }
+        details = get_model_details("owner/model", revision="release-tag")
+        self.assertEqual(details["sha"], "b" * 40)
+        self.assertEqual(get.call_args.kwargs.get("params"), {"revision": "release-tag"})
+
+    @patch("model_manager._tree_page")
+    @patch("model_manager.get_model_details")
+    def test_list_gguf_files_enriches_canonical_siblings_from_tree(self, details, tree):
+        details.return_value = {
+            "id": "owner/model", "sha": "a" * 40,
+            "siblings": [{"rfilename": "model-Q4.gguf"}],
+        }
+        tree.return_value = [
+            {"path": "model-Q4.gguf", "size": 1234,
+             "lfs": {"oid": "sha256:" + "b" * 64, "size": 1234}},
+            {"path": "nested/model-IQ4.gguf", "size": 456},
+            {"path": "README.md", "size": 10},
+        ]
+        rows = list_gguf_files("owner/model")
+        self.assertEqual([row["path"] for row in rows],
+                         ["model-Q4.gguf", "nested/model-IQ4.gguf"])
+        self.assertEqual(rows[0]["size"], 1234)
+        self.assertEqual(rows[0]["sha256"], "b" * 64)
+        self.assertEqual(rows[1]["size"], 456)
+        tree.assert_called_once_with("owner/model", "a" * 40, 15)
+
+    @patch("model_manager._tree_page")
+    @patch("model_manager.get_model_details")
+    def test_list_gguf_files_survives_tree_http_400_with_filename_catalogue(self, details, tree):
+        details.return_value = {
+            "id": "owner/model", "sha": "a" * 40,
+            "siblings": [{"rfilename": "model-Q4.gguf"}],
+        }
+        response = Mock(status_code=400)
+        tree.side_effect = __import__("requests").HTTPError("bad tree query", response=response)
+        rows = list_gguf_files("owner/model")
+        self.assertEqual([row["path"] for row in rows], ["model-Q4.gguf"])
+        self.assertIsNone(rows[0]["size"])
+        self.assertIsNone(rows[0]["sha256"])
+
+    @patch("model_manager._tree_page")
+    @patch("model_manager.get_model_details")
+    def test_list_gguf_files_uses_tree_when_sibling_catalogue_is_empty(self, details, tree):
+        details.return_value = {"id": "owner/model", "sha": "a" * 40, "siblings": []}
+        tree.return_value = [{"path": "nested/model-Q4.gguf", "size": 987}]
+        rows = list_gguf_files("owner/model")
+        self.assertEqual([row["path"] for row in rows], ["nested/model-Q4.gguf"])
+        self.assertEqual(rows[0]["size"], 987)
+
+    @patch("model_manager.get_model_details")
+    def test_nested_gguf_files_use_resolved_default_revision_and_checksum(self, details):
+        details.return_value = {"id": "owner/model", "sha": "b" * 40, "siblings": [
+            {"rfilename": "model-Q4.gguf", "size": 123},
+            {"rfilename": "quantized/model-Q5.gguf", "size": 456,
+             "lfs": {"sha256": "c" * 64, "size": 456}},
+            {"rfilename": "README.md", "size": 10},
+            {"rfilename": "../escape.gguf", "size": 10},
+        ]}
+        rows = list_gguf_files("owner/model")
+        self.assertEqual([row["path"] for row in rows],
+                         ["model-Q4.gguf", "quantized/model-Q5.gguf"])
+        self.assertEqual(rows[1]["sha256"], "c" * 64)
+        self.assertEqual(rows[0]["revision"], "b" * 40)
+
+    def test_suitability_handles_unknown_quantization_without_crashing(self):
+        result = estimate_model_suitability("custom-model.gguf", 4 * 1024 ** 3,
+                                            system_ram_gib=16)
+        self.assertEqual(result["quantization"], "unknown quantization")
+        self.assertIn("Quantization could not be inferred", result["warning"])
+
+    def test_suitability_accounts_for_context_and_quantization(self):
+        size = int(4.5 * 1024 ** 3)
+        low = estimate_model_suitability("model-Q4_K_M.gguf", size, 4096)
+        high = estimate_model_suitability("model-Q4_K_M.gguf", size, 16384)
+        self.assertEqual(low["quantization"], "Q4_K_M")
+        self.assertGreater(high["estimated_kv_reserve_gib"], low["estimated_kv_reserve_gib"])
+        self.assertIn(low["level"], {"likely", "partial", "impractical"})
+        huge = estimate_model_suitability("model-Q8.gguf", 14 * 1024 ** 3)
+        self.assertEqual(huge["level"], "impractical")
+        low_ram = estimate_model_suitability("model-IQ4_XS.gguf", 6 * 1024 ** 3,
+                                             system_ram_gib=2.0)
+        self.assertEqual(low_ram["quantization"], "IQ4_XS")
+        self.assertIn("system RAM appears low", low_ram["warning"])
+
+    def _response(self, chunks, total, status=200, content_range=None):
+        response = Mock()
+        response.url = "https://cdn-lfs.huggingface.co/blob"
+        response.status_code = status
+        response.headers = {"Content-Length": str(total)}
+        if content_range:
+            response.headers["Content-Range"] = content_range
+        response.iter_content.return_value = chunks
+        response.raise_for_status.return_value = None
+        response.close.return_value = None
+        return response
+
+    def test_partial_identity_changes_with_repository_path_and_revision(self):
+        target = Path("model.gguf")
+        identities = {
+            _partial_download_path(target, "owner/model", "model.gguf", "a" * 40),
+            _partial_download_path(target, "owner/other", "model.gguf", "a" * 40),
+            _partial_download_path(target, "owner/model", "nested/model.gguf", "a" * 40),
+            _partial_download_path(target, "owner/model", "model.gguf", "b" * 40),
+        }
+        self.assertEqual(len(identities), 4)
+
+    @patch("model_manager.shutil.disk_usage")
+    @patch("model_manager.requests.get")
+    def test_same_destination_filename_does_not_reuse_another_source_partial(self, get, disk_usage):
+        payload = b"GGUF-model-from-repository-two"
+        response = self._response([payload], len(payload))
+        get.return_value = response
+        disk_usage.return_value = Mock(free=1000)
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory) / "model.gguf"
+            first_partial = _partial_download_path(target, "owner/first", "model.gguf", "a" * 40)
+            second_partial = _partial_download_path(target, "owner/second", "model.gguf", "b" * 40)
+            first_partial.write_bytes(b"GGUF-prefix-from-first-source")
+            self.assertNotEqual(first_partial, second_partial)
+            result = download_gguf("owner/second", "model.gguf", directory,
+                                   expected_size=len(payload), revision="b" * 40)
+            self.assertEqual(Path(result).read_bytes(), payload)
+            self.assertNotIn("Range", get.call_args.kwargs["headers"])
+            self.assertEqual(first_partial.read_bytes(), b"GGUF-prefix-from-first-source")
+            self.assertFalse(second_partial.exists())
+
+    @patch("model_manager.shutil.disk_usage")
+    @patch("model_manager.get_model_details")
+    @patch("model_manager.requests.get")
+    def test_download_writes_file_and_verifies_checksum(self, get, details, disk_usage):
+        payload = b"GGUF-model-data"
+        response = self._response([payload], len(payload))
+        get.return_value = response
+        details.return_value = {"sha": "a" * 40}
+        disk_usage.return_value = Mock(free=1000)
+        with tempfile.TemporaryDirectory() as directory:
+            result = download_gguf(
+                "owner/model", "model.gguf", directory,
+                expected_size=len(payload), expected_sha256=hashlib.sha256(payload).hexdigest(),
+                revision="a" * 40,
+            )
+            self.assertEqual(Path(result).read_bytes(), payload)
+            self.assertEqual(get.call_args.kwargs["headers"].get("Accept-Encoding"), "identity")
+            self.assertFalse((_partial_download_path(Path(directory) / "model.gguf", "owner/model", "model.gguf", "a" * 40)).exists())
+
+    def test_partial_promotion_is_atomic_and_never_replaces_existing_target(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            partial = root / ".model.gguf.test.part"
+            target = root / "model.gguf"
+            partial.write_bytes(b"GGUF-verified-partial")
+            target.write_bytes(b"existing-user-model")
+            with self.assertRaises(FileExistsError):
+                _promote_partial_without_overwrite(partial, target)
+            self.assertEqual(target.read_bytes(), b"existing-user-model")
+            self.assertEqual(partial.read_bytes(), b"GGUF-verified-partial")
+
+    def test_download_rejects_mutable_or_abbreviated_revision(self):
+        with tempfile.TemporaryDirectory() as directory:
+            for revision in ("main", "bdc3d03"):
+                with self.subTest(revision=revision):
+                    with self.assertRaisesRegex(ValueError, "full 40-character immutable Hugging Face commit SHA"):
+                        download_gguf("owner/model", "model.gguf", directory, revision=revision)
+
+    def test_nested_download_rejects_symlink_escape(self):
+        with tempfile.TemporaryDirectory() as root:
+            base = Path(root)
+            destination = base / "models"
+            outside = base / "outside"
+            destination.mkdir()
+            outside.mkdir()
+            try:
+                (destination / "quantized").symlink_to(outside, target_is_directory=True)
+            except (OSError, NotImplementedError):
+                self.skipTest("Directory symlinks are unavailable on this platform.")
+            with self.assertRaisesRegex(ValueError, "outside the chosen download folder"):
+                download_gguf("owner/model", "quantized/model.gguf", destination,
+                              revision="a" * 40)
+
+    @patch("model_manager.requests.get")
+    def test_completed_partial_does_not_overwrite_model_created_during_recovery(self, get):
+        payload = b"GGUF-complete"
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory) / "model.gguf"
+            partial = _partial_download_path(target, "owner/model", "model.gguf", "a" * 40)
+            partial.write_bytes(payload)
+
+            def create_target_then_return_416(*args, **kwargs):
+                target.write_bytes(b"existing-user-model")
+                return self._response([], len(payload), status=416,
+                                      content_range=f"bytes */{len(payload)}")
+
+            get.side_effect = create_target_then_return_416
+            with self.assertRaises(FileExistsError):
+                download_gguf(
+                    "owner/model", "model.gguf", directory,
+                    expected_size=len(payload), revision="a" * 40, resume=True,
+                )
+            self.assertEqual(target.read_bytes(), b"existing-user-model")
+            self.assertTrue(partial.exists())
+
+    @patch("model_manager.requests.get")
+    def test_completed_partial_requires_remote_range_confirmation_before_finalizing(self, get):
+        payload = b"GGUF-complete"
+        response = self._response([], len(payload), status=416,
+                                  content_range=f"bytes */{len(payload)}")
+        get.return_value = response
+        with tempfile.TemporaryDirectory() as directory:
+            partial = _partial_download_path(Path(directory) / "model.gguf", "owner/model", "model.gguf", "a" * 40)
+            partial.write_bytes(payload)
+            progress = []
+            with patch.object(Path, "read_bytes", side_effect=AssertionError("must hash incrementally")):
+                result = download_gguf(
+                    "owner/model", "model.gguf", directory,
+                    expected_size=len(payload), revision="a" * 40, resume=True,
+                    progress=lambda downloaded, total: progress.append((downloaded, total)),
+                )
+            self.assertEqual(progress, [(len(payload), len(payload))])
+            self.assertEqual(get.call_args.kwargs["headers"]["Range"], f"bytes={len(payload)}-")
+            with Path(result).open("rb") as handle:
+                self.assertEqual(handle.read(), payload)
+            self.assertFalse(partial.exists())
+
+    @patch("model_manager.shutil.disk_usage")
+    @patch("model_manager.requests.get")
+    def test_nested_download_preserves_repository_folder(self, get, disk_usage):
+        payload = b"GGUF-nested-model"
+        get.return_value = self._response([payload], len(payload))
+        disk_usage.return_value = Mock(free=1000)
+        with tempfile.TemporaryDirectory() as directory:
+            result = download_gguf("owner/model", "quantized/model.gguf", directory,
+                                   expected_size=len(payload), revision="a" * 40)
+            self.assertEqual(Path(result), Path(directory) / "quantized" / "model.gguf")
+            self.assertEqual(Path(result).read_bytes(), payload)
+
+    @patch("model_manager.shutil.disk_usage")
+    @patch("model_manager.requests.get")
+    def test_resume_rejects_inconsistent_content_range_metadata(self, get, disk_usage):
+        payload = b"GGUF-prefix"
+        response = self._response([b"suffix"], 6, status=206,
+                                  content_range="bytes 4-9/20")
+        get.return_value = response
+        disk_usage.return_value = Mock(free=1000)
+        with tempfile.TemporaryDirectory() as directory:
+            partial = _partial_download_path(Path(directory) / "model.gguf", "owner/model", "model.gguf", "a" * 40)
+            partial.write_bytes(payload)
+            with self.assertRaisesRegex(IOError, "inconsistent range metadata"):
+                download_gguf("owner/model", "model.gguf", directory,
+                              expected_size=21, revision="a" * 40)
+            self.assertFalse(partial.exists())
+        response.close.assert_called_once()
+
+    @patch("model_manager.shutil.disk_usage")
+    @patch("model_manager.requests.get")
+    def test_download_rejects_unsolicited_partial_response(self, get, disk_usage):
+        response = self._response([b"GGUF-fragment"], 12, status=206,
+                                  content_range="bytes 0-11/100")
+        get.return_value = response
+        disk_usage.return_value = Mock(free=1000)
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaisesRegex(IOError, "without a resume request"):
+                download_gguf("owner/model", "model.gguf", directory, revision="a" * 40)
+        response.close.assert_called_once()
+
+    @patch("model_manager.shutil.disk_usage")
+    @patch("model_manager.requests.get")
+    def test_download_rejects_content_length_that_disagrees_with_catalogue_size(self, get, disk_usage):
+        response = self._response([b"GGUF-model"], 9)
+        get.return_value = response
+        disk_usage.return_value = Mock(free=1000)
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaisesRegex(IOError, "does not match the expected model size"):
+                download_gguf("owner/model", "model.gguf", directory,
+                              expected_size=100, revision="a" * 40)
+            self.assertFalse((_partial_download_path(Path(directory) / "model.gguf", "owner/model", "model.gguf", "a" * 40)).exists())
+        response.close.assert_called_once()
+
+    @patch("model_manager.shutil.disk_usage")
+    @patch("model_manager.requests.get")
+    def test_download_stops_and_removes_partial_when_body_exceeds_advertised_size(self, get, disk_usage):
+        response = self._response([b"GGUF-model-is-larger-than-header"], 5)
+        get.return_value = response
+        disk_usage.return_value = Mock(free=1000)
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaisesRegex(IOError, "exceeded the advertised size"):
+                download_gguf("owner/model", "model.gguf", directory, revision="a" * 40)
+            self.assertEqual(list(Path(directory).iterdir()), [])
+        response.close.assert_called_once()
+
+    @patch("model_manager.requests.get")
+    def test_download_rejects_untrusted_redirect_before_following_it(self, get):
+        response = self._response([], 0, status=302)
+        response.headers["Location"] = "http://127.0.0.1:8080/private"
+        get.return_value = response
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaisesRegex(ValueError, "untrusted host"):
+                download_gguf("owner/model", "model.gguf", directory, revision="a" * 40)
+        get.assert_called_once()
+        self.assertFalse((_partial_download_path(Path(directory) / "model.gguf", "owner/model", "model.gguf", "a" * 40)).exists())
+
+    @patch("model_manager.requests.get")
+    def test_download_follows_only_trusted_https_redirects(self, get):
+        redirect = self._response([], 0, status=302)
+        redirect.headers["Location"] = "https://cdn-lfs.huggingface.co/model.gguf"
+        final = self._response([b"GGUF-redirected"], len(b"GGUF-redirected"))
+        get.side_effect = [redirect, final]
+        with tempfile.TemporaryDirectory() as directory:
+            result = download_gguf("owner/model", "model.gguf", directory, revision="a" * 40)
+            self.assertEqual(Path(result).read_bytes(), b"GGUF-redirected")
+        self.assertEqual(get.call_count, 2)
+        self.assertTrue(all(call.kwargs["allow_redirects"] is False for call in get.call_args_list))
+
+    @patch("model_manager.shutil.disk_usage")
+    @patch("model_manager.get_model_details")
+    @patch("model_manager.requests.get")
+    def test_checksum_mismatch_removes_partial(self, get, details, disk_usage):
+        payload = b"GGUF-model-data"
+        get.return_value = self._response([payload], len(payload))
+        details.return_value = {"sha": "a" * 40}
+        disk_usage.return_value = Mock(free=1000)
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaisesRegex(ValueError, "SHA-256"):
+                download_gguf("owner/model", "model.gguf", directory,
+                              expected_sha256="0" * 64, revision="a" * 40)
+            self.assertEqual(list(Path(directory).iterdir()), [])
+
+    @patch("model_manager.shutil.disk_usage")
+    @patch("model_manager.requests.get")
+    def test_download_rejects_insufficient_remaining_disk_space_before_network(self, get, disk_usage):
+        disk_usage.return_value = Mock(free=11)
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaisesRegex(ValueError, "Insufficient free disk space"):
+                download_gguf(
+                    "owner/model", "model.gguf", directory, expected_size=12,
+                    revision="a" * 40, resume=True,
+                )
+        get.assert_not_called()
+
+    @patch("model_manager.shutil.disk_usage")
+    @patch("model_manager.requests.get")
+    def test_resume_disk_preflight_only_requires_remaining_bytes(self, get, disk_usage):
+        payload = b"GGUFabcdefgh"
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory) / "model.gguf"
+            partial = _partial_download_path(target, "owner/model", "model.gguf", "a" * 40)
+            partial.write_bytes(payload[:8])
+            disk_usage.return_value = Mock(free=4)
+            get.return_value = self._response(
+                [payload[8:]], len(payload) - 8, status=206,
+                content_range="bytes 8-11/12",
+            )
+            result = download_gguf(
+                "owner/model", "model.gguf", directory, expected_size=len(payload),
+                revision="a" * 40, resume=True,
+            )
+            self.assertEqual(result.read_bytes(), payload)
+
+    @patch("model_manager.shutil.disk_usage")
+    @patch("model_manager.get_model_details")
+    @patch("model_manager.requests.get")
+    def test_cancel_retains_partial_and_retry_resumes(self, get, details, disk_usage):
+        payload = b"GGUF-rest-of-model"
+        event = threading.Event()
+        first = self._response([b"GGUF-", b"ignored"], len(payload))
+        second = self._response([b"rest-of-model"], len(payload) - len(b"GGUF-"),
+                                status=206, content_range=f"bytes {len(b'GGUF-')}-{len(payload)-1}/{len(payload)}")
+        get.side_effect = [first, second]
+        details.return_value = {"sha": "a" * 40}
+        disk_usage.return_value = Mock(free=1000)
+        with tempfile.TemporaryDirectory() as directory:
+            def cancel_after_first(received, total):
+                event.set()
+            with self.assertRaises(DownloadCancelled):
+                download_gguf("owner/model", "model.gguf", directory, progress=cancel_after_first,
+                              cancel_event=event, expected_size=len(payload), revision="a" * 40)
+            partial = _partial_download_path(Path(directory) / "model.gguf", "owner/model", "model.gguf", "a" * 40)
+            self.assertEqual(partial.read_bytes(), b"GGUF-")
+            result = download_gguf("owner/model", "model.gguf", directory,
+                                   expected_size=len(payload), revision="a" * 40)
+            self.assertEqual(Path(result).read_bytes(), payload)
+            self.assertEqual(get.call_args_list[1].kwargs["headers"]["Range"], "bytes=5-")
+
+    @patch("model_manager.shutil.disk_usage")
+    @patch("model_manager.get_model_details")
+    @patch("model_manager.requests.get")
+    def test_incomplete_download_retains_resumable_prefix(self, get, details, disk_usage):
+        get.return_value = self._response([b"GGUF-short"], 100)
+        details.return_value = {"sha": "a" * 40}
+        disk_usage.return_value = Mock(free=1000)
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaises(IOError):
+                download_gguf("owner/model", "model.gguf", directory, revision="a" * 40)
+            self.assertEqual((_partial_download_path(Path(directory) / "model.gguf", "owner/model", "model.gguf", "a" * 40)).read_bytes(), b"GGUF-short")
+
+    @patch("model_manager.shutil.disk_usage")
+    @patch("model_manager.get_model_details")
+    @patch("model_manager.requests.get")
+    def test_invalid_magic_is_removed(self, get, details, disk_usage):
+        get.return_value = self._response([b"NOTGGF"], 6)
+        details.return_value = {"sha": "a" * 40}
+        disk_usage.return_value = Mock(free=1000)
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaisesRegex(ValueError, "GGUF"):
+                download_gguf("owner/model", "model.gguf", directory, revision="a" * 40)
+            self.assertEqual(list(Path(directory).iterdir()), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

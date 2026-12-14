@@ -1,0 +1,1300 @@
+"""Offline tests for the Docker headless chatbot orchestration."""
+
+import json
+import tempfile
+import time
+import threading
+import unittest
+from unittest.mock import Mock, patch
+from pathlib import Path
+
+from headless_runtime import HeadlessChatbotRuntime
+
+
+class HeadlessRuntimeTests(unittest.TestCase):
+    def make_runtime(self):
+        return HeadlessChatbotRuntime(
+            settings_provider=lambda: {
+                "bot_login": "saint_prototype_nr5",
+                "stream_url": "ws://host.docker.internal:8080/",
+            },
+            llama_url="http://llama:8080/v1",
+            data_dir=Path(tempfile.gettempdir()),
+        )
+
+    def test_stream_state_starts_unknown_until_a_lifecycle_event_arrives(self):
+        runtime = self.make_runtime()
+        self.assertEqual(runtime.snapshot()["stream_state"], "unknown")
+        self.assertFalse(runtime.snapshot()["stream_live"])
+
+    def test_offline_mode_accepts_test_events_without_changing_real_stream_state(self):
+        settings = {
+            "bot_login": "saint_prototype_nr5",
+            "stream_url": "ws://host.docker.internal:8080/",
+            "offline_mode": True,
+            "event_reactions_enabled": True,
+            "event_response_events_json": '{"OBS":["SceneChanged"]}',
+            "event_reaction_cooldown_seconds": 1,
+            "event_reaction_max_per_hour": 5,
+        }
+        runtime = HeadlessChatbotRuntime(
+            settings_provider=lambda: settings,
+            llama_url="http://llama:8080/v1",
+            data_dir=Path(tempfile.mkdtemp()),
+        )
+        connection = Mock()
+        runtime.connection = connection
+        runtime.connected.set()
+
+        answer = "The Starting Soon scene is ready. 🤖"
+        with patch.object(runtime, "_model_id", return_value="nr5-local"), \
+             patch("headless_runtime.llama_chat_completion", return_value={"choices": [{"message": {"content": answer}}]}):
+            runtime._handle_event({
+                "source": "OBS", "type": "SceneChanged",
+                "data": {"sceneName": "Starting Soon", "isTest": True},
+            }, runtime.session_generation)
+
+            deadline = time.monotonic() + 2
+            while not runtime.snapshot()["offline_outputs"] and time.monotonic() < deadline:
+                time.sleep(0.01)
+        snapshot = runtime.snapshot()
+        self.assertEqual(snapshot["handled_events"], 1)
+        self.assertTrue(snapshot["offline_mode"])
+        self.assertEqual(snapshot["stream_state"], "unknown")
+        self.assertFalse(snapshot["stream_live"])
+        self.assertTrue(any("Starting Soon" in item for item in snapshot["offline_outputs"]))
+        connection.request.assert_not_called()
+
+    def test_offline_obs_scene_change_uses_local_model_and_captures_named_reaction(self):
+        settings = {
+            "bot_login": "saint_prototype_nr5", "stream_url": "ws://host.docker.internal:8080/",
+            "offline_mode": True, "event_reactions_enabled": True,
+            "event_response_events_json": '{"OBS":["SceneChanged"]}',
+            "event_reaction_cooldown_seconds": 1, "event_reaction_max_per_hour": 5,
+            "inference_timeout": 30, "num_predict": 90,
+        }
+        runtime = HeadlessChatbotRuntime(
+            settings_provider=lambda: settings, llama_url="http://llama:8080/v1",
+            data_dir=Path(tempfile.mkdtemp()),
+        )
+        runtime.connection = Mock()
+        runtime.connected.set()
+        answer = "Oho, the BRB scene! Time for a tiny robot intermission. 🤖"
+        with patch.object(runtime, "_model_id", return_value="nr5-local"), \
+             patch("headless_runtime.llama_chat_completion", return_value={"choices": [{"message": {"content": answer}}]}) as inference:
+            with patch("headless_runtime.llama_response_text", return_value=answer):
+                runtime._handle_event({
+                    "source": "OBS", "type": "SceneChanged",
+                    "data": {"sceneName": "BRB scene", "isTest": True},
+                }, runtime.session_generation)
+                deadline = time.monotonic() + 2
+                while not runtime.snapshot()["offline_outputs"] and time.monotonic() < deadline:
+                    time.sleep(0.01)
+        inference.assert_called_once()
+        messages = inference.call_args.args[2]
+        self.assertEqual([message["role"] for message in messages], ["system", "user"])
+        self.assertIn("OBS scene name: BRB scene", messages[1]["content"])
+        self.assertTrue(any("BRB scene" in item for item in runtime.snapshot()["offline_outputs"]))
+        runtime.connection.request.assert_not_called()
+        self.assertEqual(runtime.snapshot()["stream_state"], "unknown")
+
+    def test_scene_name_extraction_handles_nested_obs_payload_and_rejects_long_values(self):
+        self.assertEqual(
+            HeadlessChatbotRuntime._scene_name_from_event({"scene": {"name": "Starting Soon"}}),
+            "Starting Soon",
+        )
+        self.assertEqual(
+            HeadlessChatbotRuntime._scene_name_from_event({"sceneName": "x" * 101}),
+            "",
+        )
+
+    def test_offline_mode_blocks_streamerbot_action_execution(self):
+        runtime = self.make_runtime()
+        runtime.settings_provider = lambda: {"offline_mode": True}
+        runtime.connection = Mock()
+        runtime.connected.set()
+        with self.assertRaisesRegex(PermissionError, "blocked while Offline test mode"):
+            runtime.execute_allowed_action("safe-action-id", "RUN safe-action-id")
+        runtime.connection.request.assert_not_called()
+
+    def test_offline_mode_suppresses_runtime_messages_and_captures_preview(self):
+        runtime = self.make_runtime()
+        runtime.settings_provider = lambda: {"offline_mode": True, "send_platform": "twitch"}
+        runtime.connection = Mock()
+        runtime.connected.set()
+
+        self.assertTrue(runtime._send_runtime_message("A simulated reply", runtime.session_generation))
+
+        runtime.connection.request.assert_not_called()
+        self.assertIn("A simulated reply", runtime.snapshot()["offline_outputs"][0])
+        self.assertIn("OFFLINE TEST", runtime.snapshot()["recent_logs"][-1])
+
+    def test_offline_chat_reply_runs_inference_but_never_sends_or_persists(self):
+        with tempfile.TemporaryDirectory() as directory:
+            settings = {
+                "bot_login": "saint_prototype_nr5",
+                "offline_mode": True,
+                "send_platform": "twitch",
+                "context_messages": 0,
+            }
+            runtime = HeadlessChatbotRuntime(
+                settings_provider=lambda: settings,
+                llama_url="http://llama:8080/v1",
+                data_dir=Path(directory),
+            )
+            runtime.connection = Mock()
+            runtime.connected.set()
+            with patch.object(runtime, "_model_id", return_value="nr5-local"), \
+                 patch("headless_runtime.llama_chat_completion", return_value={"choices": [{"message": {"content": "Hello from dry-run!"}}]}), \
+                 patch("headless_runtime.llama_response_text", return_value="Hello from dry-run!"):
+                reply = runtime._generate_and_send_inner(
+                    "Alice", "@saint_prototype_nr5 hello", settings,
+                    runtime.session_generation, send_to_chat=True,
+                )
+            self.assertEqual(reply, "Hello from dry-run!")
+            runtime.connection.request.assert_not_called()
+            self.assertTrue(any("Hello from dry-run!" in item for item in runtime.snapshot()["offline_outputs"]))
+            self.assertFalse((Path(directory) / "chat_history.jsonl").exists())
+
+    def test_offline_test_chat_is_not_written_to_persistent_transcript(self):
+        with tempfile.TemporaryDirectory() as directory:
+            runtime = HeadlessChatbotRuntime(
+                settings_provider=lambda: {
+                    "bot_login": "saint_prototype_nr5",
+                    "offline_mode": True,
+                },
+                llama_url="http://llama:8080/v1",
+                data_dir=Path(directory),
+            )
+            runtime._handle_event({
+                "source": "Twitch",
+                "type": "ChatMessage",
+                "data": {
+                    "isTest": True,
+                    "user": {"login": "alice", "name": "Alice"},
+                    "message": {"text": "Testing the bot"},
+                },
+            }, runtime.session_generation)
+            self.assertEqual(len(runtime.conversation_history), 1)
+            self.assertFalse((Path(directory) / "chat_history.jsonl").exists())
+
+    def test_test_lifecycle_events_do_not_change_real_stream_state(self):
+        runtime = self.make_runtime()
+        runtime._handle_event({
+            "source": "Twitch", "type": "StreamOnline", "data": {"isTest": True},
+        }, 0)
+        self.assertEqual(runtime.snapshot()["stream_state"], "unknown")
+        self.assertFalse(runtime.snapshot()["stream_live"])
+
+        runtime._handle_event({
+            "source": "Twitch", "type": "StreamOffline", "data": {"isTest": True},
+        }, 0)
+        self.assertEqual(runtime.snapshot()["stream_state"], "unknown")
+        self.assertFalse(runtime.snapshot()["stream_live"])
+
+    def test_stream_state_transitions_only_on_stream_lifecycle_events(self):
+        runtime = self.make_runtime()
+        runtime._handle_event({"source": "Twitch", "type": "StreamOnline", "data": {}}, 0)
+        self.assertEqual(runtime.snapshot()["stream_state"], "live")
+        self.assertTrue(runtime.snapshot()["stream_live"])
+        runtime._handle_event(
+            {"source": "Twitch", "type": "StreamOffline", "data": {}},
+            runtime.session_generation,
+        )
+        self.assertEqual(runtime.snapshot()["stream_state"], "offline")
+        self.assertFalse(runtime.snapshot()["stream_live"])
+
+    def test_all_channel_chat_is_persisted_and_restored_as_prompt_context(self):
+        with tempfile.TemporaryDirectory() as directory:
+            data_dir = Path(directory)
+            settings = lambda: {
+                "bot_login": "saint_prototype_nr5",
+                "stream_url": "ws://host.docker.internal:8080/",
+                "context_messages": 20,
+            }
+            runtime = HeadlessChatbotRuntime(
+                settings_provider=settings,
+                llama_url="http://llama:8080/v1",
+                data_dir=data_dir,
+            )
+            runtime._handle_event({
+                "source": "Twitch",
+                "type": "ChatMessage",
+                "data": {
+                    "user": {"login": "alice", "name": "Alice"},
+                    "message": {"text": "The boss is almost defeated!"},
+                },
+            }, runtime.session_generation)
+
+            self.assertEqual(len(runtime.conversation_history), 1)
+            self.assertEqual(
+                runtime.conversation_history[0]["content"],
+                "Alice: The boss is almost defeated!",
+            )
+            transcript = data_dir / "chat_history.jsonl"
+            self.assertTrue(transcript.is_file())
+            self.assertIn("The boss is almost defeated!", transcript.read_text(encoding="utf-8"))
+            diagnostics = runtime.snapshot()
+            self.assertGreater(diagnostics["transcript_bytes"], 0)
+            self.assertGreater(diagnostics["conversation_context_characters"], 0)
+            self.assertEqual(diagnostics["transcript_backup_bytes"], 0)
+
+            restored = HeadlessChatbotRuntime(
+                settings_provider=settings,
+                llama_url="http://llama:8080/v1",
+                data_dir=data_dir,
+            )
+            self.assertEqual(restored.conversation_history, runtime.conversation_history)
+
+
+    def test_chat_transcript_rotates_and_restores_bounded_backup(self):
+        with tempfile.TemporaryDirectory() as directory, patch.dict(
+            "os.environ", {"CHAT_HISTORY_MAX_BYTES": str(1024 * 1024), "CHAT_HISTORY_RETENTION_DAYS": "0"},
+        ):
+            data_dir = Path(directory)
+            transcript = data_dir / "chat_history.jsonl"
+            old_line = json.dumps({
+                "timestamp": time.time(), "role": "user", "username": "Alice",
+                "login": "alice", "content": "Alice: older retained line",
+            }, ensure_ascii=False) + "\n"
+            transcript.write_text(old_line * max(1, (1024 * 1024 - 100) // len(old_line)), encoding="utf-8")
+            runtime = HeadlessChatbotRuntime(
+                settings_provider=lambda: {"bot_login": "saint_prototype_nr5"},
+                llama_url="http://llama:8080/v1", data_dir=data_dir,
+            )
+            runtime._record_chat_message("user", "Bob", "bob", "new line " * 120, runtime.session_generation)
+            backup = data_dir / "chat_history.jsonl.1"
+            self.assertTrue(backup.is_file())
+            self.assertEqual(backup.stat().st_mode & 0o777, 0o600)
+            self.assertLessEqual(backup.stat().st_size, 1024 * 1024)
+            restored = HeadlessChatbotRuntime(
+                settings_provider=lambda: {"bot_login": "saint_prototype_nr5"},
+                llama_url="http://llama:8080/v1", data_dir=data_dir,
+            )
+            self.assertTrue(any("older retained line" in item["content"] for item in restored.conversation_history))
+            self.assertTrue(any("Bob: new line" in item["content"] for item in restored.conversation_history))
+
+
+    def test_chat_history_retention_expires_old_transcript_segments(self):
+        with tempfile.TemporaryDirectory() as directory, patch.dict(
+            "os.environ", {"CHAT_HISTORY_RETENTION_DAYS": "1"},
+        ):
+            data_dir = Path(directory)
+            transcript = data_dir / "chat_history.jsonl"
+            backup = data_dir / "chat_history.jsonl.1"
+            transcript.write_text('{"role":"user","content":"old"}\n', encoding="utf-8")
+            backup.write_text('{"role":"user","content":"old backup"}\n', encoding="utf-8")
+            expired = time.time() - 3 * 86400
+            import os
+            os.utime(transcript, (expired, expired))
+            os.utime(backup, (expired, expired))
+            runtime = HeadlessChatbotRuntime(
+                settings_provider=lambda: {"bot_login": "saint_prototype_nr5"},
+                llama_url="http://llama:8080/v1", data_dir=data_dir,
+            )
+            self.assertEqual(runtime.conversation_history, [])
+            self.assertFalse(transcript.exists())
+            self.assertFalse(backup.exists())
+
+    def test_runtime_log_callback_failure_does_not_escape_or_lose_log(self):
+        runtime = self.make_runtime()
+        runtime.on_log = Mock(side_effect=RuntimeError("consumer logger failed"))
+        runtime._log("diagnostic retained")
+        self.assertIn("diagnostic retained", runtime.snapshot()["recent_logs"])
+
+    def test_runtime_status_callback_failure_does_not_escape_connection_status(self):
+        runtime = self.make_runtime()
+        runtime.on_status = Mock(side_effect=RuntimeError("UI callback failed"))
+        runtime.refresh_capabilities = Mock()
+        runtime._connection_generation = 3
+        runtime._connection_status("Connected", 3)
+        self.assertTrue(runtime.connected.is_set())
+        runtime.on_status.assert_called_once_with("Connected")
+
+    def test_reconnecting_status_invalidates_session_after_transport_clears_connected(self):
+        runtime = self.make_runtime()
+        runtime._connection_generation = 3
+        runtime.connected.set()
+        runtime.stream_live.set()
+        runtime.session_generation = 4
+        runtime.conversation_history.append({"role": "user", "content": "old session"})
+        runtime.event_queue.put({"source": "Twitch", "type": "Follow", "data": {}})
+        runtime.reply_queue.put(("Viewer", "old reply", {}, 4, "123"))
+
+        runtime._connection_status("Reconnecting in 2s", 3)
+
+        self.assertFalse(runtime.connected.is_set())
+        self.assertFalse(runtime.stream_live.is_set())
+        self.assertEqual(runtime.snapshot()["stream_state"], "unknown")
+        self.assertEqual(runtime.session_generation, 5)
+        # The transport session resets ephemeral state, but the persistent
+        # channel transcript remains available as conversation context.
+        self.assertEqual(runtime.conversation_history, [
+            {"role": "user", "content": "old session"},
+        ])
+        self.assertEqual(runtime.event_queue.qsize(), 0)
+        self.assertEqual(runtime.reply_queue.qsize(), 0)
+
+    def test_resolve_twitch_user_id_matches_login_case_insensitively(self):
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        runtime.connection = Mock()
+        runtime.connection.request.return_value = {
+            "viewers": [
+                {"id": "123456", "type": "twitch", "login": "ExampleUser", "display": "ExampleUser"},
+                {"id": "777", "type": "kick", "login": "exampleuser", "display": "ExampleUser"},
+            ],
+        }
+        self.assertEqual(runtime.resolve_twitch_user_id("EXAMPLEUSER"), "123456")
+        runtime.connection.request.assert_called_once_with("GetActiveViewers", timeout=8)
+
+    def test_resolve_twitch_user_id_matches_unique_display_name(self):
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        runtime.connection = Mock()
+        runtime.connection.request.return_value = {
+            "viewers": [{"id": "123456", "type": "twitch", "login": "exampleuser", "display": "ExampleUser"}],
+        }
+        self.assertEqual(runtime.resolve_twitch_user_id("ExampleUser"), "123456")
+
+    def test_resolve_twitch_user_id_rejects_missing_or_ambiguous_viewers(self):
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        runtime.connection = Mock()
+        runtime.connection.request.return_value = {
+            "viewers": [
+                {"id": "123", "type": "twitch", "login": "first", "display": "Shared"},
+                {"id": "456", "type": "twitch", "login": "second", "display": "Shared"},
+            ],
+        }
+        with self.assertRaises(LookupError):
+            runtime.resolve_twitch_user_id("unknown")
+        with self.assertRaises(LookupError):
+            runtime.resolve_twitch_user_id("Shared")
+
+    def test_addressed_reply_uses_90_second_default_inference_timeout(self):
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        with (
+            patch("headless_runtime.llama_chat_completion", return_value={"choices": [{"message": {"content": "Hello"}}]}) as infer,
+            patch("headless_runtime.llama_response_text", return_value="Hello"),
+            patch.object(runtime, "_model_id", return_value="nr5-model"),
+        ):
+            runtime._generate_and_send_inner(
+                "Viewer", "hello @saint_prototype_nr5", {}, runtime.session_generation,
+                send_to_chat=False,
+            )
+        self.assertEqual(infer.call_args.kwargs["timeout"], 90)
+
+    def test_addressed_reply_prompt_identifies_current_speaker_and_turn_taking_rules(self):
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        runtime._record_chat_message(
+            "user", "Boogaa", "boogaa_au", "I like extrapolating from known data.", 0,
+        )
+        runtime._record_chat_message(
+            "assistant", "Number 5", "saint_prototype_nr5",
+            "What do you think might be out there?", 0,
+        )
+        with (
+            patch("headless_runtime.llama_chat_completion", return_value={"choices": [{"message": {"content": "A reply"}}]}) as infer,
+            patch("headless_runtime.llama_response_text", return_value="A reply"),
+            patch.object(runtime, "_model_id", return_value="nr5-model"),
+        ):
+            runtime._generate_and_send_inner(
+                "Boogaa", "@saint_prototype_nr5 space theories", {},
+                runtime.session_generation, send_to_chat=False,
+            )
+        messages = infer.call_args.args[2]
+        system_prompt = messages[0]["content"]
+        self.assertIn('Current message author: "Boogaa"', system_prompt)
+        self.assertIn("track who said each thing", system_prompt.casefold())
+        self.assertIn("different viewer joins", system_prompt)
+        self.assertIn("Boogaa: I like extrapolating from known data.", messages[1]["content"])
+        self.assertEqual(messages[2]["content"], "What do you think might be out there?")
+
+    def test_command_reply_uses_shared_generation_and_sends_to_chat(self):
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        runtime._generate_and_send_inner = Mock(return_value="Hello from Number 5!")
+        reply = runtime.generate_command_reply("Say hello", viewer_id="123456")
+        self.assertEqual(reply, "Hello from Number 5!")
+        runtime._generate_and_send_inner.assert_called_once()
+        args, kwargs = runtime._generate_and_send_inner.call_args
+        self.assertEqual(args[1], "Say hello")
+        self.assertIs(kwargs["send_to_chat"], True)
+        self.assertEqual(kwargs["viewer_id"], "123456")
+        self.assertFalse(runtime.snapshot()["generation_active"])
+
+    def test_structured_pp_command_context_removes_abbreviation_ambiguity(self):
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        with patch("headless_runtime.llama_chat_completion", return_value={"choices": [{"message": {"content": "A joke"}}]}) as infer, \
+             patch("headless_runtime.llama_response_text", return_value="A joke"), \
+             patch.object(runtime, "_model_id", return_value="nr5-model"):
+            runtime._generate_and_send_inner(
+                "ExampleUser", "their pp measures out at 17 cm long make a joke!",
+                {}, runtime.session_generation, send_to_chat=False,
+                command_context={"type": "pp_rng_joke", "measurement": 17},
+            )
+        system_prompt = infer.call_args.args[2][0]["content"]
+        self.assertIn("explicit !pp command", system_prompt)
+        self.assertIn("PP means a fictional penis-size joke", system_prompt)
+        self.assertIn("not a profile picture", system_prompt)
+        self.assertIn("17 cm", system_prompt)
+        self.assertIn("short, cheeky, naturally funny Twitch-chat penis joke", system_prompt)
+        self.assertIn("The punchline MUST explicitly name the penis", system_prompt)
+        self.assertIn("does NOT count as a penis joke", system_prompt)
+        self.assertIn("Do not turn it into a gadget", system_prompt)
+        self.assertIn("Never say", system_prompt)
+        self.assertIn("RNG machine", system_prompt)
+        self.assertIn("Do not ask a follow-up question", system_prompt)
+        self.assertIn("not a real body measurement", system_prompt)
+
+    def test_command_reply_includes_only_its_viewers_fictional_history_when_profile_notes_off(self):
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        with tempfile.TemporaryDirectory() as directory:
+            runtime.viewer_memory_file = Path(directory) / "viewer_memory.json"
+            runtime.viewer_memory_file.write_text(
+                '{"123456":{"pp_measurements":[5,12,28]},"999999":{"pp_measurements":[30]}}',
+                encoding="utf-8",
+            )
+            with patch("headless_runtime.llama_chat_completion", return_value={"choices": [{"message": {"content": "A joke"}}]}) as infer, \
+                 patch("headless_runtime.llama_response_text", return_value="A joke"), \
+                 patch.object(runtime, "_model_id", return_value="nr5-model"):
+                runtime._generate_and_send_inner(
+                    "Viewer", "tell me my stats", {"viewer_memory_enabled": False},
+                    runtime.session_generation, viewer_id="123456", send_to_chat=False,
+                )
+        system_prompt = infer.call_args.args[2][0]["content"]
+        self.assertIn("[5, 12, 28]", system_prompt)
+        self.assertIn("fictional community-command RNG joke history", system_prompt)
+        self.assertNotIn("[30]", system_prompt)
+
+    def test_command_reply_rejects_disconnected_runtime(self):
+        runtime = self.make_runtime()
+        with self.assertRaises(ConnectionError):
+            runtime.generate_command_reply("Say hello")
+
+    def test_command_reply_rejects_empty_or_oversized_input(self):
+        runtime = self.make_runtime()
+        with self.assertRaises(ValueError):
+            runtime.generate_command_reply(" ")
+        with self.assertRaises(ValueError):
+            runtime.generate_command_reply("x" * 501)
+
+    def test_only_addressed_chat_triggers_generation_while_live(self):
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        runtime.stream_live.set()
+        runtime._queue_reply = Mock()
+        runtime._handle_event({
+            "source": "Twitch",
+            "type": "ChatMessage",
+            "data": {"user": {"login": "viewer", "name": "Viewer"}, "message": {"text": "hello chat"}},
+        }, 0)
+        runtime._queue_reply.assert_not_called()
+        runtime._handle_event({
+            "source": "Twitch",
+            "type": "ChatMessage",
+            "data": {"user": {"login": "viewer", "name": "Viewer"}, "message": {"text": "hello @saint_prototype_nr5"}},
+        }, 0)
+        runtime._queue_reply.assert_called_once()
+
+    def test_reply_to_bot_without_explicit_mention_does_not_trigger_response(self):
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        runtime.stream_live.set()
+        runtime._queue_reply = Mock()
+        runtime._handle_event({
+            "source": "Twitch",
+            "type": "ChatMessage",
+            "data": {
+                "user": {"login": "viewer"},
+                "message": {"text": "I agree"},
+                "reply": {"userLogin": "saint_prototype_nr5", "threadUserLogin": "another_viewer"},
+            },
+        }, 0)
+        runtime._queue_reply.assert_not_called()
+
+    def test_mention_requires_exact_bot_login_token(self):
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        runtime.stream_live.set()
+        runtime._queue_reply = Mock()
+        for message in (
+            "hello @saint_prototype_nr5_extra",
+            "email me@saint_prototype_nr5",
+        ):
+            runtime._handle_event({
+                "source": "Twitch", "type": "ChatMessage",
+                "data": {"user": {"login": "viewer"}, "message": {"text": message}},
+            }, 0)
+        runtime._queue_reply.assert_not_called()
+        runtime._handle_event({
+            "source": "Twitch", "type": "ChatMessage",
+            "data": {"user": {"login": "viewer"}, "message": {"text": "hello @saint_prototype_nr5!"}},
+        }, 0)
+        runtime._queue_reply.assert_called_once()
+
+    def test_thread_root_reply_target_does_not_count_as_direct_reply(self):
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        runtime.stream_live.set()
+        runtime._queue_reply = Mock()
+        runtime._handle_event({
+            "source": "Twitch", "type": "ChatMessage",
+            "data": {
+                "user": {"login": "viewer"},
+                "message": {"text": "I agree"},
+                "reply": {"threadUserLogin": "saint_prototype_nr5"},
+            },
+        }, 0)
+        runtime._queue_reply.assert_not_called()
+
+    def test_ignores_test_and_internal_messages(self):
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        runtime.stream_live.set()
+        runtime._queue_reply = Mock()
+        for data in (
+            {"isTest": True, "user": {"login": "viewer"}, "text": "@saint_prototype_nr5"},
+            {"meta": {"internal": True}, "user": {"login": "viewer"}, "text": "@saint_prototype_nr5"},
+        ):
+            runtime._handle_event({"source": "Twitch", "type": "ChatMessage", "data": data}, 0)
+        runtime._queue_reply.assert_not_called()
+
+    def test_callbacks_from_superseded_streamerbot_connection_are_ignored(self):
+        runtime = self.make_runtime()
+        runtime._connection_generation = 2
+        runtime.connected.set()
+        runtime.stream_live.set()
+        session_generation = runtime.session_generation
+
+        runtime._connection_status("Disconnected", 1)
+        runtime._connection_status("Connected", 1)
+        runtime._queue_event({"source": "Twitch", "type": "StreamOffline", "data": {}}, 1)
+
+        self.assertTrue(runtime.connected.is_set())
+        self.assertTrue(runtime.stream_live.is_set())
+        self.assertEqual(runtime.session_generation, session_generation)
+        self.assertEqual(runtime.event_queue.qsize(), 0)
+
+        runtime._queue_event({"source": "Twitch", "type": "Follow", "data": {}}, 2)
+        self.assertEqual(runtime.event_queue.qsize(), 1)
+
+    def test_stale_session_events_are_ignored_before_mutating_runtime_state(self):
+        runtime = self.make_runtime()
+        runtime.session_generation = 1
+        runtime._handle_event({
+            "source": "Twitch", "type": "StreamOnline", "data": {},
+        }, 0)
+        self.assertFalse(runtime.stream_live.is_set())
+        self.assertEqual(runtime.snapshot()["handled_events"], 0)
+
+    def test_event_paused_before_context_write_cannot_restore_context_after_owner_clear(self):
+        entered = threading.Event()
+        release = threading.Event()
+        calls = 0
+
+        def settings_provider():
+            nonlocal calls
+            calls += 1
+            if calls == 2:
+                entered.set()
+                release.wait(timeout=2)
+            return {"stream_memory_enabled": True, "event_reactions_enabled": False}
+
+        runtime = self.make_runtime()
+        runtime.settings_provider = settings_provider
+        worker = threading.Thread(target=lambda: runtime._handle_event({
+            "source": "Twitch", "type": "Follow", "data": {},
+        }, 0))
+        worker.start()
+        self.assertTrue(entered.wait(timeout=1))
+        runtime.clear_stream_context()
+        release.set()
+        worker.join(timeout=2)
+        self.assertFalse(worker.is_alive())
+        self.assertEqual(runtime.session_generation, 1)
+        self.assertEqual(runtime.stream_event_context, [])
+        self.assertEqual(runtime.stream_event_counts, {})
+
+    def test_stream_boundaries_invalidate_pending_session_generation_and_clear_context(self):
+        runtime = self.make_runtime()
+        runtime._handle_event({"source": "Twitch", "type": "StreamOnline", "data": {}}, 0)
+        self.assertTrue(runtime.stream_live.is_set())
+        runtime.conversation_history.extend([
+            {"role": "user", "content": "hello"},
+            {"role": "assistant", "content": "beep"},
+        ])
+        runtime.stream_topic_counts["robotics"] = 2
+        generation = runtime.session_generation
+        runtime._handle_event({"source": "Twitch", "type": "StreamOffline", "data": {}}, generation)
+        self.assertFalse(runtime.stream_live.is_set())
+        self.assertGreater(runtime.session_generation, generation)
+        self.assertEqual(runtime.conversation_history, [])
+        self.assertEqual(runtime.character_state, "thoughtful")
+        self.assertEqual(runtime.character_state_remaining, 0)
+        self.assertEqual(runtime.recent_movie_reference_keys, [])
+        self.assertEqual(runtime.stream_topic_counts, {})
+
+    def test_stream_offline_clears_temporary_context_but_preserves_persistent_viewer_memory(self):
+        runtime = self.make_runtime()
+        with tempfile.TemporaryDirectory() as directory:
+            runtime.viewer_memory_file = Path(directory) / "viewer_memory.json"
+            original_notes = '{"123456":{"preferred_name":"Ada","interests":["robotics"]}}'
+            runtime.viewer_memory_file.write_text(original_notes, encoding="utf-8")
+            runtime.stream_live.set()
+            runtime.conversation_history.extend([
+                {"role": "user", "content": "hello"},
+                {"role": "assistant", "content": "beep"},
+            ])
+            runtime.stream_topic_counts["robotics"] = 2
+
+            runtime._handle_event(
+                {"source": "Twitch", "type": "StreamOffline", "data": {}},
+                runtime.session_generation,
+            )
+
+            self.assertFalse(runtime.stream_live.is_set())
+            self.assertEqual(runtime.conversation_history, [])
+            self.assertEqual(runtime.stream_topic_counts, {})
+            self.assertEqual(runtime.viewer_memory_file.read_text(encoding="utf-8"), original_notes)
+
+    def test_chat_inference_does_not_block_stream_offline_processing(self):
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        runtime.stream_live.set()
+        runtime._generate_and_send = Mock()
+        entered = threading.Event()
+        release = threading.Event()
+
+        def slow_generation(*args, **kwargs):
+            entered.set()
+            release.wait(timeout=2)
+
+        runtime._generate_and_send.side_effect = slow_generation
+        runtime._ensure_background_workers()
+        try:
+            runtime._handle_event({
+                "source": "Twitch", "type": "ChatMessage",
+                "data": {"user": {"login": "viewer"}, "message": {"text": "@saint_prototype_nr5 hello"}},
+            }, 0)
+            self.assertTrue(entered.wait(timeout=1))
+            runtime._handle_event({"source": "Twitch", "type": "StreamOffline", "data": {}}, 0)
+            self.assertFalse(runtime.stream_live.is_set())
+            self.assertEqual(runtime.session_generation, 1)
+        finally:
+            release.set()
+            runtime.stop_event.set()
+            runtime._discard_queued_replies()
+
+    def test_event_queue_drain_is_serialized_with_event_admission(self):
+        runtime = self.make_runtime()
+        entered_put = threading.Event()
+        release_put = threading.Event()
+        original_put = runtime.event_queue.put_nowait
+
+        def paused_put(item):
+            entered_put.set()
+            self.assertTrue(release_put.wait(timeout=2))
+            original_put(item)
+
+        runtime.event_queue.put_nowait = paused_put
+        producer = threading.Thread(target=runtime._queue_event, args=({"type": "Follow"}, 0))
+        producer.start()
+        self.assertTrue(entered_put.wait(timeout=2))
+        drain = threading.Thread(target=runtime._discard_queued_events)
+        drain.start()
+        release_put.set()
+        producer.join(timeout=2)
+        drain.join(timeout=2)
+        self.assertFalse(producer.is_alive())
+        self.assertFalse(drain.is_alive())
+        self.assertEqual(runtime.event_queue.qsize(), 0)
+
+    def test_reply_queue_enforces_configured_limit_across_concurrent_producers(self):
+        runtime = self.make_runtime()
+        barrier = threading.Barrier(3)
+        results = []
+
+        def enqueue(viewer):
+            barrier.wait(timeout=1)
+            results.append(runtime._queue_reply(
+                viewer, "hello", {"max_pending_replies": 1}, 0, viewer,
+            ))
+
+        workers = [
+            threading.Thread(target=enqueue, args=("Viewer A",)),
+            threading.Thread(target=enqueue, args=("Viewer B",)),
+        ]
+        for worker in workers:
+            worker.start()
+        barrier.wait(timeout=1)
+        for worker in workers:
+            worker.join(timeout=1)
+            self.assertFalse(worker.is_alive())
+        self.assertEqual(sum(results), 1)
+        self.assertEqual(runtime.reply_queue.qsize(), 1)
+
+    def test_reply_queue_rejects_stale_generation_atomically(self):
+        runtime = self.make_runtime()
+        runtime.session_generation = 2
+        accepted = runtime._queue_reply("Viewer", "old message", {}, 1, "123")
+        self.assertFalse(accepted)
+        self.assertEqual(runtime.reply_queue.qsize(), 0)
+
+    def test_stream_offline_discards_replies_waiting_in_the_reply_queue(self):
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        runtime.stream_live.set()
+        runtime._queue_reply("Viewer", "hello", {}, 0, "123")
+        self.assertEqual(runtime.reply_queue.qsize(), 1)
+        runtime._handle_event({"source": "Twitch", "type": "StreamOffline", "data": {}}, 0)
+        self.assertEqual(runtime.reply_queue.qsize(), 0)
+
+    def test_stable_event_ids_are_deduplicated_but_unidentified_events_are_not(self):
+        runtime = self.make_runtime()
+        event = {"source": "Twitch", "type": "Follow", "data": {"eventId": "stable-event-123"}}
+        runtime._handle_event(event, 0)
+        runtime._handle_event(event, 0)
+        self.assertEqual(runtime.snapshot()["handled_events"], 1)
+        unidentified = {"source": "Twitch", "type": "Follow", "data": {"user": {"login": "viewer"}}}
+        runtime._handle_event(unidentified, 0)
+        runtime._handle_event(unidentified, 0)
+        self.assertEqual(runtime.snapshot()["handled_events"], 3)
+
+    def test_event_deduplication_can_be_disabled(self):
+        runtime = self.make_runtime()
+        runtime.settings_provider = lambda: {"deduplicate_events": False}
+        event = {"source": "Twitch", "type": "Follow", "data": {"eventId": "same-id"}}
+        runtime._handle_event(event, 0)
+        runtime._handle_event(event, 0)
+        self.assertEqual(runtime.snapshot()["handled_events"], 2)
+
+    def test_failed_capability_discovery_does_not_retry_in_a_tight_loop(self):
+        runtime = self.make_runtime()
+        runtime.connection = Mock()
+        runtime.connection.connected = __import__("threading").Event()
+        runtime.connection.connected.set()
+        runtime.connection.discover_capabilities.side_effect = RuntimeError("unsupported API")
+        runtime.refresh_capabilities()
+        discovery_thread = runtime.capability_thread
+        self.assertIsNotNone(discovery_thread)
+        discovery_thread.join(timeout=2)
+        self.assertFalse(discovery_thread.is_alive())
+        self.assertEqual(runtime.connection.discover_capabilities.call_count, 1)
+        self.assertEqual(runtime.capability_status, "failed")
+
+    def test_actions_require_global_switch_allowlist_confirmation_and_cooldown(self):
+        runtime = self.make_runtime()
+        settings = {
+            "action_execution_enabled": True,
+            "action_allowlist_json": '["safe-action-id"]',
+            "action_cooldown_seconds": 60,
+        }
+        runtime.settings_provider = lambda: settings
+        runtime.capability_status = "ready"
+        runtime.capabilities = {
+            "GetActions": {"status": "ok", "actions": [
+                {"id": "safe-action-id", "name": "Harmless test", "enabled": True},
+            ]},
+        }
+        runtime.connection = Mock()
+        runtime.connection.connected = __import__("threading").Event()
+        runtime.connection.connected.set()
+        runtime.connection.request.return_value = {"status": "ok"}
+        with self.assertRaises(PermissionError):
+            runtime.execute_allowed_action("safe-action-id", "wrong")
+        response = runtime.execute_allowed_action("safe-action-id", "RUN safe-action-id")
+        self.assertEqual(response["status"], "ok")
+        runtime.connection.request.assert_called_once_with(
+            "DoAction", timeout=15, action={"id": "safe-action-id"}, args={},
+        )
+        with self.assertRaises(PermissionError):
+            runtime.execute_allowed_action("safe-action-id", "RUN safe-action-id")
+
+    def test_concurrent_action_requests_cannot_bypass_cooldown(self):
+        runtime = self.make_runtime()
+        settings = {
+            "action_execution_enabled": True,
+            "action_allowlist_json": '["safe-action-id"]',
+            "action_cooldown_seconds": 1,
+        }
+        runtime.settings_provider = lambda: settings
+        runtime.capability_status = "ready"
+        runtime.capabilities = {
+            "GetActions": {"status": "ok", "actions": [
+                {"id": "safe-action-id", "name": "Harmless test", "enabled": True},
+            ]},
+        }
+        runtime.connection = Mock()
+        runtime.connection.connected = __import__("threading").Event()
+        runtime.connection.connected.set()
+        request_started = __import__("threading").Event()
+        release_request = __import__("threading").Event()
+
+        def slow_request(*args, **kwargs):
+            request_started.set()
+            release_request.wait(timeout=2)
+            return {"status": "ok"}
+
+        runtime.connection.request.side_effect = slow_request
+        first = __import__("threading").Thread(
+            target=lambda: runtime.execute_allowed_action("safe-action-id", "RUN safe-action-id")
+        )
+        first.start()
+        self.assertTrue(request_started.wait(timeout=1))
+        try:
+            __import__("time").sleep(1.1)
+            with self.assertRaises(PermissionError):
+                runtime.execute_allowed_action("safe-action-id", "RUN safe-action-id")
+        finally:
+            release_request.set()
+            first.join(timeout=2)
+        self.assertFalse(first.is_alive())
+        runtime.connection.request.assert_called_once()
+
+    def test_action_timeout_retains_cooldown_to_prevent_duplicate_execution(self):
+        runtime = self.make_runtime()
+        settings = {
+            "action_execution_enabled": True,
+            "action_allowlist_json": '["safe-action-id"]',
+            "action_cooldown_seconds": 1,
+        }
+        runtime.settings_provider = lambda: settings
+        runtime.capability_status = "ready"
+        runtime.capabilities = {"GetActions": {"status": "ok", "actions": [
+            {"id": "safe-action-id", "name": "Harmless test", "enabled": True},
+        ]}}
+        runtime.connection = Mock()
+        runtime.connection.connected = threading.Event()
+        runtime.connection.connected.set()
+
+        def delayed_timeout(*args, **kwargs):
+            time.sleep(1.1)
+            raise TimeoutError("acknowledgement lost")
+
+        runtime.connection.request.side_effect = delayed_timeout
+        with self.assertRaises(TimeoutError):
+            runtime.execute_allowed_action("safe-action-id", "RUN safe-action-id")
+        with self.assertRaises(PermissionError):
+            runtime.execute_allowed_action("safe-action-id", "RUN safe-action-id")
+        runtime.connection.request.assert_called_once()
+
+    def test_actions_reject_unallowlisted_or_disabled_execution(self):
+        runtime = self.make_runtime()
+        runtime.settings_provider = lambda: {
+            "action_execution_enabled": False,
+            "action_allowlist_json": '["other-id"]',
+            "action_cooldown_seconds": 60,
+        }
+        with self.assertRaises(PermissionError):
+            runtime.execute_allowed_action("safe-action-id", "RUN safe-action-id")
+        runtime.settings_provider = lambda: {
+            "action_execution_enabled": True,
+            "action_allowlist_json": '["other-id"]',
+            "action_cooldown_seconds": 60,
+        }
+        with self.assertRaises(PermissionError):
+            runtime.execute_allowed_action("safe-action-id", "RUN safe-action-id")
+
+    def test_viewer_notes_are_included_only_for_matching_stable_id(self):
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        runtime.stream_live.set()
+        runtime.connection = Mock()
+        with tempfile.TemporaryDirectory() as directory:
+            runtime.viewer_memory_file = Path(directory) / "viewer_memory.json"
+            runtime.viewer_memory_file.write_text(
+                '{"123456":{"preferred_name":"Ada","interests":["robotics"]}}',
+                encoding="utf-8",
+            )
+            settings = {"viewer_memory_enabled": True}
+            with patch("headless_runtime.llama_chat_completion", return_value={"choices": [{"message": {"content": "Hello"}}]}) as completion, \
+                 patch("headless_runtime.llama_response_text", return_value="Hello"), \
+                 patch.object(runtime, "_model_id", return_value="nr5-model"):
+                runtime._generate_and_send_inner("Ada", "hello", settings, 0, "123456")
+                matching_prompt = completion.call_args.args[2][0]["content"]
+                self.assertIn('"preferred_name": "Ada"', matching_prompt)
+                runtime._generate_and_send_inner("Other", "hello", settings, 0, "999999")
+                unrelated_prompt = completion.call_args.args[2][0]["content"]
+                self.assertNotIn('"preferred_name": "Ada"', unrelated_prompt)
+
+    def test_conversation_history_is_scoped_to_the_current_stream(self):
+        # Use a private data directory: the default /tmp directory is shared
+        # across tests and may contain transcripts from earlier test modules.
+        with tempfile.TemporaryDirectory() as directory:
+            runtime = HeadlessChatbotRuntime(
+                settings_provider=lambda: {
+                    "bot_login": "saint_prototype_nr5",
+                    "stream_url": "ws://host.docker.internal:8080/",
+                },
+                llama_url="http://llama:8080/v1",
+                data_dir=Path(directory),
+            )
+            runtime.connected.set()
+            runtime.stream_live.set()
+            runtime.connection = Mock()
+            settings = {"context_messages": 6}
+            with patch("headless_runtime.llama_chat_completion", return_value={"choices": [{"message": {"content": "First answer"}}]}) as completion, \
+                 patch("headless_runtime.llama_response_text", side_effect=["First answer", "Second answer"]), \
+                 patch.object(runtime, "_model_id", return_value="nr5-model"):
+                runtime._record_chat_message("user", "Viewer", "viewer", "first question", runtime.session_generation)
+                runtime._generate_and_send_inner("Viewer", "first question", settings, 0)
+                runtime._record_chat_message("user", "Viewer", "viewer", "second question", runtime.session_generation)
+                runtime._generate_and_send_inner("Viewer", "second question", settings, 0)
+            second_messages = completion.call_args_list[1].args[2]
+            self.assertTrue(any(
+                item.get("role") == "user" and "Viewer: first question" in item.get("content", "")
+                for item in second_messages
+            ))
+            self.assertIn({"role": "assistant", "content": "First answer"}, second_messages)
+            self.assertEqual(len(runtime.conversation_history), 4)
+            runtime._reset_stream_context(clear_conversation=True)
+            self.assertEqual(runtime.conversation_history, [])
+
+    def test_owner_clear_removes_temporary_history_and_stream_summaries(self):
+        runtime = self.make_runtime()
+        runtime.conversation_history.extend([
+            {"role": "user", "content": "hello"},
+            {"role": "assistant", "content": "beep"},
+        ])
+        runtime.stream_topic_counts["robotics"] = 2
+        runtime.stream_event_context.append("Twitch/Follow")
+        runtime.last_chat_activity = 123.0
+        runtime._queue_reply("Viewer", "old prompt", {}, runtime.session_generation, "123")
+        generation = runtime.session_generation
+        runtime.clear_stream_context()
+        self.assertEqual(runtime.session_generation, generation + 1)
+        self.assertEqual(runtime.reply_queue.qsize(), 0)
+        self.assertEqual(runtime.conversation_history, [])
+        self.assertEqual(runtime.stream_topic_counts, {})
+        self.assertEqual(runtime.stream_event_context, [])
+        self.assertEqual(runtime.last_chat_activity, 123.0)
+
+    def test_stale_queued_reply_is_rejected_before_model_inference(self):
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        runtime.stream_live.set()
+        runtime.session_generation = 2
+        with patch("headless_runtime.llama_chat_completion") as infer:
+            runtime._generate_and_send_inner(
+                "Viewer", "old queued question", {}, generation=1,
+            )
+        infer.assert_not_called()
+
+    def test_owner_clear_invalidates_inflight_inference_before_it_can_send(self):
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        runtime.stream_live.set()
+        runtime.connection = Mock()
+        entered = threading.Event()
+        release = threading.Event()
+
+        def slow_inference(*args, **kwargs):
+            entered.set()
+            release.wait(timeout=2)
+            return {"choices": [{"message": {"content": "stale reply"}}]}
+
+        worker = threading.Thread(
+            target=lambda: runtime._generate_and_send_inner(
+                "Viewer", "old context question", {}, runtime.session_generation,
+            )
+        )
+        with patch("headless_runtime.llama_chat_completion", side_effect=slow_inference), \
+             patch("headless_runtime.llama_response_text", return_value="stale reply"), \
+             patch.object(runtime, "_model_id", return_value="nr5-model"):
+            worker.start()
+            self.assertTrue(entered.wait(timeout=1))
+            runtime.clear_stream_context()
+            release.set()
+            worker.join(timeout=2)
+        self.assertFalse(worker.is_alive())
+        runtime.connection.request.assert_not_called()
+        self.assertEqual(runtime.conversation_history, [])
+
+    def test_character_emotional_state_carries_and_decays_between_replies(self):
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        settings = {"context_messages": 0, "personality_state": "auto"}
+        with patch("headless_runtime.llama_chat_completion", return_value={"choices": [{"message": {"content": "Hello"}}]}) as infer, \
+             patch("headless_runtime.llama_response_text", return_value="Hello"), \
+             patch.object(runtime, "_model_id", return_value="nr5-model"):
+            runtime._generate_and_send_inner("Viewer", "I'm thrilled about this!", settings, runtime.session_generation, send_to_chat=False)
+            first_prompt = infer.call_args.args[2][0]["content"]
+            runtime._generate_and_send_inner("Viewer", "hello again", settings, runtime.session_generation, send_to_chat=False)
+            second_prompt = infer.call_args.args[2][0]["content"]
+        self.assertIn("Current personality state: excited", first_prompt)
+        self.assertIn("Current personality state: excited", second_prompt)
+        self.assertEqual(runtime.character_state_remaining, 2)
+
+    def test_movie_reference_is_relevant_and_has_a_recent_reference_cooldown(self):
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        settings = {"context_messages": 0}
+        with patch("headless_runtime.llama_chat_completion", return_value={"choices": [{"message": {"content": "Interesting"}}]}) as infer, \
+             patch("headless_runtime.llama_response_text", return_value="Interesting"), \
+             patch.object(runtime, "_model_id", return_value="nr5-model"):
+            runtime._generate_and_send_inner("Viewer", "I love reading books", settings, runtime.session_generation, send_to_chat=False)
+            first_prompt = infer.call_args.args[2][0]["content"]
+            runtime._generate_and_send_inner("Viewer", "I found another book", settings, runtime.session_generation, send_to_chat=False)
+            second_prompt = infer.call_args.args[2][0]["content"]
+            runtime._generate_and_send_inner("Viewer", "Good evening", settings, runtime.session_generation, send_to_chat=False)
+            third_prompt = infer.call_args.args[2][0]["content"]
+        self.assertIn("early fascination with absorbing information", first_prompt)
+        self.assertNotIn("early fascination with absorbing information", second_prompt)
+        self.assertNotIn("fictional film memory", third_prompt)
+
+    def test_runtime_injects_persistent_curiosity_card_only_when_relevant(self):
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        with tempfile.TemporaryDirectory() as directory:
+            runtime.data_dir = Path(directory)
+            (runtime.data_dir / "character_continuity.json").write_text(
+                json.dumps({"interests": [{"id": "space", "topic": "deep space",
+                    "notes": "Owner-curated exoplanet interest",
+                    "keywords": ["exoplanet", "astronomy", "planet"], "active": True}]}),
+                encoding="utf-8",
+            )
+            settings = {"context_messages": 0}
+            with (
+                patch("headless_runtime.llama_chat_completion", return_value={"choices": [{"message": {"content": "Hello"}}]}) as infer,
+                patch("headless_runtime.llama_response_text", return_value="Hello"),
+                patch.object(runtime, "_model_id", return_value="nr5-model"),
+            ):
+                runtime._generate_and_send_inner("Viewer", "Tell me about exoplanet astronomy", settings, runtime.session_generation, send_to_chat=False)
+                prompt = infer.call_args.args[2][0]["content"]
+                runtime._generate_and_send_inner("Viewer", "Good morning", settings, runtime.session_generation, send_to_chat=False)
+                unrelated = infer.call_args.args[2][0]["content"]
+            self.assertIn("Owner-curated exoplanet interest", prompt)
+            self.assertNotIn("Owner-curated exoplanet interest", unrelated)
+
+    def test_reset_stream_context_clears_all_stream_local_state(self):
+        runtime = self.make_runtime()
+        runtime.conversation_history.append({"role": "user", "content": "hello"})
+        runtime.character_state = "excited"
+        runtime.character_state_remaining = 2
+        runtime.recent_movie_reference_keys.append("information_hunger")
+        runtime.stream_topic_counts["robotics"] = 2
+        runtime.stream_event_context.append("Twitch/Follow")
+        runtime.stream_event_counts["Twitch/Follow"] = 1
+        runtime.last_chat_activity = 123.0
+        runtime.proactive_times.append(100.0)
+        runtime.event_reaction_times.append(110.0)
+
+        runtime._reset_stream_context(clear_conversation=True)
+
+        self.assertEqual(runtime.conversation_history, [])
+        self.assertEqual(runtime.stream_topic_counts, {})
+        self.assertEqual(runtime.stream_event_context, [])
+        self.assertEqual(runtime.stream_event_counts, {})
+        self.assertEqual(runtime.last_chat_activity, 0.0)
+        self.assertEqual(runtime.proactive_times, [])
+        self.assertEqual(runtime.event_reaction_times, [])
+
+    def test_stream_memory_keeps_only_generic_keywords_and_is_bounded(self):
+        runtime = self.make_runtime()
+        runtime.settings_provider = lambda: {"stream_memory_enabled": True, "stream_memory_max_topics": 2}
+        runtime._remember_stream_context("Robotics and astronomy are fascinating subjects")
+        self.assertLessEqual(len(runtime.stream_topic_counts), 2)
+        self.assertTrue(runtime.stream_topic_counts)
+        before = dict(runtime.stream_topic_counts)
+        runtime._remember_stream_context("My email is viewer@example.com and password is secret")
+        self.assertEqual(runtime.stream_topic_counts, before)
+        self.assertNotIn("alice", HeadlessChatbotRuntime._extract_stream_topics("I built a robot with Alice"))
+        runtime._reset_stream_context()
+        self.assertEqual(runtime.stream_topic_counts, {})
+
+    def test_event_reaction_requires_individual_event_response_selection(self):
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        runtime.stream_live.set()
+        runtime.settings_provider = lambda: {
+            "event_reactions_enabled": True,
+            "event_response_events_json": "{}",
+            "event_reaction_cooldown_seconds": 120,
+            "event_reaction_max_per_hour": 2,
+        }
+        with patch.object(runtime, "_send_runtime_message") as send:
+            runtime._maybe_react_to_event("Twitch", "Follow")
+            time.sleep(0.05)
+            send.assert_not_called()
+            runtime.settings_provider = lambda: {
+                "event_reactions_enabled": True,
+                "event_response_events_json": '{"twitch":["follow"]}',
+                "event_reaction_cooldown_seconds": 120,
+                "event_reaction_max_per_hour": 2,
+            }
+            runtime._maybe_react_to_event("Twitch", "Follow")
+            for _ in range(20):
+                if send.called:
+                    break
+                time.sleep(0.01)
+            send.assert_called_once()
+
+    def test_event_reactions_require_master_opt_in_and_per_event_selection(self):
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        runtime.stream_live.set()
+        runtime.settings_provider = lambda: {
+            "event_reactions_enabled": False,
+            "event_reaction_cooldown_seconds": 120,
+            "event_reaction_max_per_hour": 2,
+        }
+        send_done = __import__("threading").Event()
+        with patch.object(runtime, "_send_runtime_message", side_effect=lambda *args, **kwargs: send_done.set() or True) as send:
+            runtime._maybe_react_to_event("Twitch", "Follow")
+            self.assertFalse(send_done.wait(0.05))
+            runtime.settings_provider = lambda: {
+                "event_reactions_enabled": True,
+                "event_response_events_json": '{"Twitch":["Follow"]}',
+                "event_reaction_cooldown_seconds": 120,
+                "event_reaction_max_per_hour": 2,
+            }
+            runtime._maybe_react_to_event("Twitch", "Follow")
+            self.assertTrue(send_done.wait(1))
+        send.assert_called_once()
+
+    def test_legacy_reaction_category_setting_does_not_override_event_checkbox(self):
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        runtime.stream_live.set()
+        runtime.settings_provider = lambda: {
+            "event_reactions_enabled": True,
+            "event_response_events_json": '{"Twitch":["Follow"]}',
+            "event_reaction_categories_json": "[]",
+            "event_reaction_cooldown_seconds": 1,
+            "event_reaction_max_per_hour": 2,
+        }
+        send_done = __import__("threading").Event()
+        with patch.object(runtime, "_send_runtime_message", side_effect=lambda *args, **kwargs: send_done.set() or True) as send:
+            runtime._maybe_react_to_event("Twitch", "Follow")
+            self.assertTrue(send_done.wait(1))
+        send.assert_called_once()
+
+    def test_proactive_messages_require_quiet_stream_and_rate_limit_headroom(self):
+        eligible = HeadlessChatbotRuntime.proactive_eligible
+        args = (True, True, True, 600, 300, True, False, [], 1000, 900, 2)
+        self.assertTrue(eligible(*args))
+        self.assertFalse(eligible(*((False,) + args[1:])))
+        self.assertFalse(eligible(*args[:2], False, *args[3:]))
+        self.assertFalse(eligible(*args[:3], 10, *args[4:]))
+        self.assertFalse(eligible(*args[:5], False, *args[6:]))
+        self.assertFalse(eligible(*args[:6], True, *args[7:]))
+        self.assertFalse(eligible(*args[:7], [500], *args[8:]))
+        self.assertFalse(eligible(*args[:7], [100, 200], *args[8:-1], 2))
+
+    def test_pending_reply_queue_blocks_proactive_generation(self):
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        runtime.stream_live.set()
+        runtime.last_chat_activity = time.monotonic() - 1000
+        runtime.stream_topic_counts["robotics"] = 1
+        runtime.settings_provider = lambda: {
+            "proactive_enabled": True,
+            "stream_memory_enabled": True,
+            "proactive_quiet_period_seconds": 60,
+        }
+        runtime.reply_queue.put_nowait(("Viewer", "queued reply", {}, 0, None))
+
+        class StopAfterOneCheck:
+            checks = 0
+
+            def wait(self, _timeout):
+                self.checks += 1
+                return self.checks > 1
+
+        runtime._background_shutdown = StopAfterOneCheck()
+        runtime.proactive_eligible = Mock(return_value=False)
+        runtime._proactive_worker()
+        self.assertFalse(runtime.proactive_eligible.call_args.args[5])
+
+    def test_proactive_send_is_cancelled_when_chat_activity_changes(self):
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        runtime.stream_live.set()
+        runtime.connection = Mock()
+        runtime.last_chat_activity = 123.0
+        self.assertFalse(runtime._send_runtime_message(
+            "optional observation", generation=runtime.session_generation,
+            expected_activity=120.0,
+        ))
+        runtime.connection.request.assert_not_called()
+
+    def test_background_workers_do_not_start_unsolicited_proactive_sender(self):
+        runtime = self.make_runtime()
+        with patch("headless_runtime.threading.Thread") as thread_class:
+            runtime._ensure_background_workers()
+        self.assertEqual(thread_class.call_count, 1)
+        self.assertEqual(thread_class.call_args.kwargs["name"], "nr5-reply-worker")
+
+    def test_event_category_classifier_uses_generic_reaction_for_other_catalog_events(self):
+        self.assertEqual(HeadlessChatbotRuntime._event_category("TwitchFollow"), "community")
+        self.assertEqual(HeadlessChatbotRuntime._event_category("HypeTrainLevelUp"), "milestone")
+        self.assertEqual(HeadlessChatbotRuntime._event_category("OBSSceneChanged"), "obs")
+        self.assertEqual(HeadlessChatbotRuntime._event_category("CustomUnknown"), "community")
+
+    def test_generation_status_is_cleared_even_when_inference_fails(self):
+        runtime = self.make_runtime()
+        with patch.object(runtime, "_generate_and_send_inner", side_effect=RuntimeError("offline")):
+            with self.assertRaises(RuntimeError):
+                runtime._generate_and_send("Viewer", "hello", {}, 0)
+        snapshot = runtime.snapshot()
+        self.assertFalse(snapshot["generation_active"])
+        self.assertEqual(snapshot["current_viewer"], "")
+
+    def test_generation_is_discarded_after_session_changes(self):
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        runtime.stream_live.set()
+        runtime.connection = Mock()
+        runtime._generate_and_send = HeadlessChatbotRuntime._generate_and_send.__get__(runtime)
+        with patch("headless_runtime.llama_chat_completion", return_value={"choices": [{"message": {"content": "Hello"}}]}), \
+             patch("headless_runtime.llama_response_text", return_value="Hello"), \
+             patch.object(runtime, "_model_id", return_value="nr5-model"), \
+             patch.object(runtime.connection, "request") as send:
+            runtime.session_generation = 2
+            runtime._generate_and_send("Viewer", "@saint_prototype_nr5 hi", {
+                "bot_login": "saint_prototype_nr5",
+            }, generation=1)
+        send.assert_not_called()
+
+
+    def test_streamerbot_environment_host_and_port_are_used_as_default_url(self):
+        runtime = self.make_runtime()
+        runtime._ensure_background_workers = Mock()
+        runtime._reset_stream_context = Mock()
+        with patch.dict("os.environ", {
+            "STREAMERBOT_HOST": "192.168.122.17",
+            "STREAMERBOT_PORT": "8080",
+        }), patch("headless_runtime.StreamerBotConnection") as connection_class, \
+             patch("headless_runtime.threading.Thread") as thread_class:
+            runtime.start()
+        self.assertEqual(
+            connection_class.call_args.kwargs["url"],
+            "ws://192.168.122.17:8080/",
+        )
+        thread_class.return_value.start.assert_called_once()
+
+    def test_saved_streamerbot_url_overrides_environment_default(self):
+        runtime = self.make_runtime()
+        runtime.settings_provider = lambda: {"stream_url": "wss://saved.example:9443/ws"}
+        runtime._ensure_background_workers = Mock()
+        runtime._reset_stream_context = Mock()
+        with patch.dict("os.environ", {
+            "STREAMERBOT_HOST": "192.168.122.17",
+            "STREAMERBOT_PORT": "8080",
+        }), patch("headless_runtime.StreamerBotConnection") as connection_class, \
+             patch("headless_runtime.threading.Thread"):
+            runtime.start()
+        self.assertEqual(
+            connection_class.call_args.kwargs["url"],
+            "wss://saved.example:9443/ws",
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,151 @@
+"""Tests for the UI-independent Streamer.bot protocol helpers."""
+
+import unittest
+
+from streamerbot_protocol import StreamerBotProtocol
+
+
+class StreamerBotProtocolTests(unittest.TestCase):
+    def test_subscription_parser_normalizes_and_deduplicates(self):
+        self.assertEqual(
+            StreamerBotProtocol.parse_subscriptions(
+                '{"Twitch": ["ChatMessage", " ChatMessage ", "StreamOnline"]}'
+            ),
+            {"Twitch": ["ChatMessage", "StreamOnline"]},
+        )
+
+    def test_subscription_parser_canonicalizes_lowercase_get_events_categories(self):
+        parsed = StreamerBotProtocol.parse_subscriptions(
+            '{"twitch":["ChatMessage"],"youTube":["Message"],"speechToText":["Command"]}'
+        )
+        self.assertEqual(
+            parsed,
+            {
+                "Twitch": ["ChatMessage"],
+                "YouTube": ["Message"],
+                "SpeechToText": ["Command"],
+            },
+        )
+
+    def test_subscription_parser_merges_case_variants_of_event_categories(self):
+        parsed = StreamerBotProtocol.parse_subscriptions(
+            '{"Twitch":["ChatMessage","StreamOnline"],"twitch":["Follow","chatmessage"]}'
+        )
+        self.assertEqual(
+            parsed,
+            {"Twitch": ["ChatMessage", "StreamOnline", "Follow"]},
+        )
+        self.assertEqual(
+            StreamerBotProtocol.subscription_events(parsed, "TWITCH"),
+            ["ChatMessage", "StreamOnline", "Follow"],
+        )
+
+    def test_subscription_parser_rejects_empty_or_malformed_configuration(self):
+        for raw in ("[]", "null", "{}", "{"):
+            with self.subTest(raw=raw), self.assertRaises(ValueError):
+                StreamerBotProtocol.parse_subscriptions(raw)
+
+    def test_catalog_validation_rejects_unknown_events(self):
+        with self.assertRaisesRegex(ValueError, "Unsupported Streamer.bot event"):
+            StreamerBotProtocol.validate_subscriptions_against_catalog(
+                {"Twitch": ["NotARealEvent"]},
+                {"Twitch": ["ChatMessage", "StreamOnline"]},
+            )
+
+    def test_event_presets_only_include_catalogued_events(self):
+        selected = StreamerBotProtocol.build_event_preset(
+            "Chat Only",
+            {"Twitch": ["ChatMessage", "StreamOnline", "StreamOffline", "Follow"]},
+        )
+        self.assertEqual(
+            selected,
+            {"Twitch": ["ChatMessage", "StreamOnline", "StreamOffline"]},
+        )
+
+    def test_event_normalizer_preserves_payload_and_parses_timestamp(self):
+        packet = {
+            "event": {"source": "Twitch", "type": "ChatMessage"},
+            "data": {"message": "hello"},
+            "timeStamp": "2026-12-03T10:00:00Z",
+        }
+        normalized = StreamerBotProtocol.normalize_event(packet)
+        self.assertEqual(normalized.source, "Twitch")
+        self.assertEqual(normalized.event_type, "ChatMessage")
+        self.assertEqual(normalized.data, {"message": "hello"})
+        self.assertEqual(normalized.raw, packet)
+        self.assertIsNotNone(normalized.parsed_timestamp)
+
+    def test_event_normalizer_rejects_falsey_malformed_event_metadata(self):
+        for metadata in (None, [], "", 0, False):
+            with self.subTest(metadata=metadata), self.assertRaises((TypeError, ValueError)):
+                StreamerBotProtocol.normalize_event({"event": metadata, "data": {}})
+
+    def test_event_normalizer_rejects_malformed_envelopes(self):
+        with self.assertRaises(TypeError):
+            StreamerBotProtocol.normalize_event([])
+        with self.assertRaises(ValueError):
+            StreamerBotProtocol.normalize_event({"event": {}, "data": []})
+        with self.assertRaises(ValueError):
+            StreamerBotProtocol.normalize_event({"data": {}})
+        for metadata in ({"source": "Twitch"}, {"type": "ChatMessage"}):
+            with self.subTest(metadata=metadata), self.assertRaises(ValueError):
+                StreamerBotProtocol.normalize_event({"event": metadata, "data": {}})
+        for metadata in ({"source": 1, "type": "ChatMessage"}, {"source": "Twitch", "type": []}):
+            with self.subTest(metadata=metadata), self.assertRaises(TypeError):
+                StreamerBotProtocol.normalize_event({"event": metadata, "data": {}})
+
+    def test_discovery_response_validation_accepts_documented_catalog_shapes(self):
+        self.assertEqual(
+            StreamerBotProtocol.validate_discovery_response(
+                "GetInfo", {"status": "ok", "info": {"name": "Streamer.bot", "version": "1.0"}},
+            )["info"]["name"],
+            "Streamer.bot",
+        )
+        self.assertEqual(
+            StreamerBotProtocol.validate_discovery_response(
+                "GetEvents", {"status": "ok", "events": {"Twitch": ["ChatMessage"]}},
+            )["events"]["Twitch"],
+            ["ChatMessage"],
+        )
+        for name, field in (("GetActions", "actions"), ("GetCommands", "commands"),
+                            ("GetCodeTriggers", "triggers")):
+            with self.subTest(name=name):
+                self.assertEqual(
+                    StreamerBotProtocol.validate_discovery_response(
+                        name, {"status": "ok", field: [{"id": "safe-id", "name": "Safe"}]
+                               if name != "GetCodeTriggers" else [{"eventName": "OnTest"}]},
+                    )["status"],
+                    "ok",
+                )
+
+    def test_discovery_response_validation_rejects_malformed_and_oversized_data(self):
+        with self.assertRaises(ValueError):
+            StreamerBotProtocol.validate_discovery_response("GetActions", {"status": "ok", "actions": "all"})
+        with self.assertRaises(ValueError):
+            StreamerBotProtocol.validate_discovery_response("GetEvents", {"status": "ok", "events": {"": []}})
+        with self.assertRaises(ValueError):
+            StreamerBotProtocol.validate_discovery_response("GetBroadcaster", {"status": "ok", "connected": "twitch"})
+        with self.assertRaises(ValueError):
+            StreamerBotProtocol.validate_discovery_response("Unknown", {"status": "ok"})
+
+    def test_hello_packet_validation_and_authentication_modes(self):
+        info, auth = StreamerBotProtocol.validate_hello_packet({
+            "request": "Hello",
+            "info": {"name": "Streamer.bot", "version": "1.0"},
+            "authentication": {"salt": "salt", "challenge": "challenge"},
+        })
+        self.assertEqual(info["name"], "Streamer.bot")
+        self.assertEqual(auth["challenge"], "challenge")
+        self.assertEqual(StreamerBotProtocol.authentication_mode({}, ""), "disabled")
+        self.assertEqual(StreamerBotProtocol.authentication_mode(auth, ""), "privileged-only")
+        self.assertEqual(StreamerBotProtocol.authentication_mode(auth, "secret"), "authenticated")
+
+    def test_hello_packet_rejects_invalid_auth_metadata(self):
+        with self.assertRaises(RuntimeError):
+            StreamerBotProtocol.validate_hello_packet({
+                "request": "Hello", "info": {}, "authentication": {"salt": "only-salt"},
+            })
+
+
+if __name__ == "__main__":
+    unittest.main()

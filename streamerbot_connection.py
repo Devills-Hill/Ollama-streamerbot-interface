@@ -1,0 +1,334 @@
+"""Headless Streamer.bot WebSocket transport with reconnect and subscription recovery."""
+from __future__ import annotations
+
+import base64
+import hashlib
+import json
+import logging
+import threading
+import time
+import uuid
+from typing import Any, Callable
+from urllib.parse import urlsplit
+
+import websocket
+
+from streamerbot_protocol import StreamerBotProtocol
+
+
+class StreamerBotConnection:
+    """Own one reconnecting WebSocket connection; UI and chatbot logic are callbacks."""
+
+    def __init__(
+        self,
+        url: str,
+        subscriptions: dict[str, list[str]],
+        password: str = "",
+        on_event: Callable[[dict[str, Any]], None] | None = None,
+        on_status: Callable[[str], None] | None = None,
+        on_log: Callable[[str], None] | None = None,
+        reconnect_min: float = 2.0,
+        reconnect_max: float = 30.0,
+    ) -> None:
+        if not isinstance(url, str):
+            raise ValueError("Streamer.bot URL must be text")
+        parsed = urlsplit(url.strip())
+        try:
+            port = parsed.port
+        except ValueError as exc:
+            raise ValueError("Streamer.bot URL contains an invalid port") from exc
+        if (parsed.scheme not in {"ws", "wss"} or not parsed.hostname
+                or parsed.username or parsed.password or parsed.query or parsed.fragment
+                or (port is not None and not 1 <= port <= 65535)):
+            raise ValueError("Streamer.bot URL must be a ws:// or wss:// endpoint without credentials, query or fragment")
+        if not isinstance(password, str):
+            raise ValueError("Streamer.bot password must be text")
+        if not isinstance(subscriptions, dict):
+            raise ValueError("Streamer.bot subscriptions must be an object")
+        self.url = url.strip()
+        self.subscriptions = StreamerBotProtocol.parse_subscriptions(json.dumps(subscriptions))
+        self.password = password
+        self.on_event = on_event or (lambda event: None)
+        self.on_status = on_status or (lambda status: None)
+        self.on_log = on_log or logging.getLogger("nr5-streamerbot").info
+        self.reconnect_min = max(0.25, float(reconnect_min))
+        self.reconnect_max = max(self.reconnect_min, float(reconnect_max))
+        self.stop_event = threading.Event()
+        self.connected = threading.Event()
+        self._thread: threading.Thread | None = None
+        self._socket = None
+        self._socket_generation = 0
+        self._send_lock = threading.Lock()
+        self._request_lock = threading.Lock()
+        self._pending_requests: dict[str, dict[str, Any]] = {}
+        self._lifecycle_lock = threading.Lock()
+        self.discovered: dict[str, dict[str, Any]] = {}
+
+    @staticmethod
+    def _notify(callback: Callable[..., None], *args: Any) -> None:
+        """Keep application callbacks from breaking the transport lifecycle."""
+        try:
+            callback(*args)
+        except Exception:
+            # Callback failures belong to the consumer, not the WebSocket session.
+            # Avoid recursive logging if the logger itself is failing.
+            pass
+
+    def _log(self, message: str) -> None:
+        self._notify(self.on_log, message)
+
+    def _status(self, status: str) -> None:
+        self._notify(self.on_status, status)
+
+    def _event(self, event: dict[str, Any]) -> None:
+        self._notify(self.on_event, event)
+
+    def start(self) -> None:
+        with self._lifecycle_lock:
+            if self._thread and self._thread.is_alive():
+                if not self.stop_event.is_set():
+                    return
+                self._thread.join(timeout=5.0)
+                if self._thread.is_alive():
+                    raise RuntimeError("Previous Streamer.bot connection is still shutting down; retry Start shortly.")
+            self.stop_event.clear()
+            self._thread = threading.Thread(target=self._run, name="nr5-streamerbot-ws", daemon=True)
+            self._thread.start()
+
+    def stop(self, timeout: float = 5.0) -> None:
+        with self._lifecycle_lock:
+            self.stop_event.set()
+            self.connected.clear()
+            with self._send_lock:
+                current = self._socket
+            thread = self._thread
+            # Publish the stopped state before releasing the lifecycle lock so
+            # a concurrent Start cannot be overwritten by a late status update.
+            self._status("Disconnected")
+        if current is not None:
+            try:
+                current.close()
+            except Exception:
+                pass
+        if thread and thread is not threading.current_thread():
+            thread.join(timeout=max(0.0, timeout))
+
+    def _send(self, payload: dict[str, Any], *, expected_generation: int | None = None) -> None:
+        with self._send_lock:
+            if (expected_generation is not None
+                    and expected_generation != self._socket_generation):
+                raise ConnectionError("Streamer.bot connection changed before the request could be sent.")
+            current = self._socket
+            if current is None:
+                raise ConnectionError("Streamer.bot WebSocket is not connected")
+            current.send(json.dumps(payload))
+
+    def _handshake_request(self, payload: dict[str, Any], timeout: float = 8.0) -> dict[str, Any]:
+        if self.stop_event.is_set():
+            raise ConnectionError("Streamer.bot connection was stopped during handshake.")
+        request_id = "nr5-" + uuid.uuid4().hex
+        self._send({**payload, "id": request_id})
+        deadline = time.monotonic() + timeout
+        while not self.stop_event.is_set() and time.monotonic() < deadline:
+            current = self._socket
+            if current is None:
+                raise ConnectionError("Streamer.bot disconnected during handshake")
+            current.settimeout(max(0.1, min(1.0, deadline - time.monotonic())))
+            try:
+                raw = current.recv()
+            except websocket.WebSocketTimeoutException:
+                continue
+            packet = json.loads(raw)
+            if isinstance(packet, dict) and str(packet.get("id", "")) == request_id:
+                if packet.get("status") not in {"ok", "error"}:
+                    raise RuntimeError("Streamer.bot returned an invalid handshake status")
+                return packet
+            if isinstance(packet, dict) and packet.get("event"):
+                self._emit_event(packet)
+                continue
+            if isinstance(packet, dict) and (packet.get("id") or packet.get("status")):
+                raise RuntimeError("Streamer.bot returned an unrelated handshake response")
+        raise TimeoutError(f"Streamer.bot did not answer {payload.get('request')}")
+
+    def request(self, request_name: str, *, timeout: float = 10.0,
+                _connection_generation: int | None = None, **payload: Any) -> dict[str, Any]:
+        """Send one correlated Streamer.bot request after the subscription handshake."""
+        import math
+        import re
+
+        if not isinstance(request_name, str) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9]{0,63}", request_name):
+            raise ValueError("Streamer.bot request name must be a valid API request identifier.")
+        if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not math.isfinite(timeout) or not 0 < timeout <= 120:
+            raise ValueError("Streamer.bot request timeout must be greater than 0 and at most 120 seconds.")
+        if {"request", "id"} & payload.keys():
+            raise ValueError("Request payload cannot override request or correlation ID.")
+        if not self.connected.is_set():
+            raise ConnectionError("Streamer.bot is not connected")
+        generation = self._socket_generation if _connection_generation is None else _connection_generation
+        if generation != self._socket_generation:
+            raise ConnectionError("Streamer.bot connection changed; retry on the current session.")
+        request_id = "nr5-" + uuid.uuid4().hex
+        waiter = {"event": threading.Event(), "response": None, "completed": False}
+        with self._request_lock:
+            self._pending_requests[request_id] = waiter
+        try:
+            self._send({"request": request_name, "id": request_id, **payload},
+                       expected_generation=generation)
+            if not waiter["event"].wait(float(timeout)):
+                raise TimeoutError(f"Streamer.bot request {request_name} timed out")
+            response = waiter["response"]
+            if not isinstance(response, dict) or response.get("status") not in {"ok", "error"}:
+                raise RuntimeError(f"Streamer.bot returned an invalid response to {request_name}")
+            if response["status"] == "error":
+                raise RuntimeError(str(response.get("error") or response.get("message") or f"{request_name} failed"))
+            return response
+        finally:
+            with self._request_lock:
+                self._pending_requests.pop(request_id, None)
+
+    def _dispatch_packet(self, packet: dict[str, Any]) -> None:
+        request_id = str(packet.get("id", ""))
+        if request_id:
+            with self._request_lock:
+                waiter = self._pending_requests.get(request_id)
+                if waiter is not None and not waiter["completed"]:
+                    # First terminal result wins. A late response must not
+                    # overwrite a disconnect/timeout completion (or vice versa).
+                    waiter["response"] = packet
+                    waiter["completed"] = True
+                    waiter["event"].set()
+                    return
+        if packet.get("event"):
+            self._emit_event(packet)
+
+    def _fail_pending_requests(self, reason: str) -> None:
+        with self._request_lock:
+            pending = list(self._pending_requests.values())
+            self._pending_requests.clear()
+            for waiter in pending:
+                if not waiter["completed"]:
+                    waiter["response"] = {"status": "error", "error": reason}
+                    waiter["completed"] = True
+                    waiter["event"].set()
+
+    def discover_capabilities(self) -> dict[str, dict[str, Any]]:
+        """Query capabilities only within the WebSocket session that started discovery."""
+        if not self.connected.is_set():
+            raise ConnectionError("Connect to Streamer.bot before refreshing capabilities.")
+        generation = self._socket_generation
+        discovered: dict[str, dict[str, Any]] = {}
+        for request_name in ("GetInfo", "GetEvents", "GetBroadcaster", "GetActions", "GetCommands", "GetCodeTriggers"):
+            if (not self.connected.is_set() or self.stop_event.is_set()
+                    or generation != self._socket_generation):
+                break
+            try:
+                response = self.request(request_name, timeout=8, _connection_generation=generation)
+                if generation != self._socket_generation or not self.connected.is_set():
+                    break
+                discovered[request_name] = StreamerBotProtocol.validate_discovery_response(
+                    request_name, response
+                )
+            except Exception as exc:
+                discovered[request_name] = {
+                    "status": "unavailable",
+                    "error": f"{type(exc).__name__}: {exc}"[:240],
+                }
+        if generation != self._socket_generation or not self.connected.is_set():
+            raise ConnectionError("Streamer.bot connection changed during capability discovery.")
+        self.discovered = discovered
+        return {name: dict(value) for name, value in discovered.items()}
+
+    def _authenticate(self, auth: dict[str, str]) -> None:
+        mode = StreamerBotProtocol.authentication_mode(auth, self.password)
+        if mode == "privileged-only":
+            self._log("Streamer.bot authentication is enabled but no password is configured; privileged requests may be unavailable.")
+            return
+        if mode == "disabled":
+            return
+        secret = base64.b64encode(
+            hashlib.sha256((self.password + auth["salt"]).encode("utf-8")).digest()
+        ).decode("ascii")
+        response = base64.b64encode(
+            hashlib.sha256((secret + auth["challenge"]).encode("utf-8")).digest()
+        ).decode("ascii")
+        result = self._handshake_request({"request": "Authenticate", "authentication": response})
+        if result.get("status") != "ok":
+            raise PermissionError("Streamer.bot rejected WebSocket authentication")
+
+    def _emit_event(self, packet: dict[str, Any]) -> None:
+        try:
+            normalized = StreamerBotProtocol.normalize_event(packet)
+        except (TypeError, ValueError):
+            # A malformed individual event must not tear down an otherwise
+            # healthy WebSocket session and trigger a needless reconnect.
+            self._log("Ignored malformed Streamer.bot event envelope.")
+            return
+        self._event({
+            "timestamp": normalized.timestamp,
+            "source": normalized.source,
+            "type": normalized.event_type,
+            "data": normalized.data,
+            "raw": normalized.raw,
+        })
+
+    def _run(self) -> None:
+        delay = self.reconnect_min
+        while not self.stop_event.is_set():
+            try:
+                self._status("Connecting")
+                new_socket = websocket.create_connection(
+                    self.url, timeout=2, enable_multithread=True
+                )
+                with self._send_lock:
+                    self._socket_generation += 1
+                    self._socket = new_socket
+                if self.stop_event.is_set():
+                    raise ConnectionError("Streamer.bot connection was stopped during connect.")
+                hello = json.loads(self._socket.recv())
+                info, auth = StreamerBotProtocol.validate_hello_packet(hello)
+                self._log(
+                    "Connected to " + str(info.get("name", "Streamer.bot")) +
+                    " " + str(info.get("version", ""))
+                )
+                self._authenticate(auth)
+                result = self._handshake_request({
+                    "request": "Subscribe",
+                    "events": self.subscriptions,
+                })
+                if result.get("status") != "ok":
+                    raise RuntimeError("Streamer.bot rejected event subscriptions")
+                if self.stop_event.is_set():
+                    raise ConnectionError("Streamer.bot connection was stopped during subscription.")
+                self.connected.set()
+                delay = self.reconnect_min
+                self._status("Connected")
+                self._log("Streamer.bot event subscriptions acknowledged")
+                while not self.stop_event.is_set():
+                    try:
+                        raw = self._socket.recv()
+                    except websocket.WebSocketTimeoutException:
+                        continue
+                    if not raw:
+                        raise ConnectionError("Streamer.bot closed the WebSocket")
+                    packet = json.loads(raw)
+                    if isinstance(packet, dict):
+                        self._dispatch_packet(packet)
+            except Exception as exc:
+                self.connected.clear()
+                if not self.stop_event.is_set():
+                    self._log(f"Streamer.bot connection error ({type(exc).__name__}): {exc}")
+                    self._status(f"Reconnecting in {delay:g}s")
+                    self.stop_event.wait(delay)
+                    delay = min(delay * 2, self.reconnect_max)
+            finally:
+                self.connected.clear()
+                self._fail_pending_requests("Streamer.bot disconnected")
+                with self._send_lock:
+                    current, self._socket = self._socket, None
+                    self._socket_generation += 1
+                if current is not None:
+                    try:
+                        current.close()
+                    except Exception:
+                        pass
+        self._status("Disconnected")

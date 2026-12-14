@@ -1,0 +1,236 @@
+"""Tests for the headless Streamer.bot WebSocket transport."""
+
+import unittest
+from unittest.mock import Mock, patch
+
+from streamerbot_connection import StreamerBotConnection
+
+
+class StreamerBotConnectionTests(unittest.TestCase):
+    def make_connection(self, **kwargs):
+        return StreamerBotConnection(
+            "ws://127.0.0.1:8080/",
+            {"Twitch": ["ChatMessage", "StreamOnline"]},
+            **kwargs,
+        )
+
+    def test_requires_websocket_url_and_valid_configuration(self):
+        with self.assertRaises(ValueError):
+            StreamerBotConnection("http://127.0.0.1:8080/", {})
+        with self.assertRaises(ValueError):
+            StreamerBotConnection("ws://user:pass@127.0.0.1:8080/", {})
+        with self.assertRaises(ValueError):
+            StreamerBotConnection("ws://127.0.0.1:8080/", {"Twitch": "ChatMessage"})
+        with self.assertRaises(ValueError):
+            StreamerBotConnection("ws://127.0.0.1:8080/", {}, password=object())
+
+    def test_handshake_does_not_send_after_stop(self):
+        connection = self.make_connection()
+        connection.stop_event.set()
+        connection._send = Mock()
+        with self.assertRaisesRegex(ConnectionError, "was stopped"):
+            connection._handshake_request({"request": "Authenticate"})
+        connection._send.assert_not_called()
+
+    def test_authentication_uses_streamerbot_challenge_response(self):
+        connection = self.make_connection(password="local-secret")
+        connection._handshake_request = Mock(return_value={"status": "ok"})
+        connection._authenticate({"salt": "salt", "challenge": "challenge"})
+        payload = connection._handshake_request.call_args.args[0]
+        self.assertEqual(payload["request"], "Authenticate")
+        self.assertTrue(payload["authentication"])
+        self.assertNotIn("local-secret", payload["authentication"])
+
+    def test_authentication_failure_is_rejected(self):
+        connection = self.make_connection(password="local-secret")
+        connection._handshake_request = Mock(return_value={"status": "error"})
+        with self.assertRaises(PermissionError):
+            connection._authenticate({"salt": "salt", "challenge": "challenge"})
+
+    def test_event_callback_receives_normalized_envelope(self):
+        received = []
+        connection = self.make_connection(on_event=received.append)
+        packet = {
+            "event": {"source": "Twitch", "type": "ChatMessage"},
+            "data": {"message": "hello"},
+            "timeStamp": "2026-12-03T10:00:00Z",
+        }
+        connection._emit_event(packet)
+        self.assertEqual(received[0]["source"], "Twitch")
+        self.assertEqual(received[0]["type"], "ChatMessage")
+        self.assertEqual(received[0]["data"], {"message": "hello"})
+        self.assertEqual(received[0]["raw"], packet)
+
+    def test_malformed_event_is_dropped_without_reconnecting_transport(self):
+        received = []
+        logs = []
+        connection = self.make_connection(on_event=received.append, on_log=logs.append)
+        connection._emit_event({
+            "event": {"source": "Twitch", "type": "ChatMessage"},
+            "data": ["invalid", "event", "payload"],
+        })
+        self.assertEqual(received, [])
+        self.assertEqual(logs, ["Ignored malformed Streamer.bot event envelope."])
+
+    def test_consumer_callback_failure_does_not_escape_event_dispatch(self):
+        def broken_callback(_event):
+            raise RuntimeError("consumer failure")
+
+        def broken_logger(_message):
+            raise RuntimeError("logger failure")
+
+        connection = self.make_connection(on_event=broken_callback, on_log=broken_logger)
+        connection._emit_event({
+            "event": {"source": "Twitch", "type": "ChatMessage"},
+            "data": {"message": "hello"},
+        })
+
+    def test_status_callback_failure_does_not_escape_stop(self):
+        def broken_status(_status):
+            raise RuntimeError("status callback failure")
+
+        connection = self.make_connection(on_status=broken_status)
+        connection.stop(timeout=0)
+
+    def test_correlated_request_waits_for_matching_response(self):
+        connection = self.make_connection()
+        connection.connected.set()
+        sent = []
+
+        def send(payload, **kwargs):
+            sent.append(payload)
+            connection._dispatch_packet({
+                "id": payload["id"],
+                "status": "ok",
+                "result": {"accepted": True},
+            })
+
+        connection._send = send
+        response = connection.request("GetInfo", timeout=1)
+        self.assertEqual(response["result"], {"accepted": True})
+        self.assertEqual(sent[0]["request"], "GetInfo")
+
+    def test_first_correlated_terminal_result_wins_race_with_disconnect(self):
+        connection = self.make_connection()
+        waiter = {"event": __import__("threading").Event(), "response": None, "completed": False}
+        connection._pending_requests["race-id"] = waiter
+        connection._dispatch_packet({"id": "race-id", "status": "ok"})
+        connection._fail_pending_requests("disconnected")
+        self.assertEqual(waiter["response"]["status"], "ok")
+        self.assertTrue(waiter["completed"])
+
+    def test_disconnect_completion_wins_race_with_late_correlated_response(self):
+        connection = self.make_connection()
+        waiter = {"event": __import__("threading").Event(), "response": None, "completed": False}
+        connection._pending_requests["race-id"] = waiter
+        connection._fail_pending_requests("disconnected")
+        connection._dispatch_packet({"id": "race-id", "status": "ok"})
+        self.assertEqual(waiter["response"], {"status": "error", "error": "disconnected"})
+        self.assertTrue(waiter["completed"])
+
+    def test_request_rejects_reserved_fields_and_invalid_names(self):
+        connection = self.make_connection()
+        with self.assertRaises(ValueError):
+            connection.request("Bad Request")
+        with self.assertRaises(ValueError):
+            connection.request("GetInfo", id="spoofed")
+        with self.assertRaises(ValueError):
+            connection.request("GetInfo", timeout=float("inf"))
+
+    def test_request_refuses_to_cross_websocket_generation(self):
+        connection = self.make_connection()
+        connection.connected.set()
+        connection._socket_generation = 3
+        connection._send = Mock()
+        with self.assertRaisesRegex(ConnectionError, "connection changed"):
+            connection.request("GetActions", timeout=1, _connection_generation=2)
+        connection._send.assert_not_called()
+
+    def test_discovery_stops_when_transport_reconnects_between_endpoints(self):
+        connection = self.make_connection()
+        connection.connected.set()
+        connection._socket_generation = 5
+        responses = {
+            "GetInfo": {"status": "ok", "info": {"name": "Streamer.bot", "version": "1.0"}},
+            "GetEvents": {"status": "ok", "events": {"Twitch": ["ChatMessage"]}},
+        }
+
+        def request(name, **kwargs):
+            self.assertEqual(kwargs.get("_connection_generation"), 5)
+            if name == "GetInfo":
+                connection._socket_generation = 6
+            return responses[name]
+
+        connection.request = Mock(side_effect=request)
+        with self.assertRaisesRegex(ConnectionError, "connection changed"):
+            connection.discover_capabilities()
+        self.assertEqual(connection.request.call_count, 1)
+        self.assertEqual(connection.discovered, {})
+
+    def test_capability_discovery_validates_and_returns_read_only_catalogs(self):
+        connection = self.make_connection()
+        connection.connected.set()
+        responses = {
+            "GetInfo": {"status": "ok", "info": {"name": "Streamer.bot", "version": "1.0"}},
+            "GetEvents": {"status": "ok", "events": {"Twitch": ["ChatMessage"]}},
+            "GetBroadcaster": {"status": "ok", "connected": ["Twitch"], "platforms": {"Twitch": {"name": "Channel"}}},
+            "GetActions": {"status": "ok", "actions": [{"id": "safe-id", "name": "Safe"}]},
+            "GetCommands": {"status": "ok", "commands": []},
+            "GetCodeTriggers": {"status": "ok", "triggers": [{"eventName": "OnTest"}]},
+        }
+        connection.request = Mock(side_effect=lambda name, **kwargs: responses[name])
+        result = connection.discover_capabilities()
+        self.assertEqual(result["GetActions"]["actions"][0]["id"], "safe-id")
+        self.assertEqual(result["GetEvents"]["events"]["Twitch"], ["ChatMessage"])
+        self.assertEqual(connection.request.call_count, 6)
+
+    def test_capability_discovery_refuses_disconnected_transport(self):
+        connection = self.make_connection()
+        with self.assertRaises(ConnectionError):
+            connection.discover_capabilities()
+
+    def test_start_waits_for_a_stopping_worker_before_restarting(self):
+        connection = self.make_connection()
+        connection.stop_event.set()
+
+        class PreviousWorker:
+            def __init__(self):
+                self.alive = True
+                self.joined = False
+            def is_alive(self):
+                return self.alive
+            def join(self, timeout=None):
+                self.joined = True
+                self.alive = False
+
+        class StubThread:
+            def __init__(self, target, **kwargs):
+                self.target = target
+                self.kwargs = kwargs
+                self.started = False
+            def start(self):
+                self.started = True
+            def is_alive(self):
+                return self.started
+
+        previous = PreviousWorker()
+        connection._thread = previous
+        with patch("streamerbot_connection.threading.Thread", StubThread):
+            connection.start()
+        self.assertTrue(previous.joined)
+        self.assertFalse(connection.stop_event.is_set())
+        self.assertIsInstance(connection._thread, StubThread)
+        self.assertTrue(connection._thread.started)
+
+    def test_start_is_idempotent(self):
+        connection = self.make_connection()
+        worker = Mock()
+        worker.is_alive.return_value = True
+        connection._thread = worker
+        with patch("streamerbot_connection.threading.Thread") as thread:
+            connection.start()
+        thread.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()

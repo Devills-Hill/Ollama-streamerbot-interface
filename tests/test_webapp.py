@@ -1,0 +1,1315 @@
+"""Offline regression tests for the Docker web control plane."""
+import importlib
+import importlib.util
+import json
+import os
+import tempfile
+import threading
+import unittest
+import urllib.error
+import urllib.request
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+from unittest.mock import Mock, patch
+
+_TEMP = tempfile.TemporaryDirectory(prefix="nr5-web-tests-")
+os.environ["APP_DATA_DIR"] = _TEMP.name
+os.environ["WEB_UI_TOKEN"] = "test-token-that-is-long-enough-123456"
+os.environ["WEB_AUTH_MODE"] = "token"
+import webapp
+
+
+class DockerImagePackagingTests(unittest.TestCase):
+    def test_dockerfile_copies_every_new_runtime_module(self):
+        dockerfile = (Path(__file__).resolve().parents[1] / "Dockerfile").read_text(encoding="utf-8")
+        copy_lines = [line for line in dockerfile.splitlines() if line.startswith("COPY ") and line.endswith(" /app/")]
+        copied = " ".join(copy_lines)
+        for module in ("character_guide.py", "character_continuity.py"):
+            with self.subTest(module=module):
+                self.assertIn(module, copied)
+
+
+class WaitressWSGIAdapterTests(unittest.TestCase):
+    @staticmethod
+    def _request(path, method="GET", headers=None, body=b""):
+        from io import BytesIO
+        from wsgiref.util import setup_testing_defaults
+
+        environ = {}
+        setup_testing_defaults(environ)
+        from urllib.parse import urlsplit
+        parsed = urlsplit(path)
+        environ.update({
+            "REQUEST_METHOD": method,
+            "PATH_INFO": parsed.path,
+            "QUERY_STRING": parsed.query,
+            "SERVER_NAME": "127.0.0.1",
+            "HTTP_HOST": "127.0.0.1",
+            "REMOTE_ADDR": "127.0.0.1",
+            "REMOTE_PORT": "43210",
+            "wsgi.input": BytesIO(body),
+            "CONTENT_LENGTH": str(len(body)),
+        })
+        for key, value in (headers or {}).items():
+            environ["HTTP_" + key.upper().replace("-", "_")] = value
+        captured = {}
+        def start_response(status, response_headers, exc_info=None):
+            captured["status"] = status
+            captured["headers"] = dict(response_headers)
+        response = b"".join(webapp.application(environ, start_response))
+        return captured, response
+
+    def test_health_probe_runs_through_wsgi_adapter(self):
+        captured, body = self._request("/healthz")
+        self.assertTrue(captured["status"].startswith("200 "))
+        self.assertEqual(json.loads(body), {"status": "ok"})
+        self.assertEqual(captured["headers"]["Content-Type"], "application/json; charset=utf-8")
+
+    def test_api_authentication_is_preserved_in_wsgi_adapter(self):
+        with patch.object(webapp, "WEB_AUTH_MODE", "token"):
+            captured, body = self._request("/api/health")
+        self.assertTrue(captured["status"].startswith("401 "))
+        self.assertEqual(json.loads(body), {"error": "Authentication required"})
+
+    def test_viewer_fact_endpoint_filters_and_returns_source_provenance(self):
+        record = {
+            "12345": {
+                "interests": ["astronomy", "cooking"],
+                "fact_provenance": [
+                    {"field": "interests", "value": "astronomy", "origin": "viewer_explicit",
+                     "source_message": "I love astronomy.", "observed_at": 1700000000,
+                     "confidence": 0.9, "status": "active"},
+                    {"field": "interests", "value": "cooking", "origin": "viewer_explicit",
+                     "source_message": "I enjoy cooking.", "observed_at": 1700000001,
+                     "confidence": 0.9, "status": "active"},
+                ],
+            },
+        }
+        with patch("webapp.read_viewer_memory", return_value=record):
+            captured, body = self._request(
+                "/api/v1/viewer-facts?user_id=12345&q=astronomy",
+                headers={"Authorization": "Bearer " + webapp.TOKEN},
+            )
+        self.assertTrue(captured["status"].startswith("200 "))
+        payload = json.loads(body)
+        self.assertEqual(payload["profile"]["interests"], ["astronomy", "cooking"])
+        self.assertEqual(len(payload["facts"]), 1)
+        self.assertEqual(payload["facts"][0]["source_message"], "I love astronomy.")
+
+    def test_viewer_fact_endpoint_requires_numeric_stable_id(self):
+        captured, body = self._request(
+            "/api/v1/viewer-facts?user_id=alice",
+            headers={"Authorization": "Bearer " + webapp.TOKEN},
+        )
+        self.assertTrue(captured["status"].startswith("400 "))
+        self.assertIn("invalid", json.loads(body)["error"])
+
+    def test_wsgi_adapter_rejects_non_local_host(self):
+        captured, body = self._request("/healthz", headers={"Host": "attacker.example"})
+        self.assertTrue(captured["status"].startswith("421 "))
+        self.assertIn("local address", json.loads(body)["error"])
+
+    def test_wsgi_adapter_rejects_unsupported_methods(self):
+        captured, body = self._request("/healthz", method="TRACE")
+        self.assertTrue(captured["status"].startswith("405 "))
+        self.assertEqual(captured["headers"]["Allow"], "GET, POST, DELETE")
+        self.assertEqual(json.loads(body), {"error": "Method not allowed"})
+
+    def test_production_bootstrap_uses_waitress_not_http_server(self):
+        source = (Path(__file__).resolve().parents[1] / "webapp.py").read_text(encoding="utf-8")
+        self.assertIn("from waitress import serve", source)
+        self.assertIn("serve(application, host=HOST, port=PORT", source)
+        self.assertNotIn("ThreadingHTTPServer((HOST, PORT)", source)
+
+    def test_server_sent_events_are_streamed_as_separate_wsgi_chunks(self):
+        from io import BytesIO
+        from wsgiref.util import setup_testing_defaults
+
+        environ = {}
+        setup_testing_defaults(environ)
+        environ.update({
+            "REQUEST_METHOD": "GET",
+            "PATH_INFO": "/api/v1/events",
+            "HTTP_HOST": "127.0.0.1",
+            "HTTP_AUTHORIZATION": "Bearer " + webapp.TOKEN,
+            "REMOTE_ADDR": "127.0.0.1",
+            "wsgi.input": BytesIO(),
+        })
+        captured = {}
+        def start_response(status, headers, exc_info=None):
+            captured["status"] = status
+            captured["headers"] = dict(headers)
+        stream = webapp.application(environ, start_response)
+        self.assertTrue(captured["status"].startswith("200 "))
+        self.assertEqual(captured["headers"]["Content-Type"], "text/event-stream; charset=utf-8")
+        self.assertNotIn("Content-Length", captured["headers"])
+        try:
+            first_event = next(stream)
+            self.assertTrue(first_event.startswith(b"data: "))
+            self.assertTrue(first_event.endswith(b"\n\n"))
+        finally:
+            stream.close()
+
+
+class CommandBridgeTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        script = Path(__file__).resolve().parents[1] / "ollama-example.py"
+        spec = importlib.util.spec_from_file_location("nr5_command_bridge", script)
+        cls.bridge = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.bridge)
+
+    def test_pp_command_extracts_viewer_and_same_rng_from_expanded_argv(self):
+        payload = self.bridge.build_payload([
+            "ExampleUser", "their", "pp", "measures", "out", "at", "17",
+            "cm", "long", "make", "a", "joke", "about", "it!",
+        ])
+        self.assertEqual(payload, {
+            "message": "their pp measures out at 17 cm long make a joke about it!",
+            "viewer_name": "ExampleUser",
+            "pp_measurement": 17,
+            "command_type": "pp_rng_joke",
+        })
+
+    def test_pp_command_supports_streamerbot_single_argument_and_case(self):
+        payload = self.bridge.build_payload([
+            "ExampleUser THEIR PP MEASURES OUT AT 30 cm long make a joke!"
+        ])
+        self.assertEqual(payload["viewer_name"], "ExampleUser")
+        self.assertEqual(payload["pp_measurement"], 30)
+        self.assertEqual(payload["command_type"], "pp_rng_joke")
+
+    def test_invalid_pp_rng_does_not_create_trusted_command_metadata(self):
+        payload = self.bridge.build_payload([
+            "ExampleUser their pp measures out at 31 cm long make a joke!"
+        ])
+        self.assertEqual(set(payload), {"message"})
+        self.assertNotIn("command_type", payload)
+
+    def test_non_pp_command_keeps_plain_message_compatibility(self):
+        self.assertEqual(
+            self.bridge.build_payload(["Viewer", "hello", "Number", "5"]),
+            {"message": "Viewer hello Number 5"},
+        )
+
+
+class WebSettingsTests(unittest.TestCase):
+    def setUp(self):
+        self.settings_path = webapp.SETTINGS_FILE
+        self.original = self.settings_path.read_text(encoding="utf-8") if self.settings_path.exists() else None
+        self.settings_path.parent.mkdir(parents=True, exist_ok=True)
+        self.settings_path.write_text('{"bot_login":"saint_prototype_nr5"}', encoding="utf-8")
+
+    def tearDown(self):
+        if self.original is None:
+            self.settings_path.unlink(missing_ok=True)
+        else:
+            self.settings_path.write_text(self.original, encoding="utf-8")
+
+    def test_only_allowlisted_settings_are_exposed(self):
+        webapp.SETTINGS_FILE.write_text(
+            '{"bot_login":"saint_prototype_nr5","stream_password":"secret","action_allowlist_json":"[]","unknown_secret":"hidden"}',
+            encoding="utf-8",
+        )
+        self.assertEqual(webapp.safe_settings(), {
+            "bot_login": "saint_prototype_nr5",
+            "action_allowlist_json": "[]",
+        })
+
+    def test_valid_personality_settings_are_merged(self):
+        merged = webapp.validate_settings({"personality_state": "angry", "personality_intensity": 88})
+        self.assertEqual(merged["bot_login"], "saint_prototype_nr5")
+        self.assertEqual(merged["personality_state"], "angry")
+        self.assertEqual(merged["personality_intensity"], 88)
+
+    def test_offline_mode_setting_is_persistable_and_strictly_boolean(self):
+        merged = webapp.validate_settings({"offline_mode": True})
+        self.assertIs(merged["offline_mode"], True)
+        with self.assertRaises(ValueError):
+            webapp.validate_settings({"offline_mode": "true"})
+
+    def test_system_tab_exposes_offline_test_mode_and_captured_output(self):
+        html = (Path(__file__).resolve().parents[1] / "web" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('id="offline-mode"', html)
+        self.assertIn('id="save-offline-mode"', html)
+        self.assertIn('id="offline-output"', html)
+        self.assertIn("sent to Twitch, YouTube or Kick", html)
+
+    def test_guarded_action_settings_are_allowlisted_but_secrets_are_not(self):
+        with self.assertRaises(ValueError):
+            webapp.validate_settings({"stream_password": "do-not-accept"})
+        merged = webapp.validate_settings({
+            "action_execution_enabled": False,
+            "action_allowlist_json": '["safe-action-id"]',
+            "action_cooldown_seconds": 60,
+        })
+        self.assertFalse(merged["action_execution_enabled"])
+        self.assertEqual(json.loads(merged["action_allowlist_json"]), ["safe-action-id"])
+        for payload in (
+            {"action_allowlist_json": "[1]"},
+            {"action_allowlist_json": '["same","same"]'},
+            {"action_allowlist_json": '[""]'},
+            {"action_cooldown_seconds": 0},
+            {"action_cooldown_seconds": True},
+        ):
+            with self.subTest(payload=payload), self.assertRaises(ValueError):
+                webapp.validate_settings(payload)
+
+    def test_rejects_out_of_range_values_and_boolean_as_integer(self):
+        for payload in (
+            {"personality_intensity": 101},
+            {"num_ctx": 999999},
+            {"temperature": 3.0},
+            {"top_k": True},
+        ):
+            with self.subTest(payload=payload), self.assertRaises(ValueError):
+                webapp.validate_settings(payload)
+
+    def test_streamerbot_subscription_and_output_settings_are_validated(self):
+        merged = webapp.validate_settings({
+            "stream_events_json": '{"twitch":["ChatMessage","StreamOnline","StreamOffline"]}',
+            "event_response_events_json": '{"Twitch":["Follow","Raid"]}',
+            "send_platform": "twitch",
+            "inference_timeout": 45,
+        })
+        self.assertEqual(merged["send_platform"], "twitch")
+        self.assertEqual(
+            json.loads(merged["stream_events_json"]),
+            {"Twitch": ["ChatMessage", "StreamOnline", "StreamOffline"]},
+        )
+        self.assertEqual(json.loads(merged["event_response_events_json"]), {"Twitch": ["Follow", "Raid"]})
+        for payload in (
+            {"stream_events_json": "[]"},
+            {"stream_events_json": '{"Twitch":[""]}'},
+            {"stream_events_json": '{"Twitch":["ChatMessage"]}'},
+            {"event_response_events_json": "[]"},
+            {"event_response_events_json": '{"Twitch":["Follow","Follow"]}'},
+            {"send_platform": "unknown"},
+            {"inference_timeout": 121},
+        ):
+            with self.subTest(payload=payload), self.assertRaises(ValueError):
+                webapp.validate_settings(payload)
+
+    def test_stream_memory_and_reaction_settings_are_validated(self):
+        merged = webapp.validate_settings({
+            "stream_memory_enabled": True,
+            "stream_memory_max_topics": 10,
+            "context_messages": 12,
+            "event_reactions_enabled": True,
+            "event_reaction_cooldown_seconds": 300,
+            "event_reaction_max_per_hour": 3,
+            "proactive_enabled": False,
+            "proactive_quiet_period_seconds": 600,
+            "proactive_cooldown_seconds": 1200,
+            "proactive_max_per_hour": 2,
+        })
+        self.assertTrue(merged["stream_memory_enabled"])
+        self.assertTrue(merged["event_reactions_enabled"])
+        with self.assertRaises(ValueError):
+            webapp.validate_settings({"event_reaction_categories_json": '["community"]'})
+        for payload in (
+            {"stream_memory_max_topics": 0},
+            {"context_messages": 201},
+            {"event_reaction_cooldown_seconds": 0},
+            {"event_reaction_max_per_hour": 61},
+            {"proactive_quiet_period_seconds": 59},
+            {"proactive_cooldown_seconds": 86401},
+            {"proactive_max_per_hour": 13},
+        ):
+            with self.subTest(payload=payload), self.assertRaises(ValueError):
+                webapp.validate_settings(payload)
+
+    def test_viewer_memory_retention_setting_is_bounded_and_defaults_to_disabled(self):
+        self.assertEqual(webapp.safe_settings().get("viewer_memory_retention_days", 0), 0)
+        self.assertEqual(
+            webapp.validate_settings({"viewer_memory_retention_days": 365})["viewer_memory_retention_days"],
+            365,
+        )
+        for value in (-1, 3651, True):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                webapp.validate_settings({"viewer_memory_retention_days": value})
+
+    def test_model_setting_can_be_cleared_to_use_first_loaded_model(self):
+        merged = webapp.validate_settings({"model": ""})
+        self.assertEqual(merged["model"], "")
+
+    def test_event_deduplication_settings_are_validated(self):
+        merged = webapp.validate_settings({"deduplicate_events": True, "event_dedup_window_seconds": 30})
+        self.assertTrue(merged["deduplicate_events"])
+        self.assertEqual(merged["event_dedup_window_seconds"], 30)
+        for payload in ({"deduplicate_events": "yes"}, {"event_dedup_window_seconds": 0},
+                        {"event_dedup_window_seconds": 3601}):
+            with self.subTest(payload=payload), self.assertRaises(ValueError):
+                webapp.validate_settings(payload)
+
+    def test_connection_and_runtime_settings_are_validated(self):
+        merged = webapp.validate_settings({"bot_login": "saint_prototype_nr5", "stream_url": "ws://host.docker.internal:8080/", "stream_memory_enabled": True, "proactive_enabled": False, "num_ctx": 4096})
+        self.assertEqual(merged["stream_url"], "ws://host.docker.internal:8080/")
+        self.assertTrue(merged["stream_memory_enabled"])
+        for payload in ({"bot_login": "bad login"}, {"stream_url": "https://example.com"}, {"stream_url": "ws://user:pass@example.com/"}, {"temperature": float("nan")}, {"top_p": float("inf")}):
+            with self.subTest(payload=payload), self.assertRaises(ValueError):
+                webapp.validate_settings(payload)
+
+    def test_invalid_persisted_values_are_ignored_individually(self):
+        webapp.SETTINGS_FILE.write_text(json.dumps({
+            "bot_login": "saint_prototype_nr5",
+            "temperature": 999,
+            "top_k": True,
+        }), encoding="utf-8")
+        settings = webapp.safe_settings()
+        self.assertEqual(settings["bot_login"], "saint_prototype_nr5")
+        self.assertNotIn("temperature", settings)
+        self.assertNotIn("top_k", settings)
+
+    def test_generated_token_is_written_with_newline_and_private_permissions(self):
+        with tempfile.TemporaryDirectory() as directory:
+            token_path = Path(directory) / "web-ui-token"
+            with patch.object(webapp, "TOKEN_FILE", token_path), patch.dict(os.environ, {"WEB_UI_TOKEN": ""}):
+                token = webapp.get_token()
+            self.assertEqual(token_path.read_text(encoding="utf-8").strip(), token)
+            self.assertEqual(token_path.stat().st_mode & 0o777, 0o600)
+
+    def test_blank_existing_token_fails_closed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            token_path = Path(directory) / "web-ui-token"
+            token_path.write_text("\\n", encoding="utf-8")
+            with patch.object(webapp, "TOKEN_FILE", token_path), patch.dict(os.environ, {"WEB_UI_TOKEN": ""}):
+                with self.assertRaisesRegex(RuntimeError, "empty or too short"):
+                    webapp.get_token()
+
+    def test_corrupt_settings_cannot_be_overwritten_by_partial_update(self):
+        original = "{not valid json"
+        webapp.SETTINGS_FILE.write_text(original, encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "refusing to overwrite"):
+            webapp.validate_settings({"personality_state": "angry"})
+        self.assertEqual(webapp.SETTINGS_FILE.read_text(encoding="utf-8"), original)
+
+    def test_non_object_settings_cannot_be_overwritten_by_partial_update(self):
+        original = "[]"
+        webapp.SETTINGS_FILE.write_text(original, encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "not a JSON object"):
+            webapp.validate_settings({"personality_state": "sad"})
+        self.assertEqual(webapp.SETTINGS_FILE.read_text(encoding="utf-8"), original)
+
+    def test_atomic_save_round_trips_validated_settings(self):
+        merged = webapp.validate_settings({"personality_preset": "Quiet observer"})
+        webapp.atomic_save_settings(merged)
+        self.assertEqual(webapp.read_settings()["personality_preset"], "Quiet observer")
+        self.assertEqual(webapp.SETTINGS_FILE.stat().st_mode & 0o777, 0o600)
+
+
+class WebModelDownloadValidationTests(unittest.TestCase):
+    def test_download_rejects_browser_metadata_not_matching_hugging_face_catalogue(self):
+        catalogue_entry = {
+            "filename": "model-Q4_K_M.gguf",
+            "path": "nested/model-Q4_K_M.gguf",
+            "size": 1024,
+            "sha256": "a" * 64,
+            "revision": "abcdef1234567",
+        }
+        payload = {
+            "repo_id": "owner/model",
+            "path": catalogue_entry["path"],
+            "revision": catalogue_entry["revision"],
+            "size": catalogue_entry["size"] + 1,
+            "sha256": catalogue_entry["sha256"],
+        }
+        details = {"access": "public"}
+        with tempfile.TemporaryDirectory() as directory, \
+             patch.object(webapp, "MODEL_DIR", Path(directory)), \
+             patch.object(webapp, "get_model_details", return_value=details), \
+             patch.object(webapp, "list_gguf_files", return_value=[catalogue_entry]) as list_files, \
+             patch.object(webapp, "MODEL_DOWNLOAD_THREAD", None):
+            with self.assertRaisesRegex(ValueError, "does not match the repository catalogue"):
+                webapp.start_model_download(payload)
+        list_files.assert_called_once_with("owner/model", details=details)
+
+    def test_download_rejects_non_hex_sha256_before_starting_worker(self):
+        payload = {
+            "repo_id": "owner/model",
+            "path": "model.gguf",
+            "revision": "abcdef1234567",
+            "size": 1024,
+            "sha256": "z" * 64,
+        }
+        with self.assertRaisesRegex(ValueError, "64 hexadecimal characters"):
+            webapp.start_model_download(payload)
+
+
+class WebDownloadedModelSelectionTests(unittest.TestCase):
+    def test_library_lists_only_regular_files_with_gguf_signature(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "nested").mkdir()
+            (root / "nested" / "valid.gguf").write_bytes(b"GGUFmodel-data")
+            (root / "invalid.gguf").write_bytes(b"not-a-gguf")
+            (root / ".partial.gguf.part").write_bytes(b"GGUFpartial")
+            (root / "link.gguf").symlink_to(root / "nested" / "valid.gguf")
+            with patch.object(webapp, "MODEL_DIR", root):
+                self.assertEqual(webapp.list_downloaded_models(), [{
+                    "path": "nested/valid.gguf", "size": len(b"GGUFmodel-data"),
+                }])
+
+    def test_owner_can_select_and_clear_a_valid_downloaded_model(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            models = root / "models"
+            data = root / "data"
+            models.mkdir()
+            (models / "Qwen3.5-9B-Q4_K_M.gguf").write_bytes(b"GGUFmodel-data")
+            selection_file = data / "model-selection.json"
+            with patch.object(webapp, "MODEL_DIR", models), \
+                 patch.object(webapp, "DATA_DIR", data), \
+                 patch.object(webapp, "MODEL_SELECTION_FILE", selection_file):
+                result = webapp.save_model_selection({"path": "Qwen3.5-9B-Q4_K_M.gguf"})
+                self.assertEqual(result["selection"], "Qwen3.5-9B-Q4_K_M.gguf")
+                self.assertEqual(webapp.current_model_selection(), result["selection"])
+                self.assertEqual(selection_file.stat().st_mode & 0o777, 0o600)
+                self.assertEqual(webapp.save_model_selection({"path": ""}), {"selection": ""})
+                self.assertEqual(webapp.current_model_selection(), "")
+
+    def test_model_selection_rejects_invalid_files_and_path_traversal(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            models = root / "models"
+            models.mkdir()
+            (models / "bad.gguf").write_bytes(b"not-gguf")
+            outside = root / "outside.gguf"
+            outside.write_bytes(b"GGUFexternal")
+            (models / "escape.gguf").symlink_to(outside)
+            with patch.object(webapp, "MODEL_DIR", models), \
+                 patch.object(webapp, "DATA_DIR", root / "data"), \
+                 patch.object(webapp, "MODEL_SELECTION_FILE", root / "data" / "model-selection.json"):
+                for path in ("bad.gguf", "escape.gguf", "../outside.gguf"):
+                    with self.subTest(path=path), self.assertRaises(ValueError):
+                        webapp.save_model_selection({"path": path})
+
+    def test_completed_download_is_not_blocked_by_a_thread_still_unwinding(self):
+        class StubThread:
+            def __init__(self, *args, **kwargs):
+                self.started = False
+            def start(self):
+                self.started = True
+
+        previous_download = webapp.MODEL_DOWNLOAD
+        try:
+            state = {"status": "completed", "repo_id": "owner/model", "path": "model.gguf",
+                     "downloaded": 4, "total": 4, "error": "", "result": "model.gguf"}
+            details = {"id": "owner/model", "access": "public", "sha": "a" * 40}
+            catalogue = [{"path": "nested folder/model file.gguf", "revision": "a" * 40,
+                          "size": 123, "sha256": "b" * 64}]
+            with patch.object(webapp, "MODEL_DOWNLOAD", state), \
+                 patch.object(webapp, "MODEL_DOWNLOAD_THREAD", Mock(is_alive=lambda: True)), \
+                 patch("webapp.get_model_details", return_value=details) as lookup, \
+                 patch("webapp.list_gguf_files", return_value=catalogue) as list_files, \
+                 patch("webapp.threading.Thread", StubThread):
+                webapp.start_model_download_url({
+                    "url": "https://huggingface.co/owner/model/resolve/main/nested%20folder/model%20file.gguf",
+                })
+                self.assertEqual(state["status"], "downloading")
+                self.assertEqual(state["total"], 123)
+                self.assertEqual(state["path"], "nested folder/model file.gguf")
+                self.assertIsInstance(webapp.MODEL_DOWNLOAD_THREAD, StubThread)
+                self.assertTrue(webapp.MODEL_DOWNLOAD_THREAD.started)
+                lookup.assert_called_once_with("owner/model", revision="main")
+                list_files.assert_called_once_with("owner/model", details=details)
+        finally:
+            webapp.MODEL_DOWNLOAD = previous_download
+
+
+    def test_cancel_request_publishes_cancelling_state_until_worker_finishes(self):
+        state = {"status": "downloading"}
+        cancel_event = threading.Event()
+        with patch.object(webapp, "MODEL_DOWNLOAD", state), \
+             patch.object(webapp, "MODEL_DOWNLOAD_CANCEL", cancel_event):
+            webapp.cancel_model_download()
+            self.assertTrue(cancel_event.is_set())
+            self.assertEqual(webapp.model_download_snapshot()["status"], "cancelling")
+            with self.assertRaisesRegex(RuntimeError, "No model download"):
+                webapp.cancel_model_download()
+
+    def test_cancelling_download_blocks_new_starts_before_hub_lookup(self):
+        state = {"status": "cancelling"}
+        with patch.object(webapp, "MODEL_DOWNLOAD", state), \
+             patch("webapp.get_model_details") as lookup:
+            with self.assertRaisesRegex(RuntimeError, "cancelling"):
+                webapp.start_model_download({})
+            with self.assertRaisesRegex(RuntimeError, "cancelling"):
+                webapp.start_model_download_url({"url": "not a URL"})
+        lookup.assert_not_called()
+
+    def test_cancellation_race_is_rechecked_after_hub_metadata_lookup(self):
+        details = {"access": "public", "sha": "a" * 40}
+        catalogue = [{
+            "path": "nested/model.gguf", "revision": "a" * 40,
+            "size": 100, "sha256": "b" * 64,
+        }]
+        for starter, payload in (
+            (webapp.start_model_download, {
+                "repo_id": "owner/model", "path": "nested/model.gguf",
+                "revision": "a" * 40, "size": 100, "sha256": "b" * 64,
+            }),
+            (webapp.start_model_download_url, {
+                "url": "https://huggingface.co/owner/model/resolve/main/nested/model.gguf",
+            }),
+        ):
+            with self.subTest(starter=starter.__name__), tempfile.TemporaryDirectory() as directory:
+                state = {"status": "idle"}
+                def resolve(*args, **kwargs):
+                    state["status"] = "cancelling"
+                    return details
+                with patch.object(webapp, "MODEL_DOWNLOAD", state), \
+                     patch.object(webapp, "MODEL_DIR", Path(directory)), \
+                     patch("webapp.get_model_details", side_effect=resolve), \
+                     patch("webapp.list_gguf_files", return_value=catalogue):
+                    with self.assertRaisesRegex(RuntimeError, "cancelling"):
+                        starter(payload)
+
+
+class WebModelServiceFailureTests(unittest.TestCase):
+    def _server(self):
+        server = ThreadingHTTPServer(("127.0.0.1", 0), webapp.Handler)
+        worker = threading.Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        self.addCleanup(worker.join, 2)
+        return f"http://127.0.0.1:{server.server_port}"
+
+    def test_model_search_returns_gateway_error_when_hugging_face_is_unavailable(self):
+        base = self._server()
+        request = urllib.request.Request(
+            base + "/api/v1/models/search?q=gguf",
+            headers={"Authorization": "Bearer " + webapp.TOKEN},
+        )
+        with patch("webapp.search_gguf_models", side_effect=webapp.requests.ConnectionError("upstream offline")):
+            with self.assertRaises(urllib.error.HTTPError) as caught:
+                urllib.request.urlopen(request, timeout=2)
+        self.assertEqual(caught.exception.code, 502)
+        self.assertEqual(
+            json.loads(caught.exception.read()),
+            {"error": "Hugging Face model service is temporarily unavailable."},
+        )
+
+    def test_model_details_returns_gateway_error_when_hugging_face_is_unavailable(self):
+        base = self._server()
+        request = urllib.request.Request(
+            base + "/api/v1/models/details",
+            data=json.dumps({"repo_id": "owner/model"}).encode("utf-8"),
+            method="POST",
+            headers={
+                "Authorization": "Bearer " + webapp.TOKEN,
+                "Content-Type": "application/json",
+            },
+        )
+        with patch("webapp.get_model_details", side_effect=webapp.requests.Timeout("upstream timeout")):
+            with self.assertRaises(urllib.error.HTTPError) as caught:
+                urllib.request.urlopen(request, timeout=2)
+        self.assertEqual(caught.exception.code, 502)
+        self.assertEqual(
+            json.loads(caught.exception.read()),
+            {"error": "Hugging Face model service is temporarily unavailable."},
+        )
+
+
+class WebAccessModeTests(unittest.TestCase):
+    def test_lan_mode_allows_private_and_loopback_clients_without_a_token(self):
+        handler = object.__new__(webapp.Handler)
+        with patch.object(webapp, "WEB_AUTH_MODE", "lan"):
+            for address in ("192.168.10.25", "10.0.0.4", "127.0.0.1", "::1"):
+                handler.client_address = (address, 12345)
+                with self.subTest(address=address):
+                    self.assertTrue(handler.authorized())
+
+    def test_lan_mode_rejects_public_and_invalid_client_addresses(self):
+        handler = object.__new__(webapp.Handler)
+        with patch.object(webapp, "WEB_AUTH_MODE", "lan"):
+            for address in ("8.8.8.8", "1.1.1.1", "not-an-ip"):
+                handler.client_address = (address, 12345)
+                with self.subTest(address=address):
+                    self.assertFalse(handler.authorized())
+
+    def test_token_mode_still_requires_the_exact_bearer_token(self):
+        handler = object.__new__(webapp.Handler)
+        handler.headers = {"Authorization": "Bearer test-token-that-is-long-enough-123456"}
+        with patch.object(webapp, "TOKEN", "test-token-that-is-long-enough-123456"), patch.object(webapp, "WEB_AUTH_MODE", "token"):
+            self.assertTrue(handler.authorized())
+            handler.headers = {"Authorization": "Bearer wrong"}
+            self.assertFalse(handler.authorized())
+
+    def test_mutation_origin_guard_rejects_cross_origin_and_allows_same_origin_or_cli(self):
+        handler = object.__new__(webapp.Handler)
+        handler.headers = {
+            "Origin": "https://attacker.example",
+            "Host": "127.0.0.1:8000",
+            "Sec-Fetch-Site": "cross-site",
+        }
+        self.assertFalse(handler.mutation_origin_allowed())
+        handler.headers = {
+            "Origin": "http://127.0.0.1:8000",
+            "Host": "127.0.0.1:8000",
+            "Sec-Fetch-Site": "same-origin",
+        }
+        self.assertTrue(handler.mutation_origin_allowed())
+        handler.headers = {
+            "Origin": "https://127.0.0.1:8000",
+            "Host": "127.0.0.1:8000",
+            "Sec-Fetch-Site": "same-site",
+        }
+        self.assertFalse(handler.mutation_origin_allowed())
+        handler.headers = {
+            "Origin": "http://127.0.0.1:9999",
+            "Host": "127.0.0.1",
+            "Sec-Fetch-Site": "same-site",
+        }
+        self.assertFalse(handler.mutation_origin_allowed())
+        handler.headers = {}
+        self.assertTrue(handler.mutation_origin_allowed())
+
+    def test_request_host_guard_accepts_local_addresses_and_rejects_public_domains(self):
+        handler = object.__new__(webapp.Handler)
+        for host, expected in (
+            ("127.0.0.1:8000", True),
+            ("192.168.1.20:8000", True),
+            ("[::1]:8000", True),
+            ("localhost:8000", True),
+            ("attacker.example:8000", False),
+            ("8.8.8.8:8000", False),
+            ("127.0.0.1:99999", False),
+            ("127.0.0.1:bad", False),
+        ):
+            handler.headers = {"Host": host}
+            with self.subTest(host=host):
+                self.assertEqual(handler.request_host_is_local(), expected)
+
+
+class LlamaReadinessTests(unittest.TestCase):
+    def test_reports_model_loading_when_health_endpoint_returns_503(self):
+        health = Mock(status_code=503, text="Loading model")
+        with patch("webapp.requests.get", return_value=health) as get:
+            result = webapp.llama_check()
+        self.assertEqual(result["state"], "loading")
+        self.assertTrue(result["reachable"])
+        self.assertFalse(result["connected"])
+        self.assertEqual(result["detail"], "Loading model")
+        get.assert_called_once_with("http://llama:8080/health", timeout=2)
+
+    def test_reports_ready_only_after_health_and_models_endpoints_succeed(self):
+        health = Mock(status_code=200, text="")
+        models = Mock(status_code=200)
+        models.json.return_value = {"data": [{"id": "Qwen3.5-9B-Q4_K_M.gguf"}]}
+        with patch("webapp.requests.get", side_effect=[health, models]) as get:
+            result = webapp.llama_check()
+        self.assertEqual(result["state"], "ready")
+        self.assertTrue(result["connected"])
+        self.assertEqual(result["models"], ["Qwen3.5-9B-Q4_K_M.gguf"])
+        self.assertIn("loaded and ready", result["detail"])
+        self.assertEqual(get.call_count, 2)
+
+    def test_reports_starting_when_llama_server_is_not_accepting_connections(self):
+        with patch("webapp.requests.get", side_effect=webapp.requests.ConnectionError("refused")):
+            result = webapp.llama_check()
+        self.assertEqual(result["state"], "starting")
+        self.assertFalse(result["connected"])
+        self.assertIn("Waiting", result["detail"])
+
+    def test_reports_degraded_when_health_is_ok_but_no_model_is_listed(self):
+        health = Mock(status_code=200, text="")
+        models = Mock(status_code=200)
+        models.json.return_value = {"data": []}
+        with patch("webapp.requests.get", side_effect=[health, models]):
+            result = webapp.llama_check()
+        self.assertEqual(result["state"], "degraded")
+        self.assertFalse(result["connected"])
+
+
+class WebHealthEndpointTests(unittest.TestCase):
+    def test_healthz_is_public_minimal_liveness_only(self):
+        server = ThreadingHTTPServer(("127.0.0.1", 0), webapp.Handler)
+        worker = threading.Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{server.server_port}/healthz", timeout=2) as response:
+                self.assertEqual(response.status, 200)
+                self.assertEqual(response.headers.get("Cache-Control"), "no-store")
+                self.assertEqual(response.read(), b'{"status": "ok"}')
+        finally:
+            server.shutdown()
+            server.server_close()
+            worker.join(timeout=2)
+
+    def test_healthz_rejects_public_host_header(self):
+        server = ThreadingHTTPServer(("127.0.0.1", 0), webapp.Handler)
+        worker = threading.Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        try:
+            request = urllib.request.Request(
+                f"http://127.0.0.1:{server.server_port}/healthz",
+                headers={"Host": "attacker.example"},
+            )
+            with self.assertRaises(urllib.error.HTTPError) as caught:
+                urllib.request.urlopen(request, timeout=2)
+            self.assertEqual(caught.exception.code, 421)
+        finally:
+            server.shutdown()
+            server.server_close()
+            worker.join(timeout=2)
+
+
+class WebReadinessEndpointTests(unittest.TestCase):
+    def _request_readiness(self, connected):
+        server = ThreadingHTTPServer(("127.0.0.1", 0), webapp.Handler)
+        worker = threading.Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        original = webapp.llama_check
+        webapp.llama_check = lambda: {"connected": connected, "models": ["test-model"] if connected else []}
+        try:
+            try:
+                with urllib.request.urlopen(f"http://127.0.0.1:{server.server_port}/readyz", timeout=2) as response:
+                    return response.status, response.read()
+            except urllib.error.HTTPError as response:
+                return response.code, response.read()
+        finally:
+            webapp.llama_check = original
+            server.shutdown()
+            server.server_close()
+            worker.join(timeout=2)
+
+    def test_readyz_requires_llama_cpp(self):
+        status, body = self._request_readiness(True)
+        self.assertEqual(status, 200)
+        self.assertEqual(body, b'{"status": "ready"}')
+
+    def test_readyz_returns_unavailable_without_llama_cpp(self):
+        status, body = self._request_readiness(False)
+        self.assertEqual(status, 503)
+        self.assertEqual(body, b'{"status": "not_ready"}')
+
+
+class WebRuntimeControlTests(unittest.TestCase):
+    def _server(self):
+        server = ThreadingHTTPServer(("127.0.0.1", 0), webapp.Handler)
+        worker = threading.Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        self.addCleanup(worker.join, 2)
+        return f"http://127.0.0.1:{server.server_port}"
+
+    def test_runtime_status_requires_authentication(self):
+        base = self._server()
+        with patch.object(webapp, "WEB_AUTH_MODE", "token"):
+            with self.assertRaises(urllib.error.HTTPError) as caught:
+                urllib.request.urlopen(base + "/api/v1/runtime", timeout=2)
+        self.assertEqual(caught.exception.code, 401)
+
+    def test_authenticated_event_stream_pushes_runtime_snapshots(self):
+        base = self._server()
+        runtime = Mock()
+        runtime.snapshot.return_value = {
+            "running": True, "connected": True, "stream_live": True,
+            "chat_messages_seen": 4, "generation_active": True,
+        }
+        original = webapp.RUNTIME
+        webapp.RUNTIME = runtime
+        try:
+            request = urllib.request.Request(
+                base + "/api/v1/events",
+                headers={"Authorization": "Bearer " + webapp.TOKEN},
+            )
+            with urllib.request.urlopen(request, timeout=2) as response:
+                self.assertEqual(response.headers.get("Content-Type"), "text/event-stream; charset=utf-8")
+                line = response.readline()
+                self.assertTrue(line.startswith(b"data: "))
+                payload = json.loads(line[len(b"data: "):])
+                self.assertTrue(payload["runtime"]["generation_active"])
+        finally:
+            webapp.RUNTIME = original
+
+    def test_authenticated_start_endpoint_starts_headless_runtime(self):
+        base = self._server()
+        runtime = Mock()
+        runtime.snapshot.return_value = {"running": True, "connected": False}
+        request = urllib.request.Request(
+            base + "/api/v1/runtime/start",
+            data=b"",
+            method="POST",
+            headers={"Authorization": "Bearer " + webapp.TOKEN},
+        )
+        with patch("webapp.get_runtime", return_value=runtime):
+            with urllib.request.urlopen(request, timeout=2) as response:
+                self.assertEqual(response.status, 202)
+                self.assertTrue(json.loads(response.read())["started"])
+        runtime.start.assert_called_once()
+
+    def test_lan_mode_rejects_cross_site_bodyless_runtime_mutation(self):
+        base = self._server()
+        runtime = Mock()
+        original = webapp.RUNTIME
+        webapp.RUNTIME = runtime
+        try:
+            request = urllib.request.Request(
+                base + "/api/v1/runtime/stop",
+                data=b"",
+                method="POST",
+                headers={"Origin": "http://attacker.example", "Sec-Fetch-Site": "cross-site"},
+            )
+            with patch.object(webapp, "WEB_AUTH_MODE", "lan"):
+                with self.assertRaises(urllib.error.HTTPError) as caught:
+                    urllib.request.urlopen(request, timeout=2)
+            self.assertEqual(caught.exception.code, 403)
+            runtime.stop.assert_not_called()
+        finally:
+            webapp.RUNTIME = original
+
+    def test_json_mutation_rejects_simple_text_plain_content_type(self):
+        base = self._server()
+        request = urllib.request.Request(
+            base + "/api/v1/character/continuity/reset",
+            data=b"{}",
+            method="POST",
+            headers={
+                "Authorization": "Bearer " + webapp.TOKEN,
+                "Content-Type": "text/plain",
+            },
+        )
+        with patch("webapp.save_character_continuity") as save:
+            with self.assertRaises(urllib.error.HTTPError) as caught:
+                urllib.request.urlopen(request, timeout=2)
+        self.assertEqual(caught.exception.code, 415)
+        save.assert_not_called()
+
+    def test_authenticated_stream_context_clear_endpoint_clears_and_audits_ephemeral_runtime_state(self):
+        base = self._server()
+        runtime = Mock()
+        request = urllib.request.Request(
+            base + "/api/v1/runtime/stream-context/clear",
+            data=b"{}",
+            method="POST",
+            headers={"Authorization": "Bearer " + webapp.TOKEN, "Content-Type": "application/json"},
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            audit_path = Path(directory) / "audit.jsonl"
+            with patch("webapp.RUNTIME", runtime), patch.object(webapp, "DATA_DIR", Path(directory)), patch.object(webapp, "AUDIT_FILE", audit_path):
+                with urllib.request.urlopen(request, timeout=2) as response:
+                    self.assertEqual(response.status, 200)
+                    self.assertTrue(json.loads(response.read())["cleared"])
+            runtime.clear_stream_context.assert_called_once_with()
+            records = [json.loads(line) for line in audit_path.read_text(encoding="utf-8").splitlines()]
+            self.assertEqual([record["event"] for record in records], ["stream_context_cleared"])
+
+    def test_action_execution_endpoint_returns_permission_denied_cleanly(self):
+        base = self._server()
+        runtime = Mock()
+        runtime.execute_allowed_action.side_effect = PermissionError("Action execution is disabled.")
+        request = urllib.request.Request(
+            base + "/api/v1/actions/execute",
+            data=json.dumps({
+                "action_id": "safe-action-id",
+                "confirmation": "RUN safe-action-id",
+            }).encode("utf-8"),
+            method="POST",
+            headers={
+                "Authorization": "Bearer " + webapp.TOKEN,
+                "Content-Type": "application/json",
+            },
+        )
+        with patch("webapp.get_runtime", return_value=runtime), patch("webapp.append_audit_event"):
+            with self.assertRaises(urllib.error.HTTPError) as caught:
+                urllib.request.urlopen(request, timeout=2)
+        self.assertEqual(caught.exception.code, 403)
+        self.assertIn("disabled", caught.exception.read().decode("utf-8"))
+
+    def test_action_execution_endpoint_reports_transport_failure_as_unavailable(self):
+        base = self._server()
+        runtime = Mock()
+        runtime.execute_allowed_action.side_effect = ConnectionError("Streamer.bot disconnected.")
+        request = urllib.request.Request(
+            base + "/api/v1/actions/execute",
+            data=json.dumps({
+                "action_id": "safe-action-id",
+                "confirmation": "RUN safe-action-id",
+            }).encode("utf-8"),
+            method="POST",
+            headers={
+                "Authorization": "Bearer " + webapp.TOKEN,
+                "Content-Type": "application/json",
+            },
+        )
+        with patch("webapp.get_runtime", return_value=runtime), patch("webapp.append_audit_event"):
+            with self.assertRaises(urllib.error.HTTPError) as caught:
+                urllib.request.urlopen(request, timeout=2)
+        self.assertEqual(caught.exception.code, 503)
+
+    def test_command_reply_resolves_username_over_streamerbot_and_records_same_rng_value(self):
+        base = self._server()
+        runtime = Mock()
+        runtime.snapshot.return_value = {"running": True}
+        runtime.resolve_twitch_user_id.return_value = "123456"
+        runtime.generate_command_reply.return_value = "A silly reply"
+        request = urllib.request.Request(
+            base + "/api/v1/runtime/reply",
+            data=json.dumps({
+                "message": "their pp measures out at 18 cm long make a joke!",
+                "viewer_name": "ExampleUser",
+                "pp_measurement": 18,
+                "command_type": "pp_rng_joke",
+            }).encode("utf-8"),
+            method="POST",
+            headers={
+                "Authorization": "Bearer " + webapp.TOKEN,
+                "Content-Type": "application/json",
+            },
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with (
+                patch.object(webapp, "RUNTIME", runtime),
+                patch.object(webapp, "VIEWER_MEMORY_FILE", root / "viewer_memory.json"),
+                patch.object(webapp, "DATA_DIR", root),
+                patch.object(webapp, "append_audit_event"),
+            ):
+                with urllib.request.urlopen(request, timeout=2) as response:
+                    self.assertEqual(json.loads(response.read())["reply"], "A silly reply")
+                self.assertEqual(
+                    webapp.read_viewer_memory()["123456"]["pp_measurements"],
+                    [18],
+                )
+        runtime.resolve_twitch_user_id.assert_called_once_with("ExampleUser")
+        runtime.generate_command_reply.assert_called_once_with(
+            "their pp measures out at 18 cm long make a joke!",
+            display="ExampleUser", viewer_id="123456",
+            command_context={"type": "pp_rng_joke", "measurement": 18},
+        )
+
+    def test_command_reply_still_sends_when_active_viewer_lookup_fails(self):
+        base = self._server()
+        runtime = Mock()
+        runtime.snapshot.return_value = {"running": True}
+        runtime.resolve_twitch_user_id.side_effect = LookupError(
+            "Viewer is not in Streamer.bot active-viewer list."
+        )
+        runtime.generate_command_reply.return_value = "A silly reply"
+        request = urllib.request.Request(
+            base + "/api/v1/runtime/reply",
+            data=json.dumps({
+                "message": "ExampleUser their pp measures out at 18 cm long make a joke!",
+                "viewer_name": "ExampleUser",
+                "pp_measurement": 18,
+            }).encode("utf-8"),
+            method="POST",
+            headers={
+                "Authorization": "Bearer " + webapp.TOKEN,
+                "Content-Type": "application/json",
+            },
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with (
+                patch.object(webapp, "RUNTIME", runtime),
+                patch.object(webapp, "VIEWER_MEMORY_FILE", root / "viewer_memory.json"),
+                patch.object(webapp, "DATA_DIR", root),
+                patch.object(webapp, "append_audit_event"),
+            ):
+                with urllib.request.urlopen(request, timeout=2) as response:
+                    self.assertEqual(response.status, 200)
+                    self.assertEqual(json.loads(response.read())["reply"], "A silly reply")
+                self.assertEqual(webapp.read_viewer_memory(), {})
+        runtime.generate_command_reply.assert_called_once_with(
+            "ExampleUser their pp measures out at 18 cm long make a joke!", viewer_id=None,
+        )
+
+    def test_command_reply_records_invoking_viewers_generated_stat_and_passes_viewer_id(self):
+        base = self._server()
+        runtime = Mock()
+        runtime.snapshot.return_value = {"running": True}
+        runtime.generate_command_reply.return_value = "A silly reply"
+        request = urllib.request.Request(
+            base + "/api/v1/runtime/reply",
+            data=json.dumps({
+                "message": "Viewer asks for a joke",
+                "viewer_id": "123456",
+                "pp_measurement": 18,
+            }).encode("utf-8"),
+            method="POST",
+            headers={
+                "Authorization": "Bearer " + webapp.TOKEN,
+                "Content-Type": "application/json",
+            },
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            memory_file = root / "viewer_memory.json"
+            with patch.object(webapp, "RUNTIME", runtime), \
+                 patch.object(webapp, "VIEWER_MEMORY_FILE", memory_file), \
+                 patch.object(webapp, "DATA_DIR", root), \
+                 patch.object(webapp, "append_audit_event"):
+                with urllib.request.urlopen(request, timeout=2) as response:
+                    self.assertEqual(json.loads(response.read())["reply"], "A silly reply")
+                self.assertEqual(
+                    webapp.read_viewer_memory()["123456"]["pp_measurements"],
+                    [18],
+                )
+        runtime.generate_command_reply.assert_called_once_with(
+            "Viewer asks for a joke", viewer_id="123456",
+        )
+
+    def test_offline_command_reply_does_not_persist_viewer_rng_stat(self):
+        base = self._server()
+        runtime = Mock()
+        runtime.snapshot.return_value = {"running": True, "offline_mode": True}
+        runtime.generate_command_reply.return_value = "A dry-run reply"
+        request = urllib.request.Request(
+            base + "/api/v1/runtime/reply",
+            data=json.dumps({
+                "message": "Viewer asks for a joke",
+                "viewer_id": "123456",
+                "pp_measurement": 18,
+            }).encode("utf-8"),
+            method="POST",
+            headers={
+                "Authorization": "Bearer " + webapp.TOKEN,
+                "Content-Type": "application/json",
+            },
+        )
+        with patch.object(webapp, "RUNTIME", runtime), \
+             patch("webapp.record_pp_measurement") as record_measurement, \
+             patch("webapp.append_audit_event"):
+            with urllib.request.urlopen(request, timeout=2) as response:
+                payload = json.loads(response.read())
+            self.assertEqual(payload["reply"], "A dry-run reply")
+            self.assertTrue(payload["offline_mode"])
+        record_measurement.assert_not_called()
+        runtime.generate_command_reply.assert_called_once_with(
+            "Viewer asks for a joke", viewer_id="123456",
+        )
+
+    def test_authenticated_stop_endpoint_stops_existing_runtime(self):
+        base = self._server()
+        runtime = Mock()
+        runtime.snapshot.return_value = {"running": False}
+        original = webapp.RUNTIME
+        webapp.RUNTIME = runtime
+        try:
+            request = urllib.request.Request(
+                base + "/api/v1/runtime/stop",
+                data=b"",
+                method="POST",
+                headers={"Authorization": "Bearer " + webapp.TOKEN},
+            )
+            with urllib.request.urlopen(request, timeout=2) as response:
+                self.assertEqual(response.status, 200)
+                self.assertTrue(json.loads(response.read())["stopped"])
+            runtime.stop.assert_called_once()
+        finally:
+            webapp.RUNTIME = original
+
+
+class WebPersonalityPreviewTests(unittest.TestCase):
+    def test_preview_uses_loaded_local_model_and_shared_personality(self):
+        with patch("webapp.llama_check", return_value={"models": ["nr5-local"]}), \
+             patch("webapp.llama_chat_completion", return_value={"choices": [{"message": {"content": "Curious beep!"}}]}) as completion, \
+             patch("webapp.llama_response_text", return_value="Curious beep!"):
+            result = webapp.preview_personality({"message": "How do robots learn?"})
+        self.assertEqual(result, {"preview": "Curious beep!", "model": "nr5-local"})
+        self.assertEqual(completion.call_args.args[0], webapp.LLAMA_URL)
+        self.assertEqual(completion.call_args.args[1], "nr5-local")
+        self.assertIn("Current personality state:", completion.call_args.args[2][0]["content"])
+        self.assertEqual(completion.call_args.kwargs["timeout"], 90)
+
+    def test_preview_uses_configured_inference_timeout(self):
+        with patch("webapp.safe_settings", return_value={"inference_timeout": 110}), \
+             patch("webapp.llama_check", return_value={"models": ["nr5-local"]}), \
+             patch("webapp.llama_chat_completion", return_value={"choices": [{"message": {"content": "Ready"}}]}) as completion, \
+             patch("webapp.llama_response_text", return_value="Ready"):
+            webapp.preview_personality({"message": "Say hello."})
+        self.assertEqual(completion.call_args.kwargs["timeout"], 110)
+
+    def test_preview_rejects_empty_or_unbounded_input(self):
+        for payload in ({}, {"message": ""}, {"message": "x" * 501}):
+            with self.subTest(payload=payload), self.assertRaises(ValueError):
+                webapp.preview_personality(payload)
+
+
+class WebViewerMemoryTests(unittest.TestCase):
+    def _server(self):
+        server = ThreadingHTTPServer(("127.0.0.1", 0), webapp.Handler)
+        worker = threading.Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        self.addCleanup(worker.join, 2)
+        return f"http://127.0.0.1:{server.server_port}"
+
+    def test_owner_can_save_inspect_and_delete_viewer_notes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            memory_file = root / "viewer_memory.json"
+            with patch.object(webapp, "VIEWER_MEMORY_FILE", memory_file), patch.object(webapp, "DATA_DIR", root):
+                base = self._server()
+                body = json.dumps({
+                    "user_id": "123456",
+                    "record": {"preferred_name": "Ada", "interests": ["robotics"]},
+                }).encode()
+                save_request = urllib.request.Request(
+                    base + "/api/v1/viewers",
+                    data=body,
+                    method="POST",
+                    headers={"Authorization": "Bearer " + webapp.TOKEN, "Content-Type": "application/json"},
+                )
+                with urllib.request.urlopen(save_request, timeout=2) as response:
+                    self.assertEqual(response.status, 200)
+                    self.assertTrue(json.loads(response.read())["saved"])
+                self.assertEqual(memory_file.stat().st_mode & 0o777, 0o600)
+                get_request = urllib.request.Request(
+                    base + "/api/v1/viewers",
+                    headers={"Authorization": "Bearer " + webapp.TOKEN},
+                )
+                with urllib.request.urlopen(get_request, timeout=2) as response:
+                    self.assertEqual(json.loads(response.read())["viewers"]["123456"]["preferred_name"], "Ada")
+                delete_request = urllib.request.Request(
+                    base + "/api/v1/viewers/123456",
+                    method="DELETE",
+                    headers={"Authorization": "Bearer " + webapp.TOKEN},
+                )
+                with urllib.request.urlopen(delete_request, timeout=2) as response:
+                    self.assertTrue(json.loads(response.read())["deleted"])
+                self.assertEqual(webapp.read_viewer_memory(), {})
+
+    def test_owner_note_edit_preserves_automatic_command_measurement_history(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            memory_file = root / "viewer_memory.json"
+            with patch.object(webapp, "VIEWER_MEMORY_FILE", memory_file), patch.object(webapp, "DATA_DIR", root):
+                webapp.save_viewer_memory({
+                    "123456": {
+                        "pp_measurements": [17],
+                        "relationship_context": ["long-time community regular"],
+                        "shared_moments": ["helped test the bot"],
+                    },
+                })
+                webapp.update_viewer_memory({
+                    "user_id": "123456",
+                    "record": {"preferred_name": "Viewer", "interests": ["robots"]},
+                })
+                saved = webapp.read_viewer_memory()["123456"]
+                self.assertEqual(saved["pp_measurements"], [17])
+                self.assertEqual(saved["relationship_context"], ["long-time community regular"])
+                self.assertEqual(saved["shared_moments"], ["helped test the bot"])
+
+    def test_dashboard_profile_save_preserves_and_reconciles_fact_provenance(self):
+        from viewer_memory import merge_explicit_viewer_facts
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            memory_file = root / "viewer_memory.json"
+            with patch.object(webapp, "VIEWER_MEMORY_FILE", memory_file), patch.object(webapp, "DATA_DIR", root):
+                learned = merge_explicit_viewer_facts("{}", "123456", "I love astronomy.")
+                webapp.save_viewer_memory(learned)
+                webapp.update_viewer_memory({
+                    "user_id": "123456",
+                    "record": {
+                        "preferred_name": "Ada",
+                        "interests": ["astronomy", "robotics"],
+                        "community_jokes": [],
+                    },
+                })
+                saved = webapp.read_viewer_memory()["123456"]
+                self.assertIn("I love astronomy.", saved["fact_provenance"][0]["source_message"])
+                self.assertEqual(saved["fact_provenance"][0]["status"], "superseded")
+                active = [fact for fact in saved["fact_provenance"] if fact["status"] == "active"]
+                self.assertEqual(
+                    {(fact["field"], fact["value"], fact["origin"]) for fact in active},
+                    {
+                        ("preferred_name", "Ada", "owner"),
+                        ("interests", "astronomy", "owner"),
+                        ("interests", "robotics", "owner"),
+                    },
+                )
+                self.assertEqual(saved["interests"], ["astronomy", "robotics"])
+
+    def test_dashboard_profile_save_rejects_malformed_fields_without_attribute_error(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            memory_file = root / "viewer_memory.json"
+            with patch.object(webapp, "VIEWER_MEMORY_FILE", memory_file), patch.object(webapp, "DATA_DIR", root):
+                with self.assertRaisesRegex(ValueError, "preferred_name"):
+                    webapp.update_viewer_memory({
+                        "user_id": "123456",
+                        "record": {"preferred_name": 123, "interests": []},
+                    })
+                self.assertEqual(webapp.read_viewer_memory(), {})
+
+    def test_command_records_only_last_five_generated_viewer_measurements(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            memory_file = root / "viewer_memory.json"
+            with patch.object(webapp, "VIEWER_MEMORY_FILE", memory_file), patch.object(webapp, "DATA_DIR", root):
+                for value in (2, 8, 14, 21, 29, 11):
+                    webapp.record_pp_measurement("123456", value)
+                record = webapp.read_viewer_memory()["123456"]
+                self.assertEqual(record["pp_measurements"], [8, 14, 21, 29, 11])
+                self.assertEqual(memory_file.stat().st_mode & 0o777, 0o600)
+                with self.assertRaises(ValueError):
+                    webapp.record_pp_measurement("not-a-twitch-id", 12)
+                with self.assertRaises(ValueError):
+                    webapp.record_pp_measurement("123456", 31)
+
+    def test_audit_log_is_private_and_contains_only_minimized_metadata(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            audit_path = root / "audit.jsonl"
+            with patch.object(webapp, "DATA_DIR", root), patch.object(webapp, "AUDIT_FILE", audit_path):
+                webapp.append_audit_event("settings_updated", {"keys": ["bot_login", "temperature"]})
+                webapp.append_audit_event("viewer_memory_saved", {"viewer_id_hash": "0123456789abcdef"})
+                webapp.append_audit_event("stream_context_cleared")
+                webapp.append_audit_event("viewer_pp_measurement_recorded", {"viewer_id_hash": "0123456789abcdef"})
+                webapp.append_audit_event("character_continuity_saved", {"card_count": 1})
+                webapp.append_audit_event("character_continuity_reset")
+            self.assertEqual(audit_path.stat().st_mode & 0o777, 0o600)
+            lines = [json.loads(line) for line in audit_path.read_text(encoding="utf-8").splitlines()]
+            self.assertEqual(lines[0]["metadata"]["keys"], ["bot_login", "temperature"])
+            self.assertEqual(
+                [line["event"] for line in lines[3:]],
+                ["viewer_pp_measurement_recorded", "character_continuity_saved", "character_continuity_reset"],
+            )
+            self.assertNotIn("secret", audit_path.read_text(encoding="utf-8"))
+
+    def test_audit_log_rejects_symlink_without_modifying_target(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            target = root / "outside.txt"
+            target.write_text("do not modify", encoding="utf-8")
+            audit_path = root / "audit.jsonl"
+            audit_path.symlink_to(target)
+            with patch.object(webapp, "DATA_DIR", root), patch.object(webapp, "AUDIT_FILE", audit_path):
+                with self.assertRaisesRegex(OSError, "non-regular audit log"):
+                    webapp.append_audit_event("runtime_started")
+            self.assertEqual(target.read_text(encoding="utf-8"), "do not modify")
+            self.assertTrue(audit_path.is_symlink())
+
+    def test_audit_log_rejects_non_regular_path(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            audit_path = root / "audit.jsonl"
+            audit_path.mkdir()
+            with patch.object(webapp, "DATA_DIR", root), patch.object(webapp, "AUDIT_FILE", audit_path):
+                with self.assertRaisesRegex(OSError, "non-regular audit log"):
+                    webapp.append_audit_event("runtime_started")
+            self.assertTrue(audit_path.is_dir())
+
+    def test_viewer_memory_api_rejects_sensitive_notes_and_non_numeric_ids(self):
+        with self.assertRaises(ValueError):
+            webapp.update_viewer_memory({
+                "user_id": "viewer-login",
+                "record": {"preferred_name": "Ada"},
+            })
+        with self.assertRaises(ValueError):
+            webapp.update_viewer_memory({
+                "user_id": "123456",
+                "record": {"preferred_name": "ada@example.com"},
+            })
+
+
+if __name__ == "__main__":
+    unittest.main()
