@@ -1332,7 +1332,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             channel_context = ""
             self._log(f"Channel continuity digest was unavailable: {type(exc).__name__}.")
         if channel_context:
-            system_prompt += "\\n\\n" + channel_context
+            system_prompt += "\n\n" + channel_context
         if viewer_id and settings.get("viewer_memory_enabled") is True:
             try:
                 conversation_context = format_viewer_conversation_context(
