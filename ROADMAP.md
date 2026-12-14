@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 89.81% (335/373 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).
+**Roadmap completion: 90.11% (339/377 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).
 
 ---
 
@@ -139,6 +139,17 @@ The three deeper character-engine items below are now implemented. This remains 
 - [x] Keep the latest 100 messages per viewer in atomic mode-0600 JSON files under the persistent data directory; reject symlinks, malformed identities and oversized files. The existing per-viewer delete control also removes that viewer's conversation history.
 - [x] When viewer memory is enabled, supply only the matching viewer's bounded recent history (up to 16 messages/3,000 characters) to their addressed reply; exclude the current message to prevent duplication.
 - [ ] Verify persistence across backend/stream restarts, cross-viewer isolation, owner deletion/retention behaviour and natural recall in a live Twitch session. No GitHub Actions used.
+
+### Relevance-aware viewer memory and profile evolution — December 14, 2026
+
+- [x] Retrieve only profile facts that lexically match the current addressed message, while retaining the preferred name as lightweight identity context; do not inject unrelated interests, preferences, jokes or relationship notes into every prompt.
+- [x] Retrieve relevant older turns from the viewer's bounded 100-message history alongside the latest exchanges, and render selected turns chronologically with explicit gaps rather than fabricating missing context.
+- [x] Retire a learned interest/preference when the same viewer explicitly says it no longer applies (for example, "I don't like X anymore"); do not infer corrections or overwrite owner-curated preferred names/notes.
+- [x] Add focused regression coverage for relevance filtering, old-turn recall, current-turn behaviour and explicit corrections. Tests are added but have not been executed.
+- [ ] Add dated fact provenance (source message/time and learned-vs-owner status), confidence/status review, and safe conflict handling without silently overwriting owner edits.
+- [ ] Add bounded long-term conversation summaries so important topics survive the 100-message rolling history and limited prompt budget; summaries must be viewer-isolated, inspectable, deletable and retention-aware.
+- [ ] Add Memory-tab search, per-viewer timeline, source inspection, pin/edit/delete controls and a prompt-context preview.
+- [ ] Live-verify relevant recall, corrections, cross-viewer isolation, retention and deletion on Docker/Twitch. No GitHub Actions used.
 
 ### Speaker attribution and conversational turn-taking — December 14, 2026
 
