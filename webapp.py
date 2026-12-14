@@ -1069,9 +1069,15 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError("Request body is empty or too large")
             payload = json.loads(self.rfile.read(length))
             if self.path == "/api/v1/viewer-digests/item":
-                if not isinstance(payload, dict) or set(payload) != {"user_id", "index", "action"}:
-                    raise ValueError("Digest update requires exactly user_id, index and action.")
-                updated = update_viewer_digest_item(DATA_DIR / "viewer_conversations", payload["user_id"], payload["index"], payload["action"])
+                if not isinstance(payload, dict) or set(payload) not in (
+                    {"user_id", "index", "action"},
+                    {"user_id", "index", "action", "content"},
+                ):
+                    raise ValueError("Digest update requires user_id, index, action and optional content.")
+                updated = update_viewer_digest_item(
+                    DATA_DIR / "viewer_conversations", payload["user_id"], payload["index"],
+                    payload["action"], payload.get("content", ""),
+                )
                 append_audit_event("viewer_memory_saved", {"operation": "digest_" + str(payload["action"])})
                 self.send_json(200, {"items": updated})
                 return
