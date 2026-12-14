@@ -454,9 +454,9 @@ def merge_explicit_viewer_facts(raw: str, user_id: str, message: str) -> dict[st
     records = ViewerMemory.parse_viewer_memory(raw)
     extracted = extract_explicit_viewer_facts(message)
     has_explicit_correction = bool(re.search(
-        r"\bI\s+(?:do not|don't|no longer)\\s+(?:like|love|enjoy)\\s+|"
-        r"\bI(?:'m| am)\\s+not\\s+into\\s+|"
-        r"\bI\s+stopped\\s+(?:liking|enjoying)\\s+",
+        r"\bI\s+(?:do not|don't|no longer)\s+(?:like|love|enjoy)\s+|"
+        r"\bI(?:'m| am)\s+not\s+into\s+|"
+        r"\bI\s+stopped\s+(?:liking|enjoying)\s+",
         message, re.IGNORECASE,
     ))
     if not extracted and not has_explicit_correction:
