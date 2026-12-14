@@ -4238,7 +4238,7 @@ class App(tk.Tk):
             raise ValueError("Set the absolute path to a GGUF model file.")
         if not Path(model_path).is_absolute():
             raise ValueError("The GGUF model path must be absolute.")
-        if not isinstance(gpu_uuid, str) or not re.fullmatch(r"GPU-[A-Za-z0-9-]+", gpu_uuid):
+        if not isinstance(gpu_uuid, str) or not re.fullmatch(r"GPU-[A-Fa-f0-9-]+", gpu_uuid):
             raise ValueError("A valid RTX 2070 SUPER GPU UUID is required.")
         if host not in {"127.0.0.1", "localhost"}:
             raise ValueError("Managed llama-server must bind to loopback only.")
