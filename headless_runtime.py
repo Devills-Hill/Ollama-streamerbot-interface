@@ -93,6 +93,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self.proactive_worker: threading.Thread | None = None
         self._proactive_sent = 0
         self._event_reactions_sent = 0
+        self._offline_outputs: list[str] = []
 
     @staticmethod
     def _chat_history_policy() -> tuple[int, int]:
@@ -181,6 +182,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
 
     def _record_chat_message(
         self, role: str, username: str, login: str, message: str, generation: int,
+        *, persist: bool = True,
     ) -> None:
         """Append one public chat line to the persistent transcript and prompt tail."""
         if role not in {"user", "assistant"} or not message.strip():
@@ -196,34 +198,35 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         with self._lock:
             if generation != self.session_generation:
                 return
-            try:
-                self.data_dir.mkdir(parents=True, exist_ok=True)
-                self._maintain_chat_history(len(encoded))
-                flags = os.O_WRONLY | os.O_CREAT | os.O_APPEND
-                if hasattr(os, "O_NOFOLLOW"):
-                    flags |= os.O_NOFOLLOW
-                fd = os.open(self.chat_history_file, flags, 0o600)
+            if persist:
                 try:
-                    info = os.fstat(fd)
-                    if not stat.S_ISREG(info.st_mode):
-                        raise OSError("chat transcript is not a regular file")
-                    os.fchmod(fd, 0o600)
-                    view = memoryview(encoded)
-                    while view:
-                        written = os.write(fd, view)
-                        view = view[written:]
-                finally:
-                    os.close(fd)
-            except OSError as exc:
-                self._log(f"Could not persist chat transcript: {type(exc).__name__}.")
-            try:
-                _, retention_days = self._chat_history_policy()
-                append_channel_message(
-                    self.data_dir, role, str(username or ("Number 5" if role == "assistant" else "Viewer")),
-                    (message if role == "user" else entry["content"]), retention_days,
-                )
-            except (OSError, ValueError, TypeError) as exc:
-                self._log(f"Could not update channel continuity digest: {type(exc).__name__}.")
+                    self.data_dir.mkdir(parents=True, exist_ok=True)
+                    self._maintain_chat_history(len(encoded))
+                    flags = os.O_WRONLY | os.O_CREAT | os.O_APPEND
+                    if hasattr(os, "O_NOFOLLOW"):
+                        flags |= os.O_NOFOLLOW
+                    fd = os.open(self.chat_history_file, flags, 0o600)
+                    try:
+                        info = os.fstat(fd)
+                        if not stat.S_ISREG(info.st_mode):
+                            raise OSError("chat transcript is not a regular file")
+                        os.fchmod(fd, 0o600)
+                        view = memoryview(encoded)
+                        while view:
+                            written = os.write(fd, view)
+                            view = view[written:]
+                    finally:
+                        os.close(fd)
+                except OSError as exc:
+                    self._log(f"Could not persist chat transcript: {type(exc).__name__}.")
+                try:
+                    _, retention_days = self._chat_history_policy()
+                    append_channel_message(
+                        self.data_dir, role, str(username or ("Number 5" if role == "assistant" else "Viewer")),
+                        (message if role == "user" else entry["content"]), retention_days,
+                    )
+                except (OSError, ValueError, TypeError) as exc:
+                    self._log(f"Could not update channel continuity digest: {type(exc).__name__}.")
             self.conversation_history.append({"role": role, "content": entry["content"]})
             self.conversation_history = self.conversation_history[-200:]
 
@@ -244,11 +247,14 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
     def snapshot(self) -> dict[str, Any]:
         with self._lock:
             transcript_bytes, transcript_backup_bytes = self._transcript_diagnostics()
+            offline_mode = self.settings_provider().get("offline_mode") is True
             return {
                 "running": bool(self.worker and self.worker.is_alive()),
                 "connected": self.connected.is_set(),
                 "stream_live": self.stream_live.is_set(),
                 "stream_state": self.stream_state,
+                "offline_mode": offline_mode,
+                "offline_outputs": list(self._offline_outputs[-20:]),
                 "handled_events": self._handled_events,
                 "replies_sent": self._replies_sent,
                 "dropped_events": self._dropped_events,
@@ -275,6 +281,18 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         except Exception:
             # UI/logging failures must not break queue processing or lifecycle.
             pass
+
+    def _record_offline_output(self, kind: str, message: str) -> None:
+        """Keep a bounded, transient preview of output suppressed in offline mode."""
+        safe_kind = str(kind or "message")[:32]
+        safe_message = str(message or "").strip()[:1000]
+        if not safe_message:
+            return
+        preview = f"{safe_kind}: {safe_message}"
+        with self._lock:
+            self._offline_outputs.append(preview)
+            self._offline_outputs = self._offline_outputs[-20:]
+        self._log("OFFLINE TEST — would have sent " + preview)
 
     def _log(self, message: str) -> None:
         safe = str(message)[:500]
@@ -501,6 +519,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
 
     def execute_allowed_action(self, action_id: str, confirmation: str) -> dict[str, Any]:
         """Run one explicitly allowlisted, discovered Streamer.bot action with no caller arguments."""
+        if self.settings_provider().get("offline_mode") is True:
+            raise PermissionError("Streamer.bot actions are blocked while Offline test mode is enabled.")
         if not isinstance(action_id, str) or not action_id or len(action_id) > 128:
             raise ValueError("A valid discovered action ID is required.")
         if confirmation != f"RUN {action_id}":
@@ -705,9 +725,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                               expected_generation: int | None = None) -> None:
         settings = self.settings_provider()
         is_stream_offline = "streamoffline" in (source + "." + event_type).casefold()
+        offline_mode = settings.get("offline_mode") is True
         if (settings.get("event_reactions_enabled") is not True
                 or not self.connected.is_set()
-                or (not self.stream_live.is_set() and not is_stream_offline)):
+                or (not self.stream_live.is_set() and not is_stream_offline and not offline_mode)):
             return
         try:
             response_events = json.loads(settings.get("event_response_events_json", "{}"))
@@ -761,9 +782,14 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         if not answer or not connection:
             return False
         chunks = self._chat_chunks(answer)
-        platform = str(self.settings_provider().get("send_platform") or "twitch")
+        settings = self.settings_provider()
+        platform = str(settings.get("send_platform") or "twitch")
         if platform not in {"twitch", "youtube", "kick"}:
             return False
+        if settings.get("offline_mode") is True:
+            for chunk in chunks:
+                self._record_offline_output("event reaction", chunk)
+            return bool(chunks)
         for chunk in chunks:
             with self._lock:
                 current_generation = self.session_generation
@@ -1006,9 +1032,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         source = str(event.get("source") or "")
         event_type = str(event.get("type") or "")
         data = event.get("data") or {}
-        if not isinstance(data, dict) or data.get("isTest") is True:
-            # Twitch lifecycle payloads also carry isTest; never let a test event
-            # mutate the real stream state or trigger live-only behaviour.
+        offline_mode = self.settings_provider().get("offline_mode") is True
+        if not isinstance(data, dict) or (data.get("isTest") is True and not offline_mode):
+            # Test events are ignored in normal operation. Offline test mode is
+            # the explicit opt-in that allows them through the ordinary pipeline.
             return
         event_name = (source + "." + event_type).casefold()
         with self._lock:
@@ -1023,6 +1050,13 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             if generation != self.session_generation:
                 return
             self._handled_events += 1
+        if offline_mode and ("streamonline" in event_name or "streamoffline" in event_name):
+            # Lifecycle test events may exercise reaction templates, but never
+            # mutate real stream state or clear persistent conversation data.
+            self._remember_stream_context("", source, event_type, generation)
+            self._maybe_react_to_event(source, event_type, generation)
+            self._log(f"Offline test lifecycle event processed: {source}.{event_type}.")
+            return
         if "streamonline" in event_name:
             with self._lock:
                 if generation != self.session_generation:
@@ -1055,7 +1089,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         # Addressed chat remains available while the channel is offline; stream_live
         # gates proactive/event features, not the always-on chat listener.
         meta = data.get("meta")
-        if isinstance(meta, dict) and (meta.get("isTest") is True or meta.get("internal") is True):
+        if isinstance(meta, dict) and ((meta.get("isTest") is True and not offline_mode) or meta.get("internal") is True):
             return
         message = data.get("message") or {}
         if isinstance(message, dict):
@@ -1084,7 +1118,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             self._chat_messages_seen += 1
         # Every valid channel message enters the transcript, not only @mentions.
         viewer_id = self.extract_twitch_user_id(source, chatter, data)
-        if viewer_id and settings.get("viewer_memory_enabled") is True:
+        if viewer_id and settings.get("viewer_memory_enabled") is True and not offline_mode:
             try:
                 append_viewer_message(self.data_dir / "viewer_conversations", viewer_id, "user", display, text, self._bounded_int_setting(settings, "viewer_memory_retention_days", 0, 0, 3650))
             except (OSError, ValueError) as exc:
@@ -1100,7 +1134,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                         self._log("Updated explicit, non-sensitive viewer profile facts.")
             except (OSError, ValueError, TypeError) as exc:
                 self._log(f"Automatic viewer profile update was skipped: {type(exc).__name__}.")
-        self._record_chat_message("user", display, login, text, generation)
+        self._record_chat_message("user", display, login, text, generation, persist=not offline_mode)
         mentioned = bool(re.search(
             r"(?<![A-Za-z0-9_])@" + re.escape(bot_login) + r"(?![A-Za-z0-9_])",
             text, re.IGNORECASE,
@@ -1420,7 +1454,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         if not answer:
             return ""
         chunks = self._chat_chunks(answer)
-        if send_to_chat:
+        offline_mode = settings.get("offline_mode") is True
+        if send_to_chat and offline_mode:
+            for chunk in chunks:
+                self._record_offline_output("chat reply", chunk)
+        elif send_to_chat:
             connection = self.connection
             if not connection:
                 return ""
@@ -1448,18 +1486,23 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             if generation != self.session_generation:
                 self._log("Reply completed after context was cleared; conversation history was not restored.")
                 return
-            if send_to_chat:
+            if send_to_chat and not offline_mode:
                 self._replies_sent += 1
-        # Viewer messages were already logged when received; add only Number 5's
-        # reply here so the transcript remains chronological and contains no duplicates.
-        self._record_chat_message("assistant", "Number 5", "saint_prototype_nr5", answer, generation)
-        if viewer_id and send_to_chat and settings.get("viewer_memory_enabled") is True:
+        # Offline output is transient and must not enter persistent channel or
+        # per-viewer histories. Keep it only in this runtime's in-memory context.
+        self._record_chat_message(
+            "assistant", "Number 5", "saint_prototype_nr5", answer, generation,
+            persist=not offline_mode,
+        )
+        if viewer_id and send_to_chat and not offline_mode and settings.get("viewer_memory_enabled") is True:
             try:
                 append_viewer_message(self.data_dir / "viewer_conversations", viewer_id, "assistant", "Number 5", answer, self._bounded_int_setting(settings, "viewer_memory_retention_days", 0, 0, 3650))
             except (OSError, ValueError) as exc:
                 self._log(f"Could not update private viewer conversation memory: {type(exc).__name__}.")
-        if send_to_chat:
+        if send_to_chat and not offline_mode:
             self._log(f"Number 5 sent a reply in {len(chunks)} chat message chunk(s).")
+        elif send_to_chat:
+            self._log("Offline test reply generated; nothing was sent to chat.")
         else:
             self._log("Number 5 generated a command reply for Streamer.bot.")
         return answer
