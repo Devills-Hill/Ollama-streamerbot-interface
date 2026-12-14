@@ -44,8 +44,16 @@ class ViewerMemory:
         return ViewerMemory.parse_viewer_memory(raw).get(user_id, {})
 
     @staticmethod
-    def format_viewer_memory_context(raw: str, user_id: str | None) -> str:
-        """Build untrusted context for exactly one viewer; unknown IDs receive no notes."""
+    def _memory_terms(value: str) -> set[str]:
+        stop = {"about", "after", "again", "also", "because", "been", "being", "could", "from",
+                "have", "into", "just", "like", "more", "only", "that", "their", "there",
+                "these", "they", "this", "those", "with", "would", "your", "what", "when",
+                "where", "which", "who", "will", "want", "love", "enjoy"}
+        return {word for word in re.findall(r"[a-z0-9]{3,}", value.casefold()) if word not in stop}
+
+    @staticmethod
+    def format_viewer_memory_context(raw: str, user_id: str | None, viewer_message: str = "") -> str:
+        """Build relevant, untrusted context for exactly one viewer; unknown IDs receive no notes."""
         record = ViewerMemory.viewer_memory_for_user(raw, user_id)
         if not record:
             return ""
@@ -56,8 +64,22 @@ class ViewerMemory:
                 "was randomly generated from 1 to 30, not measured or factual. Treat it only as "
                 "a running gag and never describe it as a real body measurement."
             )
-        relationship_context = record.get("relationship_context", [])
-        shared_moments = record.get("shared_moments", [])
+        query_terms = ViewerMemory._memory_terms(viewer_message)
+        selected_record: dict[str, Any] = {}
+        if record.get("preferred_name"):
+            selected_record["preferred_name"] = record["preferred_name"]
+        for field in ("interests", "preferences", "community_jokes", "relationship_context", "shared_moments"):
+            ranked = []
+            for item in record.get(field, []):
+                overlap = len(query_terms & ViewerMemory._memory_terms(item))
+                phrase_match = bool(viewer_message and item.casefold() in viewer_message.casefold())
+                if overlap or phrase_match:
+                    ranked.append((overlap + (3 if phrase_match else 0), item))
+            ranked.sort(key=lambda pair: (-pair[0], pair[1].casefold()))
+            if ranked:
+                selected_record[field] = [item for _, item in ranked[:3]]
+        relationship_context = selected_record.get("relationship_context", [])
+        shared_moments = selected_record.get("shared_moments", [])
         relationship_text = ""
         if relationship_context or shared_moments:
             relationship_text = (
@@ -77,7 +99,7 @@ class ViewerMemory:
             "community, but never claim to remember a specific past visit, conversation, or event "
             "unless that exact detail is present in the notes or current context. Do not say welcome "
             "back solely because a record exists. Do not apply these notes to any other viewer."
-            + pp_note + "\n" + json.dumps(record, ensure_ascii=False)
+            + pp_note + "\n" + json.dumps(selected_record, ensure_ascii=False)
             + relationship_text
         )
 
@@ -432,6 +454,29 @@ def merge_explicit_viewer_facts(raw: str, user_id: str, message: str) -> dict[st
     if not extracted:
         return records
     existing = dict(records.get(user_id, {}))
+    # Clear an old learned interest only when the viewer explicitly says it no
+    # longer applies. This conservative correction path never infers a change.
+    correction_patterns = (
+        r"\bI\s+(?:do not|don't|no longer)\s+(?:like|love|enjoy)\s+([^.!?]{2,100}?)(?:\s+anymore)?(?=[.!?]|$)",
+        r"\bI(?:'m| am)\s+not\s+into\s+([^.!?]{2,100}?)\s+anymore(?=[.!?]|$)",
+        r"\bI\s+stopped\s+(?:liking|enjoying)\s+([^.!?]{2,100}?)(?=[.!?]|$)",
+    )
+    corrected = []
+    for pattern in correction_patterns:
+        match = re.search(pattern, message, re.IGNORECASE)
+        if match:
+            corrected.append(match.group(1).strip(" ,;:-").casefold())
+    if corrected:
+        for field in ("interests", "preferences"):
+            values = list(existing.get(field, []))
+            remaining = [item for item in values if not any(
+                old == item.casefold() or old in item.casefold() or item.casefold() in old
+                for old in corrected
+            )]
+            if remaining:
+                existing[field] = remaining
+            else:
+                existing.pop(field, None)
     if "preferred_name" in extracted and not existing.get("preferred_name"):
         existing["preferred_name"] = extracted["preferred_name"]
     for field in ("interests", "preferences", "community_jokes"):
