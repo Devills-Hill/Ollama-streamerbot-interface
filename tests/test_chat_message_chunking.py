@@ -35,6 +35,8 @@ class ChatMessageChunkingTests(unittest.TestCase):
         bot = Chatbot.__new__(Chatbot)
         bot.connected = threading.Event()
         bot.connected.set()
+        bot.stream_session_generation = 0
+        bot.stream_is_live = True
         bot.send_message = Mock()
         bot.log = Mock()
         return bot
