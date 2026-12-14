@@ -148,6 +148,28 @@ class ExplicitViewerProfileExtractionTests(unittest.TestCase):
         )
         self.assertEqual(updated["12345"]["interests"], ["astronomy"])
 
+
+    def test_owner_can_curate_preferences_with_provenance(self):
+        raw = json.dumps({"12345": {
+            "preferences": ["tea over coffee"],
+            "fact_provenance": [
+                {"field": "preferences", "value": "tea over coffee", "origin": "viewer_explicit",
+                 "source_message": "I prefer tea over coffee.", "observed_at": 1000,
+                 "confidence": 0.9, "status": "active"},
+            ],
+        }})
+        updated = merge_owner_editable_fields(
+            raw, "12345", "", [], [], ["coffee over tea", "quiet streams"],
+        )
+        record = updated["12345"]
+        self.assertEqual(record["preferences"], ["coffee over tea", "quiet streams"])
+        facts = record["fact_provenance"]
+        self.assertEqual(facts[0]["status"], "superseded")
+        self.assertEqual(
+            [(fact["value"], fact["origin"], fact["status"]) for fact in facts[1:]],
+            [("coffee over tea", "owner", "active"), ("quiet streams", "owner", "active")],
+        )
+
     def test_profile_is_saved_through_private_atomic_store(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "viewer_memory.json"
