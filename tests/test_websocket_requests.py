@@ -116,7 +116,7 @@ class WebSocketRequestTests(unittest.TestCase):
             })
 
         self.bot._send = fake_send
-        with self.assertRaisesRegex(RuntimeError, "not permitted"):
+        with self.assertRaisesRegex(PermissionError, "not permitted"):
             self.bot.request("DoAction", timeout=0.1)
         self.assertEqual(self.bot.pending_requests, {})
         self.assertIn("DoAction", self.bot.last_request_error)
