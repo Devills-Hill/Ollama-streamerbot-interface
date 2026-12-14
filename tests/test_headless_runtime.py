@@ -180,6 +180,33 @@ class HeadlessRuntimeTests(unittest.TestCase):
             )
         self.assertEqual(infer.call_args.kwargs["timeout"], 90)
 
+    def test_addressed_reply_prompt_identifies_current_speaker_and_turn_taking_rules(self):
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        runtime._record_chat_message(
+            "user", "Boogaa", "boogaa_au", "I like extrapolating from known data.", 0,
+        )
+        runtime._record_chat_message(
+            "assistant", "Number 5", "saint_prototype_nr5",
+            "What do you think might be out there?", 0,
+        )
+        with (
+            patch("headless_runtime.llama_chat_completion", return_value={"choices": [{"message": {"content": "A reply"}}]}) as infer,
+            patch("headless_runtime.llama_response_text", return_value="A reply"),
+            patch.object(runtime, "_model_id", return_value="nr5-model"),
+        ):
+            runtime._generate_and_send_inner(
+                "Boogaa", "@saint_prototype_nr5 space theories", {},
+                runtime.session_generation, send_to_chat=False,
+            )
+        messages = infer.call_args.args[2]
+        system_prompt = messages[0]["content"]
+        self.assertIn('Current message author: "Boogaa"', system_prompt)
+        self.assertIn("track who said each thing", system_prompt)
+        self.assertIn("different viewer joins", system_prompt)
+        self.assertIn("Boogaa: I like extrapolating from known data.", messages[1]["content"])
+        self.assertEqual(messages[2]["content"], "What do you think might be out there?")
+
     def test_command_reply_uses_shared_generation_and_sends_to_chat(self):
         runtime = self.make_runtime()
         runtime.connected.set()
