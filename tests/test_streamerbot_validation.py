@@ -125,7 +125,7 @@ class CapabilityDiscoveryTests(unittest.TestCase):
             {"status": "ok", "connected": ["Twitch"]},
             {"status": "ok", "actions": [{"id": "a1", "name": "Welcome"}]},
             {"status": "ok", "commands": [{"name": "!hello"}]},
-            {"status": "ok", "triggers": [{"name": "CustomTrigger"}]},
+            {"status": "ok", "triggers": [{"name": "CustomTrigger", "eventName": "customTrigger"}]},
         ])
         bot._discover_capabilities(7)
         expected = ("GetInfo", "GetEvents", "GetBroadcaster", "GetActions",
