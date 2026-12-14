@@ -606,9 +606,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             self._log(f"Could not fully clear persistent channel history: {type(exc).__name__}.")
         self._log("Owner cleared the persistent channel transcript, channel digest and temporary stream context.")
 
-    def _reset_stream_context(self) -> None:
-        """Reset stream-local signals while preserving the persistent channel conversation."""
+    def _reset_stream_context(self, *, clear_conversation: bool = False) -> None:
+        """Reset stream-local signals; optionally clear the in-memory rolling prompt window."""
         with self._lock:
+            if clear_conversation:
+                self.conversation_history.clear()
             self.character_state = "thoughtful"
             self.character_state_remaining = 0
             self.recent_movie_reference_keys.clear()
@@ -1025,7 +1027,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             with self._lock:
                 if generation != self.session_generation:
                     return
-                self._reset_stream_context()
+                self._reset_stream_context(clear_conversation=True)
                 self.last_chat_activity = time.monotonic()
                 self.stream_state = "live"
                 self.stream_live.set()
@@ -1042,7 +1044,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 self.session_generation += 1
             self._discard_queued_events()
             self._discard_queued_replies()
-            self._reset_stream_context()
+            self._reset_stream_context(clear_conversation=True)
             self._maybe_react_to_event(source, event_type, self.session_generation)
             self._log("Stream ended; pending addressed-chat replies and temporary stream context were discarded.")
             return
