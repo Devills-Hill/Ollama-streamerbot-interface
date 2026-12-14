@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 91.00% (445/489 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).**
+**Roadmap completion: 91.04% (446/490 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).**
 
 ---
 
@@ -26,6 +26,11 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 - [x] **Add an independent response checkbox to each event** — implemented as a separate per-source/per-event setting in the Streamer.bot event browser. The Subscribe checkbox controls delivery to the application; Number 5 responds is independently opt-in and gates optional event reactions in the runtime. Choices persist separately and hidden/unavailable event categories retain their saved selections. Regression tests added; execution and target-dashboard/runtime verification pending.
 
 ---
+
+### Personality control tooltips — December 14, 2026
+
+- [x] Add detailed hover explanations to Preset, Personality state, Intensity, Humour frequency, Response length and all six personality trait controls; expose help text on both labels and controls while preserving existing IDs and behaviour.
+- [ ] Verify the tooltips in the deployed Personality tab on desktop and mobile. No GitHub Actions used.
 
 ### Personality tab settings consolidation — December 14, 2026
 
