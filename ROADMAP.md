@@ -1490,3 +1490,11 @@ A dedicated `docker-deploy.sh` updates only the `develop` checkout using `git fe
 - 30 tests passed; one relationship-context test exposed a test-fixture mismatch (it omitted the message needed by relevance filtering), and was updated to exercise relevant retrieval.
 - The profile-extraction tests exposed a missing module-level compatibility entry point for the existing `ViewerMemory.merge_owner_editable_fields` implementation; a delegating public wrapper was added.
 - Three test-module import errors remain to resolve: two require the desktop module's Tk dependency in the headless test image, and one is expected to clear with the module-level wrapper. Full-suite execution and regression reruns remain pending. No test-execution checklist item is marked complete yet.
+
+
+### Automated test execution update — December 14, 2026
+
+- [x] Executed `tests/test_viewer_memory.py` in an isolated Python 3.12 Docker test container: 16/16 tests passed.
+- [x] Executed `tests/test_viewer_profile_extraction.py` in the same isolated environment: 13/13 tests passed.
+- The two passing files validate viewer-scoped memory, relationship-note relevance, privacy checks, retention, explicit profile extraction, correction handling, provenance, owner overrides, and private atomic storage.
+- The earlier combined viewer-test run still has three import errors to resolve, including missing Tk shared libraries for tests importing the desktop application. Other viewer test modules and the complete suite have not yet been rerun. No broader test or runtime-validation item is marked complete on the basis of these two files alone.
