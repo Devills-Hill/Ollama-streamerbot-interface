@@ -319,6 +319,7 @@ def list_viewer_digests(directory: str | Path, retention_days: int = 0) -> dict[
 
 def update_viewer_digest_item(
     directory: str | Path, user_id: str, index: int, action: str, content: str = "",
+    retention_days: int = 0,
 ) -> list[dict[str, Any]]:
     """Owner-only caller may pin/unpin or remove one exact digest excerpt."""
     identity = _identity(user_id)
@@ -333,7 +334,7 @@ def update_viewer_digest_item(
     folder = Path(directory)
     path = _summary_path(folder, identity)
     with _LOCK:
-        items = _read_summary(path, identity)
+        items = _read_summary(path, identity, retention_days)
         if index >= len(items):
             raise ValueError("Digest item no longer exists; refresh the viewer digest.")
         if action == "delete":
