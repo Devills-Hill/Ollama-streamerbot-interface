@@ -68,6 +68,8 @@ class ViewerMemory:
         selected_record: dict[str, Any] = {}
         if record.get("preferred_name"):
             selected_record["preferred_name"] = record["preferred_name"]
+        if record.get("pp_measurements"):
+            selected_record["pp_measurements"] = record["pp_measurements"]
         for field in ("interests", "preferences", "community_jokes", "relationship_context", "shared_moments"):
             ranked = []
             for item in record.get(field, []):
@@ -451,7 +453,13 @@ def merge_explicit_viewer_facts(raw: str, user_id: str, message: str) -> dict[st
         return ViewerMemory.parse_viewer_memory(raw)
     records = ViewerMemory.parse_viewer_memory(raw)
     extracted = extract_explicit_viewer_facts(message)
-    if not extracted:
+    has_explicit_correction = bool(re.search(
+        r"\\bI\\s+(?:do not|don't|no longer)\\s+(?:like|love|enjoy)\\s+|"
+        r"\\bI(?:'m| am)\\s+not\\s+into\\s+|"
+        r"\\bI\\s+stopped\\s+(?:liking|enjoying)\\s+",
+        message, re.IGNORECASE,
+    ))
+    if not extracted and not has_explicit_correction:
         return records
     existing = dict(records.get(user_id, {}))
     # Clear an old learned interest only when the viewer explicitly says it no
