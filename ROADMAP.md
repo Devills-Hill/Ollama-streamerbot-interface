@@ -1636,3 +1636,12 @@ These corrections are committed to `develop`. They have **not yet been rerun**; 
 
 - [x] Run the isolated test container with the invoking host user's numeric UID/GID so it can write batch logs to the host-mounted results directory without making that directory world-writable or running tests as root.
 - [ ] Re-run the three-batch suite and inspect its summary/logs. The preceding attempt successfully discovered the suite but stopped before executing tests because the container user could not create `/test-results/batch-1.log`. Production services, persistent volumes and model files remain untouched. No GitHub Actions used.
+
+
+### Three-batch suite: isolate shared test data and align reply fallback — December 14, 2026
+
+- The first complete three-batch execution ran all 650 tests: batches 1 and 2 passed (434 tests); batch 3 had two failures and no errors.
+- Fix the conversation-history test to use a private temporary data directory. The test previously used the shared /tmp directory, allowing persisted transcripts from other tests/modules to contaminate its expected in-memory history count. This was a test-isolation defect, not evidence that production stream history was being duplicated.
+- Align the stream-lifecycle assertion with the intentional reply-target contract: a direct reply target takes precedence, and threadUserLogin is used as a fallback only when direct target metadata is absent. The independent protocol tests already cover both precedence and fallback.
+- Both changes are test-only. No production runtime code, live containers, persistent production volumes or model files were changed.
+- [ ] Re-run the complete three-batch suite and inspect the summary. Full-suite validation remains pending; no GitHub Actions used.
