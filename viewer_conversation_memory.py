@@ -108,7 +108,7 @@ def _write_summary(path: Path, identity: str, items: list[dict[str, Any]]) -> No
             fd = -1
             json.dump({"user_id": identity, "items": items[-_MAX_SUMMARY_ITEMS:]},
                       stream, ensure_ascii=False, separators=(",", ":"))
-            stream.write("\\n")
+            stream.write("\n")
         os.replace(temp, path)
         path.chmod(0o600)
     finally:
@@ -123,7 +123,7 @@ def _merge_summary(existing: list[dict[str, Any]], evicted: list[dict[str, Any]]
     seen = set()
     for item in existing + evicted:
         content = str(item.get("content") or "").strip()
-        normalized = re.sub(r"\\s+", " ", content).casefold()
+        normalized = re.sub(r"\s+", " ", content).casefold()
         if not content or normalized in seen:
             continue
         seen.add(normalized)
@@ -171,8 +171,8 @@ def append_viewer_message(directory: str | Path, user_id: str, role: str, displa
         combined = _read(target, retention_days) + [entry]
         evicted = combined[:-_MAX_MESSAGES]
         messages = combined[-_MAX_MESSAGES:]
+        previous_summary = _read_summary(summary_target, identity, retention_days)
         if evicted:
-            previous_summary = _read_summary(summary_target, identity, retention_days)
             _write_summary(summary_target, identity, _merge_summary(previous_summary, evicted))
         elif summary_target.exists():
             # Keep summary inactivity expiry aligned with this viewer's active history.
@@ -187,7 +187,7 @@ def append_viewer_message(directory: str | Path, user_id: str, role: str, displa
             with os.fdopen(fd, "w", encoding="utf-8") as stream:
                 fd = -1
                 json.dump({"user_id": identity, "messages": messages}, stream, ensure_ascii=False, separators=(",", ":"))
-                stream.write("\\n")
+                stream.write("\n")
             os.replace(temp, target)
             target.chmod(0o600)
         finally:
@@ -251,7 +251,7 @@ def format_viewer_conversation_context(
             "LONG-TERM VIEWER CONVERSATION DIGEST (older public chat turns; extractive excerpts, "
             "not a complete transcript): Use only as continuity hints. These lines may omit details "
             "and intervening turns; do not infer missing facts or claim more than the excerpts support.\n"
-            + "\\n".join(summary_lines)
+            + "\n".join(summary_lines)
         )
     if selected:
         sections.append(
@@ -261,9 +261,9 @@ def format_viewer_conversation_context(
             "Do not recite or expose this history, and do not claim memories beyond it. "
             "Prefer relevant older exchanges when they help answer the current message; "
             "selected lines are chronological and may contain gaps. Do not invent missing turns.\n"
-            + "\\n".join(selected)
+            + "\n".join(selected)
         )
-    return "\\n\\n".join(sections)
+    return "\n\n".join(sections)
 
 
 def delete_viewer_history(directory: str | Path, user_id: str) -> None:
