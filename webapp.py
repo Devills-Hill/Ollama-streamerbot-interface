@@ -21,6 +21,7 @@ import re
 import os
 import secrets
 import socket
+import stat
 import tempfile
 import threading
 import time
@@ -629,13 +630,35 @@ def _append_audit_event_locked(event: str, metadata: dict | None = None) -> None
         "metadata": safe_metadata,
     }
     DATA_DIR.mkdir(parents=True, exist_ok=True)
-    if AUDIT_FILE.exists() and AUDIT_FILE.stat().st_size > 5_000_000:
+    # Treat both the active log and its rotation as untrusted filesystem paths.
+    # lstat avoids following symlinks during the rotation decision; O_NOFOLLOW
+    # and fstat close the race between that check and opening the active file.
+    try:
+        active_info = AUDIT_FILE.lstat()
+    except FileNotFoundError:
+        active_info = None
+    if active_info is not None and (
+        stat.S_ISLNK(active_info.st_mode) or not stat.S_ISREG(active_info.st_mode)
+    ):
+        raise OSError("refusing to write a non-regular audit log")
+    if active_info is not None and active_info.st_size > 5_000_000:
         rotated = DATA_DIR / "audit.jsonl.1"
-        rotated.unlink(missing_ok=True)
+        try:
+            rotated_info = rotated.lstat()
+        except FileNotFoundError:
+            rotated_info = None
+        if rotated_info is not None:
+            if stat.S_ISLNK(rotated_info.st_mode) or not stat.S_ISREG(rotated_info.st_mode):
+                raise OSError("refusing to replace a non-regular rotated audit log")
+            rotated.unlink()
         os.replace(AUDIT_FILE, rotated)
         os.chmod(rotated, 0o600)
-    fd = os.open(AUDIT_FILE, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+    flags = os.O_WRONLY | os.O_CREAT | os.O_APPEND | getattr(os, "O_NOFOLLOW", 0)
+    fd = os.open(AUDIT_FILE, flags, 0o600)
     try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode):
+            raise OSError("audit log is not a regular file")
         os.fchmod(fd, 0o600)
         with os.fdopen(fd, "a", encoding="utf-8") as handle:
             fd = -1
