@@ -1,5 +1,6 @@
 """Offline tests for the Docker headless chatbot orchestration."""
 
+import json
 import tempfile
 import time
 import threading
