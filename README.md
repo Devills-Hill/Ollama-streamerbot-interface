@@ -4,6 +4,8 @@ A local Twitch chat companion with a curious, witty, Johnny 5-inspired personali
 
 > **Current status:** Active development. The roadmap tracks implementation and remaining live-instance verification.
 
+Owner-curated preferences are editable alongside a viewer's preferred name, interests and community jokes in the Memory tab. Changes are reconciled into the server-generated fact-provenance ledger, so replaced learned preferences are marked superseded rather than silently retained.
+
 ## Docker and browser dashboard (new deployment path)
 
 The Docker deployment is being built as the replacement for the desktop installer. It avoids installing the application's Python dependencies on the host. GPU inference still requires a compatible existing NVIDIA driver and NVIDIA Container Toolkit; the project does not install or modify drivers.
