@@ -175,8 +175,10 @@ The three deeper character-engine items below are now implemented. This remains 
 - [x] Add focused regression coverage for relevance filtering, old-turn recall, current-turn behaviour and explicit corrections. Tests are added but have not been executed.
 - [x] Add dated fact provenance for newly learned facts (sanitized source message when safe, timestamp, explicit-viewer vs owner origin, confidence and active/retracted/superseded status); preserve owner-authored values during automatic corrections and never silently overwrite an owner value. Legacy records without provenance are left intact rather than guessing their origin; focused regression coverage added, execution pending.
 - [x] Add bounded long-term conversation summaries so important topics survive the 100-message rolling history and limited prompt budget; implemented as a viewer-isolated, retention-aware extractive digest with relevance retrieval, owner inspection, timestamps, pin/unpin and per-excerpt deletion. It is not a semantic or model-generated summary; tests added, execution pending.
-- [ ] Add Memory-tab search, per-viewer timeline, source inspection, pin/edit/delete controls and a prompt-context preview.
+- [x] Add Memory-tab search, per-viewer timeline, source inspection, pin/edit/delete controls and a prompt-context preview.
   - [x] Add owner-only per-viewer timeline inspection with source timestamps, text filtering and a bounded prompt-context preview; all requests are authenticated and keyed by stable numeric Twitch user ID.
+
+  - [x] Add owner-only per-viewer fact search and provenance inspection, including current profile values, safe source text, timestamp, origin, confidence and active/retracted/superseded status; legacy facts without provenance are explicitly identified as unclassified.
   - [x] Add digest excerpt pin/unpin, deletion and owner editing controls; edits preserve original source timestamps and reject oversized or obvious sensitive/contact content. Dated fact provenance is implemented for newly learned facts; legacy records without provenance remain deliberately unclassified.
 - [ ] Live-verify relevant recall, corrections, cross-viewer isolation, retention and deletion on Docker/Twitch. No GitHub Actions used.
 
@@ -195,6 +197,7 @@ The current Docker runtime only adds messages that directly address Number 5 to 
 - [x] Build prompt context from the channel conversation, not only direct mentions: include ordinary viewer messages and Number 5's replies in chronological order, while preserving viewer-memory isolation and untrusted-message boundaries. The prompt uses a bounded recent chronological tail; the current addressed message is not duplicated.
 - [ ] Handle the finite llama.cpp context window by prioritizing recent chat and maintaining a compact summary of older conversation; expose transcript/context diagnostics and verify with a real multi-viewer chat session. No GitHub Actions used.
   - [x] Expose privacy-safe transcript active/backup byte counts and prompt-context message/character counts in runtime diagnostics; no chat content is exposed by these counters.
+  - [x] Maintain a separate bounded channel-wide extractive digest of older public-chat excerpts, with topic relevance and recent turns, so selected topics can survive transcript rotation without exceeding the llama.cpp prompt budget.
 
 ## Phase 4 — Full Streamer.bot WebSocket integration
 
@@ -1421,7 +1424,7 @@ A dedicated `docker-deploy.sh` updates only the `develop` checkout using `git fe
 - [x] Add a shared character-continuity file reader with no-follow symlink protection, regular-file validation, a 64 KiB cap and fail-closed runtime handling; add missing/oversize/symlink regression tests.
 - [x] Protect LAN dashboard access against DNS rebinding with local Host validation; protect POST/DELETE mutations with Origin/Fetch Metadata checks; require JSON content types for JSON-body endpoints; add regression coverage while preserving non-browser command-bridge clients.
 - [x] Compare effective Origin and Host ports using HTTP's default port 80 independently; reject a non-default Origin port when Host omits its port.
-- [ ] Before any deployment beyond a trusted private LAN, replace Python's standard-library `http.server` control plane with a maintained production WSGI/ASGI server; preserve SSE streaming, request limits, authentication, Host validation and mutation protections.
+- [x] Before any deployment beyond a trusted private LAN, replace Python's standard-library `http.server` control plane with maintained Waitress WSGI serving; preserve incremental SSE streaming, request limits, authentication, Host validation and mutation protections. WSGI adapter tests added; execution and target-host deployment verification remain pending.
 - [x] Add and maintain `docs/CODE_AUDIT_AND_COMPONENT_COMPLIANCE.md` recording source findings, official component-documentation checks (Streamer.bot, llama.cpp, Hugging Face, Docker/Compose/GPU, Python, Requests and websocket-client), fixed defects and remaining verification; keep its reference list current.
 
 - [x] Synchronize live-stream state safely when the runtime starts mid-broadcast or reconnects during an ongoing broadcast: Streamer.bot exposes lifecycle notifications but no current-live query, so the runtime now reports an explicit `unknown` state until `StreamOnline`/`StreamOffline` arrives; reconnect resets it to unknown and live-only features remain gated. Dashboard and regression tests updated.
