@@ -26,8 +26,16 @@ def main() -> int:
     result_dir = Path(os.environ.get("TEST_RESULTS_DIR", "/test-results"))
     result_dir.mkdir(parents=True, exist_ok=True)
 
+    project_root = str(Path.cwd().resolve())
+    tests_dir = str((Path.cwd() / "tests").resolve())
+    if project_root not in sys.path:
+        sys.path.insert(0, project_root)
+
+    # Match the repository's established "python -m unittest discover -s tests"
+    # behaviour. The tests directory is intentionally not required to contain
+    # __init__.py, so use it as both start_dir and top_level_dir.
     discovered = unittest.defaultTestLoader.discover(
-        start_dir="tests", pattern="test*.py", top_level_dir="."
+        start_dir=tests_dir, pattern="test*.py", top_level_dir=tests_dir
     )
     by_module = defaultdict(list)
     for case in flatten(discovered):
