@@ -97,3 +97,17 @@ def format_viewer_conversation_context(directory: str | Path, user_id: str, excl
         "Do not recite or expose this history, and do not claim memories beyond it.\n"
         + "\n".join(selected)
     )
+
+def delete_viewer_history(directory: str | Path, user_id: str) -> None:
+    """Delete exactly one viewer's stored conversation history."""
+    identity = _identity(user_id)
+    folder = Path(directory)
+    target = folder / (identity + ".json")
+    with _LOCK:
+        try:
+            meta = target.lstat()
+        except FileNotFoundError:
+            return
+        if stat.S_ISLNK(meta.st_mode) or not stat.S_ISREG(meta.st_mode):
+            raise ValueError("Viewer history must be a regular, non-symlink file.")
+        target.unlink()
