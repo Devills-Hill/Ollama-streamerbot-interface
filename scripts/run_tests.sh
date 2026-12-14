@@ -29,6 +29,7 @@ echo "Source is read-only; networking and production volumes are disabled."
 docker run --rm \
     --network none \
     --read-only \
+    --user "$(id -u):$(id -g)" \
     --tmpfs /tmp:rw,nosuid,nodev,size=512m \
     --mount "type=bind,src=$ROOT,dst=/src,readonly" \
     --mount "type=bind,src=$RESULTS_DIR,dst=/test-results" \
