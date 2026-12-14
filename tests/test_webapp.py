@@ -222,6 +222,19 @@ class WebSettingsTests(unittest.TestCase):
         self.assertEqual(merged["personality_state"], "angry")
         self.assertEqual(merged["personality_intensity"], 88)
 
+    def test_offline_mode_setting_is_persistable_and_strictly_boolean(self):
+        merged = webapp.validate_settings({"offline_mode": True})
+        self.assertIs(merged["offline_mode"], True)
+        with self.assertRaises(ValueError):
+            webapp.validate_settings({"offline_mode": "true"})
+
+    def test_system_tab_exposes_offline_test_mode_and_captured_output(self):
+        html = (Path(__file__).resolve().parents[1] / "web" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('id="offline-mode"', html)
+        self.assertIn('id="save-offline-mode"', html)
+        self.assertIn('id="offline-output"', html)
+        self.assertIn("nothing is sent to Twitch, YouTube or Kick", html)
+
     def test_guarded_action_settings_are_allowlisted_but_secrets_are_not(self):
         with self.assertRaises(ValueError):
             webapp.validate_settings({"stream_password": "do-not-accept"})
