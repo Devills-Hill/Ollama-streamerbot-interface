@@ -6,7 +6,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 91.06% (428/470 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).
+**Roadmap completion: 90.44% (435/481 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).**
 
 ---
 
@@ -17,7 +17,8 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 - [x] Generate offline OBS scene-change reactions through the configured local llama.cpp model using a bounded scene label.
 - [x] Serialize inference with other model generations and retain offline suppression of outbound chat and actions.
 - [x] Add regression coverage for scene-name extraction, model invocation, captured preview, no outbound send, and unchanged stream state.
-- [x] Run the complete isolated three-batch test suite against the corrected scene-reaction implementation. Completed December 14, 2026: 661/661 tests passed across 38 modules (221 + 220 + 220), zero failures, errors or skips. [ ] Verify distinct scene changes on the target installation. No GitHub Actions used.
+- [x] Run the complete isolated three-batch test suite against the corrected scene-reaction implementation. Completed December 14, 2026: 661/661 tests passed across 38 modules (221 + 220 + 220), zero failures, errors or skips.
+- [ ] Verify distinct scene changes on the target installation in Offline test mode, with no outbound chat or actions. No GitHub Actions used.
 
 
 - [x] **Add an independent response checkbox to each event** — implemented as a separate per-source/per-event setting in the Streamer.bot event browser. The Subscribe checkbox controls delivery to the application; Number 5 responds is independently opt-in and gates optional event reactions in the runtime. Choices persist separately and hidden/unavailable event categories retain their saved selections. Regression tests added; execution and target-dashboard/runtime verification pending.
