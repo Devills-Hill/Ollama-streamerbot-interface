@@ -117,6 +117,21 @@ def _write_summary(path: Path, identity: str, items: list[dict[str, Any]]) -> No
         temp.unlink(missing_ok=True)
 
 
+def _summary_text_is_safe(content: str) -> bool:
+    """Avoid carrying obvious contact, credential or sensitive disclosures forward."""
+    if re.search(r"(?:[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}|https?://|www\\.)", content, re.IGNORECASE):
+        return False
+    if len(re.sub(r"\\D", "", content)) >= 8:
+        return False
+    sensitive = (
+        r"\\b(?:password|passphrase|secret|phone number|mobile number|street address|home address|"
+        r"email address|diagnosis|medical condition|medication|disability|religion|religious|"
+        r"race|ethnicity|sexual orientation|gender identity|political party|voting|union membership|"
+        r"immigration status|criminal record|bank account|credit card|social security|national id)\\b"
+    )
+    return not re.search(sensitive, content, re.IGNORECASE)
+
+
 def _merge_summary(existing: list[dict[str, Any]], evicted: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Keep a small extractive digest; no model call or inferred personal facts."""
     candidates = []
@@ -124,7 +139,7 @@ def _merge_summary(existing: list[dict[str, Any]], evicted: list[dict[str, Any]]
     for item in existing + evicted:
         content = str(item.get("content") or "").strip()
         normalized = re.sub(r"\s+", " ", content).casefold()
-        if not content or normalized in seen:
+        if not content or normalized in seen or not _summary_text_is_safe(content):
             continue
         seen.add(normalized)
         terms = {word for word in re.findall(r"[a-z0-9]{3,}", content.casefold())
