@@ -130,7 +130,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
             transcript = data_dir / "chat_history.jsonl"
             backup = data_dir / "chat_history.jsonl.1"
             transcript.write_text('{"role":"user","content":"old"}\n', encoding="utf-8")
-            backup.write_text('{"role":"user","content":"old backup"}\\n', encoding="utf-8")
+            backup.write_text('{"role":"user","content":"old backup"}\n', encoding="utf-8")
             expired = time.time() - 3 * 86400
             import os
             os.utime(transcript, (expired, expired))
