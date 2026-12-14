@@ -159,13 +159,13 @@ For the Docker deployment, set `STREAMERBOT_HOST` and `STREAMERBOT_PORT` in `.en
 - Uses a persistent, model-independent character identity. Changing llama.cpp models does not replace his personality.
 - Includes eight conversational states: curious, excited, playful, sarcastic, thoughtful, confused, angry and sad.
 - Keeps a bounded conversation context and clears stream-session context at stream boundaries.
-- Offers optional stream topics, owner-curated community jokes and owner-managed per-viewer notes. Memory features are configurable and privacy-limited.
+- Offers optional stream topics, owner-curated community jokes and owner-managed per-viewer notes. When viewer memory is enabled, it also keeps the latest 100 public chat contributions per stable Twitch user ID, including Number 5's replies, and supplies a bounded recent excerpt only when that same viewer is addressed.
 - Supports configurable Streamer.bot event subscriptions and privacy-reduced event awareness.
 - Can send replies through Streamer.bot to supported connected platforms. Incoming chat triggering is currently Twitch-based.
 
 ## Safety and privacy
 
-- Viewer notes are owner-managed, keyed by numeric Twitch user ID, and only supplied to the matching viewer's reply context. Notes are not automatically mined from chat.
+- Viewer notes are owner-managed, keyed by numeric Twitch user ID, and only supplied to the matching viewer's reply context. When viewer memory is enabled, the latest 100 public chat contributions per numeric Twitch user ID are also retained in separate mode-0600 files under the persistent data directory; only that viewer's bounded recent excerpt is supplied to their replies. These transcripts are not mined into inferred personal facts.
 - The channel owner uses the channel rules as the viewer notice mechanism; there is no separate chatbot opt-in command.
 - Streamer.bot action execution is **off by default**. It requires an explicit allowlist, fixed owner-configured arguments, cooldown checks and a fresh confirmation for each manual run. Discovering an action does not execute it.
 - WebSocket passwords and local settings are stored on your machine. Keep your configuration directory private.
