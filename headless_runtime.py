@@ -23,7 +23,7 @@ from streamerbot_connection import StreamerBotConnection
 from streamerbot_protocol import StreamerBotProtocol
 from viewer_memory import VIEWER_MEMORY_FILE_LOCK, ViewerMemory, merge_explicit_viewer_facts, read_viewer_memory_file, save_viewer_memory_file
 from viewer_conversation_memory import append_viewer_message, format_viewer_conversation_context
-from channel_conversation_memory import append_channel_message, format_channel_context
+from channel_conversation_memory import append_channel_message, clear_channel_digest, format_channel_context
 from runtime_settings import validate_local_llama_url
 
 
@@ -590,13 +590,21 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self._discard_queued_replies()
         # Explicit owner clearing removes the persisted transcript as well as the prompt tail.
         try:
-            if self.chat_history_file.is_symlink():
-                self._log("Refused to clear a symlinked chat transcript.")
-            elif self.chat_history_file.is_file():
-                self.chat_history_file.unlink()
-        except OSError:
-            self._log("Could not clear the persistent chat transcript.")
-        self._log("Owner cleared the persistent chat transcript and temporary stream context.")
+            for path in (
+                self.chat_history_file,
+                self.chat_history_file.with_name(self.chat_history_file.name + ".1"),
+            ):
+                try:
+                    meta = path.lstat()
+                except FileNotFoundError:
+                    continue
+                if stat.S_ISLNK(meta.st_mode) or not stat.S_ISREG(meta.st_mode):
+                    raise OSError("refusing to clear a non-regular transcript segment")
+                path.unlink()
+            clear_channel_digest(self.data_dir)
+        except (OSError, ValueError) as exc:
+            self._log(f"Could not fully clear persistent channel history: {type(exc).__name__}.")
+        self._log("Owner cleared the persistent channel transcript, channel digest and temporary stream context.")
 
     def _reset_stream_context(self) -> None:
         """Reset stream-local signals while preserving the persistent channel conversation."""
