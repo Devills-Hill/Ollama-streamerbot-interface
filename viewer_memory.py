@@ -365,7 +365,7 @@ def extract_explicit_viewer_facts(message: str) -> dict[str, list[str] | str]:
     facts: dict[str, list[str] | str] = {}
     name_match = re.search(
         r"\b(?:you can call me|call me|my name is)\s+"
-        r"([A-Za-z][A-Za-z0-9 _'-]{1,38})\s*[.!?,]*$",
+        r"([A-Za-z][A-Za-z0-9 _'-]{1,38}?)(?=[.!?,]|$)",
         text, re.IGNORECASE,
     )
     if name_match:
