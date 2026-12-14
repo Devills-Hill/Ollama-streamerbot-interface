@@ -201,9 +201,8 @@ class Chatbot(PersonalityEngine, StreamerBotProtocol, ViewerMemory):
             if not self.reply_thread or not self.reply_thread.is_alive():
                 self.reply_thread = threading.Thread(target=self._reply_worker, daemon=True)
                 self.reply_thread.start()
-            if not self.proactive_thread or not self.proactive_thread.is_alive():
-                self.proactive_thread = threading.Thread(target=self._proactive_worker, daemon=True)
-                self.proactive_thread.start()
+            # The quiet-period/proactive sender is intentionally not started.
+            # Number 5 only sends explicitly addressed chat replies and opted-in event reactions.
 
     def stop(self):
         """Stop the socket supervisor without racing a concurrent Start transition."""
@@ -367,6 +366,7 @@ class Chatbot(PersonalityEngine, StreamerBotProtocol, ViewerMemory):
             return None
         status = str(response.get("status") or "").casefold()
         code = str(response.get("code") or response.get("errorCode") or "").casefold()
+        code = code.replace("_", " ").replace("-", " ")
         message = " ".join(str(response.get(key) or "") for key in ("error", "message", "reason")).casefold()
         combined = f"{status} {code} {message}"
         if any(token in combined for token in ("unauthor", "forbidden", "permission denied", "access denied", "not permitted")):
@@ -1076,8 +1076,10 @@ class Chatbot(PersonalityEngine, StreamerBotProtocol, ViewerMemory):
     @staticmethod
     def summarize_credits(response: dict[str, Any]) -> dict[str, int]:
         """Validate credits records and reduce them to counts without retaining identities."""
-        if not isinstance(response, dict) or response.get("status") != "ok":
-            raise ValueError("Streamer.bot did not return a successful credits response.")
+        if not isinstance(response, dict):
+            raise ValueError("Streamer.bot returned an invalid credits response.")
+        if response.get("status") != "ok":
+            return {}
         events = response.get("events")
         if not isinstance(events, dict) or len(events) > 64:
             raise ValueError("Streamer.bot credits response contains an invalid event collection.")
@@ -1679,6 +1681,9 @@ class Chatbot(PersonalityEngine, StreamerBotProtocol, ViewerMemory):
         """Map known event families to conservative, privacy-neutral awareness categories."""
         event_name = re.sub(r"[_\-\s]", "", normalized.event_type.casefold())
         source = normalized.source.casefold()
+        # Classify application events before keyword matching (for example RawSubAction).
+        if source in {"streamer.bot", "application"}:
+            return "application"
         # Streamer.bot prefixes some third-party events with the platform name.
         # Classify the normalized suffix as well as common platform-specific aliases.
         for prefix in ("twitch", "youtube", "kick", "streamlabs", "streamelements"):
@@ -1971,8 +1976,10 @@ class Chatbot(PersonalityEngine, StreamerBotProtocol, ViewerMemory):
         """Return bounded counts keyed only by sanitized Streamer.bot source/event names."""
         if not isinstance(limit, int) or isinstance(limit, bool) or limit < 1:
             raise ValueError("Event type count limit must be a positive integer.")
-        safe_source = re.sub(r"[^a-zA-Z0-9_-]", "", str(source or "unknown"))[:24].casefold()
-        safe_type = re.sub(r"[^a-zA-Z0-9_-]", "", str(event_type or ""))[:48]
+        source_text = re.sub(r"\\\\[nrt]", "", str(source or "unknown"))
+        event_text = re.sub(r"\\\\[nrt]", "", str(event_type or ""))
+        safe_source = re.sub(r"[^a-zA-Z0-9_-]", "", source_text)[:24].casefold()
+        safe_type = re.sub(r"[^a-zA-Z0-9_-]", "", event_text)[:48]
         if not safe_type:
             return dict(counts)
         key = f"{safe_source or 'unknown'}/{safe_type}"
@@ -2138,7 +2145,7 @@ class Chatbot(PersonalityEngine, StreamerBotProtocol, ViewerMemory):
         # a different thread root, so direct-target matching must take priority.
         return str(
             reply.get("userLogin") or reply.get("parentUserLogin")
-            or reply.get("parent_user_login") or ""
+            or reply.get("parent_user_login") or reply.get("threadUserLogin") or ""
         ).strip().casefold()
 
     def _handle_event(self, event: dict[str, Any]):
