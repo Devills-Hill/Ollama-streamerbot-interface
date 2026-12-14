@@ -90,7 +90,6 @@ SAFE_SETTINGS = {
     "stream_memory_enabled": bool,
     "stream_memory_max_topics": int,
     "event_reactions_enabled": bool,
-    "event_reaction_categories_json": str,
     "event_reaction_cooldown_seconds": int,
     "event_reaction_max_per_hour": int,
     "proactive_quiet_period_seconds": int,
@@ -304,18 +303,6 @@ def validate_settings(payload: object, *, current_settings: dict | None = None) 
             raise ValueError("stream_memory_max_topics must be between 1 and 50")
         if key == "viewer_memory_retention_days" and not 0 <= value <= 3650:
             raise ValueError("viewer_memory_retention_days must be between 0 and 3650 days")
-        if key == "event_reaction_categories_json":
-            if len(value) > 200:
-                raise ValueError("event_reaction_categories_json is too large")
-            try:
-                categories = json.loads(value)
-            except json.JSONDecodeError as exc:
-                raise ValueError("event_reaction_categories_json must be valid JSON") from exc
-            allowed_categories = {"community", "stream", "obs", "milestone"}
-            if (not isinstance(categories, list) or len(categories) > 4
-                    or any(not isinstance(item, str) or item not in allowed_categories for item in categories)
-                    or len(set(categories)) != len(categories)):
-                raise ValueError("event_reaction_categories_json must be a unique list of supported categories")
         if key == "event_reaction_cooldown_seconds" and not 1 <= value <= 86400:
             raise ValueError("event_reaction_cooldown_seconds must be between 1 and 86400")
         if key == "event_reaction_max_per_hour" and not 0 <= value <= 60:
