@@ -1001,7 +1001,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         viewer_id = self.extract_twitch_user_id(source, chatter, data)
         if viewer_id and settings.get("viewer_memory_enabled") is True:
             try:
-                append_viewer_message(self.data_dir / "viewer_conversations", viewer_id, "user", display, text)
+                append_viewer_message(self.data_dir / "viewer_conversations", viewer_id, "user", display, text, self._bounded_int_setting(settings, "viewer_memory_retention_days", 0, 0, 3650))
             except (OSError, ValueError) as exc:
                 self._log(f"Could not update private viewer conversation memory: {type(exc).__name__}.")
             try:
@@ -1253,6 +1253,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 conversation_context = format_viewer_conversation_context(
                     self.data_dir / "viewer_conversations", viewer_id,
                     exclude_current_text=viewer_text,
+                    retention_days=self._bounded_int_setting(settings, "viewer_memory_retention_days", 0, 0, 3650),
                 )
             except (OSError, ValueError) as exc:
                 conversation_context = ""
@@ -1358,7 +1359,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self._record_chat_message("assistant", "Number 5", "saint_prototype_nr5", answer, generation)
         if viewer_id and send_to_chat and settings.get("viewer_memory_enabled") is True:
             try:
-                append_viewer_message(self.data_dir / "viewer_conversations", viewer_id, "assistant", "Number 5", answer)
+                append_viewer_message(self.data_dir / "viewer_conversations", viewer_id, "assistant", "Number 5", answer, self._bounded_int_setting(settings, "viewer_memory_retention_days", 0, 0, 3650))
             except (OSError, ValueError) as exc:
                 self._log(f"Could not update private viewer conversation memory: {type(exc).__name__}.")
         if send_to_chat:
