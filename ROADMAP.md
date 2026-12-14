@@ -150,6 +150,15 @@ The three deeper character-engine items below are now implemented. This remains 
 - [x] Add owner-only Memory-tab inspection/preview of each viewer's compact digest, with source timestamps and explicit controls to pin/unpin or remove individual excerpts; expose authenticated read/update endpoints, preserve pinned priority during digest compaction, and add focused regression coverage. Tests are added but have not been executed.
 - [ ] Verify long-term recall, digest refresh/expiry, cross-viewer isolation and deletion in the live Docker/Twitch deployment. No GitHub Actions used.
 
+### Channel-wide long-term conversation continuity — December 14, 2026
+
+- [x] Add a separate, bounded extractive digest for public channel conversation across viewers; preserve speaker labels and timestamps without mixing it into per-viewer private profiles.
+- [x] Select information-rich excerpts with recency and topic relevance, cap storage at 24 excerpts/64 KiB, and skip obvious contact or sensitive disclosures.
+- [x] Apply the existing transcript inactivity-retention policy and private data-directory/file permissions; clear the digest alongside active and rotated transcript segments through the owner Clear stream context control.
+- [x] Inject the digest as explicitly incomplete, untrusted channel context into addressed replies; instruct the model not to attribute excerpts to the current speaker without a matching label.
+- [x] Package the new module in the Docker backend and add focused tests for speaker labels, bounds, permissions, sensitive-content filtering and expiry. Tests are added but have not been executed.
+- [ ] Verify channel-topic continuity across transcript rotation and backend restart on the live Docker deployment; confirm owner clearing removes both transcript segments and the digest. No GitHub Actions used.
+
 ### Relevance-aware viewer memory and profile evolution — December 14, 2026
 
 - [x] Retrieve only profile facts that lexically match the current addressed message, while retaining the preferred name as lightweight identity context; do not inject unrelated interests, preferences, jokes or relationship notes into every prompt.
