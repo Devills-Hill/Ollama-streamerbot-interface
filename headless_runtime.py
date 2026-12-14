@@ -23,6 +23,7 @@ from streamerbot_connection import StreamerBotConnection
 from streamerbot_protocol import StreamerBotProtocol
 from viewer_memory import VIEWER_MEMORY_FILE_LOCK, ViewerMemory, merge_explicit_viewer_facts, read_viewer_memory_file, save_viewer_memory_file
 from viewer_conversation_memory import append_viewer_message, format_viewer_conversation_context
+from channel_conversation_memory import append_channel_message, format_channel_context
 from runtime_settings import validate_local_llama_url
 
 
@@ -215,6 +216,14 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     os.close(fd)
             except OSError as exc:
                 self._log(f"Could not persist chat transcript: {type(exc).__name__}.")
+            try:
+                _, retention_days = self._chat_history_policy()
+                append_channel_message(
+                    self.data_dir, role, str(username or ("Number 5" if role == "assistant" else "Viewer")),
+                    entry["content"], retention_days,
+                )
+            except (OSError, ValueError, TypeError) as exc:
+                self._log(f"Could not update channel continuity digest: {type(exc).__name__}.")
             self.conversation_history.append({"role": role, "content": entry["content"]})
             self.conversation_history = self.conversation_history[-200:]
 
@@ -1314,6 +1323,16 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 memory_context = self.format_pp_measurement_context(memory_raw, viewer_id)
             if memory_context:
                 system_prompt += "\n\n" + memory_context
+        try:
+            _, channel_retention_days = self._chat_history_policy()
+            channel_context = format_channel_context(
+                self.data_dir, channel_retention_days, viewer_text,
+            )
+        except (OSError, ValueError, TypeError) as exc:
+            channel_context = ""
+            self._log(f"Channel continuity digest was unavailable: {type(exc).__name__}.")
+        if channel_context:
+            system_prompt += "\\n\\n" + channel_context
         if viewer_id and settings.get("viewer_memory_enabled") is True:
             try:
                 conversation_context = format_viewer_conversation_context(
