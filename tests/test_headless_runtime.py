@@ -61,6 +61,15 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertTrue(any("Visual environment changed" in item for item in snapshot["offline_outputs"]))
         connection.request.assert_not_called()
 
+    def test_offline_mode_blocks_streamerbot_action_execution(self):
+        runtime = self.make_runtime()
+        runtime.settings_provider = lambda: {"offline_mode": True}
+        runtime.connection = Mock()
+        runtime.connected.set()
+        with self.assertRaisesRegex(PermissionError, "blocked while Offline test mode"):
+            runtime.execute_allowed_action("safe-action-id", "RUN safe-action-id")
+        runtime.connection.request.assert_not_called()
+
     def test_offline_mode_suppresses_runtime_messages_and_captures_preview(self):
         runtime = self.make_runtime()
         runtime.settings_provider = lambda: {"offline_mode": True, "send_platform": "twitch"}
