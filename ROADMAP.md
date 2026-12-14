@@ -1576,3 +1576,20 @@ The corresponding regression fixtures were also corrected where they still descr
 - Classify a topic as cooling from six addressed turns old, matching the documented active (0–2), recent (3–5), cooling (6–12), dormant (13+) boundaries.
 - Correct tests whose expected model name, zero-based turn fixture, or case-sensitive prompt wording no longer matched the implementation contract.
 - These changes are committed but await the next isolated test-suite execution. No deployment was performed.
+
+### Full-suite follow-up triage — December 14, 2026
+
+The latest isolated run completed **650 tests with 12 failures and 9 errors**. The report was inspected by failure and traceback rather than treating every assertion as a production defect.
+
+Corrections committed to `develop`:
+
+- Fix direct reply-target detection so `threadUserLogin` (the thread root author) is not mistaken for the author of the message being directly replied to. This prevents a thread root from creating a false reply-to-bot trigger.
+- Correct the event-reaction test stub to accept the runtime's documented keyword arguments; the previous stub raised `TypeError` inside the background worker before signalling completion.
+- Align legacy desktop lifecycle coverage with the intentional removal of the quiet-period/proactive worker. Explicitly addressed chat and individually opted-in event reactions remain the only automatic outbound paths.
+- Repair isolated test fixtures that omitted the desktop reply-session fields, applied an unused mock decorator, or expected obsolete response envelopes for Twitch pronouns, Twitch user globals and selected global values.
+- Align assertions with the current contracts: sanitized event-source keys are lowercase; a thread two addressed turns old is still active; an unsuccessful credits lookup yields an empty aggregate; an empty successful credits collection is malformed; and the topic-context prompt wording reflects the current bounded keyword-only hint.
+- Make the transcript-rotation fixture exceed the configured 1 MiB threshold, model user-message transcript admission through the real event-pipeline helper, exercise curiosity-card matching with the required two distinct keyword signals, and explicitly request rolling-context clearing in the reset test.
+- Preserve the existing privacy-safe aggregate behaviour for active viewers: non-dictionary rows are ignored, valid dictionary rows contribute only aggregate counts, and identity fields are never returned.
+
+The code and fixture updates are committed, but **the complete suite has not yet been rerun**. Do not mark the full-suite validation item complete until the operator runs `bash scripts/run_tests.sh` on the updated checkout and supplies the result. Production containers, persistent volumes, model files and live data were not changed. No GitHub Actions were used.
+
