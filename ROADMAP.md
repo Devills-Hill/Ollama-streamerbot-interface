@@ -1645,3 +1645,12 @@ These corrections are committed to `develop`. They have **not yet been rerun**; 
 - Align the stream-lifecycle assertion with the intentional reply-target contract: a direct reply target takes precedence, and threadUserLogin is used as a fallback only when direct target metadata is absent. The independent protocol tests already cover both precedence and fallback.
 - Both changes are test-only. No production runtime code, live containers, persistent production volumes or model files were changed.
 - [ ] Re-run the complete three-batch suite and inspect the summary. Full-suite validation remains pending; no GitHub Actions used.
+
+
+### Complete isolated test-suite validation passed — December 14, 2026
+
+- [x] Run the complete unittest suite on the operator's host using the three-batch isolated runner and inspect its summary.
+- Confirmed **650/650 tests passed** across 38 modules: batch 1 = 217/217, batch 2 = 217/217, batch 3 = 216/216; zero failures, zero errors and zero skipped tests.
+- This closes the outstanding isolated full-suite validation gate for the current `develop` checkout, including the test-runner permission/discovery fixes and the two final test corrections.
+- The result is isolated automated validation only. It does not replace a post-deployment smoke test or live Twitch/Streamer.bot verification after any future deployment. No deployment was performed for this test run; production containers, persistent volumes and model files were not changed.
+- No GitHub Actions were used.
