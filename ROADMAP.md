@@ -1630,3 +1630,9 @@ These corrections are committed to `develop`. They have **not yet been rerun**; 
 
 - [x] Change the batch runner to discover from the repository's non-package `tests/` directory, matching the existing `python -m unittest discover -s tests` convention; explicitly add the project root to `sys.path` for application-module imports.
 - [ ] Re-run the isolated three-batch suite after the discovery correction. The previous attempt failed before executing tests because discovery incorrectly required `tests/__init__.py`; no test cases ran and production services/data were untouched. No GitHub Actions used.
+
+
+### Test-results mount permission correction — December 14, 2026
+
+- [x] Run the isolated test container with the invoking host user's numeric UID/GID so it can write batch logs to the host-mounted results directory without making that directory world-writable or running tests as root.
+- [ ] Re-run the three-batch suite and inspect its summary/logs. The preceding attempt successfully discovered the suite but stopped before executing tests because the container user could not create `/test-results/batch-1.log`. Production services, persistent volumes and model files remain untouched. No GitHub Actions used.
