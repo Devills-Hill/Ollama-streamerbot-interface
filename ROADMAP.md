@@ -1689,3 +1689,9 @@ The isolated automated suite remains 650/650 passing, but that does not cover th
 - [x] Keep the retired event-category JSON control out of the operator UI; the individual Number 5 responds selections remain the event-specific reaction controls, with the global switch as master enable/disable.
 - [ ] Verify the refreshed dashboard in a browser at desktop and mobile widths, including event selection persistence and save/reload behaviour.
 - [ ] Run the isolated three-batch test suite against the current develop checkout after the event-settings and UI changes. No GitHub Actions. No production deployment or persistent-data changes performed.
+
+### Event selector column spacing correction — December 14, 2026
+
+- [x] Widen the Subscribe and React columns independently so the “React” heading and checkbox column no longer crowd the Event column; center the checkbox controls and headings.
+- [x] Preserve the aligned three-column layout at desktop and mobile breakpoints.
+- [ ] Verify the updated spacing in the deployed browser UI at desktop and mobile widths. No GitHub Actions used.
