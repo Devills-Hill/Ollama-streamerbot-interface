@@ -1,5 +1,7 @@
 # Saint Prototypr NR5
 
+The audit log is treated as untrusted persistent storage: symlinks and non-regular paths are rejected, active writes use no-follow file opening, and rotation validates its destination before replacement.
+
 Viewer profile updates are validated against the shared profile schema before provenance reconciliation. Client-supplied provenance is discarded; the server remains the source of truth for fact history.
 
 Viewer conversation digests obey the configured viewer-memory inactivity-retention period for reads and owner edits alike. An expired digest is removed before a pin, edit or delete operation can act on it.
