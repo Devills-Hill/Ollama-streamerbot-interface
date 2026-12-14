@@ -31,7 +31,7 @@ from runtime_settings import validate_local_llama_url
 from llama_runtime import llama_chat_completion, llama_response_text, select_loaded_model_id
 from personality import PersonalityEngine
 from viewer_memory import VIEWER_MEMORY_FILE_LOCK, ViewerMemory, read_viewer_memory_file, save_viewer_memory_file
-from viewer_conversation_memory import delete_viewer_history
+from viewer_conversation_memory import delete_viewer_history, list_viewer_digests, update_viewer_digest_item
 from character_continuity import read_curiosity_store_file, validate_curiosity_store
 from streamerbot_protocol import StreamerBotProtocol
 from model_manager import (DownloadCancelled, download_gguf, estimate_model_suitability, get_model_details, list_gguf_files, normalize_hf_repo_reference, search_gguf_models)
@@ -976,6 +976,12 @@ class Handler(BaseHTTPRequestHandler):
             with RUNTIME_LOCK:
                 runtime = RUNTIME
             self.send_json(200, {"runtime": runtime.snapshot() if runtime else {"running": False, "connected": False, "stream_live": False, "stream_state": "unknown"}})
+        elif self.path == "/api/v1/viewer-digests":
+            try:
+                retention = safe_settings().get("viewer_memory_retention_days", 0)
+                self.send_json(200, {"digests": list_viewer_digests(DATA_DIR / "viewer_conversations", retention)})
+            except (OSError, ValueError):
+                self.send_json(503, {"error": "Viewer digests are invalid or unreadable"})
         elif self.path == "/api/v1/viewers":
             try:
                 self.send_json(200, {"viewers": read_viewer_memory()})
@@ -1012,7 +1018,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.request_host_is_local():
             self.send_json(421, {"error": "Request Host must be a local address"})
             return
-        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute"}:
+        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute"}:
             self.send_json(404, {"error": "Unknown API endpoint"})
             return
         if not self.authorized():
@@ -1048,6 +1054,13 @@ class Handler(BaseHTTPRequestHandler):
             if length <= 0 or length > MAX_BODY:
                 raise ValueError("Request body is empty or too large")
             payload = json.loads(self.rfile.read(length))
+            if self.path == "/api/v1/viewer-digests/item":
+                if not isinstance(payload, dict) or set(payload) != {"user_id", "index", "action"}:
+                    raise ValueError("Digest update requires exactly user_id, index and action.")
+                updated = update_viewer_digest_item(DATA_DIR / "viewer_conversations", payload["user_id"], payload["index"], payload["action"])
+                append_audit_event("viewer_memory_saved", {"operation": "digest_" + str(payload["action"])})
+                self.send_json(200, {"items": updated})
+                return
             if self.path == "/api/v1/runtime/stream-context/clear":
                 if payload != {}:
                     raise ValueError("Stream context clear request body must be an empty object.")
