@@ -98,9 +98,12 @@ def main() -> int:
         print("Number 5 returned an empty reply.", file=sys.stderr)
         return 1
 
-    # The backend sends the reply through Streamer.bot itself. Keep stdout
-    # empty so an Execute Program output-capture action cannot send it twice.
-    print("Number 5 sent the reply to Twitch.", file=sys.stderr)
+    # The backend sends live replies through Streamer.bot itself. In Offline
+    # test mode it returns a generated preview without sending anything.
+    if result.get("offline_mode") is True:
+        print("Offline test mode: Number 5 generated a reply; nothing was sent.", file=sys.stderr)
+    else:
+        print("Number 5 sent the reply to Twitch.", file=sys.stderr)
     return 0
 
 
