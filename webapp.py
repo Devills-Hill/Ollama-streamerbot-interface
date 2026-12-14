@@ -680,7 +680,7 @@ def update_viewer_memory(payload: object) -> dict:
         updated = dict(record)
         # Partial owner edits must not erase generated history or relationship
         # continuity fields that are managed by separate dashboard controls.
-        for field in ("pp_measurements", "relationship_context", "shared_moments"):
+        for field in ("pp_measurements", "relationship_context", "shared_moments", "preferences"):
             if field not in updated and field in existing:
                 updated[field] = existing[field]
         records[user_id] = updated
