@@ -1153,6 +1153,37 @@ class WebViewerMemoryTests(unittest.TestCase):
                 self.assertEqual(saved["relationship_context"], ["long-time community regular"])
                 self.assertEqual(saved["shared_moments"], ["helped test the bot"])
 
+    def test_dashboard_profile_save_preserves_and_reconciles_fact_provenance(self):
+        from viewer_memory import merge_explicit_viewer_facts
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            memory_file = root / "viewer_memory.json"
+            with patch.object(webapp, "VIEWER_MEMORY_FILE", memory_file), patch.object(webapp, "DATA_DIR", root):
+                learned = merge_explicit_viewer_facts("{}", "123456", "I love astronomy.")
+                webapp.save_viewer_memory(learned)
+                webapp.update_viewer_memory({
+                    "user_id": "123456",
+                    "record": {
+                        "preferred_name": "Ada",
+                        "interests": ["astronomy", "robotics"],
+                        "community_jokes": [],
+                    },
+                })
+                saved = webapp.read_viewer_memory()["123456"]
+                self.assertIn("I love astronomy.", saved["fact_provenance"][0]["source_message"])
+                self.assertEqual(saved["fact_provenance"][0]["status"], "superseded")
+                active = [fact for fact in saved["fact_provenance"] if fact["status"] == "active"]
+                self.assertEqual(
+                    {(fact["field"], fact["value"], fact["origin"]) for fact in active},
+                    {
+                        ("preferred_name", "Ada", "owner"),
+                        ("interests", "astronomy", "owner"),
+                        ("interests", "robotics", "owner"),
+                    },
+                )
+                self.assertEqual(saved["interests"], ["astronomy", "robotics"])
+
     def test_command_records_only_last_five_generated_viewer_measurements(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
