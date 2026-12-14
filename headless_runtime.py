@@ -999,7 +999,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             self._chat_messages_seen += 1
         # Every valid channel message enters the transcript, not only @mentions.
         viewer_id = self.extract_twitch_user_id(source, chatter, data)
-        if viewer_id:
+        if viewer_id and settings.get("viewer_memory_enabled") is True:
             try:
                 append_viewer_message(self.data_dir / "viewer_conversations", viewer_id, "user", display, text)
             except (OSError, ValueError) as exc:
@@ -1345,7 +1345,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         # Viewer messages were already logged when received; add only Number 5's
         # reply here so the transcript remains chronological and contains no duplicates.
         self._record_chat_message("assistant", "Number 5", "saint_prototype_nr5", answer, generation)
-        if viewer_id and send_to_chat:
+        if viewer_id and send_to_chat and settings.get("viewer_memory_enabled") is True:
             try:
                 append_viewer_message(self.data_dir / "viewer_conversations", viewer_id, "assistant", "Number 5", answer)
             except (OSError, ValueError) as exc:
