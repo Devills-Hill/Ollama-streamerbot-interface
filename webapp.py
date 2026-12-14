@@ -698,7 +698,7 @@ def update_viewer_memory(payload: object) -> dict:
             updated.get("preferred_name", ""),
             updated.get("interests", []),
             updated.get("community_jokes", []),
-            updated.get("preferences", []),
+            updated.get("preferences", []) if "preferences" in record else None,
         )
         updated["fact_provenance"] = provenance_records.get(user_id, {}).get("fact_provenance", [])
         records[user_id] = updated
