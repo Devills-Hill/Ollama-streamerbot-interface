@@ -769,7 +769,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 ):
                     with self._lock:
                         self._event_reactions_sent += 1
-                    self._log(f"Optional {category} event reaction sent.")
+                    self._log(
+                        f"Optional {category} event reaction captured in Offline test mode."
+                        if self.settings_provider().get("offline_mode") is True
+                        else f"Optional {category} event reaction sent."
+                    )
             except Exception as exc:
                 self._log(f"Optional event reaction failed: {type(exc).__name__}")
         threading.Thread(target=send, name="nr5-event-reaction", daemon=True).start()
@@ -787,6 +791,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         if platform not in {"twitch", "youtube", "kick"}:
             return False
         if settings.get("offline_mode") is True:
+            with self._lock:
+                if (generation != self.session_generation or not self.connected.is_set()
+                        or connection is not self.connection
+                        or (expected_activity is not None and self.last_chat_activity != expected_activity)):
+                    return False
             for chunk in chunks:
                 self._record_offline_output("event reaction", chunk)
             return bool(chunks)
