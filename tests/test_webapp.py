@@ -283,7 +283,6 @@ class WebSettingsTests(unittest.TestCase):
             "stream_memory_max_topics": 10,
             "context_messages": 12,
             "event_reactions_enabled": True,
-            "event_reaction_categories_json": '["community","milestone"]',
             "event_reaction_cooldown_seconds": 300,
             "event_reaction_max_per_hour": 3,
             "proactive_enabled": False,
@@ -293,11 +292,11 @@ class WebSettingsTests(unittest.TestCase):
         })
         self.assertTrue(merged["stream_memory_enabled"])
         self.assertTrue(merged["event_reactions_enabled"])
+        with self.assertRaises(ValueError):
+            webapp.validate_settings({"event_reaction_categories_json": '["community"]'})
         for payload in (
             {"stream_memory_max_topics": 0},
             {"context_messages": 201},
-            {"event_reaction_categories_json": '["unknown"]'},
-            {"event_reaction_categories_json": '["community","community"]'},
             {"event_reaction_cooldown_seconds": 0},
             {"event_reaction_max_per_hour": 61},
             {"proactive_quiet_period_seconds": 59},
