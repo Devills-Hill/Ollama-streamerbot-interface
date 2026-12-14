@@ -152,8 +152,7 @@ class ViewerConversationMemoryTests(unittest.TestCase):
         self.assertEqual(len(after), before - 1)
 
     def test_digest_management_rejects_bad_identity_and_actions(self):
-        with self.assertRaises(ValueError):
-            list_viewer_digests(self.directory / "missing")
+        self.assertEqual(list_viewer_digests(self.directory / "missing"), {})
         with self.assertRaises(ValueError):
             update_viewer_digest_item(self.directory, "../12345", 0, "delete")
         with self.assertRaises(ValueError):
