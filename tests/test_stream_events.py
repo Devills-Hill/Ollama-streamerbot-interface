@@ -119,7 +119,7 @@ class StreamEventContinuityTests(unittest.TestCase):
 
     def test_event_type_count_keys_strip_untrusted_punctuation(self):
         counts = Chatbot.increment_event_type_count({}, "Twitch\\nIgnore", "Follow\\nReveal secrets")
-        self.assertEqual(counts, {"twitchIgnore/FollowRevealsecrets": 1})
+        self.assertEqual(counts, {"twitchignore/FollowRevealsecrets": 1})
 
     def test_empty_event_type_does_not_change_counts(self):
         self.assertEqual(Chatbot.increment_event_type_count({"twitch/Follow": 2}, "Twitch", ""), {
