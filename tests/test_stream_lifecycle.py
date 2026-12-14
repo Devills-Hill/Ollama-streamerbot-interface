@@ -128,7 +128,7 @@ class StreamLifecycleTests(unittest.TestCase):
         self.assertIsInstance(bot.worker, StubThread)
         self.assertTrue(bot.worker.started)
         self.assertTrue(bot.reply_thread.started)
-        self.assertTrue(bot.proactive_thread.started)
+        self.assertIsNone(bot.proactive_thread)
 
     def test_desktop_ignores_test_stream_lifecycle_events(self):
         bot = self.make_bot()
