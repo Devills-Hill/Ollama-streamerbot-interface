@@ -722,12 +722,6 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 for name in enabled_events):
             return
         category = self._event_category(event_type)
-        try:
-            allowed = json.loads(settings.get("event_reaction_categories_json", '["community"]'))
-        except (TypeError, ValueError):
-            return
-        if not isinstance(allowed, list) or category not in allowed:
-            return
         templates = {
             "community": "A lovely community signal! My social circuits are doing a happy little dance. 🤖",
             "stream": "Stream status update received. Systems are observing, not panicking. 🤖",
