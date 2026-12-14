@@ -16,13 +16,18 @@ def _identity(user_id: str) -> str:
         raise ValueError("A stable numeric Twitch user ID is required.")
     return value
 
-def _read(path: Path) -> list[dict[str, Any]]:
+def _read(path: Path, retention_days: int = 0) -> list[dict[str, Any]]:
     try:
         meta = path.lstat()
     except FileNotFoundError:
         return []
     if stat.S_ISLNK(meta.st_mode) or not stat.S_ISREG(meta.st_mode):
         raise ValueError("Viewer history must be a regular, non-symlink file.")
+    if not isinstance(retention_days, int) or isinstance(retention_days, bool) or not 0 <= retention_days <= 3650:
+        raise ValueError("Viewer history retention days must be between 0 and 3650.")
+    if retention_days and time.time() - meta.st_mtime >= retention_days * 86400:
+        path.unlink()
+        return []
     fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
     with os.fdopen(fd, "rb") as stream:
         meta = os.fstat(stream.fileno())
@@ -46,7 +51,7 @@ def _read(path: Path) -> list[dict[str, Any]]:
             })
     return result
 
-def append_viewer_message(directory: str | Path, user_id: str, role: str, display: str, content: str) -> None:
+def append_viewer_message(directory: str | Path, user_id: str, role: str, display: str, content: str, retention_days: int = 0) -> None:
     identity = _identity(user_id)
     if role not in {"user", "assistant"}:
         raise ValueError("Unsupported conversation role.")
@@ -62,7 +67,7 @@ def append_viewer_message(directory: str | Path, user_id: str, role: str, displa
         if stat.S_ISLNK(folder_meta.st_mode) or not stat.S_ISDIR(folder_meta.st_mode):
             raise ValueError("Viewer history directory must be a regular directory.")
         folder.chmod(0o700)
-        messages = (_read(target) + [entry])[-_MAX_MESSAGES:]
+        messages = (_read(target, retention_days) + [entry])[-_MAX_MESSAGES:]
         fd, temp_name = tempfile.mkstemp(prefix=".viewer-", suffix=".tmp", dir=folder)
         temp = Path(temp_name)
         try:
@@ -78,10 +83,10 @@ def append_viewer_message(directory: str | Path, user_id: str, role: str, displa
                 os.close(fd)
             temp.unlink(missing_ok=True)
 
-def format_viewer_conversation_context(directory: str | Path, user_id: str, exclude_current_text: str = "") -> str:
+def format_viewer_conversation_context(directory: str | Path, user_id: str, exclude_current_text: str = "", retention_days: int = 0) -> str:
     identity = _identity(user_id)
     with _LOCK:
-        messages = _read(Path(directory) / (identity + ".json"))
+        messages = _read(Path(directory) / (identity + ".json"), retention_days)
     if messages and exclude_current_text and messages[-1]["role"] == "user" and messages[-1]["content"] == str(exclude_current_text).strip()[:1000]:
         messages = messages[:-1]
     selected, used = [], 0
