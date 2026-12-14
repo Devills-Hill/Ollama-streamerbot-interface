@@ -160,7 +160,7 @@ The three deeper character-engine items below are now implemented. This remains 
 - [x] Add bounded long-term conversation summaries so important topics survive the 100-message rolling history and limited prompt budget; implemented as a viewer-isolated, retention-aware extractive digest with relevance retrieval, owner inspection, timestamps, pin/unpin and per-excerpt deletion. It is not a semantic or model-generated summary; tests added, execution pending.
 - [ ] Add Memory-tab search, per-viewer timeline, source inspection, pin/edit/delete controls and a prompt-context preview.
   - [x] Add owner-only per-viewer timeline inspection with source timestamps, text filtering and a bounded prompt-context preview; all requests are authenticated and keyed by stable numeric Twitch user ID.
-  - [x] Add digest excerpt pin/unpin, deletion and owner editing controls; edits preserve original source timestamps and reject oversized or obvious sensitive/contact content. Dated fact provenance remains outstanding.
+  - [x] Add digest excerpt pin/unpin, deletion and owner editing controls; edits preserve original source timestamps and reject oversized or obvious sensitive/contact content. Dated fact provenance is implemented for newly learned facts; legacy records without provenance remain deliberately unclassified.
 - [ ] Live-verify relevant recall, corrections, cross-viewer isolation, retention and deletion on Docker/Twitch. No GitHub Actions used.
 
 ### Speaker attribution and conversational turn-taking — December 14, 2026
