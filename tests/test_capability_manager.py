@@ -32,6 +32,12 @@ class CapabilityManifestTests(unittest.TestCase):
         self.assertFalse(capability_is_supported("future-discord"))
         self.assertIsNone(capability_support_evidence("future-discord"))
 
+    def test_builtin_manifest_without_explicit_supported_field_uses_evidence_gate(self):
+        from capability_contracts import builtin_capability_manifests
+
+        for item in builtin_capability_manifests():
+            self.assertTrue(capability_is_supported(item["id"]))
+
     def test_every_supported_builtin_has_explicit_implementation_and_regression_evidence(self):
         from pathlib import Path
         from capability_contracts import builtin_capability_manifests
