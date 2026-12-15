@@ -91,6 +91,11 @@
 - [x] Add built-in Normal Streaming, Quiet Stream, High Energy, Offline Testing and Low Resource templates. CPU-only template remains deferred until the backend can actually be selected safely.
 - [x] Add profile manager UI and backend packaging/test coverage. Tests remain unexecuted by request; no deployment performed.
 
+### December 15, 2026 — Context-size and model-limit reconciliation
+
+- [x] Reconcile the context-size roadmap entries against the existing implementation rather than duplicating it: the hardware UI exposes a bounded context control; `inspect_gguf_file()` reads the architecture-specific GGUF context length; the hardware dashboard displays selected-model metadata and memory warnings; and `/api/v1/hardware` rejects a saved context above a known selected-model limit.
+- [x] Mark both the user-facing context-size control and strict known-model-limit enforcement complete based on source evidence. Regression execution and browser/target-host acceptance remain pending by operator request.
+
 ## Product goal
 
 Make the dashboard the primary, understandable control surface for Number 5. Every application setting and supported setup choice should be discoverable in the UI, documented in plain language, validated, persisted, and clearly indicate whether it takes effect immediately or requires a controlled service restart.
