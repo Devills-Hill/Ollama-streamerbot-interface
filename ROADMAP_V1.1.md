@@ -591,6 +591,12 @@ A second targeted pass over authentication and deployment code found and fixed a
 - [x] Corrected configuration-import apply metadata: model reload is distinguished from runtime restart, bot login/subscription changes are restart-dependent, and legacy `num_ctx` is not.
 - [x] Added regression coverage for all three import timing cases. Test execution remains deferred to final validation.
 
+## Configuration profile apply-timing correction — December 15, 2026
+
+- [x] Align saved-profile preview metadata with the settings inventory: a changed selected model requires a model reload, not a chatbot/llama runtime restart; the legacy `num_ctx` suitability target is not a restart trigger; Streamer.bot subscription changes remain restart-dependent.
+- [x] Add regression coverage for model-only and legacy-context-only profile changes.
+- [x] Test execution remains deferred to final validation.
+
 ## V1.1 validation and acceptance
 
 - [ ] Execute the emergency-stop concurrency regression, then verify reconnect, queued-message and action-in-flight behaviour with the stop enabled.
