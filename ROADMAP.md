@@ -1920,3 +1920,7 @@ The isolated automated suite remains 650/650 passing, but that does not cover th
 - [x] Expand the single dashboard acceptance gate to cover all workspaces, desktop/tablet/mobile, screen readers, keyboard operation, session restoration including stale/cross-tab IDs, settings search, model management, viewer memory and System controls.
 - [x] Refresh the roadmap's outstanding validation count after consolidation: 28 unchecked validation/operator-acceptance items remain.
 - [ ] Complete the consolidated acceptance gate and remaining runtime, live-event, upgrade, backup/recovery and automated-suite validation. No tests or deployment performed as part of this roadmap cleanup.
+
+### December 15, 2026 — V1.1 GGUF metadata-array compatibility
+
+Fixed the GGUF inspector's overly restrictive 100,000-entry array rejection. Large irrelevant fixed-width metadata arrays (commonly tokenizer metadata) are now skipped using a checked seek, while the 16 MiB metadata-header ceiling, file-size boundary, per-string cap and bounded retained values remain enforced. Added a regression test for a 100,001-entry array and subsequent metadata parsing; execution remains part of the final V1.1 validation phase. No deployment, tests, merge to `main` or GitHub Actions were performed.
