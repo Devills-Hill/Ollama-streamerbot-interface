@@ -804,3 +804,9 @@ V1.1 is not complete merely because controls exist. It is complete when the repo
 - [x] Make persisted float-setting validation safely reject integers too large to convert to a finite float, instead of allowing an `OverflowError` to abort the settings load.
 - [x] Preserve other valid settings from the same file when one numeric value is malformed or out of range.
 - [x] Add a regression test using an extremely large JSON integer; test execution remains deferred to final validation.
+
+### December 15, 2026 — Backup manifest resource bound
+
+- [x] Reject backup archives whose manifest exceeds a fixed 16 MiB inspection ceiling before JSON parsing.
+- [x] Read the manifest through a bounded stream, independently enforcing the limit rather than trusting only the tar header size.
+- [x] Add regression coverage for an oversized manifest archive. Test execution remains deferred to final validation.
