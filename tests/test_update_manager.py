@@ -23,6 +23,18 @@ class UpdateManagerTests(unittest.TestCase):
             self.assertGreater(backup["file_count"], 0)
 
 
+    def test_deployment_script_detects_and_recovers_interrupted_updates(self):
+        repository = Path(__file__).resolve().parents[1]
+        script = (repository / "docker-deploy.sh").read_text(encoding="utf-8")
+        ignore = (repository / ".gitignore").read_text(encoding="utf-8")
+        self.assertIn('if [[ "${1:-}" == "--recover" ]]', script)
+        self.assertIn("interrupted deployment was detected", script)
+        self.assertIn("write_deploy_state deploying", script)
+        self.assertIn("write_deploy_state rolled_back", script)
+        self.assertIn("write_deploy_state healthy", script)
+        self.assertIn(".nr5-deploy-state", ignore)
+
+
     def test_deployment_script_stages_backend_and_keeps_inference_and_volumes_untouched(self):
         repository = Path(__file__).resolve().parents[1]
         script = (repository / "docker-deploy.sh").read_text(encoding="utf-8")
