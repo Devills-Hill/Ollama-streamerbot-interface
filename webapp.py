@@ -1910,6 +1910,26 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(200, {"saved": True, **hardware_dashboard_snapshot()})
                 return
             if self.path == "/api/v1/setup":
+                if isinstance(payload, dict) and payload == {"action": "offline_event_preview"}:
+                    if llama_check().get("connected") is not True:
+                        self.send_json(503, {"error": "Local inference is not ready. Load a model before running the event preview."})
+                        return
+                    runtime = get_runtime()
+                    if runtime.snapshot().get("running"):
+                        self.send_json(409, {"error": "Stop the chatbot runtime before running the setup inference preview."})
+                        return
+                    try:
+                        result = runtime.preview_offline_event_reaction()
+                    except RuntimeError as exc:
+                        self.send_json(409, {"error": str(exc)[:240]})
+                        return
+                    except Exception:
+                        LOG.exception("Setup offline event-reaction preview failed")
+                        self.send_json(503, {"error": "The offline event-reaction preview could not be generated."})
+                        return
+                    append_audit_event("setup_offline_event_preview")
+                    self.send_json(200, result)
+                    return
                 if not isinstance(payload, dict) or set(payload) != {"action", "confirmation"}:
                     raise ValueError("Setup state request requires an action and confirmation.")
                 with RUNTIME_LOCK:
