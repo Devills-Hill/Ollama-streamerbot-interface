@@ -1,6 +1,6 @@
 # Number 5 — Version 1.1 Roadmap
 
-**Status:** V1.1 development is complete on `develop`: all implementation checklist items are checked, including the repository-wide settings/UI reconciliation, hardware/model controls, configuration profiles, safety/recovery work and event-specific character reactions. Regression coverage has been added but has not been executed. The 25 remaining unchecked items below are validation and operator-acceptance tasks only. Deployed to the operator's test installation from `develop` on December 15, 2026; backend health, runtime import and Streamer.bot capability refresh have now been verified. Browser-wide, live event and automated regression validation remain outstanding. Not production-released.  
+**Status:** V1.1 development is complete on `develop`: all implementation checklist items are checked, including the repository-wide settings/UI reconciliation, hardware/model controls, configuration profiles, safety/recovery work and event-specific character reactions. Regression coverage has been added but has not been executed. The 28 remaining unchecked items below are validation and operator-acceptance tasks only. Deployed to the operator's test installation from `develop` on December 15, 2026; backend health, runtime import and Streamer.bot capability refresh have now been verified. Browser-wide, live event and automated regression validation remain outstanding. Not production-released.  
 **Target:** Make normal application setup and supported runtime configuration manageable from the dashboard, without requiring routine edits to `.env`, JSON, Python files or Docker Compose.  
 **Repository:** `fabianvdbussche-star/Ollama-streamerbot-interface`  
 **Policy:** Checklist items are marked complete only when their implementation is present in `develop`; validation status is tracked separately. Do not use GitHub Actions.
@@ -12,7 +12,7 @@
 - [x] Reorganise all 15 System-tab sections into a responsive 12-column workspace: compact operational/configuration panels use a two-column desktop layout, while information-dense sections (settings inventory, hardware, import/export, updates, analytics, diagnostics, backups and security) span the full width.
 - [x] Add a dedicated System workspace introduction and visual hierarchy, with consistent panel surfaces, accent markers, spacing, compact diagnostic output and responsive tablet/mobile collapse.
 - [x] Preserve each existing section, element ID, tab/tabpanel contract, API endpoint, setting key and action handler; the redesign is presentation/layout only.
-- [ ] Verify desktop, tablet and mobile rendering and all System controls in the browser. No tests, deployment or runtime changes performed for this UI commit.
+- [x] Superseded by the consolidated dashboard browser-acceptance gate in the V1.1 validation checklist; retain this historical entry without duplicating the same browser task.
 
 ### December 15, 2026 — System settings inventory layout refinement
 
@@ -690,7 +690,7 @@ A second targeted pass over authentication and deployment code found and fixed a
 - [ ] Test memory retention, per-viewer isolation, owner deletion and privacy controls after configuration changes.
 - [ ] Test AI parameter validation, model-specific limits and effective-value diagnostics.
 - [ ] Test authentication/token rotation, LAN access boundaries and secret handling.
-- [ ] Perform desktop and mobile browser acceptance for every configuration section.
+- [ ] Perform one consolidated desktop, tablet and mobile browser-acceptance pass across all dashboard workspaces and controls. Include primary/secondary navigation, active states, keyboard and screen-reader operation, panel switching, refresh persistence, stale/cross-tab session recovery, search routing, model download/management, viewer-memory workflows and System controls.
 - [ ] Complete a documented end-to-end setup using the dashboard on a clean test installation, without manually editing application configuration files.
 - [ ] Complete an upgrade test from the existing installation, preserving current settings, data, models and working deployment.
 - [ ] Execute the static UI contract module and full isolated test suite; report exact discovered/passed/failed/skipped counts.
@@ -727,14 +727,14 @@ V1.1 is not complete merely because controls exist. It is complete when the repo
 - [x] Replace the desktop horizontal top tab strip with a fixed, full-height left navigation sidebar; keep the six existing dashboard destinations and tab semantics intact.
 - [x] Rebalance the authenticated application shell so the header and selected-page content use the remaining width instead of remaining constrained to the old centred top-navigation layout.
 - [x] Retain a compact horizontal, scrollable navigation treatment on tablet/mobile widths; no routes, APIs, settings, or handlers are changed.
-- [ ] Verify desktop, tablet and mobile navigation, active-tab state, keyboard operation and all page content in a real browser.
+- [x] Superseded by the consolidated dashboard browser-acceptance gate in the V1.1 validation checklist.
 
 ### December 15, 2026 — System workspace sidebar navigation
 
 - [x] Promote all 15 independent System panels from one long workspace into focused left-sidebar destinations, grouped under Configuration, Control & Safety, and Monitoring & Maintenance.
 - [x] Make Hardware & Inference a first-class navigation destination alongside the complete settings inventory, profiles, import/export, permissions, emergency stop, security, event categories, offline testing, updates, analytics, capabilities, diagnostics and backups.
 - [x] Keep the six primary destinations and existing panel IDs, controls, APIs and settings behaviour intact; selecting a System destination displays only its focused panel. The settings search now opens the matching System workspace before focusing its control.
-- [ ] Verify desktop/tablet/mobile navigation, keyboard accessibility, persisted active workspace and every panel's controls in the browser. No tests or deployment performed for this navigation change.
+- [x] Superseded by the consolidated dashboard browser-acceptance gate in the V1.1 validation checklist.
 
 ### December 15, 2026 — Full dashboard sidebar information architecture
 
@@ -742,7 +742,7 @@ V1.1 is not complete merely because controls exist. It is complete when the repo
 - [x] Add dedicated sidebar destinations for the GGUF Model Manager and Viewer Memory workspace while retaining the six established primary destinations.
 - [x] Route every workspace entry through one shared panel controller; preserve existing panel contents, control IDs, APIs and tab persistence. Settings search opens the owning workspace before focusing the matched control.
 - [x] Verify by source inspection that all 23 sidebar workspace links map to exactly one of the 23 non-overview panels, with no orphaned or duplicate destinations; the Overview wizard remains the default single panel.
-- [ ] Verify desktop/tablet/mobile presentation, keyboard and screen-reader navigation, panel switching, refresh persistence and all controls in a real browser. No tests or deployment performed for this navigation refinement.
+- [x] Superseded by the consolidated dashboard browser-acceptance gate in the V1.1 validation checklist.
 
 ### December 15, 2026 — Models and Memory workspace refinement
 
@@ -751,7 +751,7 @@ V1.1 is not complete merely because controls exist. It is complete when the repo
 - [x] Preserve existing control IDs, request handlers, data boundaries and APIs while moving each existing control group into its own workspace panel.
 - [x] Update sidebar links and default destinations; keep the common workspace controller and settings-search routing.
 - [x] Source-level structure check: 30 sidebar links resolve to 30 non-overview panels, no duplicate element IDs, no orphaned panels, and balanced section tags. Existing Streamer.bot guarded-actions panel intentionally has a summary rather than a heading.
-- [ ] Browser-check model download/search/cancel/select/remove/override flows and viewer profile/digest/timeline/facts/continuity flows at desktop, tablet and mobile widths. No tests or deployment performed for this refinement.
+- [x] Superseded by the consolidated dashboard browser-acceptance gate in the V1.1 validation checklist, including model and viewer-memory flows.
 
 ### December 15, 2026 — Sidebar markup and accessibility correction
 
@@ -759,17 +759,24 @@ V1.1 is not complete merely because controls exist. It is complete when the repo
 - [x] Separate the six primary ARIA tabs into a dedicated tablist; keep secondary workspace links in the labelled navigation region, with named groups for each section.
 - [x] Preserve keyboard arrow/Home/End behaviour for the six primary tabs and existing workspace click/persistence logic.
 - [x] Recheck source structure: all five secondary navigation groups exist, all 30 workspace links map to 30 panels, no duplicate element IDs or stray workspace links remain, and navigation divs are balanced.
-- [ ] Browser-check screen-reader announcements, keyboard focus, active-state styling and desktop/tablet/mobile layouts before deployment. No browser tests or deployment performed.
+- [x] Superseded by the consolidated dashboard browser-acceptance gate in the V1.1 validation checklist.
 
 ### December 15, 2026 — Workspace restoration hardening
 
 - [x] Guard session-persisted workspace restoration against deleted, renamed, malformed or cross-tab panel IDs. A stale selection now falls back to the owning tab's valid default panel instead of leaving every workspace panel hidden.
 - [x] Preserve normal active-tab and active-workspace persistence when the stored panel still exists and belongs to the selected tab.
 - [x] Source-level verification confirms all six primary tabs map to the 31 workspace panels' owning tab semantics; all 30 sidebar links still map to a panel; no duplicate IDs or missing panel labels were found. The Streamer.bot Guarded Actions panel intentionally uses a summary rather than a heading.
-- [ ] Real-browser verification of refresh restoration, deliberately stale session storage, keyboard/screen-reader operation and responsive layouts remains part of final acceptance. No browser tests or deployment performed for this fix.
+- [x] Superseded by the consolidated dashboard browser-acceptance gate in the V1.1 validation checklist, which explicitly includes stale-session recovery.
 
 ### December 15, 2026 — Sidebar navigation regression coverage
 
 - [x] Extend `tests/test_web_ui_contracts.py` with static contracts for the six primary tabs, five secondary navigation groups, all 30 workspace-link-to-panel mappings, unique workspace panel IDs, mobile navigation hooks, keyboard navigation and persisted workspace selection.
 - [x] Add a regression contract for invalid, removed or cross-tab session-persisted workspace IDs falling back to the valid default panel.
 - [ ] Execute the UI contract tests and full isolated suite during the planned final validation phase; tests were added but not run as part of this development-only pass.
+
+### December 15, 2026 — Validation checklist consolidation
+
+- [x] Reconcile duplicate browser-acceptance entries created by the successive sidebar/workspace refinements. Historical entries now point to one consolidated acceptance gate instead of repeating overlapping desktop/mobile/keyboard checks.
+- [x] Expand the single dashboard acceptance gate to cover all workspaces, desktop/tablet/mobile, screen readers, keyboard operation, session restoration including stale/cross-tab IDs, settings search, model management, viewer memory and System controls.
+- [x] Refresh the roadmap's outstanding validation count after consolidation: 28 unchecked validation/operator-acceptance items remain.
+- [ ] Complete the consolidated acceptance gate and remaining runtime, live-event, upgrade, backup/recovery and automated-suite validation. No tests or deployment performed as part of this roadmap cleanup.
