@@ -14,6 +14,7 @@ SCHEMA_VERSION = 1
 MAX_HISTORY = 10
 MAX_DRAFTS = 100
 _STORE_LOCK = threading.RLock()
+PROMPT_DRAFT_STORE_LOCK = _STORE_LOCK
 PROMPT_FIELDS = {
     "custom_instructions", "personality_state", "personality_preset",
     "personality_intensity", "trait_curiosity", "trait_humour", "trait_enthusiasm",
