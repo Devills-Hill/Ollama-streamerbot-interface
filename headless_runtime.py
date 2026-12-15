@@ -1581,11 +1581,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                         self._log("Reply discarded because the stream session or connection changed.")
                         return ""
                     payload = {
-                    "platform": str(settings.get("send_platform") or "twitch"),
-                    "bot": True,
-                    "internal": False,
-                    "message": chunk,
-                }
+                        "platform": str(settings.get("send_platform") or "twitch"),
+                        "bot": True,
+                        "internal": False,
+                        "message": chunk,
+                    }
                     if payload["platform"] not in {"twitch", "youtube", "kick"}:
                         raise ValueError("Unsupported chat output platform.")
                     connection.request("SendMessage", timeout=10, **payload)
