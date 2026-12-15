@@ -17,6 +17,23 @@ class CapabilityManifestTests(unittest.TestCase):
         self.assertEqual(items["streamerbot-actions"]["state"], "blocked")
         self.assertEqual(items["local-inference"]["state"], "active")
 
+    def test_manifest_distinguishes_not_configured_disconnected_and_disabled(self):
+        manifest = build_capability_manifest(
+            {"chat_output_enabled": False, "offline_mode": False,
+             "stream_events_json": "{}", "event_response_events_json": "{}"},
+            {"connected": False}, {"connected": False}, {"connected": False},
+            {"status": "disconnected", "capabilities": {}}, False,
+        )
+        items = {item["id"]: item for item in manifest["capabilities"]}
+        self.assertEqual(items["twitch-chat-output"]["state"], "disabled")
+        self.assertEqual(items["streamerbot-connection"]["state"], "disconnected")
+        self.assertEqual(items["event-reactions"]["state"], "not_configured")
+        self.assertEqual(items["model-manager"]["state"], "active")
+        self.assertEqual(manifest["manifest_version"], 1)
+        self.assertTrue(all(item["manifest_version"] == 1 for item in items.values()))
+        self.assertTrue(all("permission_scope" in item for item in items.values()))
+        self.assertIn("no manifest can invoke shell", manifest["execution_policy"])
+
     def test_disabled_capabilities_are_not_reported_as_failures(self):
         manifest = build_capability_manifest(
             {"chat_output_enabled": True, "offline_mode": False},
@@ -24,8 +41,8 @@ class CapabilityManifestTests(unittest.TestCase):
             {"status": "ready", "capabilities": {}}, False,
         )
         items = {item["id"]: item for item in manifest["capabilities"]}
-        self.assertEqual(items["viewer-memory"]["state"], "available")
-        self.assertEqual(items["streamerbot-actions"]["state"], "available")
+        self.assertEqual(items["viewer-memory"]["state"], "disabled")
+        self.assertEqual(items["streamerbot-actions"]["state"], "not_configured")
 
 
 if __name__ == "__main__":
