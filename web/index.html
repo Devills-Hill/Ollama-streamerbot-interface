@@ -371,7 +371,9 @@ function activateTab(name){
  });
  const defaults={overview:"setup-wizard",personality:"personality-controls",streamerbot:"streamerbot-event-settings",models:"model-download-url",memory:"viewer-profile-editor",system:"system-configuration-overview"};
  const saved=sessionStorage.getItem("nr5-active-workspace-panel-"+active);
- activateWorkspacePanel(saved||defaults[active]);
+ const savedPanel=saved?document.getElementById(saved):null;
+ const restored=savedPanel&&savedPanel.hasAttribute("data-workspace-panel")&&savedPanel.dataset.tabSection===active?saved:defaults[active];
+ activateWorkspacePanel(restored);
  sessionStorage.setItem("nr5-active-tab",active);
 }
 document.querySelectorAll("[data-workspace-panel-link]").forEach(button=>{
