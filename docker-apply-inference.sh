@@ -33,9 +33,9 @@ HARDWARE_SETTINGS="$(docker compose exec -T backend python -c '
 from pathlib import Path
 from hardware_detection import read_hardware_settings
 settings = read_hardware_settings(Path("/data"))
-print("|".join(str(settings[key]) for key in ("backend_mode", "cpu_threads", "gpu_layers", "context_size")))
+print("|".join(str(settings[key]) for key in ("tuning_mode", "backend_mode", "cpu_threads", "gpu_layers", "context_size")))
 ' 2>/dev/null)" || fail "Could not read validated hardware settings from the running backend."
-IFS='|' read -r HARDWARE_MODE HARDWARE_THREADS HARDWARE_GPU_LAYERS HARDWARE_CONTEXT <<< "$HARDWARE_SETTINGS"
+IFS='|' read -r HARDWARE_TUNING HARDWARE_MODE HARDWARE_THREADS HARDWARE_GPU_LAYERS HARDWARE_CONTEXT <<< "$HARDWARE_SETTINGS"
 [[ "$HARDWARE_THREADS" =~ ^[0-9]+$ && "$HARDWARE_GPU_LAYERS" =~ ^[0-9]+$ && "$HARDWARE_CONTEXT" =~ ^[0-9]+$ ]] || fail "Saved hardware settings are invalid."
 
 SELECTED_MODEL="$(docker compose exec -T backend python -c '
@@ -79,11 +79,12 @@ settings = read_applied_hardware_settings(Path("/data"))
 print("|".join(str(settings[key]) for key in ("backend_mode", "cpu_threads", "gpu_layers", "context_size")) if settings else "")
 ' 2>/dev/null)" || fail "Could not read the last known-good inference settings."
 if [[ -n "$PREVIOUS_SETTINGS" ]]; then
-  IFS='|' read -r PREVIOUS_MODE PREVIOUS_THREADS PREVIOUS_GPU_LAYERS PREVIOUS_CONTEXT <<< "$PREVIOUS_SETTINGS"
+  IFS='|' read -r PREVIOUS_TUNING PREVIOUS_MODE PREVIOUS_THREADS PREVIOUS_GPU_LAYERS PREVIOUS_CONTEXT <<< "$PREVIOUS_SETTINGS"
 else
   PREVIOUS_THREADS="$(read_env LLAMA_THREADS)"; PREVIOUS_THREADS="${PREVIOUS_THREADS:-8}"
   PREVIOUS_GPU_LAYERS="$(read_env LLAMA_GPU_LAYERS)"; PREVIOUS_GPU_LAYERS="${PREVIOUS_GPU_LAYERS:-99}"
   PREVIOUS_CONTEXT="$(read_env LLAMA_CONTEXT_SIZE)"; PREVIOUS_CONTEXT="${PREVIOUS_CONTEXT:-4096}"
+  PREVIOUS_TUNING=manual
   PREVIOUS_MODE=cuda
   [[ "$PREVIOUS_GPU_LAYERS" == "0" ]] && PREVIOUS_MODE=cpu
 fi
@@ -109,10 +110,10 @@ import sys
 from pathlib import Path
 from hardware_detection import save_hardware_settings
 save_hardware_settings(Path("/data"), {
-    "backend_mode": sys.argv[1], "cpu_threads": int(sys.argv[2]),
-    "gpu_layers": int(sys.argv[3]), "context_size": int(sys.argv[4]),
+    "tuning_mode": sys.argv[1], "backend_mode": sys.argv[2], "cpu_threads": int(sys.argv[3]),
+    "gpu_layers": int(sys.argv[4]), "context_size": int(sys.argv[5]),
 })
-' "$PREVIOUS_MODE" "$PREVIOUS_THREADS" "$PREVIOUS_GPU_LAYERS" "$PREVIOUS_CONTEXT"; then
+' "$PREVIOUS_TUNING" "$PREVIOUS_MODE" "$PREVIOUS_THREADS" "$PREVIOUS_GPU_LAYERS" "$PREVIOUS_CONTEXT"; then
     fail "Could not restore the previous desired configuration. The existing model and data volumes remain untouched."
   fi
   if ! docker compose --profile inference up -d --no-deps --force-recreate llama; then
@@ -159,6 +160,6 @@ mark_hardware_applied(Path("/data"), {
     "backend_mode": sys.argv[1], "cpu_threads": int(sys.argv[2]),
     "gpu_layers": int(sys.argv[3]), "context_size": int(sys.argv[4]),
 })
-' "$HARDWARE_MODE" "$LLAMA_THREADS" "$LLAMA_GPU_LAYERS" "$LLAMA_CONTEXT_SIZE" || fail "llama.cpp is healthy but the applied-settings marker could not be saved."
+' "$HARDWARE_TUNING" "$HARDWARE_MODE" "$LLAMA_THREADS" "$LLAMA_GPU_LAYERS" "$LLAMA_CONTEXT_SIZE" || fail "llama.cpp is healthy but the applied-settings marker could not be saved."
 
 info "Inference settings applied. Only the llama.cpp container was recreated."
