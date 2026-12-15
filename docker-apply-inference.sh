@@ -72,6 +72,67 @@ with path.open("rb") as model:
         raise SystemExit("Selected model does not have a GGUF signature.")
 ' "$MODEL_FILE" >/dev/null || fail "Selected model is missing or invalid; llama.cpp was not restarted."
 
+PREVIOUS_SETTINGS="$(docker compose exec -T backend python -c '
+from pathlib import Path
+from hardware_detection import read_applied_hardware_settings
+settings = read_applied_hardware_settings(Path("/data"))
+print("|".join(str(settings[key]) for key in ("backend_mode", "cpu_threads", "gpu_layers", "context_size")) if settings else "")
+' 2>/dev/null)" || fail "Could not read the last known-good inference settings."
+if [[ -n "$PREVIOUS_SETTINGS" ]]; then
+  IFS='|' read -r PREVIOUS_MODE PREVIOUS_THREADS PREVIOUS_GPU_LAYERS PREVIOUS_CONTEXT <<< "$PREVIOUS_SETTINGS"
+else
+  PREVIOUS_THREADS="$(read_env LLAMA_THREADS)"; PREVIOUS_THREADS="${PREVIOUS_THREADS:-8}"
+  PREVIOUS_GPU_LAYERS="$(read_env LLAMA_GPU_LAYERS)"; PREVIOUS_GPU_LAYERS="${PREVIOUS_GPU_LAYERS:-99}"
+  PREVIOUS_CONTEXT="$(read_env LLAMA_CONTEXT_SIZE)"; PREVIOUS_CONTEXT="${PREVIOUS_CONTEXT:-4096}"
+  PREVIOUS_MODE=cuda
+  [[ "$PREVIOUS_GPU_LAYERS" == "0" ]] && PREVIOUS_MODE=cpu
+fi
+
+wait_for_llama_health() {
+  local attempt status
+  for attempt in $(seq 1 150); do
+    status="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' saint-nr5-llama 2>/dev/null || true)"
+    [[ "$status" == "healthy" ]] && return 0
+    [[ "$status" == "unhealthy" || "$status" == "exited" || "$status" == "dead" ]] && return 1
+    sleep 2
+  done
+  return 1
+}
+
+rollback_inference() {
+  local reason="$1"
+  info "Requested inference settings did not become healthy: $reason"
+  info "Restoring the last known-good llama.cpp configuration."
+  export LLAMA_THREADS="$PREVIOUS_THREADS" LLAMA_GPU_LAYERS="$PREVIOUS_GPU_LAYERS" LLAMA_CONTEXT_SIZE="$PREVIOUS_CONTEXT"
+  if ! docker compose exec -T backend python -c '
+import sys
+from pathlib import Path
+from hardware_detection import save_hardware_settings
+save_hardware_settings(Path("/data"), {
+    "backend_mode": sys.argv[1], "cpu_threads": int(sys.argv[2]),
+    "gpu_layers": int(sys.argv[3]), "context_size": int(sys.argv[4]),
+})
+' "$PREVIOUS_MODE" "$PREVIOUS_THREADS" "$PREVIOUS_GPU_LAYERS" "$PREVIOUS_CONTEXT"; then
+    fail "Could not restore the previous desired configuration. The existing model and data volumes remain untouched."
+  fi
+  if ! docker compose --profile inference up -d --no-deps --force-recreate llama; then
+    fail "The new configuration failed and llama.cpp could not be recreated with the previous settings. Backend and persistent volumes remain untouched."
+  fi
+  if ! wait_for_llama_health; then
+    fail "The new configuration failed and the previous llama.cpp configuration did not become healthy. Backend and persistent volumes remain untouched."
+  fi
+  docker compose exec -T backend python -c '
+import sys
+from pathlib import Path
+from hardware_detection import mark_hardware_applied
+mark_hardware_applied(Path("/data"), {
+    "backend_mode": sys.argv[1], "cpu_threads": int(sys.argv[2]),
+    "gpu_layers": int(sys.argv[3]), "context_size": int(sys.argv[4]),
+})
+' "$PREVIOUS_MODE" "$PREVIOUS_THREADS" "$PREVIOUS_GPU_LAYERS" "$PREVIOUS_CONTEXT" || fail "Previous llama.cpp settings are running but their applied marker could not be saved."
+  fail "New settings were rejected. The last known-good inference configuration was restored."
+}
+
 export NVIDIA_GPU_UUID="$GPU_UUID"
 export NVIDIA_GPU_NAME="$GPU_NAME"
 export NVIDIA_GPU_MEMORY_MB="$GPU_MEMORY_MB"
@@ -83,7 +144,12 @@ export LLAMA_CONTEXT_SIZE="$HARDWARE_CONTEXT"
 info "Applying inference settings: mode=$HARDWARE_MODE threads=$LLAMA_THREADS GPU-layers=$LLAMA_GPU_LAYERS context=$LLAMA_CONTEXT_SIZE"
 info "Recreating only the llama.cpp service. Backend and persistent volumes remain untouched."
 docker compose config --quiet
-docker compose --profile inference up -d --no-deps --force-recreate llama
+if ! docker compose --profile inference up -d --no-deps --force-recreate llama; then
+  rollback_inference "Compose could not recreate the inference container."
+fi
+if ! wait_for_llama_health; then
+  rollback_inference "llama.cpp did not report healthy within the startup window."
+fi
 
 docker compose exec -T backend python -c '
 import sys
@@ -93,6 +159,6 @@ mark_hardware_applied(Path("/data"), {
     "backend_mode": sys.argv[1], "cpu_threads": int(sys.argv[2]),
     "gpu_layers": int(sys.argv[3]), "context_size": int(sys.argv[4]),
 })
-' "$HARDWARE_MODE" "$LLAMA_THREADS" "$LLAMA_GPU_LAYERS" "$LLAMA_CONTEXT_SIZE" || fail "llama.cpp was recreated but the applied-settings marker could not be saved."
+' "$HARDWARE_MODE" "$LLAMA_THREADS" "$LLAMA_GPU_LAYERS" "$LLAMA_CONTEXT_SIZE" || fail "llama.cpp is healthy but the applied-settings marker could not be saved."
 
 info "Inference settings applied. Only the llama.cpp container was recreated."
