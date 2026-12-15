@@ -837,7 +837,15 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         settings["chat_output_enabled"] = False
         settings["event_reactions_enabled"] = True
         settings["event_response_events_json"] = {"obs": ["SceneChanged"]}
-        answer = self._generate_scene_reaction(settings, safe_scene)
+        with self._lock:
+            if self._generation_active:
+                raise RuntimeError("Wait for the current model response to finish before running the setup preview.")
+            self._generation_active = True
+        try:
+            answer = self._generate_scene_reaction(settings, safe_scene)
+        finally:
+            with self._lock:
+                self._generation_active = False
         if not answer:
             raise RuntimeError("The model returned no event-reaction preview.")
         # Store only in the runtime's bounded in-memory preview; never call
