@@ -1333,5 +1333,23 @@ class HeadlessRuntimeTests(unittest.TestCase):
             self.assertTrue(runtime.snapshot()["emergency_stop"])
 
 
+    def test_master_chat_output_permission_blocks_live_messages_but_not_offline_preview(self):
+        with tempfile.TemporaryDirectory() as directory:
+            settings = {"chat_output_enabled": False, "offline_mode": False, "send_platform": "twitch"}
+            runtime = HeadlessChatbotRuntime(
+                settings_provider=lambda: settings,
+                llama_url="http://llama:8080/v1",
+                data_dir=Path(directory),
+            )
+            runtime.connection = Mock()
+            runtime.connected.set()
+            runtime.stream_live.set()
+            self.assertFalse(runtime._send_runtime_message("live message", runtime.session_generation))
+            runtime.connection.request.assert_not_called()
+            settings["offline_mode"] = True
+            self.assertTrue(runtime._send_runtime_message("local preview", runtime.session_generation))
+            runtime.connection.request.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()
