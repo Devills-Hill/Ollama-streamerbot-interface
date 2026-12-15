@@ -102,24 +102,27 @@ def read_backup_schedule(data_dir: Path) -> dict:
 def save_backup_schedule(data_dir: Path, payload: object) -> dict:
     if not isinstance(payload, dict) or set(payload) != {"enabled", "interval_hours", "retention_count"}:
         raise ValueError("Schedule update requires enabled, interval_hours and retention_count.")
-    current = read_backup_schedule(data_dir)
-    candidate = {
-        **current,
-        "enabled": payload["enabled"],
-        "interval_hours": payload["interval_hours"],
-        "retention_count": payload["retention_count"],
-    }
-    candidate = _clean(candidate)
-    # Enabling or changing the cadence starts a fresh interval rather than
-    # unexpectedly creating a backup immediately during a settings save.
-    if candidate["enabled"] and (
-        not current["enabled"] or candidate["interval_hours"] != current["interval_hours"]
-    ):
-        candidate["last_run_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
-        candidate["last_filename"] = current["last_filename"]
     with _LOCK:
+        # Read and update the schedule in the same critical section as the
+        # background worker. Otherwise a dashboard save can capture stale
+        # last_run_at while a backup is running and overwrite its completion.
+        current = read_backup_schedule(data_dir)
+        candidate = {
+            **current,
+            "enabled": payload["enabled"],
+            "interval_hours": payload["interval_hours"],
+            "retention_count": payload["retention_count"],
+        }
+        candidate = _clean(candidate)
+        # Enabling or changing the cadence starts a fresh interval rather than
+        # unexpectedly creating a backup immediately during a settings save.
+        if candidate["enabled"] and (
+            not current["enabled"] or candidate["interval_hours"] != current["interval_hours"]
+        ):
+            candidate["last_run_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+            candidate["last_filename"] = current["last_filename"]
         _write(_path(data_dir), candidate)
-    return candidate
+        return candidate
 
 
 def _prune(data_dir: Path, retention_count: int) -> int:
