@@ -122,3 +122,43 @@ def apply_model_parameters(settings: dict, data_dir: Path, fallback_model: str =
     if not model:
         return dict(settings)
     return {**settings, **read_model_parameters(data_dir, model)}
+
+
+def export_all_model_parameters(data_dir: Path) -> dict:
+    return _read_all(data_dir)
+
+
+def validate_model_parameter_bundle(payload: object) -> dict:
+    if not isinstance(payload, dict) or len(payload) > 1000:
+        raise ValueError("Model parameter bundle must be an object with at most 1000 model entries.")
+    clean = {}
+    for model, parameters in payload.items():
+        key = _model_key(model)
+        clean[key] = validate_model_parameters(parameters)
+    return clean
+
+
+def replace_all_model_parameters(data_dir: Path, payload: object) -> dict:
+    clean = validate_model_parameter_bundle(payload)
+    root = Path(data_dir)
+    root.mkdir(mode=0o700, parents=True, exist_ok=True)
+    path = root / _FILE
+    if path.is_symlink():
+        raise ValueError("Model parameter store must not be a symbolic link.")
+    fd, temporary = tempfile.mkstemp(prefix=".model-parameters-", dir=root)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump({"schema_version": 1, "models": clean}, handle, indent=2, sort_keys=True)
+            handle.write("\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.chmod(temporary, 0o600)
+        os.replace(temporary, path)
+        os.chmod(path, 0o600)
+    except Exception:
+        try:
+            os.unlink(temporary)
+        except OSError:
+            pass
+        raise
+    return clean
