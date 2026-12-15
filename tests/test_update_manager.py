@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from update_manager import create_pre_update_checkpoint, update_status
+from update_manager import create_pre_update_checkpoint, read_release_notes, update_status
 
 
 class UpdateManagerTests(unittest.TestCase):
