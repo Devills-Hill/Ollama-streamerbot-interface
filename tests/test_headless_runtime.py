@@ -9,6 +9,7 @@ from unittest.mock import Mock, patch
 from pathlib import Path
 
 from headless_runtime import HeadlessChatbotRuntime
+from safety_controls import set_emergency_stop
 
 
 class HeadlessRuntimeTests(unittest.TestCase):
@@ -1294,6 +1295,42 @@ class HeadlessRuntimeTests(unittest.TestCase):
             connection_class.call_args.kwargs["url"],
             "wss://saved.example:9443/ws",
         )
+
+
+    def test_emergency_stop_blocks_runtime_chat_messages_and_queued_replies(self):
+        with tempfile.TemporaryDirectory() as directory:
+            runtime = HeadlessChatbotRuntime(
+                settings_provider=lambda: {"send_platform": "twitch", "max_pending_replies": 10},
+                llama_url="http://llama:8080/v1",
+                data_dir=Path(directory),
+            )
+            runtime.connection = Mock()
+            runtime.connected.set()
+            runtime.stream_live.set()
+            set_emergency_stop(Path(directory), True)
+            self.assertFalse(runtime._send_runtime_message("must not send", runtime.session_generation))
+            self.assertFalse(runtime._queue_reply("viewer", "hello", {"max_pending_replies": 10},
+                                                 runtime.session_generation, None))
+            runtime.connection.request.assert_not_called()
+
+    def test_emergency_stop_blocks_external_actions_and_offline_preview_remains_available(self):
+        with tempfile.TemporaryDirectory() as directory:
+            settings = {"offline_mode": False, "send_platform": "twitch"}
+            runtime = HeadlessChatbotRuntime(
+                settings_provider=lambda: settings,
+                llama_url="http://llama:8080/v1",
+                data_dir=Path(directory),
+            )
+            runtime.connection = Mock()
+            runtime.connected.set()
+            set_emergency_stop(Path(directory), True)
+            with self.assertRaisesRegex(PermissionError, "emergency stop"):
+                runtime.execute_allowed_action("safe-action-id", "RUN safe-action-id")
+            runtime.connection.request.assert_not_called()
+            settings["offline_mode"] = True
+            self.assertTrue(runtime._send_runtime_message("local preview", runtime.session_generation))
+            runtime.connection.request.assert_not_called()
+            self.assertTrue(runtime.snapshot()["emergency_stop"])
 
 
 if __name__ == "__main__":
