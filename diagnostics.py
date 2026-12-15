@@ -4,6 +4,7 @@ from __future__ import annotations
 from collections import deque
 from datetime import datetime, timezone
 import os
+import re
 from pathlib import Path
 import shutil
 import stat
@@ -14,7 +15,8 @@ def _safe_component_error(value: Any) -> str:
     if not isinstance(value, str) or not value:
         return ""
     # Do not return exception text: it can contain private paths, URLs or tokens.
-    return value.split(":", 1)[0][:80]
+    prefix = value.split(":", 1)[0].strip()
+    return prefix[:80] if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*(?:Error|Exception)", prefix) else "RuntimeError"
 
 
 def _resource_snapshot(data_dir: Path, model_dir: Path) -> dict:
