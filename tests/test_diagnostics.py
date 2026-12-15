@@ -38,6 +38,30 @@ class DiagnosticsTests(unittest.TestCase):
             self.assertEqual(result["recent_events"][0]["event"], "runtime_started")
             self.assertTrue(result["read_only"])
 
+    def test_diagnostics_include_aggregate_inference_metrics_without_private_data(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            result = build_diagnostics(
+                runtime={"running": True, "connected": True},
+                llama={"connected": True, "reachable": True, "state": "ready", "models": ["private-model"]},
+                streamerbot={"connected": True, "target": "host:8080"},
+                capabilities={"status": "ready", "capabilities": {}},
+                data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
+                analytics={"period_days": 14, "totals": {
+                    "inference_requests": 10, "inference_successes": 8,
+                    "inference_failures": 2, "inference_ms_average": 12000,
+                    "inference_ms_max": 20000, "prompt_tokens": 400,
+                    "completion_tokens": 200, "token_count": 600, "token_reports": 8,
+                }},
+            )
+            metrics = result["inference_metrics"]
+            self.assertEqual(metrics["requests"], 10)
+            self.assertEqual(metrics["average_latency_ms"], 12000)
+            self.assertEqual(metrics["token_count"], 600)
+            self.assertTrue(any("10 seconds" in item for item in result["bottlenecks"]))
+            self.assertTrue(any("10%" in item for item in result["bottlenecks"]))
+            self.assertNotIn("private-model", json.dumps(result))
+
     def test_diagnostics_report_ready_components_without_warnings(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
