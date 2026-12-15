@@ -7,6 +7,12 @@
 
 ## V1.1 implementation log
 
+### December 15, 2026 — Sidebar typography and top spacing refinement
+
+- [x] Increase all always-visible sidebar category headings (Overview, Personality, Streamer.bot, Model Management, Viewer Memory, Configuration, Control & Safety, Monitoring & Maintenance) to a clearer, high-contrast, heavy-weight hierarchy on desktop and mobile.
+- [x] Reserve additional vertical space above the first navigation group so the Overview heading cannot crowd the fixed sidebar brand.
+- [x] Add source-contract coverage for the category typography and top clearance. Automated tests and browser visual acceptance remain pending; this change is on develop only.
+
 ### December 15, 2026 — Always-visible categorized sidebar
 - [x] Replace click-to-reveal category navigation with a persistent, category-first sidebar: Overview, Personality, Streamer.bot, Models, Memory and System groups and every workspace link remain visible together.
 - [x] Keep workspace panel switching and remembered last-selected panel behaviour; selecting a link changes the content area without collapsing or hiding other navigation categories.
