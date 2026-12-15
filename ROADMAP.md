@@ -1881,3 +1881,12 @@ The isolated automated suite remains 650/650 passing, but that does not cover th
 - [x] Route every workspace entry through one shared panel controller; preserve existing panel contents, control IDs, APIs and tab persistence. Settings search opens the owning workspace before focusing the matched control.
 - [x] Verify by source inspection that all 23 sidebar workspace links map to exactly one of the 23 non-overview panels, with no orphaned or duplicate destinations; the Overview wizard remains the default single panel.
 - [ ] Verify desktop/tablet/mobile presentation, keyboard and screen-reader navigation, panel switching, refresh persistence and all controls in a real browser. No tests or deployment performed for this navigation refinement.
+
+### December 15, 2026 — Models and Memory workspace refinement
+
+- [x] Split the GGUF Model Manager into four focused sidebar destinations: direct URL download, repository browsing, downloaded model library/selection/inspection, and model-specific inference overrides.
+- [x] Split Viewer Memory into five focused destinations: owner-managed viewer profile editor, long-term conversation digests, per-viewer conversation timeline/recall preview, profile facts/source provenance, and persistent curiosity/open interests.
+- [x] Preserve existing control IDs, request handlers, data boundaries and APIs while moving each existing control group into its own workspace panel.
+- [x] Update sidebar links and default destinations; keep the common workspace controller and settings-search routing.
+- [x] Source-level structure check: 30 sidebar links resolve to 30 non-overview panels, no duplicate element IDs, no orphaned panels, and balanced section tags. Existing Streamer.bot guarded-actions panel intentionally has a summary rather than a heading.
+- [ ] Browser-check model download/search/cancel/select/remove/override flows and viewer profile/digest/timeline/facts/continuity flows at desktop, tablet and mobile widths. No tests or deployment performed for this refinement.
