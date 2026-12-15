@@ -7,6 +7,12 @@
 
 ## V1.1 implementation log
 
+### December 15, 2026 — System settings inventory layout refinement
+
+- [x] Replace the single vertical stack of advanced setting cards with responsive category panels and multi-column setting grids; wide screens use multiple columns, narrower screens collapse cleanly to one column.
+- [x] Improve setting-card hierarchy, spacing, control sizing, category expand/collapse affordance and reset-state feedback without changing setting keys, validation, save semantics or apply timing.
+- [x] Keep search behaviour, read-only routing and pending reset/edit tracking intact. Browser visual/responsive acceptance remains pending; no tests or deployment performed.
+
 ### December 15, 2026 — V1.1 develop installation smoke check
 
 - [x] Update the operator's existing `develop` checkout to commit `8eabf2d99379` and build the versioned V1.1 backend candidate image `release-8eabf2d99379-20261215T120644Z`.
