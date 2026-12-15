@@ -80,7 +80,13 @@ from hardware_detection import read_hardware_settings
 settings = read_hardware_settings(Path("/data"))
 print("\\t".join(str(settings[key]) for key in ("backend_mode", "cpu_threads", "gpu_layers", "context_size")))
 ' 2>/dev/null)" || fail "Could not read validated hardware settings from the backend data volume."
-IFS= LLAMA_MODEL is a model identifier, but when
+IFS=$'\\t' read -r HARDWARE_MODE HARDWARE_THREADS HARDWARE_GPU_LAYERS HARDWARE_CONTEXT <<< "$HARDWARE_SETTINGS"
+[[ "$HARDWARE_THREADS" =~ ^[0-9]+$ && "$HARDWARE_GPU_LAYERS" =~ ^[0-9]+$ && "$HARDWARE_CONTEXT" =~ ^[0-9]+$ ]] || fail "Dashboard hardware settings are invalid."
+export LLAMA_THREADS="$HARDWARE_THREADS" LLAMA_GPU_LAYERS="$HARDWARE_GPU_LAYERS" LLAMA_CONTEXT_SIZE="$HARDWARE_CONTEXT"
+info "Using dashboard inference settings: mode=$HARDWARE_MODE threads=$LLAMA_THREADS GPU-layers=$LLAMA_GPU_LAYERS context=$LLAMA_CONTEXT_SIZE"
+
+# If neither the dashboard nor MODEL_FILE selected a path, recover an existing
+# model from the persistent volume. LLAMA_MODEL is a model identifier, but when
 # it matches an installed GGUF filename it is a safe, deterministic preference.
 if [[ -z "$MODEL_FILE" ]]; then
   LEGACY_MODEL_ID="$(read_env LLAMA_MODEL)"
