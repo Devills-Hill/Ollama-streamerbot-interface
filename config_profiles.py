@@ -237,6 +237,14 @@ def delete_profile(data_dir: Path, profile_id: str, confirmation: str) -> None:
         marker.unlink(missing_ok=True)
 
 
+def clear_active_profile(data_dir: Path) -> None:
+    _, marker = _paths(data_dir)
+    if marker.is_symlink():
+        marker.unlink()
+    else:
+        marker.unlink(missing_ok=True)
+
+
 def set_active_profile(data_dir: Path, profile_id: str) -> None:
     _, marker = _paths(data_dir)
     identifier = _profile_id(profile_id)
