@@ -229,7 +229,7 @@ info "Building candidate backend image ${IMAGE_NAME}:${CANDIDATE_TAG} while prod
 APP_IMAGE_TAG="$CANDIDATE_TAG" docker compose build --pull backend
 
 info "Creating and verifying a pre-update application-data checkpoint..."
-CHECKPOINT="$(docker compose exec -T backend python -c 'from pathlib import Path; from update_manager import create_pre_update_checkpoint; print(create_pre_update_checkpoint(Path("/data"))["filename"])')" || fail "Pre-update checkpoint failed. The running backend has not been replaced."
+CHECKPOINT="$(APP_IMAGE_TAG="$CANDIDATE_TAG" docker compose run --rm --no-deps -T backend python -c 'from pathlib import Path; from update_manager import create_pre_update_checkpoint; print(create_pre_update_checkpoint(Path("/data"))["filename"])')" || fail "Pre-update checkpoint failed. The running backend has not been replaced."
 [[ -n "$CHECKPOINT" ]] || fail "Pre-update checkpoint returned no verified archive name."
 write_deploy_state deploying
 
