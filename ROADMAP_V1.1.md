@@ -7,6 +7,13 @@
 
 ## V1.1 implementation log
 
+### December 15, 2026 — Streamer.bot capability refresh polling correction
+
+- [x] Fix the dashboard's one-shot capability read: the backend performs discovery asynchronously, so the browser now polls while the status is refreshing instead of leaving the UI permanently stuck on that intermediate state.
+- [x] Bound browser polling to 40 checks at 1.5-second intervals and show an explicit long-running message if discovery does not finish; discovery remains read-only and action execution remains disabled.
+- [x] Add a static UI contract for polling and timeout feedback. Automated test execution and live Streamer.bot acceptance remain pending.
+
+
 ### December 15, 2026 — Sidebar typography and top spacing refinement
 
 - [x] Increase all always-visible sidebar category headings (Overview, Personality, Streamer.bot, Model Management, Viewer Memory, Configuration, Control & Safety, Monitoring & Maintenance) to a clearer, high-contrast, heavy-weight hierarchy on desktop and mobile.
