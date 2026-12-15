@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os
 import tempfile
+import threading
 from pathlib import Path, PurePosixPath
 
 PARAMETER_BOUNDS = {
@@ -21,6 +22,7 @@ PARAMETER_TYPES = {
     "inference_timeout": (int, float),
 }
 _FILE = "model-parameters.json"
+_STORE_LOCK = threading.RLock()
 
 
 def _model_key(value: object) -> str:
@@ -80,27 +82,28 @@ def save_model_parameters(data_dir: Path, model_path: str, parameters: object,
     path = root / _FILE
     if path.is_symlink():
         raise ValueError("Model parameter store must not be a symbolic link.")
-    models = _read_all(root)
-    if clean:
-        models[key] = clean
-    else:
-        models.pop(key, None)
-    fd, temporary = tempfile.mkstemp(prefix=".model-parameters-", dir=root)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            json.dump({"schema_version": 1, "models": models}, handle, indent=2, sort_keys=True)
-            handle.write("\n")
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.chmod(temporary, 0o600)
-        os.replace(temporary, path)
-        os.chmod(path, 0o600)
-    except Exception:
+    with _STORE_LOCK:
+        models = _read_all(root)
+        if clean:
+            models[key] = clean
+        else:
+            models.pop(key, None)
+        fd, temporary = tempfile.mkstemp(prefix=".model-parameters-", dir=root)
         try:
-            os.unlink(temporary)
-        except OSError:
-            pass
-        raise
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                json.dump({"schema_version": 1, "models": models}, handle, indent=2, sort_keys=True)
+                handle.write("\n")
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.chmod(temporary, 0o600)
+            os.replace(temporary, path)
+            os.chmod(path, 0o600)
+        except Exception:
+            try:
+                os.unlink(temporary)
+            except OSError:
+                pass
+            raise
     return clean
 
 
@@ -145,20 +148,21 @@ def replace_all_model_parameters(data_dir: Path, payload: object) -> dict:
     path = root / _FILE
     if path.is_symlink():
         raise ValueError("Model parameter store must not be a symbolic link.")
-    fd, temporary = tempfile.mkstemp(prefix=".model-parameters-", dir=root)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            json.dump({"schema_version": 1, "models": clean}, handle, indent=2, sort_keys=True)
-            handle.write("\n")
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.chmod(temporary, 0o600)
-        os.replace(temporary, path)
-        os.chmod(path, 0o600)
-    except Exception:
+    with _STORE_LOCK:
+        fd, temporary = tempfile.mkstemp(prefix=".model-parameters-", dir=root)
         try:
-            os.unlink(temporary)
-        except OSError:
-            pass
-        raise
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                json.dump({"schema_version": 1, "models": clean}, handle, indent=2, sort_keys=True)
+                handle.write("\n")
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.chmod(temporary, 0o600)
+            os.replace(temporary, path)
+            os.chmod(path, 0o600)
+        except Exception:
+            try:
+                os.unlink(temporary)
+            except OSError:
+                pass
+            raise
     return clean
