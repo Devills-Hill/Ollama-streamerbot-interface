@@ -1663,13 +1663,13 @@ class Handler(BaseHTTPRequestHandler):
                     with SETTINGS_LOCK:
                         try:
                             atomic_save_settings(validated["settings"])
-                            save_hardware_settings(DATA_DIR, validated["hardware"])
+                            save_hardware_settings(DATA_DIR, validated["hardware"], hardware=hardware_dashboard_snapshot()["hardware"])
                             save_character_profile(DATA_DIR, validated["character_profile"])
                             replace_all_model_parameters(DATA_DIR, validated["model_parameters"])
                             clear_active_profile(DATA_DIR)
                         except Exception:
                             atomic_save_settings(current_settings)
-                            save_hardware_settings(DATA_DIR, current_hardware)
+                            save_hardware_settings(DATA_DIR, current_hardware, hardware=hardware_dashboard_snapshot()["hardware"])
                             save_character_profile(DATA_DIR, current_character_profile)
                             replace_all_model_parameters(DATA_DIR, current_model_parameters)
                             raise
@@ -1719,7 +1719,7 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 raise ValueError("Unsupported prompt draft action or request shape.")
             if self.path == "/api/v1/hardware":
-                settings = save_hardware_settings(DATA_DIR, validate_hardware_for_selected_model(payload))
+                settings = save_hardware_settings(DATA_DIR, validate_hardware_for_selected_model(payload), hardware=hardware_dashboard_snapshot()["hardware"])
                 append_audit_event("hardware_settings_saved", {
                     "backend_mode": settings["backend_mode"],
                     "cpu_threads": settings["cpu_threads"],
@@ -1880,7 +1880,7 @@ class Handler(BaseHTTPRequestHandler):
                             atomic_save_settings(candidate)
                             try:
                                 if profile.get("hardware"):
-                                    save_hardware_settings(DATA_DIR, candidate_hardware)
+                                    save_hardware_settings(DATA_DIR, candidate_hardware, hardware=hardware_dashboard_snapshot()["hardware"])
                                 if profile.get("character_profile"):
                                     save_character_profile(DATA_DIR, candidate_character)
                                 if profile.get("model_parameters"):
