@@ -169,6 +169,33 @@ def get_token() -> str:
 TOKEN = get_token()
 
 
+def rotate_dashboard_token() -> str:
+    global TOKEN
+    if os.environ.get("WEB_UI_TOKEN", "").strip():
+        raise PermissionError("WEB_UI_TOKEN is configured in the environment. Update that secret and recreate the backend container instead.")
+    DATA_DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if TOKEN_FILE.is_symlink():
+        raise ValueError("Dashboard token file must not be a symbolic link.")
+    token = secrets.token_urlsafe(48)
+    fd, temporary = tempfile.mkstemp(prefix=".web-ui-token-", dir=DATA_DIR)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(token + "\\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.chmod(temporary, 0o600)
+        os.replace(temporary, TOKEN_FILE)
+        os.chmod(TOKEN_FILE, 0o600)
+    except Exception:
+        try:
+            os.unlink(temporary)
+        except OSError:
+            pass
+        raise
+    TOKEN = token
+    return token
+
+
 def read_character_continuity() -> dict:
     with CHARACTER_CONTINUITY_LOCK:
         return read_curiosity_store_file(CHARACTER_CONTINUITY_FILE)
@@ -790,6 +817,7 @@ def _append_audit_event_locked(event: str, metadata: dict | None = None) -> None
         "configuration_imported", "settings_reset", "settings_bulk_updated",
         "pre_update_backup_created", "model_removed",
         "character_profile_saved", "character_profile_restored",
+        "dashboard_token_rotated",
     }:
         raise ValueError("Unsupported audit event.")
     safe_metadata = metadata or {}
@@ -1421,7 +1449,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.request_host_is_local():
             self.send_json(421, {"error": "Request Host must be a local address"})
             return
-        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/remove", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/backups/schedule", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset", "/api/v1/settings/bulk", "/api/v1/analytics", "/api/v1/update/prepare", "/api/v1/character/profile", "/api/v1/character/profile/restore"}:
+        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/remove", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/backups/schedule", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset", "/api/v1/settings/bulk", "/api/v1/analytics", "/api/v1/update/prepare", "/api/v1/character/profile", "/api/v1/character/profile/restore", "/api/v1/security/token/rotate"}:
             self.send_json(404, {"error": "Unknown API endpoint"})
             return
         if not self.authorized():
@@ -1457,6 +1485,13 @@ class Handler(BaseHTTPRequestHandler):
             if length <= 0 or length > MAX_BODY:
                 raise ValueError("Request body is empty or too large")
             payload = json.loads(self.rfile.read(length))
+            if self.path == "/api/v1/security/token/rotate":
+                if not isinstance(payload, dict) or set(payload) != {"confirmation"} or payload["confirmation"] != "ROTATE DASHBOARD TOKEN":
+                    raise PermissionError("Type ROTATE DASHBOARD TOKEN to confirm.")
+                new_token = rotate_dashboard_token()
+                append_audit_event("dashboard_token_rotated", {})
+                self.send_json(200, {"token": new_token, "rotated": True})
+                return
             if self.path == "/api/v1/character/profile":
                 result = save_character_profile(DATA_DIR, payload)
                 append_audit_event("character_profile_saved", {"name": result["profile"]["name"], "version_count": len(result["versions"])})
