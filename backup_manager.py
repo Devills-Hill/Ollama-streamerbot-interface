@@ -21,6 +21,7 @@ _BACKUP_LOCK = threading.RLock()
 _SCHEMA_VERSION = 1
 _MAX_FILES = 10000
 _MAX_TOTAL_BYTES = 1024 * 1024 * 1024
+_MAX_MANIFEST_BYTES = 16 * 1024 * 1024
 _MANIFEST_NAME = "backup-manifest.json"
 
 
@@ -80,10 +81,16 @@ def _validate_archive(path: Path) -> dict:
                     or "\\" in member.name or ".." in relative.parts):
                 raise ValueError("Backup archive contains an unsafe entry.")
             by_name[member.name] = member
-        manifest_stream = archive.extractfile(_MANIFEST_NAME)
+        manifest_member = by_name[_MANIFEST_NAME]
+        if manifest_member.size > _MAX_MANIFEST_BYTES:
+            raise ValueError("Backup manifest exceeds the safe inspection limit.")
+        manifest_stream = archive.extractfile(manifest_member)
         if manifest_stream is None:
             raise ValueError("Backup manifest is unreadable.")
-        manifest = json.load(manifest_stream)
+        manifest_bytes = manifest_stream.read(_MAX_MANIFEST_BYTES + 1)
+        if len(manifest_bytes) > _MAX_MANIFEST_BYTES:
+            raise ValueError("Backup manifest exceeds the safe inspection limit.")
+        manifest = json.loads(manifest_bytes)
         if (not isinstance(manifest, dict)
                 or manifest.get("schema_version") != _SCHEMA_VERSION
                 or manifest.get("scope") != "application-data-only"
