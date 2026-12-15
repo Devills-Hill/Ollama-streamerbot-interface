@@ -783,7 +783,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             "reward", "goal", "current", "target", "poll", "prediction", "title",
             "duration", "scenename", "scene_name", "currentscene", "source",
             "sourcename", "eventname", "gamename", "game", "streamtitle",
-            "count", "viewercount",
+            "count", "viewercount", "message", "text", "announcement", "description",
         }
         values: list[str] = []
         def visit(item: Any, depth: int = 0) -> None:
@@ -796,6 +796,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                         continue
                     if isinstance(value, (str, int, float)) and not isinstance(value, bool):
                         clean = " ".join(str(value).split())
+                        clean = re.sub(r"https?://\\S+|www\\.\\S+", "[link]", clean, flags=re.IGNORECASE)
+                        clean = re.sub(r"[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}", "[email]", clean)
                         if clean:
                             values.append(f"{str(key)[:32]}={clean[:100]}")
                     elif isinstance(value, dict):
