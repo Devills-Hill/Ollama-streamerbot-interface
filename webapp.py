@@ -36,18 +36,19 @@ from runtime_settings import Settings as RuntimeSettings, validate_local_llama_u
 from llama_runtime import llama_chat_completion, llama_response_text, select_loaded_model_id
 from personality import PersonalityEngine
 from viewer_memory import VIEWER_MEMORY_FILE_LOCK, ViewerMemory, read_viewer_memory_file, save_viewer_memory_file
-from viewer_conversation_memory import delete_viewer_history, list_viewer_digests, read_viewer_history, format_viewer_conversation_context, update_viewer_digest_item
+from viewer_conversation_memory import (VIEWER_CONVERSATION_MEMORY_LOCK, delete_viewer_history, list_viewer_digests, read_viewer_history, format_viewer_conversation_context, update_viewer_digest_item)
 from character_continuity import read_curiosity_store_file, validate_curiosity_store
+from channel_conversation_memory import CHANNEL_CONVERSATION_MEMORY_LOCK
 from streamerbot_protocol import StreamerBotProtocol
 from backup_manager import create_backup, inspect_backup, list_backups, restore_backup
-from backup_scheduler import read_backup_schedule, save_backup_schedule, start_backup_scheduler
+from backup_scheduler import (BACKUP_SCHEDULE_LOCK, read_backup_schedule, save_backup_schedule, start_backup_scheduler)
 from diagnostics import build_diagnostics
 from safety_controls import emergency_stop_active, set_emergency_stop
 from setup_wizard import build_setup_overview, mark_setup_complete, reopen_setup
-from prompt_lab import (PROMPT_FIELDS, create_prompt_draft, delete_prompt_draft, list_prompt_drafts,
+from prompt_lab import (PROMPT_DRAFT_STORE_LOCK, PROMPT_FIELDS, create_prompt_draft, delete_prompt_draft, list_prompt_drafts,
                         read_prompt_draft, restore_prompt_draft_version, update_prompt_draft)
 from capability_manager import build_capability_manifest
-from usage_analytics import delete_analytics, read_analytics
+from usage_analytics import USAGE_ANALYTICS_LOCK, delete_analytics, read_analytics
 from config_transfer import export_configuration, import_summary, validate_configuration_import
 from update_manager import create_pre_update_checkpoint, update_status
 from character_profile import (build_character_guidance, list_character_profile_versions,
@@ -2187,7 +2188,12 @@ class Handler(BaseHTTPRequestHandler):
                     # Coordinate the multi-file restore with all dashboard
                     # configuration transactions (settings, profiles, hardware,
                     # model selection/overrides and character profile).
-                    with SETTINGS_LOCK:
+                    with (SETTINGS_LOCK, VIEWER_MEMORY_LOCK, VIEWER_CONVERSATION_MEMORY_LOCK,
+                          CHANNEL_CONVERSATION_MEMORY_LOCK, CHARACTER_CONTINUITY_LOCK,
+                          PROMPT_DRAFT_STORE_LOCK, USAGE_ANALYTICS_LOCK, BACKUP_SCHEDULE_LOCK):
+                        # Restore replaces these stores too; pause their writers for
+                        # the complete transaction so concurrent chat, prompt,
+                        # analytics or scheduler updates cannot be silently lost.
                         result = restore_backup(DATA_DIR, payload["filename"])
                 append_audit_event("application_backup_restored", {
                     "filename": result["filename"],
