@@ -159,8 +159,8 @@ function refreshSettingsSearch(){
  if(!matches.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="No matching settings found.";root.appendChild(empty)}
 }
 function activateTab(name){const allowed=["overview","personality","streamerbot","models","memory","system"];const active=allowed.includes(name)?name:"overview";document.querySelectorAll("[data-tab-section]").forEach(section=>{section.hidden=section.dataset.tabSection!==active});
-$("settings-search").addEventListener("input",refreshSettingsSearch);
 document.querySelectorAll("[data-tab-button]").forEach(button=>{const selected=button.dataset.tabButton===active;button.classList.toggle("active",selected);button.setAttribute("aria-selected",String(selected));button.tabIndex=selected?0:-1});sessionStorage.setItem("nr5-active-tab",active)}
+$("settings-search").addEventListener("input",refreshSettingsSearch);
 document.querySelectorAll("[data-tab-button]").forEach((button,index,buttons)=>{button.addEventListener("click",()=>activateTab(button.dataset.tabButton));button.addEventListener("keydown",event=>{if(!["ArrowLeft","ArrowRight","Home","End"].includes(event.key))return;event.preventDefault();const next=event.key==="Home"?0:event.key==="End"?buttons.length-1:(index+(event.key==="ArrowRight"?1:buttons.length-1))%buttons.length;buttons[next].focus();activateTab(buttons[next].dataset.tabButton)})});
 function status(id,connected){$(id).textContent=connected?"Connected":"Unavailable";$(id).className="status "+(connected?"ok":"bad")}
 function renderLlamaStatus(llama){
