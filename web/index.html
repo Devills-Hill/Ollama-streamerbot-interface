@@ -309,7 +309,7 @@ async function refreshAnalytics(){
   const period=Number($("analytics-period").value||14);const result=await api("/api/v1/analytics?days="+period);lastAnalyticsReport=result;$("analytics-enabled").checked=result.enabled===true;const t=result.totals;const root=$("analytics-totals");root.replaceChildren();
   const metrics=[
    ["Inference requests",t.inference_requests],["Successful",t.inference_successes],["Failed",t.inference_failures],
-   ["Tokens",t.token_count],["Average latency",t.inference_ms_average+" ms"],["Maximum latency",t.inference_ms_max+" ms"],
+   ["Tokens",t.token_count],["Prompt throughput",t.prompt_tokens_per_second===null?"Not reported":t.prompt_tokens_per_second+" tokens/s"],["Generation throughput",t.completion_tokens_per_second===null?"Not reported":t.completion_tokens_per_second+" tokens/s"],["Average latency",t.inference_ms_average+" ms"],["Maximum latency",t.inference_ms_max+" ms"],
    ["Chat messages received",t.chat_messages_received],["Chat messages sent",t.chat_messages_sent],["Suppressed outputs",t.suppressed_outputs],["Event reactions",t.event_reactions_sent],
    ["Proactive messages",t.proactive_messages_sent],["Actions executed",t.actions_executed],["Offline previews",t.offline_previews]
   ];
