@@ -124,7 +124,7 @@ hr{border:0;border-top:1px solid rgba(126,153,186,.18);margin:24px 0}
 </div>
 </main>
 <script>
-let accessToken="";let lanAccess=false;let runtimePoll=null;let lastCapabilityStatus="";let modelResults=[];let modelFiles=[];let selectedModelDetails=null;let lastCompletedDownload="";
+let accessToken="";let lanAccess=false;let lastAnalyticsReport=null;let runtimePoll=null;let lastCapabilityStatus="";let modelResults=[];let modelFiles=[];let selectedModelDetails=null;let lastCompletedDownload="";
 const $=id=>document.getElementById(id);
 async function api(path,options={}){
  const controller=new AbortController();const timeout=window.setTimeout(()=>controller.abort(),15000);
@@ -274,7 +274,7 @@ $("update-backup").onclick=async()=>{
 };
 async function refreshAnalytics(){
  try{
-  const result=await api("/api/v1/analytics");$("analytics-enabled").checked=result.enabled===true;const t=result.totals;const root=$("analytics-totals");root.replaceChildren();
+  const period=Number($("analytics-period").value||14);const result=await api("/api/v1/analytics?days="+period);lastAnalyticsReport=result;$("analytics-enabled").checked=result.enabled===true;const t=result.totals;const root=$("analytics-totals");root.replaceChildren();
   const metrics=[
    ["Inference requests",t.inference_requests],["Successful",t.inference_successes],["Failed",t.inference_failures],
    ["Tokens",t.token_count],["Average latency",t.inference_ms_average+" ms"],["Maximum latency",t.inference_ms_max+" ms"],
