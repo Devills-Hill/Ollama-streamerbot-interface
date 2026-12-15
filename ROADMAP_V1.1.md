@@ -822,3 +822,9 @@ V1.1 is not complete merely because controls exist. It is complete when the repo
 - [x] Preserve the worker's newly recorded completion timestamp and filename when the owner changes retention settings during a backup.
 - [x] Add a deterministic threaded regression test for the worker/save interleaving. Test execution remains deferred to final validation.
 
+
+### December 15, 2026 — Prompt-draft concurrent update safety
+
+- [x] Serialize draft creation, updates, restores and deletion under a shared store lock.
+- [x] Prevent concurrent edits from assigning the same version number or overwriting one another's bounded history.
+- [x] Add a deterministic threaded regression test proving concurrent updates become sequential versions. Test execution remains deferred to final validation.
