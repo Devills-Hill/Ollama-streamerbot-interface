@@ -1449,5 +1449,47 @@ class WebBackupCentreTests(unittest.TestCase):
                 self.assertEqual(json.loads((root / "active-profile.json").read_text())["profile_id"], profile["id"])
 
 
+    def test_config_export_excludes_connection_secrets_and_import_creates_checkpoint(self):
+        base = self._server()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "settings.json").write_text('{"temperature":0.7,"chat_output_enabled":true}', encoding="utf-8")
+            from hardware_detection import save_hardware_settings
+            save_hardware_settings(root, {
+                "tuning_mode": "manual", "backend_mode": "cpu",
+                "cpu_threads": 1, "gpu_layers": 0, "context_size": 4096,
+            })
+            with patch.object(webapp, "DATA_DIR", root), patch.object(webapp, "append_audit_event"):
+                export_request = urllib.request.Request(
+                    base + "/api/v1/config/export",
+                    headers={"Authorization": "Bearer " + webapp.TOKEN},
+                )
+                with urllib.request.urlopen(export_request, timeout=3) as response:
+                    package = json.loads(response.read())
+                self.assertNotIn("stream_url", package["settings"])
+                package["settings"]["temperature"] = 0.4
+                preview_request = urllib.request.Request(
+                    base + "/api/v1/config/import",
+                    data=json.dumps({"action": "preview", "package": package}).encode(),
+                    method="POST",
+                    headers={"Authorization": "Bearer " + webapp.TOKEN, "Content-Type": "application/json"},
+                )
+                with urllib.request.urlopen(preview_request, timeout=3) as response:
+                    preview = json.loads(response.read())
+                self.assertIn("temperature", preview["summary"]["changed_settings"])
+                apply_request = urllib.request.Request(
+                    base + "/api/v1/config/import",
+                    data=json.dumps({"action": "apply", "package": package,
+                                     "confirmation": "IMPORT CONFIGURATION"}).encode(),
+                    method="POST",
+                    headers={"Authorization": "Bearer " + webapp.TOKEN, "Content-Type": "application/json"},
+                )
+                with urllib.request.urlopen(apply_request, timeout=3) as response:
+                    applied = json.loads(response.read())
+                self.assertTrue(applied["imported"])
+                self.assertTrue((root / "backups" / applied["safety_checkpoint"]).exists())
+                self.assertEqual(json.loads((root / "settings.json").read_text())["temperature"], 0.4)
+
+
 if __name__ == "__main__":
     unittest.main()
