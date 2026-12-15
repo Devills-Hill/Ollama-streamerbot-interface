@@ -23,6 +23,7 @@ import secrets
 import socket
 import stat
 import tempfile
+import tarfile
 import threading
 import time
 from pathlib import Path
@@ -38,6 +39,7 @@ from viewer_memory import VIEWER_MEMORY_FILE_LOCK, ViewerMemory, read_viewer_mem
 from viewer_conversation_memory import delete_viewer_history, list_viewer_digests, read_viewer_history, format_viewer_conversation_context, update_viewer_digest_item
 from character_continuity import read_curiosity_store_file, validate_curiosity_store
 from streamerbot_protocol import StreamerBotProtocol
+from backup_manager import create_backup, list_backups
 from model_manager import (DownloadCancelled, download_gguf, estimate_model_suitability, get_model_details, list_gguf_files, normalize_hf_repo_reference, search_gguf_models)
 
 LOG = logging.getLogger("saint-web")
@@ -977,7 +979,13 @@ class Handler(BaseHTTPRequestHandler):
         if not self.authorized():
             self.send_json(401, {"error": "Authentication required"})
             return
-        if self.path in {"/api/health", "/api/v1/health"}:
+        if self.path == "/api/v1/backups":
+            try:
+                self.send_json(200, {"backups": list_backups(DATA_DIR)})
+            except (OSError, ValueError, tarfile.TarError) as exc:
+                LOG.exception("Backup inventory failed")
+                self.send_json(503, {"error": "Backup inventory is unavailable."})
+        elif self.path in {"/api/health", "/api/v1/health"}:
             llama = llama_check()
             streamerbot = tcp_check(STREAMERBOT_HOST, STREAMERBOT_PORT)
             self.send_json(200, {
@@ -1088,7 +1096,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.request_host_is_local():
             self.send_json(421, {"error": "Request Host must be a local address"})
             return
-        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute"}:
+        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups"}:
             self.send_json(404, {"error": "Unknown API endpoint"})
             return
         if not self.authorized():
@@ -1124,6 +1132,15 @@ class Handler(BaseHTTPRequestHandler):
             if length <= 0 or length > MAX_BODY:
                 raise ValueError("Request body is empty or too large")
             payload = json.loads(self.rfile.read(length))
+            if self.path == "/api/v1/backups":
+                if payload != {}:
+                    raise ValueError("Backup creation request body must be an empty object.")
+                result = create_backup(DATA_DIR)
+                append_audit_event("application_backup_created", {
+                    "filename": result["filename"], "file_count": result["file_count"],
+                })
+                self.send_json(201, {"backup": result})
+                return
             if self.path == "/api/v1/viewer-digests/item":
                 if not isinstance(payload, dict) or set(payload) not in (
                     {"user_id", "index", "action"},
