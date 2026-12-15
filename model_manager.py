@@ -697,7 +697,7 @@ def inspect_gguf_file(path: str | Path) -> dict:
         for _ in range(metadata_count):
             key = read_string(handle)
             value_type = read_u32(handle)
-            keep = key in relevant or key.endswith(".context_length")
+            keep = key in relevant or key.endswith(".context_length") or key.endswith(".block_count")
             value = read_value(handle, value_type, keep)
             if handle.tell() > 16 * 1024 * 1024:
                 raise ValueError("GGUF metadata header exceeds the 16 MiB inspection limit.")
@@ -706,6 +706,7 @@ def inspect_gguf_file(path: str | Path) -> dict:
 
     architecture = values.get("general.architecture")
     context_limit = values.get(f"{architecture}.context_length") if isinstance(architecture, str) else None
+    block_count = values.get(f"{architecture}.block_count") if isinstance(architecture, str) else None
     quant_match = re.search(r"(?:^|[-_])(Q[0-9]+(?:_[A-Z0-9]+)*)(?:[-_.]|$)", candidate.name.upper())
     return {
         "filename": candidate.name,
@@ -718,4 +719,5 @@ def inspect_gguf_file(path: str | Path) -> dict:
         "file_type": values.get("general.file_type"),
         "quantization_version": values.get("general.quantization_version"),
         "context_length": context_limit if isinstance(context_limit, int) else None,
+        "block_count": block_count if isinstance(block_count, int) else None,
     }
