@@ -266,6 +266,7 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
         rollback = Path(tempfile.mkdtemp(prefix=".restore-rollback-", dir=data_dir))
         moved_old = []
         installed = []
+        restored_file_count = 0
         committed = False
         try:
             with tarfile.open(backup_path, "r:gz") as archive:
@@ -298,6 +299,7 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
                         target.unlink(missing_ok=True)
                         raise
                     os.chmod(target, 0o600)
+                    restored_file_count += 1
 
             # Refuse to manipulate any pre-existing symlink in the data tree.
             for current, dirs, names in os.walk(data_dir, followlinks=False):
@@ -330,7 +332,7 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
             return {
                 "restored": True,
                 "filename": filename,
-                "file_count": backup["file_count"],
+                "file_count": restored_file_count,
                 "safety_checkpoint": checkpoint["filename"],
                 "models_preserved": True,
                 "backups_preserved": True,
