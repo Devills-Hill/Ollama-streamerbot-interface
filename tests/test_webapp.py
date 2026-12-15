@@ -1491,5 +1491,33 @@ class WebBackupCentreTests(unittest.TestCase):
                 self.assertEqual(json.loads((root / "settings.json").read_text())["temperature"], 0.4)
 
 
+    def test_complete_settings_inventory_and_atomic_bulk_update(self):
+        base = self._server()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            settings_path = root / "settings.json"
+            settings_path.write_text('{"temperature":0.7,"top_p":0.9}', encoding="utf-8")
+            with patch.object(webapp, "DATA_DIR", root), patch.object(webapp, "SETTINGS_FILE", settings_path), patch.object(webapp, "append_audit_event"):
+                inventory_request = urllib.request.Request(
+                    base + "/api/v1/settings/inventory",
+                    headers={"Authorization": "Bearer " + webapp.TOKEN},
+                )
+                with urllib.request.urlopen(inventory_request, timeout=3) as response:
+                    inventory = json.loads(response.read())["settings"]
+                self.assertEqual({item["key"] for item in inventory}, set(webapp.SAFE_SETTINGS))
+                update = urllib.request.Request(
+                    base + "/api/v1/settings/bulk",
+                    data=json.dumps({"changes": {"temperature": 0.5}, "reset_keys": ["top_p"]}).encode(),
+                    method="POST",
+                    headers={"Authorization": "Bearer " + webapp.TOKEN, "Content-Type": "application/json"},
+                )
+                with urllib.request.urlopen(update, timeout=3) as response:
+                    result = json.loads(response.read())
+                saved = json.loads(settings_path.read_text())
+                self.assertEqual(saved["temperature"], 0.5)
+                self.assertNotIn("top_p", saved)
+                self.assertEqual(result["reset_keys"], ["top_p"])
+
+
 if __name__ == "__main__":
     unittest.main()
