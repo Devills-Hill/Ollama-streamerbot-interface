@@ -14,7 +14,8 @@ def update_status(data_dir: Path) -> dict:
             version = (Path(__file__).parent / "VERSION").read_text(encoding="utf-8").strip()
         except OSError:
             version = "unknown"
-    backups = list_backups(data_dir)
+    backup_dir = Path(data_dir) / "backups"
+    backups = list_backups(data_dir) if backup_dir.exists() else []
     return {
         "version": version,
         "branch": os.environ.get("APP_BRANCH", "unknown"),
