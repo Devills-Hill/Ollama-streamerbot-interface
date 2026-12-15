@@ -88,7 +88,8 @@ class BackupSchedulerTests(unittest.TestCase):
             real_read = backup_scheduler.read_backup_schedule
             def tracked_read(path):
                 result = real_read(path)
-                saver_read_finished.set()
+                if threading.current_thread().name == "schedule-saver":
+                    saver_read_finished.set()
                 return result
 
             def fake_backup(path):
@@ -116,7 +117,7 @@ class BackupSchedulerTests(unittest.TestCase):
                 worker = threading.Thread(target=run_backup)
                 worker.start()
                 self.assertTrue(backup_started.wait(2))
-                saver = threading.Thread(target=save_schedule)
+                saver = threading.Thread(target=save_schedule, name="schedule-saver")
                 saver.start()
                 self.assertFalse(saver_read_finished.wait(0.2))
                 allow_backup_to_finish.set()
