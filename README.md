@@ -22,7 +22,7 @@ The System tab includes a complete supported-settings inventory with search, bac
 
 Configuration profiles support built-in Normal Streaming, Quiet Stream, High Energy, Offline Testing and Low Resource templates, plus create/update/duplicate/import/export/delete and a before/after apply preview. Profiles contain only allowlisted non-secret application settings and validated hardware preferences.
 
-The Personality tab includes a prompt laboratory with saved drafts, effective-prompt inspection and local A/B response previews. These previews are local inference only and do not send public chat or execute actions. The System tab also contains a resumable setup wizard, capability/dependency manager, safe connection checks and privacy-preserving 30-day aggregate usage analytics.
+The Personality tab includes a prompt laboratory with saved drafts, effective-prompt inspection and local A/B response previews. A read-only Update Centre reports the installed build and can create verified pre-update checkpoints; remote release checks remain disabled until an authenticated private-repository release source is configured. These previews are local inference only and do not send public chat or execute actions. The System tab also contains a resumable setup wizard, capability/dependency manager, safe connection checks and privacy-preserving 30-day aggregate usage analytics.
 
 ### Dashboard-managed hardware and inference settings
 
