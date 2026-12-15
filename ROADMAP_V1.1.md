@@ -752,3 +752,11 @@ V1.1 is not complete merely because controls exist. It is complete when the repo
 - [x] Update sidebar links and default destinations; keep the common workspace controller and settings-search routing.
 - [x] Source-level structure check: 30 sidebar links resolve to 30 non-overview panels, no duplicate element IDs, no orphaned panels, and balanced section tags. Existing Streamer.bot guarded-actions panel intentionally has a summary rather than a heading.
 - [ ] Browser-check model download/search/cancel/select/remove/override flows and viewer profile/digest/timeline/facts/continuity flows at desktop, tablet and mobile widths. No tests or deployment performed for this refinement.
+
+### December 15, 2026 — Sidebar markup and accessibility correction
+
+- [x] Correct the Models and Memory secondary navigation links so they render inside their respective visible sidebar groups rather than outside the navigation near settings search.
+- [x] Separate the six primary ARIA tabs into a dedicated tablist; keep secondary workspace links in the labelled navigation region, with named groups for each section.
+- [x] Preserve keyboard arrow/Home/End behaviour for the six primary tabs and existing workspace click/persistence logic.
+- [x] Recheck source structure: all five secondary navigation groups exist, all 30 workspace links map to 30 panels, no duplicate element IDs or stray workspace links remain, and navigation divs are balanced.
+- [ ] Browser-check screen-reader announcements, keyboard focus, active-state styling and desktop/tablet/mobile layouts before deployment. No browser tests or deployment performed.
