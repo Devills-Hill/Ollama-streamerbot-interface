@@ -101,8 +101,8 @@ limit = metadata.get("context_length")
 if isinstance(limit, int) and int(sys.argv[2]) > limit:
     raise SystemExit(f"Configured context {sys.argv[2]} exceeds model limit {limit}.")
 ' "$MODEL_FILE" "$HARDWARE_CONTEXT" >/dev/null || fail "Selected model metadata is invalid or configured context exceeds its declared limit."
-export LLAMA_THREADS="$HARDWARE_THREADS" LLAMA_GPU_LAYERS="$HARDWARE_GPU_LAYERS" LLAMA_CONTEXT_SIZE="$HARDWARE_CONTEXT"
-info "Using dashboard inference settings: mode=$HARDWARE_MODE threads=$LLAMA_THREADS GPU-layers=$LLAMA_GPU_LAYERS context=$LLAMA_CONTEXT_SIZE"
+export LLAMA_THREADS="$HARDWARE_THREADS" LLAMA_GPU_LAYERS="$HARDWARE_GPU_LAYERS" LLAMA_CONTEXT_SIZE="$HARDWARE_CONTEXT" LLAMA_PARALLEL="$HARDWARE_PARALLEL"
+info "Using dashboard inference settings: mode=$HARDWARE_MODE threads=$LLAMA_THREADS GPU-layers=$LLAMA_GPU_LAYERS context=$LLAMA_CONTEXT_SIZE parallel=$LLAMA_PARALLEL"
 
 # If neither the dashboard nor MODEL_FILE selected a path, recover an existing
 # model from the persistent volume. LLAMA_MODEL is a model identifier, but when
