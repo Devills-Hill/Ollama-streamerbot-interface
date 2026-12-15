@@ -18,6 +18,8 @@ def _empty_day() -> dict:
         "inference_requests": 0, "inference_successes": 0, "inference_failures": 0,
         "prompt_tokens": 0, "completion_tokens": 0, "token_reports": 0,
         "inference_ms_total": 0, "inference_ms_max": 0,
+        "prompt_speed_milli_total": 0, "prompt_speed_reports": 0,
+        "completion_speed_milli_total": 0, "completion_speed_reports": 0,
         "chat_messages_received": 0, "chat_messages_sent": 0, "event_reactions_sent": 0, "proactive_messages_sent": 0, "suppressed_outputs": 0,
         "actions_executed": 0, "offline_previews": 0,
         "chat_inferences": 0, "event_inferences": 0, "proactive_inferences": 0, "preview_inferences": 0,
@@ -97,6 +99,16 @@ def record_inference(data_dir: Path, response: object, elapsed_ms: int,
         changes["completion_tokens"] = completion
     if isinstance(prompt, int) or isinstance(completion, int):
         changes["token_reports"] = 1
+    timings = response.get("timings", {}) if isinstance(response, dict) else {}
+    if isinstance(timings, dict):
+        prompt_speed = timings.get("prompt_per_second")
+        completion_speed = timings.get("predicted_per_second")
+        if isinstance(prompt_speed, (int, float)) and not isinstance(prompt_speed, bool) and prompt_speed >= 0:
+            changes["prompt_speed_milli_total"] = int(round(prompt_speed * 1000))
+            changes["prompt_speed_reports"] = 1
+        if isinstance(completion_speed, (int, float)) and not isinstance(completion_speed, bool) and completion_speed >= 0:
+            changes["completion_speed_milli_total"] = int(round(completion_speed * 1000))
+            changes["completion_speed_reports"] = 1
     _update(data_dir, changes)
 
 
@@ -144,6 +156,14 @@ def read_analytics(data_dir: Path, days: int = 14) -> dict:
         if totals["inference_requests"] else 0
     )
     totals["token_count"] = totals["prompt_tokens"] + totals["completion_tokens"]
+    totals["prompt_tokens_per_second"] = (
+        round(totals["prompt_speed_milli_total"] / totals["prompt_speed_reports"] / 1000, 2)
+        if totals["prompt_speed_reports"] else None
+    )
+    totals["completion_tokens_per_second"] = (
+        round(totals["completion_speed_milli_total"] / totals["completion_speed_reports"] / 1000, 2)
+        if totals["completion_speed_reports"] else None
+    )
     return {
         "period_days": days, "retention_days": _RETENTION_DAYS,
         "totals": totals, "daily": entries,
