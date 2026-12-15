@@ -755,7 +755,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
 
     @staticmethod
     def _event_category(event_type: str) -> str:
-        name = re.sub(r"[_\\-\\s]", "", str(event_type or "").casefold())
+        name = re.sub(r"[_\-\s]", "", str(event_type or "").casefold())
         if any(token in name for token in ("hypetrain", "goal", "poll", "prediction", "milestone")):
             return "milestone"
         if any(token in name for token in ("scenechange", "sourcevisibility", "recordingstart", "recordingstop")):
@@ -783,7 +783,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             "reward", "goal", "current", "target", "poll", "prediction", "title",
             "duration", "scenename", "scene_name", "currentscene", "source",
             "sourcename", "eventname", "gamename", "game", "streamtitle",
-            "count", "viewercount", "message", "text",
+            "count", "viewercount",
         }
         values: list[str] = []
         def visit(item: Any, depth: int = 0) -> None:
