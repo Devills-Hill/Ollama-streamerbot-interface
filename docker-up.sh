@@ -83,10 +83,10 @@ HARDWARE_SETTINGS="$(docker compose exec -T backend python -c '
 from pathlib import Path
 from hardware_detection import read_hardware_settings
 settings = read_hardware_settings(Path("/data"))
-print("|".join(str(settings[key]) for key in ("tuning_mode", "backend_mode", "cpu_threads", "gpu_layers", "context_size")))
+print("|".join(str(settings[key]) for key in ("tuning_mode", "backend_mode", "cpu_threads", "gpu_layers", "context_size", "parallel")))
 ' 2>/dev/null)" || fail "Could not read validated hardware settings from the backend data volume."
-IFS='|' read -r HARDWARE_TUNING HARDWARE_MODE HARDWARE_THREADS HARDWARE_GPU_LAYERS HARDWARE_CONTEXT <<< "$HARDWARE_SETTINGS"
-[[ "$HARDWARE_THREADS" =~ ^[0-9]+$ && "$HARDWARE_GPU_LAYERS" =~ ^[0-9]+$ && "$HARDWARE_CONTEXT" =~ ^[0-9]+$ ]] || fail "Dashboard hardware settings are invalid."
+IFS='|' read -r HARDWARE_TUNING HARDWARE_MODE HARDWARE_THREADS HARDWARE_GPU_LAYERS HARDWARE_CONTEXT HARDWARE_PARALLEL <<< "$HARDWARE_SETTINGS"
+[[ "$HARDWARE_THREADS" =~ ^[0-9]+$ && "$HARDWARE_GPU_LAYERS" =~ ^[0-9]+$ && "$HARDWARE_CONTEXT" =~ ^[0-9]+$ && "$HARDWARE_PARALLEL" =~ ^[1-4]$ ]] || fail "Dashboard hardware settings are invalid."
 
 docker compose exec -T backend python -c '
 import sys
