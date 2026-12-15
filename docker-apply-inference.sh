@@ -33,10 +33,10 @@ HARDWARE_SETTINGS="$(docker compose exec -T backend python -c '
 from pathlib import Path
 from hardware_detection import read_hardware_settings
 settings = read_hardware_settings(Path("/data"))
-print("|".join(str(settings[key]) for key in ("tuning_mode", "backend_mode", "cpu_threads", "gpu_layers", "context_size")))
+print("|".join(str(settings[key]) for key in ("tuning_mode", "backend_mode", "cpu_threads", "gpu_layers", "context_size", "parallel")))
 ' 2>/dev/null)" || fail "Could not read validated hardware settings from the running backend."
-IFS='|' read -r HARDWARE_TUNING HARDWARE_MODE HARDWARE_THREADS HARDWARE_GPU_LAYERS HARDWARE_CONTEXT <<< "$HARDWARE_SETTINGS"
-[[ "$HARDWARE_THREADS" =~ ^[0-9]+$ && "$HARDWARE_GPU_LAYERS" =~ ^[0-9]+$ && "$HARDWARE_CONTEXT" =~ ^[0-9]+$ ]] || fail "Saved hardware settings are invalid."
+IFS='|' read -r HARDWARE_TUNING HARDWARE_MODE HARDWARE_THREADS HARDWARE_GPU_LAYERS HARDWARE_CONTEXT HARDWARE_PARALLEL <<< "$HARDWARE_SETTINGS"
+[[ "$HARDWARE_THREADS" =~ ^[0-9]+$ && "$HARDWARE_GPU_LAYERS" =~ ^[0-9]+$ && "$HARDWARE_CONTEXT" =~ ^[0-9]+$ && "$HARDWARE_PARALLEL" =~ ^[1-4]$ ]] || fail "Saved hardware settings are invalid."
 
 SELECTED_MODEL="$(docker compose exec -T backend python -c '
 import json
@@ -81,7 +81,7 @@ PREVIOUS_SETTINGS="$(docker compose exec -T backend python -c '
 from pathlib import Path
 from hardware_detection import read_applied_hardware_settings
 settings = read_applied_hardware_settings(Path("/data"))
-print("|".join(str(settings[key]) for key in ("tuning_mode", "backend_mode", "cpu_threads", "gpu_layers", "context_size")) if settings else "")
+print("|".join(str(settings[key]) for key in ("tuning_mode", "backend_mode", "cpu_threads", "gpu_layers", "context_size", "parallel")) if settings else "")
 ' 2>/dev/null)" || fail "Could not read the last known-good inference settings."
 if [[ -n "$PREVIOUS_SETTINGS" ]]; then
   IFS='|' read -r PREVIOUS_TUNING PREVIOUS_MODE PREVIOUS_THREADS PREVIOUS_GPU_LAYERS PREVIOUS_CONTEXT <<< "$PREVIOUS_SETTINGS"
@@ -146,6 +146,7 @@ export MODEL_FILE
 export LLAMA_THREADS="$HARDWARE_THREADS"
 export LLAMA_GPU_LAYERS="$HARDWARE_GPU_LAYERS"
 export LLAMA_CONTEXT_SIZE="$HARDWARE_CONTEXT"
+export LLAMA_PARALLEL="$HARDWARE_PARALLEL"
 
 info "Applying inference settings: mode=$HARDWARE_MODE threads=$LLAMA_THREADS GPU-layers=$LLAMA_GPU_LAYERS context=$LLAMA_CONTEXT_SIZE"
 info "Recreating only the llama.cpp service. Backend and persistent volumes remain untouched."
