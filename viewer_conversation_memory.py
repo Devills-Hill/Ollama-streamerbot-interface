@@ -1,6 +1,6 @@
 """Persistent, isolated conversation history and compact digests for Twitch viewers."""
 from __future__ import annotations
-import json, os, re, stat, tempfile, threading, time
+import json, math, os, re, stat, tempfile, threading, time
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +12,17 @@ _MAX_CONTEXT_CHARS = 3000
 _MAX_SUMMARY_ITEMS = 12
 _MAX_SUMMARY_CHARS = 2200
 _MAX_SUMMARY_ITEM_CHARS = 180
+
+
+def _safe_timestamp(value: object) -> float:
+    """Normalize corrupt/non-finite persisted timestamps without breaking memory reads."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return 0.0
+    try:
+        timestamp = float(value)
+    except (OverflowError, ValueError):
+        return 0.0
+    return timestamp if math.isfinite(timestamp) else 0.0
 
 
 def _identity(user_id: str) -> str:
@@ -52,7 +63,7 @@ def _read(path: Path, retention_days: int = 0) -> list[dict[str, Any]]:
         if isinstance(item, dict) and item.get("role") in {"user", "assistant"} and isinstance(item.get("content"), str):
             result.append({
                 "role": item["role"], "display": str(item.get("display") or "")[:100],
-                "content": item["content"][:1000], "timestamp": float(item.get("timestamp", 0)), "pinned": bool(item.get("pinned", False)),
+                "content": item["content"][:1000], "timestamp": _safe_timestamp(item.get("timestamp", 0)), "pinned": bool(item.get("pinned", False)),
             })
     return result
 
