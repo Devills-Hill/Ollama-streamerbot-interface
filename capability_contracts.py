@@ -59,7 +59,7 @@ class ActionHandler(Protocol):
 def validate_capability_manifest(value: object) -> dict:
     required = {
         "schema_version", "id", "version", "type", "dependencies",
-        "config_schema", "permissions", "description", "supported",
+        "config_schema", "compatibility", "permissions", "description", "supported",
     }
     if not isinstance(value, dict) or set(value) != required:
         raise ValueError("Capability manifest has missing or unsupported fields.")
@@ -80,6 +80,12 @@ def validate_capability_manifest(value: object) -> dict:
         raise ValueError("Capability dependencies must be unique.")
     if not isinstance(value["config_schema"], dict) or len(value["config_schema"]) > 64:
         raise ValueError("Capability configuration schema must be a bounded declarative object.")
+    compatibility = value["compatibility"]
+    if not isinstance(compatibility, dict) or set(compatibility) != {"minimum_app_version", "maximum_app_version"}:
+        raise ValueError("Capability compatibility declaration is invalid.")
+    for version_key in ("minimum_app_version", "maximum_app_version"):
+        if not isinstance(compatibility[version_key], str) or not re.fullmatch(r"[0-9]+\\.[0-9]+\\.[0-9]+", compatibility[version_key]):
+            raise ValueError("Capability compatibility versions must use semantic version format.")
     permissions = value["permissions"]
     if not isinstance(permissions, list) or len(permissions) > len(ALLOWED_PERMISSIONS):
         raise ValueError("Capability permissions must be a bounded list.")
@@ -118,6 +124,7 @@ def builtin_capability_manifests() -> list[dict]:
             "type": kind,
             "dependencies": list(dependencies),
             "config_schema": {},
+            "compatibility": {"minimum_app_version": "1.0.0", "maximum_app_version": "1.99.99"},
             "permissions": list(permissions),
             "description": description,
             "supported": True,
