@@ -1,9 +1,9 @@
 # Number 5 — Version 1.1 Roadmap
 
-**Status:** V1.1 development is complete on `develop`: all implementation checklist items are checked, including the repository-wide settings/UI reconciliation, hardware/model controls, configuration profiles, safety/recovery work and event-specific character reactions. Regression coverage has been added but has not been executed. The 29 remaining unchecked items below are validation and operator-acceptance tasks only. Deployed to the operator's test installation from `develop` on December 15, 2026; backend health, runtime import and Streamer.bot capability refresh have now been verified. Browser-wide, live event and automated regression validation remain outstanding. Not production-released.  
+**Status:** V1.1 implementation is complete on `develop`; all implementation checklist items are checked. The latest source includes the December 15 Streamer.bot dashboard refresh-name collision fix and its regression contract. Regression coverage has been added but has not been executed. The 29 remaining unchecked items below are validation and operator-acceptance tasks only. The operator's test installation was previously updated from `develop`; backend health, runtime import and the capability API response were verified there. The latest dashboard rendering fix has not yet been deployed, and browser-wide, live-event and automated regression validation remain outstanding. Not production-released.  
 **Target:** Make normal application setup and supported runtime configuration manageable from the dashboard, without requiring routine edits to `.env`, JSON, Python files or Docker Compose.  
 **Repository:** `fabianvdbussche-star/Ollama-streamerbot-interface`  
-**Policy:** Checklist items are marked complete only when their implementation is present in `develop`; validation status is tracked separately. Do not use GitHub Actions.
+**Policy:** Checklist items are marked complete only when their implementation is present in `develop`; validation status is tracked separately. Do not use GitHub Actions. Keep all remaining work in the validation checklist; do not deploy or run tests until explicitly requested.
 
 ## V1.1 implementation log
 
