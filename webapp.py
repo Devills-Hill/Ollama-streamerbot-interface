@@ -47,6 +47,7 @@ from prompt_lab import PROMPT_FIELDS, create_prompt_draft, delete_prompt_draft, 
 from capability_manager import build_capability_manifest
 from usage_analytics import delete_analytics, read_analytics
 from config_transfer import export_configuration, import_summary, validate_configuration_import
+from update_manager import create_pre_update_checkpoint, update_status
 from hardware_detection import (detect_hardware, hardware_snapshot, read_hardware_settings,
                                 save_hardware_settings, validate_hardware_settings)
 from config_profiles import (BUILTIN_PROFILE_TEMPLATES, PROFILE_FIELDS, clear_active_profile, create_profile, delete_profile, duplicate_profile,
@@ -695,6 +696,7 @@ def _append_audit_event_locked(event: str, metadata: dict | None = None) -> None
         "configuration_profile_applied", "configuration_profile_deleted",
         "setup_completed", "setup_reopened", "hardware_settings_saved",
         "configuration_imported", "settings_reset", "settings_bulk_updated",
+        "pre_update_backup_created",
     }:
         raise ValueError("Unsupported audit event.")
     safe_metadata = metadata or {}
@@ -1074,7 +1076,9 @@ class Handler(BaseHTTPRequestHandler):
         if not self.authorized():
             self.send_json(401, {"error": "Authentication required"})
             return
-        if self.path == "/api/v1/settings/inventory":
+        if self.path == "/api/v1/update/status":
+            self.send_json(200, update_status(DATA_DIR))
+        elif self.path == "/api/v1/settings/inventory":
             self.send_json(200, {"settings": settings_inventory()})
         elif self.path == "/api/v1/config/export":
             self.send_json(200, export_configuration(safe_settings(), read_hardware_settings(DATA_DIR)))
@@ -1296,7 +1300,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.request_host_is_local():
             self.send_json(421, {"error": "Request Host must be a local address"})
             return
-        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset", "/api/v1/settings/bulk", "/api/v1/analytics"}:
+        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset", "/api/v1/settings/bulk", "/api/v1/analytics", "/api/v1/update/prepare"}:
             self.send_json(404, {"error": "Unknown API endpoint"})
             return
         if not self.authorized():
@@ -1332,6 +1336,13 @@ class Handler(BaseHTTPRequestHandler):
             if length <= 0 or length > MAX_BODY:
                 raise ValueError("Request body is empty or too large")
             payload = json.loads(self.rfile.read(length))
+            if self.path == "/api/v1/update/prepare":
+                if not isinstance(payload, dict) or set(payload) != {"confirmation"} or payload["confirmation"] != "CREATE PRE-UPDATE BACKUP":
+                    raise PermissionError("Type CREATE PRE-UPDATE BACKUP to confirm.")
+                checkpoint = create_pre_update_checkpoint(DATA_DIR)
+                append_audit_event("pre_update_backup_created", {"filename": checkpoint["filename"]})
+                self.send_json(201, {"checkpoint": checkpoint})
+                return
             if self.path == "/api/v1/analytics":
                 if not isinstance(payload, dict) or set(payload) != {"action", "confirmation"} or payload["action"] != "delete":
                     raise ValueError("Analytics request must explicitly request deletion.")
