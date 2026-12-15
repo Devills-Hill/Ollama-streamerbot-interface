@@ -93,7 +93,7 @@ def build_capability_manifest(
         ["local-inference", "streamerbot-connection"], "Central permissions",
         "Replies are sent only when chat output is allowed, runtime is connected and no safety override is active.",
         "Emergency stop is active." if emergency_stop else ("Offline Test Mode is active." if offline else "Inference or Streamer.bot connection is unavailable."),
-        configured=bool(str(settings.get("bot_login", "")).strip()) and bool(str(settings.get("send_platform", "twitch")).strip()),
+        configured=bool(str(settings.get("bot_login", "saint_prototype_nr5")).strip()) and bool(str(settings.get("send_platform", "twitch")).strip()),
         permission_scope="public chat messages; gated by central permission and emergency stop",
         disconnected=not bot_ready)
     add("streamerbot-connection", "Streamer.bot connection", True,
