@@ -735,3 +735,11 @@ V1.1 is not complete merely because controls exist. It is complete when the repo
 - [x] Make Hardware & Inference a first-class navigation destination alongside the complete settings inventory, profiles, import/export, permissions, emergency stop, security, event categories, offline testing, updates, analytics, capabilities, diagnostics and backups.
 - [x] Keep the six primary destinations and existing panel IDs, controls, APIs and settings behaviour intact; selecting a System destination displays only its focused panel. The settings search now opens the matching System workspace before focusing its control.
 - [ ] Verify desktop/tablet/mobile navigation, keyboard accessibility, persisted active workspace and every panel's controls in the browser. No tests or deployment performed for this navigation change.
+
+### December 15, 2026 — Full dashboard sidebar information architecture
+
+- [x] Extend the focused left-sidebar workspace navigation beyond System: Personality now has separate Personality Controls, Character Identity and Prompt Laboratory destinations; Streamer.bot has separate connection/events, guarded actions and command/trigger discovery destinations.
+- [x] Add dedicated sidebar destinations for the GGUF Model Manager and Viewer Memory workspace while retaining the six established primary destinations.
+- [x] Route every workspace entry through one shared panel controller; preserve existing panel contents, control IDs, APIs and tab persistence. Settings search opens the owning workspace before focusing the matched control.
+- [x] Verify by source inspection that all 23 sidebar workspace links map to exactly one of the 23 non-overview panels, with no orphaned or duplicate destinations; the Overview wizard remains the default single panel.
+- [ ] Verify desktop/tablet/mobile presentation, keyboard and screen-reader navigation, panel switching, refresh persistence and all controls in a real browser. No tests or deployment performed for this navigation refinement.
