@@ -179,6 +179,8 @@ def read_profile(data_dir: Path, profile_id: str) -> dict:
         raise ValueError("Profile file is invalid or unsupported.")
     profile["name"] = _clean_name(profile.get("name"))
     profile.setdefault("hardware", {})
+    if isinstance(profile["hardware"], dict) and "parallel" not in profile["hardware"] and set(profile["hardware"]) == {"tuning_mode", "backend_mode", "cpu_threads", "gpu_layers", "context_size"}:
+        profile["hardware"]["parallel"] = 1
     profile.setdefault("character_profile", {})
     profile.setdefault("model_parameters", {})
     return profile
