@@ -1,6 +1,6 @@
 # Saint Prototypr NR5 — Roadmap
 
-**V1.1 status:** A December 15 source review found three implementation defects on `develop` (backup filename validation, network-allowlist preservation during restore, and applied parallel-slot persistence). These fixes and regression tests must be completed before the implementation phase is closed; operator validation and acceptance remain afterward. Stable V1 remains on `main`. Completed work includes the settings/startup inventory and apply-timing metadata, unified configuration overview, model-specific inference settings, hardware controls, backup/restore, safe setup previews, evidence-gated capabilities, central permissions/emergency stop, privacy-safe analytics, staged backend update/rollback/recovery (including candidate-image checkpoint compatibility and backend-only recovery safeguards), and release/compatibility notes. No V1.1 deployment or merge to `main` has been performed. The remaining gates are tracked in [ROADMAP_V1.1.md](ROADMAP_V1.1.md).
+**V1.1 status:** The three December 15 source-review defects on `develop` (backup filename validation, network-allowlist preservation during restore, and applied parallel-slot persistence) have been fixed and regression coverage added. Tests remain unexecuted by request; operator validation and acceptance remain afterward. Stable V1 remains on `main`. Completed work includes the settings/startup inventory and apply-timing metadata, unified configuration overview, model-specific inference settings, hardware controls, backup/restore, safe setup previews, evidence-gated capabilities, central permissions/emergency stop, privacy-safe analytics, staged backend update/rollback/recovery (including candidate-image checkpoint compatibility and backend-only recovery safeguards), and release/compatibility notes. No V1.1 deployment or merge to `main` has been performed. The remaining gates are tracked in [ROADMAP_V1.1.md](ROADMAP_V1.1.md).
 
 **Workflow boundary:** All development changes stay on `develop`. No deployment, build, test execution, merge to `main` or production restart has been performed. Regression coverage is added as work is completed; only final validation/acceptance remains. No GitHub Actions are used.
 
@@ -11,12 +11,12 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
 **Historical V1 roadmap completion: 98.24% (447/455 checklist items complete; V1.1 has its own separate validation checklist).**
-**V1.1 implementation:** Not yet closed. Three code-review findings are recorded at the top of `ROADMAP_V1.1.md`; fix and regression-test them before proceeding to the remaining validation/acceptance checklist. V1.1 has not been merged to `main` or deployed. See [ROADMAP_V1.1.md](ROADMAP_V1.1.md) for the remaining validation checklist.
+**V1.1 implementation:** The three code-review fixes and regression tests are now present on `develop`. Test execution and the remaining validation/acceptance checklist are still outstanding. V1.1 has not been merged to `main` or deployed. See [ROADMAP_V1.1.md](ROADMAP_V1.1.md) for the remaining validation checklist.
 
 
-### V1.1 code review — December 15, 2026
+### V1.1 code review fixes — December 15, 2026
 
-A source-level review of the V1.1 changes identified three implementation defects. They are recorded as open development tasks in [ROADMAP_V1.1.md](ROADMAP_V1.1.md): backup inspection/restore rejects generated archive names; successful restore can remove the active network allowlist; and inference apply records parallel slots as 1 regardless of the configured value. Fix these and add regression coverage before treating V1.1 as implementation-complete. Static review only; no tests, builds, deployments or production changes were performed. No GitHub Actions used.
+The three source-review defects have been fixed on `develop`, with regression coverage added: generated backup archives now pass inspection/restore filename validation; the active network allowlist survives restore unchanged; and successful/rollback inference apply markers persist the configured parallel-slot count. Test execution and remaining operator acceptance are still pending. No builds, deployments, production changes, merges to `main` or GitHub Actions were performed. Details are recorded in [ROADMAP_V1.1.md](ROADMAP_V1.1.md).
 
 
 ---
