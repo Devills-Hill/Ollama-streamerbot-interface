@@ -1849,3 +1849,10 @@ The isolated automated suite remains 650/650 passing, but that does not cover th
 - [x] Re-run the complete isolated three-batch suite. Completed December 14, 2026: 661/661 tests passed across 38 modules (221 + 220 + 220), zero failures, errors or skips. No production runtime code changed for this test-only correction.
 > **Verified and superseded:** OBS SceneChanged AI preview was deployed and operator-verified in Offline test mode on December 14, 2026; the generated preview appeared and no outbound chat/action occurred. See “AI-generated OBS scene-change test reactions” at the top.
 - No GitHub Actions used. No production services, persistent volumes or model files changed.
+### Streamer.bot capability discovery import hotfix — December 15, 2026
+
+- Diagnosed a live dashboard capability-refresh HTTP 500 using the operator-provided backend logs. `headless_runtime.py` contained a duplicated `_last_error_at` assignment with invalid indentation inside the capability-discovery exception handler. Python raised `IndentationError` when importing `HeadlessChatbotRuntime`, which also stopped automatic chatbot startup.
+- Removed the malformed duplicate assignment on `develop`; preserved read-only discovery and the disabled action-execution boundary.
+- Hotfix commit: `c7913b32da74e1a793ade5ef0b1f95ba552dc323`.
+- [ ] Test-host update, runtime startup, capability refresh, targeted regression and full-suite validation remain outstanding. Do not treat the source fix as deployed or tested.
+- No GitHub Actions used.
