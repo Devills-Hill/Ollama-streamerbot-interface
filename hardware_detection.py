@@ -81,9 +81,13 @@ def detect_hardware() -> dict:
 
 
 def validate_hardware_settings(payload: object, hardware: dict | None = None) -> dict:
-    if not isinstance(payload, dict) or set(payload) != {"backend_mode", "cpu_threads", "gpu_layers", "context_size"}:
-        raise ValueError("Hardware settings require backend_mode, cpu_threads, gpu_layers and context_size.")
+    if not isinstance(payload, dict) or set(payload) != {"tuning_mode", "backend_mode", "cpu_threads", "gpu_layers", "context_size"}:
+        raise ValueError("Hardware settings require tuning_mode, backend_mode, cpu_threads, gpu_layers and context_size.")
     hardware = hardware or detect_hardware()
+    if payload["tuning_mode"] not in {"automatic", "manual"}:
+        raise ValueError("tuning_mode must be automatic or manual.")
+    if payload["tuning_mode"] == "automatic":
+        return {"tuning_mode": "automatic", **hardware["recommendations"]}
     cores = int(hardware.get("cpu", {}).get("logical_cores", 1))
     if payload["backend_mode"] not in {"auto", "cpu", "cuda"}:
         raise ValueError("backend_mode must be auto, cpu or cuda.")
@@ -122,9 +126,7 @@ def read_hardware_settings(data_dir: Path) -> dict:
     hardware = detect_hardware()
     stored = _read_config(Path(data_dir) / "inference-hardware.json")
     if stored is None:
-        return validate_hardware_settings(hardware["recommendations"] | {
-            "backend_mode": hardware["recommendations"]["backend_mode"],
-        }, hardware)
+        return validate_hardware_settings({"tuning_mode": "automatic", **hardware["recommendations"]}, hardware)
     return validate_hardware_settings(stored.get("settings"), hardware)
 
 
