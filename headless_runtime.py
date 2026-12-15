@@ -10,6 +10,7 @@ import re
 import stat
 import threading
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
@@ -67,6 +68,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self._inference_lock = threading.Lock()
         self._logs: list[str] = []
         self._last_error = ""
+        self._last_error_at = ""
         self._handled_events = 0
         self._replies_sent = 0
         self._dropped_events = 0
@@ -274,6 +276,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 "proactive_messages_sent": self._proactive_sent,
                 "event_reactions_sent": self._event_reactions_sent,
                 "last_error": self._last_error,
+                "last_error_at": self._last_error_at,
                 "recent_logs": list(self._logs[-30:]),
             }
 
@@ -524,6 +527,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     with self._lock:
                         self.capability_status = "failed"
                         self._last_error = f"{type(exc).__name__}: {exc}"[:300]
+                    self._last_error_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+                        self._last_error_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
                     self._log(f"Streamer.bot capability discovery failed: {type(exc).__name__}")
             finally:
                 with self._lock:
