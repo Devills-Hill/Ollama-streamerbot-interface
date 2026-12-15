@@ -127,10 +127,10 @@ import sys
 from pathlib import Path
 from hardware_detection import mark_hardware_applied
 mark_hardware_applied(Path("/data"), {
-    "backend_mode": sys.argv[1], "cpu_threads": int(sys.argv[2]),
-    "gpu_layers": int(sys.argv[3]), "context_size": int(sys.argv[4]),
+    "tuning_mode": sys.argv[1], "backend_mode": sys.argv[2], "cpu_threads": int(sys.argv[3]),
+    "gpu_layers": int(sys.argv[4]), "context_size": int(sys.argv[5]),
 })
-' "$PREVIOUS_MODE" "$PREVIOUS_THREADS" "$PREVIOUS_GPU_LAYERS" "$PREVIOUS_CONTEXT" || fail "Previous llama.cpp settings are running but their applied marker could not be saved."
+' "$PREVIOUS_TUNING" "$PREVIOUS_MODE" "$PREVIOUS_THREADS" "$PREVIOUS_GPU_LAYERS" "$PREVIOUS_CONTEXT" || fail "Previous llama.cpp settings are running but their applied marker could not be saved."
   fail "New settings were rejected. The last known-good inference configuration was restored."
 }
 
@@ -157,8 +157,8 @@ import sys
 from pathlib import Path
 from hardware_detection import mark_hardware_applied
 mark_hardware_applied(Path("/data"), {
-    "backend_mode": sys.argv[1], "cpu_threads": int(sys.argv[2]),
-    "gpu_layers": int(sys.argv[3]), "context_size": int(sys.argv[4]),
+    "tuning_mode": sys.argv[1], "backend_mode": sys.argv[2], "cpu_threads": int(sys.argv[3]),
+    "gpu_layers": int(sys.argv[4]), "context_size": int(sys.argv[5]),
 })
 ' "$HARDWARE_TUNING" "$HARDWARE_MODE" "$LLAMA_THREADS" "$LLAMA_GPU_LAYERS" "$LLAMA_CONTEXT_SIZE" || fail "llama.cpp is healthy but the applied-settings marker could not be saved."
 
