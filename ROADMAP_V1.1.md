@@ -29,6 +29,13 @@
 - [x] Add focused backup, diagnostics, permission, emergency-stop and runtime regression tests. **No tests have been executed**, as requested; all execution/browser/target-host acceptance remains in the final validation phase.
 - [x] Package new modules in the backend image definition. No image was built, no service was deployed/restarted, and no production data/model volume was accessed.
 
+### December 15, 2026 — Analytics reporting and export
+
+- [x] Add selectable 7-, 14- and 30-day reporting periods and a privacy-safe CSV export generated in the browser.
+- [x] Record aggregate incoming chat counts, inference requests/successes/failures, outbound chat, event/proactive messages, actions and Offline-suppressed previews; token/latency values are included only when available.
+- [x] Keep analytics opt-in, aggregate-only, bounded to 30 days and deletable with exact confirmation. No chat text, prompts, viewer IDs or names are recorded.
+- [x] Add regression coverage for incoming and suppressed counters. Tests remain unexecuted by request.
+
 ### December 15, 2026 — Prompt laboratory versioning
 
 - [x] Add update-in-place for saved prompt drafts while retaining a bounded history of the previous ten versions.
@@ -306,13 +313,13 @@ The following capabilities extend the configuration work above. Their checklist 
 
 ### 16. Usage and performance analytics — Medium
 
-- [ ] Provide an overview of messages received/responded to, event reactions, inference latency, token usage and failures where those metrics are available.
-- [ ] Show trends over selectable time ranges without implying precision beyond the underlying measurements.
+- [x] Provide aggregate counts for incoming/outgoing chat, event/proactive messages, inference latency, token usage when reported, actions, Offline-suppressed previews and inference failures.
+- [x] Show daily trends over selectable 7-, 14- and 30-day ranges; report token and latency limitations where the model does not expose usage data.
 - [ ] Include model/backend utilisation and resource trends where supported by reliable telemetry.
 - [ ] Distinguish generated, suppressed, failed and successfully delivered responses.
-- [ ] Make collection optional/configurable where appropriate and explain what is recorded.
-- [ ] Minimise viewer-identifying data; do not turn analytics into unnecessary viewer profiling or expose private conversation content.
-- [ ] Provide bounded retention, clear deletion controls and privacy-safe exports.
+- [x] Make collection optional through a dashboard toggle and explain that only aggregate counters/tokens/latency are stored.
+- [x] Store no viewer identifiers, names, chat text, prompts or model responses; analytics are aggregate-only.
+- [x] Enforce 30-day rolling retention, provide exact-confirmation deletion and export aggregate CSV without private conversation data.
 - [ ] Ensure analytics collection does not materially degrade inference or the running bot.
 
 ### 17. First-time setup and recovery wizard — High
