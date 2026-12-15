@@ -58,6 +58,7 @@ from config_profiles import (BUILTIN_PROFILE_TEMPLATES, PROFILE_FIELDS, clear_ac
                              list_profiles, profile_apply_summary, read_profile,
                              save_profile, set_active_profile)
 from model_manager import (DownloadCancelled, download_gguf, estimate_model_suitability, get_model_details, list_gguf_files, normalize_hf_repo_reference, remove_downloaded_model, search_gguf_models, inspect_gguf_file, validate_repo_path)
+from network_access import client_allowed, read_allowed_networks, save_allowed_networks
 
 LOG = logging.getLogger("saint-web")
 DATA_DIR = Path(os.environ.get("APP_DATA_DIR", "/data"))
@@ -817,7 +818,7 @@ def _append_audit_event_locked(event: str, metadata: dict | None = None) -> None
         "configuration_imported", "settings_reset", "settings_bulk_updated",
         "pre_update_backup_created", "model_removed",
         "character_profile_saved", "character_profile_restored",
-        "dashboard_token_rotated",
+        "dashboard_token_rotated", "network_allowlist_updated",
     }:
         raise ValueError("Unsupported audit event.")
     safe_metadata = metadata or {}
@@ -1123,6 +1124,11 @@ class Handler(BaseHTTPRequestHandler):
             return False
 
     def authorized(self) -> bool:
+        try:
+            if not client_allowed(DATA_DIR, self.client_address[0]):
+                return False
+        except (OSError, ValueError):
+            return False
         if WEB_AUTH_MODE == "lan":
             try:
                 address = ipaddress.ip_address(self.client_address[0])
@@ -1203,6 +1209,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(200, {"profile": read_character_profile(DATA_DIR), "versions": list_character_profile_versions(DATA_DIR)})
         elif self.path == "/api/v1/character/profile/versions":
             self.send_json(200, {"versions": list_character_profile_versions(DATA_DIR)})
+        elif self.path == "/api/v1/security/network-allowlist":
+            self.send_json(200, {"networks": read_allowed_networks(DATA_DIR), "client_ip": self.client_address[0]})
         elif self.path == "/api/v1/update/status":
             self.send_json(200, update_status(DATA_DIR))
         elif self.path == "/api/v1/settings/inventory":
@@ -1449,7 +1457,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.request_host_is_local():
             self.send_json(421, {"error": "Request Host must be a local address"})
             return
-        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/remove", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/backups/schedule", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset", "/api/v1/settings/bulk", "/api/v1/analytics", "/api/v1/update/prepare", "/api/v1/character/profile", "/api/v1/character/profile/restore", "/api/v1/security/token/rotate"}:
+        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/remove", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/backups/schedule", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset", "/api/v1/settings/bulk", "/api/v1/analytics", "/api/v1/update/prepare", "/api/v1/character/profile", "/api/v1/character/profile/restore", "/api/v1/security/token/rotate", "/api/v1/security/network-allowlist"}:
             self.send_json(404, {"error": "Unknown API endpoint"})
             return
         if not self.authorized():
@@ -1485,6 +1493,15 @@ class Handler(BaseHTTPRequestHandler):
             if length <= 0 or length > MAX_BODY:
                 raise ValueError("Request body is empty or too large")
             payload = json.loads(self.rfile.read(length))
+            if self.path == "/api/v1/security/network-allowlist":
+                if not isinstance(payload, dict) or set(payload) != {"networks", "confirmation"}:
+                    raise ValueError("Network allowlist update requires networks and confirmation.")
+                networks = save_allowed_networks(
+                    DATA_DIR, payload["networks"], self.client_address[0], payload["confirmation"],
+                )
+                append_audit_event("network_allowlist_updated", {"entry_count": len(networks)})
+                self.send_json(200, {"networks": networks, "client_ip": self.client_address[0]})
+                return
             if self.path == "/api/v1/security/token/rotate":
                 if not isinstance(payload, dict) or set(payload) != {"confirmation"} or payload["confirmation"] != "ROTATE DASHBOARD TOKEN":
                     raise PermissionError("Type ROTATE DASHBOARD TOKEN to confirm.")
