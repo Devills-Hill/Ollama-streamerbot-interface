@@ -1907,3 +1907,9 @@ The isolated automated suite remains 650/650 passing, but that does not cover th
 - [x] Preserve normal active-tab and active-workspace persistence when the stored panel still exists and belongs to the selected tab.
 - [x] Source-level verification confirms all six primary tabs map to the 31 workspace panels' owning tab semantics; all 30 sidebar links still map to a panel; no duplicate IDs or missing panel labels were found. The Streamer.bot Guarded Actions panel intentionally uses a summary rather than a heading.
 - [ ] Real-browser verification of refresh restoration, deliberately stale session storage, keyboard/screen-reader operation and responsive layouts remains part of final acceptance. No browser tests or deployment performed for this fix.
+
+### December 15, 2026 — Sidebar navigation regression coverage
+
+- [x] Extend `tests/test_web_ui_contracts.py` with static contracts for the six primary tabs, five secondary navigation groups, all 30 workspace-link-to-panel mappings, unique workspace panel IDs, mobile navigation hooks, keyboard navigation and persisted workspace selection.
+- [x] Add a regression contract for invalid, removed or cross-tab session-persisted workspace IDs falling back to the valid default panel.
+- [ ] Execute the UI contract tests and full isolated suite during the planned final validation phase; tests were added but not run as part of this development-only pass.
