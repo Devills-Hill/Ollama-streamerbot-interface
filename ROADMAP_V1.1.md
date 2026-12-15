@@ -8,6 +8,7 @@
 ## V1.1 implementation log
 
 ### December 15, 2026 — Explicit response outcome analytics
+- [x] Add runtime-level regression coverage proving an emergency-stop suppression and a failed SendMessage transport are counted separately without recording message contents.
 
 - [x] Separate generated responses, successfully delivered messages, permission/emergency-stop/Offline-suppressed outputs and delivery failures from inference failures.
 - [x] Record delivery outcomes at the actual SendMessage boundary for addressed chat, event reactions and proactive messages; count remaining chunks when a response is suppressed or abandoned.
