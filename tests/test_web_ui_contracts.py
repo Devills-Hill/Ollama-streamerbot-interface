@@ -65,13 +65,13 @@ class WebUIContractTests(unittest.TestCase):
         nav = self.html[nav_start:nav_end]
         links = re.findall(r'data-workspace-panel-link="([^"]+)"', nav)
         panels = re.findall(
-            r'<section\\b(?=[^>]*\\bdata-workspace-panel)([^>]*)>',
+            r'<section\b(?=[^>]*\bdata-workspace-panel)([^>]*)>',
             self.html,
         )
         panel_ids = [
             match.group(1)
             for attributes in panels
-            if (match := re.search(r'\\bid="([^"]+)"', attributes))
+            if (match := re.search(r'\bid="([^"]+)"', attributes))
         ]
         self.assertEqual(len(links), 31)
         self.assertEqual(len(links), len(set(links)))
