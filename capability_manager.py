@@ -23,7 +23,14 @@ def build_capability_manifest(
     action_permission = settings.get("action_execution_enabled") is True
     event_permission = settings.get("event_reactions_enabled") is True
     action_ids = _json_list(settings.get("action_allowlist_json", "[]"))
-    events = _json_list(settings.get("stream_events_json", "[]"))
+    try:
+        events = json.loads(settings.get("stream_events_json", "{}"))
+    except (TypeError, ValueError):
+        events = {}
+    event_count = (
+        sum(len(value) for value in events.values() if isinstance(value, list))
+        if isinstance(events, dict) else len(events) if isinstance(events, list) else 0
+    )
     response_events = settings.get("event_response_events_json", "{}")
     try:
         response_events = json.loads(response_events) if isinstance(response_events, str) else response_events
@@ -57,11 +64,11 @@ def build_capability_manifest(
         streamerbot.get("connected") is True, [], "Streamer.bot",
         "Authenticated WebSocket and subscription readiness.")
     add("event-reactions", "Streamer.bot event reactions", event_permission and selected_response_count > 0,
-        bot_ready and bool(events) and (offline or (not emergency_stop and chat_permission)), ["streamerbot-connection"], "Central permissions",
-        f"{selected_response_count} response event(s) configured; {len(events)} event subscription group(s).",
+        bot_ready and event_count > 0 and (offline or (not emergency_stop and chat_permission)), ["streamerbot-connection"], "Central permissions",
+        f"{selected_response_count} response event(s) configured; {event_count} subscribed event(s).",
         "Emergency stop is active." if emergency_stop else "Enable event reactions and select response events.")
-    add("obs-events", "OBS event integration", bool(events) and bot_ready,
-        bot_ready and bool(events), ["streamerbot-connection"], "Streamer.bot",
+    add("obs-events", "OBS event integration", event_count > 0 and bot_ready,
+        bot_ready and event_count > 0, ["streamerbot-connection"], "Streamer.bot",
         "OBS and other subscribed events are delivered through Streamer.bot.")
     add("streamerbot-actions", "Allowlisted Streamer.bot actions", action_permission and bool(action_ids),
         bot_ready and bool(action_ids) and not emergency_stop and not offline,
