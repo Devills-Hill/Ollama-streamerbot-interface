@@ -13,7 +13,7 @@
 - [x] Verify the backend container is running and Docker health is healthy; confirm /app/VERSION reports 1.1.0-dev.
 - [x] Verify llama.cpp remains running, Streamer.bot 1.0.7 connects, event subscriptions are acknowledged, and capability discovery completes with 6/6 endpoints available.
 - [x] Verify the source checkout is clean on develop at the deployed commit and create the correctly named rollback alias ollama-streamerbot-interface-backend:rollback-c95579e-20261215T144847Z; both rollback aliases resolve to the preserved previous image ID sha256:6a63b730fb099a3b1fcf31bd8fb50f7be0cfd15392a55b0217a22b5bd59a08a2.
-- [ ] Continue browser, runtime, live-event and automated regression validation. Deployment health is not proof of full V1.1 acceptance; automated tests have not been run. This remains a test installation, not a production release.
+- [x] Record the successful backend-only test-install deployment and health smoke check. Browser, runtime, live-event and automated regression validation remain tracked in the consolidated outstanding checklist; deployment health is not full V1.1 acceptance. This remains a test installation, not a production release.
 
 ### December 15, 2026 — Finvista-inspired System workspace redesign
 
