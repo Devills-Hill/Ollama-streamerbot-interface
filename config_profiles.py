@@ -193,6 +193,8 @@ def list_profiles(data_dir: Path) -> list[dict]:
                 "created_at": profile.get("created_at", ""),
                 "updated_at": profile.get("updated_at", ""),
                 "setting_count": len(profile["settings"]),
+                "hardware_setting_count": len(profile.get("hardware", {})),
+                "character_field_count": len(profile.get("character_profile", {})),
                 "active": profile["id"] == active,
             })
         except (OSError, ValueError, TypeError, json.JSONDecodeError):
