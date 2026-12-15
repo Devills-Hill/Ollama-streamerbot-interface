@@ -95,6 +95,21 @@ class HeadlessRuntimeTests(unittest.TestCase):
         )
         self.assertEqual(runtime.snapshot()["event_reactions_sent"], 1)
 
+    def test_event_reaction_can_skip_without_falling_back_to_a_canned_line(self):
+        runtime = self.make_runtime()
+        response = {"choices": [{"message": {"content": "[SKIP]"}}]}
+        with patch.object(runtime, "_model_id", return_value="nr5-local"), \\
+             patch("headless_runtime.llama_chat_completion", return_value=response), \\
+             patch("headless_runtime.llama_response_text", return_value="[SKIP]"):
+            generated = runtime._generate_event_reaction(
+                {"personality_state": "auto", "personality_intensity": 75,
+                 "humour_level": 70, "temperature": 0.9, "top_p": 0.9,
+                 "top_k": 40, "repeat_penalty": 1.1, "num_predict": 180,
+                 "inference_timeout": 30},
+                "Twitch", "AdBreakStarting", {"duration": 300},
+            )
+        self.assertEqual(generated, "")
+
     def test_event_reaction_prompt_includes_event_identity_and_context(self):
         runtime = self.make_runtime()
         answer = "A fresh, specific reaction."
