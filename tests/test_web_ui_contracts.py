@@ -99,6 +99,12 @@ class WebUIContractTests(unittest.TestCase):
         )
         self.assertIn("activateWorkspacePanel(restored);", self.html)
 
+    def test_sidebar_category_headings_are_prominent_and_top_clearance_is_reserved(self):
+        self.assertIn("Sidebar hierarchy and top clearance refinement", self.html)
+        self.assertIn("font-size:.78rem", self.html)
+        self.assertIn("font-weight:900", self.html)
+        self.assertIn("#dashboard>.tabs{padding-top:126px}", self.html)
+
     def test_sidebar_workspace_navigation_is_always_visible_and_responsive(self):
         self.assertIn("Always-visible, category-first navigation", self.html)
         self.assertIn("@media(max-width:860px)", self.html)
