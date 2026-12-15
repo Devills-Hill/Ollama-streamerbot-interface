@@ -26,9 +26,7 @@ PROFILE_FIELDS = {
     "action_execution_enabled", "action_allowlist_json", "action_cooldown_seconds",
     "offline_mode",
 }
-RESTART_KEYS = {
-    "model", "num_ctx", "stream_url", "stream_events_json",
-}
+RESTART_KEYS = {"stream_events_json"}
 
 BUILTIN_PROFILE_TEMPLATES = {
     "Normal Streaming": {
@@ -314,6 +312,9 @@ def profile_apply_summary(current: dict, candidate: dict,
                                       and candidate_character_profile != current_character_profile),
         "model_parameters_changed": (candidate_model_parameters is not None
                                     and candidate_model_parameters != current_model_parameters),
+        "model_reload_required": "model" in changed,
         "restart_required_keys": restart,
-        "takes_effect": "after llama.cpp/chatbot runtime restart" if restart else "on subsequent runtime operations",
+        "takes_effect": ("after llama.cpp/chatbot runtime restart" if restart else
+                         "after the selected model is reloaded" if "model" in changed else
+                         "on subsequent runtime operations"),
     }
