@@ -7,6 +7,12 @@
 
 ## V1.1 implementation log
 
+### December 15, 2026 — Deployment checkpoint compatibility correction
+
+- [x] Run the pre-update checkpoint command from the staged candidate image, not the currently running backend. This allows upgrades from stable V1 installations that predate the V1.1 backup/update modules while keeping the live backend online.
+- [x] Add source-contract regression coverage that prevents the deployment script from depending on V1.1 Python modules being present in the old running container.
+- [x] No deployment, build, test execution or production restart was performed.
+
 ### December 15, 2026 — Effective context compatibility correction
 - [x] Keep the compatibility endpoint available if optional hardware telemetry is unavailable, falling back to the legacy context target rather than failing the report.
 
