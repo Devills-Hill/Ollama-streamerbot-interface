@@ -623,7 +623,7 @@ $("config-apply").onclick=async()=>{
   const result=await api("/api/v1/config/import",{method:"POST",body:JSON.stringify({action:"apply",package:preview.packageData,confirmation})});
   $("config-transfer-status").textContent="Configuration imported. Safety backup: "+result.safety_checkpoint;
   $("config-transfer-summary").textContent=JSON.stringify(result.summary,null,2)+"\nRestart required: "+result.restart_required;
-  await refreshHardware();await refreshPermissions();await refreshProfiles();
+  await refreshHardware();await refreshPermissions();await refreshProfiles();await refreshCharacterProfile();
  }catch(error){$("config-transfer-status").textContent="Import failed: "+error.message}
 };
 async function refreshHardware(){
