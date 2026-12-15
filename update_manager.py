@@ -32,6 +32,7 @@ def update_status(data_dir: Path) -> dict:
         "automatic_deployment": False,
         "github_actions_used": False,
         "deployment_boundary": "The backend has no Docker socket. Updating/rebuilding services remains an explicit host-side operation.",
+        "recovery_method": "If the host deployment is interrupted, run ./docker-deploy.sh --recover from the repository root; the script retains the previous backend image and a private local recovery-state file.",
     }
 
 
