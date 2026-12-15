@@ -289,8 +289,15 @@ class WebSettingsTests(unittest.TestCase):
         restore_call = restore.index("restore_backup(DATA_DIR, payload[\"filename\"])")
         self.assertLess(lifecycle_lock, settings_lock)
         self.assertLess(settings_lock, restore_call)
+        for lock in (
+            "VIEWER_MEMORY_LOCK", "VIEWER_CONVERSATION_MEMORY_LOCK",
+            "CHANNEL_CONVERSATION_MEMORY_LOCK", "CHARACTER_CONTINUITY_LOCK",
+            "PROMPT_DRAFT_STORE_LOCK", "USAGE_ANALYTICS_LOCK", "BACKUP_SCHEDULE_LOCK",
+        ):
+            self.assertIn(lock, restore)
+            self.assertLess(restore.index(f"with ({'SETTINGS_LOCK'}"), restore.index(lock))
         self.assertEqual(restore.count("with RUNTIME_LOCK:"), 1)
-        self.assertEqual(restore.count("with SETTINGS_LOCK:"), 1)
+        self.assertEqual(restore.count("with (SETTINGS_LOCK"), 1)
 
     def test_only_allowlisted_settings_are_exposed(self):
         webapp.SETTINGS_FILE.write_text(
