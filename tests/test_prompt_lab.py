@@ -71,6 +71,59 @@ class PromptDraftTests(unittest.TestCase):
                 create_prompt_draft(Path(directory), "Too long", {"custom_instructions": "x" * 4001})
 
 
+
+    def test_concurrent_updates_preserve_each_prompt_version(self):
+        import threading
+        from unittest.mock import patch
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            draft = create_prompt_draft(root, "Concurrent", {"custom_instructions": "v1"})
+            first_write_started = threading.Event()
+            allow_first_write = threading.Event()
+            second_read_started = threading.Event()
+            errors = []
+            real_write = prompt_lab._write
+            real_read = prompt_lab.read_prompt_draft
+
+            def controlled_write(path, payload):
+                if payload.get("version") == 2:
+                    first_write_started.set()
+                    if not allow_first_write.wait(5):
+                        raise TimeoutError("Test did not release first draft update.")
+                real_write(path, payload)
+
+            def tracked_read(path, draft_id):
+                if threading.current_thread().name == "second-draft-update":
+                    second_read_started.set()
+                return real_read(path, draft_id)
+
+            def update(name, value):
+                try:
+                    update_prompt_draft(root, draft["id"], name, {"custom_instructions": value})
+                except Exception as exc:
+                    errors.append(exc)
+
+            with patch.object(prompt_lab, "_write", side_effect=controlled_write), \\
+                 patch.object(prompt_lab, "read_prompt_draft", side_effect=tracked_read):
+                first = threading.Thread(target=update, args=("First", "v2"))
+                first.start()
+                self.assertTrue(first_write_started.wait(2))
+                second = threading.Thread(target=update, args=("Second", "v3"), name="second-draft-update")
+                second.start()
+                self.assertFalse(second_read_started.wait(0.2))
+                allow_first_write.set()
+                first.join(3)
+                second.join(3)
+
+            self.assertFalse(first.is_alive())
+            self.assertFalse(second.is_alive())
+            self.assertEqual(errors, [])
+            saved = read_prompt_draft(root, draft["id"])
+            self.assertEqual(saved["version"], 3)
+            self.assertEqual(saved["overrides"]["custom_instructions"], "v3")
+            self.assertEqual([item["version"] for item in saved["history"]], [1, 2])
+
     def test_preview_transcripts_are_not_part_of_persisted_prompt_draft_schema(self):
         self.assertNotIn("preview", prompt_lab.PROMPT_FIELDS)
         self.assertNotIn("transcript", prompt_lab.PROMPT_FIELDS)
