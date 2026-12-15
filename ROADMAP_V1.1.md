@@ -7,6 +7,15 @@
 
 ## V1.1 implementation log
 
+### December 15, 2026 — Event-specific acknowledgements and per-event help
+
+- [x] Add distinct reaction intent for follows, subscriptions/resubs, gifted subscriptions, raids, cheers/Bits, Super Chats/Stickers, donations, channel-point redemptions, Hype Trains, polls/goals, stream lifecycle, OBS, ad breaks and moderation events.
+- [x] Thank the correct person by name when identified: follower, subscriber, resubscriber, gift-giver, raider, cheerer, donor or redeemer. Distinguish raid host from incoming viewers and gift-giver from recipient.
+- [x] Expand bounded metadata extraction for common Streamer.bot identity, gift, recipient, amount and viewer-count fields, including nested eventData objects. Emit only allowlisted scalar details.
+- [x] Add a reaction-intent tooltip to every dynamically discovered event row and both event controls, with safe fallback guidance for unknown integrations.
+- [x] Add regression coverage for event-specific acknowledgement intent and nested event identity extraction. Tests remain unexecuted by request; no build, deployment or production restart.
+
+
 ### December 15, 2026 — Recovery boundary regression coverage
 
 - [x] Extend deployment recovery source-contract coverage for the stable-main checkout guard, backend-only Compose replacement, health verification and explicit absence of Compose teardown or volume removal.
