@@ -7,6 +7,13 @@
 
 ## V1.1 implementation log
 
+### December 15, 2026 — Release notes and compatibility preflight
+
+- [x] Add a V1.1 development changelog with explicit compatibility, migration, deployment and known-limitation notes.
+- [x] Display the installed build's changelog in the update manager/dashboard.
+- [x] Require and print `CHANGELOG.md` from fetched `origin/main` before the host deployment script merges/builds/replaces the backend; refuse an update if candidate notes are missing.
+- [x] Add regression coverage for bounded release-note loading and the pre-deployment changelog gate. Tests and host update acceptance remain deferred.
+
 ### December 15, 2026 — Interrupted deployment recovery
 
 - [x] Persist an atomic, mode-0600 host-side state file containing candidate/rollback image tags, prior build identity and the verified checkpoint.
@@ -475,7 +482,7 @@ The following capabilities extend the configuration work above. Their checklist 
 ### 15. Application update and migration manager — High
 
 - [x] Display the installed application version, branch, commit and current/pending data-schema migration status in the dashboard; report that remote release checks are not configured rather than implying an update check occurred.
-- [ ] Present release notes and compatibility information from a trusted release source before an update; no authenticated private-repository release source is currently configured.
+- [x] Maintain `CHANGELOG.md` with release and compatibility notes; the host deployment script displays the versioned notes from fetched `origin/main` before building/replacing the backend, while the dashboard shows notes for the installed build.
 - [x] Provide an explicit pre-update checkpoint action that creates and verifies a safety backup before data migrations or operator-managed updates.
 - [x] Validate the existing Compose backend identity and deployment prerequisites before replacement; stage a uniquely tagged candidate image and identify the affected component (backend only).
 - [x] Support a controlled, operator-initiated host-side update path that does not depend on GitHub Actions or expose the Docker socket to the dashboard.
