@@ -1,0 +1,98 @@
+#!/usr/bin/env bash
+# Apply dashboard-managed inference settings by recreating only llama.cpp.
+# The backend, nr5-data volume and nr5-models volume are left running/untouched.
+set -Eeuo pipefail
+
+ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+cd "$ROOT_DIR"
+fail() { printf '[ERROR] %s\n' "$*" >&2; exit 1; }
+info() { printf '[INFO] %s\n' "$*"; }
+
+[[ -f .env ]] || fail "Missing .env."
+command -v docker >/dev/null 2>&1 || fail "Docker is required."
+docker info >/dev/null 2>&1 || fail "Docker daemon is unavailable."
+docker compose version >/dev/null 2>&1 || fail "Docker Compose plugin is unavailable."
+docker compose ps --status running --services | grep -Fxq backend || fail "The backend must already be running. This helper will not start or rebuild it."
+
+read_env() {
+  local key="$1" value
+  value="$(sed -n "s/^${key}=//p" .env | tail -n 1)"
+  value="${value%\"}"; value="${value#\"}"
+  printf '%s' "$value"
+}
+
+GPU_UUID="$(read_env NVIDIA_GPU_UUID)"
+[[ "$GPU_UUID" =~ ^GPU-[A-Za-z0-9-]+$ ]] || fail "NVIDIA_GPU_UUID in .env is missing or invalid."
+command -v nvidia-smi >/dev/null 2>&1 || fail "nvidia-smi is unavailable; no inference container was changed."
+GPU_NAME="$(nvidia-smi --query-gpu=uuid,name --format=csv,noheader | awk -F', ' -v uuid="$GPU_UUID" '$1 == uuid {print $2; exit}')"
+[[ "$GPU_NAME" == *"RTX 2070 SUPER"* ]] || fail "Configured inference GPU is not the RTX 2070 SUPER; refusing to alter the running inference service."
+GPU_MEMORY_MB="$(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits -i "$GPU_UUID" | head -n 1 | tr -d '[:space:]')"
+[[ "$GPU_MEMORY_MB" =~ ^[0-9]+$ ]] || GPU_MEMORY_MB=0
+
+HARDWARE_SETTINGS="$(docker compose exec -T backend python -c '
+from pathlib import Path
+from hardware_detection import read_hardware_settings
+settings = read_hardware_settings(Path("/data"))
+print("|".join(str(settings[key]) for key in ("backend_mode", "cpu_threads", "gpu_layers", "context_size")))
+' 2>/dev/null)" || fail "Could not read validated hardware settings from the running backend."
+IFS='|' read -r HARDWARE_MODE HARDWARE_THREADS HARDWARE_GPU_LAYERS HARDWARE_CONTEXT <<< "$HARDWARE_SETTINGS"
+[[ "$HARDWARE_THREADS" =~ ^[0-9]+$ && "$HARDWARE_GPU_LAYERS" =~ ^[0-9]+$ && "$HARDWARE_CONTEXT" =~ ^[0-9]+$ ]] || fail "Saved hardware settings are invalid."
+
+SELECTED_MODEL="$(docker compose exec -T backend python -c '
+import json
+from pathlib import Path
+from model_manager import validate_repo_path
+path = Path("/data/model-selection.json")
+try:
+    value = json.loads(path.read_text(encoding="utf-8")).get("path", "")
+except FileNotFoundError:
+    value = ""
+print(validate_repo_path(value) if isinstance(value, str) and value else "")
+' 2>/dev/null)" || fail "Could not read the dashboard model selection."
+MODEL_FILE="$SELECTED_MODEL"
+if [[ -z "$MODEL_FILE" ]]; then
+  MODEL_FILE="$(read_env MODEL_FILE)"
+fi
+if [[ -z "$MODEL_FILE" ]]; then
+  LEGACY="$(read_env LLAMA_MODEL)"
+  [[ "$LEGACY" == *.gguf && "$LEGACY" != */* && "$LEGACY" != *".."* ]] && MODEL_FILE="$LEGACY"
+fi
+[[ -n "$MODEL_FILE" ]] || fail "Select a model in the dashboard before applying inference settings."
+docker compose exec -T backend python -c '
+import sys
+from pathlib import Path
+from model_manager import validate_repo_path
+relative = validate_repo_path(sys.argv[1])
+root = Path("/models").resolve()
+path = (root / relative).resolve(strict=True)
+if not path.is_relative_to(root) or not path.is_file():
+    raise SystemExit("Selected model is not a regular file in the models volume.")
+with path.open("rb") as model:
+    if model.read(4) != b"GGUF":
+        raise SystemExit("Selected model does not have a GGUF signature.")
+' "$MODEL_FILE" >/dev/null || fail "Selected model is missing or invalid; llama.cpp was not restarted."
+
+export NVIDIA_GPU_UUID="$GPU_UUID"
+export NVIDIA_GPU_NAME="$GPU_NAME"
+export NVIDIA_GPU_MEMORY_MB="$GPU_MEMORY_MB"
+export MODEL_FILE
+export LLAMA_THREADS="$HARDWARE_THREADS"
+export LLAMA_GPU_LAYERS="$HARDWARE_GPU_LAYERS"
+export LLAMA_CONTEXT_SIZE="$HARDWARE_CONTEXT"
+
+info "Applying inference settings: mode=$HARDWARE_MODE threads=$LLAMA_THREADS GPU-layers=$LLAMA_GPU_LAYERS context=$LLAMA_CONTEXT_SIZE"
+info "Recreating only the llama.cpp service. Backend and persistent volumes remain untouched."
+docker compose config --quiet
+docker compose --profile inference up -d --no-deps --force-recreate llama
+
+docker compose exec -T backend python -c '
+import sys
+from pathlib import Path
+from hardware_detection import mark_hardware_applied
+mark_hardware_applied(Path("/data"), {
+    "backend_mode": sys.argv[1], "cpu_threads": int(sys.argv[2]),
+    "gpu_layers": int(sys.argv[3]), "context_size": int(sys.argv[4]),
+})
+' "$HARDWARE_MODE" "$LLAMA_THREADS" "$LLAMA_GPU_LAYERS" "$LLAMA_CONTEXT_SIZE" || fail "llama.cpp was recreated but the applied-settings marker could not be saved."
+
+info "Inference settings applied. Only the llama.cpp container was recreated."
