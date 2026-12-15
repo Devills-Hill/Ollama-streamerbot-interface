@@ -67,6 +67,7 @@ SAFE_SETTINGS = {
     "stream_events_json": str,
     "event_response_events_json": str,
     "send_platform": str,
+    "chat_output_enabled": bool,
     "inference_timeout": (int, float),
     "model": str,
     "custom_instructions": str,
