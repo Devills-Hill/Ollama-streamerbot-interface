@@ -519,6 +519,7 @@ function renderAdvancedSettings(){
  groups.forEach((items,category)=>{
   const details=document.createElement("details");details.open=!!query||groups.size<=2;
   const summary=document.createElement("summary");summary.textContent=category+" ("+items.length+")";details.appendChild(summary);
+  root.appendChild(details);
   items.forEach(item=>{
    const card=document.createElement("article");card.className="card";
    const label=document.createElement("label");label.htmlFor="advanced-setting-"+item.key;label.textContent=item.label+(item.restart_required?" · restart required":"");card.appendChild(label);
@@ -531,9 +532,8 @@ function renderAdvancedSettings(){
    else{control=document.createElement("input");control.type="text";control.value=item.is_set?String(item.value):""}
    control.id="advanced-setting-"+item.key;control.dataset.key=item.key;control.dataset.type=item.type;control.dataset.isSet=String(item.is_set);card.appendChild(control);
    const reset=document.createElement("button");reset.type="button";reset.className="secondary";reset.textContent=pendingSettingResets.has(item.key)?"Will use runtime default":"Use runtime default";reset.onclick=()=>{if(pendingSettingResets.has(item.key))pendingSettingResets.delete(item.key);else pendingSettingResets.add(item.key);reset.textContent=pendingSettingResets.has(item.key)?"Will use runtime default":"Use runtime default";control.disabled=pendingSettingResets.has(item.key)};
-   card.appendChild(reset);root.appendChild(details);details.appendChild(card);
+   card.appendChild(reset);details.appendChild(card);
   });
-  root.appendChild(details);
  });
  $("advanced-settings-status").textContent=filtered.length+" of "+advancedSettings.length+" supported settings shown.";
 }
