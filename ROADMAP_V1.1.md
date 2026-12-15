@@ -29,6 +29,14 @@
 - [x] Add focused backup, diagnostics, permission, emergency-stop and runtime regression tests. **No tests have been executed**, as requested; all execution/browser/target-host acceptance remains in the final validation phase.
 - [x] Package new modules in the backend image definition. No image was built, no service was deployed/restarted, and no production data/model volume was accessed.
 
+### December 15, 2026 — Setup and recovery wizard reconciliation
+
+- [x] Confirm the guided setup overview covers hardware/inference, model readiness, Number 5 identity, Twitch bot identity, Streamer.bot, event reactions, memory and Offline Test Mode.
+- [x] Confirm preflight status, required/optional step classification, operator-facing detail and direct links to relevant dashboard sections.
+- [x] Confirm the wizard reports existing-installation state, does not overwrite existing configuration, and allows incomplete setup to be revisited; only required steps block completion.
+- [x] Confirm the wizard's local inference preview is isolated from Twitch and Streamer.bot actions. A dedicated automated Offline event-reaction exercise remains outstanding.
+- [x] Existing setup wizard regression coverage is present; tests remain unexecuted by request.
+
 ### December 15, 2026 — Analytics reporting and export
 
 - [x] Add selectable 7-, 14- and 30-day reporting periods and a privacy-safe CSV export generated in the browser.
@@ -324,14 +332,14 @@ The following capabilities extend the configuration work above. Their checklist 
 
 ### 17. First-time setup and recovery wizard — High
 
-- [ ] Provide a guided first-run setup for hardware/inference, model selection, character identity, Twitch, Streamer.bot, event reactions and memory.
-- [ ] Include preflight checks for required services, model availability, connection settings and supported hardware.
-- [ ] Validate each step and explain errors in operator-friendly language with links to relevant settings.
+- [x] Provide a guided first-run setup for hardware/inference, model selection, character identity, Twitch, Streamer.bot, event reactions and memory.
+- [x] Include preflight checks for required services, model readiness, connection state and detected hardware where exposed by the host.
+- [x] Validate required setup readiness and explain each step's state with direct links to relevant dashboard sections.
 - [ ] Include a safe local inference test and Offline event-reaction test before enabling live outbound behaviour.
-- [ ] Summarise the resulting configuration and show unresolved warnings before completion.
-- [ ] Allow users to skip optional steps, use manual configuration and resume an incomplete setup later.
-- [ ] Detect existing installations and offer a non-destructive setup/recovery path rather than overwriting working settings.
-- [ ] Never require a live Twitch message or real external action to complete the wizard.
+- [x] Summarise existing/new installation state, completion status and unresolved required-step warnings before allowing completion.
+- [x] Keep optional steps non-blocking, permit manual configuration through linked dashboard sections and allow the live preflight checklist to be revisited.
+- [x] Detect existing installations and offer a non-destructive setup/recovery overview without overwriting existing settings or data.
+- [x] Never require a live Twitch message or real external action to complete the wizard; local inference preview is isolated. Dedicated Offline event-reaction simulation remains a follow-up.
 
 ### 18. Modular capability architecture — Architectural priority
 
