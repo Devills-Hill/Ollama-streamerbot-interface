@@ -1530,6 +1530,28 @@ class WebBackupCentreTests(unittest.TestCase):
         self.assertTrue(all(item["apply_description"] for item in inventory.values()))
 
 
+    def test_configuration_overview_reports_profile_restart_hardware_and_model_overrides(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with patch.object(webapp, "DATA_DIR", Path(directory)), \
+                 patch.object(webapp, "safe_settings", return_value={"temperature": 0.7, "stream_url": "ws://localhost:8080/"}), \
+                 patch.object(webapp, "list_profiles", return_value=[{"id": "abc123abc123", "name": "Quiet Stream", "active": True}]), \
+                 patch.object(webapp, "hardware_dashboard_snapshot", return_value={
+                     "desired": {"context_size": 8192}, "applied": {"context_size": 4096},
+                     "restart_required": True, "selected_model": {
+                         "filename": "sample.gguf", "effective_context": 4096, "context_length": 8192,
+                     },
+                 }), \
+                 patch.object(webapp, "apply_model_parameters", return_value={
+                     "temperature": 0.5, "stream_url": "ws://localhost:8080/",
+                 }):
+                result = webapp.configuration_overview()
+        self.assertEqual(result["active_configuration"], "Quiet Stream")
+        self.assertEqual(result["restart_dependent_settings"], ["stream_url"])
+        self.assertTrue(result["hardware"]["restart_required"])
+        self.assertEqual(result["selected_model"]["name"], "sample.gguf")
+        self.assertEqual(result["model_effective_overrides"]["temperature"], {"global": 0.7, "effective": 0.5})
+
+
     def test_settings_compatibility_warnings_explain_conflicting_and_suppressed_controls(self):
         warnings = webapp.settings_compatibility_warnings({
             "num_ctx": 2048,
