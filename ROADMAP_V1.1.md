@@ -29,6 +29,12 @@
 - [x] Add focused backup, diagnostics, permission, emergency-stop and runtime regression tests. **No tests have been executed**, as requested; all execution/browser/target-host acceptance remains in the final validation phase.
 - [x] Package new modules in the backend image definition. No image was built, no service was deployed/restarted, and no production data/model volume was accessed.
 
+### December 15, 2026 — Model-aware hardware apply persistence
+
+- [x] Preserve model-aware Automatic/Recommended values in persisted settings and last-applied markers; the host apply helper reads the saved recommendation instead of silently reverting to generic hardware defaults.
+- [x] Validate persisted automatic values against currently detected hardware, fall back to a fresh safe recommendation when desired settings become incompatible, and treat stale applied markers as unknown.
+- [x] Add regression coverage for automatic recommendation persistence across the host apply read/write path. Tests remain unexecuted by request.
+
 ### December 15, 2026 — Model-aware hardware recommendations
 
 - [x] Extend GGUF inspection to report transformer block count alongside file size and context metadata.
