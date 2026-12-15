@@ -23,13 +23,24 @@ class ConfigurationTransferTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_configuration_import({"schema_version": 99, "settings": {"temperature": 0.7}, "hardware": hardware, "character_profile": default_character_profile(), "model_parameters": {}}, validator, validator, validate_character_profile, validate_model_parameter_bundle)
 
-    def test_import_summary_identifies_restart_required_settings(self):
-        current = {"temperature": 0.7, "model": "a.gguf"}
-        candidate = {"temperature": 0.5, "model": "b.gguf"}
+    def test_import_summary_distinguishes_model_reload_from_runtime_restart(self):
+        current = {"temperature": 0.7, "model": "a.gguf", "bot_login": "old_bot", "num_ctx": 4096}
+        candidate = {"temperature": 0.5, "model": "b.gguf", "bot_login": "new_bot", "num_ctx": 8192}
         hardware = {"context_size": 4096, "parallel": 1}
-        summary = import_summary(current, candidate, hardware, {"context_size": 8192, "parallel": 1})
-        self.assertEqual(summary["changed_settings"], ["model", "temperature"])
+        summary = import_summary(current, candidate, hardware, hardware)
+        self.assertEqual(summary["changed_settings"], ["bot_login", "model", "num_ctx", "temperature"])
+        self.assertEqual(summary["restart_required"], ["bot_login"])
         self.assertTrue(summary["requires_runtime_restart"])
+        self.assertTrue(summary["model_reload_required"])
+
+    def test_import_summary_does_not_mark_legacy_context_target_as_restart(self):
+        current = {"num_ctx": 4096}
+        candidate = {"num_ctx": 8192}
+        hardware = {"context_size": 4096, "parallel": 1}
+        summary = import_summary(current, candidate, hardware, hardware)
+        self.assertEqual(summary["restart_required"], [])
+        self.assertFalse(summary["requires_runtime_restart"])
+        self.assertFalse(summary["model_reload_required"])
 
 
 if __name__ == "__main__":
