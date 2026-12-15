@@ -7,6 +7,11 @@
 
 ## V1.1 implementation log
 
+### December 15, 2026 — Effective context compatibility correction
+
+- [x] Compare response-token limits against the selected model's effective context first, then applied/desired hardware context, with the legacy global context only as a fallback.
+- [x] Add regression coverage for applied hardware context and a selected model with a lower effective context. Execution remains in final validation.
+
 ### December 15, 2026 — Regression test inventory complete
 
 - [x] Add targeted backend unit/API regression coverage alongside each implemented subsystem, including settings, migration, import/export, backups, model parameters, capability support, setup preview, analytics and update recovery.
