@@ -59,6 +59,38 @@ class HardwareDetectionTests(unittest.TestCase):
             self.assertEqual(read_hardware_settings(Path(directory)), saved)
             self.assertTrue(hardware_snapshot(Path(directory))["restart_required"])
 
+    def test_saved_automatic_model_aware_values_survive_host_apply_reads(self):
+        from hardware_detection import mark_hardware_applied, read_applied_hardware_settings
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            model_aware = {
+                "cpu": {"logical_cores": 8},
+                "gpu": {"available": True, "memory_mb": 8192},
+                "recommendations": {
+                    "backend_mode": "cuda", "cpu_threads": 4,
+                    "gpu_layers": 20, "context_size": 2048,
+                    "reason": "selected model",
+                },
+            }
+            generic = {
+                "cpu": {"logical_cores": 8},
+                "gpu": {"available": True, "memory_mb": 8192},
+                "recommendations": {
+                    "backend_mode": "cuda", "cpu_threads": 8,
+                    "gpu_layers": 99, "context_size": 4096,
+                    "reason": "generic",
+                },
+            }
+            settings = save_hardware_settings(root, {
+                "tuning_mode": "automatic", "backend_mode": "auto",
+                "cpu_threads": 1, "gpu_layers": 0, "context_size": 512,
+            }, hardware=model_aware)
+            self.assertEqual(settings["context_size"], 2048)
+            self.assertEqual(read_hardware_settings(root, generic)["context_size"], 2048)
+            mark_hardware_applied(root, settings, hardware=generic)
+            self.assertEqual(read_applied_hardware_settings(root, generic)["context_size"], 2048)
+
     def test_invalid_cpu_gpu_and_context_combinations_are_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
             hardware = detect_hardware()
