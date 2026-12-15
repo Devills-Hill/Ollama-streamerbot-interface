@@ -55,14 +55,14 @@ def build_capability_manifest(
             state = "unhealthy"
         elif not configured:
             state = "not_configured"
+        elif not enabled:
+            state = "disabled"
         elif disconnected and not available:
             state = "disconnected"
-        elif enabled and not available:
+        elif not available:
             state = "blocked"
-        elif enabled:
-            state = "active"
         else:
-            state = "disabled"
+            state = "active"
         items.append({
             "id": identifier,
             "manifest_version": MANIFEST_VERSION,
