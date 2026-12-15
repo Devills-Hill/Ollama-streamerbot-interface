@@ -3,7 +3,7 @@
 **Status:** Active development on `develop`; not production-released.  
 **Target:** Make normal application setup and supported runtime configuration manageable from the dashboard, without requiring routine edits to `.env`, JSON, Python files or Docker Compose.  
 **Repository:** `fabianvdbussche-star/Ollama-streamerbot-interface`  
-**Policy:** This roadmap adds planned work; none of the items below are claimed as implemented or validated. Do not use GitHub Actions.
+**Policy:** Checklist items are marked complete only when their implementation is present in `develop`; validation status is tracked separately. Do not use GitHub Actions.
 
 ## V1.1 implementation log
 
@@ -13,9 +13,9 @@
 - [x] Inspect the existing host-level `backup.sh` and `restore.sh` before designing dashboard backup controls. The current backup script archives both `/data` and `/models`; the restore script stops the Compose deployment and replaces the contents of both named volumes. These scripts are operator tools, not safe dashboard actions.
 - [x] Confirm the backend already has read/write access to the `/data` and `/models` mounts, but no Docker socket or Docker-control integration. Dashboard backup/restore must therefore operate on explicitly supported application data and must not shell out to Compose or stop services.
 - [x] Implement the first non-disruptive Backup Centre slice: authenticated inventory and on-demand application-data backup, atomic archive publication, mode-0700 backup directory/mode-0600 archive permissions, a versioned manifest with per-file SHA-256 digests verified on creation and inventory, gzip/tar readability validation, symlink exclusion, bounded file/size limits, and recursive-backup exclusion. Models are deliberately excluded. UI, API and focused regression tests added; test execution and target-browser verification remain pending.
-- [ ] Design restore as a separate guarded workflow: inspect/validate first, create a verified pre-restore checkpoint, require explicit confirmation, preserve model binaries and Docker volumes, and never stop or restart production services implicitly.
+- [x] Implement guarded restore: authenticated archive inspection verifies the schema, safe member paths and every file SHA-256; restore requires the chatbot runtime to be stopped and an explicit typed confirmation, creates a verified pre-restore checkpoint, stages and transactionally replaces application-data files with rollback on installation failure, preserves the backups folder and model volume, and never restarts services implicitly. UI and API controls added; execution and target-host acceptance remain pending.
 
-**Current V1.1 implementation status:** stable baseline aligned; the first Backup Centre slice is implemented on `develop` (authenticated inventory and application-data backup creation, with archive/member SHA-256 integrity verification). Focused and full automated test execution plus browser/target-host acceptance remain pending. No restore operation is exposed. Production deployment and persistent volumes have not been touched.
+**Current V1.1 implementation status:** stable baseline aligned; Backup Centre implementation now includes authenticated creation, verified inventory/inspection, and guarded transactional restore with a pre-restore checkpoint. Models and the backups directory are preserved; restore requires the chatbot runtime stopped and never restarts services. Focused/full automated test execution and browser/target-host acceptance remain pending. No V1.1 code has been deployed to production.
 
 ---
 
@@ -160,7 +160,7 @@ The UI must distinguish application configuration from host/container infrastruc
 
 ## V1.1 — Operator experience, reliability and extensibility
 
-The following capabilities extend the configuration work above. They are planned scope, not claims about existing functionality. Priority labels guide sequencing; they do not imply that lower-priority work is optional.
+The following capabilities extend the configuration work above. Their checklist state reflects implementation in `develop`; test and operator acceptance remain separate. Priority labels guide sequencing; they do not imply that lower-priority work is optional.
 
 ### 8. Configuration profiles and presets — High
 
