@@ -27,7 +27,8 @@ from viewer_conversation_memory import append_viewer_message, format_viewer_conv
 from channel_conversation_memory import append_channel_message, clear_channel_digest, format_channel_context
 from runtime_settings import validate_local_llama_url
 from safety_controls import OUTBOUND_EFFECT_LOCK, emergency_stop_active
-from usage_analytics import record_action, record_chat_output, record_chat_received, record_inference, record_offline_preview
+from usage_analytics import (record_action, record_chat_output, record_chat_received, record_inference,
+                             record_offline_preview, record_suppressed_output, record_delivery_failure)
 from character_profile import build_character_guidance, read_character_profile
 from model_parameters import apply_model_parameters
 
@@ -933,11 +934,13 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 self._record_offline_output("event reaction" if output_kind == "event" else "proactive message" if output_kind == "proactive" else "chat reply", chunk)
             return bool(chunks)
         if settings.get("chat_output_enabled", True) is not True:
+            self._record_usage(record_suppressed_output, len(chunks))
             self._log("Outbound event/proactive message suppressed because chat output permission is disabled.")
             return False
-        for chunk in chunks:
+        for index, chunk in enumerate(chunks):
             with OUTBOUND_EFFECT_LOCK:
                 if emergency_stop_active(self.data_dir):
+                    self._record_usage(record_suppressed_output, len(chunks) - index)
                     self._log("Outbound event/proactive message suppressed by the global emergency stop.")
                     return False
                 with self._lock:
@@ -951,10 +954,14 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                         or (not self.stream_live.is_set() and not allow_offline)
                         or connection is not self.connection):
                     return False
-                connection.request(
-                    "SendMessage", timeout=10,
-                    platform=platform, bot=True, internal=False, message=chunk,
-                )
+                try:
+                    connection.request(
+                        "SendMessage", timeout=10,
+                        platform=platform, bot=True, internal=False, message=chunk,
+                    )
+                except Exception:
+                    self._record_usage(record_delivery_failure)
+                    raise
                 self._record_usage(record_chat_output, 1, output_kind)
         return bool(chunks)
 
@@ -1627,20 +1634,24 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 self._record_offline_output("chat reply", chunk)
         elif send_to_chat:
             if settings.get("chat_output_enabled", True) is not True:
+                self._record_usage(record_suppressed_output, len(chunks))
                 self._log("Chat reply suppressed because outbound chat permission is disabled.")
                 return ""
             connection = self.connection
             if not connection:
+                self._record_usage(record_delivery_failure, len(chunks))
                 return ""
             for index, chunk in enumerate(chunks):
                 with OUTBOUND_EFFECT_LOCK:
                     if emergency_stop_active(self.data_dir):
+                        self._record_usage(record_suppressed_output, len(chunks) - index)
                         self._log("Outbound chat reply suppressed by the global emergency stop.")
                         return ""
                     with self._lock:
                         current_generation = self.session_generation
                     if (generation != current_generation or not self.connected.is_set()
                             or connection is not self.connection):
+                        self._record_usage(record_suppressed_output, len(chunks) - index)
                         self._log("Reply discarded because the stream session or connection changed.")
                         return ""
                     payload = {
@@ -1651,9 +1662,14 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     }
                     if payload["platform"] not in {"twitch", "youtube", "kick"}:
                         raise ValueError("Unsupported chat output platform.")
-                    connection.request("SendMessage", timeout=10, **payload)
+                    try:
+                        connection.request("SendMessage", timeout=10, **payload)
+                    except Exception:
+                        self._record_usage(record_delivery_failure)
+                        raise
                     self._record_usage(record_chat_output, 1, "chat")
                 if index < len(chunks) - 1 and self.stop_event.wait(1.5):
+                    self._record_usage(record_suppressed_output, len(chunks) - index - 1)
                     return ""
         with self._lock:
             # The owner may clear context while the final SendMessage request is
