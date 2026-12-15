@@ -10,6 +10,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 _LOCK = threading.RLock()
+USAGE_ANALYTICS_LOCK = _LOCK
 _FILE = "usage-analytics.json"
 _RETENTION_DAYS = 30
 _MAX_FIELDS = {"inference_ms_max", "load_average_1m_milli_max", "container_memory_current_bytes_max", "container_memory_percent_milli_max"}
