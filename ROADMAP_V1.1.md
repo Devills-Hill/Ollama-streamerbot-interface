@@ -720,3 +720,11 @@ V1.1 is not complete merely because controls exist. It is complete when the repo
 - [ ] Pull the hotfix on the test host, rebuild the backend candidate, create and verify a data checkpoint, deploy backend-only with rollback available, and confirm the runtime starts.
 - [ ] Verify capability refresh returns a structured discovery result (including partial/unavailable endpoint statuses where appropriate) against the installed Streamer.bot version.
 - [ ] Run the targeted capability-discovery regression and full isolated test suite. No tests have been executed for this hotfix yet.
+
+
+### December 15, 2026 — Traditional left-sidebar navigation
+
+- [x] Replace the desktop horizontal top tab strip with a fixed, full-height left navigation sidebar; keep the six existing dashboard destinations and tab semantics intact.
+- [x] Rebalance the authenticated application shell so the header and selected-page content use the remaining width instead of remaining constrained to the old centred top-navigation layout.
+- [x] Retain a compact horizontal, scrollable navigation treatment on tablet/mobile widths; no routes, APIs, settings, or handlers are changed.
+- [ ] Verify desktop, tablet and mobile navigation, active-tab state, keyboard operation and all page content in a real browser.
