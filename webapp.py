@@ -53,7 +53,7 @@ from hardware_detection import (detect_hardware, hardware_snapshot, read_hardwar
 from config_profiles import (BUILTIN_PROFILE_TEMPLATES, PROFILE_FIELDS, clear_active_profile, create_profile, delete_profile, duplicate_profile,
                              list_profiles, profile_apply_summary, read_profile,
                              save_profile, set_active_profile)
-from model_manager import (DownloadCancelled, download_gguf, estimate_model_suitability, get_model_details, list_gguf_files, normalize_hf_repo_reference, search_gguf_models)
+from model_manager import (DownloadCancelled, download_gguf, estimate_model_suitability, get_model_details, list_gguf_files, normalize_hf_repo_reference, remove_downloaded_model, search_gguf_models)
 
 LOG = logging.getLogger("saint-web")
 DATA_DIR = Path(os.environ.get("APP_DATA_DIR", "/data"))
@@ -701,7 +701,7 @@ def _append_audit_event_locked(event: str, metadata: dict | None = None) -> None
         "configuration_profile_applied", "configuration_profile_deleted",
         "setup_completed", "setup_reopened", "hardware_settings_saved",
         "configuration_imported", "settings_reset", "settings_bulk_updated",
-        "pre_update_backup_created",
+        "pre_update_backup_created", "model_removed",
     }:
         raise ValueError("Unsupported audit event.")
     safe_metadata = metadata or {}
@@ -1305,7 +1305,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.request_host_is_local():
             self.send_json(421, {"error": "Request Host must be a local address"})
             return
-        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset", "/api/v1/settings/bulk", "/api/v1/analytics", "/api/v1/update/prepare"}:
+        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/remove", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset", "/api/v1/settings/bulk", "/api/v1/analytics", "/api/v1/update/prepare"}:
             self.send_json(404, {"error": "Unknown API endpoint"})
             return
         if not self.authorized():
@@ -1754,6 +1754,17 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/api/v1/models/download-url":
                 start_model_download_url(payload)
                 self.send_json(202, {"started": True, "download": model_download_snapshot()})
+                return
+            if self.path == "/api/v1/models/remove":
+                if not isinstance(payload, dict) or set(payload) != {"path", "confirmation"}:
+                    raise ValueError("Model removal requires path and exact confirmation.")
+                selected = current_model_selection() or os.environ.get("MODEL_FILE", "")
+                result = remove_downloaded_model(
+                    MODEL_DIR, payload["path"], active_model=selected,
+                    confirmation=payload["confirmation"],
+                )
+                append_audit_event("model_removed", {"path": result["path"], "size_bytes": result["size_bytes"]})
+                self.send_json(200, result)
                 return
             if self.path == "/api/v1/models/select":
                 self.send_json(200, save_model_selection(payload))
