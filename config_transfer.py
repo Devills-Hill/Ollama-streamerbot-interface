@@ -20,7 +20,7 @@ def export_configuration(settings: dict, hardware: dict, character_profile: dict
         "settings": safe,
         "hardware": {key: value for key, value in hardware.items() if key in HARDWARE_KEYS},
         "character_profile": character_profile,
-        "excluded": ["Streamer.bot WebSocket URL and credentials", "dashboard authentication token", "runtime logs"],
+        "excluded": ["Streamer.bot WebSocket URL and credentials", "dashboard authentication token", "network allowlist", "runtime logs"],
     }
 
 
