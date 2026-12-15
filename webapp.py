@@ -41,6 +41,7 @@ from character_continuity import read_curiosity_store_file, validate_curiosity_s
 from streamerbot_protocol import StreamerBotProtocol
 from backup_manager import create_backup, inspect_backup, list_backups, restore_backup
 from diagnostics import build_diagnostics
+from safety_controls import emergency_stop_active, set_emergency_stop
 from model_manager import (DownloadCancelled, download_gguf, estimate_model_suitability, get_model_details, list_gguf_files, normalize_hf_repo_reference, search_gguf_models)
 
 LOG = logging.getLogger("saint-web")
@@ -980,7 +981,12 @@ class Handler(BaseHTTPRequestHandler):
         if not self.authorized():
             self.send_json(401, {"error": "Authentication required"})
             return
-        if self.path == "/api/v1/diagnostics":
+        if self.path == "/api/v1/emergency-stop":
+            self.send_json(200, {
+                "enabled": emergency_stop_active(DATA_DIR),
+                "description": "Blocks outbound chat messages and external Streamer.bot actions.",
+            })
+        elif self.path == "/api/v1/diagnostics":
             with RUNTIME_LOCK:
                 runtime = RUNTIME
             snapshot = runtime.snapshot() if runtime else {"running": False, "connected": False}
@@ -1121,7 +1127,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.request_host_is_local():
             self.send_json(421, {"error": "Request Host must be a local address"})
             return
-        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore"}:
+        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/emergency-stop"}:
             self.send_json(404, {"error": "Unknown API endpoint"})
             return
         if not self.authorized():
@@ -1157,6 +1163,23 @@ class Handler(BaseHTTPRequestHandler):
             if length <= 0 or length > MAX_BODY:
                 raise ValueError("Request body is empty or too large")
             payload = json.loads(self.rfile.read(length))
+            if self.path == "/api/v1/emergency-stop":
+                if (not isinstance(payload, dict) or set(payload) != {"enabled", "confirmation"}
+                        or not isinstance(payload.get("enabled"), bool)):
+                    raise ValueError("Emergency-stop request requires enabled and confirmation.")
+                enabled = payload["enabled"]
+                expected = "ENABLE EMERGENCY STOP" if enabled else "CLEAR EMERGENCY STOP"
+                if payload["confirmation"] != expected:
+                    raise PermissionError("Emergency-stop change requires the exact typed confirmation.")
+                result = set_emergency_stop(DATA_DIR, enabled)
+                if enabled:
+                    with RUNTIME_LOCK:
+                        runtime = RUNTIME
+                    if runtime:
+                        runtime.emergency_stop_activated()
+                append_audit_event("emergency_stop_enabled" if enabled else "emergency_stop_cleared")
+                self.send_json(200, {"emergency_stop": result})
+                return
             if self.path == "/api/v1/backups":
                 if payload != {}:
                     raise ValueError("Backup creation request body must be an empty object.")
