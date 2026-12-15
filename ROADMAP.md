@@ -1949,3 +1949,7 @@ Hardened persisted viewer and channel conversation readers so malformed, overflo
 
 Dashboard schedule updates now read, validate, and write the schedule under the same lock used by the background backup worker. This prevents a settings save from overwriting a just-completed backup's timestamp and filename with stale state. Added a deterministic threaded regression test for the worker/save interleaving; execution remains deferred to final validation. No deployment, merge to `main` or GitHub Actions.
 
+
+### December 15, 2026 — V1.1 prompt-draft concurrent update safety
+
+Prompt draft mutations now use a shared re-entrant lock across read/modify/write operations. Concurrent edits and restores can no longer silently overwrite one another or reuse the same version number; draft creation and deletion also serialize with the 100-draft limit. Added a threaded regression test. Tests remain deferred; no deployment, merge to `main` or GitHub Actions.
