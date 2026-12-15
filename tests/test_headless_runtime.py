@@ -172,7 +172,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
         inference.assert_called_once()
         messages = inference.call_args.args[2]
         self.assertEqual([message["role"] for message in messages], ["system", "user"])
-        self.assertIn("OBS scene name: BRB scene", messages[1]["content"])
+        self.assertIn("sceneName=BRB scene", messages[1]["content"])
         self.assertTrue(any("BRB scene" in item for item in runtime.snapshot()["offline_outputs"]))
         runtime.connection.request.assert_not_called()
         self.assertEqual(runtime.snapshot()["stream_state"], "unknown")
