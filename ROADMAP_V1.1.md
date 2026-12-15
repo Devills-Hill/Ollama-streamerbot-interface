@@ -7,6 +7,13 @@
 
 ## V1.1 implementation log
 
+### December 15, 2026 — Capability support evidence and prompt privacy
+
+- [x] Require every built-in supported capability to have an explicit implementation module and regression-test module mapping; unknown capabilities default to unsupported.
+- [x] Include support evidence in the capability manifest and dashboard cards, and add tests that every built-in manifest points to real source/test files.
+- [x] Confirm prompt laboratory previews and sample messages are transient; only bounded secret-free prompt drafts and version history are stored, with explicit delete/restore controls.
+- [x] Keep future integrations out of the supported catalogue until their implementation and regression coverage are registered.
+
 ### December 15, 2026 — Unified configuration overview
 
 - [x] Add an authenticated overview endpoint summarising the active profile, saved setting count, restart-dependent settings, selected model context, per-model effective inference overrides and desired/applied hardware configuration.
@@ -413,7 +420,7 @@ The following capabilities extend the configuration work above. Their checklist 
 - [x] Explain which dashboard features depend on each capability and link to the relevant setup/diagnostic section.
 - [x] Provide safe permission controls through Central Permissions and read-only connection checks; no test sends public messages or executes actions.
 - [x] Make permission scopes explicit and least-privilege by default; action execution remains disabled until explicitly enabled with a strict allowlist and per-action confirmation.
-- [ ] Do not claim an integration is supported until its implementation and acceptance tests exist.
+- [x] Gate the Supported state on an explicit implementation-module and regression-test evidence mapping; unknown/future capability IDs are unsupported until both are registered.
 - [x] Keep the catalogue metadata-only; it cannot load arbitrary third-party code, execute shell commands or grant permissions.
 
 ### 12. Diagnostics and troubleshooting centre — Critical
@@ -437,7 +444,7 @@ The following capabilities extend the configuration work above. Their checklist 
 - [x] Show the effective generation settings alongside each result so comparisons are reproducible.
 - [x] Save named drafts and explicitly copy a candidate into Personality settings; a separate Save personality action is required to persist it live.
 - [x] Support draft deletion/discard, bounded ten-version history, and exact-confirmation restore as a new version.
-- [ ] Keep test transcripts local, bounded and subject to clear retention/deletion controls.
+- [x] Keep prompt previews transient and never persist sample messages or generated transcripts; only secret-free named prompt drafts are stored locally, bounded to 100 drafts and 10 versions each, with explicit deletion and restore controls.
 
 ### 14. Central permissions, action controls and emergency stop — Critical
 
@@ -494,7 +501,7 @@ The following capabilities extend the configuration work above. Their checklist 
 - [x] Isolate each optional Streamer.bot capability-discovery request; one failed endpoint is recorded as unavailable while independent event, action, command and trigger discovery continues. Added a regression test for a failed command endpoint alongside healthy discovery results; execution deferred to final validation.
 - [x] Make capability status, manifest version, compatibility range, dependency list, permission scope and declarative config schema discoverable through the capability API/dashboard.
 - [x] Establish extension boundaries that reject executable manifest fields and unknown permissions; manifests cannot invoke host shell commands, access arbitrary filesystem paths or grant privileges.
-- [ ] Treat future Discord, YouTube and additional OBS/platform integrations as separate planned capabilities requiring their own implementation and acceptance tests; do not imply they are included in V1.1 merely because the architecture supports extension.
+- [x] Keep future Discord and additional platform integrations out of the supported built-in manifest until their own implementation and regression-test evidence is registered; architectural extensibility alone does not mark them supported.
 
 ## Priority and delivery order
 
