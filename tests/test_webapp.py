@@ -1577,6 +1577,14 @@ class WebBackupCentreTests(unittest.TestCase):
         }.issubset(codes))
         self.assertEqual(next(item for item in warnings if item["code"] == "offline_mode_suppresses_outbound")["severity"], "info")
 
+    def test_settings_compatibility_uses_applied_hardware_context_over_legacy_num_ctx(self):
+        warnings = webapp.settings_compatibility_warnings(
+            {"num_ctx": 8192, "num_predict": 5000},
+            {"applied": {"context_size": 4096}, "desired": {"context_size": 8192}},
+        )
+        self.assertIn("output_exceeds_context", {item["code"] for item in warnings})
+
+
     def test_settings_compatibility_detects_selected_events_missing_from_subscriptions(self):
         warnings = webapp.settings_compatibility_warnings({
             "event_reactions_enabled": True,
