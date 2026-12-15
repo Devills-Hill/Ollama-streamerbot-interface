@@ -43,6 +43,7 @@ from backup_manager import create_backup, inspect_backup, list_backups, restore_
 from diagnostics import build_diagnostics
 from safety_controls import emergency_stop_active, set_emergency_stop
 from setup_wizard import build_setup_overview, mark_setup_complete, reopen_setup
+from hardware_detection import hardware_snapshot, save_hardware_settings
 from config_profiles import (BUILTIN_PROFILE_TEMPLATES, PROFILE_FIELDS, create_profile, delete_profile, duplicate_profile,
                              list_profiles, profile_apply_summary, read_profile,
                              save_profile, set_active_profile)
@@ -619,7 +620,7 @@ def _append_audit_event_locked(event: str, metadata: dict | None = None) -> None
         "application_backup_created", "application_backup_restored",
         "emergency_stop_enabled", "emergency_stop_cleared",
         "configuration_profile_applied", "configuration_profile_deleted",
-        "setup_completed", "setup_reopened",
+        "setup_completed", "setup_reopened", "hardware_settings_saved",
     }:
         raise ValueError("Unsupported audit event.")
     safe_metadata = metadata or {}
@@ -990,7 +991,12 @@ class Handler(BaseHTTPRequestHandler):
         if not self.authorized():
             self.send_json(401, {"error": "Authentication required"})
             return
-        if self.path == "/api/v1/setup":
+        if self.path == "/api/v1/hardware":
+            try:
+                self.send_json(200, hardware_snapshot(DATA_DIR))
+            except (OSError, ValueError, TypeError):
+                self.send_json(503, {"error": "Hardware configuration or detection is unavailable."})
+        elif self.path == "/api/v1/setup":
             with RUNTIME_LOCK:
                 runtime = RUNTIME
             snapshot = runtime.snapshot() if runtime else {"running": False, "connected": False}
@@ -1182,7 +1188,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.request_host_is_local():
             self.send_json(421, {"error": "Request Host must be a local address"})
             return
-        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup"}:
+        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware"}:
             self.send_json(404, {"error": "Unknown API endpoint"})
             return
         if not self.authorized():
@@ -1218,6 +1224,16 @@ class Handler(BaseHTTPRequestHandler):
             if length <= 0 or length > MAX_BODY:
                 raise ValueError("Request body is empty or too large")
             payload = json.loads(self.rfile.read(length))
+            if self.path == "/api/v1/hardware":
+                settings = save_hardware_settings(DATA_DIR, payload)
+                append_audit_event("hardware_settings_saved", {
+                    "backend_mode": settings["backend_mode"],
+                    "cpu_threads": settings["cpu_threads"],
+                    "gpu_layers": settings["gpu_layers"],
+                    "context_size": settings["context_size"],
+                })
+                self.send_json(200, {"saved": True, **hardware_snapshot(DATA_DIR)})
+                return
             if self.path == "/api/v1/setup":
                 if not isinstance(payload, dict) or set(payload) != {"action", "confirmation"}:
                     raise ValueError("Setup state request requires an action and confirmation.")
