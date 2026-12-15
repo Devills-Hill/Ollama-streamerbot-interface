@@ -78,9 +78,9 @@ HARDWARE_SETTINGS="$(docker compose exec -T backend python -c '
 from pathlib import Path
 from hardware_detection import read_hardware_settings
 settings = read_hardware_settings(Path("/data"))
-print("|".join(str(settings[key]) for key in ("backend_mode", "cpu_threads", "gpu_layers", "context_size")))
+print("|".join(str(settings[key]) for key in ("tuning_mode", "backend_mode", "cpu_threads", "gpu_layers", "context_size")))
 ' 2>/dev/null)" || fail "Could not read validated hardware settings from the backend data volume."
-IFS='|' read -r HARDWARE_MODE HARDWARE_THREADS HARDWARE_GPU_LAYERS HARDWARE_CONTEXT <<< "$HARDWARE_SETTINGS"
+IFS='|' read -r HARDWARE_TUNING HARDWARE_MODE HARDWARE_THREADS HARDWARE_GPU_LAYERS HARDWARE_CONTEXT <<< "$HARDWARE_SETTINGS"
 [[ "$HARDWARE_THREADS" =~ ^[0-9]+$ && "$HARDWARE_GPU_LAYERS" =~ ^[0-9]+$ && "$HARDWARE_CONTEXT" =~ ^[0-9]+$ ]] || fail "Dashboard hardware settings are invalid."
 export LLAMA_THREADS="$HARDWARE_THREADS" LLAMA_GPU_LAYERS="$HARDWARE_GPU_LAYERS" LLAMA_CONTEXT_SIZE="$HARDWARE_CONTEXT"
 info "Using dashboard inference settings: mode=$HARDWARE_MODE threads=$LLAMA_THREADS GPU-layers=$LLAMA_GPU_LAYERS context=$LLAMA_CONTEXT_SIZE"
@@ -286,10 +286,10 @@ import sys
 from pathlib import Path
 from hardware_detection import mark_hardware_applied
 mark_hardware_applied(Path("/data"), {
-    "backend_mode": sys.argv[1], "cpu_threads": int(sys.argv[2]),
-    "gpu_layers": int(sys.argv[3]), "context_size": int(sys.argv[4]),
+    "tuning_mode": sys.argv[1], "backend_mode": sys.argv[2], "cpu_threads": int(sys.argv[3]),
+    "gpu_layers": int(sys.argv[4]), "context_size": int(sys.argv[5]),
 })
-' "$HARDWARE_MODE" "$LLAMA_THREADS" "$LLAMA_GPU_LAYERS" "$LLAMA_CONTEXT_SIZE"
+' "$HARDWARE_TUNING" "$HARDWARE_MODE" "$LLAMA_THREADS" "$LLAMA_GPU_LAYERS" "$LLAMA_CONTEXT_SIZE"
 else
   # Do not leave an old model serving when the configured model is missing or
   # invalid. The dashboard remains available for the first model download.
