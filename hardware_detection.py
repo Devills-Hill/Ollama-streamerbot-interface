@@ -263,7 +263,13 @@ def read_applied_hardware_settings(data_dir: Path, hardware: dict | None = None)
     applied_payload = _read_config(Path(data_dir) / "inference-hardware-applied.json")
     if applied_payload is None:
         return None
-    return _validate_persisted_settings(applied_payload.get("settings"), hardware)
+    try:
+        return _validate_persisted_settings(applied_payload.get("settings"), hardware)
+    except ValueError:
+        # A previously applied configuration may no longer fit newly detected
+        # hardware. Report it as unknown so the dashboard shows a restart/apply
+        # difference rather than treating stale values as current.
+        return None
 
 
 def hardware_snapshot(data_dir: Path, hardware: dict | None = None) -> dict:
