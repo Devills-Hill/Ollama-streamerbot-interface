@@ -12,7 +12,7 @@ This release is under development on `develop`. It is not a production release u
 - Central permissions, persistent emergency stop, Offline Test Mode and a synthetic local OBS scene-change reaction preview in the setup wizard.
 - Read-only Streamer.bot command/trigger discovery, capability status and evidence-gated support reporting.
 - Privacy-safe aggregate response outcome, latency, system-load and container-memory analytics. GPU and llama-server per-process utilisation are shown as unavailable when the backend cannot read trustworthy telemetry.
-- Staged host-side backend updates with a verified pre-update checkpoint, retained previous image, health check, automatic rollback and an explicit `./docker-deploy.sh --recover` path for interrupted updates.
+- Staged host-side backend updates with a verified pre-update checkpoint, retained previous image, health check, automatic rollback and an explicit `./docker-deploy.sh --recover` path from the stable `main` checkout for interrupted updates.
 
 ### Compatibility and upgrade notes
 
