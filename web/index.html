@@ -79,6 +79,25 @@ hr{border:0;border-top:1px solid rgba(126,153,186,.18);margin:24px 0}
 }
 .streamerbot-collapsible{padding:0;overflow:hidden}.streamerbot-collapsible>details>summary,.event-source-details>summary{display:flex;align-items:center;justify-content:space-between;gap:14px;cursor:pointer;list-style:none;padding:16px 18px;font-weight:600}.streamerbot-collapsible>details>summary::-webkit-details-marker,.event-source-details>summary::-webkit-details-marker{display:none}.streamerbot-collapsible>details>summary:after,.event-source-details>summary:after{content:"＋";color:var(--muted,#9aa);font-size:1.1rem}.streamerbot-collapsible>details[open]>summary:after,.event-source-details[open]>summary:after{content:"−"}.streamerbot-collapsible>details>summary>span{display:grid;gap:4px}.streamerbot-collapsible .collapsible-content{padding:0 18px 18px}.event-source-details{padding:0;overflow:hidden}.event-source-summary{padding:12px 14px!important}.event-source-summary small{margin-left:auto}.event-source-details[open] .event-control-head,.event-source-details[open] .event-option{margin-left:12px;margin-right:12px}.event-source-details .event-control-head{margin-top:0}.streamerbot-collapsible>details>summary:focus-visible,.event-source-details>summary:focus-visible{outline:2px solid var(--accent,#55c9d8);outline-offset:-3px;border-radius:8px}@media(prefers-reduced-motion:no-preference){.streamerbot-collapsible>details>summary,.event-source-details>summary{transition:background .15s ease}.streamerbot-collapsible>details>summary:hover,.event-source-details>summary:hover{background:rgba(255,255,255,.035)}}
 .setting-help{display:inline-flex;align-items:center;justify-content:center;width:1.15em;height:1.15em;margin-left:4px;border:1px solid currentColor;border-radius:50%;font-size:.72em;line-height:1;cursor:help;opacity:.8;vertical-align:middle}.setting-help:hover{opacity:1;color:var(--accent,#65d6e8)}[data-tab-section="personality"] label[title]{cursor:help}
+/* System settings inventory: responsive, scannable multi-column layout */
+#advanced-settings-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:14px;align-items:start}
+#advanced-settings-list>details{min-width:0;margin:0;padding:0;border:1px solid rgba(126,160,205,.2);border-radius:15px;background:rgba(8,15,26,.42);overflow:hidden}
+#advanced-settings-list>details>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;cursor:pointer;list-style:none;color:#e8f2ff;font-weight:800;background:linear-gradient(110deg,rgba(49,91,143,.25),rgba(27,52,75,.18))}
+#advanced-settings-list>details>summary::-webkit-details-marker{display:none}
+#advanced-settings-list>details>summary:after{content:"＋";color:#78cfd2;font-size:1.05rem}
+#advanced-settings-list>details[open]>summary:after{content:"−"}
+#advanced-settings-list .settings-category-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:12px;padding:12px}
+#advanced-settings-list .setting-card{min-width:0;margin:0;padding:15px;border-radius:12px;background:linear-gradient(145deg,rgba(28,43,64,.9),rgba(15,25,40,.94));border:1px solid rgba(126,153,186,.17);box-shadow:none}
+#advanced-settings-list .setting-card>label{display:block;margin-bottom:7px;color:#eff5ff;font-size:.9rem;font-weight:750}
+#advanced-settings-list .setting-card>p{margin:5px 0 9px;font-size:.78rem;line-height:1.5;overflow-wrap:anywhere}
+#advanced-settings-list .setting-card>input:not([type=checkbox]),#advanced-settings-list .setting-card>select,#advanced-settings-list .setting-card>textarea{display:block;width:100%;min-width:0;margin:8px 0 10px}
+#advanced-settings-list .setting-card>input[type=checkbox]{margin:8px 0 12px}
+#advanced-settings-list .setting-card>button{margin:4px 7px 0 0;font-size:.78rem;padding:8px 11px}
+#advanced-settings-list .setting-card>button:only-of-type{margin-top:8px}
+#advanced-settings-list details:not([open]){align-self:start}
+@media(min-width:1500px){#advanced-settings-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){#advanced-settings-list{grid-template-columns:minmax(0,1fr)}#advanced-settings-list .settings-category-grid{grid-template-columns:minmax(0,1fr)}}
+
 </style>
 </head>
 <body>
@@ -660,9 +679,10 @@ function renderAdvancedSettings(){
  groups.forEach((items,category)=>{
   const details=document.createElement("details");details.open=!!query||groups.size<=2;
   const summary=document.createElement("summary");summary.textContent=category+" ("+items.length+")";details.appendChild(summary);
+  const grid=document.createElement("div");grid.className="settings-category-grid";details.appendChild(grid);
   root.appendChild(details);
   items.forEach(item=>{
-   const card=document.createElement("article");card.className="card";
+   const card=document.createElement("article");card.className="setting-card";
    const label=document.createElement("label");label.htmlFor="advanced-setting-"+item.key;label.textContent=item.label+(item.restart_required?" · restart required":"");card.appendChild(label);
    const desc=document.createElement("p");desc.className="muted";desc.textContent=item.description+" · "+item.key;card.appendChild(desc);
    const apply=document.createElement("p");apply.className="muted";apply.textContent="Apply timing: "+(item.apply_description||"Next runtime operation.");card.appendChild(apply);
@@ -674,8 +694,8 @@ function renderAdvancedSettings(){
    else{control=document.createElement("input");control.type="text";control.value=item.is_set?String(item.value):""}
    control.id="advanced-setting-"+item.key;control.dataset.key=item.key;control.dataset.type=item.type;control.dataset.isSet=String(item.is_set);control.disabled=!!item.read_only;control.addEventListener("input",renderConfigurationOverview);control.addEventListener("change",renderConfigurationOverview);card.appendChild(control);
    if(item.read_only){const open=document.createElement("button");open.type="button";open.className="secondary";open.textContent="Manage in Streamer.bot tab";open.onclick=()=>activateTab("streamerbot");card.appendChild(open)}
-   const reset=document.createElement("button");reset.type="button";reset.className="secondary";reset.disabled=!!item.read_only;reset.textContent=pendingSettingResets.has(item.key)?"Will use runtime default":"Use runtime default";reset.onclick=()=>{if(pendingSettingResets.has(item.key))pendingSettingResets.delete(item.key);else pendingSettingResets.add(item.key);reset.textContent=pendingSettingResets.has(item.key)?"Will use runtime default":"Use runtime default";control.disabled=pendingSettingResets.has(item.key)};
-   card.appendChild(reset);details.appendChild(card);
+   const reset=document.createElement("button");reset.type="button";reset.className="secondary";reset.disabled=!!item.read_only;reset.textContent=pendingSettingResets.has(item.key)?"Will use runtime default":"Use runtime default";reset.onclick=()=>{if(pendingSettingResets.has(item.key))pendingSettingResets.delete(item.key);else pendingSettingResets.add(item.key);reset.textContent=pendingSettingResets.has(item.key)?"Will use runtime default":"Use runtime default";control.disabled=pendingSettingResets.has(item.key);renderConfigurationOverview()};
+   card.appendChild(reset);grid.appendChild(card);
   });
  });
  $("advanced-settings-status").textContent=filtered.length+" of "+advancedSettings.length+" supported settings shown.";renderConfigurationOverview();
