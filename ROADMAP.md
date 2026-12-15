@@ -1,6 +1,6 @@
 # Saint Prototypr NR5 — Roadmap
 
-**V1.1 status:** The three December 15 source-review defects on `develop` (backup filename validation, network-allowlist preservation during restore, and applied parallel-slot persistence) have been fixed and regression coverage added. Tests remain unexecuted by request; operator validation and acceptance remain afterward. Stable V1 remains on `main`. Completed work includes the settings/startup inventory and apply-timing metadata, unified configuration overview, model-specific inference settings, hardware controls, backup/restore, safe setup previews, evidence-gated capabilities, central permissions/emergency stop, privacy-safe analytics, staged backend update/rollback/recovery (including candidate-image checkpoint compatibility and backend-only recovery safeguards), and release/compatibility notes. No V1.1 deployment or merge to `main` has been performed. The remaining gates are tracked in [ROADMAP_V1.1.md](ROADMAP_V1.1.md).
+**V1.1 status:** The four December 15 source-review defects on `develop` (backup filename validation, network-allowlist preservation during restore, applied parallel-slot persistence, and dashboard-token rotation persistence) have been fixed and regression coverage added. Tests remain unexecuted by request; operator validation and acceptance remain afterward. Stable V1 remains on `main`. Completed work includes the settings/startup inventory and apply-timing metadata, unified configuration overview, model-specific inference settings, hardware controls, backup/restore, safe setup previews, evidence-gated capabilities, central permissions/emergency stop, privacy-safe analytics, staged backend update/rollback/recovery (including candidate-image checkpoint compatibility and backend-only recovery safeguards), and release/compatibility notes. No V1.1 deployment or merge to `main` has been performed. The remaining gates are tracked in [ROADMAP_V1.1.md](ROADMAP_V1.1.md).
 
 **Workflow boundary:** All development changes stay on `develop`. No deployment, build, test execution, merge to `main` or production restart has been performed. Regression coverage is added as work is completed; only final validation/acceptance remains. No GitHub Actions are used.
 
@@ -11,8 +11,12 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
 **Historical V1 roadmap completion: 98.24% (447/455 checklist items complete; V1.1 has its own separate validation checklist).**
-**V1.1 implementation:** The three code-review fixes and regression tests are now present on `develop`. Test execution and the remaining validation/acceptance checklist are still outstanding. V1.1 has not been merged to `main` or deployed. See [ROADMAP_V1.1.md](ROADMAP_V1.1.md) for the remaining validation checklist.
+**V1.1 implementation:** The four code-review fixes and regression tests are now present on `develop`. Test execution and the remaining validation/acceptance checklist are still outstanding. V1.1 has not been merged to `main` or deployed. See [ROADMAP_V1.1.md](ROADMAP_V1.1.md) for the remaining validation checklist.
 
+
+### V1.1 follow-up code review — December 15, 2026
+
+A second targeted pass found and fixed dashboard-token rotation writing a literal backslash-n instead of a newline. This caused the newly rotated token to become invalid after a backend restart. A regression test now covers rotation, persisted-token reload and private permissions. Test execution remains pending.
 
 ### V1.1 code review fixes — December 15, 2026
 
