@@ -1,8 +1,8 @@
 # Saint Prototypr NR5 — Roadmap
 
-**V1.1 status:** Development is complete on `develop`; all V1.1 implementation checklist items are checked, including the CPU-only fallback profile and event-specific reaction/tooltips. Regression coverage has been added but remains unexecuted by request. Only the V1.1 validation and operator-acceptance checklist remains. Stable V1 remains on `main`. Completed work includes the settings/startup inventory and apply-timing metadata, unified configuration overview, model-specific inference settings, hardware controls, backup/restore, safe setup previews, evidence-gated capabilities, central permissions/emergency stop, privacy-safe analytics, staged backend update/rollback/recovery (including candidate-image checkpoint compatibility and backend-only recovery safeguards), and release/compatibility notes. No V1.1 deployment or merge to `main` has been performed. The remaining gates are tracked in [ROADMAP_V1.1.md](ROADMAP_V1.1.md).
+**V1.1 status:** Development is complete on `develop`; all V1.1 implementation checklist items are checked, including the CPU-only fallback profile and event-specific reaction/tooltips. Regression coverage has been added but remains unexecuted by request. Only the V1.1 validation and operator-acceptance checklist remains. Stable V1 remains on `main`. Completed work includes the settings/startup inventory and apply-timing metadata, unified configuration overview, model-specific inference settings, hardware controls, backup/restore, safe setup previews, evidence-gated capabilities, central permissions/emergency stop, privacy-safe analytics, staged backend update/rollback/recovery (including candidate-image checkpoint compatibility and backend-only recovery safeguards), and release/compatibility notes. V1.1 has been deployed to the operator's test installation from `develop`; backend startup health is verified, while browser/runtime/event and automated regression validation remain outstanding. No merge to `main` has been performed. The remaining gates are tracked in [ROADMAP_V1.1.md](ROADMAP_V1.1.md).
 
-**Workflow boundary:** All development changes stay on `develop`. No deployment, build, test execution, merge to `main` or production restart has been performed. Regression coverage is added as work is completed; only final validation/acceptance remains. No GitHub Actions are used.
+**Workflow boundary:** All development changes stay on `develop`. The operator's V1.1 test installation has been updated and backend startup health verified; remaining validation is tracked in `ROADMAP_V1.1.md`. No merge to `main` or GitHub Actions are used. Regression coverage is added as work is completed; only final validation/acceptance remains. No GitHub Actions are used.
 
 This roadmap tracks the evolution of **saint_prototype_nr5** into a distinctive, Johnny 5-inspired Twitch chat personality.
 
@@ -13,6 +13,10 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 **Historical V1 roadmap completion: 98.24% (447/455 checklist items complete; V1.1 has its own separate validation checklist).**
 **V1.1 implementation:** The complete development checklist, including the CPU-only fallback profile and event-specific reactions/tooltips, is implemented on `develop`. Regression coverage is present but has not been executed. Only the V1.1 validation/acceptance checklist remains; V1.1 has not been merged to `main` or deployed. See [ROADMAP_V1.1.md](ROADMAP_V1.1.md) for the remaining validation checklist.
 
+
+### V1.1 develop installation smoke check — December 15, 2026
+
+Updated the operator's existing `develop` checkout to commit `8eabf2d99379` and built candidate image `release-8eabf2d99379-20261215T120644Z`. Created and verified pre-update checkpoint `nr5-data-20261215T120722Z-0bede458.tar.gz`, then replaced only the Compose backend service. The new `1.1.0-dev` backend reached healthy status; llama.cpp remained running and healthy. No Compose teardown, volume removal, merge to `main` or GitHub Actions. This confirms deployment/startup health only; browser, runtime, event and automated regression validation remain outstanding. This is the operator's V1.1 test installation, not a production release.
 
 ### V1.1 event reaction rate-limit correction — December 15, 2026
 
