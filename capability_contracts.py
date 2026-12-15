@@ -84,7 +84,7 @@ def validate_capability_manifest(value: object) -> dict:
     if not isinstance(compatibility, dict) or set(compatibility) != {"minimum_app_version", "maximum_app_version"}:
         raise ValueError("Capability compatibility declaration is invalid.")
     for version_key in ("minimum_app_version", "maximum_app_version"):
-        if not isinstance(compatibility[version_key], str) or not re.fullmatch(r"[0-9]+\\.[0-9]+\\.[0-9]+", compatibility[version_key]):
+        if not isinstance(compatibility[version_key], str) or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", compatibility[version_key]):
             raise ValueError("Capability compatibility versions must use semantic version format.")
     permissions = value["permissions"]
     if not isinstance(permissions, list) or len(permissions) > len(ALLOWED_PERMISSIONS):
