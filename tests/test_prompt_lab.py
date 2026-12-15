@@ -43,6 +43,15 @@ class PromptDraftTests(unittest.TestCase):
             self.assertEqual(restored["history"][-1]["version"], 2)
             self.assertEqual(list_prompt_drafts(root)[0]["history_count"], 2)
 
+    def test_draft_limit_counts_existing_valid_draft_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "prompt-drafts"
+            root.mkdir()
+            for index in range(prompt_lab.MAX_DRAFTS):
+                (root / f"{index:012x}.json").write_text("{}", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Prompt draft limit reached"):
+                create_prompt_draft(Path(directory), "One too many", {"custom_instructions": "test"})
+
     def test_prompt_history_is_bounded(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
