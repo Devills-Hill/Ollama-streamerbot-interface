@@ -14,6 +14,10 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 **V1.1 implementation:** The four code-review fixes and regression tests are now present on `develop`. Test execution and the remaining validation/acceptance checklist are still outstanding. V1.1 has not been merged to `main` or deployed. See [ROADMAP_V1.1.md](ROADMAP_V1.1.md) for the remaining validation checklist.
 
 
+### V1.1 configuration-import apply timing — December 15, 2026
+
+Corrected stale import-preview rules: model changes now report a model reload rather than a runtime restart; bot-login and Streamer.bot subscription changes correctly report runtime restart; legacy `num_ctx` changes do not. Regression coverage added; tests remain unexecuted.
+
 ### V1.1 follow-up code review — December 15, 2026
 
 A second targeted pass found and fixed dashboard-token rotation writing a literal backslash-n instead of a newline. This caused the newly rotated token to become invalid after a backend restart. A regression test now covers rotation, persisted-token reload and private permissions. Test execution remains pending.
