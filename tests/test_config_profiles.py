@@ -31,13 +31,20 @@ class ConfigurationProfileTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "secret settings"):
                 create_profile(Path(directory), "Unsafe", {"stream_password": "secret"}, validate)
 
-    def test_active_profile_marker_and_restart_summary(self):
+    def test_active_profile_marker_and_model_reload_summary(self):
         with tempfile.TemporaryDirectory() as directory:
             profile = create_profile(Path(directory), "Model profile", {"model": "qwen.gguf", "temperature": 0.8}, validate)
             set_active_profile(Path(directory), profile["id"])
             self.assertTrue(next(item for item in list_profiles(Path(directory)) if item["id"] == profile["id"])["active"])
             summary = profile_apply_summary({"model": "", "temperature": 0.7}, profile["settings"])
-            self.assertEqual(summary["restart_required_keys"], ["model"])
+            self.assertEqual(summary["restart_required_keys"], [])
+            self.assertTrue(summary["model_reload_required"])
+            self.assertEqual(summary["takes_effect"], "after the selected model is reloaded")
+
+    def test_profile_context_target_does_not_require_runtime_restart(self):
+        summary = profile_apply_summary({"num_ctx": 4096}, {"num_ctx": 8192})
+        self.assertEqual(summary["restart_required_keys"], [])
+        self.assertFalse(summary["model_reload_required"])
 
 
 if __name__ == "__main__":
