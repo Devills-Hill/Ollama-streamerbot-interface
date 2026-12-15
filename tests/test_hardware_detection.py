@@ -91,6 +91,29 @@ class HardwareDetectionTests(unittest.TestCase):
             mark_hardware_applied(root, settings, hardware=generic)
             self.assertEqual(read_applied_hardware_settings(root, generic)["context_size"], 2048)
 
+    def test_applied_parallel_slots_are_persisted_without_fallback(self):
+        from hardware_detection import mark_hardware_applied, read_applied_hardware_settings
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            hardware = {
+                "cpu": {"logical_cores": 8},
+                "gpu": {"available": True, "memory_mb": 8192},
+                "recommendations": {
+                    "backend_mode": "cuda", "cpu_threads": 4,
+                    "gpu_layers": 20, "context_size": 4096, "parallel": 1,
+                    "reason": "test",
+                },
+            }
+            settings = {
+                "tuning_mode": "manual", "backend_mode": "cuda",
+                "cpu_threads": 4, "gpu_layers": 20, "context_size": 4096,
+                "parallel": 3,
+            }
+            mark_hardware_applied(root, settings, hardware=hardware)
+            applied = read_applied_hardware_settings(root, hardware)
+            self.assertEqual(applied["parallel"], 3)
+
     def test_invalid_cpu_gpu_and_context_combinations_are_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
             hardware = detect_hardware()
