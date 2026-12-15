@@ -17,7 +17,7 @@ import threading
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 
-_BACKUP_LOCK = threading.Lock()
+_BACKUP_LOCK = threading.RLock()
 _SCHEMA_VERSION = 1
 _MAX_FILES = 10000
 _MAX_TOTAL_BYTES = 1024 * 1024 * 1024
@@ -216,3 +216,140 @@ def list_backups(data_dir: Path) -> list[dict]:
         except Exception:
             continue
     return results
+
+
+def inspect_backup(data_dir: Path, filename: str) -> dict:
+    """Return verified archive metadata without extracting or changing application data."""
+    if not isinstance(filename, str) or not re.fullmatch(r"nr5-data-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}\\.tar\\.gz", filename):
+        raise ValueError("Backup filename is invalid.")
+    root = _backup_root(Path(data_dir))
+    path = root / filename
+    if path.is_symlink() or not path.is_file():
+        raise FileNotFoundError("Backup does not exist.")
+    manifest = _validate_archive(path)
+    return {
+        "filename": filename,
+        "created_at": manifest["created_at"],
+        "size_bytes": path.stat().st_size,
+        "file_count": len(manifest["files"]),
+        "scope": manifest["scope"],
+        "includes_models": False,
+        "files": [
+            {"path": item["path"], "size_bytes": item["size"], "sha256": item["sha256"]}
+            for item in manifest["files"]
+        ],
+        "integrity": "verified",
+        "restore_effect": "Replaces application data files and folders; preserves the backups folder and model volume.",
+    }
+
+
+def restore_backup(data_dir: Path, filename: str) -> dict:
+    """Restore a verified application-data snapshot with a pre-restore checkpoint.
+
+    The caller must ensure the chatbot runtime is stopped. Model files and the
+    backup directory are never modified. All current application-data entries
+    are moved to a rollback staging area before the validated snapshot is
+    installed; a failed installation moves the previous entries back.
+    """
+    data_dir = Path(data_dir)
+    if data_dir.is_symlink():
+        raise ValueError("Application data directory must not be a symbolic link.")
+    if not isinstance(filename, str) or not re.fullmatch(r"nr5-data-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}\\.tar\\.gz", filename):
+        raise ValueError("Backup filename is invalid.")
+    with _BACKUP_LOCK:
+        backup = inspect_backup(data_dir, filename)
+        backup_path = _backup_root(data_dir) / filename
+        # A separately verified checkpoint is created before any mutation.
+        checkpoint = create_backup(data_dir)
+        stage = Path(tempfile.mkdtemp(prefix=".restore-stage-", dir=data_dir))
+        rollback = Path(tempfile.mkdtemp(prefix=".restore-rollback-", dir=data_dir))
+        moved_old = []
+        installed = []
+        try:
+            with tarfile.open(backup_path, "r:gz") as archive:
+                manifest = _validate_archive(backup_path)
+                for record in manifest["files"]:
+                    relative = PurePosixPath(record["path"])
+                    target = stage.joinpath(*relative.parts)
+                    target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+                    source = archive.extractfile(record["path"])
+                    if source is None:
+                        raise ValueError("A backup file could not be read.")
+                    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+                    if hasattr(os, "O_NOFOLLOW"):
+                        flags |= os.O_NOFOLLOW
+                    fd = os.open(target, flags, 0o600)
+                    try:
+                        with os.fdopen(fd, "wb") as output:
+                            while True:
+                                chunk = source.read(1024 * 1024)
+                                if not chunk:
+                                    break
+                                output.write(chunk)
+                            output.flush()
+                            os.fsync(output.fileno())
+                    except Exception:
+                        target.unlink(missing_ok=True)
+                        raise
+                    os.chmod(target, 0o600)
+
+            # Refuse to manipulate any pre-existing symlink in the data tree.
+            for current, dirs, names in os.walk(data_dir, followlinks=False):
+                for name in dirs + names:
+                    candidate = Path(current) / name
+                    if candidate.is_symlink():
+                        raise ValueError("Restore refused because application data contains a symbolic link.")
+
+            preserved = {"backups", stage.name, rollback.name}
+            for child in list(data_dir.iterdir()):
+                if child.name in preserved:
+                    continue
+                destination = rollback / child.name
+                os.replace(child, destination)
+                moved_old.append(child.name)
+
+            for child in list(stage.iterdir()):
+                destination = data_dir / child.name
+                os.replace(child, destination)
+                installed.append(child.name)
+
+            # The restored settings and memory files are now in place. Keep
+            # the pre-restore checkpoint in backups/ for immediate recovery.
+            for child in list(rollback.iterdir()):
+                if child.is_dir() and not child.is_symlink():
+                    import shutil
+                    shutil.rmtree(child)
+                else:
+                    child.unlink(missing_ok=True)
+            rollback.rmdir()
+            import shutil
+            shutil.rmtree(stage)
+            return {
+                "restored": True,
+                "filename": filename,
+                "file_count": backup["file_count"],
+                "safety_checkpoint": checkpoint["filename"],
+                "models_preserved": True,
+                "backups_preserved": True,
+                "runtime_restarted": False,
+            }
+        except Exception:
+            # Remove any partially installed snapshot and roll the original
+            # top-level application-data entries back into place.
+            for child in list(data_dir.iterdir()):
+                if child.name in {"backups", stage.name, rollback.name}:
+                    continue
+                if child.is_dir() and not child.is_symlink():
+                    import shutil
+                    shutil.rmtree(child)
+                else:
+                    child.unlink(missing_ok=True)
+            for child in list(rollback.iterdir()):
+                os.replace(child, data_dir / child.name)
+            raise
+        finally:
+            import shutil
+            if stage.exists():
+                shutil.rmtree(stage, ignore_errors=True)
+            if rollback.exists():
+                shutil.rmtree(rollback, ignore_errors=True)
