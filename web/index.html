@@ -645,7 +645,22 @@ $("analytics-delete").onclick=async()=>{
 };
 
 function formatDiscoveredEntries(result,field,label){if(!result||result.status!=="ok")return label+" unavailable. "+(result?.error||"Connect to Streamer.bot and refresh capabilities.");const entries=result[field]||[];if(!entries.length)return "No "+label.toLowerCase()+" were returned by Streamer.bot.";return entries.map((item,index)=>{const title=item.name||item.eventName||item.id||("Entry "+(index+1));return title+"\\n"+JSON.stringify(item,null,2)}).join("\\n\\n").slice(0,60000)}
-async function refreshCapabilities(){try{const result=await api("/api/v1/streamerbot/capabilities");const caps=result.capabilities||{};$("capability-status").textContent=result.status||"unknown";$("capability-details").textContent=JSON.stringify(caps,null,2);$("command-discovery").textContent=formatDiscoveredEntries(caps.GetCommands,"commands","Commands");$("trigger-discovery").textContent=formatDiscoveredEntries(caps.GetCodeTriggers,"triggers","Code triggers");streamerBotEventCatalog=caps.GetEvents?.events||{};renderEventCategoryVisibility();renderEventSubscriptions();const actions=caps.GetActions?.actions||[];$("action-select").innerHTML="";actions.filter(item=>item&&typeof item.id==="string").forEach(item=>{const option=document.createElement("option");option.value=item.id;option.textContent=(item.name||item.id)+" ("+item.id+")";option.disabled=item.enabled===false;$("action-select").appendChild(option)});if(!actions.length){const option=document.createElement("option");option.value="";option.textContent="No discovered actions";$("action-select").appendChild(option)}}catch(e){$("capability-status").textContent=e.message;$("command-discovery").textContent="Command discovery failed: "+e.message;$("trigger-discovery").textContent="Trigger discovery failed: "+e.message}}
+async function refreshCapabilities(){
+ try{
+  let result=await api("/api/v1/streamerbot/capabilities");
+  let polls=0;
+  while(result.status==="refreshing"&&polls<40){
+   polls++;
+   $("capability-status").textContent="Refreshing… ("+polls+"/40)";
+   await new Promise(resolve=>window.setTimeout(resolve,1500));
+   result=await api("/api/v1/streamerbot/capabilities");
+  }
+  const caps=result.capabilities||{};
+  $("capability-status").textContent=result.status==="refreshing"
+   ?"Discovery is taking longer than expected. Check the Streamer.bot connection and refresh again."
+   :(result.status||"unknown");$("capability-details").textContent=JSON.stringify(caps,null,2);$("command-discovery").textContent=formatDiscoveredEntries(caps.GetCommands,"commands","Commands");$("trigger-discovery").textContent=formatDiscoveredEntries(caps.GetCodeTriggers,"triggers","Code triggers");streamerBotEventCatalog=caps.GetEvents?.events||{};renderEventCategoryVisibility();renderEventSubscriptions();const actions=caps.GetActions?.actions||[];$("action-select").innerHTML="";actions.filter(item=>item&&typeof item.id==="string").forEach(item=>{const option=document.createElement("option");option.value=item.id;option.textContent=(item.name||item.id)+" ("+item.id+")";option.disabled=item.enabled===false;$("action-select").appendChild(option)});if(!actions.length){const option=document.createElement("option");option.value="";option.textContent="No discovered actions";$("action-select").appendChild(option)}
+ }catch(e){$("capability-status").textContent=e.message;$("command-discovery").textContent="Command discovery failed: "+e.message;$("trigger-discovery").textContent="Trigger discovery failed: "+e.message}
+}
 async function requestCapabilityRefresh(){try{await api("/api/v1/streamerbot/capabilities/refresh",{method:"POST",body:"{}"});$("capability-status").textContent="Refreshing…";await refreshCapabilities()}catch(e){$("capability-status").textContent=e.message}}
 async function searchModels(){try{selectedModelDetails=null;modelFiles=[];$("model-download").disabled=true;const result=await api("/api/v1/models/search?q="+encodeURIComponent($("model-search").value.trim()));modelResults=result.models||[];$("model-results").innerHTML="";modelResults.forEach((item,index)=>{const option=document.createElement("option");option.value=String(index);option.textContent=item.id;$("model-results").appendChild(option)});$("model-details").textContent=modelResults.length?"Choose a repository and inspect it.":"No GGUF repositories found."}catch(e){$("model-details").textContent=e.message}}
 async function startDirectUrlDownload(url){
