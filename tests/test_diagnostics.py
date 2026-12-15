@@ -40,6 +40,34 @@ class DiagnosticsTests(unittest.TestCase):
             self.assertEqual(result["recent_events"][0]["event"], "runtime_started")
             self.assertTrue(result["read_only"])
 
+    def test_diagnostics_include_hardware_and_context_without_model_identifiers(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            result = build_diagnostics(
+                runtime={"running": True, "connected": True,
+                         "conversation_context_messages": 8,
+                         "conversation_context_characters": 1200,
+                         "stream_memory_topics": 3, "transcript_bytes": 4096},
+                llama={"connected": True, "reachable": True, "state": "ready", "models": ["secret-model-name"]},
+                streamerbot={"connected": True, "target": "host:8080"},
+                capabilities={"status": "ready", "capabilities": {}},
+                data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
+                hardware={"hardware": {
+                    "cpu": {"model": "Example CPU", "logical_cores": 8},
+                    "memory": {"total_bytes": 16000000000, "container_limit_bytes": 8000000000},
+                    "gpu": {"available": True, "name": "Example GPU", "memory_mb": 8192,
+                            "uuid": "private-gpu-uuid", "source": "host preflight"},
+                }, "desired": {"backend_mode": "cuda", "gpu_layers": 20},
+                    "applied": {"backend_mode": "cuda", "gpu_layers": 10},
+                    "restart_required": True},
+            )
+            self.assertEqual(result["hardware"]["gpu_memory_mb"], 8192)
+            self.assertTrue(result["hardware"]["restart_required"])
+            self.assertEqual(result["components"]["chatbot_runtime"]["context_messages"], 8)
+            encoded = json.dumps(result)
+            self.assertNotIn("secret-model-name", encoded)
+            self.assertNotIn("private-gpu-uuid", encoded)
+
     def test_diagnostics_include_aggregate_inference_metrics_without_private_data(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
