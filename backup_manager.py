@@ -221,7 +221,7 @@ def list_backups(data_dir: Path) -> list[dict]:
 
 def inspect_backup(data_dir: Path, filename: str) -> dict:
     """Return verified archive metadata without extracting or changing application data."""
-    if not isinstance(filename, str) or not re.fullmatch(r"nr5-data-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}\\.tar\\.gz", filename):
+    if not isinstance(filename, str) or not re.fullmatch(r"nr5-data-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}\.tar\.gz", filename):
         raise ValueError("Backup filename is invalid.")
     root = _backup_root(Path(data_dir))
     path = root / filename
@@ -255,7 +255,7 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
     data_dir = Path(data_dir)
     if data_dir.is_symlink():
         raise ValueError("Application data directory must not be a symbolic link.")
-    if not isinstance(filename, str) or not re.fullmatch(r"nr5-data-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}\\.tar\\.gz", filename):
+    if not isinstance(filename, str) or not re.fullmatch(r"nr5-data-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}\.tar\.gz", filename):
         raise ValueError("Backup filename is invalid.")
     with _BACKUP_LOCK:
         backup = inspect_backup(data_dir, filename)
@@ -308,7 +308,7 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
                     if candidate.is_symlink():
                         raise ValueError("Restore refused because application data contains a symbolic link.")
 
-            preserved = {"backups", "web-ui-token", "runtime.log", "emergency-stop.json", stage.name, rollback.name}
+            preserved = {"backups", "web-ui-token", "runtime.log", "emergency-stop.json", "allowed-networks.json", stage.name, rollback.name}
             for child in list(data_dir.iterdir()):
                 if child.name in preserved:
                     continue
@@ -344,7 +344,7 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
             # Remove any partially installed snapshot and roll the original
             # top-level application-data entries back into place.
             for child in list(data_dir.iterdir()):
-                if child.name in {"backups", "web-ui-token", "emergency-stop.json", stage.name, rollback.name}:
+                if child.name in {"backups", "web-ui-token", "emergency-stop.json", "allowed-networks.json", stage.name, rollback.name}:
                     continue
                 if child.is_dir() and not child.is_symlink():
                     import shutil
