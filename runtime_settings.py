@@ -133,9 +133,13 @@ class Settings:
                 elif isinstance(default, int):
                     valid = isinstance(value, int) and not isinstance(value, bool)
                 elif isinstance(default, float):
-                    valid = isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+                    valid = isinstance(value, (int, float)) and not isinstance(value, bool)
                     if valid:
-                        value = float(value)
+                        try:
+                            value = float(value)
+                            valid = math.isfinite(value)
+                        except (OverflowError, ValueError):
+                            valid = False
                 elif isinstance(default, str):
                     valid = isinstance(value, str)
                 if valid:
