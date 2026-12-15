@@ -18,6 +18,10 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 Updated the operator's existing `develop` checkout to commit `8eabf2d99379` and built candidate image `release-8eabf2d99379-20261215T120644Z`. Created and verified pre-update checkpoint `nr5-data-20261215T120722Z-0bede458.tar.gz`, then replaced only the Compose backend service. The new `1.1.0-dev` backend reached healthy status; llama.cpp remained running and healthy. No Compose teardown, volume removal, merge to `main` or GitHub Actions. This confirms deployment/startup health only; browser, runtime, event and automated regression validation remain outstanding. This is the operator's V1.1 test installation, not a production release.
 
+### V1.1 System settings inventory layout refinement — December 15, 2026
+
+Refined the System tab's complete settings inventory from a long single-column stack into responsive category panels with multi-column setting cards on wider screens and a clean single-column layout on narrow screens. Improved visual hierarchy, spacing, control sizing and reset-state feedback while preserving search, validation, save behaviour and setting semantics. Browser acceptance remains pending; no tests or deployment performed.
+
 ### V1.1 event reaction rate-limit correction — December 15, 2026
 
 Changed event cooldowns from a single global timer to per-event-type cooldowns so an unrelated follow, raid, subscription or cheer does not suppress another event. Fresh-install defaults now allow twenty event reactions per hour with a ten-second cooldown per event type; the hourly cap remains owner-configurable. Existing saved settings are preserved.
