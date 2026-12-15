@@ -25,6 +25,7 @@ from viewer_memory import VIEWER_MEMORY_FILE_LOCK, ViewerMemory, merge_explicit_
 from viewer_conversation_memory import append_viewer_message, format_viewer_conversation_context
 from channel_conversation_memory import append_channel_message, clear_channel_digest, format_channel_context
 from runtime_settings import validate_local_llama_url
+from safety_controls import OUTBOUND_EFFECT_LOCK, emergency_stop_active
 
 
 class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
@@ -254,6 +255,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 "stream_live": self.stream_live.is_set(),
                 "stream_state": self.stream_state,
                 "offline_mode": offline_mode,
+                "emergency_stop": emergency_stop_active(self.data_dir),
                 "offline_outputs": list(self._offline_outputs[-20:]),
                 "handled_events": self._handled_events,
                 "replies_sent": self._replies_sent,
@@ -433,9 +435,19 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 except queue.Empty:
                     break
 
+    def emergency_stop_activated(self) -> None:
+        """Invalidate and drain queued work after the durable outbound stop is active."""
+        with self._lock:
+            self.session_generation += 1
+        self._discard_queued_events()
+        self._discard_queued_replies()
+        self._log("Emergency stop activated; queued events and replies were discarded.")
+
     def _queue_reply(self, display: str, text: str, settings: dict[str, Any],
                      generation: int, viewer_id: str | None) -> bool:
         limit = self._bounded_int_setting(settings, "max_pending_replies", 25, 1, 1000)
+        if emergency_stop_active(self.data_dir) and settings.get("offline_mode") is not True:
+            return False
         with self._lock:
             if self.stop_event.is_set() or generation != self.session_generation:
                 return False
@@ -519,6 +531,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
 
     def execute_allowed_action(self, action_id: str, confirmation: str) -> dict[str, Any]:
         """Run one explicitly allowlisted, discovered Streamer.bot action with no caller arguments."""
+        if emergency_stop_active(self.data_dir):
+            raise PermissionError("The global emergency stop is active; external actions are blocked.")
         if self.settings_provider().get("offline_mode") is True:
             raise PermissionError("Streamer.bot actions are blocked while Offline test mode is enabled.")
         if not isinstance(action_id, str) or not action_id or len(action_id) > 128:
@@ -572,7 +586,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         action_name = str(action.get("name") or action_id)[:120]
         self._log(f"Owner requested allowlisted action {action_name} ({hashlib.sha256(action_id.encode()).hexdigest()[:12]}).")
         try:
-            response = connection.request("DoAction", timeout=15, action={"id": action_id}, args={})
+            with OUTBOUND_EFFECT_LOCK:
+                if emergency_stop_active(self.data_dir):
+                    raise PermissionError("The global emergency stop is active; external actions are blocked.")
+                response = connection.request("DoAction", timeout=15, action={"id": action_id}, args={})
         except Exception:
             # A timeout/disconnect is ambiguous: Streamer.bot may have executed
             # the action before its acknowledgement was lost. Retain a full
@@ -775,6 +792,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         settings = self.settings_provider()
         is_stream_offline = "streamoffline" in (source + "." + event_type).casefold()
         offline_mode = settings.get("offline_mode") is True
+        if emergency_stop_active(self.data_dir) and not offline_mode:
+            return
         if (settings.get("event_reactions_enabled") is not True
                 or not self.connected.is_set()
                 or (not self.stream_live.is_set() and not is_stream_offline and not offline_mode)):
@@ -872,21 +891,25 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 self._record_offline_output("event reaction", chunk)
             return bool(chunks)
         for chunk in chunks:
-            with self._lock:
-                current_generation = self.session_generation
-                activity_unchanged = (
-                    expected_activity is None
-                    or self.last_chat_activity == expected_activity
+            with OUTBOUND_EFFECT_LOCK:
+                if emergency_stop_active(self.data_dir):
+                    self._log("Outbound event/proactive message suppressed by the global emergency stop.")
+                    return False
+                with self._lock:
+                    current_generation = self.session_generation
+                    activity_unchanged = (
+                        expected_activity is None
+                        or self.last_chat_activity == expected_activity
+                    )
+                if (generation != current_generation or not activity_unchanged
+                        or not self.connected.is_set()
+                        or (not self.stream_live.is_set() and not allow_offline)
+                        or connection is not self.connection):
+                    return False
+                connection.request(
+                    "SendMessage", timeout=10,
+                    platform=platform, bot=True, internal=False, message=chunk,
                 )
-            if (generation != current_generation or not activity_unchanged
-                    or not self.connected.is_set()
-                    or (not self.stream_live.is_set() and not allow_offline)
-                    or connection is not self.connection):
-                return False
-            connection.request(
-                "SendMessage", timeout=10,
-                platform=platform, bot=True, internal=False, message=chunk,
-            )
         return bool(chunks)
 
     @staticmethod
@@ -904,7 +927,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
 
     def _proactive_worker(self) -> None:
         while not self._background_shutdown.wait(5):
-            if self.stop_event.is_set():
+            if self.stop_event.is_set() or emergency_stop_active(self.data_dir):
                 continue
             settings = self.settings_provider()
             if settings.get("proactive_enabled") is not True:
@@ -1547,21 +1570,25 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             if not connection:
                 return ""
             for index, chunk in enumerate(chunks):
-                with self._lock:
-                    current_generation = self.session_generation
-                if (generation != current_generation or not self.connected.is_set()
-                        or connection is not self.connection):
-                    self._log("Reply discarded because the stream session or connection changed.")
-                    return ""
-                payload = {
+                with OUTBOUND_EFFECT_LOCK:
+                    if emergency_stop_active(self.data_dir):
+                        self._log("Outbound chat reply suppressed by the global emergency stop.")
+                        return ""
+                    with self._lock:
+                        current_generation = self.session_generation
+                    if (generation != current_generation or not self.connected.is_set()
+                            or connection is not self.connection):
+                        self._log("Reply discarded because the stream session or connection changed.")
+                        return ""
+                    payload = {
                     "platform": str(settings.get("send_platform") or "twitch"),
                     "bot": True,
                     "internal": False,
                     "message": chunk,
                 }
-                if payload["platform"] not in {"twitch", "youtube", "kick"}:
-                    raise ValueError("Unsupported chat output platform.")
-                connection.request("SendMessage", timeout=10, **payload)
+                    if payload["platform"] not in {"twitch", "youtube", "kick"}:
+                        raise ValueError("Unsupported chat output platform.")
+                    connection.request("SendMessage", timeout=10, **payload)
                 if index < len(chunks) - 1 and self.stop_event.wait(1.5):
                     return ""
         with self._lock:
