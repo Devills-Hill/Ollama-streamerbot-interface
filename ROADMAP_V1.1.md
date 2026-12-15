@@ -778,7 +778,7 @@ V1.1 is not complete merely because controls exist. It is complete when the repo
 
 - [x] Reconcile duplicate browser-acceptance entries created by the successive sidebar/workspace refinements. Historical entries now point to one consolidated acceptance gate instead of repeating overlapping desktop/mobile/keyboard checks.
 - [x] Expand the single dashboard acceptance gate to cover all workspaces, desktop/tablet/mobile, screen readers, keyboard operation, session restoration including stale/cross-tab IDs, settings search, model management, viewer memory and System controls.
-- [x] Refresh the roadmap's outstanding validation count after consolidation: 28 unchecked validation/operator-acceptance items remain.
+- [x] Refresh the roadmap's outstanding validation count after consolidation: 29 unchecked validation/operator-acceptance items remain.
 - [ ] Complete the consolidated acceptance gate and remaining runtime, live-event, upgrade, backup/recovery and automated-suite validation. No tests or deployment performed as part of this roadmap cleanup.
 
 ### December 15, 2026 — GGUF large metadata-array compatibility
