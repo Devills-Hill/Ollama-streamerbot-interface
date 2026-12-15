@@ -180,6 +180,6 @@ def hardware_snapshot(data_dir: Path) -> dict:
         "desired": desired,
         "applied": applied,
         "restart_required": applied != desired,
-        "apply_command": "bash docker-up.sh",
+        "apply_command": "bash docker-apply-inference.sh",
         "scope": "llama.cpp inference container only; backend and persistent volumes are not restarted or modified by saving settings",
     }
