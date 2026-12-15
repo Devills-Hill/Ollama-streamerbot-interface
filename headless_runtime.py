@@ -917,12 +917,16 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         output_kind: str = "chat",
     ) -> bool:
         connection = self.connection
-        if not answer or not connection:
+        if not answer:
             return False
         chunks = self._chat_chunks(answer)
+        if not connection:
+            self._record_usage(record_delivery_failure, len(chunks))
+            return False
         settings = self.settings_provider()
         platform = str(settings.get("send_platform") or "twitch")
         if platform not in {"twitch", "youtube", "kick"}:
+            self._record_usage(record_delivery_failure, len(chunks))
             return False
         if offline_test or settings.get("offline_mode") is True:
             with self._lock:
@@ -953,6 +957,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                         or not self.connected.is_set()
                         or (not self.stream_live.is_set() and not allow_offline)
                         or connection is not self.connection):
+                    self._record_usage(record_suppressed_output, len(chunks) - index)
                     return False
                 try:
                     connection.request(
@@ -1661,6 +1666,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                         "message": chunk,
                     }
                     if payload["platform"] not in {"twitch", "youtube", "kick"}:
+                        self._record_usage(record_delivery_failure, len(chunks) - index)
                         raise ValueError("Unsupported chat output platform.")
                     try:
                         connection.request("SendMessage", timeout=10, **payload)
