@@ -29,6 +29,13 @@
 - [x] Add focused backup, diagnostics, permission, emergency-stop and runtime regression tests. **No tests have been executed**, as requested; all execution/browser/target-host acceptance remains in the final validation phase.
 - [x] Package new modules in the backend image definition. No image was built, no service was deployed/restarted, and no production data/model volume was accessed.
 
+### December 15, 2026 — Versioned capability catalogue
+
+- [x] Expand the read-only capability catalogue to include the GGUF model manager and expose versioned manifest metadata, dependency readiness, configured/enabled state, health, control destination and explicit permission scope.
+- [x] Distinguish active, disabled, not-configured, disconnected, unavailable and safety-blocked states; show the metadata in the System-tab capability cards.
+- [x] Keep the catalogue descriptive only: capability metadata cannot execute shell commands or grant permissions. Safe connection checks remain read-only; permissions remain managed separately.
+- [x] Add regression coverage for manifest versioning, state distinctions, permission scopes and emergency-stop blocking. Tests remain unexecuted by request.
+
 ### December 15, 2026 — Timestamped diagnostic errors
 
 - [x] Record the timestamp of the most recent runtime error in the runtime snapshot.
@@ -234,14 +241,14 @@ The following capabilities extend the configuration work above. Their checklist 
 
 ### 11. Integration and capability manager — High
 
-- [ ] Add a capability overview for supported components and integrations, initially covering local inference/model management, Twitch, Streamer.bot, OBS-related event handling and viewer memory where implemented.
-- [ ] Show each capability's availability, enabled/disabled state, connection/health state, required dependencies, permission scope and last successful operation where known.
+- [x] Add a read-only capability overview covering local inference/model management, Twitch chat output, Streamer.bot, OBS-related event handling, viewer memory, stream memory, proactive messages and safety controls.
+- [x] Show each capability's availability, enabled/disabled state, connection/health state, required dependencies and permission scope; last-successful-operation is represented as unavailable until a subsystem exposes trustworthy evidence.
 - [ ] Distinguish unavailable, unsupported, not configured, disconnected, disabled and unhealthy states instead of presenting them as the same error.
-- [ ] Explain which dashboard features depend on each capability and link to the relevant setup/diagnostic section.
-- [ ] Provide safe enable/disable and connection-test controls where supported, with no unintended public messages or real actions.
-- [ ] Make permission grants and action scopes explicit and least-privilege by default.
+- [x] Explain which dashboard features depend on each capability and link to the relevant setup/diagnostic section.
+- [x] Provide safe permission controls through Central Permissions and read-only connection checks; no test sends public messages or executes actions.
+- [x] Make permission scopes explicit and least-privilege by default; action execution remains disabled until explicitly enabled with a strict allowlist and per-action confirmation.
 - [ ] Do not claim an integration is supported until its implementation and acceptance tests exist.
-- [ ] Keep future integrations modular; do not allow arbitrary third-party code or unrestricted execution through a capability manifest.
+- [x] Keep the catalogue metadata-only; it cannot load arbitrary third-party code, execute shell commands or grant permissions.
 
 ### 12. Diagnostics and troubleshooting centre — Critical
 
