@@ -299,6 +299,14 @@ class WebSettingsTests(unittest.TestCase):
         self.assertEqual(restore.count("with RUNTIME_LOCK:"), 1)
         self.assertEqual(restore.count("with (SETTINGS_LOCK"), 1)
 
+    def test_setup_and_migration_mutations_share_restore_configuration_lock(self):
+        source = (Path(__file__).resolve().parents[1] / "webapp.py").read_text(encoding="utf-8")
+        migration = source.split('if self.path == "/api/v1/migrations/apply":', 1)[1].split('if self.path == "/api/v1/models/parameters":', 1)[0]
+        self.assertLess(migration.index("with SETTINGS_LOCK:"), migration.index("apply_migrations(DATA_DIR"))
+        setup = source.split('if self.path == "/api/v1/setup":', 1)[1].split('if self.path == "/api/v1/profiles":', 1)[0]
+        self.assertLess(setup.index("with SETTINGS_LOCK:"), setup.index("mark_setup_complete(DATA_DIR)"))
+        self.assertLess(setup.index("with SETTINGS_LOCK:", setup.index("if payload[\"action\"] == \"reopen\":")), setup.index("reopen_setup(DATA_DIR)"))
+
     def test_only_allowlisted_settings_are_exposed(self):
         webapp.SETTINGS_FILE.write_text(
             '{"bot_login":"saint_prototype_nr5","stream_password":"secret","action_allowlist_json":"[]","unknown_secret":"hidden"}',
