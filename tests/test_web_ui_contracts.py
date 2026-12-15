@@ -1,5 +1,6 @@
 """Static UI contract checks for the V1.1 dashboard controls and accessibility hooks."""
 from pathlib import Path
+import re
 import unittest
 
 
@@ -56,6 +57,52 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn("max-width", self.html)
         self.assertIn('role="status"', self.html)
         self.assertIn('aria-live="polite"', self.html)
+
+
+    def test_sidebar_workspace_links_resolve_to_unique_panels(self):
+        nav_start = self.html.index('<nav class="tabs"')
+        nav_end = self.html.index("</nav>", nav_start)
+        nav = self.html[nav_start:nav_end]
+        links = re.findall(r'data-workspace-panel-link="([^"]+)"', nav)
+        panels = re.findall(
+            r'<section\\b(?=[^>]*\\bdata-workspace-panel)([^>]*)>',
+            self.html,
+        )
+        panel_ids = [
+            match.group(1)
+            for attributes in panels
+            if (match := re.search(r'\\bid="([^"]+)"', attributes))
+        ]
+        self.assertEqual(len(links), 30)
+        self.assertEqual(len(links), len(set(links)))
+        self.assertEqual(len(panel_ids), 31)  # includes the Overview setup wizard
+        self.assertEqual(len(panel_ids), len(set(panel_ids)))
+        self.assertEqual(set(links), set(panel_ids) - {"setup-wizard"})
+
+    def test_sidebar_uses_primary_tabs_and_named_secondary_groups(self):
+        nav_start = self.html.index('<nav class="tabs"')
+        nav_end = self.html.index("</nav>", nav_start)
+        nav = self.html[nav_start:nav_end]
+        self.assertEqual(nav.count('role="tab"'), 6)
+        self.assertEqual(nav.count('role="tablist"'), 1)
+        self.assertEqual(nav.count('role="group"'), 7)
+        for tab in ("personality", "streamerbot", "models", "memory", "system"):
+            with self.subTest(tab=tab):
+                self.assertIn(f'data-workspace-subnav="{tab}"', nav)
+
+    def test_stale_saved_workspace_falls_back_to_tab_default(self):
+        self.assertIn('const savedPanel=saved?document.getElementById(saved):null;', self.html)
+        self.assertIn(
+            'savedPanel&&savedPanel.hasAttribute("data-workspace-panel")&&savedPanel.dataset.tabSection===active?saved:defaults[active]',
+            self.html,
+        )
+        self.assertIn("activateWorkspacePanel(restored);", self.html)
+
+    def test_sidebar_workspace_navigation_has_mobile_layout_and_keyboard_support(self):
+        self.assertIn("#dashboard>.tabs>.primary-tab-list", self.html)
+        self.assertIn("@media(max-width:860px)", self.html)
+        self.assertIn('["ArrowLeft","ArrowRight","Home","End"]', self.html)
+        self.assertIn('sessionStorage.setItem("nr5-active-workspace-panel-"+tab,target.id)', self.html)
 
 
 if __name__ == "__main__":
