@@ -19,6 +19,18 @@ class BackupSchedulerTests(unittest.TestCase):
                     "enabled": True, "interval_hours": 1, "retention_count": 14,
                 })
 
+    def test_schedule_rejects_timezone_naive_last_run_timestamp(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "backup-schedule.json").write_text(
+                '{"schema_version":1,"enabled":true,"interval_hours":6,'
+                '"retention_count":14,"last_run_at":"2026-12-15T10:00:00",'
+                '"last_filename":null}',
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "must include a timezone"):
+                read_backup_schedule(root)
+
     def test_opt_in_schedule_waits_for_interval_then_creates_backup(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
