@@ -1,11 +1,18 @@
 # Number 5 — Version 1.1 Roadmap
 
-**Status:** V1.1 development is complete on `develop`: all implementation checklist items are checked, including the repository-wide settings/UI reconciliation, hardware/model controls, configuration profiles, safety/recovery work and event-specific character reactions. Regression coverage has been added but has not been executed. The 25 remaining unchecked items below are validation and operator-acceptance tasks only. Not production-released.  
+**Status:** V1.1 development is complete on `develop`: all implementation checklist items are checked, including the repository-wide settings/UI reconciliation, hardware/model controls, configuration profiles, safety/recovery work and event-specific character reactions. Regression coverage has been added but has not been executed. The 25 remaining unchecked items below are validation and operator-acceptance tasks only. Deployed to the operator's test installation from `develop` on December 15, 2026; backend startup health verified. Browser/runtime/event and automated regression validation remain outstanding. Not production-released.  
 **Target:** Make normal application setup and supported runtime configuration manageable from the dashboard, without requiring routine edits to `.env`, JSON, Python files or Docker Compose.  
 **Repository:** `fabianvdbussche-star/Ollama-streamerbot-interface`  
 **Policy:** Checklist items are marked complete only when their implementation is present in `develop`; validation status is tracked separately. Do not use GitHub Actions.
 
 ## V1.1 implementation log
+
+### December 15, 2026 — V1.1 develop installation smoke check
+
+- [x] Update the operator's existing `develop` checkout to commit `8eabf2d99379` and build the versioned V1.1 backend candidate image `release-8eabf2d99379-20261215T120644Z`.
+- [x] Create and verify the pre-update application-data checkpoint `nr5-data-20261215T120722Z-0bede458.tar.gz` before replacing the backend.
+- [x] Replace only the Compose `backend` service using `--no-deps --no-build`; the new `1.1.0-dev` backend reached healthy status. The existing llama.cpp container remained running and healthy. No Compose teardown, volume removal, `main` merge or GitHub Actions were used.
+- [ ] Continue browser, runtime, Streamer.bot/Twitch event and full regression validation. This is an operator test installation, not a V1.1 production release; automated tests have not been run as part of this deployment.
 
 ### December 15, 2026 — CPU-only fallback profile completion
 
