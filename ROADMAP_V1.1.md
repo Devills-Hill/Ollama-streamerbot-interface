@@ -853,3 +853,10 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Serialize character-profile saves/restores and hardware-setting saves with the same lock used by configuration import and profile application.
 - [x] Prevent imports/profile applies from racing with these direct UI mutations and silently overwriting one another's configuration state.
 - [x] Add source-contract regression coverage for all four mutation routes. Tests remain deferred to final validation; no deployment, merge to `main` or GitHub Actions.
+
+
+### December 15, 2026 — V1.1 model selection/deletion transaction safety
+
+- [x] Serialize GGUF selection validation and persistence with the shared dashboard configuration lock.
+- [x] Serialize the active-model protection check and GGUF deletion with the same lock, preventing a concurrent selection from making a file active while it is being removed.
+- [x] Add source-contract regression coverage for both model routes and their transaction ordering. Tests remain deferred to final validation; no deployment, merge to `main` or GitHub Actions.
