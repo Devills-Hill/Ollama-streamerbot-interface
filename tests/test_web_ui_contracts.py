@@ -73,11 +73,11 @@ class WebUIContractTests(unittest.TestCase):
             for attributes in panels
             if (match := re.search(r'\\bid="([^"]+)"', attributes))
         ]
-        self.assertEqual(len(links), 30)
+        self.assertEqual(len(links), 31)
         self.assertEqual(len(links), len(set(links)))
         self.assertEqual(len(panel_ids), 31)  # includes the Overview setup wizard
         self.assertEqual(len(panel_ids), len(set(panel_ids)))
-        self.assertEqual(set(links), set(panel_ids) - {"setup-wizard"})
+        self.assertEqual(set(links), set(panel_ids))
 
     def test_sidebar_shows_every_category_and_workspace_link_at_once(self):
         nav_start = self.html.index('<nav class="tabs"')
