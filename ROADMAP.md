@@ -1,5 +1,8 @@
 # Saint Prototypr NR5 — Roadmap
 
+**V1.1 progress:** repository-wide settings/startup-input audit completed and classified in `SETTINGS_INVENTORY.md`, including Compose/Docker variables, secrets, derived metadata, host prerequisites and deployment-only controls. Remaining llama.cpp options and apply-state UX are still development work. Validation remains deferred. See [ROADMAP_V1.1.md](ROADMAP_V1.1.md).
+
+
 **V1.1 progress:** model-specific inference, model-aware hardware optimisation, diagnostics and capability metadata are reconciled; the settings inventory UI is confirmed to cover every persisted `SAFE_SETTINGS` entry. The broader environment/startup-option audit and final validation remain open. See [ROADMAP_V1.1.md](ROADMAP_V1.1.md).
 
 
