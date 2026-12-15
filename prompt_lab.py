@@ -1,4 +1,4 @@
-"""Saved, secret-free prompt drafts for the owner-only prompt laboratory."""
+"""Saved, secret-free prompt drafts with bounded version history."""
 from __future__ import annotations
 
 import json
@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 SCHEMA_VERSION = 1
+MAX_HISTORY = 10
 PROMPT_FIELDS = {
     "custom_instructions", "personality_state", "personality_preset",
     "personality_intensity", "trait_curiosity", "trait_humour", "trait_enthusiasm",
@@ -64,6 +65,29 @@ def _write(path: Path, payload: dict) -> None:
         raise
 
 
+def _history_entry(version: int, updated_at: str, name: str, overrides: dict) -> dict:
+    return {"version": version, "updated_at": updated_at, "name": name, "overrides": dict(overrides)}
+
+
+def _validated_history(value: object) -> list[dict]:
+    if value is None:
+        return []
+    if not isinstance(value, list) or len(value) > MAX_HISTORY:
+        raise ValueError("Prompt draft version history is invalid.")
+    result = []
+    for item in value:
+        if not isinstance(item, dict) or set(item) != {"version", "updated_at", "name", "overrides"}:
+            raise ValueError("Prompt draft history entry is invalid.")
+        version = item["version"]
+        if isinstance(version, bool) or not isinstance(version, int) or version < 1:
+            raise ValueError("Prompt draft history version is invalid.")
+        if not isinstance(item["updated_at"], str) or len(item["updated_at"]) > 64:
+            raise ValueError("Prompt draft history timestamp is invalid.")
+        name, overrides = _clean(item["name"], item["overrides"])
+        result.append(_history_entry(version, item["updated_at"], name, overrides))
+    return result
+
+
 def create_prompt_draft(data_dir: Path, name: str, overrides: dict) -> dict:
     directory = _directory(data_dir)
     clean_name, clean_overrides = _clean(name, overrides)
@@ -71,7 +95,8 @@ def create_prompt_draft(data_dir: Path, name: str, overrides: dict) -> dict:
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
     result = {
         "schema_version": SCHEMA_VERSION, "id": identifier, "name": clean_name,
-        "created_at": now, "updated_at": now, "overrides": clean_overrides,
+        "created_at": now, "updated_at": now, "version": 1,
+        "history": [], "overrides": clean_overrides,
     }
     _write(directory / f"{identifier}.json", result)
     return result
@@ -87,7 +112,50 @@ def read_prompt_draft(data_dir: Path, draft_id: str) -> dict:
     if not isinstance(result, dict) or result.get("schema_version") != SCHEMA_VERSION or result.get("id") != identifier:
         raise ValueError("Prompt draft is invalid or unsupported.")
     result["name"], result["overrides"] = _clean(result.get("name"), result.get("overrides"))
+    version = result.get("version", 1)
+    if isinstance(version, bool) or not isinstance(version, int) or version < 1:
+        raise ValueError("Prompt draft version is invalid.")
+    result["version"] = version
+    result["history"] = _validated_history(result.get("history", []))
     return result
+
+
+def update_prompt_draft(data_dir: Path, draft_id: str, name: str, overrides: dict) -> dict:
+    current = read_prompt_draft(data_dir, draft_id)
+    clean_name, clean_overrides = _clean(name, overrides)
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    history = current["history"] + [
+        _history_entry(current["version"], current["updated_at"], current["name"], current["overrides"])
+    ]
+    history = history[-MAX_HISTORY:]
+    updated = {
+        **current, "name": clean_name, "overrides": clean_overrides,
+        "version": current["version"] + 1, "updated_at": now, "history": history,
+    }
+    _write(_directory(data_dir) / f"{current['id']}.json", updated)
+    return updated
+
+
+def restore_prompt_draft_version(data_dir: Path, draft_id: str, version: int, confirmation: str) -> dict:
+    current = read_prompt_draft(data_dir, draft_id)
+    if confirmation != f"RESTORE PROMPT {current['id']} VERSION {version}":
+        raise PermissionError("Type the exact RESTORE PROMPT <id> VERSION <version> confirmation.")
+    if isinstance(version, bool) or not isinstance(version, int):
+        raise ValueError("Prompt draft version must be an integer.")
+    selected = next((item for item in current["history"] if item["version"] == version), None)
+    if selected is None:
+        raise LookupError("That prompt draft version is no longer available.")
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    history = current["history"] + [
+        _history_entry(current["version"], current["updated_at"], current["name"], current["overrides"])
+    ]
+    restored = {
+        **current, "name": selected["name"], "overrides": dict(selected["overrides"]),
+        "version": current["version"] + 1, "updated_at": now,
+        "history": history[-MAX_HISTORY:],
+    }
+    _write(_directory(data_dir) / f"{current['id']}.json", restored)
+    return restored
 
 
 def list_prompt_drafts(data_dir: Path) -> list[dict]:
@@ -102,6 +170,8 @@ def list_prompt_drafts(data_dir: Path) -> list[dict]:
                 "id": draft["id"], "name": draft["name"],
                 "created_at": draft.get("created_at", ""),
                 "updated_at": draft.get("updated_at", ""),
+                "version": draft["version"],
+                "history_count": len(draft["history"]),
                 "field_count": len(draft["overrides"]),
             })
         except (OSError, ValueError, TypeError, json.JSONDecodeError):
