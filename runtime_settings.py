@@ -82,6 +82,7 @@ class Settings:
     code_trigger_cooldown_seconds: int = 30
     bot_login: str = BOT_LOGIN_DEFAULT
     send_platform: str = "twitch"
+    chat_output_enabled: bool = True
     send_as_bot: bool = True
     send_internal: bool = False
     emote_context_enabled: bool = False
