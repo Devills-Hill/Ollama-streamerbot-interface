@@ -907,3 +907,11 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Increase desktop category labels to a more prominent 0.88rem, heavier weight and clearer line spacing; slightly enlarge mobile category labels as well.
 - [x] Indent each destination beneath its category heading on desktop and mobile, making the title-to-items hierarchy visually explicit without changing navigation behaviour.
 - [x] Add source-contract regression coverage for the heading scale and nested indentation. Browser visual acceptance and automated regression execution remain pending; no deployment, merge to main or GitHub Actions.
+
+
+### December 15, 2026 — Streamer.bot capability dashboard refresh name collision
+
+- [x] Rename the Streamer.bot discovery refresh routine and its callers so it no longer collides with the separate product-capabilities panel's later function declaration (which previously shadowed it through JavaScript function hoisting).
+- [x] Remove the duplicate Streamer.bot discovery request during dashboard unlock.
+- [x] Render explicit discovery totals, including a clear `0 code triggers discovered.` state.
+- [x] Add static UI regression coverage for the distinct refresh entry points and zero-result state. Execution remains deferred to final validation; no deployment performed.
