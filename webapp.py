@@ -2080,7 +2080,7 @@ class Handler(BaseHTTPRequestHandler):
                             candidate = validate_settings(profile["settings"], current_settings=current)
                             current_hardware = read_hardware_settings(DATA_DIR)
                             candidate_hardware = (
-                                validate_hardware_settings(profile["hardware"], detect_hardware())
+                                validate_hardware_for_selected_model(profile["hardware"])
                                 if profile.get("hardware") else current_hardware
                             )
                             current_character = read_character_profile(DATA_DIR)
