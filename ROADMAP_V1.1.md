@@ -8,6 +8,7 @@
 ## V1.1 implementation log
 
 ### December 15, 2026 — Explicit response outcome analytics
+- [x] Preserve zero-valued outcome counters in historical daily rows and calculate the period's maximum latency as a maximum rather than a sum of daily maxima.
 - [x] Add runtime-level regression coverage proving an emergency-stop suppression and a failed SendMessage transport are counted separately without recording message contents.
 
 - [x] Separate generated responses, successfully delivered messages, permission/emergency-stop/Offline-suppressed outputs and delivery failures from inference failures.
