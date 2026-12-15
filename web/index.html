@@ -162,6 +162,21 @@ hr{border:0;border-top:1px solid rgba(126,153,186,.18);margin:24px 0}
 }
 
 
+/* Always-visible, category-first navigation */
+@media(min-width:861px){
+ #dashboard>.tabs{gap:0;padding:24px 13px 28px}
+ #dashboard>.tabs .workspace-subnav{display:flex;flex-direction:column;gap:8px;margin:0;padding:13px 0 11px;border:0;border-bottom:1px solid rgba(126,160,205,.12)}
+ #dashboard>.tabs .workspace-subnav[hidden]{display:flex!important}
+ #dashboard>.tabs .system-nav-group>span{padding:0 10px 6px;color:#75d8d2;font-size:.64rem;letter-spacing:.15em}
+ #dashboard>.tabs .system-nav-group>button{min-height:32px;padding:7px 10px;font-size:.78rem}
+}
+@media(max-width:860px){
+ #dashboard>.tabs .workspace-subnav{display:flex;flex:1 0 100%;width:100%;margin:0;padding:10px 0;border-top:1px solid rgba(126,160,205,.12)}
+ #dashboard>.tabs .workspace-subnav[hidden]{display:flex!important}
+ #dashboard>.tabs .system-nav-group{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 8px}
+ #dashboard>.tabs .system-nav-group>span{grid-column:1/-1}
+ #dashboard>.tabs .system-nav-group>button{min-height:34px;text-align:left}
+}
 /* Focused System workspaces in the left navigation */
 #dashboard>.tabs .workspace-subnav{display:flex;flex-direction:column;gap:14px;margin:2px 0 12px 8px;padding:13px 0 8px 11px;border-left:1px solid rgba(126,160,205,.2)}
 #dashboard>.tabs .workspace-subnav[hidden]{display:none!important}
@@ -200,15 +215,13 @@ hr{border:0;border-top:1px solid rgba(126,153,186,.18);margin:24px 0}
  <div class="system-intro-note"><span class="system-intro-dot"></span><span>Changes remain explicit. Nothing restarts automatically.</span></div>
 </section>
 <nav class="tabs" aria-label="Dashboard navigation">
- <div class="primary-tab-list" role="tablist" aria-label="Dashboard sections">
-  <button id="tab-overview" type="button" role="tab" aria-selected="true" tabindex="0" data-tab-button="overview" class="active">Overview</button>
-  <button id="tab-personality" type="button" role="tab" aria-selected="false" tabindex="-1" data-tab-button="personality">Personality</button>
-  <button id="tab-streamerbot" type="button" role="tab" aria-selected="false" tabindex="-1" data-tab-button="streamerbot">Streamer.bot</button>
-  <button id="tab-models" type="button" role="tab" aria-selected="false" tabindex="-1" data-tab-button="models">Models</button>
-  <button id="tab-memory" type="button" role="tab" aria-selected="false" tabindex="-1" data-tab-button="memory">Memory</button>
-  <button id="tab-system" type="button" role="tab" aria-selected="false" tabindex="-1" data-tab-button="system">System</button>
+ <div class="workspace-subnav" data-workspace-subnav="overview">
+  <div class="system-nav-group" role="group" aria-label="Overview">
+   <span>OVERVIEW</span>
+   <button type="button" data-workspace-panel-link="setup-wizard">Setup &amp; recovery</button>
+  </div>
  </div>
- <div class="workspace-subnav" data-workspace-subnav="personality" hidden>
+ <div class="workspace-subnav" data-workspace-subnav="personality">
   <div class="system-nav-group" role="group" aria-label="Personality">
    <span>PERSONALITY</span>
    <button type="button" data-workspace-panel-link="personality-controls">Personality controls</button>
@@ -216,7 +229,7 @@ hr{border:0;border-top:1px solid rgba(126,153,186,.18);margin:24px 0}
    <button type="button" data-workspace-panel-link="prompt-laboratory">Prompt laboratory</button>
   </div>
  </div>
- <div class="workspace-subnav" data-workspace-subnav="streamerbot" hidden>
+ <div class="workspace-subnav" data-workspace-subnav="streamerbot">
   <div class="system-nav-group" role="group" aria-label="Streamer.bot">
    <span>STREAMER.BOT</span>
    <button type="button" data-workspace-panel-link="streamerbot-event-settings">Bot connection &amp; events</button>
@@ -224,7 +237,7 @@ hr{border:0;border-top:1px solid rgba(126,153,186,.18);margin:24px 0}
    <button type="button" data-workspace-panel-link="streamerbot-discovery">Commands &amp; triggers</button>
   </div>
  </div>
- <div class="workspace-subnav" data-workspace-subnav="models" hidden>
+ <div class="workspace-subnav" data-workspace-subnav="models">
   <div class="system-nav-group" role="group" aria-label="Model management">
    <span>MODEL MANAGEMENT</span>
    <button type="button" data-workspace-panel-link="model-download-url">Download from URL</button>
@@ -233,7 +246,7 @@ hr{border:0;border-top:1px solid rgba(126,153,186,.18);margin:24px 0}
    <button type="button" data-workspace-panel-link="model-inference-overrides">Model inference overrides</button>
   </div>
  </div>
- <div class="workspace-subnav" data-workspace-subnav="memory" hidden>
+ <div class="workspace-subnav" data-workspace-subnav="memory">
   <div class="system-nav-group" role="group" aria-label="Viewer memory">
    <span>VIEWER MEMORY</span>
    <button type="button" data-workspace-panel-link="viewer-profile-editor">Viewer profile editor</button>
@@ -243,7 +256,7 @@ hr{border:0;border-top:1px solid rgba(126,153,186,.18);margin:24px 0}
    <button type="button" data-workspace-panel-link="viewer-continuity-interests">Curiosity &amp; open interests</button>
   </div>
  </div>
- <div id="system-subnav" class="workspace-subnav" data-workspace-subnav="system" hidden aria-label="System workspaces">
+ <div id="system-subnav" class="workspace-subnav" data-workspace-subnav="system" aria-label="System workspaces">
   <div class="system-nav-group" role="group" aria-label="Configuration">
    <span>CONFIGURATION</span>
    <button type="button" data-workspace-panel-link="system-configuration-overview">Configuration overview</button>
@@ -360,7 +373,6 @@ function activateTab(name){
  const allowed=["overview","personality","streamerbot","models","memory","system"];
  const active=allowed.includes(name)?name:"overview";
  document.querySelectorAll("[data-tab-section]").forEach(section=>{section.hidden=section.dataset.tabSection!==active});
- document.querySelectorAll("[data-workspace-subnav]").forEach(nav=>{nav.hidden=nav.dataset.workspaceSubnav!==active});
  const dashboard=document.getElementById("dashboard");
  if(dashboard)dashboard.classList.toggle("system-nav-active",active==="system");
  document.querySelectorAll("[data-tab-button]").forEach(button=>{
@@ -387,7 +399,6 @@ document.querySelectorAll("[data-workspace-panel-link]").forEach(button=>{
  });
 });
 $("settings-search").addEventListener("input",refreshSettingsSearch);
-document.querySelectorAll("[data-tab-button]").forEach((button,index,buttons)=>{button.addEventListener("click",()=>activateTab(button.dataset.tabButton));button.addEventListener("keydown",event=>{if(!["ArrowLeft","ArrowRight","Home","End"].includes(event.key))return;event.preventDefault();const next=event.key==="Home"?0:event.key==="End"?buttons.length-1:(index+(event.key==="ArrowRight"?1:buttons.length-1))%buttons.length;buttons[next].focus();activateTab(buttons[next].dataset.tabButton)})});
 function status(id,connected){$(id).textContent=connected?"Connected":"Unavailable";$(id).className="status "+(connected?"ok":"bad")}
 function renderLlamaStatus(llama){
  const state=llama.state|| (llama.connected?"ready":"unavailable");
