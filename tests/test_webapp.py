@@ -1519,5 +1519,40 @@ class WebBackupCentreTests(unittest.TestCase):
                 self.assertEqual(result["reset_keys"], ["top_p"])
 
 
+    def test_settings_compatibility_warnings_explain_conflicting_and_suppressed_controls(self):
+        warnings = webapp.settings_compatibility_warnings({
+            "num_ctx": 2048,
+            "num_predict": 4096,
+            "context_messages": 0,
+            "event_reactions_enabled": True,
+            "event_response_events_json": "{}",
+            "proactive_enabled": True,
+            "proactive_max_per_hour": 0,
+            "action_execution_enabled": True,
+            "action_allowlist_json": "[]",
+            "viewer_memory_enabled": True,
+            "viewer_memory_retention_days": 0,
+            "offline_mode": True,
+            "chat_output_enabled": True,
+        })
+        codes = {item["code"] for item in warnings}
+        self.assertTrue({
+            "output_exceeds_context", "no_recent_chat_context",
+            "event_reactions_without_selection", "proactive_zero_hourly_limit",
+            "actions_without_allowlist", "viewer_memory_no_time_expiry",
+            "offline_mode_suppresses_outbound",
+        }.issubset(codes))
+        self.assertEqual(next(item for item in warnings if item["code"] == "offline_mode_suppresses_outbound")["severity"], "info")
+
+    def test_settings_compatibility_detects_selected_events_missing_from_subscriptions(self):
+        warnings = webapp.settings_compatibility_warnings({
+            "event_reactions_enabled": True,
+            "event_response_events_json": '{"Twitch":["Follow"]}',
+            "stream_events_json": '{"Twitch":["ChatMessage","StreamOnline","StreamOffline"]}',
+        })
+        warning = next(item for item in warnings if item["code"] == "selected_events_not_subscribed")
+        self.assertIn("Twitch/Follow", warning["message"])
+
+
 if __name__ == "__main__":
     unittest.main()
