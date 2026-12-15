@@ -258,6 +258,25 @@ class WebSettingsTests(unittest.TestCase):
                 write = block.index(mutation)
                 self.assertLess(lock, write)
 
+    def test_model_selection_and_removal_share_dashboard_lock(self):
+        source = (Path(__file__).resolve().parents[1] / "webapp.py").read_text(encoding="utf-8")
+        cases = [
+            ('if self.path == "/api/v1/models/remove":', "remove_downloaded_model("),
+            ('if self.path == "/api/v1/models/select":', "result = save_model_selection(payload)"),
+        ]
+        for route_marker, mutation in cases:
+            with self.subTest(route=route_marker):
+                start = source.index(route_marker)
+                end = source.find('if self.path == "', start + len(route_marker))
+                block = source[start:end if end >= 0 else len(source)]
+                lock = block.index("with SETTINGS_LOCK:")
+                operation = block.index(mutation)
+                self.assertLess(lock, operation)
+        remove_block = source.split('if self.path == "/api/v1/models/remove":', 1)[1].split('if self.path == "/api/v1/models/select":', 1)[0]
+        self.assertLess(remove_block.index("selected = current_model_selection()"), remove_block.index("remove_downloaded_model("))
+        select_block = source.split('if self.path == "/api/v1/models/select":', 1)[1].split('if self.path == "/api/v1/models/download":', 1)[0]
+        self.assertLess(select_block.index("inspect_local_model("), select_block.index("result = save_model_selection(payload)"))
+
     def test_only_allowlisted_settings_are_exposed(self):
         webapp.SETTINGS_FILE.write_text(
             '{"bot_login":"saint_prototype_nr5","stream_password":"secret","action_allowlist_json":"[]","unknown_secret":"hidden"}',
