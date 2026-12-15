@@ -699,6 +699,8 @@ def inspect_gguf_file(path: str | Path) -> dict:
             value_type = read_u32(handle)
             keep = key in relevant or key.endswith(".context_length")
             value = read_value(handle, value_type, keep)
+            if handle.tell() > 16 * 1024 * 1024:
+                raise ValueError("GGUF metadata header exceeds the 16 MiB inspection limit.")
             if keep:
                 values[key] = value
 
