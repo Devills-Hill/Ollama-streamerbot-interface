@@ -891,6 +891,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             for chunk in chunks:
                 self._record_offline_output("event reaction", chunk)
             return bool(chunks)
+        if settings.get("chat_output_enabled", True) is not True:
+            self._log("Outbound event/proactive message suppressed because chat output permission is disabled.")
+            return False
         for chunk in chunks:
             with OUTBOUND_EFFECT_LOCK:
                 if emergency_stop_active(self.data_dir):
