@@ -145,3 +145,12 @@ def read_analytics(data_dir: Path, days: int = 14) -> dict:
         "totals": totals, "daily": entries,
         "privacy": "Aggregate counts and token/latency totals only; no chat text, viewer IDs, names, prompts or model responses are stored.",
     }
+
+
+def delete_analytics(data_dir: Path, confirmation: str) -> None:
+    if confirmation != "DELETE ANALYTICS":
+        raise PermissionError("Type DELETE ANALYTICS to confirm.")
+    path = Path(data_dir) / _FILE
+    if path.is_symlink():
+        raise ValueError("Analytics file must not be a symbolic link.")
+    path.unlink(missing_ok=True)
