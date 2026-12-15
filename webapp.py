@@ -500,13 +500,24 @@ def current_model_selection() -> str:
     value = payload.get("path", "") if isinstance(payload, dict) else ""
     return value if isinstance(value, str) else ""
 
+def inspect_local_model(relative_path: str) -> dict:
+    relative = validate_repo_path(relative_path)
+    root = MODEL_DIR.resolve(strict=True)
+    candidate = root / relative
+    if candidate.is_symlink():
+        raise ValueError("Symbolic-link model files cannot be inspected.")
+    resolved = candidate.resolve(strict=True)
+    if not resolved.is_relative_to(root):
+        raise ValueError("Model path escapes the configured model directory.")
+    return inspect_gguf_file(resolved)
+
+
 def hardware_dashboard_snapshot() -> dict:
     snapshot = hardware_snapshot(DATA_DIR)
     selected = current_model_selection() or os.environ.get("MODEL_FILE", "")
     if selected:
         try:
-            relative = validate_repo_path(selected)
-            metadata = inspect_gguf_file(MODEL_DIR / relative)
+            metadata = inspect_local_model(selected)
             snapshot["selected_model"] = metadata
             limit = metadata.get("context_length")
             if isinstance(limit, int) and snapshot["desired"]["context_size"] > limit:
@@ -524,8 +535,7 @@ def validate_hardware_for_selected_model(payload: object) -> dict:
     settings = validate_hardware_settings(payload, detect_hardware())
     selected = current_model_selection() or os.environ.get("MODEL_FILE", "")
     if selected:
-        relative = validate_repo_path(selected)
-        metadata = inspect_gguf_file(MODEL_DIR / relative)
+        metadata = inspect_local_model(selected)
         limit = metadata.get("context_length")
         if isinstance(limit, int) and settings["context_size"] > limit:
             raise ValueError(
@@ -1234,6 +1244,10 @@ class Handler(BaseHTTPRequestHandler):
             except (OSError, ValueError, tarfile.TarError) as exc:
                 LOG.exception("Backup inventory failed")
                 self.send_json(503, {"error": "Backup inventory is unavailable."})
+        elif urlsplit(self.path).path == "/api/v1/models/inspect":
+            query = parse_qs(urlsplit(self.path).query)
+            model_path = query.get("path", [""])[0]
+            self.send_json(200, inspect_local_model(model_path))
         elif urlsplit(self.path).path == "/api/v1/backups/inspect":
             try:
                 query = parse_qs(urlsplit(self.path).query)
