@@ -1,5 +1,8 @@
 # Saint Prototypr NR5 — Roadmap
 
+**V1.1 progress:** model-specific overrides now apply consistently across inference paths, and existing llama.cpp throughput/latency/context/resource diagnostics have been reconciled as implemented. Validation remains deferred. See [ROADMAP_V1.1.md](ROADMAP_V1.1.md).
+
+
 **V1.1 progress:** model-specific inference settings are now fully integrated across chat, proactive generation and local previews, with per-model validation and persistence. Automated/browser validation remains intentionally deferred. See [ROADMAP_V1.1.md](ROADMAP_V1.1.md).
 
 
