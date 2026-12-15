@@ -29,6 +29,7 @@ from runtime_settings import validate_local_llama_url
 from safety_controls import OUTBOUND_EFFECT_LOCK, emergency_stop_active
 from usage_analytics import record_action, record_chat_output, record_chat_received, record_inference, record_offline_preview
 from character_profile import build_character_guidance, read_character_profile
+from model_parameters import apply_model_parameters
 
 
 class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
@@ -1370,7 +1371,13 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 raise ValueError("Unsupported or invalid structured command context.")
         if not self.connected.is_set():
             raise ConnectionError("Number 5 runtime is not connected to Streamer.bot.")
-        settings = self.settings_provider()
+        try:
+            settings = apply_model_parameters(
+                self.settings_provider(), self.data_dir, os.environ.get("MODEL_FILE", "")
+            )
+        except (OSError, ValueError):
+            self._log("Per-model inference settings are invalid; using global settings for this request.")
+            settings = self.settings_provider()
         with self._inference_lock:
             with self._lock:
                 if not self.connected.is_set():
