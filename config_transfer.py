@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 SCHEMA_VERSION = 1
 SENSITIVE_FRAGMENTS = ("password", "token", "secret", "authorization", "stream_url")
 RESTART_SETTING_KEYS = {"model", "num_ctx", "stream_events_json"}
-HARDWARE_KEYS = {"tuning_mode", "backend_mode", "cpu_threads", "gpu_layers", "context_size"}
+HARDWARE_KEYS = {"tuning_mode", "backend_mode", "cpu_threads", "gpu_layers", "context_size", "parallel"}
 
 
 def export_configuration(settings: dict, hardware: dict, character_profile: dict, model_parameters: dict | None = None) -> dict:
