@@ -650,7 +650,7 @@ function renderAdvancedSettings(){
    card.appendChild(reset);details.appendChild(card);
   });
  });
- $("advanced-settings-status").textContent=filtered.length+" of "+advancedSettings.length+" supported settings shown.";
+ $("advanced-settings-status").textContent=filtered.length+" of "+advancedSettings.length+" supported settings shown.";renderConfigurationOverview();
 }
 
 function pendingAdvancedSettingChanges(){
@@ -799,7 +799,7 @@ $("hardware-mode").onchange=()=>{
 };
 $("hardware-save").onclick=async()=>{
  const payload={tuning_mode:$("hardware-tuning").value,backend_mode:$("hardware-mode").value,cpu_threads:Number($("hardware-threads").value),gpu_layers:Number($("hardware-gpu-layers").value),context_size:Number($("hardware-context").value),parallel:Number($("hardware-parallel").value)};
- try{const result=await api("/api/v1/hardware",{method:"POST",body:JSON.stringify(payload)});$("hardware-status").textContent="Saved. No service was restarted.";$("hardware-apply-status").textContent="Desired: "+JSON.stringify(result.desired)+"\nApplied: "+JSON.stringify(result.applied)+"\nRestart required: "+(result.restart_required?"YES":"No")+"\nWhen ready, run: "+result.apply_command}
+ try{const result=await api("/api/v1/hardware",{method:"POST",body:JSON.stringify(payload)});$("hardware-status").textContent="Saved. No service was restarted.";$("hardware-apply-status").textContent="Desired: "+JSON.stringify(result.desired)+"\nApplied: "+JSON.stringify(result.applied)+"\nRestart required: "+(result.restart_required?"YES":"No")+"\nWhen ready, run: "+result.apply_command;await refreshConfigurationOverview()}
  catch(error){$("hardware-status").textContent="Could not save hardware settings: "+error.message}
 };
 $("hardware-apply-command").onclick=async()=>{
@@ -1036,7 +1036,7 @@ $("profile-apply").onclick=async()=>{
   if(confirmation!=="APPLY PROFILE "+id){$("profiles-status").textContent="Profile apply cancelled.";return}
   const applied=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"apply",profile_id:id,confirmation})});
   $("profiles-status").textContent="Profile applied. Review the summary; restart only the affected runtime when ready.";
-  $("profile-summary").textContent=JSON.stringify(applied.summary,null,2);await refreshProfiles();
+  $("profile-summary").textContent=JSON.stringify(applied.summary,null,2);await refreshProfiles();await refreshConfigurationOverview();
  }catch(error){$("profiles-status").textContent="Could not apply profile: "+error.message}
 };
 $("profile-delete").onclick=async()=>{
