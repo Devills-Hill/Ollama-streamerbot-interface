@@ -7,6 +7,13 @@
 
 ## V1.1 implementation log
 
+### December 15, 2026 — Finvista-inspired System workspace redesign
+
+- [x] Reorganise all 15 System-tab sections into a responsive 12-column workspace: compact operational/configuration panels use a two-column desktop layout, while information-dense sections (settings inventory, hardware, import/export, updates, analytics, diagnostics, backups and security) span the full width.
+- [x] Add a dedicated System workspace introduction and visual hierarchy, with consistent panel surfaces, accent markers, spacing, compact diagnostic output and responsive tablet/mobile collapse.
+- [x] Preserve each existing section, element ID, tab/tabpanel contract, API endpoint, setting key and action handler; the redesign is presentation/layout only.
+- [ ] Verify desktop, tablet and mobile rendering and all System controls in the browser. No tests, deployment or runtime changes performed for this UI commit.
+
 ### December 15, 2026 — System settings inventory layout refinement
 
 - [x] Replace the single vertical stack of advanced setting cards with responsive category panels and multi-column setting grids; wide screens use multiple columns, narrower screens collapse cleanly to one column.
