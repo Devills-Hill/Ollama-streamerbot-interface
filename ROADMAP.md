@@ -10,17 +10,17 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
-**Roadmap completion: 98.24% (447/455 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).**
-**V1.1 development:** Active on `develop`, based on the stable V1 `main` baseline. The Backup Centre (including opt-in scheduled backups/retention), privacy-safe diagnostics with aggregate inference telemetry and timestamped sanitized errors, global emergency-stop/central-permissions foundation, versioned capability contracts/catalogue, prompt laboratory versioning, privacy-preserving analytics, model-aware hardware optimisation, hardware-aware diagnostics, secure dashboard token rotation/network allowlisting and configuration profiles are implemented on `develop`; validation remains outstanding and nothing is deployed to production. See [ROADMAP_V1.1.md](ROADMAP_V1.1.md) for scope, progress and acceptance criteria.
+**Historical V1 roadmap completion: 98.24% (447/455 checklist items complete; V1.1 has its own separate validation checklist).**
+**V1.1 implementation:** Complete on `develop`; only validation/acceptance remains. All implementation and regression-test authoring is complete. V1.1 has not been merged to `main` or deployed. See [ROADMAP_V1.1.md](ROADMAP_V1.1.md) for the remaining validation checklist.
 
 
 ---
 
 ## Top priority
 
-### Remaining acceptance validation — December 15, 2026
+### Historical V1 acceptance validation — December 15, 2026
 
-The implementation work represented by the historical roadmap entries is present in the current source tree. The outstanding work is primarily acceptance against the actual browser, Streamer.bot, Twitch and target Docker host; these checks cannot be honestly completed from source inspection alone. Do not restart production services or alter model/data volumes merely to run validation.
+The following checklist records acceptance checks for the stable V1 baseline and its December 14 deployment. It is separate from the V1.1 validation checklist in `ROADMAP_V1.1.md`. These checks require the actual browser, Streamer.bot, Twitch and target Docker host; do not restart production services or alter model/data volumes merely to run validation.
 
 - [ ] **Browser acceptance:** verify the deployed Personality tooltips, Streamer.bot event selector/save/persistence, collapsible sections, responsive layout, restore-defaults scope and model-readiness presentation at desktop and mobile widths. Include a reload check; source-level implementation is complete, but detailed browser coverage is not recorded.
 - [ ] **Live trigger and Streamer.bot acceptance:** verify ordinary chat and unchecked events stay silent; an explicit mention, selected event and addressed chat while offline behave as configured; test a safe allowlisted action; verify the existing Windows command, placeholder expansion and Twitch delivery. Include reconnect/authentication renewal and subscription restoration.
@@ -31,11 +31,11 @@ The implementation work represented by the historical roadmap entries is present
 - [ ] **Model quality evaluation (non-blocking):** compare Number 5 across more than one locally loaded GGUF/quantization for identity consistency, humour, relevance, latency and instruction following. This is a quality benchmark, not a missing implementation dependency.
 - [ ] **Live diagnostic follow-up:** inspect current backend logs/settings after a controlled command test. The earlier smoke check recorded a Streamer.bot active-viewer lookup miss and rejected persisted `temperature`/`top_k` values; current code contains best-effort command lookup handling and both settings fields/validators, but the live conditions need confirmation rather than assumptions.
 
-**Automated-test evidence:** the corrected scene-reaction implementation was run through the isolated three-batch suite: **661/661 tests passed across 38 modules**, zero failures, errors or skips. The runner mounts source read-only, disables networking, and does not mount production volumes or models. This supersedes older “tests added/execution pending” notes for tests included in that run. It does not prove browser behaviour, live Twitch behaviour, model downloads, firewall configuration or recovery from real outages.
+**Historical V1 automated-test evidence:** the corrected scene-reaction implementation was run through the isolated three-batch suite: **661/661 tests passed across 38 modules**, zero failures, errors or skips. This run predates the current V1.1 implementation pass and does not cover the new V1.1 changes. V1.1 regression tests have been authored but have not been executed. The runner mounts source read-only, disables networking, and does not mount production volumes or models.
 
-**Production evidence:** the December 14 deployment passed backend `/healthz` and `/readyz`; Streamer.bot 1.0.7 reconnected, subscriptions were acknowledged, capability discovery completed (6/6), and the configured Qwen3.5 model loaded. The OBS SceneChanged Offline-preview path was then confirmed by the operator. No production service restart is needed for the isolated test runner.
+**Historical V1 production evidence:** the December 14 deployment passed backend `/healthz` and `/readyz`; Streamer.bot 1.0.7 reconnected, subscriptions were acknowledged, capability discovery completed (6/6), and the configured Qwen3.5 model loaded. The OBS SceneChanged Offline-preview path was then confirmed by the operator. This is not a V1.1 deployment or acceptance result.
 
-**Scope note:** no confirmed missing core feature implementation is identified by this reconciliation. Any code changes prompted by these acceptance checks become new development tasks with a reproducer and regression test. The multi-GGUF comparison is optional quality evaluation, not a release blocker.
+**Scope note:** V1.1 implementation work is complete; its remaining checks are listed separately in `ROADMAP_V1.1.md`. Any new code changes prompted by validation require a reproducer and regression test. The multi-GGUF comparison is optional quality evaluation, not a release blocker.
 
 
 ### AI-generated OBS scene-change test reactions — December 14, 2026
