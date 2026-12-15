@@ -493,6 +493,52 @@ def settings_inventory() -> list[dict]:
     return result
 
 
+def configuration_overview() -> dict:
+    """Summarise the saved profile, restart dependencies and effective model/hardware values."""
+    settings = safe_settings()
+    profiles = list_profiles(DATA_DIR)
+    active_profile = next((item for item in profiles if item.get("active") is True), None)
+    hardware: dict = {}
+    try:
+        snapshot = hardware_dashboard_snapshot()
+        hardware = {
+            "desired": snapshot.get("desired", {}),
+            "applied": snapshot.get("applied", {}),
+            "restart_required": snapshot.get("restart_required") is True,
+            "selected_model": snapshot.get("selected_model"),
+        }
+    except (OSError, ValueError, TypeError):
+        hardware = {"available": False, "restart_required": None}
+    try:
+        effective = apply_model_parameters(settings, DATA_DIR, os.environ.get("MODEL_FILE", ""))
+        defaults = RuntimeSettings()
+        model_overrides = {}
+        for key in ("temperature", "top_p", "top_k", "repeat_penalty", "num_predict", "num_ctx"):
+            global_value = settings.get(key, getattr(defaults, key, None))
+            effective_value = effective.get(key, global_value)
+            if effective_value != global_value:
+                model_overrides[key] = {"global": global_value, "effective": effective_value}
+    except (OSError, ValueError, TypeError):
+        model_overrides = {}
+    selected = hardware.get("selected_model") if isinstance(hardware, dict) else None
+    selected_model = None
+    if isinstance(selected, dict):
+        selected_model = {
+            "name": selected.get("filename") or selected.get("name") or "Selected model",
+            "effective_context": selected.get("effective_context"),
+            "context_length": selected.get("context_length"),
+        }
+    return {
+        "active_configuration": active_profile.get("name") if active_profile else "Custom saved settings",
+        "active_profile": active_profile,
+        "saved_settings_count": len(settings),
+        "restart_dependent_settings": sorted(key for key in settings if key in SETTING_RESTART_KEYS),
+        "hardware": hardware,
+        "selected_model": selected_model,
+        "model_effective_overrides": model_overrides,
+    }
+
+
 def validate_settings(payload: object, *, current_settings: dict | None = None) -> dict:
     if not isinstance(payload, dict) or len(payload) > len(SAFE_SETTINGS):
         raise ValueError("Settings payload must be a small JSON object.")
@@ -1364,6 +1410,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(200, update_status(DATA_DIR))
         elif self.path == "/api/v1/settings/inventory":
             self.send_json(200, {"settings": settings_inventory()})
+        elif self.path == "/api/v1/configuration/overview":
+            self.send_json(200, configuration_overview())
         elif self.path == "/api/v1/settings/compatibility":
             self.send_json(200, {"warnings": settings_compatibility_warnings()})
         elif self.path == "/api/v1/config/export":
