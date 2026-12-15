@@ -130,7 +130,11 @@ def read_hardware_settings(data_dir: Path) -> dict:
     hardware = detect_hardware()
     stored = _read_config(Path(data_dir) / "inference-hardware.json")
     if stored is None:
-        return validate_hardware_settings({"tuning_mode": "automatic", **hardware["recommendations"]}, hardware)
+        recommendations = hardware["recommendations"]
+        defaults = {"tuning_mode": "automatic", **{
+            key: recommendations[key] for key in ("backend_mode", "cpu_threads", "gpu_layers", "context_size")
+        }}
+        return validate_hardware_settings(defaults, hardware)
     return validate_hardware_settings(stored.get("settings"), hardware)
 
 
