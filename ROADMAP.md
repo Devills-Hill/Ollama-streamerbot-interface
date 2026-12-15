@@ -1953,3 +1953,10 @@ Dashboard schedule updates now read, validate, and write the schedule under the 
 ### December 15, 2026 — V1.1 prompt-draft concurrent update safety
 
 Prompt draft mutations now use a shared re-entrant lock across read/modify/write operations. Concurrent edits and restores can no longer silently overwrite one another or reuse the same version number; draft creation and deletion also serialize with the 100-draft limit. Added a threaded regression test. Tests remain deferred; no deployment, merge to `main` or GitHub Actions.
+
+
+### Configuration profile concurrent mutation safety — December 15, 2026
+
+- [x] Serialize profile create/save/duplicate/delete and active-marker mutations with one re-entrant lock across complete read/modify/write transactions.
+- [x] Prevent concurrent settings-only saves from restoring stale hardware, character-profile or model-override sections from an earlier profile read.
+- [x] Add a deterministic threaded regression test for overlapping profile saves and section preservation. Execution remains deferred to final validation; no deployment or `main` merge.

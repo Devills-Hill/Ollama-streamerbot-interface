@@ -5,7 +5,9 @@ import json
 import os
 import re
 import tempfile
+import threading
 import uuid
+from functools import wraps
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
@@ -27,6 +29,17 @@ PROFILE_FIELDS = {
     "offline_mode",
 }
 RESTART_KEYS = {"stream_events_json"}
+
+_PROFILE_STORE_LOCK = threading.RLock()
+
+
+def _serialize_profile_mutation(function):
+    """Serialize profile-store mutations across their complete read/modify/write."""
+    @wraps(function)
+    def wrapped(*args, **kwargs):
+        with _PROFILE_STORE_LOCK:
+            return function(*args, **kwargs)
+    return wrapped
 
 BUILTIN_PROFILE_TEMPLATES = {
     "Normal Streaming": {
@@ -146,6 +159,7 @@ def _validated_settings(settings: object, validator: Callable[[object], dict]) -
     return validator(settings)
 
 
+@_serialize_profile_mutation
 def create_profile(data_dir: Path, name: str, settings: dict,
                    validator: Callable[[object], dict], profile_id: str | None = None,
                    hardware_settings: dict | None = None,
@@ -232,6 +246,7 @@ def list_profiles(data_dir: Path) -> list[dict]:
     return results
 
 
+@_serialize_profile_mutation
 def save_profile(data_dir: Path, profile_id: str, name: str, settings: dict,
                  validator: Callable[[object], dict],
                  hardware_settings: dict | None = None,
@@ -268,6 +283,7 @@ def save_profile(data_dir: Path, profile_id: str, name: str, settings: dict,
     return updated
 
 
+@_serialize_profile_mutation
 def duplicate_profile(data_dir: Path, profile_id: str, name: str,
                       validator: Callable[[object], dict]) -> dict:
     source = read_profile(data_dir, profile_id)
@@ -280,6 +296,7 @@ def duplicate_profile(data_dir: Path, profile_id: str, name: str,
                           model_parameters_validator=lambda value: value)
 
 
+@_serialize_profile_mutation
 def delete_profile(data_dir: Path, profile_id: str, confirmation: str) -> None:
     directory, marker = _paths(data_dir)
     identifier = _profile_id(profile_id)
@@ -295,6 +312,7 @@ def delete_profile(data_dir: Path, profile_id: str, confirmation: str) -> None:
         marker.unlink(missing_ok=True)
 
 
+@_serialize_profile_mutation
 def clear_active_profile(data_dir: Path) -> None:
     _, marker = _paths(data_dir)
     if marker.is_symlink():
@@ -303,6 +321,7 @@ def clear_active_profile(data_dir: Path) -> None:
         marker.unlink(missing_ok=True)
 
 
+@_serialize_profile_mutation
 def set_active_profile(data_dir: Path, profile_id: str) -> None:
     _, marker = _paths(data_dir)
     identifier = _profile_id(profile_id)

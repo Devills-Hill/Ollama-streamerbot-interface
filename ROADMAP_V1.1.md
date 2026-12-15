@@ -828,3 +828,8 @@ V1.1 is not complete merely because controls exist. It is complete when the repo
 - [x] Serialize draft creation, updates, restores and deletion under a shared store lock.
 - [x] Prevent concurrent edits from assigning the same version number or overwriting one another's bounded history.
 - [x] Add a deterministic threaded regression test proving concurrent updates become sequential versions. Test execution remains deferred to final validation.
+
+
+### December 15, 2026 — V1.1 configuration-profile mutation serialization
+
+Profile creation, saves, duplication, deletion and active-profile marker changes now share a re-entrant store lock across their complete mutation transactions. This prevents a settings-only save from restoring stale hardware/character/model sections after another save, and serializes save/delete/activation operations. Added a threaded regression test that holds the first save during validation and verifies the second save retains the first save's hardware section. Tests remain deferred to final validation; no deployment, merge to `main` or GitHub Actions.

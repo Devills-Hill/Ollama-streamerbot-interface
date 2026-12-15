@@ -27,6 +27,67 @@ class ConfigurationProfileTests(unittest.TestCase):
             delete_profile(Path(directory), first["id"], "DELETE PROFILE " + first["id"])
             self.assertEqual([item["id"] for item in list_profiles(Path(directory))], [copy["id"]])
 
+
+    def test_concurrent_profile_save_preserves_existing_sections(self):
+        import threading
+
+        with tempfile.TemporaryDirectory() as directory:
+            profile = create_profile(
+                Path(directory), "Concurrent", {"temperature": 0.7}, validate,
+                hardware_settings={"backend_mode": "cuda"},
+                hardware_validator=lambda value: dict(value),
+            )
+            validator_entered = threading.Event()
+            release_validator = threading.Event()
+            second_started = threading.Event()
+            errors = []
+
+            def blocking_hardware_validator(value):
+                validator_entered.set()
+                if not release_validator.wait(2):
+                    raise AssertionError("timed out waiting to release first save")
+                return dict(value)
+
+            def first_save():
+                try:
+                    save_profile(
+                        Path(directory), profile["id"], "Concurrent",
+                        {"temperature": 0.6}, validate,
+                        hardware_settings={"backend_mode": "cpu"},
+                        hardware_validator=blocking_hardware_validator,
+                    )
+                except Exception as exc:
+                    errors.append(exc)
+
+            def second_save():
+                second_started.set()
+                try:
+                    save_profile(
+                        Path(directory), profile["id"], "Concurrent",
+                        {"temperature": 0.5}, validate,
+                    )
+                except Exception as exc:
+                    errors.append(exc)
+
+            first = threading.Thread(target=first_save)
+            second = threading.Thread(target=second_save)
+            first.start()
+            self.assertTrue(validator_entered.wait(2))
+            second.start()
+            self.assertTrue(second_started.wait(2))
+            # The second save must not read the profile while the first
+            # read/modify/write transaction is still in progress.
+            self.assertTrue(second.is_alive())
+            release_validator.set()
+            first.join(2)
+            second.join(2)
+            self.assertFalse(first.is_alive())
+            self.assertFalse(second.is_alive())
+            self.assertEqual(errors, [])
+            saved = read_profile(Path(directory), profile["id"])
+            self.assertEqual(saved["settings"]["temperature"], 0.5)
+            self.assertEqual(saved["hardware"], {"backend_mode": "cpu"})
+
     def test_profiles_reject_secret_or_unsupported_fields(self):
         with tempfile.TemporaryDirectory() as directory:
             with self.assertRaisesRegex(ValueError, "secret settings"):
