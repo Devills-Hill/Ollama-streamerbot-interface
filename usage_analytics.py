@@ -18,8 +18,9 @@ def _empty_day() -> dict:
         "inference_requests": 0, "inference_successes": 0, "inference_failures": 0,
         "prompt_tokens": 0, "completion_tokens": 0, "token_reports": 0,
         "inference_ms_total": 0, "inference_ms_max": 0,
-        "chat_messages_sent": 0, "event_reactions_sent": 0, "actions_executed": 0,
-        "offline_previews": 0,
+        "chat_messages_sent": 0, "event_reactions_sent": 0, "proactive_messages_sent": 0,
+        "actions_executed": 0, "offline_previews": 0,
+        "chat_inferences": 0, "event_inferences": 0, "proactive_inferences": 0, "preview_inferences": 0,
     }
 
 
@@ -69,7 +70,10 @@ def _update(data_dir: Path, changes: dict) -> None:
         for key, amount in changes.items():
             if key not in current or isinstance(amount, bool) or not isinstance(amount, int) or amount < 0:
                 continue
-            current[key] += amount
+            if key == "inference_ms_max":
+                current[key] = max(current[key], amount)
+            else:
+                current[key] += amount
         _write(path, data)
 
 
@@ -78,8 +82,12 @@ def record_inference(data_dir: Path, response: object, elapsed_ms: int,
     usage = response.get("usage", {}) if isinstance(response, dict) else {}
     prompt = usage.get("prompt_tokens") if isinstance(usage, dict) else None
     completion = usage.get("completion_tokens") if isinstance(usage, dict) else None
+    kind_key = {"chat": "chat_inferences", "event": "event_inferences",
+                "proactive": "proactive_inferences", "preview": "preview_inferences"}.get(kind, "chat_inferences")
     changes = {
         "inference_requests": 1,
+        kind_key: 1,
+        "inference_ms_max": max(0, int(elapsed_ms)),
         "inference_successes" if success else "inference_failures": 1,
         "inference_ms_total": max(0, int(elapsed_ms)),
     }
@@ -92,10 +100,11 @@ def record_inference(data_dir: Path, response: object, elapsed_ms: int,
     _update(data_dir, changes)
 
 
-def record_chat_output(data_dir: Path, count: int = 1, event_reaction: bool = False) -> None:
+def record_chat_output(data_dir: Path, count: int = 1, kind: str = "chat") -> None:
     _update(data_dir, {
         "chat_messages_sent": count,
-        "event_reactions_sent": count if event_reaction else 0,
+        "event_reactions_sent": count if kind == "event" else 0,
+        "proactive_messages_sent": count if kind == "proactive" else 0,
     })
 
 
