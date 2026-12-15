@@ -584,6 +584,13 @@ A second targeted pass over authentication and deployment code found and fixed a
 - [x] Add regression coverage for model reload, bot-login restart and non-restarting legacy context changes.
 - [x] No tests executed; execution remains in final validation.
 
+## Additional storage and configuration review — December 15, 2026
+
+- [x] Corrected the Prompt Lab draft-count filename matcher. Its doubled raw-string escape previously caused valid draft files to be ignored, allowing the configured 100-draft limit to be bypassed.
+- [x] Added regression coverage proving 100 existing draft files block creation of another draft.
+- [x] Corrected configuration-import apply metadata: model reload is distinguished from runtime restart, bot login/subscription changes are restart-dependent, and legacy `num_ctx` is not.
+- [x] Added regression coverage for all three import timing cases. Test execution remains deferred to final validation.
+
 ## V1.1 validation and acceptance
 
 - [ ] Execute the emergency-stop concurrency regression, then verify reconnect, queued-message and action-in-flight behaviour with the stop enabled.
