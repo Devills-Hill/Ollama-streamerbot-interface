@@ -75,6 +75,7 @@ def build_capability_manifest(
             "manifest_version": manifest.get("schema_version", MANIFEST_VERSION),
             "capability_version": manifest.get("version", "unknown"),
             "capability_type": manifest.get("type", "unknown"),
+            "compatibility": manifest.get("compatibility", {}),
             "required_permissions": manifest.get("permissions", []),
             "title": title,
             "state": state,
