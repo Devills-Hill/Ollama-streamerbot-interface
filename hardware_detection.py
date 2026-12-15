@@ -189,11 +189,23 @@ def hardware_snapshot(data_dir: Path) -> dict:
     hardware = detect_hardware()
     desired = read_hardware_settings(data_dir)
     applied = read_applied_hardware_settings(data_dir)
+    warnings = []
+    gpu_memory = hardware.get("gpu", {}).get("memory_mb") or 0
+    ram_bytes = hardware.get("memory", {}).get("total_bytes") or 0
+    if desired["gpu_layers"] >= 80 and gpu_memory and gpu_memory < 8192:
+        warnings.append("High GPU offload with less than 8 GiB VRAM may leave insufficient memory for the selected model and context.")
+    if desired["context_size"] > 8192 and gpu_memory and gpu_memory <= 8192:
+        warnings.append("Context above 8192 tokens can significantly increase VRAM use on this GPU; reduce context or GPU offload if llama.cpp fails to load.")
+    if desired["context_size"] > 16384 and ram_bytes and ram_bytes < 16 * 1024**3:
+        warnings.append("Large context with less than 16 GiB visible memory may cause memory pressure.")
+    if desired["backend_mode"] == "cpu":
+        warnings.append("CPU inference disables GPU layer offload but still uses the configured CUDA container and requires the host RTX runtime.")
     return {
         "hardware": hardware,
         "desired": desired,
         "applied": applied,
         "restart_required": applied != desired,
+        "warnings": warnings,
         "apply_command": "bash docker-apply-inference.sh",
         "scope": "llama.cpp inference container only; backend and persistent volumes are not restarted or modified by saving settings",
     }
