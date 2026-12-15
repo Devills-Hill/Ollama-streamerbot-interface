@@ -1,6 +1,6 @@
 # Saint Prototypr NR5 — Roadmap
 
-**V1.1 status:** The four primary December 15 source-review defects and three follow-up issues on `develop` have been fixed with regression coverage: backup filename validation, restore allowlist preservation, applied parallel-slot persistence, dashboard-token rotation persistence, configuration import/profile apply timing, and Prompt Lab draft-limit enforcement. Tests remain unexecuted by request; operator validation and acceptance remain afterward. Stable V1 remains on `main`. Completed work includes the settings/startup inventory and apply-timing metadata, unified configuration overview, model-specific inference settings, hardware controls, backup/restore, safe setup previews, evidence-gated capabilities, central permissions/emergency stop, privacy-safe analytics, staged backend update/rollback/recovery (including candidate-image checkpoint compatibility and backend-only recovery safeguards), and release/compatibility notes. No V1.1 deployment or merge to `main` has been performed. The remaining gates are tracked in [ROADMAP_V1.1.md](ROADMAP_V1.1.md).
+**V1.1 status:** The four primary December 15 source-review defects and four follow-up issues on `develop` have been fixed with regression coverage: backup filename validation, restore allowlist preservation, applied parallel-slot persistence, dashboard-token rotation persistence, configuration import/profile apply timing, Prompt Lab draft-limit enforcement, and docker-up startup hardware persistence/script cleanup. Tests remain unexecuted by request; operator validation and acceptance remain afterward. Stable V1 remains on `main`. Completed work includes the settings/startup inventory and apply-timing metadata, unified configuration overview, model-specific inference settings, hardware controls, backup/restore, safe setup previews, evidence-gated capabilities, central permissions/emergency stop, privacy-safe analytics, staged backend update/rollback/recovery (including candidate-image checkpoint compatibility and backend-only recovery safeguards), and release/compatibility notes. No V1.1 deployment or merge to `main` has been performed. The remaining gates are tracked in [ROADMAP_V1.1.md](ROADMAP_V1.1.md).
 
 **Workflow boundary:** All development changes stay on `develop`. No deployment, build, test execution, merge to `main` or production restart has been performed. Regression coverage is added as work is completed; only final validation/acceptance remains. No GitHub Actions are used.
 
@@ -13,6 +13,10 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 **Historical V1 roadmap completion: 98.24% (447/455 checklist items complete; V1.1 has its own separate validation checklist).**
 **V1.1 implementation:** The four primary code-review fixes and three follow-up corrections, with regression tests, are now present on `develop`. Test execution and the remaining validation/acceptance checklist are still outstanding. V1.1 has not been merged to `main` or deployed. See [ROADMAP_V1.1.md](ROADMAP_V1.1.md) for the remaining validation checklist.
 
+
+### V1.1 host startup script correction — December 15, 2026
+
+Fixed `docker-up.sh` to pass the parallel-slot value to the applied-hardware marker writer and removed a duplicated malformed legacy tail that repeated startup/model logic. Added static regression coverage; tests and shell execution remain pending.
 
 ### V1.1 profile apply-timing correction — December 15, 2026
 
