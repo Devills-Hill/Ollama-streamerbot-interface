@@ -1351,5 +1351,65 @@ class HeadlessRuntimeTests(unittest.TestCase):
             runtime.connection.request.assert_not_called()
 
 
+    def test_emergency_stop_serializes_with_in_flight_delivery_and_drains_queued_work(self):
+        with tempfile.TemporaryDirectory() as directory:
+            runtime = HeadlessChatbotRuntime(
+                settings_provider=lambda: {"send_platform": "twitch", "max_pending_replies": 10},
+                llama_url="http://llama:8080/v1",
+                data_dir=Path(directory),
+            )
+            runtime.connection = Mock()
+            runtime.connected.set()
+            runtime.stream_live.set()
+
+            generation = runtime.session_generation
+            self.assertTrue(runtime._queue_reply("viewer", "queued reply", {
+                "max_pending_replies": 10,
+            }, generation, None))
+            self.assertEqual(runtime.reply_queue.qsize(), 1)
+
+            delivery_entered = threading.Event()
+            allow_delivery_to_finish = threading.Event()
+            stop_completed = threading.Event()
+            delivery_result = []
+
+            def blocked_send(*args, **kwargs):
+                delivery_entered.set()
+                allow_delivery_to_finish.wait(2)
+                return {"status": "ok"}
+
+            runtime.connection.request.side_effect = blocked_send
+            sender = threading.Thread(
+                target=lambda: delivery_result.append(
+                    runtime._send_runtime_message("in-flight reply", generation)
+                )
+            )
+            sender.start()
+            self.assertTrue(delivery_entered.wait(1), "outbound delivery did not reach its send boundary")
+
+            def activate_stop():
+                set_emergency_stop(Path(directory), True)
+                stop_completed.set()
+
+            stopper = threading.Thread(target=activate_stop)
+            stopper.start()
+            # Stop activation shares the outbound-effect lock: it must wait for
+            # the already-started request, then become durable before any next send.
+            self.assertFalse(stop_completed.wait(0.05))
+            allow_delivery_to_finish.set()
+            sender.join(2)
+            stopper.join(2)
+
+            self.assertFalse(sender.is_alive())
+            self.assertFalse(stopper.is_alive())
+            self.assertEqual(delivery_result, [True])
+            self.assertTrue(stop_completed.is_set())
+
+            runtime.emergency_stop_activated()
+            self.assertEqual(runtime.reply_queue.qsize(), 0)
+            self.assertFalse(runtime._send_runtime_message("must remain blocked", runtime.session_generation))
+            self.assertEqual(runtime.connection.request.call_count, 1)
+
+
 if __name__ == "__main__":
     unittest.main()
