@@ -139,6 +139,12 @@
 - [x] Verify built-in capability manifests are schema-validated at registry construction, including version/type/dependency/compatibility/permission constraints; unknown permissions and executable manifest fields are rejected.
 - [x] Reconcile the corresponding roadmap checklist entries. Failure isolation between optional integrations remains separate development work; regression execution and acceptance remain deferred.
 
+### December 15, 2026 — Settings inventory surface reconciliation
+
+- [x] Verify `SETTINGS_INVENTORY.md`, the authenticated generated settings inventory, and the dashboard's settings search/advanced inventory UI. The generated list is sourced from `SAFE_SETTINGS` and includes defaults, descriptions, types, enum options, bounds, read-only status, dedicated tab and restart metadata.
+- [x] Confirm secrets and host/container infrastructure are excluded from generic editable settings; event subscriptions and action allowlists remain controlled by purpose-built validated UI.
+- [ ] A repository-wide audit of every environment variable, startup option and setup prerequisite remains open; this is broader than the persisted `SAFE_SETTINGS` inventory and will be completed separately.
+
 ## Product goal
 
 Make the dashboard the primary, understandable control surface for Number 5. Every application setting and supported setup choice should be discoverable in the UI, documented in plain language, validated, persisted, and clearly indicate whether it takes effect immediately or requires a controlled service restart.
@@ -241,9 +247,9 @@ The UI must distinguish application configuration from host/container infrastruc
 
 - [ ] Audit every setting, environment variable, persisted configuration field, startup option and setup prerequisite in the repository.
 - [ ] Classify each item as: UI-editable application setting; advanced UI setting; secret; derived/read-only status; or host/container infrastructure that must remain outside the application UI.
-- [ ] Add an inventory/reference so future settings cannot be added silently without deciding how they are exposed and documented.
-- [ ] Ensure every supported application setting is visible in an appropriate dashboard section, including settings currently represented only by defaults or configuration files.
-- [ ] Do not expose obsolete, duplicated, unsupported or dangerous settings merely to achieve a superficial “everything” claim.
+- [x] Add `SETTINGS_INVENTORY.md` and a generated authenticated inventory endpoint; its maintenance rule requires classification, UI mapping, validation, regression coverage and roadmap updates for every new setting.
+- [x] Ensure every supported persisted application setting in `SAFE_SETTINGS` appears in the generated dashboard inventory, with dedicated controls remaining authoritative for structured/event/security settings.
+- [x] Keep obsolete/unsupported/secret/host-infrastructure values out of the editable allowlist; structured event/action fields remain read-only in the generic editor and use their dedicated validated controls.
 
 ### Consistent setting behaviour
 
