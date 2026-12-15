@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import tempfile
@@ -42,6 +43,12 @@ def detect_hardware() -> dict:
     if cgroup_limit is not None and total_ram is not None:
         total_ram = min(total_ram, cgroup_limit)
     cores = max(1, int(os.cpu_count() or 1))
+    try:
+        quota, period = Path("/sys/fs/cgroup/cpu.max").read_text(encoding="ascii").split()[:2]
+        if quota != "max":
+            cores = max(1, min(cores, math.ceil(int(quota) / int(period))))
+    except (OSError, ValueError, ZeroDivisionError):
+        pass
     gpu_name = os.environ.get("NVIDIA_GPU_NAME", "").strip()[:120]
     gpu_uuid = os.environ.get("NVIDIA_GPU_UUID", "").strip()[:80]
     try:
