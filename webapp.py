@@ -59,6 +59,7 @@ from config_profiles import (BUILTIN_PROFILE_TEMPLATES, PROFILE_FIELDS, clear_ac
                              save_profile, set_active_profile)
 from model_manager import (DownloadCancelled, download_gguf, estimate_model_suitability, get_model_details, list_gguf_files, normalize_hf_repo_reference, remove_downloaded_model, search_gguf_models, inspect_gguf_file, validate_repo_path)
 from network_access import client_allowed, read_allowed_networks, save_allowed_networks
+from model_parameters import (apply_model_parameters, read_model_parameters, save_model_parameters, selected_model_path)
 from migration_manager import apply_migrations, migration_status
 
 LOG = logging.getLogger("saint-web")
@@ -819,7 +820,7 @@ def _append_audit_event_locked(event: str, metadata: dict | None = None) -> None
         "configuration_imported", "settings_reset", "settings_bulk_updated",
         "pre_update_backup_created", "model_removed",
         "character_profile_saved", "character_profile_restored",
-        "dashboard_token_rotated", "network_allowlist_updated", "data_migrations_applied",
+        "dashboard_token_rotated", "network_allowlist_updated", "data_migrations_applied", "model_parameters_updated",
     }:
         raise ValueError("Unsupported audit event.")
     safe_metadata = metadata or {}
@@ -967,7 +968,7 @@ def preview_personality(payload: object) -> dict:
     message = payload["message"]
     if not isinstance(message, str) or not message.strip() or len(message) > 500:
         raise ValueError("Preview message must be non-empty text of at most 500 characters.")
-    settings = safe_settings()
+    settings = apply_model_parameters(safe_settings(), DATA_DIR, os.environ.get("MODEL_FILE", ""))
     if "overrides" in payload:
         overrides = payload["overrides"]
         if not isinstance(overrides, dict) or set(overrides) - PROMPT_FIELDS:
@@ -1349,6 +1350,14 @@ class Handler(BaseHTTPRequestHandler):
             query = parse_qs(urlsplit(self.path).query)
             model_path = query.get("path", [""])[0]
             self.send_json(200, inspect_local_model(model_path))
+        elif urlsplit(self.path).path == "/api/v1/models/parameters":
+            active_model = selected_model_path(DATA_DIR, os.environ.get("MODEL_FILE", ""))
+            metadata = inspect_local_model(active_model) if active_model else None
+            self.send_json(200, {
+                "model": active_model,
+                "parameters": read_model_parameters(DATA_DIR, active_model) if active_model else {},
+                "context_limit": metadata.get("context_length") if metadata else None,
+            })
         elif urlsplit(self.path).path == "/api/v1/backups/inspect":
             try:
                 query = parse_qs(urlsplit(self.path).query)
@@ -1469,7 +1478,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.request_host_is_local():
             self.send_json(421, {"error": "Request Host must be a local address"})
             return
-        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/remove", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/backups/schedule", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset", "/api/v1/settings/bulk", "/api/v1/analytics", "/api/v1/update/prepare", "/api/v1/character/profile", "/api/v1/character/profile/restore", "/api/v1/security/token/rotate", "/api/v1/security/network-allowlist", "/api/v1/migrations/apply"}:
+        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/remove", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/backups/schedule", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset", "/api/v1/settings/bulk", "/api/v1/analytics", "/api/v1/update/prepare", "/api/v1/character/profile", "/api/v1/character/profile/restore", "/api/v1/security/token/rotate", "/api/v1/security/network-allowlist", "/api/v1/migrations/apply", "/api/v1/models/parameters"}:
             self.send_json(404, {"error": "Unknown API endpoint"})
             return
         if not self.authorized():
@@ -1511,6 +1520,19 @@ class Handler(BaseHTTPRequestHandler):
                 result = apply_migrations(DATA_DIR, payload["confirmation"])
                 append_audit_event("data_migrations_applied", {"migrations": result["applied"]})
                 self.send_json(200, result)
+                return
+            if self.path == "/api/v1/models/parameters":
+                if not isinstance(payload, dict) or set(payload) != {"parameters"}:
+                    raise ValueError("Model parameter update requires a parameters object.")
+                active_model = selected_model_path(DATA_DIR, os.environ.get("MODEL_FILE", ""))
+                if not active_model:
+                    raise ValueError("Select a GGUF model before configuring model-specific parameters.")
+                metadata = inspect_local_model(active_model)
+                parameters = save_model_parameters(
+                    DATA_DIR, active_model, payload["parameters"], metadata.get("context_length"),
+                )
+                append_audit_event("model_parameters_updated", {"model": active_model, "keys": sorted(parameters)})
+                self.send_json(200, {"model": active_model, "parameters": parameters, "context_limit": metadata.get("context_length")})
                 return
             if self.path == "/api/v1/security/network-allowlist":
                 if not isinstance(payload, dict) or set(payload) != {"networks", "confirmation"}:
