@@ -273,7 +273,62 @@ SETTING_BOUNDS = {
     "trait_sarcasm": (0, 100), "trait_friendliness": (0, 100),
     "trait_eccentricity": (0, 100), "humour_level": (0, 100),
 }
+
 SETTING_RESTART_KEYS = {"model", "num_ctx", "stream_url", "stream_events_json", "bot_login"}
+
+_SETTING_NEXT_INFERENCE = {
+    "inference_timeout", "temperature", "top_p", "top_k", "repeat_penalty",
+    "num_predict", "context_messages", "custom_instructions", "personality_state",
+    "personality_preset", "personality_intensity", "trait_curiosity", "trait_humour",
+    "trait_enthusiasm", "trait_sarcasm", "trait_friendliness", "trait_eccentricity",
+    "response_length", "humour_level",
+}
+_SETTING_NEXT_EVENT = {
+    "event_reactions_enabled", "event_response_events_json", "event_reaction_cooldown_seconds",
+    "event_reaction_max_per_hour", "deduplicate_events", "event_dedup_window_seconds",
+    "max_pending_replies", "stream_memory_enabled", "stream_memory_max_topics",
+}
+_SETTING_NEXT_MESSAGE = {"send_platform", "chat_output_enabled", "offline_mode"}
+_SETTING_NEXT_PROACTIVE = {
+    "proactive_enabled", "proactive_quiet_period_seconds",
+    "proactive_cooldown_seconds", "proactive_max_per_hour",
+}
+_SETTING_NEXT_MEMORY = {"viewer_memory_enabled", "viewer_memory_retention_days"}
+_SETTING_NEXT_ACTION = {"action_execution_enabled", "action_allowlist_json", "action_cooldown_seconds"}
+
+
+def setting_apply_info(key: str) -> dict:
+    """Describe when a persisted setting is consumed; never trigger a restart."""
+    if key in {"bot_login", "stream_url", "stream_events_json"}:
+        return {
+            "mode": "runtime_restart",
+            "description": "Reconnect/restart the chatbot runtime to apply the bot identity, WebSocket URL or subscription changes.",
+        }
+    if key == "model":
+        return {
+            "mode": "model_reload",
+            "description": "Load/select the model through Model Manager and confirm model readiness; saving this preference does not load a model.",
+        }
+    if key == "num_ctx":
+        return {
+            "mode": "llama_apply",
+            "description": "Apply the desired context through System → Hardware/Inference and the llama-only apply helper; no service restarts automatically.",
+        }
+    if key in _SETTING_NEXT_INFERENCE:
+        return {"mode": "next_inference", "description": "Takes effect on the next model inference request."}
+    if key in _SETTING_NEXT_EVENT:
+        return {"mode": "next_event", "description": "Takes effect when the next matching Streamer.bot event or queue operation is processed."}
+    if key in _SETTING_NEXT_MESSAGE:
+        return {"mode": "next_message", "description": "Takes effect on the next outbound message; Offline Test Mode continues to suppress public output."}
+    if key in _SETTING_NEXT_PROACTIVE:
+        return {"mode": "next_proactive_check", "description": "Takes effect on the next proactive-message eligibility check."}
+    if key in _SETTING_NEXT_MEMORY:
+        return {"mode": "next_memory_operation", "description": "Takes effect on the next memory read, write or retention operation."}
+    if key in _SETTING_NEXT_ACTION:
+        return {"mode": "next_action", "description": "Takes effect before the next allowlisted action is considered or executed."}
+    if key == "usage_analytics_enabled":
+        return {"mode": "next_analytics_sample", "description": "Controls collection at the next analytics/inference sample; it does not change existing records."}
+    return {"mode": "next_runtime_operation", "description": "Takes effect the next time the runtime reads this setting."}
 
 
 
@@ -416,6 +471,7 @@ def settings_inventory() -> list[dict]:
             "AI and inference" if any(word in key for word in ("model", "temperature", "top_", "repeat", "num_", "context", "inference", "pending")) else
             "Other"
         )
+        apply_info = setting_apply_info(key)
         result.append({
             "key": key,
             "label": key.replace("_", " ").replace("top ", "top ").title(),
@@ -428,6 +484,8 @@ def settings_inventory() -> list[dict]:
             "minimum": SETTING_BOUNDS.get(key, (None, None))[0],
             "maximum": SETTING_BOUNDS.get(key, (None, None))[1],
             "restart_required": key in SETTING_RESTART_KEYS,
+            "apply_mode": apply_info["mode"],
+            "apply_description": apply_info["description"],
             "read_only": key in {"stream_events_json", "event_response_events_json", "action_allowlist_json"},
             "dedicated_tab": "streamerbot" if key in {"stream_events_json", "event_response_events_json", "action_allowlist_json"} else "",
             "category": category,
@@ -1687,7 +1745,10 @@ class Handler(BaseHTTPRequestHandler):
                 changed = sorted(changes)
                 append_audit_event("settings_bulk_updated", {"changed_keys": changed[:12], "reset_keys": reset_keys[:12]})
                 restart_keys = sorted((set(changed) | set(reset_keys)) & SETTING_RESTART_KEYS)
-                self.send_json(200, {"saved": True, "changed_keys": changed, "reset_keys": reset_keys, "restart_required": restart_keys})
+                apply_keys = sorted(set(changed) | set(reset_keys))
+                apply_info = {key: setting_apply_info(key) for key in apply_keys}
+                self.send_json(200, {"saved": True, "changed_keys": changed, "reset_keys": reset_keys,
+                                     "restart_required": restart_keys, "apply_info": apply_info})
                 return
             if self.path == "/api/v1/settings/reset":
                 if not isinstance(payload, dict) or set(payload) != {"keys"}:
@@ -1703,7 +1764,8 @@ class Handler(BaseHTTPRequestHandler):
                         current.pop(key, None)
                     atomic_save_settings(current)
                 append_audit_event("settings_reset", {"keys": keys[:12]})
-                self.send_json(200, {"reset": keys, "restart_required": sorted(set(keys) & SETTING_RESTART_KEYS)})
+                self.send_json(200, {"reset": keys, "restart_required": sorted(set(keys) & SETTING_RESTART_KEYS),
+                                     "apply_info": {key: setting_apply_info(key) for key in keys}})
                 return
             if self.path == "/api/v1/config/import":
                 if not isinstance(payload, dict) or set(payload) not in ({"action", "package"}, {"action", "package", "confirmation"}):
