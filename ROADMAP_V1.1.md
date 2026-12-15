@@ -815,3 +815,10 @@ V1.1 is not complete merely because controls exist. It is complete when the repo
 
 - [x] Make viewer-history, viewer-digest and channel-digest readers tolerate malformed, overflowing and non-finite persisted timestamps by normalizing invalid values instead of aborting the memory read.
 - [x] Add focused regression coverage for invalid text, huge integers and non-finite timestamps. Test execution remains deferred to final validation.
+
+### December 15, 2026 — Scheduled-backup state serialization
+
+- [x] Serialize dashboard schedule updates with the background backup worker across the complete read/validate/write transaction.
+- [x] Preserve the worker's newly recorded completion timestamp and filename when the owner changes retention settings during a backup.
+- [x] Add a deterministic threaded regression test for the worker/save interleaving. Test execution remains deferred to final validation.
+
