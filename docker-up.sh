@@ -4,6 +4,13 @@ set -Eeuo pipefail
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 cd "$ROOT_DIR"
 
+# This helper starts the production deployment. Development work on develop
+# must never be started in the production Compose project.
+if git -C "$ROOT_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  CURRENT_BRANCH="$(git -C "$ROOT_DIR" branch --show-current)"
+  [[ "$CURRENT_BRANCH" == "main" ]] || fail "Production startup is pinned to stable main; current branch is '${CURRENT_BRANCH:-detached}'."
+fi
+
 fail() { printf '[ERROR] %s\n' "$*" >&2; exit 1; }
 info() { printf '[INFO] %s\n' "$*"; }
 
