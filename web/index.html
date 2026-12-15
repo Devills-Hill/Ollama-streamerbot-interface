@@ -563,7 +563,7 @@ $("advanced-settings-save").onclick=async()=>{
   if(item.type==="bool")value=control.checked;
   else if(item.type==="int"||item.type==="float"){if(control.value==="")continue;value=Number(control.value)}
   else{value=control.value;if(!item.is_set&&value==="")continue}
-  if(item.is_set?value!==item.value:(item.type==="bool"?value===true:value!==""))changes[item.key]=value;
+  if(value!==item.value)changes[item.key]=value;
  }
  const reset_keys=Array.from(pendingSettingResets);
  if(!Object.keys(changes).length&&!reset_keys.length){$("advanced-settings-status").textContent="No changes to save.";return}
