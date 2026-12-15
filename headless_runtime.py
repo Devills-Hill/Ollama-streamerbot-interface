@@ -933,6 +933,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 if (generation != self.session_generation or not self.connected.is_set()
                         or connection is not self.connection
                         or (expected_activity is not None and self.last_chat_activity != expected_activity)):
+                    self._record_usage(record_suppressed_output, len(chunks))
                     return False
             for chunk in chunks:
                 self._record_offline_output("event reaction" if output_kind == "event" else "proactive message" if output_kind == "proactive" else "chat reply", chunk)
