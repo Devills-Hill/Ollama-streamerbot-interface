@@ -1,6 +1,7 @@
 """Tests for privacy-preserving usage analytics."""
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 from usage_analytics import delete_analytics, read_analytics, record_action, record_chat_output, record_chat_received, record_delivery_failure, record_inference, record_offline_preview, record_suppressed_output
@@ -81,6 +82,56 @@ class UsageAnalyticsTests(unittest.TestCase):
             self.assertEqual(report["totals"]["inference_ms_max"], 90)
             self.assertEqual(report["daily"][0]["generated_responses"], 0)
             self.assertEqual(report["daily"][1]["delivered_messages"], 0)
+
+
+    def test_resource_samples_aggregate_load_and_container_memory_without_guessing(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            samples = [
+                {
+                    "resource_samples": 1,
+                    "load_average_1m_milli_total": 1250,
+                    "load_average_1m_reports": 1,
+                    "load_average_1m_milli_max": 1250,
+                    "container_memory_current_bytes_max": 1000,
+                    "container_memory_percent_milli_total": 25000,
+                    "container_memory_percent_reports": 1,
+                    "container_memory_percent_milli_max": 25000,
+                },
+                {
+                    "resource_samples": 1,
+                    "load_average_1m_milli_total": 2750,
+                    "load_average_1m_reports": 1,
+                    "load_average_1m_milli_max": 2750,
+                    "container_memory_current_bytes_max": 2000,
+                    "container_memory_percent_milli_total": 75000,
+                    "container_memory_percent_reports": 1,
+                    "container_memory_percent_milli_max": 75000,
+                },
+            ]
+            with patch("usage_analytics._resource_sample_changes", side_effect=samples):
+                record_inference(root, {"usage": {}}, 100)
+                record_inference(root, {"usage": {}}, 100)
+            totals = read_analytics(root)["totals"]
+            self.assertEqual(totals["resource_samples"], 2)
+            self.assertEqual(totals["load_average_1m_average"], 2.0)
+            self.assertEqual(totals["container_memory_percent_average"], 50.0)
+            self.assertEqual(totals["container_memory_percent_max"], 75.0)
+            self.assertEqual(totals["container_memory_current_bytes_max"], 2000)
+
+    def test_resource_utilisation_is_unavailable_when_container_limit_is_not_exposed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with patch("usage_analytics._resource_sample_changes", return_value={
+                "resource_samples": 1,
+                "load_average_1m_milli_total": 1000,
+                "load_average_1m_reports": 1,
+                "load_average_1m_milli_max": 1000,
+            }):
+                record_inference(root, {"usage": {}}, 100)
+            totals = read_analytics(root)["totals"]
+            self.assertIsNone(totals["container_memory_percent_average"])
+            self.assertIsNone(totals["container_memory_percent_max"])
 
 
     def test_analytics_history_can_be_deleted_with_confirmation(self):
