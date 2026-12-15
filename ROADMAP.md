@@ -14,6 +14,10 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 **V1.1 implementation:** All ten review fixes and their regression tests are now present on `develop`. Test execution and the remaining validation/acceptance checklist are still outstanding. V1.1 has not been merged to `main` or deployed. See [ROADMAP_V1.1.md](ROADMAP_V1.1.md) for the remaining validation checklist.
 
 
+### V1.1 character-driven event reactions — December 15, 2026
+
+Replaced hardcoded generic event messages with model-generated, character-consistent reactions for every explicitly enabled event. Prompts include the exact event identity and bounded allowlisted metadata; unknown event types no longer default to community. Ad-break reactions must not praise advertisements, and the model can skip low-value events. Regression coverage added; tests remain pending.
+
 ### V1.1 profile hardware recommendation consistency — December 15, 2026
 
 Profile preview and apply now share the selected-model-aware hardware validator. This prevents Automatic mode from reverting a saved profile's model-specific context/GPU-layer recommendation to generic hardware defaults during apply. Added static regression coverage; tests remain pending.
