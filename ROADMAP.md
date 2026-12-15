@@ -1,5 +1,8 @@
 # Saint Prototypr NR5 — Roadmap
 
+**V1.1 progress:** model-aware hardware optimisation and per-model inference are implemented; capability state distinctions and manifest validation have also been reconciled. Testing and browser/host acceptance remain deferred. See [ROADMAP_V1.1.md](ROADMAP_V1.1.md).
+
+
 **V1.1 progress:** model-specific inference overrides and model-aware hardware recommendations are integrated on `develop`; a missing hardware recommendation import was corrected. Automated/browser validation remains deferred by request. See [ROADMAP_V1.1.md](ROADMAP_V1.1.md).
 
 
