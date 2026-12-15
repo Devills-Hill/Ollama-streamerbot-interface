@@ -117,6 +117,7 @@ SAFE_SETTINGS = {
     "action_allowlist_json": str,
     "action_cooldown_seconds": int,
     "proactive_enabled": bool,
+    "usage_analytics_enabled": bool,
 }
 ENUMS = {
     "personality_state": {"auto", "curious", "excited", "playful", "sarcastic", "thoughtful", "confused", "angry", "sad"},
@@ -256,6 +257,7 @@ def settings_inventory() -> list[dict]:
             value = None
             is_set = False
         category = (
+            "Analytics and privacy" if "analytics" in key else
             "Memory" if "memory" in key or "continuity" in key else
             "Streamer.bot and events" if any(word in key for word in ("stream", "event", "action", "bot_login")) else
             "Character" if any(word in key for word in ("personality", "trait", "humour", "instruction", "response_length")) else
@@ -1284,7 +1286,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.request_host_is_local():
             self.send_json(421, {"error": "Request Host must be a local address"})
             return
-        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset", "/api/v1/settings/bulk"}:
+        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset", "/api/v1/settings/bulk", "/api/v1/analytics"}:
             self.send_json(404, {"error": "Unknown API endpoint"})
             return
         if not self.authorized():
@@ -1320,6 +1322,12 @@ class Handler(BaseHTTPRequestHandler):
             if length <= 0 or length > MAX_BODY:
                 raise ValueError("Request body is empty or too large")
             payload = json.loads(self.rfile.read(length))
+            if self.path == "/api/v1/analytics":
+                if not isinstance(payload, dict) or set(payload) != {"action", "confirmation"} or payload["action"] != "delete":
+                    raise ValueError("Analytics request must explicitly request deletion.")
+                delete_analytics(DATA_DIR, payload["confirmation"])
+                self.send_json(200, {"deleted": True})
+                return
             if self.path == "/api/v1/settings/bulk":
                 if not isinstance(payload, dict) or set(payload) != {"changes", "reset_keys"}:
                     raise ValueError("Bulk settings update requires changes and reset_keys.")
