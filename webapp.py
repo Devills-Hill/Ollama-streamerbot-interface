@@ -2310,26 +2310,33 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/api/v1/models/remove":
                 if not isinstance(payload, dict) or set(payload) != {"path", "confirmation"}:
                     raise ValueError("Model removal requires path and exact confirmation.")
-                selected = current_model_selection() or os.environ.get("MODEL_FILE", "")
-                result = remove_downloaded_model(
-                    MODEL_DIR, payload["path"], active_model=selected,
-                    confirmation=payload["confirmation"],
-                )
+                # Serialize the active-selection check with model selection so
+                # a concurrent request cannot select a file as it is being removed.
+                with SETTINGS_LOCK:
+                    selected = current_model_selection() or os.environ.get("MODEL_FILE", "")
+                    result = remove_downloaded_model(
+                        MODEL_DIR, payload["path"], active_model=selected,
+                        confirmation=payload["confirmation"],
+                    )
                 append_audit_event("model_removed", {"path": result["path"], "size_bytes": result["size_bytes"]})
                 self.send_json(200, result)
                 return
             if self.path == "/api/v1/models/select":
                 if not isinstance(payload, dict) or set(payload) != {"path"}:
                     raise ValueError("Model selection requires a relative GGUF path.")
-                metadata = inspect_local_model(payload["path"])
-                context = read_hardware_settings(DATA_DIR)["context_size"]
-                limit = metadata.get("context_length")
-                model_overrides = read_model_parameters(DATA_DIR, payload["path"])
-                effective_context = model_overrides.get("num_ctx", context)
-                effective_limit = min(limit, context) if isinstance(limit, int) else context
-                if effective_context > effective_limit:
-                    raise ValueError(f"Selected model supports a context limit of {effective_limit}; reduce the global or model-specific context before selecting it.")
-                self.send_json(200, save_model_selection(payload))
+                # Keep file validation, compatibility checks and selection persistence
+                # in one transaction with model deletion and hardware/profile changes.
+                with SETTINGS_LOCK:
+                    metadata = inspect_local_model(payload["path"])
+                    context = read_hardware_settings(DATA_DIR)["context_size"]
+                    limit = metadata.get("context_length")
+                    model_overrides = read_model_parameters(DATA_DIR, payload["path"])
+                    effective_context = model_overrides.get("num_ctx", context)
+                    effective_limit = min(limit, context) if isinstance(limit, int) else context
+                    if effective_context > effective_limit:
+                        raise ValueError(f"Selected model supports a context limit of {effective_limit}; reduce the global or model-specific context before selecting it.")
+                    result = save_model_selection(payload)
+                self.send_json(200, result)
                 return
             if self.path == "/api/v1/models/download":
                 start_model_download(payload)
