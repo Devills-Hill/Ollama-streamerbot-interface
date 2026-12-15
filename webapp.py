@@ -589,6 +589,7 @@ def hardware_dashboard_snapshot() -> dict:
     if selected:
         try:
             metadata = inspect_local_model(selected)
+            snapshot["hardware"]["recommendations"] = recommend_for_selected_model(snapshot["hardware"], metadata)
             model_overrides = read_model_parameters(DATA_DIR, selected)
             effective_context = model_overrides.get("num_ctx", snapshot["desired"]["context_size"])
             snapshot["selected_model"] = {**metadata, "effective_context": effective_context}
@@ -603,16 +604,21 @@ def hardware_dashboard_snapshot() -> dict:
                 )
         except (OSError, ValueError):
             snapshot["selected_model"] = {"path": selected, "inspection": "unavailable"}
+            snapshot["warnings"].append("Selected GGUF metadata could not be inspected; model-aware hardware recommendations are unavailable.")
     else:
         snapshot["selected_model"] = None
     return snapshot
 
 
 def validate_hardware_for_selected_model(payload: object) -> dict:
-    settings = validate_hardware_settings(payload, detect_hardware())
+    hardware = detect_hardware()
     selected = current_model_selection() or os.environ.get("MODEL_FILE", "")
+    metadata = None
     if selected:
         metadata = inspect_local_model(selected)
+        hardware["recommendations"] = recommend_for_selected_model(hardware, metadata)
+    settings = validate_hardware_settings(payload, hardware)
+    if metadata:
         limit = metadata.get("context_length")
         model_overrides = read_model_parameters(DATA_DIR, selected)
         model_context = model_overrides.get("num_ctx")
