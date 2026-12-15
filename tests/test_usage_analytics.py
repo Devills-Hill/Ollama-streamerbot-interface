@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from usage_analytics import read_analytics, record_action, record_chat_output, record_inference, record_offline_preview
+from usage_analytics import delete_analytics, read_analytics, record_action, record_chat_output, record_inference, record_offline_preview
 
 
 class UsageAnalyticsTests(unittest.TestCase):
@@ -26,6 +26,16 @@ class UsageAnalyticsTests(unittest.TestCase):
             result = read_analytics(Path(directory))
             self.assertEqual(result["totals"]["inference_failures"], 1)
             self.assertEqual(result["totals"]["token_count"], 0)
+
+
+    def test_analytics_history_can_be_deleted_with_confirmation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            record_offline_preview(root)
+            with self.assertRaises(PermissionError):
+                delete_analytics(root, "wrong")
+            delete_analytics(root, "DELETE ANALYTICS")
+            self.assertEqual(read_analytics(root)["totals"]["offline_previews"], 0)
 
 
 if __name__ == "__main__":
