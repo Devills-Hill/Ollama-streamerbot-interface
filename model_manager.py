@@ -582,3 +582,36 @@ def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
     finally:
         response.close()
 
+
+
+def remove_downloaded_model(models_dir: str | Path, relative_path: str, *,
+                            active_model: str = "", confirmation: str) -> dict:
+    """Remove one inactive GGUF file only; never remove directories or active models."""
+    root = Path(models_dir)
+    if root.is_symlink():
+        raise ValueError("Model directory must not be a symbolic link.")
+    root = root.resolve(strict=True)
+    if not isinstance(relative_path, str) or not relative_path or "\\" in relative_path:
+        raise ValueError("Model path is invalid.")
+    relative = PurePosixPath(relative_path)
+    if relative.is_absolute() or ".." in relative.parts or relative.suffix.casefold() != ".gguf":
+        raise ValueError("Only a relative GGUF file path can be removed.")
+    normalized = relative.as_posix()
+    if active_model and (normalized == active_model or relative.name == active_model):
+        raise PermissionError("The currently selected model is protected and cannot be removed.")
+    if confirmation != f"DELETE MODEL {normalized}":
+        raise PermissionError("Type the exact DELETE MODEL <path> confirmation.")
+    candidate = root / normalized
+    if candidate.is_symlink():
+        raise ValueError("Symbolic-link model files cannot be removed.")
+    resolved = candidate.resolve(strict=True)
+    if not resolved.is_relative_to(root) or not resolved.is_file():
+        raise ValueError("Model path is not a regular file inside the model directory.")
+    if resolved.stat().st_size < 4:
+        raise ValueError("Model file is invalid.")
+    with resolved.open("rb") as handle:
+        if handle.read(4) != b"GGUF":
+            raise ValueError("File does not have a valid GGUF signature.")
+    size = resolved.stat().st_size
+    resolved.unlink()
+    return {"path": normalized, "size_bytes": size, "removed": True}
