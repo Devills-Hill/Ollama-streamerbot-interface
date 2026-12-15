@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from backup_manager import create_backup, list_backups
+from backup_manager import create_backup, inspect_backup, list_backups, restore_backup
 
 
 class BackupManagerTests(unittest.TestCase):
@@ -57,6 +57,44 @@ class BackupManagerTests(unittest.TestCase):
             result = create_backup(root)
             with tarfile.open(root / "backups" / result["filename"], "r:gz") as archive:
                 self.assertNotIn("linked-secret.txt", archive.getnames())
+
+
+    def test_inspection_reports_verified_manifest_and_file_hashes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "settings.json").write_text('{"temperature":0.8}', encoding="utf-8")
+            created = create_backup(root)
+            inspected = inspect_backup(root, created["filename"])
+            self.assertEqual(inspected["integrity"], "verified")
+            self.assertEqual(inspected["file_count"], 1)
+            self.assertEqual(inspected["files"][0]["path"], "settings.json")
+
+    def test_restore_creates_checkpoint_and_preserves_backup_folder(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "settings.json").write_text('{"temperature":0.6}', encoding="utf-8")
+            (root / "viewer_memory.json").write_text('{"123":{}}', encoding="utf-8")
+            snapshot = create_backup(root)
+            (root / "settings.json").write_text('{"temperature":1.9}', encoding="utf-8")
+            (root / "newer-data.json").write_text('{"new":true}', encoding="utf-8")
+            restored = restore_backup(root, snapshot["filename"])
+            self.assertEqual(json.loads((root / "settings.json").read_text())["temperature"], 0.6)
+            self.assertTrue((root / "viewer_memory.json").exists())
+            self.assertFalse((root / "newer-data.json").exists())
+            self.assertTrue((root / "backups" / snapshot["filename"]).exists())
+            self.assertTrue((root / "backups" / restored["safety_checkpoint"]).exists())
+            self.assertTrue(restored["models_preserved"])
+            self.assertTrue(restored["backups_preserved"])
+            self.assertFalse(restored["runtime_restarted"])
+
+    def test_restore_rejects_unknown_backup_without_mutating_data(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            original = root / "settings.json"
+            original.write_text('{"keep":true}', encoding="utf-8")
+            with self.assertRaises((ValueError, FileNotFoundError)):
+                restore_backup(root, "nr5-data-20000101T000000Z-00000000.tar.gz")
+            self.assertEqual(json.loads(original.read_text()), {"keep": True})
 
 
 if __name__ == "__main__":
