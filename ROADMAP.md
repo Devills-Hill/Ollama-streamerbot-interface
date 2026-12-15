@@ -1932,3 +1932,7 @@ The backup scheduler now rejects persisted timestamps without an explicit timezo
 ### December 15, 2026 — V1.1 concurrent model-override persistence
 
 Per-model override updates now hold a shared re-entrant lock across the complete read/modify/atomic-write transaction. Full model-override replacement used by configuration imports and profile application uses the same lock, preventing simultaneous dashboard updates from silently losing another model's changes within the running application process. Added a concurrent-save regression test; execution remains deferred to final validation. No deployment, merge to `main` or GitHub Actions were performed.
+
+### December 15, 2026 — V1.1 oversized numeric settings recovery
+
+Hardened runtime settings loading against extremely large JSON integers supplied for float-valued settings. Conversion overflow is now treated as an invalid field, so the affected setting falls back to its default while other valid settings remain available. Added focused regression coverage. Tests remain unexecuted; no deployment, merge to `main` or GitHub Actions were performed.
