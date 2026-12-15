@@ -24,7 +24,7 @@ class DockerImagePackagingTests(unittest.TestCase):
         dockerfile = (Path(__file__).resolve().parents[1] / "Dockerfile").read_text(encoding="utf-8")
         copy_lines = [line for line in dockerfile.splitlines() if line.startswith("COPY ") and line.endswith(" /app/")]
         copied = " ".join(copy_lines)
-        for module in ("backup_manager.py", "diagnostics.py", "safety_controls.py", "character_guide.py", "character_continuity.py"):
+        for module in ("backup_manager.py", "diagnostics.py", "safety_controls.py", "config_profiles.py", "character_guide.py", "character_continuity.py"):
             with self.subTest(module=module):
                 self.assertIn(module, copied)
 
