@@ -11,7 +11,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
 **Historical V1 roadmap completion: 98.24% (447/455 checklist items complete; V1.1 has its own separate validation checklist).**
-**V1.1 implementation:** All ten review fixes and their regression tests are now present on `develop`. Test execution and the remaining validation/acceptance checklist are still outstanding. V1.1 has not been merged to `main` or deployed. See [ROADMAP_V1.1.md](ROADMAP_V1.1.md) for the remaining validation checklist.
+**V1.1 implementation:** The complete development checklist, including the CPU-only fallback profile and event-specific reactions/tooltips, is implemented on `develop`. Regression coverage is present but has not been executed. Only the V1.1 validation/acceptance checklist remains; V1.1 has not been merged to `main` or deployed. See [ROADMAP_V1.1.md](ROADMAP_V1.1.md) for the remaining validation checklist.
 
 
 ### V1.1 event reaction rate-limit correction — December 15, 2026
@@ -25,6 +25,10 @@ Added event-specific reaction intent for follows, subscriptions/resubs, gifts, r
 ### V1.1 character-driven event reactions — December 15, 2026
 
 Replaced hardcoded generic event messages with model-generated, character-consistent reactions for every explicitly enabled event. Prompts include the exact event identity and bounded allowlisted metadata; unknown event types no longer default to community. Ad-break reactions must not praise advertisements, and the model can skip low-value events. Regression coverage added; tests remain pending.
+
+### V1.1 CPU-only fallback profile — December 15, 2026
+
+Added the previously deferred CPU-only fallback built-in profile now that CPU inference is supported. Creating it selects manual CPU mode with zero GPU layers while preserving the current validated CPU-thread, context and parallel settings. The tooltip/description clarifies that this deployment still requires its NVIDIA container runtime. Regression coverage added; tests remain pending.
 
 ### V1.1 profile hardware recommendation consistency — December 15, 2026
 
