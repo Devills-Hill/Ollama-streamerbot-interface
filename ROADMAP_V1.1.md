@@ -7,6 +7,15 @@
 
 ## V1.1 implementation log
 
+### December 15, 2026 — Streamer.bot command and trigger visibility
+
+- [x] Reconcile the existing read-only Streamer.bot `GetCommands` and `GetCodeTriggers` discovery calls and protocol validation.
+- [x] Add dedicated dashboard inventories for discovered commands and code triggers, with clear unavailable/empty states and safe text rendering of the returned metadata.
+- [x] Document the Number 5 runtime-reply request fields and the supported structured `pp_rng_joke` payload, including its validated measurement range.
+- [x] Clarify that Streamer.bot owns command/trigger authoring and its own placeholder expansion; the dashboard does not pretend to edit external command definitions or invent a second placeholder syntax.
+- [ ] Verify the actual installed Streamer.bot version's placeholder examples and Windows command mapping during final operator acceptance; retain external command editing as an explicit Streamer.bot task.
+
+
 ### December 15, 2026 — baseline alignment and first safety audit
 
 - [x] Align `develop` with the newly promoted stable `main` baseline. Fast-forwarded `develop` from `6ffea078bcaad7b55a7e428bd6ee3eebea430ad8` to `42c72e85288e23a297c88921273df3973938afea`; GitHub comparison subsequently reported the branches identical. No files in `main` were changed by this operation.
