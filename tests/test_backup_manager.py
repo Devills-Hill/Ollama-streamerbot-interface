@@ -1,0 +1,63 @@
+"""Tests for safe application-data backup creation and inventory."""
+import json
+import os
+import tarfile
+import tempfile
+import unittest
+from pathlib import Path
+
+from backup_manager import create_backup, list_backups
+
+
+class BackupManagerTests(unittest.TestCase):
+    def test_backup_contains_app_data_manifest_and_excludes_backup_folder(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "settings.json").write_text('{"temperature":0.7}', encoding="utf-8")
+            (root / "viewer_memory.json").write_text('{"123":{"interests":["robots"]}}', encoding="utf-8")
+            result = create_backup(root)
+            archive_path = root / "backups" / result["filename"]
+            self.assertEqual(archive_path.stat().st_mode & 0o777, 0o600)
+            with tarfile.open(archive_path, "r:gz") as archive:
+                names = archive.getnames()
+                self.assertIn("settings.json", names)
+                self.assertIn("viewer_memory.json", names)
+                self.assertIn("backup-manifest.json", names)
+                self.assertFalse(any(name.startswith("backups/") for name in names))
+                manifest = json.load(archive.extractfile("backup-manifest.json"))
+            self.assertEqual(manifest["scope"], "application-data-only")
+            self.assertFalse(manifest["includes_models"])
+            self.assertEqual(result["file_count"], 2)
+
+    def test_inventory_lists_only_valid_archives(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "settings.json").write_text("{}", encoding="utf-8")
+            result = create_backup(root)
+            (root / "backups" / "nr5-data-corrupt.tar.gz").write_bytes(b"not a tar")
+            inventory = list_backups(root)
+            self.assertEqual([item["filename"] for item in inventory], [result["filename"]])
+
+    def test_backup_destination_is_private_and_never_overwritten(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "settings.json").write_text("{}", encoding="utf-8")
+            first = create_backup(root)
+            second = create_backup(root)
+            self.assertNotEqual(first["filename"], second["filename"])
+            self.assertEqual((root / "backups").stat().st_mode & 0o777, 0o700)
+            self.assertEqual(len(list_backups(root)), 2)
+
+    def test_symlinked_source_files_are_not_archived(self):
+        with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() as outside:
+            root = Path(directory)
+            external = Path(outside) / "secret.txt"
+            external.write_text("outside", encoding="utf-8")
+            (root / "linked-secret.txt").symlink_to(external)
+            result = create_backup(root)
+            with tarfile.open(root / "backups" / result["filename"], "r:gz") as archive:
+                self.assertNotIn("linked-secret.txt", archive.getnames())
+
+
+if __name__ == "__main__":
+    unittest.main()
