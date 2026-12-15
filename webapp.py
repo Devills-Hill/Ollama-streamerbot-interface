@@ -1880,6 +1880,13 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(200, result)
                 return
             if self.path == "/api/v1/models/select":
+                if not isinstance(payload, dict) or set(payload) != {"path"}:
+                    raise ValueError("Model selection requires a relative GGUF path.")
+                metadata = inspect_local_model(payload["path"])
+                context = read_hardware_settings(DATA_DIR)["context_size"]
+                limit = metadata.get("context_length")
+                if isinstance(limit, int) and context > limit:
+                    raise ValueError(f"Selected model supports {limit} context tokens; reduce the configured context before selecting it.")
                 self.send_json(200, save_model_selection(payload))
                 return
             if self.path == "/api/v1/models/download":
