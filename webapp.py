@@ -340,7 +340,8 @@ def settings_compatibility_warnings(
     if hardware_snapshot is None and settings is None:
         try:
             hardware_snapshot = hardware_dashboard_snapshot()
-        except (OSError, ValueError, TypeError):
+        except Exception as exc:
+            LOG.warning("Hardware context unavailable for settings compatibility report: %s", exc)
             hardware_snapshot = None
     warnings: list[dict] = []
 
