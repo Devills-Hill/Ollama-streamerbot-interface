@@ -30,7 +30,7 @@ This document is the review reference for the dashboard's supported configuratio
 | `top_p` | Inference | number | Model/inference settings; greater than 0 and at most 1 |
 | `top_k` | Inference | integer | Model/inference settings; 0–1000 |
 | `repeat_penalty` | Inference | number | Model/inference settings; 0.5–2 |
-| `num_ctx` | Inference | integer | Model/inference settings; model/context validation applies |
+| `num_ctx` | Model suitability | integer | Legacy global context target for model search/suitability and compatibility checks; actual llama.cpp context is configured under System → Hardware/Inference |
 | `num_predict` | Inference | integer | Model/inference settings; 1–8192 |
 | `context_messages` | Conversation context | integer | Advanced settings; 0–200 |
 | `max_pending_replies` | Queue | integer | Advanced settings; 1–1000 |
