@@ -30,6 +30,21 @@ class BackupManagerTests(unittest.TestCase):
             self.assertFalse(manifest["includes_models"])
             self.assertEqual(result["file_count"], 2)
 
+    def test_inspection_rejects_oversized_manifest_before_json_parsing(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            backup_root = root / "backups"
+            backup_root.mkdir()
+            filename = "nr5-data-20261215T120000Z-0123abcd.tar.gz"
+            archive_path = backup_root / filename
+            oversized = b" " * (16 * 1024 * 1024 + 1)
+            with tarfile.open(archive_path, "w:gz") as archive:
+                info = tarfile.TarInfo("backup-manifest.json")
+                info.size = len(oversized)
+                archive.addfile(info, __import__("io").BytesIO(oversized))
+            with self.assertRaisesRegex(ValueError, "manifest exceeds"):
+                inspect_backup(root, filename)
+
     def test_inventory_lists_only_valid_archives(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
