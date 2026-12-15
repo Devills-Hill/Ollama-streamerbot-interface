@@ -62,7 +62,7 @@ def reopen_setup(data_dir: Path) -> None:
 
 def build_setup_overview(
     data_dir: Path, settings: dict, llama: dict, streamerbot: dict,
-    runtime: dict, capabilities: dict,
+    runtime: dict, capabilities: dict, hardware: dict | None = None,
 ) -> dict:
     data_dir = Path(data_dir)
     state = read_setup_state(data_dir)
@@ -81,9 +81,19 @@ def build_setup_overview(
     selected_events = sum(len(items) for items in events.values() if isinstance(items, list)) if isinstance(events, dict) else 0
     model_ready = llama.get("connected") is True
     streamerbot_ready = runtime.get("connected") is True
+    hardware_info = hardware.get("hardware", {}) if isinstance(hardware, dict) else {}
+    cpu_info = hardware_info.get("cpu", {}) if isinstance(hardware_info, dict) else {}
+    gpu_info = hardware_info.get("gpu", {}) if isinstance(hardware_info, dict) else {}
+    hardware_detail = (
+        f"{cpu_info.get('model', 'CPU unknown')} · {cpu_info.get('logical_cores', 'unknown')} logical cores; "
+        + (f"{gpu_info.get('name')} · {gpu_info.get('memory_mb')} MiB" if gpu_info.get("available") else "GPU details not exposed; review the System hardware panel.")
+    )
     bot_login_ready = bool(str(settings.get("bot_login", "saint_prototype_nr5")).strip())
     character_ready = bool(settings.get("personality_preset", "Johnny 5-inspired") or settings.get("custom_instructions", ""))
     steps = [
+        {"id": "hardware", "title": "Hardware and inference allocation",
+         "state": "ready" if gpu_info.get("available") else "optional",
+         "detail": hardware_detail, "tab": "system", "required": False},
         {"id": "inference", "title": "Local inference and model", "state": "ready" if model_ready else "attention",
          "detail": "A model is loaded and ready." if model_ready else "Select a GGUF model and wait for llama.cpp readiness.",
          "tab": "models", "required": True},
