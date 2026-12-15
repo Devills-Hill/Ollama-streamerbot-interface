@@ -184,6 +184,31 @@ class StreamerBotConnectionTests(unittest.TestCase):
         self.assertEqual(result["GetEvents"]["events"]["Twitch"], ["ChatMessage"])
         self.assertEqual(connection.request.call_count, 6)
 
+
+    def test_optional_discovery_failure_does_not_hide_other_capabilities(self):
+        connection = self.make_connection()
+        connection.connected.set()
+        responses = {
+            "GetInfo": {"status": "ok", "info": {"name": "Streamer.bot", "version": "1.0"}},
+            "GetEvents": {"status": "ok", "events": {"Twitch": ["ChatMessage"]}},
+            "GetBroadcaster": {"status": "ok", "connected": ["Twitch"], "platforms": {}},
+            "GetActions": {"status": "ok", "actions": []},
+            "GetCodeTriggers": {"status": "ok", "triggers": []},
+        }
+
+        def request(name, **kwargs):
+            if name == "GetCommands":
+                raise RuntimeError("Optional command discovery unavailable")
+            return responses[name]
+
+        connection.request = Mock(side_effect=request)
+        result = connection.discover_capabilities()
+        self.assertEqual(result["GetCommands"]["status"], "unavailable")
+        self.assertEqual(result["GetEvents"]["status"], "ok")
+        self.assertEqual(result["GetInfo"]["status"], "ok")
+        self.assertEqual(result["GetCodeTriggers"]["status"], "ok")
+
+
     def test_capability_discovery_refuses_disconnected_transport(self):
         connection = self.make_connection()
         with self.assertRaises(ConnectionError):
