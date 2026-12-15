@@ -1311,6 +1311,14 @@ class Handler(BaseHTTPRequestHandler):
                 runtime = RUNTIME
             snapshot = runtime.snapshot() if runtime else {"running": False, "connected": False}
             capabilities = runtime.capability_snapshot() if runtime else {"status": "disconnected", "capabilities": {}}
+            try:
+                analytics = read_analytics(DATA_DIR, 14)
+            except (OSError, ValueError, TypeError):
+                analytics = {}
+            try:
+                hardware = hardware_snapshot(DATA_DIR)
+            except (OSError, ValueError, TypeError):
+                hardware = {}
             result = build_diagnostics(
                 runtime=snapshot,
                 llama=llama_check(),
@@ -1319,7 +1327,8 @@ class Handler(BaseHTTPRequestHandler):
                 data_dir=DATA_DIR,
                 model_dir=MODEL_DIR,
                 audit_file=AUDIT_FILE,
-                analytics=read_analytics(DATA_DIR, 14),
+                analytics=analytics,
+                hardware=hardware,
             )
             self.send_json(200, result)
         elif self.path == "/api/v1/backups/schedule":
