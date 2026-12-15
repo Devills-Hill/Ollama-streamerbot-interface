@@ -37,5 +37,17 @@ class SetupWizardTests(unittest.TestCase):
             self.assertEqual(overview["steps"][-1]["state"], "optional")
 
 
+    def test_setup_overview_includes_safe_offline_event_preview(self):
+        with tempfile.TemporaryDirectory() as directory:
+            overview = build_setup_overview(
+                Path(directory), {"bot_login": "nr5", "personality_preset": "Johnny 5-inspired"},
+                {"connected": True}, {"connected": False},
+                {"connected": False}, {"status": "disconnected", "capabilities": {}},
+            )
+            step = next(item for item in overview["steps"] if item["id"] == "event_preview")
+            self.assertEqual(step["state"], "ready")
+            self.assertIn("without sending an event", step["detail"])
+
+
 if __name__ == "__main__":
     unittest.main()
