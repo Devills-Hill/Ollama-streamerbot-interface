@@ -7,6 +7,13 @@
 
 ## V1.1 implementation log
 
+### December 15, 2026 — Unified configuration overview
+
+- [x] Add an authenticated overview endpoint summarising the active profile, saved setting count, restart-dependent settings, selected model context, per-model effective inference overrides and desired/applied hardware configuration.
+- [x] Add the System-tab overview card and refresh control; track unsaved generic-editor edits and pending resets locally without sending them to the backend.
+- [x] Refresh the overview after settings/profile/hardware changes and keep model/hardware values explicitly unavailable when telemetry or selection data is missing.
+- [x] Add API-level regression coverage for active profile, restart dependencies, model overrides and hardware apply state. UI/browser acceptance remains deferred.
+
 ### December 15, 2026 — Settings apply timing and roadmap reconciliation
 
 - [x] Expose per-setting apply timing and explanation in the authenticated inventory, plus apply metadata in bulk save/reset API responses.
@@ -335,7 +342,7 @@ The UI must distinguish application configuration from host/container infrastruc
 - [x] Provide explicit Save/Apply behaviour with clear success/failure feedback; no service is restarted automatically by a settings save.
 - [x] Provide per-setting reset-to-runtime-default controls in the complete inventory, with structured/read-only settings routed to their dedicated controls.
 - [x] Preserve unrelated settings when one setting is changed or reset; strict reads refuse to overwrite corrupt persisted JSON.
-- [ ] Show every effective value when a configured value is overridden by hardware/model capability or a higher-priority setting; hardware desired/applied and selected-model effective context are already shown, but a unified overview remains.
+- [x] Show effective values where they differ from global settings, including per-model inference overrides, selected-model context limits and desired-versus-applied hardware configuration; unavailable values remain explicitly unknown.
 - [x] Provide safe configuration export/import with schema versioning, validation, secret redaction, pre-import backup and migration handling.
 - [x] Keep configuration changes backward-compatible through additive data migrations and compatibility handling for existing persisted settings and deployment `.env` values.
 - [x] Do not require the operator to hand-edit JSON for normal configuration; structured event/action settings use dedicated controls.
@@ -348,7 +355,7 @@ The UI must distinguish application configuration from host/container infrastruc
 - [x] Add contextual descriptions, compatibility warnings, safety explanations and links to dedicated controls for structured settings.
 - [x] Implement responsive layouts and keyboard-labelled controls across the dashboard; desktop/mobile browser acceptance remains in the final validation checklist.
 - [x] Clearly distinguish editable controls from detected/read-only status and disable generic editing for structured/external settings.
-- [ ] Add a unified configuration overview showing unsaved changes, active configuration and all restart-required changes across sections.
+- [x] Add a unified configuration overview showing the active named profile/custom configuration, unsaved generic-editor changes, restart-dependent settings, selected-model effective overrides and desired/applied hardware state.
 
 ### Safe application and infrastructure boundaries
 
