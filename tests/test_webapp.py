@@ -1525,7 +1525,8 @@ class WebBackupCentreTests(unittest.TestCase):
         self.assertEqual(inventory["stream_url"]["apply_mode"], "runtime_restart")
         self.assertEqual(inventory["temperature"]["apply_mode"], "next_inference")
         self.assertEqual(inventory["event_response_events_json"]["apply_mode"], "next_event")
-        self.assertEqual(inventory["num_ctx"]["apply_mode"], "llama_apply")
+        self.assertEqual(inventory["num_ctx"]["apply_mode"], "model_suitability")
+        self.assertFalse(inventory["num_ctx"]["restart_required"])
         self.assertTrue(all(item["apply_description"] for item in inventory.values()))
 
 
