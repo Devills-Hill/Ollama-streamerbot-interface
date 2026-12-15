@@ -1184,8 +1184,17 @@ class Handler(BaseHTTPRequestHandler):
                 {item["key"]: item["value"] for item in settings_inventory()},
                 read_hardware_settings(DATA_DIR), read_character_profile(DATA_DIR),
             ))
-        elif self.path == "/api/v1/analytics":
-            self.send_json(200, read_analytics(DATA_DIR, 14))
+        elif urlsplit(self.path).path == "/api/v1/analytics":
+            query = parse_qs(urlsplit(self.path).query)
+            try:
+                days = int(query.get("days", ["14"])[0])
+            except (TypeError, ValueError):
+                days = 14
+            if days not in {7, 14, 30}:
+                days = 14
+            report = read_analytics(DATA_DIR, days)
+            report["enabled"] = safe_settings().get("usage_analytics_enabled") is True
+            self.send_json(200, report)
         elif self.path == "/api/v1/capabilities":
             with RUNTIME_LOCK:
                 runtime = RUNTIME
