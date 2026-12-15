@@ -1,5 +1,8 @@
 # Saint Prototypr NR5 — Roadmap
 
+**V1.1 progress:** added authenticated, read-only cross-setting compatibility diagnostics in the settings inventory. The dashboard now explains conflicting or suppressed combinations without silently changing configuration; regression coverage was added but not executed. See [ROADMAP_V1.1.md](ROADMAP_V1.1.md).
+
+
 **V1.1 progress:** Streamer.bot command and code-trigger discovery now has dedicated read-only dashboard inventories. The UI documents the Number 5 runtime-reply payload and clarifies that command authoring and placeholder expansion remain owned by Streamer.bot. See [ROADMAP_V1.1.md](ROADMAP_V1.1.md).
 
 
