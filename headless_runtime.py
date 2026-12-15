@@ -26,6 +26,7 @@ from viewer_conversation_memory import append_viewer_message, format_viewer_conv
 from channel_conversation_memory import append_channel_message, clear_channel_digest, format_channel_context
 from runtime_settings import validate_local_llama_url
 from safety_controls import OUTBOUND_EFFECT_LOCK, emergency_stop_active
+from usage_analytics import record_action, record_chat_output, record_inference, record_offline_preview
 
 
 class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
@@ -284,6 +285,22 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             # UI/logging failures must not break queue processing or lifecycle.
             pass
 
+    def _record_usage(self, callback: Callable[..., None], *args: Any, **kwargs: Any) -> None:
+        try:
+            callback(self.data_dir, *args, **kwargs)
+        except Exception:
+            self._log("Usage analytics update failed; runtime operation continues.")
+
+    def _llama_inference(self, *args: Any, analytics_kind: str = "chat", **kwargs: Any) -> dict:
+        started = time.monotonic()
+        try:
+            response = llama_chat_completion(*args, **kwargs)
+        except Exception:
+            self._record_usage(record_inference, None, int((time.monotonic() - started) * 1000), analytics_kind, False)
+            raise
+        self._record_usage(record_inference, response, int((time.monotonic() - started) * 1000), analytics_kind, True)
+        return response
+
     def _record_offline_output(self, kind: str, message: str) -> None:
         """Keep a bounded, transient preview of output suppressed in offline mode."""
         safe_kind = str(kind or "message")[:32]
@@ -294,6 +311,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         with self._lock:
             self._offline_outputs.append(preview)
             self._offline_outputs = self._offline_outputs[-20:]
+        self._record_usage(record_offline_preview)
         self._log("OFFLINE TEST — would have sent " + preview)
 
     def _log(self, message: str) -> None:
@@ -603,6 +621,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             with self._action_lock:
                 self._actions_in_flight.discard(action_id)
                 self.action_last_run[action_id] = time.monotonic()
+        self._record_usage(record_action)
         self._log("Streamer.bot acknowledged the allowlisted action request.")
         return response
 
@@ -780,8 +799,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             "repeat_penalty": settings.get("repeat_penalty", 1.1),
             "num_predict": min(90, int(settings.get("num_predict", 180))),
         }
-        response = llama_chat_completion(
+        response = self._llama_inference(
             self.llama_url, self._model_id(settings), messages, options,
+            analytics_kind="event",
             timeout=float(settings.get("inference_timeout", 90)), allowed_hosts={"llama"},
         )
         answer = llama_response_text(response).strip()
@@ -853,7 +873,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                         return
                 if self._send_runtime_message(
                     answer, generation, allow_offline=is_stream_offline,
-                    offline_test=offline_mode,
+                    offline_test=offline_mode, output_kind="event",
                 ):
                     with self._lock:
                         self._event_reactions_sent += 1
@@ -873,6 +893,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
     def _send_runtime_message(
         self, answer: str, generation: int, expected_activity: float | None = None,
         allow_offline: bool = False, offline_test: bool = False,
+        output_kind: str = "chat",
     ) -> bool:
         connection = self.connection
         if not answer or not connection:
@@ -889,7 +910,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                         or (expected_activity is not None and self.last_chat_activity != expected_activity)):
                     return False
             for chunk in chunks:
-                self._record_offline_output("event reaction", chunk)
+                self._record_offline_output("event reaction" if output_kind == "event" else "proactive message" if output_kind == "proactive" else "chat reply", chunk)
             return bool(chunks)
         if settings.get("chat_output_enabled", True) is not True:
             self._log("Outbound event/proactive message suppressed because chat output permission is disabled.")
@@ -914,6 +935,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     "SendMessage", timeout=10,
                     platform=platform, bot=True, internal=False, message=chunk,
                 )
+                self._record_usage(record_chat_output, 1, output_kind)
         return bool(chunks)
 
     @staticmethod
@@ -982,6 +1004,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                         and settings.get("proactive_enabled") is True
                         and self._send_runtime_message(
                             answer, generation, expected_activity=activity,
+                            output_kind="proactive",
                         )):
                     with self._lock:
                         self.proactive_times.append(time.monotonic())
@@ -1026,6 +1049,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         }
         response = llama_chat_completion(
             self.llama_url, self._model_id(settings), messages, options,
+            analytics_kind="proactive",
             timeout=float(settings.get("inference_timeout", 90)), allowed_hosts={"llama"},
         )
         answer = llama_response_text(response).strip()
@@ -1554,6 +1578,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         response = llama_chat_completion(
             self.llama_url,
             self._model_id(settings),
+            analytics_kind="chat" if send_to_chat else "command",
             messages,
             options,
             timeout=float(settings.get("inference_timeout", 90)),
@@ -1597,6 +1622,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     if payload["platform"] not in {"twitch", "youtube", "kick"}:
                         raise ValueError("Unsupported chat output platform.")
                     connection.request("SendMessage", timeout=10, **payload)
+                    self._record_usage(record_chat_output, 1, "chat")
                 if index < len(chunks) - 1 and self.stop_event.wait(1.5):
                     return ""
         with self._lock:
