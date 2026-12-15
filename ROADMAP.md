@@ -14,6 +14,10 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 **V1.1 implementation:** All ten review fixes and their regression tests are now present on `develop`. Test execution and the remaining validation/acceptance checklist are still outstanding. V1.1 has not been merged to `main` or deployed. See [ROADMAP_V1.1.md](ROADMAP_V1.1.md) for the remaining validation checklist.
 
 
+### V1.1 event-specific acknowledgements and per-event tooltips — December 15, 2026
+
+Added event-specific reaction intent for follows, subscriptions/resubs, gifts, raids, cheers, donations, redemptions, milestones, stream/OBS events, ads and moderation. The correct person is thanked by name when the event payload identifies them; raiders and gift-givers are explicitly distinguished from recipients/viewers. Expanded bounded nested Streamer.bot metadata extraction and added a reaction-intent tooltip to every dynamically discovered event option, including safe fallback guidance. Regression coverage added; tests remain pending.
+
 ### V1.1 character-driven event reactions — December 15, 2026
 
 Replaced hardcoded generic event messages with model-generated, character-consistent reactions for every explicitly enabled event. Prompts include the exact event identity and bounded allowlisted metadata; unknown event types no longer default to community. Ad-break reactions must not praise advertisements, and the model can skip low-value events. Regression coverage added; tests remain pending.
