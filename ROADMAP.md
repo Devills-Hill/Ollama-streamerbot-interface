@@ -1,5 +1,8 @@
 # Saint Prototypr NR5 — Roadmap
 
+**V1.1 development:** Active on `develop`; see [ROADMAP_V1.1.md](ROADMAP_V1.1.md). Context-size controls and selected-GGUF context-limit enforcement are implemented; validation remains pending by operator request. No deployment or GitHub Actions.
+
+
 This roadmap tracks the evolution of **saint_prototype_nr5** into a distinctive, Johnny 5-inspired Twitch chat personality.
 
 The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and eccentricity—while creating an original character rather than copying film dialogue.
