@@ -332,15 +332,28 @@ def setting_apply_info(key: str) -> dict:
 
 
 
-def settings_compatibility_warnings(settings: dict | None = None) -> list[dict]:
-    """Return non-blocking explanations for combinations that are valid but surprising."""
+def settings_compatibility_warnings(
+    settings: dict | None = None, hardware_snapshot: dict | None = None
+) -> list[dict]:
+    """Return non-blocking explanations using the actual applied inference context when available."""
     current = safe_settings() if settings is None else dict(settings)
+    if hardware_snapshot is None and settings is None:
+        try:
+            hardware_snapshot = hardware_dashboard_snapshot()
+        except (OSError, ValueError, TypeError):
+            hardware_snapshot = None
     warnings: list[dict] = []
 
     def add(code: str, message: str, severity: str = "warning") -> None:
         warnings.append({"code": code, "severity": severity, "message": message})
 
-    context_size = current.get("num_ctx", RuntimeSettings().num_ctx)
+    applied_hardware = hardware_snapshot.get("applied", {}) if isinstance(hardware_snapshot, dict) else {}
+    desired_hardware = hardware_snapshot.get("desired", {}) if isinstance(hardware_snapshot, dict) else {}
+    context_size = (
+        applied_hardware.get("context_size") if isinstance(applied_hardware, dict) else None
+    ) or (
+        desired_hardware.get("context_size") if isinstance(desired_hardware, dict) else None
+    ) or current.get("context_size") or current.get("num_ctx", RuntimeSettings().num_ctx)
     output_limit = current.get("num_predict", RuntimeSettings().num_predict)
     if isinstance(context_size, int) and isinstance(output_limit, int) and output_limit > context_size:
         add("output_exceeds_context", "Maximum response tokens exceed the configured context window. Actual output can be shorter because the prompt and conversation also consume context.")
