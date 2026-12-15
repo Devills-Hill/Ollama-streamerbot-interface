@@ -63,13 +63,13 @@ def validate_capability_manifest(value: object) -> dict:
     }
     if not isinstance(value, dict) or set(value) != required:
         raise ValueError("Capability manifest has missing or unsupported fields.")
-    if value["schema_version"] != MANIFEST_SCHEMA_VERSION:
+    if isinstance(value["schema_version"], bool) or value["schema_version"] != MANIFEST_SCHEMA_VERSION:
         raise ValueError("Capability manifest schema version is unsupported.")
     if not isinstance(value["id"], str) or not re.fullmatch(r"[a-z][a-z0-9-]{1,63}", value["id"]):
         raise ValueError("Capability manifest ID is invalid.")
     if not isinstance(value["version"], str) or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", value["version"]):
         raise ValueError("Capability version must use semantic version format.")
-    if value["type"] not in CAPABILITY_TYPES:
+    if not isinstance(value["type"], str) or value["type"] not in CAPABILITY_TYPES:
         raise ValueError("Capability type is unsupported.")
     dependencies = value["dependencies"]
     if not isinstance(dependencies, list) or len(dependencies) > 20:
@@ -83,7 +83,7 @@ def validate_capability_manifest(value: object) -> dict:
     permissions = value["permissions"]
     if not isinstance(permissions, list) or len(permissions) > len(ALLOWED_PERMISSIONS):
         raise ValueError("Capability permissions must be a bounded list.")
-    if any(item not in ALLOWED_PERMISSIONS for item in permissions) or len(set(permissions)) != len(permissions):
+    if any(not isinstance(item, str) or item not in ALLOWED_PERMISSIONS for item in permissions) or len(set(permissions)) != len(permissions):
         raise ValueError("Capability requests an unknown or duplicate permission.")
     if not isinstance(value["description"], str) or not value["description"].strip() or len(value["description"]) > 240:
         raise ValueError("Capability description must contain 1–240 characters.")
