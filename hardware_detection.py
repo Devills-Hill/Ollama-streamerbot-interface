@@ -186,8 +186,8 @@ def read_hardware_settings(data_dir: Path) -> dict:
     return validate_hardware_settings(stored.get("settings"), hardware)
 
 
-def save_hardware_settings(data_dir: Path, payload: object) -> dict:
-    hardware = detect_hardware()
+def save_hardware_settings(data_dir: Path, payload: object, hardware: dict | None = None) -> dict:
+    hardware = hardware or detect_hardware()
     clean = validate_hardware_settings(payload, hardware)
     root = Path(data_dir)
     root.mkdir(parents=True, exist_ok=True)
