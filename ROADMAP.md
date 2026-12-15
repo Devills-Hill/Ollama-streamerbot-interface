@@ -1,5 +1,8 @@
 # Saint Prototypr NR5 — Roadmap
 
+**V1.1 progress:** context-size/model-limit enforcement and dashboard network/access safeguards are implemented on `develop`; final automated and browser/host validation remains intentionally deferred. See [ROADMAP_V1.1.md](ROADMAP_V1.1.md).
+
+
 **V1.1 development:** Active on `develop`; see [ROADMAP_V1.1.md](ROADMAP_V1.1.md). Context-size controls and selected-GGUF context-limit enforcement are implemented; validation remains pending by operator request. No deployment or GitHub Actions.
 
 
