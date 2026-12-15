@@ -70,6 +70,9 @@ def _update(data_dir: Path, changes: dict) -> None:
             if not isinstance(key, str) or key < cutoff:
                 days.pop(key, None)
         current = days.setdefault(today, _empty_day())
+        # Backfill counters added by newer releases into an existing daily row.
+        for key, default in _empty_day().items():
+            current.setdefault(key, default)
         for key, amount in changes.items():
             if key not in current or isinstance(amount, bool) or not isinstance(amount, int) or amount < 0:
                 continue
@@ -92,7 +95,7 @@ def record_inference(data_dir: Path, response: object, elapsed_ms: int,
         kind_key: 1,
         "inference_ms_max": max(0, int(elapsed_ms)),
         "inference_successes" if success else "inference_failures": 1,
-        "generated_responses" if success else "inference_failures": 1,
+        "generated_responses": 1 if success else 0,
         "inference_ms_total": max(0, int(elapsed_ms)),
     }
     if isinstance(prompt, int) and not isinstance(prompt, bool) and prompt >= 0:
