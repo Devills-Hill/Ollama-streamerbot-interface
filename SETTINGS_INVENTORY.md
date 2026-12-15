@@ -106,6 +106,27 @@ The following must not be exposed as ordinary editable settings or included in c
 - Streamer.bot WebSocket password/authentication material and any private Twitch/platform credentials. These remain server-side environment/deployment secrets.
 - API bearer tokens, authorization headers and other secret-bearing URL/query parameters.
 
+## Deployment environment variables
+
+The repository's `.env.example`, Compose file and startup helpers use these deployment inputs. They are intentionally not treated as ordinary application settings; the dashboard manages supported inference values through the persistent hardware/model configuration and displays derived values where possible.
+
+| Variable | Classification | Dashboard relationship |
+|---|---|---|
+| `MODEL_FILE` / legacy `LLAMA_MODEL` | Model fallback | Model Manager selection takes precedence; startup helper validates the GGUF in the persistent model volume |
+| `LLAMA_THREADS` | Hardware fallback | Superseded by dashboard CPU-thread setting |
+| `LLAMA_GPU_LAYERS` | Hardware fallback | Superseded by dashboard GPU-layer setting |
+| `LLAMA_CONTEXT_SIZE` | Hardware fallback | Superseded by dashboard context setting and model metadata checks |
+| `LLAMA_PARALLEL` | Hardware fallback | Superseded by dashboard parallel-slot setting (1–4) |
+| `NVIDIA_GPU_UUID` | Physical hardware binding | Fixed host-selected GPU; dashboard reports it but does not change device binding |
+| `NVIDIA_DRIVER_CAPABILITIES` | Container runtime | Fixed Compose GPU capability |
+| `WEB_PORT` | Network deployment | Host port mapping; change through deployment/Compose, not the dashboard |
+| `WEB_AUTH_MODE` | Authentication deployment | Selects token or LAN auth mode; deployment-managed |
+| `WEB_UI_TOKEN` | Secret | Environment-managed bearer token; rotate at the secret source, not through the dashboard |
+| `STREAMERBOT_HOST`, `STREAMERBOT_PORT` | Integration routing | Server-side connection target; URL is shown/managed through the Streamer.bot UI where supported |
+| `STREAMERBOT_PASSWORD` | Secret | Server-side only; never returned or exported |
+| `DATA_DIR`, `MODEL_DIR` | Persistent storage paths | Fixed container mounts; never changed by the dashboard |
+| `APP_VERSION`, `APP_BRANCH`, `APP_COMMIT` | Build metadata | Injected by the host update/startup process; read-only in Update Manager |
+
 ## Derived/read-only status
 
 CPU/GPU/RAM/VRAM detection, model GGUF metadata and declared context limits, model readiness, inference service health, Streamer.bot reachability/capability discovery, runtime connection state, current resource use, backup integrity, update build metadata and migration status are displayed as derived/read-only status. They are not editable configuration values.
