@@ -8,6 +8,13 @@
 ## V1.1 implementation log
 
 ### December 15, 2026 — Explicit response outcome analytics
+### December 15, 2026 — Resource trend analytics
+
+- [x] Sample system 1-minute load average and container cgroup memory at inference boundaries only when aggregate analytics are enabled.
+- [x] Store daily aggregates and expose average/max memory utilisation only when a finite cgroup memory limit is actually reported; do not estimate GPU or llama-server utilisation.
+- [x] Add resource trend fields to the dashboard totals, daily summaries and privacy-safe CSV export; missing telemetry is shown as unavailable.
+- [x] Add regression coverage for aggregate resource calculations and unavailable-memory-limit behaviour. Test execution and live performance impact checks remain deferred.
+
 - [x] Preserve zero-valued outcome counters in historical daily rows and calculate the period's maximum latency as a maximum rather than a sum of daily maxima.
 - [x] Add runtime-level regression coverage proving an emergency-stop suppression and a failed SendMessage transport are counted separately without recording message contents.
 
@@ -445,7 +452,7 @@ The following capabilities extend the configuration work above. Their checklist 
 
 - [x] Provide aggregate counts for incoming/outgoing chat, event/proactive messages, inference latency, token usage when reported, actions, Offline-suppressed previews and inference failures.
 - [x] Show daily trends over selectable 7-, 14- and 30-day ranges; report token and latency limitations where the model does not expose usage data.
-- [ ] Include model/backend utilisation and resource trends where supported by reliable telemetry.
+- [x] Include available system-load and container-memory trends sampled at inference boundaries; GPU and llama-server per-process utilisation remain explicitly unavailable when the backend cannot access trustworthy telemetry.
 - [x] Distinguish generated responses, Offline/permission/emergency-stop suppressed messages, inference failures, delivery failures and successfully delivered messages; preserve older daily analytics rows when the new counters are introduced.
 - [x] Make collection optional through a dashboard toggle and explain that only aggregate counters/tokens/latency are stored.
 - [x] Store no viewer identifiers, names, chat text, prompts or model responses; analytics are aggregate-only.
