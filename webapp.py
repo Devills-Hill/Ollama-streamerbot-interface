@@ -274,7 +274,7 @@ SETTING_BOUNDS = {
     "trait_eccentricity": (0, 100), "humour_level": (0, 100),
 }
 
-SETTING_RESTART_KEYS = {"model", "num_ctx", "stream_url", "stream_events_json", "bot_login"}
+SETTING_RESTART_KEYS = {"model", "stream_url", "stream_events_json", "bot_login"}
 
 _SETTING_NEXT_INFERENCE = {
     "inference_timeout", "temperature", "top_p", "top_k", "repeat_penalty",
@@ -311,8 +311,8 @@ def setting_apply_info(key: str) -> dict:
         }
     if key == "num_ctx":
         return {
-            "mode": "llama_apply",
-            "description": "Apply the desired context through System → Hardware/Inference and the llama-only apply helper; no service restarts automatically.",
+            "mode": "model_suitability",
+            "description": "Used as the legacy global context target for model search/suitability and compatibility checks. The actual llama.cpp server context is controlled separately in System → Hardware/Inference.",
         }
     if key in _SETTING_NEXT_INFERENCE:
         return {"mode": "next_inference", "description": "Takes effect on the next model inference request."}
