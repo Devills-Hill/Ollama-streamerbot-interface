@@ -6,8 +6,8 @@
 
 ### December 15, 2026 — Backup restore coordinates all replaced data stores
 
-- [x] Serialize backup restore against viewer profile/history and conversation-memory writes, character continuity, prompt-draft mutations, usage analytics and scheduled-backup workers, in addition to configuration and runtime lifecycle operations.
-- [x] Reuse the stores' existing re-entrant locks and add regression coverage for the restore lock boundary. Automated tests remain pending; no deployment or `main` merge.
+- [x] Serialize backup restore against viewer profile/history and conversation-memory writes, character continuity, prompt-draft mutations, usage analytics, scheduled-backup workers, setup completion/reopen and schema migrations, in addition to configuration and runtime lifecycle operations.
+- [x] Reuse the stores' existing re-entrant locks and add regression coverage for the restore lock boundary and setup/migration serialization. Automated tests remain pending; no deployment or `main` merge.
 
 ### December 15, 2026 — Finvista-inspired System workspace redesign
 
