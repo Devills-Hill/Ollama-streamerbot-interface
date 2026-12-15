@@ -46,6 +46,23 @@ class UsageAnalyticsTests(unittest.TestCase):
             self.assertEqual(result["suppressed_outputs"], 3)
 
 
+    def test_existing_daily_rows_are_backfilled_with_new_outcome_counters(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / "usage-analytics.json"
+            from datetime import date
+            import json
+            path.write_text(json.dumps({
+                "schema_version": 1,
+                "days": {date.today().isoformat(): {"inference_requests": 2, "inference_successes": 2}}
+            }), encoding="utf-8")
+            record_chat_output(root, 1)
+            totals = read_analytics(root)["totals"]
+            self.assertEqual(totals["inference_requests"], 2)
+            self.assertEqual(totals["delivered_messages"], 1)
+            self.assertEqual(totals["generated_responses"], 0)
+
+
     def test_analytics_history_can_be_deleted_with_confirmation(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
