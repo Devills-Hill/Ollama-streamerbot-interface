@@ -105,7 +105,7 @@ The UI must distinguish application configuration from host/container infrastruc
 - [x] Expose CPU/GPU/backend selection where supported by the installed llama.cpp build and host hardware, with CUDA disabled when no configured GPU is detected.
 - [x] Expose GPU offload/layer count with detected GPU availability, bounded layer validation and CPU-mode zero-offload enforcement.
 - [x] Expose CPU thread count with a container-aware detected default and bounded validation.
-- [ ] Expose context size with model and available-memory-aware limits/warnings.
+- [x] Expose context size with selected-GGUF context-limit validation and available-memory-aware warnings.
 - [x] Show detected CPU, GPU, visible/container memory and VRAM where exposed; report desired/applied inference backend and allocation separately.
 - [ ] Show inference performance/diagnostics such as prompt and generation throughput, latency, context use and resource use when available.
 - [ ] Expose supported llama.cpp server/runtime options with descriptions, defaults, validation and compatibility checks.
@@ -117,7 +117,7 @@ The UI must distinguish application configuration from host/container infrastruc
 - [x] Provide UI selection and switching for installed GGUF models.
 - [x] Provide model discovery/inspection, download progress, cancellation/resume, integrity validation and confirmed safe removal controls.
 - [x] Expose quantization/model metadata and explain suitability, memory and performance trade-offs.
-- [ ] Enforce configured context against the selected model's known context limit. The dashboard already displays GGUF context metadata and hardware-memory warnings, but strict per-model enforcement remains development work.
+- [x] Display each selected GGUF's known context limit, warn when desired settings exceed it, and reject saving hardware settings whose context exceeds the selected model limit.
 - [ ] Expose model-specific supported parameters and distinguish model metadata from global inference settings.
 - [x] Show model loading, readiness, failure and recovery status.
 - [x] Make model selection persistent and provide clear recovery guidance if the selected file is missing or invalid.
