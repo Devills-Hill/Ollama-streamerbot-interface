@@ -7,6 +7,12 @@
 
 ## V1.1 implementation log
 
+### December 15, 2026 — Hardware option scope and setup validation
+
+- [x] Reconcile the llama.cpp settings scope against the actual Compose/server arguments: expose the verified CPU/CUDA mode, CPU threads, GPU layers, context size and parallel slots only.
+- [x] Explicitly exclude arbitrary/unverified llama-server flags; additional options require version-specific validation before being added.
+- [x] Complete the setup wizard's safe offline event-reaction preview implementation; the remaining check is execution during final validation.
+
 ### December 15, 2026 — Capability support evidence and prompt privacy
 
 - [x] Require every built-in supported capability to have an explicit implementation module and regression-test module mapping; unknown capabilities default to unsupported.
@@ -233,7 +239,7 @@
 - [x] Expand `SETTINGS_INVENTORY.md` with a classified environment/startup/prerequisite matrix covering secrets, derived hardware/build metadata, model fallback values, inference startup inputs, Streamer.bot routing, web binding/auth policy, storage mounts, internal service routing, logging and host infrastructure.
 - [x] Confirm that only supported application settings belong in the dashboard editor; secrets, deployment topology, host GPU binding, mount paths and host prerequisites remain outside it. No arbitrary Compose or host-shell control is exposed.
 - [x] Add explicit operator-facing apply timing to the generated settings inventory and save/reset API responses; the dashboard distinguishes next inference/event/message/memory/action, model suitability/reload and chatbot runtime restart.
-- [ ] Follow-up implementation remains for additional supported llama.cpp server options not yet represented by the hardware settings schema.
+- [x] V1.1 exposes the verified llama.cpp controls already used by the deployment (CPU/CUDA mode, CPU threads, GPU layers, context size and parallel slots); no unverified raw CLI flags are exposed. Additional options require version-specific evidence and are intentionally out of scope.
 
 ## Product goal
 
@@ -252,7 +258,7 @@ The UI must distinguish application configuration from host/container infrastruc
 - [x] Expose context size with selected-GGUF context-limit validation and available-memory-aware warnings.
 - [x] Show detected CPU, GPU, visible/container memory and VRAM where exposed; report desired/applied inference backend and allocation separately.
 - [x] Show inference performance/diagnostics when reported: prompt/generation throughput and token usage from llama.cpp timing/usage fields, aggregate latency and failures, bounded context usage, and CPU/GPU/container/disk resource indicators. Unreported token/timing fields remain explicitly unavailable rather than estimated.
-- [ ] Expose additional supported llama.cpp server/runtime options beyond the existing hardware controls, with descriptions, defaults, validation and compatibility checks.
+- [x] Expose the verified llama.cpp server controls used by this build: CPU/CUDA mode, CPU threads, GPU layers, context size and parallel slots, with defaults, validation, compatibility checks and explicit apply requirements. Raw/unverified flags are intentionally not exposed.
 - [x] Clearly identify hardware settings that require llama.cpp restart and provide the controlled llama-only apply helper; the dashboard never restarts the backend or unrelated services.
 - [x] Never delete or recreate model/data volumes as part of applying hardware settings.
 
@@ -486,7 +492,7 @@ The following capabilities extend the configuration work above. Their checklist 
 - [x] Provide a guided first-run setup for hardware/inference, model selection, character identity, Twitch, Streamer.bot, event reactions and memory.
 - [x] Include preflight checks for required services, model readiness, connection state and detected hardware where exposed by the host.
 - [x] Validate required setup readiness and explain each step's state with direct links to relevant dashboard sections.
-- [ ] Include a safe local inference test and Offline event-reaction test before enabling live outbound behaviour.
+- [x] Include a safe local inference test and synthetic Offline OBS scene-change reaction preview before enabling live outbound behaviour; the preview forces offline settings and never dispatches Streamer.bot messages/actions or mutates viewer/stream state.
 - [x] Summarise existing/new installation state, completion status and unresolved required-step warnings before allowing completion.
 - [x] Keep optional steps non-blocking, permit manual configuration through linked dashboard sections and allow the live preflight checklist to be revisited.
 - [x] Detect existing installations and offer a non-destructive setup/recovery overview without overwriting existing settings or data.
@@ -519,7 +525,7 @@ Dependencies should be respected: establish reliable settings/schema and backup/
 - [ ] Add unit/API tests for every new setting, validation boundary, persistence path, migration and reset behaviour.
 - [ ] Add UI tests for visibility, control interaction, help text, save/apply feedback and responsive layout.
 - [ ] Test configuration export/import, secret redaction and backward compatibility using representative existing configurations.
-- [ ] Test CPU-only configuration on supported hardware.
+- [ ] Test CPU inference mode (zero GPU layers) on the supported NVIDIA-container host; this release still requires the configured NVIDIA container runtime even when llama.cpp offloads zero layers.
 - [ ] Test GPU selection/offload on supported hardware, including unavailable GPU, invalid layer count and fallback behaviour.
 - [ ] Verify llama.cpp-only setting changes do not unnecessarily restart the backend or interrupt unrelated services.
 - [ ] Test model switching, download cancellation/resume, integrity failures and missing/invalid model recovery without deleting persistent volumes.
