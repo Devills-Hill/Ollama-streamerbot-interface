@@ -28,6 +28,15 @@ class CapabilityManifestTests(unittest.TestCase):
         self.assertEqual(items["streamerbot-actions"]["capability_version"], "1.0.0")
         self.assertGreaterEqual(len(manifest["manifest_catalogue"]), len(items))
 
+    def test_connected_streamerbot_with_failed_discovery_is_unhealthy(self):
+        manifest = build_capability_manifest(
+            {"offline_mode": False}, {"connected": True}, {"connected": True},
+            {"connected": True}, {"status": "failed", "capabilities": {}}, False,
+        )
+        items = {item["id"]: item for item in manifest["capabilities"]}
+        self.assertEqual(items["streamerbot-connection"]["state"], "unhealthy")
+        self.assertEqual(items["streamerbot-connection"]["health"], "unhealthy")
+
     def test_manifest_distinguishes_not_configured_disconnected_and_disabled(self):
         manifest = build_capability_manifest(
             {"chat_output_enabled": False, "offline_mode": False,
