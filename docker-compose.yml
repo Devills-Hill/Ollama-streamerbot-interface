@@ -1,5 +1,6 @@
 services:
   backend:
+    image: ollama-streamerbot-interface-backend:${APP_IMAGE_TAG:-current}
     build:
       context: .
       dockerfile: Dockerfile
