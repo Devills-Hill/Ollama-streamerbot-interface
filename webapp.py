@@ -1790,8 +1790,8 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if self.path == "/api/v1/backups/restore":
                 if (not isinstance(payload, dict) or set(payload) != {"filename", "confirmation"}
-                        or payload.get("confirmation") != "RESTORE"):
-                    raise ValueError("Restore requires a backup filename and explicit RESTORE confirmation.")
+                        or payload.get("confirmation") != f"RESTORE BACKUP {payload.get('filename', '')}"):
+                    raise ValueError("Type RESTORE BACKUP <filename> to confirm application-data restore.")
                 with RUNTIME_LOCK:
                     runtime = RUNTIME
                 if runtime and runtime.snapshot().get("running"):
