@@ -1944,3 +1944,8 @@ Hardened backup inspection and restore validation against oversized embedded man
 ### December 15, 2026 — V1.1 conversation timestamp recovery
 
 Hardened persisted viewer and channel conversation readers so malformed, overflowing or non-finite timestamps no longer abort memory retrieval and runtime context assembly. Invalid timestamps are normalized to a neutral zero value; valid timestamps retain chronological ordering. Added regression tests for viewer history/digests and channel digests. Tests remain deferred; no deployment, merge to `main` or GitHub Actions.
+
+### December 15, 2026 — V1.1 scheduled-backup state serialization
+
+Dashboard schedule updates now read, validate, and write the schedule under the same lock used by the background backup worker. This prevents a settings save from overwriting a just-completed backup's timestamp and filename with stale state. Added a deterministic threaded regression test for the worker/save interleaving; execution remains deferred to final validation. No deployment, merge to `main` or GitHub Actions.
+
