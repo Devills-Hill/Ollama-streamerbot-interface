@@ -29,6 +29,12 @@
 - [x] Add focused backup, diagnostics, permission, emergency-stop and runtime regression tests. **No tests have been executed**, as requested; all execution/browser/target-host acceptance remains in the final validation phase.
 - [x] Package new modules in the backend image definition. No image was built, no service was deployed/restarted, and no production data/model volume was accessed.
 
+### December 15, 2026 — Timestamped diagnostic errors
+
+- [x] Record the timestamp of the most recent runtime error in the runtime snapshot.
+- [x] Surface a bounded sanitized recent-error entry with timestamp, component, severity, error type and remediation guidance; raw exception text and private runtime logs remain excluded.
+- [x] Add regression coverage for timestamp propagation and privacy. Tests remain unexecuted by request.
+
 ### December 15, 2026 — Diagnostics inference telemetry
 
 - [x] Feed the existing opt-in, privacy-preserving aggregate analytics into the read-only diagnostics report.
@@ -241,7 +247,7 @@ The following capabilities extend the configuration work above. Their checklist 
 
 - [x] Provide a consolidated read-only health view for the backend, llama.cpp/model readiness, Streamer.bot reachability/capabilities and chatbot runtime.
 - [x] Show connection/reachability, authenticated runtime connection and capability-discovery state, plus model readiness; detailed inference-failure history remains a follow-up.
-- [ ] Surface recent errors with timestamps, affected component, severity and operator-focused remediation guidance.
+- [x] Surface the most recent runtime error with its actual recorded timestamp, affected component, severity, sanitized error type and operator-focused remediation guidance. Raw exception text remains withheld; tests added, execution pending.
 - [x] Include resource and inference bottleneck indicators when reliable measurements are available: load, disk/container memory, aggregate latency, request failures and token reporting coverage. Metrics remain opt-in and privacy-safe; tests added, execution pending.
 - [x] Provide a safe diagnostic report in the dashboard with a copy-to-clipboard action.
 - [x] Redact credentials, tokens, authorization headers, viewer identifiers, chat text, model IDs and raw exception text from diagnostic output.
