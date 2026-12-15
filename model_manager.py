@@ -7,7 +7,7 @@ import re
 import shutil
 import threading
 import time
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Callable
 from urllib.parse import quote, urljoin, urlparse
 
