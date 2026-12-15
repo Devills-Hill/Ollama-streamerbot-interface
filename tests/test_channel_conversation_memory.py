@@ -62,6 +62,21 @@ class ChannelConversationMemoryTests(unittest.TestCase):
             clear_channel_digest(self.directory)
         self.assertTrue(target.exists())
 
+    def test_corrupt_timestamp_does_not_break_channel_digest(self):
+        import json
+        path = self.directory / "channel_conversation_digest.json"
+        path.write_text(json.dumps({
+            "version": 1,
+            "items": [
+                {"role": "user", "speaker": "Alice", "content": "astronomy is fascinating", "timestamp": "invalid"},
+                {"role": "assistant", "speaker": "Number 5", "content": "stars are marvellous", "timestamp": 10 ** 400},
+                {"role": "user", "speaker": "Bob", "content": "telescopes are useful", "timestamp": float("inf")},
+            ],
+        }), encoding="utf-8")
+        context = format_channel_context(self.directory, current_message="astronomy")
+        self.assertIn("astronomy is fascinating", context)
+        self.assertIn("stars are marvellous", context)
+
     def test_invalid_retention_is_rejected(self):
         with self.assertRaises(ValueError):
             append_channel_message(self.directory, "user", "Alice", "I enjoy astronomy.", -1)
