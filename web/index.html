@@ -1086,10 +1086,10 @@ async function refreshBackups(){
      if(!window.confirm("Restore "+b.filename+"? This replaces application settings, memory and continuity data with this "+b.file_count+"-file snapshot. A safety checkpoint will be created first. Models and existing backups are preserved."))return;
      const runtime=await api("/api/v1/runtime");
      if(runtime.runtime&&runtime.runtime.running){$("backup-status").textContent="Stop the Number 5 runtime before restoring. The dashboard/backend will remain available.";return}
-     const typed=window.prompt("Type RESTORE to confirm. No service will be restarted automatically.");
-     if(typed!=="RESTORE"){$("backup-status").textContent="Restore cancelled.";return}
+     const typed=window.prompt("Type RESTORE BACKUP "+item.filename+" to confirm. No service will be restarted automatically.");
+     if(typed!=="RESTORE BACKUP "+item.filename){$("backup-status").textContent="Restore cancelled.";return}
      restore.disabled=true;$("backup-status").textContent="Creating safety checkpoint and restoring…";
-     const result=await api("/api/v1/backups/restore",{method:"POST",body:JSON.stringify({filename:item.filename,confirmation:"RESTORE"})});
+     const result=await api("/api/v1/backups/restore",{method:"POST",body:JSON.stringify({filename:item.filename,confirmation:typed})});
      $("backup-status").textContent="Restored "+result.restore.file_count+" files. Safety checkpoint: "+result.restore.safety_checkpoint+". Review settings, then start the chatbot runtime when ready.";
      await refreshBackups();
     }catch(error){$("backup-status").textContent="Restore failed: "+error.message}
