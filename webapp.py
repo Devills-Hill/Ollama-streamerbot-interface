@@ -986,6 +986,29 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(200, {
                 "enabled": emergency_stop_active(DATA_DIR),
                 "description": "Blocks outbound chat messages and external Streamer.bot actions.",
+            }) 
+        elif self.path == "/api/v1/permissions":
+            settings = safe_settings()
+            try:
+                action_ids = json.loads(settings.get("action_allowlist_json", "[]"))
+            except (TypeError, ValueError):
+                action_ids = []
+            try:
+                response_events = json.loads(settings.get("event_response_events_json", "{}"))
+            except (TypeError, ValueError):
+                response_events = {}
+            self.send_json(200, {
+                "permissions": {
+                    "chat_output": {"enabled": settings.get("chat_output_enabled", True), "platform": settings.get("send_platform", "twitch")},
+                    "event_reactions": {"enabled": settings.get("event_reactions_enabled", False), "selected_event_count": sum(len(items) for items in response_events.values() if isinstance(items, list)) if isinstance(response_events, dict) else 0},
+                    "streamerbot_actions": {"enabled": settings.get("action_execution_enabled", False), "allowlisted_action_count": len(action_ids) if isinstance(action_ids, list) else 0, "requires_confirmation": True},
+                    "proactive_messages": {"enabled": settings.get("proactive_enabled", False)},
+                    "viewer_memory_writes": {"enabled": settings.get("viewer_memory_enabled", False), "retention_days": settings.get("viewer_memory_retention_days", 0)},
+                    "stream_memory": {"enabled": settings.get("stream_memory_enabled", False)},
+                    "offline_test_mode": {"enabled": settings.get("offline_mode", False)},
+                    "emergency_stop": {"enabled": emergency_stop_active(DATA_DIR)},
+                },
+                "read_only": True,
             })
         elif self.path == "/api/v1/diagnostics":
             with RUNTIME_LOCK:
