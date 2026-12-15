@@ -16,7 +16,7 @@ _RETENTION_DAYS = 30
 
 def _empty_day() -> dict:
     return {
-        "inference_requests": 0, "inference_successes": 0, "inference_failures": 0,
+        "inference_requests": 0, "inference_successes": 0, "inference_failures": 0, "generated_responses": 0, "delivered_messages": 0, "delivery_failures": 0, "suppressed_messages": 0,
         "prompt_tokens": 0, "completion_tokens": 0, "token_reports": 0,
         "inference_ms_total": 0, "inference_ms_max": 0,
         "prompt_speed_milli_total": 0, "prompt_speed_reports": 0,
@@ -92,6 +92,7 @@ def record_inference(data_dir: Path, response: object, elapsed_ms: int,
         kind_key: 1,
         "inference_ms_max": max(0, int(elapsed_ms)),
         "inference_successes" if success else "inference_failures": 1,
+        "generated_responses" if success else "inference_failures": 1,
         "inference_ms_total": max(0, int(elapsed_ms)),
     }
     if isinstance(prompt, int) and not isinstance(prompt, bool) and prompt >= 0:
@@ -120,6 +121,7 @@ def record_chat_received(data_dir: Path, count: int = 1) -> None:
 def record_chat_output(data_dir: Path, count: int = 1, kind: str = "chat") -> None:
     _update(data_dir, {
         "chat_messages_sent": count,
+        "delivered_messages": count,
         "event_reactions_sent": count if kind == "event" else 0,
         "proactive_messages_sent": count if kind == "proactive" else 0,
     })
@@ -130,7 +132,15 @@ def record_action(data_dir: Path) -> None:
 
 
 def record_offline_preview(data_dir: Path) -> None:
-    _update(data_dir, {"offline_previews": 1, "suppressed_outputs": 1})
+    _update(data_dir, {"offline_previews": 1, "suppressed_outputs": 1, "suppressed_messages": 1})
+
+
+def record_suppressed_output(data_dir: Path, count: int = 1) -> None:
+    _update(data_dir, {"suppressed_outputs": count, "suppressed_messages": count})
+
+
+def record_delivery_failure(data_dir: Path, count: int = 1) -> None:
+    _update(data_dir, {"delivery_failures": count})
 
 
 def read_analytics(data_dir: Path, days: int = 14) -> dict:
