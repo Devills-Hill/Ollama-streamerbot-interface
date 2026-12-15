@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from usage_analytics import delete_analytics, read_analytics, record_action, record_chat_output, record_chat_received, record_inference, record_offline_preview
+from usage_analytics import delete_analytics, read_analytics, record_action, record_chat_output, record_chat_received, record_delivery_failure, record_inference, record_offline_preview, record_suppressed_output
 
 
 class UsageAnalyticsTests(unittest.TestCase):
@@ -29,6 +29,21 @@ class UsageAnalyticsTests(unittest.TestCase):
             result = read_analytics(Path(directory))
             self.assertEqual(result["totals"]["inference_failures"], 1)
             self.assertEqual(result["totals"]["token_count"], 0)
+
+
+    def test_analytics_distinguishes_generated_delivered_failed_and_suppressed_outputs(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            record_inference(root, {"usage": {}}, 100, success=True)
+            record_chat_output(root, 2)
+            record_delivery_failure(root, 1)
+            record_suppressed_output(root, 3)
+            result = read_analytics(root)["totals"]
+            self.assertEqual(result["generated_responses"], 1)
+            self.assertEqual(result["delivered_messages"], 2)
+            self.assertEqual(result["delivery_failures"], 1)
+            self.assertEqual(result["suppressed_messages"], 3)
+            self.assertEqual(result["suppressed_outputs"], 3)
 
 
     def test_analytics_history_can_be_deleted_with_confirmation(self):
