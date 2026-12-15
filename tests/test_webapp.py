@@ -223,6 +223,24 @@ class WebSettingsTests(unittest.TestCase):
         delete_call = source.index("delete_profile(DATA_DIR, profile_id", delete_lock)
         self.assertLess(delete_lock, delete_call)
 
+    def test_configuration_import_snapshot_validation_and_apply_share_one_lock(self):
+        source = (Path(__file__).resolve().parents[1] / "webapp.py").read_text(encoding="utf-8")
+        route = source.index('if self.path == "/api/v1/config/import":')
+        route_end = source.index('if self.path == "/api/v1/profiles":', route)
+        block = source[route:route_end]
+        lock = block.index("with SETTINGS_LOCK:")
+        snapshot = block.index("current_settings = read_settings(strict=True)")
+        validation = block.index("validated = validate_configuration_import(")
+        preview = block.index('if payload["action"] == "preview":')
+        backup = block.index("checkpoint = create_backup(DATA_DIR)")
+        apply_write = block.index("atomic_save_settings(validated[\"settings\"])")
+        self.assertLess(lock, snapshot)
+        self.assertLess(snapshot, validation)
+        self.assertLess(validation, preview)
+        self.assertLess(preview, backup)
+        self.assertLess(backup, apply_write)
+        self.assertEqual(block.count("with SETTINGS_LOCK:"), 1)
+
     def test_only_allowlisted_settings_are_exposed(self):
         webapp.SETTINGS_FILE.write_text(
             '{"bot_login":"saint_prototype_nr5","stream_password":"secret","action_allowlist_json":"[]","unknown_secret":"hidden"}',
