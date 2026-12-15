@@ -333,6 +333,8 @@ def settings_inventory() -> list[dict]:
             "minimum": SETTING_BOUNDS.get(key, (None, None))[0],
             "maximum": SETTING_BOUNDS.get(key, (None, None))[1],
             "restart_required": key in SETTING_RESTART_KEYS,
+            "read_only": key in {"stream_events_json", "event_response_events_json"},
+            "dedicated_tab": "streamerbot" if key in {"stream_events_json", "event_response_events_json"} else "",
             "category": category,
         })
     return result
