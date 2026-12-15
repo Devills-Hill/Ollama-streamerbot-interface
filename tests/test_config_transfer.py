@@ -3,6 +3,7 @@ import unittest
 
 from config_transfer import export_configuration, import_summary, validate_configuration_import
 from character_profile import default_character_profile, validate_character_profile
+from model_parameters import validate_model_parameter_bundle
 
 
 class ConfigurationTransferTests(unittest.TestCase):
@@ -18,9 +19,9 @@ class ConfigurationTransferTests(unittest.TestCase):
         hardware = {"tuning_mode": "manual", "backend_mode": "cpu", "cpu_threads": 4, "gpu_layers": 0, "context_size": 4096}
         validator = lambda value: value
         with self.assertRaises(ValueError):
-            validate_configuration_import({"schema_version": 1, "settings": {"stream_password": "secret"}, "hardware": hardware, "character_profile": default_character_profile()}, validator, validator, validate_character_profile)
+            validate_configuration_import({"schema_version": 1, "settings": {"stream_password": "secret"}, "hardware": hardware, "character_profile": default_character_profile(), "model_parameters": {}}, validator, validator, validate_character_profile, validate_model_parameter_bundle)
         with self.assertRaises(ValueError):
-            validate_configuration_import({"schema_version": 99, "settings": {"temperature": 0.7}, "hardware": hardware, "character_profile": default_character_profile()}, validator, validator, validate_character_profile)
+            validate_configuration_import({"schema_version": 99, "settings": {"temperature": 0.7}, "hardware": hardware, "character_profile": default_character_profile(), "model_parameters": {}}, validator, validator, validate_character_profile, validate_model_parameter_bundle)
 
     def test_import_summary_identifies_restart_required_settings(self):
         current = {"temperature": 0.7, "model": "a.gguf"}
