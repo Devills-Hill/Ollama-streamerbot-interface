@@ -1187,6 +1187,7 @@ class Handler(BaseHTTPRequestHandler):
                 data_dir=DATA_DIR,
                 model_dir=MODEL_DIR,
                 audit_file=AUDIT_FILE,
+                analytics=read_analytics(DATA_DIR, 14),
             )
             self.send_json(200, result)
         elif self.path == "/api/v1/backups/schedule":
