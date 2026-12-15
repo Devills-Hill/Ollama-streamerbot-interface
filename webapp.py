@@ -40,6 +40,7 @@ from viewer_conversation_memory import delete_viewer_history, list_viewer_digest
 from character_continuity import read_curiosity_store_file, validate_curiosity_store
 from streamerbot_protocol import StreamerBotProtocol
 from backup_manager import create_backup, inspect_backup, list_backups, restore_backup
+from backup_scheduler import read_backup_schedule, save_backup_schedule, start_backup_scheduler
 from diagnostics import build_diagnostics
 from safety_controls import emergency_stop_active, set_emergency_stop
 from setup_wizard import build_setup_overview, mark_setup_complete, reopen_setup
@@ -1179,6 +1180,11 @@ class Handler(BaseHTTPRequestHandler):
                 audit_file=AUDIT_FILE,
             )
             self.send_json(200, result)
+        elif self.path == "/api/v1/backups/schedule":
+            try:
+                self.send_json(200, {"schedule": read_backup_schedule(DATA_DIR)})
+            except (OSError, ValueError, TypeError):
+                self.send_json(503, {"error": "Backup schedule is unavailable."})
         elif self.path == "/api/v1/backups":
             try:
                 self.send_json(200, {"backups": list_backups(DATA_DIR)})
@@ -1305,7 +1311,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.request_host_is_local():
             self.send_json(421, {"error": "Request Host must be a local address"})
             return
-        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/remove", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset", "/api/v1/settings/bulk", "/api/v1/analytics", "/api/v1/update/prepare"}:
+        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/remove", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/backups/schedule", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset", "/api/v1/settings/bulk", "/api/v1/analytics", "/api/v1/update/prepare"}:
             self.send_json(404, {"error": "Unknown API endpoint"})
             return
         if not self.authorized():
@@ -1604,6 +1610,15 @@ class Handler(BaseHTTPRequestHandler):
                         runtime.emergency_stop_activated()
                 append_audit_event("emergency_stop_enabled" if enabled else "emergency_stop_cleared")
                 self.send_json(200, {"emergency_stop": result})
+                return
+            if self.path == "/api/v1/backups/schedule":
+                schedule = save_backup_schedule(DATA_DIR, payload)
+                append_audit_event("backup_schedule_updated", {
+                    "enabled": schedule["enabled"],
+                    "interval_hours": schedule["interval_hours"],
+                    "retention_count": schedule["retention_count"],
+                })
+                self.send_json(200, {"saved": True, "schedule": schedule})
                 return
             if self.path == "/api/v1/backups":
                 if payload != {}:
@@ -2042,6 +2057,7 @@ if __name__ == "__main__":
         handlers=[logging.StreamHandler(), file_handler],
     )
     start_runtime_on_server_boot()
+    start_backup_scheduler(DATA_DIR)
     from waitress import serve
     LOG.info("Starting Waitress WSGI server on %s:%s", HOST, PORT)
     serve(application, host=HOST, port=PORT, threads=16, channel_timeout=120)
