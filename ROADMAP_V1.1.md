@@ -15,7 +15,7 @@
 - [x] Implement the first non-disruptive Backup Centre slice: authenticated inventory and on-demand application-data backup, atomic archive publication, mode-0700 backup directory/mode-0600 archive permissions, a versioned manifest with per-file SHA-256 digests verified on creation and inventory, gzip/tar readability validation, symlink exclusion, bounded file/size limits, and recursive-backup exclusion. Models are deliberately excluded. UI, API and focused regression tests added; test execution and target-browser verification remain pending.
 - [x] Implement guarded restore: authenticated archive inspection verifies the schema, safe member paths and every file SHA-256; restore requires the chatbot runtime to be stopped and an explicit typed confirmation, creates a verified pre-restore checkpoint, stages and transactionally replaces application-data files with rollback on installation failure, preserves the backups folder and model volume, and never restarts services implicitly. UI and API controls added; execution and target-host acceptance remain pending.
 
-**Current V1.1 implementation status:** stable baseline aligned. Backup Centre creation/inspection/guarded restore, privacy-safe diagnostics, central permission controls and the persistent global emergency stop are implemented on `develop`. Focused/full automated test execution and browser/target-host acceptance remain pending by operator request. No V1.1 code has been deployed to production.
+**Current V1.1 implementation status:** stable baseline aligned. Backup Centre, privacy-safe diagnostics, central permission controls, persistent global emergency stop and secret-free configuration profiles/templates are implemented on `develop`. Focused/full automated test execution and browser/target-host acceptance remain pending by operator request. No V1.1 code has been deployed to production.
 
 ---
 
@@ -28,6 +28,13 @@
 - [x] Add persistent global emergency stop with a dashboard-wide alert. Shared outbound-effect locking serializes stop activation with SendMessage/DoAction requests; queued work is invalidated/drained, in-flight inference is blocked at its send boundary, and offline local previews remain available.
 - [x] Add focused backup, diagnostics, permission, emergency-stop and runtime regression tests. **No tests have been executed**, as requested; all execution/browser/target-host acceptance remains in the final validation phase.
 - [x] Package new modules in the backend image definition. No image was built, no service was deployed/restarted, and no production data/model volume was accessed.
+
+### December 15, 2026 — Configuration profiles
+
+- [x] Add secret-free profile storage with a strict setting allowlist, schema version, atomic writes and protected file permissions.
+- [x] Add create, update, duplicate, import/export, list, delete, active-profile marker, whole-profile validation, apply preview and explicit apply confirmation.
+- [x] Add built-in Normal Streaming, Quiet Stream, High Energy, Offline Testing and Low Resource templates. CPU-only template remains deferred until the backend can actually be selected safely.
+- [x] Add profile manager UI and backend packaging/test coverage. Tests remain unexecuted by request; no deployment performed.
 
 ## Product goal
 
@@ -174,13 +181,13 @@ The following capabilities extend the configuration work above. Their checklist 
 
 ### 8. Configuration profiles and presets — High
 
-- [ ] Create named configuration profiles for common operating modes, including Normal Streaming, Quiet Stream, High Energy, Offline Testing, CPU-only fallback and Low Resource.
-- [ ] Allow a profile to bundle supported model/hardware choices, character/personality settings, inference parameters, event reactions, cooldowns and memory behaviour.
-- [ ] Support creating, duplicating, renaming, editing, exporting and deleting profiles with clear confirmation.
-- [ ] Keep Twitch/Streamer.bot credentials and other secrets separate from profiles; never include secrets in ordinary profile exports.
-- [ ] Show a before/after summary and identify settings that take effect immediately versus those requiring a controlled restart.
-- [ ] Validate a profile as a whole before applying it; preserve the last known-good configuration and provide rollback.
-- [ ] Provide a safe default profile and make the active profile visible throughout the dashboard.
+- [x] Create named configuration profiles and built-in templates for Normal Streaming, Quiet Stream, High Energy, Offline Testing and Low Resource. A CPU-only fallback template is deferred until the CPU inference backend can be selected and applied safely.
+- [x] Allow profiles to bundle supported model selection, character/personality settings, inference parameters, event reactions, cooldowns, output permissions and memory behaviour. Hardware fields will join when hardware configuration is implemented.
+- [x] Support creating, duplicating, renaming, editing, secret-free JSON export/import and deleting profiles with clear confirmation.
+- [x] Keep Twitch/Streamer.bot credentials and other secrets separate from profiles; profile schema uses a strict allowlist and rejects secret/unsupported fields.
+- [x] Show changed-setting and restart-required summaries before applying a profile; no service is restarted automatically.
+- [x] Validate every profile field through the shared settings validator before applying; settings are atomically persisted and the previous settings file is retained if active-profile bookkeeping fails.
+- [x] Provide a Normal Streaming built-in template and show the active saved profile in the profile selector.
 
 ### 9. Hardware detection and automatic optimisation — High
 
