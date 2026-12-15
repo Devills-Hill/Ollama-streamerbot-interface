@@ -7,6 +7,14 @@
 
 ## V1.1 implementation log
 
+### December 15, 2026 — Cross-setting compatibility diagnostics
+
+- [x] Add a read-only compatibility report to the authenticated settings API and dashboard inventory.
+- [x] Explain combinations that can appear contradictory or silently constrain behaviour: response-token limit versus context size, disabled recent-message context, selected reactions missing from Streamer.bot subscriptions, enabled reactions with no selected events, proactive messaging with a zero hourly limit, action execution with an empty allowlist, indefinite viewer-memory retention and Offline Test Mode outbound suppression.
+- [x] Keep findings non-blocking and never auto-change the owner's configuration; add regression tests for representative combinations and event-subscription mismatch.
+- [ ] Execute the regression tests and verify dashboard presentation during the final validation phase.
+
+
 ### December 15, 2026 — Streamer.bot command and trigger visibility
 
 - [x] Reconcile the existing read-only Streamer.bot `GetCommands` and `GetCodeTriggers` discovery calls and protocol validation.
@@ -250,7 +258,7 @@ The UI must distinguish application configuration from host/container infrastruc
 - [x] Expose event-reaction behaviour, master enablement, cooldowns and hourly limits.
 - [x] Expose supported proactive behaviour only where implemented, disabled by default and with rate limits.
 - [x] Show the effective prompt in an owner-only local preview without secrets or private viewer data.
-- [ ] Validate cross-setting compatibility and explain when a setting is ignored or constrained by the model/backend.
+- [x] Add authenticated, read-only cross-setting compatibility diagnostics with explanations for output/context limits, missing event subscriptions/selections, zero proactive limits, empty action allowlists, viewer-memory expiry and Offline Test Mode suppression. Warnings are informational and do not silently rewrite or block valid settings; regression coverage added, execution deferred.
 
 ### 7. Networking, access and security
 
