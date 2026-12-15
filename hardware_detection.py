@@ -190,7 +190,7 @@ def _validate_persisted_settings(payload: object, hardware: dict, *, fallback_to
                 raise
             return validate_hardware_settings({
                 "tuning_mode": "automatic",
-                **{key: hardware["recommendations"][key] for key in ("backend_mode", "cpu_threads", "gpu_layers", "context_size")},
+                **{key: hardware["recommendations"][key] for key in ("backend_mode", "cpu_threads", "gpu_layers", "context_size", "parallel")},
             }, hardware)
         validated["tuning_mode"] = "automatic"
         return validated
