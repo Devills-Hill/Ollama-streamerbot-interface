@@ -7,6 +7,93 @@ cd "$ROOT_DIR"
 fail() { printf '[ERROR] %s\n' "$*" >&2; exit 1; }
 info() { printf '[INFO] %s\n' "$*"; }
 
+STATE_FILE="$ROOT_DIR/.nr5-deploy-state"
+
+read_state_value() {
+  local key="$1"
+  [[ -f "$STATE_FILE" && ! -L "$STATE_FILE" ]] || return 1
+  awk -F= -v key="$key" '$1 == key { sub(/^[^=]*=/, ""); print; exit }' "$STATE_FILE"
+}
+
+write_deploy_state() {
+  local status="$1" temporary
+  [[ ! -L "$STATE_FILE" ]] || fail "Deployment recovery state must not be a symbolic link."
+  temporary="$(mktemp "${STATE_FILE}.XXXXXX")"
+  umask 077
+  {
+    printf 'schema_version=1\n'
+    printf 'status=%s\n' "$status"
+    printf 'candidate_image=%s\n' "$CANDIDATE_IMAGE"
+    printf 'rollback_image=%s\n' "$ROLLBACK_IMAGE"
+    printf 'previous_app_version=%s\n' "$PREVIOUS_APP_VERSION"
+    printf 'previous_app_branch=%s\n' "$PREVIOUS_APP_BRANCH"
+    printf 'previous_app_commit=%s\n' "$PREVIOUS_APP_COMMIT"
+    printf 'checkpoint=%s\n' "$CHECKPOINT"
+    printf 'started_at=%s\n' "$STAMP"
+    printf 'updated_at=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  } > "$temporary"
+  chmod 600 "$temporary"
+  mv -f "$temporary" "$STATE_FILE"
+}
+
+wait_for_backend_health() {
+  local attempt status
+  for attempt in {1..60}; do
+    status="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' saint-nr5-web 2>/dev/null || true)"
+    [[ "$status" == "healthy" ]] && return 0
+    [[ "$status" == "unhealthy" || "$status" == "exited" || "$status" == "dead" ]] && return 1
+    sleep 2
+  done
+  return 1
+}
+
+recover_incomplete_deployment() {
+  [[ -f "$STATE_FILE" && ! -L "$STATE_FILE" ]] || fail "No safe deployment state file was found."
+  [[ "$(read_state_value schema_version || true)" == "1" ]] || fail "Deployment state schema is unsupported."
+  [[ "$(read_state_value status || true)" == "deploying" ]] || fail "No interrupted deployment is pending recovery."
+  CANDIDATE_IMAGE="$(read_state_value candidate_image || true)"
+  ROLLBACK_IMAGE="$(read_state_value rollback_image || true)"
+  PREVIOUS_APP_VERSION="$(read_state_value previous_app_version || true)"
+  PREVIOUS_APP_BRANCH="$(read_state_value previous_app_branch || true)"
+  PREVIOUS_APP_COMMIT="$(read_state_value previous_app_commit || true)"
+  CHECKPOINT="$(read_state_value checkpoint || true)"
+  STAMP="$(read_state_value started_at || true)"
+  [[ "$CANDIDATE_IMAGE" =~ ^ollama-streamerbot-interface-backend:release-[a-f0-9]{7,40}-[0-9]{8}T[0-9]{6}Z$ ]] || fail "Candidate image reference in deployment state is invalid."
+  [[ "$ROLLBACK_IMAGE" =~ ^ollama-streamerbot-interface-backend:rollback-[0-9]{8}T[0-9]{6}Z$ ]] || fail "Rollback image reference in deployment state is invalid."
+  docker image inspect "$ROLLBACK_IMAGE" >/dev/null 2>&1 || fail "The retained rollback image is missing; no container or volume was changed."
+  [[ -f .env ]] || fail "Missing .env; recovery cannot continue."
+  command -v docker >/dev/null 2>&1 || fail "Docker Engine is not installed."
+  docker info >/dev/null 2>&1 || fail "Docker Engine is unavailable or the current user lacks permission."
+  docker compose version >/dev/null 2>&1 || fail "Docker Compose plugin is unavailable."
+  export COMPOSE_PROJECT_NAME="ollama-streamerbot-interface"
+  docker compose config --quiet
+  PREVIOUS_PROJECT="$(docker inspect --format '{{index .Config.Labels "com.docker.compose.project"}}' saint-nr5-web 2>/dev/null || true)"
+  PREVIOUS_SERVICE="$(docker inspect --format '{{index .Config.Labels "com.docker.compose.service"}}' saint-nr5-web 2>/dev/null || true)"
+  [[ "$PREVIOUS_PROJECT" == "$COMPOSE_PROJECT_NAME" && "$PREVIOUS_SERVICE" == "backend" ]] || fail "Expected Compose backend is unavailable; refusing to replace an unrelated container."
+  local rollback_tag
+  rollback_tag="${ROLLBACK_IMAGE##*:}"
+  info "Recovering interrupted deployment by restoring ${ROLLBACK_IMAGE}..."
+  APP_IMAGE_TAG="$rollback_tag" APP_VERSION="$PREVIOUS_APP_VERSION" APP_BRANCH="$PREVIOUS_APP_BRANCH" APP_COMMIT="$PREVIOUS_APP_COMMIT" \
+    docker compose up -d --no-deps --no-build backend || fail "Rollback could not be started. The previous image remains retained as ${ROLLBACK_IMAGE}."
+  wait_for_backend_health || fail "Rollback container did not become healthy. The previous image remains retained as ${ROLLBACK_IMAGE}."
+  write_deploy_state rolled_back
+  info "Recovery complete. Previous build ${PREVIOUS_APP_VERSION} is healthy again."
+  info "Verified pre-update checkpoint: ${CHECKPOINT:-unknown}"
+  info "llama.cpp and persistent volumes were not changed."
+}
+
+if [[ "${1:-}" == "--recover" ]]; then
+  recover_incomplete_deployment
+  exit 0
+elif [[ "$#" -gt 0 ]]; then
+  fail "Unsupported argument. Use no arguments to deploy or --recover to restore the previous backend."
+fi
+
+if [[ -f "$STATE_FILE" ]]; then
+  PREVIOUS_STATE="$(read_state_value status || true)"
+  [[ "$PREVIOUS_STATE" != "deploying" ]] || fail "An interrupted deployment was detected. Run ./docker-deploy.sh --recover before starting another update."
+fi
+
 # Production updates are deliberately pinned to the stable main branch.
 command -v git >/dev/null 2>&1 || fail "Git is required to update this checkout."
 [[ -d .git ]] || fail "Run this script from the Ollama-streamerbot-interface Git checkout."
@@ -125,6 +212,7 @@ STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 CANDIDATE_TAG="release-${APP_COMMIT:0:12}-${STAMP}"
 ROLLBACK_TAG="rollback-${STAMP}"
 ROLLBACK_IMAGE="${IMAGE_NAME}:${ROLLBACK_TAG}"
+CANDIDATE_IMAGE="${IMAGE_NAME}:${CANDIDATE_TAG}"
 
 info "Preserving the currently running backend image as ${ROLLBACK_IMAGE}..."
 docker image tag "$PREVIOUS_IMAGE_ID" "$ROLLBACK_IMAGE"
@@ -135,6 +223,7 @@ APP_IMAGE_TAG="$CANDIDATE_TAG" docker compose build --pull backend
 info "Creating and verifying a pre-update application-data checkpoint..."
 CHECKPOINT="$(docker compose exec -T backend python -c 'from pathlib import Path; from update_manager import create_pre_update_checkpoint; print(create_pre_update_checkpoint(Path("/data"))["filename"])')" || fail "Pre-update checkpoint failed. The running backend has not been replaced."
 [[ -n "$CHECKPOINT" ]] || fail "Pre-update checkpoint returned no verified archive name."
+write_deploy_state deploying
 
 wait_for_backend_health() {
   local attempt status
@@ -152,6 +241,7 @@ rollback_backend() {
   APP_IMAGE_TAG="$ROLLBACK_TAG" APP_VERSION="$PREVIOUS_APP_VERSION" APP_BRANCH="$PREVIOUS_APP_BRANCH" APP_COMMIT="$PREVIOUS_APP_COMMIT" \
     docker compose up -d --no-deps --no-build backend || fail "Automatic backend rollback could not be started. Previous image remains available as ${ROLLBACK_IMAGE}; volumes were not changed."
   wait_for_backend_health || fail "Previous backend image was restored but did not become healthy. Previous image remains available as ${ROLLBACK_IMAGE}; volumes were not changed."
+  write_deploy_state rolled_back
   info "Previous backend is healthy again. The verified checkpoint is ${CHECKPOINT}."
   fail "Update was rolled back; the running llama.cpp container and persistent volumes were not changed."
 }
@@ -164,6 +254,7 @@ if ! wait_for_backend_health; then
   rollback_backend
 fi
 
+write_deploy_state healthy
 info "Backend update is healthy."
 info "Installed build: ${APP_VERSION} · ${APP_BRANCH} · ${APP_COMMIT}"
 info "Verified pre-update checkpoint: ${CHECKPOINT}"
