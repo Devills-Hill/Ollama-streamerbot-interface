@@ -3,7 +3,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from hardware_detection import detect_hardware, hardware_snapshot, read_hardware_settings, save_hardware_settings
+from hardware_detection import (detect_hardware, hardware_snapshot, read_hardware_settings,
+                                 recommend_for_selected_model, save_hardware_settings)
 
 
 class HardwareDetectionTests(unittest.TestCase):
@@ -12,6 +13,40 @@ class HardwareDetectionTests(unittest.TestCase):
         self.assertGreaterEqual(result["cpu"]["logical_cores"], 1)
         self.assertGreaterEqual(result["recommendations"]["cpu_threads"], 1)
         self.assertEqual(result["recommendations"]["context_size"], 4096)
+
+    def test_model_aware_recommendation_caps_context_and_gpu_layers(self):
+        hardware = {
+            "cpu": {"logical_cores": 16},
+            "gpu": {"available": True, "memory_mb": 8192},
+            "recommendations": {
+                "backend_mode": "cuda", "cpu_threads": 8,
+                "gpu_layers": 99, "context_size": 4096,
+                "reason": "generic",
+            },
+        }
+        model = {
+            "name": "Example GGUF", "filename": "example.gguf",
+            "size_bytes": 8 * 1024**3, "block_count": 32,
+            "context_length": 2048,
+        }
+        result = recommend_for_selected_model(hardware, model)
+        self.assertEqual(result["context_size"], 2048)
+        self.assertGreaterEqual(result["gpu_layers"], 1)
+        self.assertLess(result["gpu_layers"], 32)
+        self.assertIn("estimated GPU offload", result["reason"])
+
+    def test_missing_vram_or_model_metadata_never_forces_gpu_offload(self):
+        hardware = {
+            "gpu": {"available": True, "memory_mb": None},
+            "recommendations": {
+                "backend_mode": "cuda", "cpu_threads": 4,
+                "gpu_layers": 99, "context_size": 4096,
+                "reason": "generic",
+            },
+        }
+        result = recommend_for_selected_model(hardware, {"context_length": 8192})
+        self.assertEqual(result["backend_mode"], "auto")
+        self.assertEqual(result["gpu_layers"], 0)
 
     def test_save_and_read_hardware_settings(self):
         with tempfile.TemporaryDirectory() as directory:
