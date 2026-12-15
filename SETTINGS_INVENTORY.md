@@ -73,6 +73,31 @@ Types, effective defaults and supported enum values are served from the backend 
 | Updates/migrations | Installed build metadata, versioned additive data migration status, verified pre-update checkpoint; remote release checks remain disabled until a private-repository release source is authenticated |
 | Analytics | Opt-in aggregate counts, selectable 7/14/30-day trends, CSV export, 30-day retention and confirmed deletion |
 
+## Environment variables, startup options and setup prerequisites
+
+The following deployment inputs were reconciled against `.env.example`, `docker-compose.yml`, the Dockerfile and the host-side startup/apply scripts. They are intentionally not generic dashboard settings: they either define deployment topology, secrets, host hardware binding, or values consumed only during container startup/recreation.
+
+| Variable / input | Classification | Owner-facing treatment |
+|---|---|---|
+| `STREAMERBOT_PASSWORD` | Secret | Keep in the private deployment environment; never return it through the API or expose it in browser settings. |
+| `WEB_UI_TOKEN` | Secret | Environment-managed token is rotated at its deployment secret source; otherwise the dashboard manages its protected token file. |
+| `NVIDIA_GPU_UUID` | Host hardware binding | Required host-side GPU selection; startup preflight verifies the configured RTX 2070 SUPER. Not a dashboard-editable setting. |
+| `NVIDIA_GPU_NAME`, `NVIDIA_GPU_MEMORY_MB` | Derived/read-only | Populated by host preflight and consumed for hardware reporting/recommendations. |
+| `MODEL_FILE`, `LLAMA_MODEL` | Startup compatibility/fallback | Used by host startup to recover/select a model when no dashboard selection exists. Normal model selection belongs in Model Manager. |
+| `LLAMA_CONTEXT_SIZE`, `LLAMA_THREADS`, `LLAMA_GPU_LAYERS`, `LLAMA_PARALLEL` | Startup/apply inputs | Consumed by the Compose llama.cpp command; dashboard hardware settings are persisted in `/data` and the controlled host helper translates them into these runtime inputs. |
+| `STREAMERBOT_HOST`, `STREAMERBOT_PORT` | Deployment endpoint | Configure the backend-to-Streamer.bot network route. The dashboard exposes the WebSocket URL for the Streamer.bot client connection separately; these container routing values remain deployment-managed. |
+| `WEB_PORT`, `WEB_HOST` | Host/container network binding | Host-published dashboard port and process bind address; require an operator-controlled deployment change. |
+| `WEB_AUTH_MODE` | Deployment security policy | Selects LAN or token authentication policy at process startup; not dynamically editable and should not be confused with token rotation or the CIDR allowlist. |
+| `CHAT_HISTORY_MAX_BYTES`, `CHAT_HISTORY_RETENTION_DAYS` | Deployment transcript policy | Documented in the deployment guide and passed by Compose; changes require container recreation. Not generic browser-editable settings. |
+| `APP_DATA_DIR`, `MODEL_DIR` | Fixed storage mount paths | Must remain aligned with the named-volume mounts; never expose as editable settings. |
+| `LLAMA_BASE_URL` | Internal service routing | Fixed to the Compose-internal llama service; validated to the trusted internal hostname. Not a user-facing model setting. |
+| `APP_VERSION`, `APP_BRANCH`, `APP_COMMIT` | Derived build metadata | Supplied by the host deployment script and displayed read-only in update/diagnostics status. |
+| `LOG_LEVEL` | Operator diagnostics option | Optional process logging verbosity; deployment-managed, not part of bot behaviour. |
+| `docker compose --profile inference`, GPU device reservation, named volumes and network declarations | Infrastructure/startup topology | Host/operator responsibility. No dashboard editing or arbitrary Compose generation is supported. |
+| Docker Compose v2.20+, Docker Engine, NVIDIA Container Toolkit, `nvidia-smi`, validated GPU identity and a valid GGUF | Setup prerequisites | Checked or explained by host preflight/setup guidance; installation and host mutation remain operator responsibilities. |
+
+Legacy values in `.env` may remain for compatibility, but a value is not a supported dashboard setting merely because Compose accepts it. The generated UI inventory is authoritative for persisted application settings; this table is authoritative for deployment inputs and their boundaries.
+
 ## Secrets and externally managed values
 
 The following must not be exposed as ordinary editable settings or included in configuration exports:
