@@ -47,6 +47,11 @@ class UpdateManagerTests(unittest.TestCase):
         self.assertIn("write_deploy_state deploying", script)
         self.assertIn("write_deploy_state rolled_back", script)
         self.assertIn("write_deploy_state healthy", script)
+        self.assertIn('[[ "$(git branch --show-current)" == "main" ]]', script)
+        self.assertIn("docker compose up -d --no-deps --no-build backend", script)
+        self.assertIn("wait_for_backend_health", script)
+        self.assertNotIn("docker compose down", script)
+        self.assertNotIn("docker volume rm", script)
         self.assertIn(".nr5-deploy-state", ignore)
 
 
