@@ -59,7 +59,7 @@ from config_profiles import (BUILTIN_PROFILE_TEMPLATES, PROFILE_FIELDS, clear_ac
                              save_profile, set_active_profile)
 from model_manager import (DownloadCancelled, download_gguf, estimate_model_suitability, get_model_details, list_gguf_files, normalize_hf_repo_reference, remove_downloaded_model, search_gguf_models, inspect_gguf_file, validate_repo_path)
 from network_access import client_allowed, read_allowed_networks, save_allowed_networks
-from model_parameters import (apply_model_parameters, read_model_parameters, save_model_parameters, selected_model_path)
+from model_parameters import (apply_model_parameters, export_all_model_parameters, read_model_parameters, replace_all_model_parameters, save_model_parameters, selected_model_path, validate_model_parameter_bundle)
 from migration_manager import apply_migrations, migration_status
 
 LOG = logging.getLogger("saint-web")
@@ -1223,6 +1223,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(200, export_configuration(
                 {item["key"]: item["value"] for item in settings_inventory()},
                 read_hardware_settings(DATA_DIR), read_character_profile(DATA_DIR),
+                export_all_model_parameters(DATA_DIR),
             ))
         elif urlsplit(self.path).path == "/api/v1/analytics":
             query = parse_qs(urlsplit(self.path).query)
@@ -1623,10 +1624,13 @@ class Handler(BaseHTTPRequestHandler):
                     lambda candidate: validate_settings(candidate, current_settings=current_settings),
                     validate_hardware_for_selected_model,
                     validate_character_profile,
+                    validate_model_parameter_bundle,
                 )
+                current_model_parameters = export_all_model_parameters(DATA_DIR)
                 summary = import_summary(
                     current_settings, validated["settings"], current_hardware, validated["hardware"],
                     current_character_profile, validated["character_profile"],
+                    current_model_parameters, validated["model_parameters"],
                 )
                 if payload["action"] == "preview":
                     self.send_json(200, {"summary": summary, "secret_fields_excluded": True})
@@ -1640,16 +1644,19 @@ class Handler(BaseHTTPRequestHandler):
                             atomic_save_settings(validated["settings"])
                             save_hardware_settings(DATA_DIR, validated["hardware"])
                             save_character_profile(DATA_DIR, validated["character_profile"])
+                            replace_all_model_parameters(DATA_DIR, validated["model_parameters"])
                             clear_active_profile(DATA_DIR)
                         except Exception:
                             atomic_save_settings(current_settings)
                             save_hardware_settings(DATA_DIR, current_hardware)
                             save_character_profile(DATA_DIR, current_character_profile)
+                            replace_all_model_parameters(DATA_DIR, current_model_parameters)
                             raise
                     append_audit_event("configuration_imported", {
                         "changed_settings": summary["changed_settings"][:12],
                         "changed_hardware": summary["changed_hardware"],
                         "character_profile_changed": summary["character_profile_changed"],
+                        "model_parameters_changed": summary["model_parameters_changed"],
                     })
                     self.send_json(200, {
                         "imported": True, "summary": summary,
