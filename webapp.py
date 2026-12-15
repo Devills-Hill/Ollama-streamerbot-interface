@@ -44,6 +44,7 @@ from diagnostics import build_diagnostics
 from safety_controls import emergency_stop_active, set_emergency_stop
 from setup_wizard import build_setup_overview, mark_setup_complete, reopen_setup
 from prompt_lab import PROMPT_FIELDS, create_prompt_draft, delete_prompt_draft, list_prompt_drafts, read_prompt_draft
+from capability_manager import build_capability_manifest
 from hardware_detection import (detect_hardware, hardware_snapshot, read_hardware_settings,
                                 save_hardware_settings, validate_hardware_settings)
 from config_profiles import (BUILTIN_PROFILE_TEMPLATES, PROFILE_FIELDS, create_profile, delete_profile, duplicate_profile,
@@ -1002,7 +1003,17 @@ class Handler(BaseHTTPRequestHandler):
         if not self.authorized():
             self.send_json(401, {"error": "Authentication required"})
             return
-        if self.path == "/api/v1/prompt-drafts":
+        if self.path == "/api/v1/capabilities":
+            with RUNTIME_LOCK:
+                runtime = RUNTIME
+            snapshot = runtime.snapshot() if runtime else {"running": False, "connected": False}
+            discovery = runtime.capability_snapshot() if runtime else {"status": "disconnected", "capabilities": {}}
+            manifest = build_capability_manifest(
+                safe_settings(), llama_check(), tcp_check(STREAMERBOT_HOST, STREAMERBOT_PORT),
+                snapshot, discovery, emergency_stop_active(DATA_DIR),
+            )
+            self.send_json(200, manifest)
+        elif self.path == "/api/v1/prompt-drafts":
             self.send_json(200, {"drafts": list_prompt_drafts(DATA_DIR)})
         elif re.fullmatch(r"/api/v1/prompt-drafts/[a-f0-9]{12}", self.path):
             try:
