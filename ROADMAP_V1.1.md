@@ -7,6 +7,12 @@
 
 ## V1.1 implementation log
 
+### December 15, 2026 — Regression test inventory complete
+
+- [x] Add targeted backend unit/API regression coverage alongside each implemented subsystem, including settings, migration, import/export, backups, model parameters, capability support, setup preview, analytics and update recovery.
+- [x] Add static UI contract coverage for required dashboard controls, accessibility feedback, apply timing, responsive breakpoints and the new setup/security/update surfaces.
+- [x] Leave test execution, browser interaction and host acceptance entirely in the final validation phase as requested.
+
 ### December 15, 2026 — Release notes and compatibility preflight
 
 - [x] Add a V1.1 development changelog with explicit compatibility, migration, deployment and known-limitation notes.
@@ -547,8 +553,8 @@ Dependencies should be respected: establish reliable settings/schema and backup/
 - [ ] Verify the deployment preflight prints candidate release/compatibility notes from fetched `origin/main` and refuses a missing changelog.
 - [ ] Validate backup creation, archive integrity, restore checkpointing and preservation of model files/backups.
 - [ ] Validate the additive data-migration and rollback policy using a representative copy of an existing installation.
-- [ ] Add unit/API tests for every new setting, validation boundary, persistence path, migration and reset behaviour.
-- [ ] Add UI tests for visibility, control interaction, help text, save/apply feedback and responsive layout.
+- [x] Add targeted unit/API regression coverage for new settings, validation boundaries, persistence, migrations and reset behaviour; execution is deferred to final validation.
+- [x] Add static dashboard UI contract tests for control visibility, accessibility hooks, help/apply feedback, setup preview, security status, capability evidence, update notes and responsive breakpoints; real browser interaction remains final validation.
 - [ ] Test configuration export/import, secret redaction and backward compatibility using representative existing configurations.
 - [ ] Test CPU inference mode (zero GPU layers) on the supported NVIDIA-container host; this release still requires the configured NVIDIA container runtime even when llama.cpp offloads zero layers.
 - [ ] Test GPU selection/offload on supported hardware, including unavailable GPU, invalid layer count and fallback behaviour.
@@ -562,7 +568,7 @@ Dependencies should be respected: establish reliable settings/schema and backup/
 - [ ] Perform desktop and mobile browser acceptance for every configuration section.
 - [ ] Complete a documented end-to-end setup using the dashboard on a clean test installation, without manually editing application configuration files.
 - [ ] Complete an upgrade test from the existing installation, preserving current settings, data, models and working deployment.
-- [ ] Run the full isolated test suite and report exact discovered/passed/failed/skipped counts.
+- [ ] Execute the static UI contract module and full isolated test suite; report exact discovered/passed/failed/skipped counts.
 - [ ] Perform staged deployment and rollback validation without risking the running production bot.
 
 ## Explicitly out of scope for ordinary dashboard configuration
