@@ -1311,5 +1311,53 @@ class WebViewerMemoryTests(unittest.TestCase):
             })
 
 
+
+
+class WebBackupCentreTests(unittest.TestCase):
+    def _server(self):
+        server = ThreadingHTTPServer(("127.0.0.1", 0), webapp.Handler)
+        worker = threading.Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        self.addCleanup(worker.join, 2)
+        return f"http://127.0.0.1:{server.server_port}"
+
+    def test_backup_inventory_requires_authentication(self):
+        base = self._server()
+        with self.assertRaises(urllib.error.HTTPError) as caught:
+            urllib.request.urlopen(base + "/api/v1/backups", timeout=2)
+        self.assertEqual(caught.exception.code, 401)
+
+    def test_owner_can_create_and_list_application_backup_without_runtime_changes(self):
+        base = self._server()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "settings.json").write_text('{"temperature":0.7}', encoding="utf-8")
+            request = urllib.request.Request(
+                base + "/api/v1/backups",
+                data=b"{}",
+                method="POST",
+                headers={
+                    "Authorization": "Bearer " + webapp.TOKEN,
+                    "Content-Type": "application/json",
+                },
+            )
+            with patch.object(webapp, "DATA_DIR", root), patch.object(webapp, "append_audit_event"):
+                with urllib.request.urlopen(request, timeout=3) as response:
+                    self.assertEqual(response.status, 201)
+                    created = json.loads(response.read())["backup"]
+                listing = urllib.request.Request(
+                    base + "/api/v1/backups",
+                    headers={"Authorization": "Bearer " + webapp.TOKEN},
+                )
+                with urllib.request.urlopen(listing, timeout=3) as response:
+                    backups = json.loads(response.read())["backups"]
+            self.assertEqual(len(backups), 1)
+            self.assertEqual(backups[0]["filename"], created["filename"])
+            self.assertFalse(backups[0]["includes_models"])
+            self.assertEqual(root.joinpath("backups", created["filename"]).stat().st_mode & 0o777, 0o600)
+
+
 if __name__ == "__main__":
     unittest.main()
