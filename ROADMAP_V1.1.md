@@ -893,3 +893,10 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Serialize the full application-data restore with dashboard configuration mutations so a concurrent settings, hardware, profile, model-selection or character-profile save cannot be lost during file replacement.
 - [x] Hold the runtime lifecycle lock across restore's stopped-runtime check and file replacement; serialize Start/Stop transitions on the same lock so the runtime cannot start midway through recovery.
 - [x] Add source-contract regression coverage for restore/configuration lock ordering and Start/Stop lifecycle serialization. Tests remain deferred to final validation; no deployment, merge to `main` or GitHub Actions.
+
+
+### December 15, 2026 — Sidebar category hierarchy and indentation
+
+- [x] Increase desktop category labels to a more prominent 0.88rem, heavier weight and clearer line spacing; slightly enlarge mobile category labels as well.
+- [x] Indent each destination beneath its category heading on desktop and mobile, making the title-to-items hierarchy visually explicit without changing navigation behaviour.
+- [x] Add source-contract regression coverage for the heading scale and nested indentation. Browser visual acceptance and automated regression execution remain pending; no deployment, merge to main or GitHub Actions.
