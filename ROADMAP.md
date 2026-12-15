@@ -1967,3 +1967,10 @@ Prompt draft mutations now use a shared re-entrant lock across read/modify/write
 - [x] Serialize profile update snapshots/saves, apply operations and deletion through the shared dashboard configuration lock.
 - [x] Re-read the selected profile inside the apply lock before changing settings, hardware, character profile, model overrides or active-profile marker.
 - [x] Add source-contract regression coverage for transaction lock ordering. Execution remains deferred to final validation; no deployment or `main` merge.
+
+
+### December 15, 2026 — V1.1 configuration-import transaction consistency
+
+- [x] Hold the shared dashboard configuration lock across the import snapshot, validation, change summary, safety checkpoint and apply/rollback sequence.
+- [x] Prevent a concurrent settings save between import validation and lock acquisition from being silently overwritten by an import based on stale settings.
+- [x] Add source-contract regression coverage for the single transaction boundary and operation ordering. Tests remain deferred to final validation; no deployment, merge to `main` or GitHub Actions.
