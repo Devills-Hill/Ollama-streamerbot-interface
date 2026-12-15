@@ -33,6 +33,9 @@ services:
       NVIDIA_GPU_UUID: ${NVIDIA_GPU_UUID:-}
       NVIDIA_GPU_NAME: ${NVIDIA_GPU_NAME:-}
       NVIDIA_GPU_MEMORY_MB: ${NVIDIA_GPU_MEMORY_MB:-0}
+      APP_VERSION: ${APP_VERSION:-unknown}
+      APP_BRANCH: ${APP_BRANCH:-unknown}
+      APP_COMMIT: ${APP_COMMIT:-unknown}
     ports:
       - "0.0.0.0:${WEB_PORT:-8000}:8000"
     extra_hosts:
