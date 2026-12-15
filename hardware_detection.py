@@ -256,6 +256,8 @@ def hardware_snapshot(data_dir: Path, hardware: dict | None = None) -> dict:
         warnings.append("Context above 8192 tokens can significantly increase VRAM use on this GPU; reduce context or GPU offload if llama.cpp fails to load.")
     if desired["context_size"] > 16384 and ram_bytes and ram_bytes < 16 * 1024**3:
         warnings.append("Large context with less than 16 GiB visible memory may cause memory pressure.")
+    if desired["parallel"] > 1:
+        warnings.append("Parallel slots above 1 increase concurrent KV-cache and memory use; 1 is the conservative default.")
     if desired["backend_mode"] == "cpu":
         warnings.append("CPU inference disables GPU layer offload but still uses the configured CUDA container and requires the host RTX runtime.")
     return {
