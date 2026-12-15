@@ -105,7 +105,13 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn("font-weight:900", self.html)
         self.assertIn("#dashboard>.tabs{padding-top:126px}", self.html)
 
-    def test_sidebar_workspace_navigation_is_always_visible_and_responsive(self):
+        def test_sidebar_category_items_are_indented_under_larger_headings(self):
+        self.assertIn("Sidebar category hierarchy: stronger titles and indented destinations", self.html)
+        self.assertIn("font-size:.88rem;font-weight:950", self.html)
+        self.assertIn("width:calc(100% - 12px);margin-left:12px;padding-left:15px", self.html)
+        self.assertIn(".workspace-subnav .system-nav-group{padding-left:8px}", self.html)
+
+def test_sidebar_workspace_navigation_is_always_visible_and_responsive(self):
         self.assertIn("Always-visible, category-first navigation", self.html)
         self.assertIn("@media(max-width:860px)", self.html)
         self.assertIn('sessionStorage.setItem("nr5-active-workspace-panel-"+tab,target.id)', self.html)
