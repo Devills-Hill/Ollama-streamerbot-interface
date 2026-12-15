@@ -319,15 +319,9 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
             committed = True
             # The restored settings and memory files are now in place. Keep
             # the pre-restore checkpoint in backups/ for immediate recovery.
-            for child in list(rollback.iterdir()):
-                if child.is_dir() and not child.is_symlink():
-                    import shutil
-                    shutil.rmtree(child)
-                else:
-                    child.unlink(missing_ok=True)
-            rollback.rmdir()
             import shutil
-            shutil.rmtree(stage)
+            shutil.rmtree(rollback, ignore_errors=True)
+            shutil.rmtree(stage, ignore_errors=True)
             return {
                 "restored": True,
                 "filename": filename,
