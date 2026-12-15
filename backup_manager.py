@@ -308,7 +308,7 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
                     if candidate.is_symlink():
                         raise ValueError("Restore refused because application data contains a symbolic link.")
 
-            preserved = {"backups", "web-ui-token", "emergency-stop.json", stage.name, rollback.name}
+            preserved = {"backups", "web-ui-token", "runtime.log", "emergency-stop.json", stage.name, rollback.name}
             for child in list(data_dir.iterdir()):
                 if child.name in preserved:
                     continue
