@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 
 SCHEMA_VERSION = 1
 SENSITIVE_FRAGMENTS = ("password", "token", "secret", "authorization", "stream_url")
-RESTART_SETTING_KEYS = {"model", "num_ctx", "stream_events_json"}
+RESTART_SETTING_KEYS = {"bot_login", "stream_events_json"}
 HARDWARE_KEYS = {"tuning_mode", "backend_mode", "cpu_threads", "gpu_layers", "context_size", "parallel"}
 
 
@@ -72,4 +72,5 @@ def import_summary(current_settings: dict, candidate_settings: dict,
         "model_parameters_changed": (candidate_model_parameters is not None
                                      and candidate_model_parameters != current_model_parameters),
         "requires_runtime_restart": bool(restart),
+        "model_reload_required": "model" in changed,
     }
