@@ -30,6 +30,34 @@ class ModelParameterTests(unittest.TestCase):
             other_model = apply_model_parameters(global_settings, root, "model-b.gguf")
             self.assertEqual(other_model, global_settings)
 
+    def test_concurrent_model_updates_do_not_overwrite_each_other(self):
+        import threading
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            barrier = threading.Barrier(3)
+            failures = []
+
+            def save(model):
+                try:
+                    barrier.wait()
+                    save_model_parameters(root, model, {"temperature": 0.4})
+                except Exception as exc:
+                    failures.append(exc)
+
+            workers = [
+                threading.Thread(target=save, args=("first.gguf",)),
+                threading.Thread(target=save, args=("second.gguf",)),
+            ]
+            for worker in workers:
+                worker.start()
+            barrier.wait()
+            for worker in workers:
+                worker.join(timeout=5)
+            self.assertFalse(any(worker.is_alive() for worker in workers))
+            self.assertEqual(failures, [])
+            self.assertEqual(read_model_parameters(root, "first.gguf"), {"temperature": 0.4})
+            self.assertEqual(read_model_parameters(root, "second.gguf"), {"temperature": 0.4})
+
     def test_empty_override_resets_model_to_global_defaults(self):
         with tempfile.TemporaryDirectory() as directory:
             save_model_parameters(Path(directory), "model-a.gguf", {"temperature": 0.4})
