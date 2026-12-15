@@ -1707,20 +1707,27 @@ class Handler(BaseHTTPRequestHandler):
                 return
         if self.path == "/api/v1/runtime/start":
             try:
-                runtime = get_runtime()
-                runtime.start()
+                # Serialize lifecycle transitions with backup restore so the
+                # runtime cannot start after restore has checked it is stopped.
+                with RUNTIME_LOCK:
+                    runtime = get_runtime()
+                    runtime.start()
+                    snapshot = runtime.snapshot()
                 append_audit_event("runtime_started")
-                self.send_json(202, {"started": True, "runtime": runtime.snapshot()})
+                self.send_json(202, {"started": True, "runtime": snapshot})
             except (ValueError, RuntimeError) as exc:
                 self.send_json(400, {"error": str(exc)[:240]})
             return
         if self.path == "/api/v1/runtime/stop":
             with RUNTIME_LOCK:
                 runtime = RUNTIME
-            if runtime:
-                runtime.stop()
+                if runtime:
+                    runtime.stop()
+                    snapshot = runtime.snapshot()
+                else:
+                    snapshot = {"running": False}
             append_audit_event("runtime_stopped")
-            self.send_json(200, {"stopped": True, "runtime": runtime.snapshot() if runtime else {"running": False}})
+            self.send_json(200, {"stopped": True, "runtime": snapshot})
             return
         try:
             length = int(self.headers.get("Content-Length", "0"))
@@ -2170,12 +2177,18 @@ class Handler(BaseHTTPRequestHandler):
                 if (not isinstance(payload, dict) or set(payload) != {"filename", "confirmation"}
                         or payload.get("confirmation") != f"RESTORE BACKUP {payload.get('filename', '')}"):
                     raise ValueError("Type RESTORE BACKUP <filename> to confirm application-data restore.")
+                # Hold the lifecycle lock through the restore: a concurrent
+                # Start request must not bring the runtime up mid-replacement.
                 with RUNTIME_LOCK:
                     runtime = RUNTIME
-                if runtime and runtime.snapshot().get("running"):
-                    self.send_json(409, {"error": "Stop the Number 5 runtime before restoring application data."})
-                    return
-                result = restore_backup(DATA_DIR, payload["filename"])
+                    if runtime and runtime.snapshot().get("running"):
+                        self.send_json(409, {"error": "Stop the Number 5 runtime before restoring application data."})
+                        return
+                    # Coordinate the multi-file restore with all dashboard
+                    # configuration transactions (settings, profiles, hardware,
+                    # model selection/overrides and character profile).
+                    with SETTINGS_LOCK:
+                        result = restore_backup(DATA_DIR, payload["filename"])
                 append_audit_event("application_backup_restored", {
                     "filename": result["filename"],
                     "safety_checkpoint": result["safety_checkpoint"],
