@@ -1924,3 +1924,7 @@ The isolated automated suite remains 650/650 passing, but that does not cover th
 ### December 15, 2026 — V1.1 GGUF metadata-array compatibility
 
 Fixed the GGUF inspector's overly restrictive 100,000-entry array rejection. Large irrelevant fixed-width metadata arrays (commonly tokenizer metadata) are now skipped using a checked seek, while the 16 MiB metadata-header ceiling, file-size boundary, per-string cap and bounded retained values remain enforced. Added regression tests for 100,001-entry fixed-width and tokenizer string arrays, including subsequent metadata parsing; execution remains part of the final V1.1 validation phase. No deployment, tests, merge to `main` or GitHub Actions were performed.
+
+### December 15, 2026 — V1.1 scheduled-backup timestamp validation
+
+The backup scheduler now rejects persisted timestamps without an explicit timezone offset, and caps timestamp text length before parsing. This prevents malformed-but-parseable schedule state from reaching the scheduler's due-time comparison and repeatedly failing in its background worker. Regression coverage added; tests remain unexecuted pending final validation. No deployment, merge to `main` or GitHub Actions were performed.
