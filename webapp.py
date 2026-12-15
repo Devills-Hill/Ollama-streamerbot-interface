@@ -1752,6 +1752,8 @@ class Handler(BaseHTTPRequestHandler):
                         hardware_validator=validate_hardware_for_selected_model,
                         character_profile=read_character_profile(DATA_DIR),
                         character_validator=validate_character_profile,
+                        model_parameters=export_all_model_parameters(DATA_DIR),
+                        model_parameters_validator=validate_model_parameter_bundle,
                     )
                     self.send_json(201, {"profile": result})
                     return
@@ -1764,21 +1766,26 @@ class Handler(BaseHTTPRequestHandler):
                         hardware_validator=validate_hardware_for_selected_model,
                         character_profile=read_character_profile(DATA_DIR),
                         character_validator=validate_character_profile,
+                        model_parameters=export_all_model_parameters(DATA_DIR),
+                        model_parameters_validator=validate_model_parameter_bundle,
                     )
                     self.send_json(201, {"profile": result})
                     return
                 if action == "import" and set(payload) == {"action", "profile"}:
                     imported = payload["profile"]
-                    if not isinstance(imported, dict) or not {"name", "settings"} <= set(imported) or set(imported) - {"name", "settings", "hardware", "character_profile"}:
+                    if not isinstance(imported, dict) or not {"name", "settings"} <= set(imported) or set(imported) - {"name", "settings", "hardware", "character_profile", "model_parameters"}:
                         raise ValueError("Import requires profile name/settings and optional hardware/character profile.")
                     hardware = imported.get("hardware", read_hardware_settings(DATA_DIR))
                     character = imported.get("character_profile", read_character_profile(DATA_DIR))
+                    model_parameters = imported.get("model_parameters", export_all_model_parameters(DATA_DIR))
                     result = create_profile(
                         DATA_DIR, imported["name"], imported["settings"], validator,
                         hardware_settings=hardware,
                         hardware_validator=validate_hardware_for_selected_model,
                         character_profile=character,
                         character_validator=validate_character_profile,
+                        model_parameters=model_parameters,
+                        model_parameters_validator=validate_model_parameter_bundle,
                     )
                     self.send_json(201, {"profile": result})
                     return
@@ -1786,7 +1793,7 @@ class Handler(BaseHTTPRequestHandler):
                     profile_id = payload.get("profile_id")
                     profile = read_profile(DATA_DIR, profile_id)
                     if action == "export" and set(payload) == {"action", "profile_id"}:
-                        self.send_json(200, {"profile": {"name": profile["name"], "settings": profile["settings"], "hardware": profile.get("hardware", {}), "character_profile": profile.get("character_profile", {})}})
+                        self.send_json(200, {"profile": {"name": profile["name"], "settings": profile["settings"], "hardware": profile.get("hardware", {}), "character_profile": profile.get("character_profile", {}), "model_parameters": profile.get("model_parameters", {})}})
                         return
                     if action == "duplicate" and set(payload) == {"action", "profile_id", "name"}:
                         result = duplicate_profile(DATA_DIR, profile_id, payload["name"], validator)
@@ -1817,8 +1824,13 @@ class Handler(BaseHTTPRequestHandler):
                             validate_character_profile(profile["character_profile"])
                             if profile.get("character_profile") else current_character
                         )
+                        current_model_parameters = export_all_model_parameters(DATA_DIR)
+                        candidate_model_parameters = (
+                            validate_model_parameter_bundle(profile["model_parameters"])
+                            if profile.get("model_parameters") else current_model_parameters
+                        )
                         self.send_json(200, {
-                            "summary": profile_apply_summary(current, candidate, current_hardware, candidate_hardware, current_character, candidate_character),
+                            "summary": profile_apply_summary(current, candidate, current_hardware, candidate_hardware, current_character, candidate_character, current_model_parameters, candidate_model_parameters),
                             "profile": {"id": profile_id, "name": profile["name"]},
                         })
                         return
@@ -1838,13 +1850,20 @@ class Handler(BaseHTTPRequestHandler):
                                 validate_character_profile(profile["character_profile"])
                                 if profile.get("character_profile") else current_character
                             )
-                            summary = profile_apply_summary(current, candidate, current_hardware, candidate_hardware, current_character, candidate_character)
+                            current_model_parameters = export_all_model_parameters(DATA_DIR)
+                            candidate_model_parameters = (
+                                validate_model_parameter_bundle(profile["model_parameters"])
+                                if profile.get("model_parameters") else current_model_parameters
+                            )
+                            summary = profile_apply_summary(current, candidate, current_hardware, candidate_hardware, current_character, candidate_character, current_model_parameters, candidate_model_parameters)
                             atomic_save_settings(candidate)
                             try:
                                 if profile.get("hardware"):
                                     save_hardware_settings(DATA_DIR, candidate_hardware)
                                 if profile.get("character_profile"):
                                     save_character_profile(DATA_DIR, candidate_character)
+                                if profile.get("model_parameters"):
+                                    replace_all_model_parameters(DATA_DIR, candidate_model_parameters)
                                 set_active_profile(DATA_DIR, profile_id)
                             except Exception:
                                 atomic_save_settings(current)
@@ -1852,6 +1871,8 @@ class Handler(BaseHTTPRequestHandler):
                                     save_hardware_settings(DATA_DIR, current_hardware)
                                 if profile.get("character_profile"):
                                     save_character_profile(DATA_DIR, current_character)
+                                if profile.get("model_parameters"):
+                                    replace_all_model_parameters(DATA_DIR, current_model_parameters)
                                 raise
                         append_audit_event("configuration_profile_applied", {"profile_id": profile_id, "changed_keys": summary["changed_keys"][:12]})
                         self.send_json(200, {"applied": True, "profile": profile["name"], "summary": summary})
