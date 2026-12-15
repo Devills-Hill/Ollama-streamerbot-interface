@@ -4,8 +4,9 @@ import unittest
 from pathlib import Path
 
 from config_profiles import (
-    create_profile, delete_profile, duplicate_profile, list_profiles,
-    profile_apply_summary, read_profile, save_profile, set_active_profile,
+    BUILTIN_PROFILE_TEMPLATES, create_profile, delete_profile, duplicate_profile,
+    list_profiles, profile_apply_summary, read_profile, save_profile,
+    set_active_profile, template_hardware_settings,
 )
 
 
@@ -45,6 +46,24 @@ class ConfigurationProfileTests(unittest.TestCase):
         summary = profile_apply_summary({"num_ctx": 4096}, {"num_ctx": 8192})
         self.assertEqual(summary["restart_required_keys"], [])
         self.assertFalse(summary["model_reload_required"])
+
+    def test_cpu_only_fallback_template_disables_gpu_without_losing_hardware_tuning(self):
+        current = {
+            "tuning_mode": "automatic", "backend_mode": "cuda", "cpu_threads": 6,
+            "gpu_layers": 42, "context_size": 8192, "parallel": 2,
+        }
+        candidate = template_hardware_settings("CPU-only Fallback", current)
+        self.assertEqual(candidate["tuning_mode"], "manual")
+        self.assertEqual(candidate["backend_mode"], "cpu")
+        self.assertEqual(candidate["gpu_layers"], 0)
+        self.assertEqual(candidate["cpu_threads"], 6)
+        self.assertEqual(candidate["context_size"], 8192)
+        self.assertEqual(candidate["parallel"], 2)
+        self.assertIn("CPU-only Fallback", BUILTIN_PROFILE_TEMPLATES)
+
+    def test_other_templates_preserve_current_hardware_settings(self):
+        current = {"backend_mode": "cuda", "gpu_layers": 20}
+        self.assertEqual(template_hardware_settings("Low Resource", current), current)
 
 
 if __name__ == "__main__":
