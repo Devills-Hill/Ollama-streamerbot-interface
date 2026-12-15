@@ -7,7 +7,37 @@ from capability_contracts import builtin_capability_manifests
 
 _BUILTIN_MANIFESTS = {item["id"]: item for item in builtin_capability_manifests()}
 
+
 MANIFEST_VERSION = 1
+
+# A capability is presented as supported only when both an implementation
+# boundary and a dedicated regression-test module are explicitly registered.
+_IMPLEMENTATION_EVIDENCE = {
+    "local-inference": {"module": "llama_runtime.py", "tests": "tests/test_llama_runtime.py"},
+    "model-manager": {"module": "model_manager.py", "tests": "tests/test_model_manager.py"},
+    "streamerbot-connection": {"module": "streamerbot_connection.py", "tests": "tests/test_streamerbot_connection.py"},
+    "twitch-chat-output": {"module": "headless_runtime.py", "tests": "tests/test_headless_runtime.py"},
+    "event-reactions": {"module": "headless_runtime.py", "tests": "tests/test_headless_runtime.py"},
+    "obs-events": {"module": "headless_runtime.py", "tests": "tests/test_headless_runtime.py"},
+    "streamerbot-actions": {"module": "headless_runtime.py", "tests": "tests/test_headless_runtime.py"},
+    "viewer-memory": {"module": "viewer_memory.py", "tests": "tests/test_viewer_memory.py"},
+    "stream-memory": {"module": "headless_runtime.py", "tests": "tests/test_headless_runtime.py"},
+    "proactive-messages": {"module": "headless_runtime.py", "tests": "tests/test_headless_runtime.py"},
+    "offline-test": {"module": "headless_runtime.py", "tests": "tests/test_headless_runtime.py"},
+    "emergency-stop": {"module": "safety_controls.py", "tests": "tests/test_safety_controls.py"},
+}
+
+
+def capability_support_evidence(identifier: str) -> dict | None:
+    manifest = _BUILTIN_MANIFESTS.get(identifier)
+    evidence = _IMPLEMENTATION_EVIDENCE.get(identifier)
+    if not manifest or manifest.get("supported") is not True or not evidence:
+        return None
+    return dict(evidence)
+
+
+def capability_is_supported(identifier: str) -> bool:
+    return capability_support_evidence(identifier) is not None
 
 
 def _json_list(value: object) -> list:
@@ -56,7 +86,7 @@ def build_capability_manifest(
         health_state="healthy", last_successful_operation=None,
     ):
         manifest = _BUILTIN_MANIFESTS.get(identifier, {})
-        supported = manifest.get("supported", True) is True
+        supported = capability_is_supported(identifier)
         if not supported:
             state = "unsupported"
         elif health_state == "unhealthy":
@@ -83,6 +113,7 @@ def build_capability_manifest(
             "title": title,
             "state": state,
             "supported": supported,
+            "implementation_evidence": capability_support_evidence(identifier) or {},
             "configured": bool(configured),
             "enabled": bool(enabled),
             "available": bool(available),
@@ -160,9 +191,15 @@ def build_capability_manifest(
         "Persistent operator override blocking all outbound chat and external actions.",
         permission_scope="global outbound-effect override")
 
+    catalogue = []
+    for item in _BUILTIN_MANIFESTS.values():
+        entry = dict(item)
+        entry["supported"] = capability_is_supported(item["id"])
+        entry["implementation_evidence"] = capability_support_evidence(item["id"]) or {}
+        catalogue.append(entry)
     return {
         "manifest_version": MANIFEST_VERSION,
-        "manifest_catalogue": list(_BUILTIN_MANIFESTS.values()),
+        "manifest_catalogue": catalogue,
         "discovery_status": discovery.get("status", "unknown") if isinstance(discovery, dict) else "unknown",
         "discovered_capability_names": names,
         "capabilities": items,
