@@ -20,7 +20,7 @@ class HardwareDetectionTests(unittest.TestCase):
             "gpu": {"available": True, "memory_mb": 8192},
             "recommendations": {
                 "backend_mode": "cuda", "cpu_threads": 8,
-                "gpu_layers": 99, "context_size": 4096,
+                "gpu_layers": 99, "context_size": 4096, "parallel": 1,
                 "reason": "generic",
             },
         }
@@ -64,13 +64,13 @@ class HardwareDetectionTests(unittest.TestCase):
             hardware = detect_hardware()
             with self.assertRaises(ValueError):
                 save_hardware_settings(Path(directory), {
-                    "tuning_mode": "manual", "backend_mode": "cpu", "cpu_threads": 1, "gpu_layers": 20, "context_size": 4096,
+                    "tuning_mode": "manual", "backend_mode": "cpu", "cpu_threads": 1, "gpu_layers": 20, "context_size": 4096, "parallel": 1,
                 })
             with self.assertRaises(ValueError):
                 save_hardware_settings(Path(directory), {
                     "tuning_mode": "manual", "backend_mode": "auto", "cpu_threads": 1, "gpu_layers": 99, "context_size": 4096,
                 } if not hardware["gpu"]["available"] else {
-                    "backend_mode": "auto", "cpu_threads": 1, "gpu_layers": 99, "context_size": 999999,
+                    "tuning_mode": "manual", "backend_mode": "auto", "cpu_threads": 1, "gpu_layers": 99, "context_size": 999999, "parallel": 1, "parallel": 1,
                 })
 
 
