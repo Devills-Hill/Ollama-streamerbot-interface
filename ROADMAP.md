@@ -18,7 +18,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
 **Historical V1 roadmap completion: 98.24% (447/455 checklist items complete; V1.1 has its own separate validation checklist).**
-**V1.1 implementation:** The complete development checklist, including the Finvista-inspired responsive System workspace redesign, including the CPU-only fallback profile and event-specific reactions/tooltips, is implemented on `develop`. Regression coverage is present but has not been executed. Only the V1.1 validation/acceptance checklist remains; V1.1 has not been merged to `main` or deployed. See [ROADMAP_V1.1.md](ROADMAP_V1.1.md) for the remaining validation checklist.
+**V1.1 implementation:** The complete development checklist, including the Finvista-inspired responsive System workspace redesign, including the CPU-only fallback profile and event-specific reactions/tooltips, is implemented on `develop`. Regression coverage is present but has not been executed. Only the V1.1 validation/acceptance checklist remains; V1.1 has not been merged to `main` and is deployed only to the operator's test installation. See [ROADMAP_V1.1.md](ROADMAP_V1.1.md) for the remaining validation checklist.
 
 
 ### V1.1 develop installation smoke check — December 15, 2026
