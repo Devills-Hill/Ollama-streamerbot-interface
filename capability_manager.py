@@ -3,6 +3,10 @@ from __future__ import annotations
 
 import json
 
+from capability_contracts import builtin_capability_manifests
+
+_BUILTIN_MANIFESTS = {item["id"]: item for item in builtin_capability_manifests()}
+
 MANIFEST_VERSION = 1
 
 
@@ -65,9 +69,13 @@ def build_capability_manifest(
             state = "unavailable"
         else:
             state = "active"
+        manifest = _BUILTIN_MANIFESTS.get(identifier, {})
         items.append({
             "id": identifier,
-            "manifest_version": MANIFEST_VERSION,
+            "manifest_version": manifest.get("schema_version", MANIFEST_VERSION),
+            "capability_version": manifest.get("version", "unknown"),
+            "capability_type": manifest.get("type", "unknown"),
+            "required_permissions": manifest.get("permissions", []),
             "title": title,
             "state": state,
             "supported": True,
@@ -148,6 +156,7 @@ def build_capability_manifest(
 
     return {
         "manifest_version": MANIFEST_VERSION,
+        "manifest_catalogue": list(_BUILTIN_MANIFESTS.values()),
         "discovery_status": discovery.get("status", "unknown") if isinstance(discovery, dict) else "unknown",
         "discovered_capability_names": names,
         "capabilities": items,
