@@ -171,9 +171,9 @@ def build_diagnostics(
         bottlenecks.append("At least 10% of recorded inference requests failed; review model readiness, memory pressure and recent runtime errors.")
     generated_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
     issues = []
-    def add_issue(component: str, severity: str, title: str, detail: str, remediation: str) -> None:
+    def add_issue(component: str, severity: str, title: str, detail: str, remediation: str, observed_at: str | None = None) -> None:
         issues.append({
-            "observed_at": generated_at, "component": component,
+            "observed_at": observed_at if isinstance(observed_at, str) and len(observed_at) <= 64 else generated_at, "component": component,
             "severity": severity, "title": title,
             "detail": detail, "remediation": remediation,
         })
@@ -193,10 +193,22 @@ def build_diagnostics(
         add_issue("Chatbot runtime", "info", "Runtime is stopped",
                   "No event processing is currently active.",
                   "Start the runtime only when ready to receive live events; use Offline Test Mode for safe previews.")
+    recent_errors = []
     if runtime.get("last_error"):
+        error_type = _safe_component_error(runtime.get("last_error")) or "RuntimeError"
+        error_timestamp = runtime.get("last_error_at")
         add_issue("Chatbot runtime", "warning", "Recent runtime error observed",
-                  "The runtime reports error type: " + (_safe_component_error(runtime.get("last_error")) or "unknown") + ". Raw exception text is intentionally withheld.",
-                  "Review the component status and recent audit events. If it persists, capture a fresh diagnostic report.")
+                  "The runtime reports error type: " + error_type + ". Raw exception text is intentionally withheld.",
+                  "Review the component status and recent audit events. If it persists, capture a fresh diagnostic report.",
+                  observed_at=error_timestamp)
+        recent_errors.append({
+            "observed_at": error_timestamp if isinstance(error_timestamp, str) and len(error_timestamp) <= 64 else generated_at,
+            "component": "Chatbot runtime",
+            "severity": "warning",
+            "error_type": error_type,
+            "detail": "Raw exception text is intentionally withheld.",
+            "remediation": "Review component status and recent safe audit events; capture a fresh report if the error persists.",
+        })
     data_disk = resources.get("application_data_disk")
     if isinstance(data_disk, dict) and data_disk.get("free_bytes", 0) < 5 * 1024**3:
         add_issue("Application storage", "warning", "Low application-data disk space",
@@ -217,6 +229,7 @@ def build_diagnostics(
         "resources": resources,
         "inference_metrics": inference_metrics,
         "bottlenecks": bottlenecks,
+        "recent_errors": recent_errors,
         "recent_events": _recent_audit_events(Path(audit_file)),
         "issues": issues,
         "warnings": warnings,
