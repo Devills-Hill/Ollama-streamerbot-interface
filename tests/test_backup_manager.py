@@ -88,6 +88,28 @@ class BackupManagerTests(unittest.TestCase):
             self.assertTrue(restored["backups_preserved"])
             self.assertFalse(restored["runtime_restarted"])
 
+    def test_inspection_and_restore_accept_generated_backup_filename(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "settings.json").write_text('{"value":"before"}', encoding="utf-8")
+            snapshot = create_backup(root)
+            self.assertRegex(snapshot["filename"], r"^nr5-data-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}\\.tar\\.gz$")
+            self.assertEqual(inspect_backup(root, snapshot["filename"])["integrity"], "verified")
+            (root / "settings.json").write_text('{"value":"after"}', encoding="utf-8")
+            restore_backup(root, snapshot["filename"])
+            self.assertEqual(json.loads((root / "settings.json").read_text())["value"], "before")
+
+    def test_restore_preserves_current_network_allowlist(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "settings.json").write_text('{"value":"before"}', encoding="utf-8")
+            allowlist = root / "allowed-networks.json"
+            allowlist.write_text('{"cidrs":["192.0.2.0/24"]}', encoding="utf-8")
+            snapshot = create_backup(root)
+            allowlist.write_text('{"cidrs":["198.51.100.0/24"]}', encoding="utf-8")
+            restore_backup(root, snapshot["filename"])
+            self.assertEqual(allowlist.read_text(encoding="utf-8"), '{"cidrs":["198.51.100.0/24"]}')
+
     def test_restore_rejects_unknown_backup_without_mutating_data(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
