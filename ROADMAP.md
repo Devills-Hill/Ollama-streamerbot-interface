@@ -2019,3 +2019,10 @@ Prompt draft mutations now use a shared re-entrant lock across read/modify/write
 - [x] Improve category heading readability with larger, heavier, higher-contrast labels across desktop and mobile navigation.
 - [x] Increase fixed sidebar top clearance to separate the brand from the Overview group and prevent crowding.
 - [x] Add UI source-contract coverage. Browser visual acceptance and automated regression execution remain pending; no deployment or merge to main.
+
+
+### December 15, 2026 — Sidebar category hierarchy and indentation
+
+- [x] Increase desktop category labels to a more prominent 0.88rem, heavier weight and clearer line spacing; slightly enlarge mobile category labels as well.
+- [x] Indent each destination beneath its category heading on desktop and mobile, making the title-to-items hierarchy visually explicit without changing navigation behaviour.
+- [x] Add source-contract regression coverage for the heading scale and nested indentation. Browser visual acceptance and automated regression execution remain pending; no deployment, merge to main or GitHub Actions.
