@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import stat
@@ -16,6 +17,17 @@ _MAX_ITEMS = 24
 _MAX_ITEM_CHARS = 200
 _MAX_FILE_BYTES = 64 * 1024
 _MAX_CONTEXT_CHARS = 2600
+
+
+def _safe_timestamp(value: object) -> float:
+    """Normalize corrupt/non-finite persisted timestamps without breaking digest reads."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return 0.0
+    try:
+        timestamp = float(value)
+    except (OverflowError, ValueError):
+        return 0.0
+    return timestamp if math.isfinite(timestamp) else 0.0
 
 def _safe(text: str) -> bool:
     if not text or len(text) > 1000:
@@ -60,7 +72,7 @@ def _read(path: Path, retention_days: int) -> list[dict[str, Any]]:
             result.append({
                 "role": item["role"], "speaker": str(item.get("speaker") or "")[:60],
                 "content": item["content"][:_MAX_ITEM_CHARS],
-                "timestamp": float(item.get("timestamp", 0)),
+                "timestamp": _safe_timestamp(item.get("timestamp", 0)),
             })
     return result
 
