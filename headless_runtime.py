@@ -783,7 +783,18 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     return clean
         return ""
 
+    def _model_inference_settings(self, settings: dict[str, Any]) -> dict[str, Any]:
+        """Apply the active GGUF's optional overrides consistently to every inference path."""
+        try:
+            return apply_model_parameters(
+                settings, self.data_dir, os.environ.get("MODEL_FILE", "")
+            )
+        except (OSError, ValueError):
+            self._log("Per-model inference settings are invalid; using global settings for this request.")
+            return dict(settings)
+
     def _generate_scene_reaction(self, settings: dict[str, Any], scene_name: str) -> str:
+        settings = self._model_inference_settings(settings)
         scene = scene_name or "an OBS scene change (scene name not supplied)"
         system = self.build_character_prompt(
             configured_state=str(settings.get("personality_state", "auto")),
@@ -1023,6 +1034,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 self._log(f"Proactive message skipped: {type(exc).__name__}")
 
     def _generate_proactive(self, settings: dict[str, Any]) -> str:
+        settings = self._model_inference_settings(settings)
         if settings.get("stream_memory_enabled") is not True:
             return ""
         with self._lock:
@@ -1371,13 +1383,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 raise ValueError("Unsupported or invalid structured command context.")
         if not self.connected.is_set():
             raise ConnectionError("Number 5 runtime is not connected to Streamer.bot.")
-        try:
-            settings = apply_model_parameters(
-                self.settings_provider(), self.data_dir, os.environ.get("MODEL_FILE", "")
-            )
-        except (OSError, ValueError):
-            self._log("Per-model inference settings are invalid; using global settings for this request.")
-            settings = self.settings_provider()
+        settings = self._model_inference_settings(self.settings_provider())
         with self._inference_lock:
             with self._lock:
                 if not self.connected.is_set():
