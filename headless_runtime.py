@@ -779,11 +779,15 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             return "No additional event details were supplied."
         allowed = {
             "username", "user", "displayname", "login", "name", "viewer", "raider",
-            "frombroadcaster", "amount", "bits", "months", "tier", "rewardname",
-            "reward", "goal", "current", "target", "poll", "prediction", "title",
-            "duration", "scenename", "scene_name", "currentscene", "source",
-            "sourcename", "eventname", "gamename", "game", "streamtitle",
-            "count", "viewercount", "message", "text", "announcement", "description",
+            "userlogin", "userdisplayname", "frombroadcaster", "frombroadcasterusername",
+            "gifter", "giftername", "recipient", "recipientname", "receiver", "receivername",
+            "amount", "bits", "months", "streakmonths", "cumulativemonths", "tier",
+            "subplan", "subscriptiontier", "giftcount", "viewers", "raidviewercount",
+            "rewardname", "rewardtitle", "reward", "goal", "current", "target", "poll",
+            "prediction", "title", "duration", "scenename", "scene_name", "currentscene",
+            "source", "sourcename", "eventname", "gamename", "game", "streamtitle",
+            "count", "viewercount", "message", "resubmessage", "text", "announcement",
+            "description", "donation", "currency", "total",
         }
         values: list[str] = []
         def visit(item: Any, depth: int = 0) -> None:
@@ -793,6 +797,12 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 for key, value in item.items():
                     normalized = re.sub(r"[^a-z0-9]", "", str(key).casefold())
                     if normalized not in allowed:
+                        if isinstance(value, dict):
+                            visit(value, depth + 1)
+                        elif isinstance(value, list):
+                            for nested in value[:5]:
+                                if isinstance(nested, (dict, list)):
+                                    visit(nested, depth + 1)
                         continue
                     if isinstance(value, (str, int, float)) and not isinstance(value, bool):
                         clean = " ".join(str(value).split())
@@ -834,6 +844,48 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             self._log("Per-model inference settings are invalid; using global settings for this request.")
             return dict(settings)
 
+    @staticmethod
+    def _event_reaction_guidance(source: str, event_type: str) -> str:
+        """Describe the social intent for each known event family."""
+        name = re.sub(r"[^a-z0-9]", "", str(event_type or "").casefold())
+        if "follow" in name:
+            return "Thank the follower by their display name and welcome them briefly."
+        if any(x in name for x in ("resub", "subscriptionrenew", "subrenew")):
+            return "Thank the subscriber by name for continuing their support; mention a supplied month/streak count."
+        if any(x in name for x in ("giftsub", "giftbomb", "massgift")):
+            return "Thank the GIFT-GIVER by name, not the recipient as though they paid; mention supplied gift count/recipient."
+        if any(x in name for x in ("subscription", "subscribe", "newsub", "subscribed", "sub")):
+            return "Thank the subscriber by name and acknowledge the subscription; mention tier only when supplied."
+        if "raid" in name:
+            return "Thank the RAIDER by name and welcome their incoming community; mention supplied viewer count. Do not confuse raider and viewers."
+        if any(x in name for x in ("cheer", "bits")):
+            return "Thank the person who cheered by name and acknowledge the supplied Bits amount."
+        if any(x in name for x in ("superchat", "supersticker", "donation", "donordrive", "kofi", "tip")):
+            return "Thank the donor/sender by name and mention the supplied amount/currency only when present."
+        if any(x in name for x in ("rewardredemption", "channelpoint", "redeem")):
+            return "Address the redeemer by name, acknowledge the supplied reward, and respond to its request only when clear and safe."
+        if "shoutout" in name:
+            return "Acknowledge the person/channel actually named; do not claim they are present unless the payload says so."
+        if "hypetrain" in name:
+            return "Celebrate collective community effort; mention supplied level/progress, not an invented individual."
+        if any(x in name for x in ("poll", "prediction", "goal")):
+            return "Acknowledge the poll/prediction/goal and invite participation using supplied details."
+        if any(x in name for x in ("streamonline", "streamstarted", "streamingstarted", "livestart")):
+            return "Give the room a short in-character opening welcome."
+        if any(x in name for x in ("streamoffline", "streamstopped", "streamingstopped", "livestop")):
+            return "Give the room a brief, warm sign-off."
+        if any(x in name for x in ("adbreak", "commercial", "adstarted")):
+            return "At most make a dry, context-aware aside; never praise advertisements."
+        if any(x in name for x in ("scenechange", "sourcevisibility", "recordingstart", "recordingstop")):
+            return "Make a short production-aware aside using the supplied scene/source name; never claim to see it."
+        if any(x in name for x in ("streamupdate", "titlechanged", "gamechanged", "categorychanged")):
+            return "Acknowledge supplied new stream title/category/game values; do not invent gameplay."
+        if any(x in name for x in ("userbanned", "banned", "timeout", "timedout", "unbanned")):
+            return "Stay neutral and brief; do not celebrate punishment or speculate about the reason."
+        if any(x in name for x in ("message", "chat")):
+            return "Do not duplicate normal chat replies or expose private/deleted message content."
+        return f"A {str(source)[:40]} event occurred. Acknowledge only what the supplied details establish; thank a person only when clearly identified, never guess who caused it."
+
     def _generate_event_reaction(
         self, settings: dict[str, Any], source: str, event_type: str,
         event_data: dict[str, Any] | None = None,
@@ -860,6 +912,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             "For advertisements/ad breaks, do not praise the ads or act excited that commercials "
             "are coming; make a light, context-aware aside only if it genuinely fits. If there is "
             "no worthwhile thing to say, output exactly [SKIP].\n"
+            "EVENT-SPECIFIC SOCIAL INTENT: " + self._event_reaction_guidance(source, event_type) + "\n"
+            "For support events, thank the person responsible using their supplied display name. "
+            "If a name is missing, acknowledge the event without inventing one. Never thank the wrong participant.\n"
             f"Event source: {str(source)[:40]}\n"
             f"Event type: {str(event_type)[:80]}\n"
             f"Event family: {category}\n"
