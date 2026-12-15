@@ -15,7 +15,7 @@
 - [x] Implement the first non-disruptive Backup Centre slice: authenticated inventory and on-demand application-data backup, atomic archive publication, mode-0700 backup directory/mode-0600 archive permissions, a versioned manifest with per-file SHA-256 digests verified on creation and inventory, gzip/tar readability validation, symlink exclusion, bounded file/size limits, and recursive-backup exclusion. Models are deliberately excluded. UI, API and focused regression tests added; test execution and target-browser verification remain pending.
 - [x] Implement guarded restore: authenticated archive inspection verifies the schema, safe member paths and every file SHA-256; restore requires the chatbot runtime to be stopped and an explicit typed confirmation, creates a verified pre-restore checkpoint, stages and transactionally replaces application-data files with rollback on installation failure, preserves the backups folder and model volume, and never restarts services implicitly. UI and API controls added; execution and target-host acceptance remain pending.
 
-**Current V1.1 implementation status:** stable baseline aligned. Backup Centre, privacy-safe diagnostics, central permission controls, persistent global emergency stop and secret-free configuration profiles/templates are implemented on `develop`. Focused/full automated test execution and browser/target-host acceptance remain pending by operator request. No V1.1 code has been deployed to production.
+**Current V1.1 implementation status:** stable baseline aligned. Backup Centre (including opt-in scheduled backups/retention), privacy-safe diagnostics, central permission controls, persistent global emergency stop and secret-free configuration profiles/templates are implemented on `develop`. Focused/full automated test execution and browser/target-host acceptance remain pending by operator request. No V1.1 code has been deployed to production.
 
 ---
 
@@ -28,6 +28,13 @@
 - [x] Add persistent global emergency stop with a dashboard-wide alert. Shared outbound-effect locking serializes stop activation with SendMessage/DoAction requests; queued work is invalidated/drained, in-flight inference is blocked at its send boundary, and offline local previews remain available.
 - [x] Add focused backup, diagnostics, permission, emergency-stop and runtime regression tests. **No tests have been executed**, as requested; all execution/browser/target-host acceptance remains in the final validation phase.
 - [x] Package new modules in the backend image definition. No image was built, no service was deployed/restarted, and no production data/model volume was accessed.
+
+### December 15, 2026 — Scheduled backup automation
+
+- [x] Add an opt-in background scheduler with 6-hour, 12-hour, daily, 2-day and weekly intervals; scheduling remains disabled by default and the first run occurs only after the configured interval.
+- [x] Add configurable retention (3–60 verified archives) that prunes only validated application-data backup archives; it never touches model files, Docker volumes or unrelated files.
+- [x] Add authenticated schedule read/save API, audit metadata, System-tab controls, atomic private schedule persistence and a daemon scheduler that does not stop or restart the bot.
+- [x] Add focused scheduler regression coverage and backend image packaging coverage. Tests remain unexecuted by request; no build or deployment performed.
 
 ### December 15, 2026 — Configuration profiles
 
@@ -204,7 +211,7 @@ The following capabilities extend the configuration work above. Their checklist 
 
 - [x] Provide a dashboard view of available backups, timestamps, sizes, included data and integrity status, with per-backup inspection.
 - [x] Support on-demand backups of persisted application configuration/personality guidance and supported viewer-memory/continuity data. Profiles will join the backup inventory when the profile feature is implemented.
-- [ ] Support optional scheduled backups with configurable frequency and retention limits.
+- [x] Support optional scheduled backups with configurable frequency (6 hours to 7 days) and bounded retention (3–60 verified archives); disabled by default, first run after the selected interval. Scheduler and retention regression tests added; execution pending.
 - [x] Provide restore-point selection and a pre-restore inspection/confirmation summary of archived files.
 - [x] Validate backup format/schema, safe paths and every file digest before restore; provide a read-only inspection step.
 - [x] Create and verify a safety backup of current state before any restore operation.
