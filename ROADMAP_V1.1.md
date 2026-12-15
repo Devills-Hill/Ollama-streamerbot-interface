@@ -712,3 +712,11 @@ These remain host/operator responsibilities unless a future, separately secured 
 V1.1 is not complete merely because controls exist. It is complete when the repository-wide settings inventory has been reconciled, every supported application setting has an appropriate UI surface, changes persist and validate safely, restart requirements are explicit and narrowly applied, existing installations upgrade without losing configuration/data, and the acceptance suite plus clean-install/upgrade walkthrough pass.
 
 **Release note:** V1.1 is under active development on `develop`. These changes are not in `main` and have not been deployed; the current production bot, running containers, persistent volumes and model files remain untouched.
+
+## Capability discovery runtime import hotfix — December 15, 2026
+
+- [x] Diagnose the deployed capability-refresh HTTP 500 from the backend logs: a duplicated `_last_error_at` assignment in `headless_runtime.py` had excess indentation, raising `IndentationError` while importing `HeadlessChatbotRuntime`. This also prevented automatic chatbot startup.
+- [x] Remove the malformed duplicate assignment. Keep the existing capability-discovery failure isolation and read-only discovery contract unchanged; action execution remains disabled.
+- [ ] Pull the hotfix on the test host, rebuild the backend candidate, create and verify a data checkpoint, deploy backend-only with rollback available, and confirm the runtime starts.
+- [ ] Verify capability refresh returns a structured discovery result (including partial/unavailable endpoint statuses where appropriate) against the installed Streamer.bot version.
+- [ ] Run the targeted capability-discovery regression and full isolated test suite. No tests have been executed for this hotfix yet.
