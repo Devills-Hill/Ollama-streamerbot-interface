@@ -285,7 +285,7 @@ class WebSettingsTests(unittest.TestCase):
         self.assertLess(stop.index("with RUNTIME_LOCK:"), stop.index("runtime.stop()"))
         restore = source.split('if self.path == "/api/v1/backups/restore":', 1)[1].split('if self.path == "/api/v1/viewer-digests/item":', 1)[0]
         lifecycle_lock = restore.index("with RUNTIME_LOCK:")
-        settings_lock = restore.index("with SETTINGS_LOCK:")
+        settings_lock = restore.index("with (SETTINGS_LOCK")
         restore_call = restore.index("restore_backup(DATA_DIR, payload[\"filename\"])")
         self.assertLess(lifecycle_lock, settings_lock)
         self.assertLess(settings_lock, restore_call)
