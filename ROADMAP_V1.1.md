@@ -122,6 +122,12 @@
 - [x] Ensure the active model's overrides are consistently applied to addressed chat inference, proactive generation, offline OBS scene-reaction previews and the local prompt preview; invalid stored overrides fall back to global settings with a safe log message.
 - [x] Add regression coverage proving selected-model overrides merge over global defaults and do not leak to another model. Test execution remains deferred until the final validation phase.
 
+### December 15, 2026 — Inference performance diagnostics reconciliation
+
+- [x] Verify that the analytics collector records llama.cpp prompt/generation throughput when `timings` are returned, token counts when usage is returned, and request latency/success/failure aggregates.
+- [x] Verify that diagnostics surfaces those aggregates alongside bounded runtime context use and detected hardware/container/disk resource information, with unavailable measurements left unset rather than fabricated.
+- [x] Mark the performance/diagnostics checklist complete based on existing implementation. Analytics resource-trend graphs remain a separate outstanding item.
+
 ## Product goal
 
 Make the dashboard the primary, understandable control surface for Number 5. Every application setting and supported setup choice should be discoverable in the UI, documented in plain language, validated, persisted, and clearly indicate whether it takes effect immediately or requires a controlled service restart.
@@ -138,7 +144,7 @@ The UI must distinguish application configuration from host/container infrastruc
 - [x] Expose CPU thread count with a container-aware detected default and bounded validation.
 - [x] Expose context size with selected-GGUF context-limit validation and available-memory-aware warnings.
 - [x] Show detected CPU, GPU, visible/container memory and VRAM where exposed; report desired/applied inference backend and allocation separately.
-- [ ] Show inference performance/diagnostics such as prompt and generation throughput, latency, context use and resource use when available.
+- [x] Show inference performance/diagnostics when reported: prompt/generation throughput and token usage from llama.cpp timing/usage fields, aggregate latency and failures, bounded context usage, and CPU/GPU/container/disk resource indicators. Unreported token/timing fields remain explicitly unavailable rather than estimated.
 - [ ] Expose supported llama.cpp server/runtime options with descriptions, defaults, validation and compatibility checks.
 - [x] Clearly identify hardware settings that require llama.cpp restart and provide the controlled llama-only apply helper; the dashboard never restarts the backend or unrelated services.
 - [x] Never delete or recreate model/data volumes as part of applying hardware settings.
