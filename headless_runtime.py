@@ -97,6 +97,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self.last_chat_activity = 0.0
         self.proactive_times: list[float] = []
         self.event_reaction_times: list[float] = []
+        self.event_reaction_last_by_key: dict[str, float] = {}
         self.proactive_worker: threading.Thread | None = None
         self._proactive_sent = 0
         self._event_reactions_sent = 0
@@ -1001,17 +1002,20 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             return
         category = self._event_category(event_type)
         now = time.monotonic()
-        cooldown = self._bounded_int_setting(settings, "event_reaction_cooldown_seconds", 120, 1, 86400)
-        cap = self._bounded_int_setting(settings, "event_reaction_max_per_hour", 2, 0, 60)
+        cooldown = self._bounded_int_setting(settings, "event_reaction_cooldown_seconds", 10, 1, 86400)
+        cap = self._bounded_int_setting(settings, "event_reaction_max_per_hour", 20, 0, 60)
         with self._lock:
             if expected_generation is not None and expected_generation != self.session_generation:
                 return
             self.event_reaction_times = [stamp for stamp in self.event_reaction_times if now - stamp < 3600]
-            if cap == 0 or (self.event_reaction_times and now - self.event_reaction_times[-1] < cooldown):
+            event_key = f"{source.casefold()}/{event_type.casefold()}"
+            last_event_reaction = self.event_reaction_last_by_key.get(event_key, 0.0)
+            if cap == 0 or (last_event_reaction and now - last_event_reaction < cooldown):
                 return
             if len(self.event_reaction_times) >= cap:
                 return
             self.event_reaction_times.append(now)
+            self.event_reaction_last_by_key[event_key] = now
             generation = self.session_generation
 
         def send() -> None:
