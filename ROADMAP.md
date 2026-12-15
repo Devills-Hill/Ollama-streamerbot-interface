@@ -1928,3 +1928,7 @@ Fixed the GGUF inspector's overly restrictive 100,000-entry array rejection. Lar
 ### December 15, 2026 — V1.1 scheduled-backup timestamp validation
 
 The backup scheduler now rejects persisted timestamps without an explicit timezone offset, and caps timestamp text length before parsing. This prevents malformed-but-parseable schedule state from reaching the scheduler's due-time comparison and repeatedly failing in its background worker. Regression coverage added; tests remain unexecuted pending final validation. No deployment, merge to `main` or GitHub Actions were performed.
+
+### December 15, 2026 — V1.1 concurrent model-override persistence
+
+Per-model override updates now hold a shared re-entrant lock across the complete read/modify/atomic-write transaction. Full model-override replacement used by configuration imports and profile application uses the same lock, preventing simultaneous dashboard updates from silently losing another model's changes within the running application process. Added a concurrent-save regression test; execution remains deferred to final validation. No deployment, merge to `main` or GitHub Actions were performed.
