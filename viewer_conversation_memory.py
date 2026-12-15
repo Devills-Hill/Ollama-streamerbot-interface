@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 _LOCK = threading.RLock()
+VIEWER_CONVERSATION_MEMORY_LOCK = _LOCK
 _MAX_BYTES = 512 * 1024
 _MAX_MESSAGES = 100
 _MAX_CONTEXT_MESSAGES = 16
