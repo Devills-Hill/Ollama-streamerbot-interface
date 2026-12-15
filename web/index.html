@@ -995,11 +995,12 @@ async function refreshCapabilities(){
   const result=await api("/api/v1/capabilities");const root=$("capabilities-list");root.replaceChildren();
   (result.capabilities||[]).forEach(item=>{
    const card=document.createElement("article");card.className="card";
-   const title=document.createElement("strong");title.textContent=item.title+" · "+item.state.toUpperCase();card.appendChild(title);
+   const title=document.createElement("strong");title.textContent=item.title+" · "+item.state.toUpperCase()+" · v"+(item.capability_version||"unknown");card.appendChild(title);
    const detail=document.createElement("p");detail.className="muted";detail.textContent=item.description;card.appendChild(detail);
    if(item.blocked_reason){const reason=document.createElement("p");reason.className="muted";reason.textContent="Blocked: "+item.blocked_reason;card.appendChild(reason)}
    const deps=document.createElement("p");deps.className="muted";deps.textContent="Dependencies: "+(item.dependencies.length?item.dependencies.join(", "):"none");card.appendChild(deps);
    const scope=document.createElement("p");scope.className="muted";scope.textContent="Permission scope: "+(item.permission_scope||"not specified");card.appendChild(scope);
+   const manifest=document.createElement("p");manifest.className="muted";manifest.textContent="Capability type: "+(item.capability_type||"unknown")+" · required permissions: "+((item.required_permissions||[]).join(", ")||"none");card.appendChild(manifest);
    const health=document.createElement("p");health.className="muted";health.textContent="Health: "+(item.health||"unknown")+" · "+(item.configured?"configured":"not configured");card.appendChild(health);
    if(item.last_successful_operation){const last=document.createElement("p");last.className="muted";last.textContent="Last successful operation: "+item.last_successful_operation;card.appendChild(last)}
    const action=document.createElement("button");action.className="secondary";action.textContent="Open "+item.control;action.onclick=()=>activateTab(item.control==="Models"?"models":item.control==="Streamer.bot"?"streamerbot":"system");card.appendChild(action);
