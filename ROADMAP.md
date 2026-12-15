@@ -1,5 +1,8 @@
 # Saint Prototypr NR5 — Roadmap
 
+**V1.1 progress:** confirmed and regression-covered per-endpoint Streamer.bot capability failure isolation: unavailable optional discovery does not prevent independent event/action/trigger discovery. Test execution remains pending. See [ROADMAP_V1.1.md](ROADMAP_V1.1.md).
+
+
 **V1.1 progress:** added authenticated, read-only cross-setting compatibility diagnostics in the settings inventory. The dashboard now explains conflicting or suppressed combinations without silently changing configuration; regression coverage was added but not executed. See [ROADMAP_V1.1.md](ROADMAP_V1.1.md).
 
 
