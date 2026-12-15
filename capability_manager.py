@@ -31,7 +31,7 @@ _IMPLEMENTATION_EVIDENCE = {
 def capability_support_evidence(identifier: str) -> dict | None:
     manifest = _BUILTIN_MANIFESTS.get(identifier)
     evidence = _IMPLEMENTATION_EVIDENCE.get(identifier)
-    if not manifest or manifest.get("supported") is not True or not evidence:
+    if not manifest or manifest.get("supported", True) is not True or not evidence:
         return None
     return dict(evidence)
 
