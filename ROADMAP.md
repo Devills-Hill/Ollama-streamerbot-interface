@@ -14,6 +14,10 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 **V1.1 implementation:** The four code-review fixes and regression tests are now present on `develop`. Test execution and the remaining validation/acceptance checklist are still outstanding. V1.1 has not been merged to `main` or deployed. See [ROADMAP_V1.1.md](ROADMAP_V1.1.md) for the remaining validation checklist.
 
 
+### V1.1 profile apply-timing correction — December 15, 2026
+
+Aligned saved-profile preview with the settings inventory: model changes request model reload rather than runtime restart, and legacy `num_ctx` changes do not request restart. Added regression coverage; tests remain pending.
+
 ### V1.1 Prompt Lab draft-limit correction — December 15, 2026
 
 Fixed a malformed filename regex in Prompt Lab draft counting. Valid existing drafts were ignored by the 100-draft cap, allowing the cap to be bypassed. Added a regression test for 100 existing draft files; test execution remains pending.
