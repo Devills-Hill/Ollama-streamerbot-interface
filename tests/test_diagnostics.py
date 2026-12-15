@@ -1,0 +1,56 @@
+"""Privacy and status-shape tests for read-only diagnostics."""
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from diagnostics import build_diagnostics
+
+
+class DiagnosticsTests(unittest.TestCase):
+    def test_diagnostics_omit_private_runtime_fields_and_raw_errors(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            audit = root / "audit.jsonl"
+            audit.write_text(json.dumps({
+                "timestamp": "2026-12-15T12:00:00Z",
+                "event": "runtime_started",
+                "metadata": {"viewer_id": "123456", "message": "private text"},
+            }) + "\n", encoding="utf-8")
+            result = build_diagnostics(
+                runtime={
+                    "running": True, "connected": False, "last_error": "RuntimeError: token=secret",
+                    "recent_logs": ["private chat message"], "current_viewer": "123456",
+                    "handled_events": 3, "replies_sent": 1,
+                },
+                llama={"connected": True, "reachable": True, "state": "ready", "models": ["private-model-id"]},
+                streamerbot={"connected": False, "target": "host.docker.internal:8080", "error": "secret"},
+                capabilities={"status": "failed", "capabilities": {"GetInfo": {"status": "ok", "error": "secret"}}},
+                data_dir=root, model_dir=root, audit_file=audit,
+            )
+            encoded = json.dumps(result)
+            self.assertNotIn("123456", encoded)
+            self.assertNotIn("private text", encoded)
+            self.assertNotIn("private chat message", encoded)
+            self.assertNotIn("token=secret", encoded)
+            self.assertNotIn("private-model-id", encoded)
+            self.assertEqual(result["components"]["chatbot_runtime"]["last_error_type"], "RuntimeError")
+            self.assertEqual(result["recent_events"][0]["event"], "runtime_started")
+            self.assertTrue(result["read_only"])
+
+    def test_diagnostics_report_ready_components_without_warnings(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            result = build_diagnostics(
+                runtime={"running": True, "connected": True, "offline_mode": False},
+                llama={"connected": True, "reachable": True, "state": "ready", "models": ["model"]},
+                streamerbot={"connected": True, "target": "host:8080"},
+                capabilities={"status": "ready", "capabilities": {}},
+                data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
+            )
+            self.assertEqual(result["overall"], "healthy")
+            self.assertEqual(result["warnings"], [])
+
+
+if __name__ == "__main__":
+    unittest.main()
