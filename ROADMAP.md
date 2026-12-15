@@ -1940,3 +1940,7 @@ Hardened runtime settings loading against extremely large JSON integers supplied
 ### December 15, 2026 — V1.1 backup manifest resource bound
 
 Hardened backup inspection and restore validation against oversized embedded manifests. The manifest's declared tar size is checked before reading, and parsing uses a bounded read with a 16 MiB ceiling. This prevents a crafted archive from forcing unbounded JSON allocation during inventory or restore validation. Added a focused regression test; execution remains deferred. No deployment, merge to `main` or GitHub Actions were performed.
+
+### December 15, 2026 — V1.1 conversation timestamp recovery
+
+Hardened persisted viewer and channel conversation readers so malformed, overflowing or non-finite timestamps no longer abort memory retrieval and runtime context assembly. Invalid timestamps are normalized to a neutral zero value; valid timestamps retain chronological ordering. Added regression tests for viewer history/digests and channel digests. Tests remain deferred; no deployment, merge to `main` or GitHub Actions.
