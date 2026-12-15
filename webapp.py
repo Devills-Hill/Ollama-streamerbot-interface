@@ -1894,7 +1894,7 @@ class Handler(BaseHTTPRequestHandler):
                             except Exception:
                                 atomic_save_settings(current)
                                 if profile.get("hardware"):
-                                    save_hardware_settings(DATA_DIR, current_hardware)
+                                    save_hardware_settings(DATA_DIR, current_hardware, hardware=hardware_dashboard_snapshot()["hardware"])
                                 if profile.get("character_profile"):
                                     save_character_profile(DATA_DIR, current_character)
                                 if profile.get("model_parameters"):
