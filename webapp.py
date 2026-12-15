@@ -243,7 +243,7 @@ SETTING_BOUNDS = {
     "trait_sarcasm": (0, 100), "trait_friendliness": (0, 100),
     "trait_eccentricity": (0, 100), "humour_level": (0, 100),
 }
-SETTING_RESTART_KEYS = {"model", "num_ctx", "stream_url", "stream_events_json"}
+SETTING_RESTART_KEYS = {"model", "num_ctx", "stream_url", "stream_events_json", "bot_login"}
 
 
 def settings_inventory() -> list[dict]:
