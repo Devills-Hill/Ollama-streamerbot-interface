@@ -65,6 +65,72 @@ class BackupSchedulerTests(unittest.TestCase):
             (root / "backups" / "operator-notes.txt").write_text("keep", encoding="utf-8")
             self.assertTrue((root / "backups" / "operator-notes.txt").exists())
 
+
+    def test_schedule_save_cannot_overwrite_running_backup_completion(self):
+        import threading
+        from unittest.mock import patch
+        import backup_scheduler
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            completed_at = datetime.now(timezone.utc)
+            backup_started = threading.Event()
+            allow_backup_to_finish = threading.Event()
+            saver_read_finished = threading.Event()
+            errors = []
+
+            backup_scheduler._write(root / "backup-schedule.json", {
+                "enabled": True, "interval_hours": 6, "retention_count": 14,
+                "last_run_at": (completed_at - timedelta(hours=7)).isoformat(),
+                "last_filename": None,
+            })
+
+            real_read = backup_scheduler.read_backup_schedule
+            def tracked_read(path):
+                result = real_read(path)
+                saver_read_finished.set()
+                return result
+
+            def fake_backup(path):
+                backup_started.set()
+                if not allow_backup_to_finish.wait(5):
+                    raise TimeoutError("Test did not release the scheduled backup.")
+                return {"filename": "nr5-data-20261215T130000Z-12345678.tar.gz"}
+
+            def run_backup():
+                try:
+                    backup_scheduler.run_scheduled_backup_if_due(root, now=completed_at)
+                except Exception as exc:
+                    errors.append(exc)
+
+            def save_schedule():
+                try:
+                    backup_scheduler.save_backup_schedule(root, {
+                        "enabled": True, "interval_hours": 6, "retention_count": 10,
+                    })
+                except Exception as exc:
+                    errors.append(exc)
+
+            with patch.object(backup_scheduler, "create_backup", side_effect=fake_backup), \\
+                 patch.object(backup_scheduler, "read_backup_schedule", side_effect=tracked_read):
+                worker = threading.Thread(target=run_backup)
+                worker.start()
+                self.assertTrue(backup_started.wait(2))
+                saver = threading.Thread(target=save_schedule)
+                saver.start()
+                self.assertFalse(saver_read_finished.wait(0.2))
+                allow_backup_to_finish.set()
+                worker.join(3)
+                saver.join(3)
+
+            self.assertFalse(worker.is_alive())
+            self.assertFalse(saver.is_alive())
+            self.assertEqual(errors, [])
+            saved = read_backup_schedule(root)
+            self.assertEqual(saved["last_run_at"], completed_at.isoformat(timespec="seconds"))
+            self.assertEqual(saved["last_filename"], "nr5-data-20261215T130000Z-12345678.tar.gz")
+            self.assertEqual(saved["retention_count"], 10)
+
     def test_disabled_schedule_never_creates_backup(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
