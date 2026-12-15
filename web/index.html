@@ -929,6 +929,9 @@ async function refreshCapabilities(){
    const detail=document.createElement("p");detail.className="muted";detail.textContent=item.description;card.appendChild(detail);
    if(item.blocked_reason){const reason=document.createElement("p");reason.className="muted";reason.textContent="Blocked: "+item.blocked_reason;card.appendChild(reason)}
    const deps=document.createElement("p");deps.className="muted";deps.textContent="Dependencies: "+(item.dependencies.length?item.dependencies.join(", "):"none");card.appendChild(deps);
+   const scope=document.createElement("p");scope.className="muted";scope.textContent="Permission scope: "+(item.permission_scope||"not specified");card.appendChild(scope);
+   const health=document.createElement("p");health.className="muted";health.textContent="Health: "+(item.health||"unknown")+" · "+(item.configured?"configured":"not configured");card.appendChild(health);
+   if(item.last_successful_operation){const last=document.createElement("p");last.className="muted";last.textContent="Last successful operation: "+item.last_successful_operation;card.appendChild(last)}
    const action=document.createElement("button");action.className="secondary";action.textContent="Open "+item.control;action.onclick=()=>activateTab(item.control==="Models"?"models":item.control==="Streamer.bot"?"streamerbot":"system");card.appendChild(action);
    root.appendChild(card);
   });
