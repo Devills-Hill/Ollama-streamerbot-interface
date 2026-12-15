@@ -1298,6 +1298,31 @@ class HeadlessRuntimeTests(unittest.TestCase):
         )
 
 
+    def test_setup_event_preview_forces_offline_and_never_dispatches_external_effects(self):
+        with tempfile.TemporaryDirectory() as directory:
+            original_settings = {"offline_mode": False, "chat_output_enabled": True}
+            runtime = HeadlessChatbotRuntime(
+                settings_provider=lambda: original_settings,
+                llama_url="http://llama:8080/v1",
+                data_dir=Path(directory),
+            )
+            runtime.connection = Mock()
+            with patch.object(runtime, "_generate_scene_reaction", return_value="A safe local scene reaction.") as generate, \
+                 patch.object(runtime, "_record_offline_output") as record:
+                result = runtime.preview_offline_event_reaction("Test scene")
+            self.assertTrue(result["offline"])
+            self.assertFalse(result["external_effects"])
+            self.assertFalse(result["viewer_history_modified"])
+            self.assertFalse(result["stream_state_modified"])
+            self.assertEqual(result["event_type"], "OBS.SceneChanged")
+            generated_settings = generate.call_args.args[0]
+            self.assertTrue(generated_settings["offline_mode"])
+            self.assertFalse(generated_settings["chat_output_enabled"])
+            self.assertEqual(original_settings, {"offline_mode": False, "chat_output_enabled": True})
+            record.assert_called_once_with("setup event reaction", "A safe local scene reaction.")
+            runtime.connection.request.assert_not_called()
+
+
     def test_emergency_stop_blocks_runtime_chat_messages_and_queued_replies(self):
         with tempfile.TemporaryDirectory() as directory:
             runtime = HeadlessChatbotRuntime(
