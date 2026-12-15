@@ -1,0 +1,185 @@
+"""Hardware discovery and validated llama.cpp runtime configuration."""
+from __future__ import annotations
+
+import json
+import os
+import re
+import tempfile
+from pathlib import Path
+
+
+SCHEMA_VERSION = 1
+
+
+def _read_int(path: Path) -> int | None:
+    try:
+        value = path.read_text(encoding="ascii").strip()
+        return int(value) if value.isdigit() else None
+    except (OSError, ValueError):
+        return None
+
+
+def detect_hardware() -> dict:
+    cpu_model = ""
+    try:
+        for line in Path("/proc/cpuinfo").read_text(encoding="utf-8").splitlines():
+            if line.lower().startswith(("model name", "hardware")) and ":" in line:
+                cpu_model = line.split(":", 1)[1].strip()[:120]
+                if cpu_model:
+                    break
+    except OSError:
+        pass
+    total_ram = None
+    try:
+        for line in Path("/proc/meminfo").read_text(encoding="ascii").splitlines():
+            if line.startswith("MemTotal:"):
+                total_ram = int(line.split()[1]) * 1024
+                break
+    except (OSError, ValueError, IndexError):
+        pass
+    cgroup_limit = _read_int(Path("/sys/fs/cgroup/memory.max"))
+    cgroup_current = _read_int(Path("/sys/fs/cgroup/memory.current"))
+    if cgroup_limit is not None and total_ram is not None:
+        total_ram = min(total_ram, cgroup_limit)
+    cores = max(1, int(os.cpu_count() or 1))
+    gpu_name = os.environ.get("NVIDIA_GPU_NAME", "").strip()[:120]
+    gpu_uuid = os.environ.get("NVIDIA_GPU_UUID", "").strip()[:80]
+    try:
+        gpu_memory = int(os.environ.get("NVIDIA_GPU_MEMORY_MB", "0"))
+    except ValueError:
+        gpu_memory = 0
+    gpu_available = bool(gpu_name and re.fullmatch(r"GPU-[A-Za-z0-9-]+", gpu_uuid))
+    return {
+        "cpu": {"model": cpu_model or "Unknown CPU", "logical_cores": cores},
+        "memory": {
+            "total_bytes": total_ram,
+            "container_limit_bytes": cgroup_limit,
+            "container_current_bytes": cgroup_current,
+        },
+        "gpu": {
+            "available": gpu_available,
+            "name": gpu_name if gpu_available else "GPU details not exposed to backend",
+            "uuid": gpu_uuid if gpu_available else "",
+            "memory_mb": gpu_memory if gpu_available else None,
+            "source": "host preflight via nvidia-smi" if gpu_available else "not exposed",
+        },
+        "recommendations": {
+            "backend_mode": "cuda" if gpu_available else "auto",
+            "cpu_threads": max(1, min(cores, 8)),
+            "gpu_layers": 99 if gpu_available else 0,
+            "context_size": 4096,
+            "reason": "Conservative defaults; context and GPU offload should be adjusted only after considering model size and available memory.",
+        },
+    }
+
+
+def validate_hardware_settings(payload: object, hardware: dict | None = None) -> dict:
+    if not isinstance(payload, dict) or set(payload) != {"backend_mode", "cpu_threads", "gpu_layers", "context_size"}:
+        raise ValueError("Hardware settings require backend_mode, cpu_threads, gpu_layers and context_size.")
+    hardware = hardware or detect_hardware()
+    cores = int(hardware.get("cpu", {}).get("logical_cores", 1))
+    if payload["backend_mode"] not in {"auto", "cpu", "cuda"}:
+        raise ValueError("backend_mode must be auto, cpu or cuda.")
+    for key, minimum, maximum in (
+        ("cpu_threads", 1, max(1, cores)),
+        ("gpu_layers", 0, 99),
+        ("context_size", 512, 131072),
+    ):
+        value = payload[key]
+        if isinstance(value, bool) or not isinstance(value, int) or not minimum <= value <= maximum:
+            raise ValueError(f"{key} must be between {minimum} and {maximum}.")
+    if payload["backend_mode"] == "cpu" and payload["gpu_layers"] != 0:
+        raise ValueError("CPU mode requires gpu_layers=0.")
+    if payload["backend_mode"] == "cuda" and not hardware.get("gpu", {}).get("available"):
+        raise ValueError("CUDA mode is unavailable because the backend cannot confirm a configured GPU.")
+    if payload["backend_mode"] == "cuda" and payload["gpu_layers"] == 0:
+        raise ValueError("CUDA mode requires at least one GPU offload layer.")
+    if payload["backend_mode"] == "auto" and not hardware.get("gpu", {}).get("available") and payload["gpu_layers"] != 0:
+        raise ValueError("Without a detected GPU, automatic mode must use gpu_layers=0.")
+    return dict(payload)
+
+
+def _read_config(path: Path) -> dict | None:
+    if path.is_symlink():
+        raise ValueError("Hardware configuration must not be a symbolic link.")
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return None
+    if not isinstance(value, dict) or value.get("schema_version") != SCHEMA_VERSION:
+        raise ValueError("Hardware configuration schema is invalid or unsupported.")
+    return value
+
+
+def read_hardware_settings(data_dir: Path) -> dict:
+    hardware = detect_hardware()
+    stored = _read_config(Path(data_dir) / "inference-hardware.json")
+    if stored is None:
+        return validate_hardware_settings(hardware["recommendations"] | {
+            "backend_mode": hardware["recommendations"]["backend_mode"],
+        }, hardware)
+    return validate_hardware_settings(stored.get("settings"), hardware)
+
+
+def save_hardware_settings(data_dir: Path, payload: object) -> dict:
+    hardware = detect_hardware()
+    clean = validate_hardware_settings(payload, hardware)
+    root = Path(data_dir)
+    root.mkdir(parents=True, exist_ok=True)
+    path = root / "inference-hardware.json"
+    if path.is_symlink():
+        raise PermissionError("Hardware configuration must not be a symbolic link.")
+    fd, temporary = tempfile.mkstemp(prefix=".inference-hardware-", suffix=".tmp", dir=root)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump({"schema_version": SCHEMA_VERSION, "settings": clean}, handle, indent=2, sort_keys=True)
+            handle.write("\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.chmod(temporary, 0o600)
+        os.replace(temporary, path)
+    except Exception:
+        try:
+            os.unlink(temporary)
+        except OSError:
+            pass
+        raise
+    return clean
+
+
+def mark_hardware_applied(data_dir: Path, settings: dict) -> None:
+    root = Path(data_dir)
+    root.mkdir(parents=True, exist_ok=True)
+    path = root / "inference-hardware-applied.json"
+    if path.is_symlink():
+        raise PermissionError("Applied hardware marker must not be a symbolic link.")
+    fd, temporary = tempfile.mkstemp(prefix=".inference-hardware-applied-", suffix=".tmp", dir=root)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump({"schema_version": SCHEMA_VERSION, "settings": validate_hardware_settings(settings)}, handle, indent=2)
+            handle.write("\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.chmod(temporary, 0o600)
+        os.replace(temporary, path)
+    except Exception:
+        try:
+            os.unlink(temporary)
+        except OSError:
+            pass
+        raise
+
+
+def hardware_snapshot(data_dir: Path) -> dict:
+    hardware = detect_hardware()
+    desired = read_hardware_settings(data_dir)
+    applied_payload = _read_config(Path(data_dir) / "inference-hardware-applied.json")
+    applied = applied_payload.get("settings") if applied_payload else None
+    return {
+        "hardware": hardware,
+        "desired": desired,
+        "applied": applied,
+        "restart_required": applied != desired,
+        "apply_command": "bash docker-up.sh",
+        "scope": "llama.cpp inference container only; backend and persistent volumes are not restarted or modified by saving settings",
+    }
