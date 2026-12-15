@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 
 from backup_manager import create_backup, inspect_backup, list_backups, restore_backup
+from safety_controls import emergency_stop_active, set_emergency_stop
 
 
 class BackupManagerTests(unittest.TestCase):
@@ -95,6 +96,37 @@ class BackupManagerTests(unittest.TestCase):
             with self.assertRaises((ValueError, FileNotFoundError)):
                 restore_backup(root, "nr5-data-20000101T000000Z-00000000.tar.gz")
             self.assertEqual(json.loads(original.read_text()), {"keep": True})
+
+
+    def test_backup_excludes_dashboard_token_and_runtime_log(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "settings.json").write_text("{}", encoding="utf-8")
+            (root / "web-ui-token").write_text("do-not-export-this-token", encoding="utf-8")
+            (root / "runtime.log").write_text("private runtime log", encoding="utf-8")
+            result = create_backup(root)
+            with tarfile.open(root / "backups" / result["filename"], "r:gz") as archive:
+                names = archive.getnames()
+            self.assertNotIn("web-ui-token", names)
+            self.assertNotIn("runtime.log", names)
+
+    def test_restore_preserves_current_token_and_emergency_stop_state(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "settings.json").write_text('{"value":"old"}', encoding="utf-8")
+            (root / "web-ui-token").write_text("current-token", encoding="utf-8")
+            (root / "runtime.log").write_text("current log", encoding="utf-8")
+            set_emergency_stop(root, False)
+            snapshot = create_backup(root)
+            (root / "settings.json").write_text('{"value":"new"}', encoding="utf-8")
+            (root / "web-ui-token").write_text("rotated-token", encoding="utf-8")
+            (root / "runtime.log").write_text("new runtime log", encoding="utf-8")
+            set_emergency_stop(root, True)
+            restore_backup(root, snapshot["filename"])
+            self.assertEqual((root / "web-ui-token").read_text(), "rotated-token")
+            self.assertEqual((root / "runtime.log").read_text(), "new runtime log")
+            self.assertTrue(emergency_stop_active(root))
+            self.assertEqual(json.loads((root / "settings.json").read_text())["value"], "old")
 
 
 if __name__ == "__main__":
