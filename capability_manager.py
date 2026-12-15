@@ -48,7 +48,7 @@ def build_capability_manifest(
 
     add("local-inference", "Local llama.cpp inference", inference_ready, True, [],
         "Models", "Local model server readiness and loaded model availability.")
-    add("twitch-chat-output", "Twitch/chat output", chat_permission and not offline and not emergency_stop,
+    add("twitch-chat-output", "Twitch/chat output", chat_permission,
         inference_ready and bot_ready and not emergency_stop and not offline,
         ["local-inference", "streamerbot-connection"], "Central permissions",
         "Replies are sent only when chat output is allowed, runtime is connected and no safety override is active.",
@@ -56,14 +56,14 @@ def build_capability_manifest(
     add("streamerbot-connection", "Streamer.bot connection", bot_ready,
         streamerbot.get("connected") is True, [], "Streamer.bot",
         "Authenticated WebSocket and subscription readiness.")
-    add("event-reactions", "Streamer.bot event reactions", event_permission and selected_response_count > 0 and not emergency_stop,
-        bot_ready and bool(events), ["streamerbot-connection"], "Central permissions",
+    add("event-reactions", "Streamer.bot event reactions", event_permission and selected_response_count > 0,
+        bot_ready and bool(events) and (offline or (not emergency_stop and chat_permission)), ["streamerbot-connection"], "Central permissions",
         f"{selected_response_count} response event(s) configured; {len(events)} event subscription group(s).",
         "Emergency stop is active." if emergency_stop else "Enable event reactions and select response events.")
     add("obs-events", "OBS event integration", bool(events) and bot_ready,
         bot_ready and bool(events), ["streamerbot-connection"], "Streamer.bot",
         "OBS and other subscribed events are delivered through Streamer.bot.")
-    add("streamerbot-actions", "Allowlisted Streamer.bot actions", action_permission and bool(action_ids) and not emergency_stop and not offline,
+    add("streamerbot-actions", "Allowlisted Streamer.bot actions", action_permission and bool(action_ids),
         bot_ready and bool(action_ids) and not emergency_stop and not offline,
         ["streamerbot-connection"], "Central permissions",
         f"{len(action_ids)} allowlisted action(s); each execution requires explicit confirmation.",
@@ -72,7 +72,7 @@ def build_capability_manifest(
         True, [], "Central permissions", "Owner-controlled viewer memory with configured retention.")
     add("stream-memory", "Temporary stream memory", settings.get("stream_memory_enabled") is True,
         True, [], "Central permissions", "Ephemeral stream topic and context memory.")
-    add("proactive-messages", "Proactive messages", settings.get("proactive_enabled") is True and chat_permission and not offline and not emergency_stop,
+    add("proactive-messages", "Proactive messages", settings.get("proactive_enabled") is True,
         inference_ready and bot_ready and chat_permission and not offline and not emergency_stop,
         ["local-inference", "streamerbot-connection", "twitch-chat-output"], "Central permissions",
         "Rate-limited proactive chat output; disabled by default.",
