@@ -29,6 +29,13 @@
 - [x] Add focused backup, diagnostics, permission, emergency-stop and runtime regression tests. **No tests have been executed**, as requested; all execution/browser/target-host acceptance remains in the final validation phase.
 - [x] Package new modules in the backend image definition. No image was built, no service was deployed/restarted, and no production data/model volume was accessed.
 
+### December 15, 2026 — Prompt laboratory versioning
+
+- [x] Add update-in-place for saved prompt drafts while retaining a bounded history of the previous ten versions.
+- [x] Add exact typed-confirmation restore that restores a previous draft as a new version instead of rewinding or destroying history.
+- [x] Expose version metadata/history in the API and Personality-tab UI, including update and restore controls.
+- [x] Add regression coverage for update, restore, bounded history and secret-field rejection. Tests remain unexecuted by request.
+
 ### December 15, 2026 — Versioned capability catalogue
 
 - [x] Expand the read-only capability catalogue to include the GGUF model manager and expose versioned manifest metadata, dependency readiness, configured/enabled state, health, control destination and explicit permission scope.
@@ -264,13 +271,13 @@ The following capabilities extend the configuration work above. Their checklist 
 
 ### 13. Prompt laboratory and response preview — High
 
-- [ ] Provide a sandbox for drafting character instructions, owner guidance and supported prompt components without immediately changing the live bot.
-- [ ] Preview the effective prompt with system-owned identity/safety instructions protected and secrets/private viewer data excluded.
-- [ ] Run test prompts against the selected local model and show generated responses without posting to Twitch or triggering real actions.
-- [ ] Support comparison of candidate prompts and, where practical, models/settings using the same test inputs.
-- [ ] Show relevant generation settings alongside each result so comparisons are reproducible.
-- [ ] Allow successful drafts to be saved as named presets or promoted to the active character/configuration through an explicit apply action.
-- [ ] Support discard, restore and version history for drafts.
+- [x] Provide a sandbox for drafting character instructions and supported personality/inference settings without immediately changing the live bot.
+- [x] Preview the effective prompt with protected system identity/safety instructions; previews exclude secrets and private viewer data.
+- [x] Run test prompts against the selected local model and show generated responses without posting to Twitch or triggering real actions.
+- [x] Support sequential comparison of two candidate prompts using the same sample input and shared generation settings.
+- [x] Show the effective generation settings alongside each result so comparisons are reproducible.
+- [x] Save named drafts and explicitly copy a candidate into Personality settings; a separate Save personality action is required to persist it live.
+- [x] Support draft deletion/discard, bounded ten-version history, and exact-confirmation restore as a new version.
 - [ ] Keep test transcripts local, bounded and subject to clear retention/deletion controls.
 
 ### 14. Central permissions, action controls and emergency stop — Critical
