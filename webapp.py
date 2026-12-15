@@ -682,7 +682,7 @@ def _append_audit_event_locked(event: str, metadata: dict | None = None) -> None
         "emergency_stop_enabled", "emergency_stop_cleared",
         "configuration_profile_applied", "configuration_profile_deleted",
         "setup_completed", "setup_reopened", "hardware_settings_saved",
-        "configuration_imported", "settings_reset",
+        "configuration_imported", "settings_reset", "settings_bulk_updated",
     }:
         raise ValueError("Unsupported audit event.")
     safe_metadata = metadata or {}
@@ -1284,7 +1284,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.request_host_is_local():
             self.send_json(421, {"error": "Request Host must be a local address"})
             return
-        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset"}:
+        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset", "/api/v1/settings/bulk"}:
             self.send_json(404, {"error": "Unknown API endpoint"})
             return
         if not self.authorized():
@@ -1320,6 +1320,27 @@ class Handler(BaseHTTPRequestHandler):
             if length <= 0 or length > MAX_BODY:
                 raise ValueError("Request body is empty or too large")
             payload = json.loads(self.rfile.read(length))
+            if self.path == "/api/v1/settings/bulk":
+                if not isinstance(payload, dict) or set(payload) != {"changes", "reset_keys"}:
+                    raise ValueError("Bulk settings update requires changes and reset_keys.")
+                changes = payload["changes"]
+                reset_keys = payload["reset_keys"]
+                if (not isinstance(changes, dict) or not isinstance(reset_keys, list)
+                        or any(not isinstance(key, str) or key not in SAFE_SETTINGS for key in reset_keys)
+                        or len(set(reset_keys)) != len(reset_keys)
+                        or set(changes) & set(reset_keys)):
+                    raise ValueError("Bulk settings update contains invalid or overlapping keys.")
+                with SETTINGS_LOCK:
+                    current = read_settings(strict=True)
+                    candidate = validate_settings(changes, current_settings=current)
+                    for key in reset_keys:
+                        candidate.pop(key, None)
+                    atomic_save_settings(candidate)
+                changed = sorted(changes)
+                append_audit_event("settings_bulk_updated", {"changed_keys": changed[:12], "reset_keys": reset_keys[:12]})
+                restart_keys = sorted((set(changed) | set(reset_keys)) & SETTING_RESTART_KEYS)
+                self.send_json(200, {"saved": True, "changed_keys": changed, "reset_keys": reset_keys, "restart_required": restart_keys})
+                return
             if self.path == "/api/v1/settings/reset":
                 if not isinstance(payload, dict) or set(payload) != {"keys"}:
                     raise ValueError("Settings reset requires a keys array.")
