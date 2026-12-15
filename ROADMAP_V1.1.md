@@ -865,8 +865,8 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 ### December 15, 2026 — V1.1 backup-restore data-store coordination
 
 - [x] Extend the restore transaction boundary to the stores it replaces: viewer profile/history, per-viewer and channel conversation memory, character continuity, prompt drafts, usage analytics and scheduled-backup state.
-- [x] Reuse each store's own re-entrant mutation lock so live chat/runtime writes and background workers pause until the restore commits or rolls back; retain the established configuration and runtime lifecycle lock ordering.
-- [x] Add source-contract regression coverage for all restore-coordinated stores. Tests remain deferred to final validation; no deployment, merge to `main` or GitHub Actions.
+- [x] Reuse each store's own re-entrant mutation lock so live chat/runtime writes, setup/migration operations and background workers pause until the restore commits or rolls back; retain the established configuration and runtime lifecycle lock ordering.
+- [x] Add source-contract regression coverage for all restore-coordinated stores plus setup/migration serialization. Tests remain deferred to final validation; no deployment, merge to `main` or GitHub Actions.
 
 ### December 15, 2026 — V1.1 backup-restore transaction and runtime lifecycle safety
 
