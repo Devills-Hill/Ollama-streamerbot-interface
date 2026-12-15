@@ -191,6 +191,27 @@ class ViewerConversationMemoryTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             read_viewer_history(self.directory, "not-a-numeric-id")
 
+    def test_corrupt_timestamps_do_not_break_viewer_history_or_digest_reads(self):
+        history = self.directory / "12345.json"
+        history.write_text(json.dumps({
+            "user_id": "12345",
+            "messages": [
+                {"role": "user", "display": "Viewer", "content": "history survives", "timestamp": "invalid"},
+                {"role": "assistant", "display": "Number 5", "content": "huge timestamp", "timestamp": 10 ** 400},
+                {"role": "user", "display": "Viewer", "content": "non-finite", "timestamp": float("nan")},
+            ],
+        }), encoding="utf-8")
+        records = read_viewer_history(self.directory, "12345")
+        self.assertEqual([item["timestamp"] for item in records], [0.0, 0.0, 0.0])
+        self.assertIn("history survives", format_viewer_conversation_context(self.directory, "12345"))
+
+        summary = self.directory / "12345.summary.json"
+        summary.write_text(json.dumps({
+            "user_id": "12345",
+            "items": [{"role": "user", "display": "Viewer", "content": "digest survives", "timestamp": "invalid"}],
+        }), encoding="utf-8")
+        self.assertIn("digest survives", format_viewer_conversation_context(self.directory, "12345"))
+
     def test_rejects_non_numeric_identity(self):
         with self.assertRaises(ValueError):
             append_viewer_message(self.directory, "boogaa", "user", "Boogaa", "hello")
