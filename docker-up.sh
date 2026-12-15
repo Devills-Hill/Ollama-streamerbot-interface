@@ -273,6 +273,14 @@ if [[ "$MODEL_AVAILABLE" -eq 1 ]]; then
   # Compose cannot detect that bytes inside a named volume changed. Recreate
   # llama-server so it never keeps serving a model loaded before a replacement.
   docker compose --profile inference up -d --force-recreate llama
+  LLAMA_HEALTHY=0
+  for attempt in $(seq 1 150); do
+    HEALTH_STATUS="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' saint-nr5-llama 2>/dev/null || true)"
+    if [[ "$HEALTH_STATUS" == "healthy" ]]; then LLAMA_HEALTHY=1; break; fi
+    if [[ "$HEALTH_STATUS" == "unhealthy" || "$HEALTH_STATUS" == "exited" || "$HEALTH_STATUS" == "dead" ]]; then break; fi
+    sleep 2
+  done
+  [[ "$LLAMA_HEALTHY" -eq 1 ]] || fail "llama.cpp did not become healthy; the previous applied-settings marker was not changed. The data and model volumes remain untouched."
   docker compose exec -T backend python -c '
 import sys
 from pathlib import Path
