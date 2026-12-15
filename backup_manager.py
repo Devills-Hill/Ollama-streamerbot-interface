@@ -54,7 +54,8 @@ def _source_files(data_dir: Path, backup_root: Path):
             if resolved == backup_real or backup_real in resolved.parents:
                 continue
             relative = resolved.relative_to(root).as_posix()
-            if relative == _MANIFEST_NAME or relative.startswith("backups/"):
+            if (relative == _MANIFEST_NAME or relative.startswith("backups/")
+                    or relative in {"web-ui-token", "runtime.log"}):
                 continue
             size = path.stat().st_size
             total += size
@@ -271,6 +272,10 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
                 manifest = _validate_archive(backup_path)
                 for record in manifest["files"]:
                     relative = PurePosixPath(record["path"])
+                    # Dashboard authentication and the current emergency-stop
+                    # state are local security controls, not restorable snapshot data.
+                    if record["path"] in {"web-ui-token", "emergency-stop.json", "runtime.log"}:
+                        continue
                     target = stage.joinpath(*relative.parts)
                     target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
                     source = archive.extractfile(record["path"])
@@ -301,7 +306,7 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
                     if candidate.is_symlink():
                         raise ValueError("Restore refused because application data contains a symbolic link.")
 
-            preserved = {"backups", stage.name, rollback.name}
+            preserved = {"backups", "web-ui-token", "emergency-stop.json", stage.name, rollback.name}
             for child in list(data_dir.iterdir()):
                 if child.name in preserved:
                     continue
@@ -337,7 +342,7 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
             # Remove any partially installed snapshot and roll the original
             # top-level application-data entries back into place.
             for child in list(data_dir.iterdir()):
-                if child.name in {"backups", stage.name, rollback.name}:
+                if child.name in {"backups", "web-ui-token", "emergency-stop.json", stage.name, rollback.name}:
                     continue
                 if child.is_dir() and not child.is_symlink():
                     import shutil
