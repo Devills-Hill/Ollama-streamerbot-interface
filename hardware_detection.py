@@ -174,8 +174,8 @@ def _read_config(path: Path) -> dict | None:
     return value
 
 
-def read_hardware_settings(data_dir: Path) -> dict:
-    hardware = detect_hardware()
+def read_hardware_settings(data_dir: Path, hardware: dict | None = None) -> dict:
+    hardware = hardware or detect_hardware()
     stored = _read_config(Path(data_dir) / "inference-hardware.json")
     if stored is None:
         recommendations = hardware["recommendations"]
@@ -212,7 +212,7 @@ def save_hardware_settings(data_dir: Path, payload: object, hardware: dict | Non
     return clean
 
 
-def mark_hardware_applied(data_dir: Path, settings: dict) -> None:
+def mark_hardware_applied(data_dir: Path, settings: dict, hardware: dict | None = None) -> None:
     root = Path(data_dir)
     root.mkdir(parents=True, exist_ok=True)
     path = root / "inference-hardware-applied.json"
@@ -221,7 +221,7 @@ def mark_hardware_applied(data_dir: Path, settings: dict) -> None:
     fd, temporary = tempfile.mkstemp(prefix=".inference-hardware-applied-", suffix=".tmp", dir=root)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            json.dump({"schema_version": SCHEMA_VERSION, "settings": validate_hardware_settings(settings)}, handle, indent=2)
+            json.dump({"schema_version": SCHEMA_VERSION, "settings": validate_hardware_settings(settings, hardware or detect_hardware())}, handle, indent=2)
             handle.write("\n")
             handle.flush()
             os.fsync(handle.fileno())
@@ -235,18 +235,18 @@ def mark_hardware_applied(data_dir: Path, settings: dict) -> None:
         raise
 
 
-def read_applied_hardware_settings(data_dir: Path) -> dict | None:
-    hardware = detect_hardware()
+def read_applied_hardware_settings(data_dir: Path, hardware: dict | None = None) -> dict | None:
+    hardware = hardware or detect_hardware()
     applied_payload = _read_config(Path(data_dir) / "inference-hardware-applied.json")
     if applied_payload is None:
         return None
     return validate_hardware_settings(applied_payload.get("settings"), hardware)
 
 
-def hardware_snapshot(data_dir: Path) -> dict:
-    hardware = detect_hardware()
-    desired = read_hardware_settings(data_dir)
-    applied = read_applied_hardware_settings(data_dir)
+def hardware_snapshot(data_dir: Path, hardware: dict | None = None) -> dict:
+    hardware = hardware or detect_hardware()
+    desired = read_hardware_settings(data_dir, hardware)
+    applied = read_applied_hardware_settings(data_dir, hardware)
     warnings = []
     gpu_memory = hardware.get("gpu", {}).get("memory_mb") or 0
     ram_bytes = hardware.get("memory", {}).get("total_bytes") or 0
