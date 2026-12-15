@@ -1,6 +1,6 @@
 # Number 5 — Version 1.1 Roadmap
 
-**Status:** The four December 15 source-review defects have been fixed on `develop` and regression coverage has been added. Tests have not been executed; remaining operator validation and acceptance follow in the final validation phase. Not production-released.  
+**Status:** The four December 15 source-review defects have been fixed on `develop`, and a separate configuration-import apply-timing inconsistency has also been corrected with regression coverage. Tests have not been executed; remaining operator validation and acceptance follow in the final validation phase. Not production-released.  
 **Target:** Make normal application setup and supported runtime configuration manageable from the dashboard, without requiring routine edits to `.env`, JSON, Python files or Docker Compose.  
 **Repository:** `fabianvdbussche-star/Ollama-streamerbot-interface`  
 **Policy:** Checklist items are marked complete only when their implementation is present in `develop`; validation status is tracked separately. Do not use GitHub Actions.
@@ -577,6 +577,12 @@ A second targeted pass over authentication and deployment code found and fixed a
 
 - [x] **Dashboard token rotation newline:** corrected `rotate_dashboard_token()` to write a real newline, matching the first-run token writer. Previously the literal backslash-n was persisted, so the newly rotated token worked only until backend restart. Added regression coverage that rotates, reloads the token as a fresh process would, and checks private file permissions.
 - [x] No tests executed; this regression remains in the final validation run.
+
+## Configuration import apply-timing correction — December 15, 2026
+
+- [x] Align configuration-import preview/apply metadata with the settings inventory: changing the selected model is flagged as requiring a model reload, not a runtime restart; changing the bot login or Streamer.bot subscriptions is runtime-restart dependent; the legacy `num_ctx` suitability target is not a restart trigger.
+- [x] Add regression coverage for model reload, bot-login restart and non-restarting legacy context changes.
+- [x] No tests executed; execution remains in final validation.
 
 ## V1.1 validation and acceptance
 
