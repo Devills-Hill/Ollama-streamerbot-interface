@@ -58,6 +58,8 @@ class UpdateManagerTests(unittest.TestCase):
         self.assertIn("docker image tag", script)
         self.assertIn("docker compose build --pull backend", script)
         self.assertIn("create_pre_update_checkpoint", script)
+        self.assertIn('docker compose run --rm --no-deps -T backend python -c', script)
+        self.assertNotIn('docker compose exec -T backend python -c', script)
         self.assertIn("--no-deps --no-build backend", script)
         self.assertIn("rollback_backend", script)
         self.assertIn("ollama-streamerbot-interface-backend:${APP_IMAGE_TAG:-current}", compose)
