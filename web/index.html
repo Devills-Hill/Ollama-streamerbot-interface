@@ -308,7 +308,7 @@ async function unlockDashboard(){
   activateTab(sessionStorage.getItem("nr5-active-tab")||"overview");sessionStorage.setItem("nr5-token",accessToken);
   $("login-error").textContent="";
   // Authentication is complete. Optional panels must never block dashboard access.
-  void refresh();void refreshViewers();void refreshCapabilities();void refreshModelFiles();
+  void refresh();void refreshViewers();void refreshCapabilities();void refreshModelFiles();void refreshEmergencyStop();void refreshDiagnostics();void refreshBackups();
   if(runtimePoll===null){runtimePoll=true;connectRuntimeEvents();window.setInterval(()=>{if(accessToken)void refresh()},4000)}
  }catch(error){
   $("login-error").textContent=error.message||"Could not authenticate with the backend.";
