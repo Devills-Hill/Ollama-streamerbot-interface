@@ -174,6 +174,27 @@ def _read_config(path: Path) -> dict | None:
     return value
 
 
+def _validate_persisted_settings(payload: object, hardware: dict, *, fallback_to_current_recommendation: bool = False) -> dict:
+    if isinstance(payload, dict) and payload.get("tuning_mode") == "automatic":
+        # Automatic values are resolved when the owner saves them against the
+        # selected model. Preserve that resolved snapshot for the host apply
+        # helper instead of silently replacing it with generic hardware defaults.
+        candidate = dict(payload)
+        candidate["tuning_mode"] = "manual"
+        try:
+            validated = validate_hardware_settings(candidate, hardware)
+        except ValueError:
+            if not fallback_to_current_recommendation:
+                raise
+            return validate_hardware_settings({
+                "tuning_mode": "automatic",
+                **{key: hardware["recommendations"][key] for key in ("backend_mode", "cpu_threads", "gpu_layers", "context_size")},
+            }, hardware)
+        validated["tuning_mode"] = "automatic"
+        return validated
+    return validate_hardware_settings(payload, hardware)
+
+
 def read_hardware_settings(data_dir: Path, hardware: dict | None = None) -> dict:
     hardware = hardware or detect_hardware()
     stored = _read_config(Path(data_dir) / "inference-hardware.json")
@@ -183,7 +204,7 @@ def read_hardware_settings(data_dir: Path, hardware: dict | None = None) -> dict
             key: recommendations[key] for key in ("backend_mode", "cpu_threads", "gpu_layers", "context_size", "parallel")
         }}
         return validate_hardware_settings(defaults, hardware)
-    return validate_hardware_settings(stored.get("settings"), hardware)
+    return _validate_persisted_settings(stored.get("settings"), hardware, fallback_to_current_recommendation=True)
 
 
 def save_hardware_settings(data_dir: Path, payload: object, hardware: dict | None = None) -> dict:
@@ -221,7 +242,7 @@ def mark_hardware_applied(data_dir: Path, settings: dict, hardware: dict | None 
     fd, temporary = tempfile.mkstemp(prefix=".inference-hardware-applied-", suffix=".tmp", dir=root)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            json.dump({"schema_version": SCHEMA_VERSION, "settings": validate_hardware_settings(settings, hardware or detect_hardware())}, handle, indent=2)
+            json.dump({"schema_version": SCHEMA_VERSION, "settings": _validate_persisted_settings(settings, hardware or detect_hardware())}, handle, indent=2)
             handle.write("\n")
             handle.flush()
             os.fsync(handle.fileno())
@@ -240,7 +261,7 @@ def read_applied_hardware_settings(data_dir: Path, hardware: dict | None = None)
     applied_payload = _read_config(Path(data_dir) / "inference-hardware-applied.json")
     if applied_payload is None:
         return None
-    return validate_hardware_settings(applied_payload.get("settings"), hardware)
+    return _validate_persisted_settings(applied_payload.get("settings"), hardware)
 
 
 def hardware_snapshot(data_dir: Path, hardware: dict | None = None) -> dict:
