@@ -1585,6 +1585,18 @@ class WebBackupCentreTests(unittest.TestCase):
         self.assertIn("output_exceeds_context", {item["code"] for item in warnings})
 
 
+    def test_settings_compatibility_uses_selected_model_effective_context(self):
+        warnings = webapp.settings_compatibility_warnings(
+            {"num_ctx": 8192, "num_predict": 3000},
+            {
+                "applied": {"context_size": 8192},
+                "desired": {"context_size": 8192},
+                "selected_model": {"effective_context": 2048},
+            },
+        )
+        self.assertIn("output_exceeds_context", {item["code"] for item in warnings})
+
+
     def test_settings_compatibility_detects_selected_events_missing_from_subscriptions(self):
         warnings = webapp.settings_compatibility_warnings({
             "event_reactions_enabled": True,
