@@ -83,7 +83,7 @@ def build_capability_manifest(
             "blocked_reason": blocked or "",
         })
 
-    add("local-inference", "Local llama.cpp inference", inference_ready, inference_ready, [],
+    add("local-inference", "Local llama.cpp inference", True, inference_ready, [],
         "Models", "Local model server readiness and loaded model availability.",
         "llama.cpp is not reporting a ready loaded model." if not inference_ready else "",
         permission_scope="local inference; no external output")
@@ -138,7 +138,7 @@ def build_capability_manifest(
         "Rate-limited proactive chat output; disabled by default.",
         "Blocked by chat output, Offline Test Mode or emergency stop." if not chat_permission or offline or emergency_stop else "Inference or Streamer.bot connection is unavailable.",
         permission_scope="public proactive chat; rate-limited and independently permission-gated",
-        disconnected=not bot_ready)
+        disconnected=not bot_ready, blocked_by_policy=emergency_stop or offline or not chat_permission)
     add("offline-test", "Offline Test Mode", offline, True, [], "System",
         "Local previews and event reactions without public chat or external actions.",
         permission_scope="local preview only; no external effects")
