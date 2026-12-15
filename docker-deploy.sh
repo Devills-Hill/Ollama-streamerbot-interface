@@ -90,8 +90,10 @@ elif [[ "$#" -gt 0 ]]; then
 fi
 
 if [[ -f "$STATE_FILE" ]]; then
+  [[ ! -L "$STATE_FILE" ]] || fail "Deployment recovery state must not be a symbolic link."
+  PREVIOUS_SCHEMA="$(read_state_value schema_version || true)"
   PREVIOUS_STATE="$(read_state_value status || true)"
-  [[ "$PREVIOUS_STATE" != "deploying" ]] || fail "An interrupted deployment was detected. Run ./docker-deploy.sh --recover before starting another update."
+  [[ "$PREVIOUS_SCHEMA" == "1" && "$PREVIOUS_STATE" =~ ^(healthy|rolled_back)$ ]] || fail "An interrupted or invalid deployment state was detected. Inspect .nr5-deploy-state or run ./docker-deploy.sh --recover."
 fi
 
 # Production updates are deliberately pinned to the stable main branch.
@@ -225,16 +227,7 @@ CHECKPOINT="$(docker compose exec -T backend python -c 'from pathlib import Path
 [[ -n "$CHECKPOINT" ]] || fail "Pre-update checkpoint returned no verified archive name."
 write_deploy_state deploying
 
-wait_for_backend_health() {
-  local attempt status
-  for attempt in {1..60}; do
-    status="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' saint-nr5-web 2>/dev/null || true)"
-    [[ "$status" == "healthy" ]] && return 0
-    [[ "$status" == "unhealthy" || "$status" == "exited" || "$status" == "dead" ]] && return 1
-    sleep 2
-  done
-  return 1
-}
+
 
 rollback_backend() {
   info "Candidate backend did not become healthy. Restoring the previous backend image..."
