@@ -58,10 +58,15 @@ def _clean(value: object) -> dict:
     if value["last_filename"] is not None and not _ARCHIVE_RE.fullmatch(value["last_filename"]):
         raise ValueError("Last backup filename is invalid.")
     if value["last_run_at"] is not None:
+        timestamp = value["last_run_at"]
+        if len(timestamp) > 64:
+            raise ValueError("Last backup timestamp is invalid.")
         try:
-            datetime.fromisoformat(value["last_run_at"])
+            parsed = datetime.fromisoformat(timestamp)
         except ValueError as exc:
             raise ValueError("Last backup timestamp is invalid.") from exc
+        if parsed.tzinfo is None or parsed.utcoffset() is None:
+            raise ValueError("Last backup timestamp must include a timezone.")
     return dict(value)
 
 
