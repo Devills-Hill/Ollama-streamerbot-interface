@@ -1461,6 +1461,36 @@ class WebBackupCentreTests(unittest.TestCase):
                 self.assertEqual(json.loads((root / "active-profile.json").read_text())["profile_id"], profile["id"])
 
 
+    def test_applying_profile_with_empty_model_overrides_clears_previous_overrides(self):
+        base = self._server()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            from model_parameters import read_model_parameters, save_model_parameters
+            save_model_parameters(root, "previous.gguf", {"temperature": 0.2})
+            with patch.object(webapp, "DATA_DIR", root), patch.object(webapp, "append_audit_event"):
+                imported = urllib.request.Request(
+                    base + "/api/v1/profiles",
+                    data=json.dumps({"action": "import", "profile": {
+                        "name": "Clean Model Defaults",
+                        "settings": {"temperature": 0.7},
+                        "model_parameters": {},
+                    }}).encode(),
+                    method="POST",
+                    headers={"Authorization": "Bearer " + webapp.TOKEN, "Content-Type": "application/json"},
+                )
+                with urllib.request.urlopen(imported, timeout=3) as response:
+                    profile = json.loads(response.read())["profile"]
+                apply_request = urllib.request.Request(
+                    base + "/api/v1/profiles",
+                    data=json.dumps({"action": "apply", "profile_id": profile["id"],
+                                     "confirmation": "APPLY PROFILE " + profile["id"]}).encode(),
+                    method="POST",
+                    headers={"Authorization": "Bearer " + webapp.TOKEN, "Content-Type": "application/json"},
+                )
+                with urllib.request.urlopen(apply_request, timeout=3) as response:
+                    self.assertTrue(json.loads(response.read())["applied"])
+            self.assertEqual(read_model_parameters(root, "previous.gguf"), {})
+
     def test_config_export_excludes_connection_secrets_and_import_creates_checkpoint(self):
         base = self._server()
         with tempfile.TemporaryDirectory() as directory:
