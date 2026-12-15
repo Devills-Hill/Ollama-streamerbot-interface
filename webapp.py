@@ -42,7 +42,7 @@ from streamerbot_protocol import StreamerBotProtocol
 from backup_manager import create_backup, inspect_backup, list_backups, restore_backup
 from diagnostics import build_diagnostics
 from safety_controls import emergency_stop_active, set_emergency_stop
-from config_profiles import (PROFILE_FIELDS, create_profile, delete_profile, duplicate_profile,
+from config_profiles import (BUILTIN_PROFILE_TEMPLATES, PROFILE_FIELDS, create_profile, delete_profile, duplicate_profile,
                              list_profiles, profile_apply_summary, read_profile,
                              save_profile, set_active_profile)
 from model_manager import (DownloadCancelled, download_gguf, estimate_model_suitability, get_model_details, list_gguf_files, normalize_hf_repo_reference, search_gguf_models)
@@ -993,6 +993,11 @@ class Handler(BaseHTTPRequestHandler):
                 "enabled": emergency_stop_active(DATA_DIR),
                 "description": "Blocks outbound chat messages and external Streamer.bot actions.",
             }) 
+        elif self.path == "/api/v1/profiles/templates":
+            self.send_json(200, {"templates": [
+                {"name": name, "description": item["description"]}
+                for name, item in BUILTIN_PROFILE_TEMPLATES.items()
+            ]})
         elif self.path == "/api/v1/profiles":
             self.send_json(200, {"profiles": list_profiles(DATA_DIR)})
         elif re.fullmatch(r"/api/v1/profiles/[a-f0-9]{12}", self.path):
@@ -1206,6 +1211,13 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("Profile request requires an action.")
                 action = payload["action"]
                 validator = lambda candidate: validate_settings(candidate, current_settings={})
+                if action == "template" and set(payload) == {"action", "name"}:
+                    template = BUILTIN_PROFILE_TEMPLATES.get(payload["name"])
+                    if template is None:
+                        raise ValueError("Unknown built-in profile template.")
+                    result = create_profile(DATA_DIR, payload["name"], template["settings"], validator)
+                    self.send_json(201, {"profile": result})
+                    return
                 if action == "create" and set(payload) == {"action", "name"}:
                     current = safe_settings()
                     profile_settings = {key: value for key, value in current.items() if key in PROFILE_FIELDS}
