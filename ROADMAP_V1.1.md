@@ -7,6 +7,12 @@
 
 ## V1.1 implementation log
 
+### December 15, 2026 — CPU-only fallback profile completion
+
+- [x] Add the previously deferred CPU-only fallback built-in profile now that CPU inference mode is implemented and safely applicable.
+- [x] Apply CPU mode with zero GPU layers while preserving the current validated CPU-thread, context and parallel settings; the template clearly explains that this deployment still requires its NVIDIA container runtime.
+- [x] Add regression coverage for CPU-only hardware selection and preservation of unrelated hardware tuning. Tests remain unexecuted pending final validation.
+
 ### December 15, 2026 — Event reaction rate-limit correction
 
 - [x] Make the cooldown apply per event type rather than globally, so a follow does not suppress an unrelated raid/subscription/cheer reaction.
@@ -441,8 +447,8 @@ The following capabilities extend the configuration work above. Their checklist 
 
 ### 8. Configuration profiles and presets — High
 
-- [x] Create named configuration profiles and built-in templates for Normal Streaming, Quiet Stream, High Energy, Offline Testing and Low Resource. A CPU-only fallback template is deferred until the CPU inference backend can be selected and applied safely.
-- [x] Allow profiles to bundle supported model selection, character/personality settings, inference parameters, event reactions, cooldowns, output permissions and memory behaviour. Hardware fields will join when hardware configuration is implemented.
+- [x] Create named configuration profiles and built-in templates for Normal Streaming, Quiet Stream, High Energy, Offline Testing, Low Resource and CPU-only Fallback.
+- [x] Allow profiles to bundle supported model selection, character/personality settings, inference parameters, event reactions, cooldowns, output permissions, memory behaviour, hardware settings, character profile and per-model overrides.
 - [x] Support creating, duplicating, renaming, editing, secret-free JSON export/import and deleting profiles with clear confirmation.
 - [x] Keep Twitch/Streamer.bot credentials and other secrets separate from profiles; profile schema uses a strict allowlist and rejects secret/unsupported fields.
 - [x] Show changed-setting and restart-required summaries before applying a profile; no service is restarted automatically.
