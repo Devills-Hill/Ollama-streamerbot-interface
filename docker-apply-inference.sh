@@ -116,7 +116,7 @@ from pathlib import Path
 from hardware_detection import save_hardware_settings
 save_hardware_settings(Path("/data"), {
     "tuning_mode": sys.argv[1], "backend_mode": sys.argv[2], "cpu_threads": int(sys.argv[3]),
-    "gpu_layers": int(sys.argv[4]), "context_size": int(sys.argv[5]),
+    "gpu_layers": int(sys.argv[4]), "context_size": int(sys.argv[5]), "parallel": int(sys.argv[6]),
 })
 ' "$PREVIOUS_TUNING" "$PREVIOUS_MODE" "$PREVIOUS_THREADS" "$PREVIOUS_GPU_LAYERS" "$PREVIOUS_CONTEXT"; then
     fail "Could not restore the previous desired configuration. The existing model and data volumes remain untouched."
@@ -166,6 +166,6 @@ mark_hardware_applied(Path("/data"), {
     "tuning_mode": sys.argv[1], "backend_mode": sys.argv[2], "cpu_threads": int(sys.argv[3]),
     "gpu_layers": int(sys.argv[4]), "context_size": int(sys.argv[5]),
 })
-' "$HARDWARE_TUNING" "$HARDWARE_MODE" "$LLAMA_THREADS" "$LLAMA_GPU_LAYERS" "$LLAMA_CONTEXT_SIZE" || fail "llama.cpp is healthy but the applied-settings marker could not be saved."
+' "$HARDWARE_TUNING" "$HARDWARE_MODE" "$LLAMA_THREADS" "$LLAMA_GPU_LAYERS" "$LLAMA_CONTEXT_SIZE" "$LLAMA_PARALLEL" || fail "llama.cpp is healthy but the applied-settings marker could not be saved."
 
 info "Inference settings applied. Only the llama.cpp container was recreated."
