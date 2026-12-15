@@ -2047,6 +2047,8 @@ class Handler(BaseHTTPRequestHandler):
                             hardware_validator=validate_hardware_for_selected_model,
                             character_profile=read_character_profile(DATA_DIR),
                             character_validator=validate_character_profile,
+                            model_parameters=export_all_model_parameters(DATA_DIR),
+                            model_parameters_validator=validate_model_parameter_bundle,
                         )
                         self.send_json(200, {"profile": result})
                         return
@@ -2064,10 +2066,7 @@ class Handler(BaseHTTPRequestHandler):
                             if profile.get("character_profile") else current_character
                         )
                         current_model_parameters = export_all_model_parameters(DATA_DIR)
-                        candidate_model_parameters = (
-                            validate_model_parameter_bundle(profile["model_parameters"])
-                            if profile.get("model_parameters") else current_model_parameters
-                        )
+                        candidate_model_parameters = validate_model_parameter_bundle(profile["model_parameters"])
                         self.send_json(200, {
                             "summary": profile_apply_summary(current, candidate, current_hardware, candidate_hardware, current_character, candidate_character, current_model_parameters, candidate_model_parameters),
                             "profile": {"id": profile_id, "name": profile["name"]},
@@ -2090,10 +2089,7 @@ class Handler(BaseHTTPRequestHandler):
                                 if profile.get("character_profile") else current_character
                             )
                             current_model_parameters = export_all_model_parameters(DATA_DIR)
-                            candidate_model_parameters = (
-                                validate_model_parameter_bundle(profile["model_parameters"])
-                                if profile.get("model_parameters") else current_model_parameters
-                            )
+                            candidate_model_parameters = validate_model_parameter_bundle(profile["model_parameters"])
                             summary = profile_apply_summary(current, candidate, current_hardware, candidate_hardware, current_character, candidate_character, current_model_parameters, candidate_model_parameters)
                             atomic_save_settings(candidate)
                             try:
@@ -2101,8 +2097,7 @@ class Handler(BaseHTTPRequestHandler):
                                     save_hardware_settings(DATA_DIR, candidate_hardware, hardware=hardware_dashboard_snapshot()["hardware"])
                                 if profile.get("character_profile"):
                                     save_character_profile(DATA_DIR, candidate_character)
-                                if profile.get("model_parameters"):
-                                    replace_all_model_parameters(DATA_DIR, candidate_model_parameters)
+                                replace_all_model_parameters(DATA_DIR, candidate_model_parameters)
                                 set_active_profile(DATA_DIR, profile_id)
                             except Exception:
                                 atomic_save_settings(current)
@@ -2110,8 +2105,7 @@ class Handler(BaseHTTPRequestHandler):
                                     save_hardware_settings(DATA_DIR, current_hardware, hardware=hardware_dashboard_snapshot()["hardware"])
                                 if profile.get("character_profile"):
                                     save_character_profile(DATA_DIR, current_character)
-                                if profile.get("model_parameters"):
-                                    replace_all_model_parameters(DATA_DIR, current_model_parameters)
+                                replace_all_model_parameters(DATA_DIR, current_model_parameters)
                                 raise
                         append_audit_event("configuration_profile_applied", {"profile_id": profile_id, "changed_keys": summary["changed_keys"][:12]})
                         self.send_json(200, {"applied": True, "profile": profile["name"], "summary": summary})
