@@ -80,6 +80,52 @@ def detect_hardware() -> dict:
     }
 
 
+def recommend_for_selected_model(hardware: dict, model: dict) -> dict:
+    """Return a conservative, explainable recommendation for one inspected GGUF.
+
+    Layer offload is an estimate based on GGUF file size and a reserved VRAM
+    budget; it is not a guarantee of successful loading.
+    """
+    recommendations = dict(hardware.get("recommendations", {}))
+    context_limit = model.get("context_length")
+    if isinstance(context_limit, int) and not isinstance(context_limit, bool):
+        if context_limit >= 512:
+            recommendations["context_size"] = max(
+                512, min(int(recommendations.get("context_size", 4096)), (context_limit // 256) * 256)
+            )
+        else:
+            recommendations["context_size"] = 512
+
+    gpu = hardware.get("gpu", {}) if isinstance(hardware, dict) else {}
+    file_size = model.get("size_bytes")
+    block_count = model.get("block_count")
+    vram_mb = gpu.get("memory_mb") if isinstance(gpu, dict) else None
+    if (
+        gpu.get("available") is True
+        and isinstance(vram_mb, int) and vram_mb > 0
+        and isinstance(file_size, int) and file_size > 0
+        and isinstance(block_count, int) and block_count > 0
+    ):
+        reserved_mb = max(1536, int(vram_mb * 0.20))
+        weight_budget_mb = max(0, vram_mb - reserved_mb)
+        estimated_layers = int(block_count * weight_budget_mb / (file_size / (1024 * 1024)))
+        recommendations["gpu_layers"] = min(99, block_count, max(0, estimated_layers))
+        recommendations["backend_mode"] = "cuda" if recommendations["gpu_layers"] > 0 else "auto"
+        fit_reason = (
+            f"Selected GGUF: {model.get('name', model.get('filename', 'model'))}; "
+            f"estimated GPU offload {recommendations['gpu_layers']}/{block_count} layers "
+            f"with {reserved_mb} MiB VRAM reserved. This is an estimate; first-load validation is still required."
+        )
+    else:
+        recommendations["gpu_layers"] = 0
+        recommendations["backend_mode"] = "auto"
+        fit_reason = "Selected model or VRAM metadata is incomplete; conservative recommendation uses no forced GPU layers."
+    if isinstance(context_limit, int):
+        fit_reason += f" Model context limit: {context_limit} tokens; recommended context: {recommendations['context_size']}."
+    recommendations["reason"] = fit_reason
+    return recommendations
+
+
 def validate_hardware_settings(payload: object, hardware: dict | None = None) -> dict:
     if not isinstance(payload, dict) or set(payload) != {"tuning_mode", "backend_mode", "cpu_threads", "gpu_layers", "context_size"}:
         raise ValueError("Hardware settings require tuning_mode, backend_mode, cpu_threads, gpu_layers and context_size.")
