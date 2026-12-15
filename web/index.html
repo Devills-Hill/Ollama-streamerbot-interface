@@ -635,14 +635,15 @@ $("config-apply").onclick=async()=>{
 };
 async function refreshHardware(){
  try{
-  const result=await api("/api/v1/hardware");detectedHardware=result.hardware;
-  const h=result.hardware;
+  const result=await api("/api/v1/hardware");detectedHardware=result;
+  const h=result;
   $("hardware-detection").textContent=[
    "CPU: "+h.cpu.model+" · "+h.cpu.logical_cores+" logical cores",
    "Memory visible to backend: "+(h.memory.total_bytes?Math.round(h.memory.total_bytes/1024/1024)+" MiB":"unavailable"),
    "Container memory limit: "+(h.memory.container_limit_bytes?Math.round(h.memory.container_limit_bytes/1024/1024)+" MiB":"unavailable"),
    "GPU: "+h.gpu.name+(h.gpu.memory_mb?" · "+h.gpu.memory_mb+" MiB":""),
    "GPU source: "+h.gpu.source,
+   result.selected_model?"Selected GGUF: "+result.selected_model.name+" · "+(result.selected_model.architecture||"unknown")+" · "+(result.selected_model.quantization||"unknown")+" · context "+(result.selected_model.context_length||"unknown"):"No selected GGUF metadata available.",
    "",
    "Recommendation: "+h.recommendations.backend_mode+" · "+h.recommendations.cpu_threads+" CPU threads · "+h.recommendations.gpu_layers+" GPU layers · context "+h.recommendations.context_size,
    h.recommendations.reason,
