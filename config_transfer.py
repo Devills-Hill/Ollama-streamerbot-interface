@@ -32,6 +32,8 @@ def validate_configuration_import(payload: object, settings_validator, hardware_
         raise ValueError("Configuration package version is unsupported.")
     settings = payload.get("settings")
     hardware = payload.get("hardware")
+    if isinstance(hardware, dict) and "parallel" not in hardware and set(hardware) == HARDWARE_KEYS - {"parallel"}:
+        hardware = {**hardware, "parallel": 1}
     if not isinstance(settings, dict) or not settings:
         raise ValueError("Configuration package has no settings.")
     if any(any(fragment in key.casefold() for fragment in SENSITIVE_FRAGMENTS) for key in settings if isinstance(key, str)):
