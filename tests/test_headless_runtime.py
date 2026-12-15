@@ -10,6 +10,7 @@ from pathlib import Path
 
 from headless_runtime import HeadlessChatbotRuntime
 from safety_controls import set_emergency_stop
+from usage_analytics import read_analytics
 
 
 class HeadlessRuntimeTests(unittest.TestCase):
@@ -1312,6 +1313,32 @@ class HeadlessRuntimeTests(unittest.TestCase):
             self.assertFalse(runtime._queue_reply("viewer", "hello", {"max_pending_replies": 10},
                                                  runtime.session_generation, None))
             runtime.connection.request.assert_not_called()
+
+    def test_runtime_analytics_records_emergency_suppression_and_delivery_failure(self):
+        with tempfile.TemporaryDirectory() as directory:
+            settings = {"usage_analytics_enabled": True, "send_platform": "twitch"}
+            runtime = HeadlessChatbotRuntime(
+                settings_provider=lambda: settings,
+                llama_url="http://llama:8080/v1",
+                data_dir=Path(directory),
+            )
+            runtime.connection = Mock()
+            runtime.connected.set()
+            runtime.stream_live.set()
+
+            set_emergency_stop(Path(directory), True)
+            self.assertFalse(runtime._send_runtime_message("blocked reply", runtime.session_generation))
+            self.assertEqual(read_analytics(Path(directory))["totals"]["suppressed_messages"], 1)
+
+            set_emergency_stop(Path(directory), False)
+            runtime.connection.request.side_effect = RuntimeError("transport unavailable")
+            with self.assertRaisesRegex(RuntimeError, "transport unavailable"):
+                runtime._send_runtime_message("failed reply", runtime.session_generation)
+            totals = read_analytics(Path(directory))["totals"]
+            self.assertEqual(totals["suppressed_messages"], 1)
+            self.assertEqual(totals["delivery_failures"], 1)
+
+
 
     def test_emergency_stop_blocks_external_actions_and_offline_preview_remains_available(self):
         with tempfile.TemporaryDirectory() as directory:
