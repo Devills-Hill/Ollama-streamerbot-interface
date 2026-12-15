@@ -70,13 +70,18 @@ if not path.is_relative_to(root) or not path.is_file():
 with path.open("rb") as model:
     if model.read(4) != b"GGUF":
         raise SystemExit("Selected model does not have a GGUF signature.")
-' "$MODEL_FILE" >/dev/null || fail "Selected model is missing or invalid; llama.cpp was not restarted."
+from model_manager import inspect_gguf_file
+metadata = inspect_gguf_file(path)
+limit = metadata.get("context_length")
+if isinstance(limit, int) and int(sys.argv[2]) > limit:
+    raise SystemExit(f"Configured context {sys.argv[2]} exceeds model limit {limit}.")
+' "$MODEL_FILE" "$HARDWARE_CONTEXT" >/dev/null || fail "Selected model is missing, invalid or incompatible with the configured context; llama.cpp was not restarted."
 
 PREVIOUS_SETTINGS="$(docker compose exec -T backend python -c '
 from pathlib import Path
 from hardware_detection import read_applied_hardware_settings
 settings = read_applied_hardware_settings(Path("/data"))
-print("|".join(str(settings[key]) for key in ("backend_mode", "cpu_threads", "gpu_layers", "context_size")) if settings else "")
+print("|".join(str(settings[key]) for key in ("tuning_mode", "backend_mode", "cpu_threads", "gpu_layers", "context_size")) if settings else "")
 ' 2>/dev/null)" || fail "Could not read the last known-good inference settings."
 if [[ -n "$PREVIOUS_SETTINGS" ]]; then
   IFS='|' read -r PREVIOUS_TUNING PREVIOUS_MODE PREVIOUS_THREADS PREVIOUS_GPU_LAYERS PREVIOUS_CONTEXT <<< "$PREVIOUS_SETTINGS"
