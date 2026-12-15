@@ -303,7 +303,9 @@ class WebSettingsTests(unittest.TestCase):
         source = (Path(__file__).resolve().parents[1] / "webapp.py").read_text(encoding="utf-8")
         migration = source.split('if self.path == "/api/v1/migrations/apply":', 1)[1].split('if self.path == "/api/v1/models/parameters":', 1)[0]
         self.assertLess(migration.index("with SETTINGS_LOCK:"), migration.index("apply_migrations(DATA_DIR"))
-        setup = source.split('if self.path == "/api/v1/setup":', 1)[1].split('if self.path == "/api/v1/profiles":', 1)[0]
+        setup_start = source.index('if self.path == "/api/v1/setup":')
+        setup_end = source.index('if self.path == "/api/v1/profiles":', setup_start)
+        setup = source[setup_start:setup_end]
         self.assertLess(setup.index("with SETTINGS_LOCK:"), setup.index("mark_setup_complete(DATA_DIR)"))
         self.assertLess(setup.index("with SETTINGS_LOCK:", setup.index("if payload[\"action\"] == \"reopen\":")), setup.index("reopen_setup(DATA_DIR)"))
 
