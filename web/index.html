@@ -287,6 +287,7 @@ async function refreshUpdateStatus(){
   const result=await api("/api/v1/update/status");
   $("update-details").textContent="Version: "+result.version+"\nBranch: "+result.branch+"\nCommit: "+result.commit+"\nConfiguration schema: "+result.configuration_schema+"\nRelease check: "+result.release_check+"\n"+result.release_source_note+"\n\nLast verified backup: "+(result.last_backup?result.last_backup.filename+" · "+result.last_backup.file_count+" files":"none")+
    "\n\nUpdate method: "+result.update_method+"\nAutomatic deployment: "+result.automatic_deployment+"\n"+result.deployment_boundary;
+  $("update-details").textContent+="\nPending migrations: "+(result.migrations.pending.map(item=>item.title).join(", ")||"none")+" (target schema "+result.migrations.target_version+").";
   $("update-status").textContent="Installed build information loaded.";
  }catch(error){$("update-status").textContent="Update status unavailable: "+error.message}
 }
