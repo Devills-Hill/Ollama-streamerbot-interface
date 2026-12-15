@@ -1459,7 +1459,7 @@ class WebBackupCentreTests(unittest.TestCase):
                 "tuning_mode": "manual", "backend_mode": "cpu",
                 "cpu_threads": 1, "gpu_layers": 0, "context_size": 4096,
             })
-            with patch.object(webapp, "DATA_DIR", root), patch.object(webapp, "append_audit_event"):
+            with patch.object(webapp, "DATA_DIR", root), patch.object(webapp, "SETTINGS_FILE", root / "settings.json"), patch.object(webapp, "append_audit_event"):
                 export_request = urllib.request.Request(
                     base + "/api/v1/config/export",
                     headers={"Authorization": "Bearer " + webapp.TOKEN},
