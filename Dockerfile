@@ -9,7 +9,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 COPY requirements.txt /app/requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt
-COPY backup_manager.py webapp.py runtime_settings.py llama_runtime.py personality.py character_guide.py character_continuity.py streamerbot_protocol.py streamerbot_connection.py viewer_memory.py viewer_conversation_memory.py channel_conversation_memory.py headless_runtime.py model_manager.py /app/
+COPY backup_manager.py diagnostics.py webapp.py runtime_settings.py llama_runtime.py personality.py character_guide.py character_continuity.py streamerbot_protocol.py streamerbot_connection.py viewer_memory.py viewer_conversation_memory.py channel_conversation_memory.py headless_runtime.py model_manager.py /app/
 COPY web /app/web
 RUN useradd --system --uid 10001 --create-home appuser \
     && mkdir -p /data /models \
