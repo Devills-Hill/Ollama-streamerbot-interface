@@ -1,0 +1,39 @@
+"""Read-only application update status and verified pre-update checkpoints."""
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+from backup_manager import create_backup, list_backups
+
+
+def update_status(data_dir: Path) -> dict:
+    version = os.environ.get("APP_VERSION", "").strip()
+    if not version:
+        try:
+            version = (Path(__file__).parent / "VERSION").read_text(encoding="utf-8").strip()
+        except OSError:
+            version = "unknown"
+    backups = list_backups(data_dir)
+    return {
+        "version": version,
+        "branch": os.environ.get("APP_BRANCH", "unknown"),
+        "commit": os.environ.get("APP_COMMIT", "unknown"),
+        "configuration_schema": 1,
+        "last_backup": backups[0] if backups else None,
+        "release_check": "not_configured",
+        "update_available": None,
+        "release_source_note": "Remote release checks are disabled until an authenticated private-repository release source is configured.",
+        "update_method": "operator_initiated",
+        "automatic_deployment": False,
+        "github_actions_used": False,
+        "deployment_boundary": "The backend has no Docker socket. Updating/rebuilding services remains an explicit host-side operation.",
+    }
+
+
+def create_pre_update_checkpoint(data_dir: Path) -> dict:
+    created = create_backup(data_dir)
+    verified = {item["filename"]: item for item in list_backups(data_dir)}
+    if created["filename"] not in verified:
+        raise ValueError("Pre-update checkpoint could not be verified after creation.")
+    return verified[created["filename"]]
