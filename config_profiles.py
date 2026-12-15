@@ -30,6 +30,50 @@ RESTART_KEYS = {
     "model", "num_ctx", "stream_url", "stream_events_json",
 }
 
+BUILTIN_PROFILE_TEMPLATES = {
+    "Normal Streaming": {
+        "description": "Balanced default chat behaviour with outbound replies enabled and optional reactions/proactive messages disabled.",
+        "settings": {
+            "chat_output_enabled": True, "offline_mode": False, "event_reactions_enabled": False,
+            "proactive_enabled": False, "temperature": 0.75, "top_p": 0.9, "top_k": 40,
+            "repeat_penalty": 1.1, "num_predict": 180, "context_messages": 20,
+        },
+    },
+    "Quiet Stream": {
+        "description": "Short, thoughtful replies with reduced humour and no proactive or event reactions.",
+        "settings": {
+            "chat_output_enabled": True, "offline_mode": False, "personality_state": "thoughtful",
+            "personality_intensity": 45, "humour_level": 25, "response_length": "concise",
+            "num_predict": 100, "event_reactions_enabled": False, "proactive_enabled": False,
+        },
+    },
+    "High Energy": {
+        "description": "More enthusiastic and playful character delivery without enabling external actions.",
+        "settings": {
+            "chat_output_enabled": True, "offline_mode": False, "personality_preset": "Johnny 5-inspired",
+            "personality_intensity": 90, "trait_enthusiasm": 95, "trait_humour": 75,
+            "trait_eccentricity": 75, "event_reactions_enabled": False,
+            "proactive_enabled": False, "action_execution_enabled": False,
+        },
+    },
+    "Offline Testing": {
+        "description": "Dry-run event and chat previews; outbound chat is disabled and Streamer.bot actions remain disabled.",
+        "settings": {
+            "offline_mode": True, "chat_output_enabled": False, "event_reactions_enabled": True,
+            "proactive_enabled": False, "action_execution_enabled": False,
+            "event_reaction_max_per_hour": 2,
+        },
+    },
+    "Low Resource": {
+        "description": "Conservative context and response limits to reduce inference load; hardware/backend selection is unchanged.",
+        "settings": {
+            "num_ctx": 4096, "num_predict": 100, "context_messages": 8,
+            "max_pending_replies": 10, "proactive_enabled": False,
+            "event_reactions_enabled": False, "stream_memory_enabled": False,
+        },
+    },
+}
+
 
 def _paths(data_dir: Path) -> tuple[Path, Path]:
     root = Path(data_dir)
