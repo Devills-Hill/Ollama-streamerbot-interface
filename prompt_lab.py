@@ -14,7 +14,8 @@ PROMPT_FIELDS = {
     "custom_instructions", "personality_state", "personality_preset",
     "personality_intensity", "trait_curiosity", "trait_humour", "trait_enthusiasm",
     "trait_sarcasm", "trait_friendliness", "trait_eccentricity",
-    "response_length", "humour_level",
+    "response_length", "humour_level", "temperature", "top_p", "top_k",
+    "repeat_penalty", "num_predict", "context_messages", "inference_timeout", "model",
 }
 
 
