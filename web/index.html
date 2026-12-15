@@ -864,7 +864,7 @@ async function refreshProfiles(){
 }
 async function loadSelectedProfile(){
  const id=$("profile-select").value;if(!id)return;
- try{const result=await api("/api/v1/profiles/"+encodeURIComponent(id));const p=result.profile;$("profile-name").value=p.name;$("profile-json").value=JSON.stringify({name:p.name,settings:p.settings,hardware:p.hardware||{}},null,2)}
+ try{const result=await api("/api/v1/profiles/"+encodeURIComponent(id));const p=result.profile;$("profile-name").value=p.name;$("profile-json").value=JSON.stringify({name:p.name,settings:p.settings,hardware:p.hardware||{},character_profile:p.character_profile||{}},null,2)}
  catch(error){$("profiles-status").textContent="Could not load profile: "+error.message}
 }
 $("profiles-refresh").onclick=refreshProfiles;
