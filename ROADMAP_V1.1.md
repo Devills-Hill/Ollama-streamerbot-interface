@@ -1,6 +1,6 @@
 # Number 5 — Version 1.1 Roadmap
 
-**Status:** Eight confirmed review issues have been corrected on `develop`, with regression coverage added: backup filename validation, restore allowlist preservation, applied parallel-slot persistence, dashboard-token persistence, configuration import timing, configuration profile timing, Prompt Lab draft-limit enforcement, and host startup hardware persistence/script cleanup. Tests have not been executed; remaining operator validation and acceptance follow in the final validation phase. Not production-released.  
+**Status:** Nine confirmed review issues have been corrected on `develop`, with regression coverage added: backup filename validation, restore allowlist preservation, applied parallel-slot persistence, dashboard-token persistence, configuration import timing, configuration profile timing, Prompt Lab draft-limit enforcement, and host startup hardware persistence/script cleanup. Tests have not been executed; remaining operator validation and acceptance follow in the final validation phase. Not production-released.  
 **Target:** Make normal application setup and supported runtime configuration manageable from the dashboard, without requiring routine edits to `.env`, JSON, Python files or Docker Compose.  
 **Repository:** `fabianvdbussche-star/Ollama-streamerbot-interface`  
 **Policy:** Checklist items are marked complete only when their implementation is present in `develop`; validation status is tracked separately. Do not use GitHub Actions.
@@ -603,6 +603,12 @@ A second targeted pass over authentication and deployment code found and fixed a
 - [x] Remove a duplicated legacy script tail after the completed startup flow. The stale tail contained malformed shell text and duplicated model discovery/startup logic.
 - [x] Add static regression coverage for all six persisted hardware values and absence of the duplicated tail.
 - [x] Tests and shell execution remain deferred to final validation.
+
+## Configuration profile model-override completeness — December 15, 2026
+
+- [x] Make profile apply restore the complete model-override map, including an intentionally empty map that clears previous overrides; preview reports the same effective change.
+- [x] Make profile update/save refresh the stored model-override snapshot along with settings, hardware and character profile.
+- [x] Add an API regression test proving an empty imported profile clears previously saved model overrides. Test execution remains deferred.
 
 ## V1.1 validation and acceptance
 
