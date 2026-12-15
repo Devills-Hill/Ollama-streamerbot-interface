@@ -1,5 +1,6 @@
 """Offline regression tests for safe Hugging Face GGUF management."""
 import hashlib
+import struct
 import tempfile
 import threading
 import unittest
@@ -10,11 +11,36 @@ from model_manager import (
     DownloadCancelled, download_gguf, estimate_model_suitability, get_model_details,
     list_gguf_files, search_gguf_models, validate_gguf_filename, _partial_download_path,
     validate_repo_id, validate_repo_path, normalize_hf_repo_reference, _json_get, _tree_page,
-    _promote_partial_without_overwrite,
+    _promote_partial_without_overwrite, inspect_gguf_file,
 )
 
 
 class ModelManagerTests(unittest.TestCase):
+    def test_gguf_inspector_skips_large_irrelevant_metadata_arrays(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "model.gguf"
+            entries = 100_001
+            with path.open("wb") as handle:
+                handle.write(b"GGUF")
+                handle.write(struct.pack("<IQQ", 3, 0, 3))
+                key = b"tokenizer.ggml.token_type"
+                handle.write(struct.pack("<Q", len(key)) + key)
+                handle.write(struct.pack("<IQ", 9, entries))
+                handle.write(struct.pack("<I", 4))  # uint32 array subtype
+                handle.write(struct.pack("<I", 1) * entries)
+                key = b"general.architecture"
+                value = b"llama"
+                handle.write(struct.pack("<Q", len(key)) + key)
+                handle.write(struct.pack("<I", 8))
+                handle.write(struct.pack("<Q", len(value)) + value)
+                key = b"llama.context_length"
+                handle.write(struct.pack("<Q", len(key)) + key)
+                handle.write(struct.pack("<IIQ", 4, 8192, 0)[:8])
+
+            result = inspect_gguf_file(path)
+            self.assertEqual(result["architecture"], "llama")
+            self.assertIsNone(result["context_length"])
+
     def test_hugging_face_repository_reference_accepts_direct_model_urls(self):
         self.assertEqual(
             normalize_hf_repo_reference("https://huggingface.co/nace-ai/Qwen3.5-9B-GGUF"),
