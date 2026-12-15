@@ -133,14 +133,55 @@ def build_diagnostics(
         warnings.append("The chatbot runtime is stopped. Start it only when you are ready for normal event handling.")
     if runtime.get("last_error"):
         warnings.append("The runtime has recorded an error. The error type is shown without exposing private message contents.")
+    resources = _resource_snapshot(Path(data_dir), Path(model_dir))
+    generated_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    issues = []
+    def add_issue(component: str, severity: str, title: str, detail: str, remediation: str) -> None:
+        issues.append({
+            "observed_at": generated_at, "component": component,
+            "severity": severity, "title": title,
+            "detail": detail, "remediation": remediation,
+        })
+    if not llama_ready:
+        add_issue("llama.cpp", "error", "Inference model is not ready",
+                  "The local inference endpoint is not reporting a loaded model.",
+                  "Check the selected GGUF, model volume availability and llama.cpp readiness before starting the chatbot runtime.")
+    if not streamerbot_reachable:
+        add_issue("Streamer.bot", "warning", "WebSocket is unreachable",
+                  "The backend cannot establish a TCP connection to the configured Streamer.bot host and port.",
+                  "Check the Streamer.bot WebSocket server, URL, host/container routing and port. The password is supplied separately through the server environment.")
+    if runtime_running and not runtime_connected:
+        add_issue("Chatbot runtime", "warning", "Runtime is disconnected",
+                  "The chatbot runtime is running but has not completed its Streamer.bot connection.",
+                  "Review connection/authentication status and reconnect after confirming the WebSocket endpoint.")
+    if not runtime_running:
+        add_issue("Chatbot runtime", "info", "Runtime is stopped",
+                  "No event processing is currently active.",
+                  "Start the runtime only when ready to receive live events; use Offline Test Mode for safe previews.")
+    if runtime.get("last_error"):
+        add_issue("Chatbot runtime", "warning", "Recent runtime error observed",
+                  "The runtime reports error type: " + (_safe_component_error(runtime.get("last_error")) or "unknown") + ". Raw exception text is intentionally withheld.",
+                  "Review the component status and recent audit events. If it persists, capture a fresh diagnostic report.")
+    data_disk = resources.get("application_data_disk")
+    if isinstance(data_disk, dict) and data_disk.get("free_bytes", 0) < 5 * 1024**3:
+        add_issue("Application storage", "warning", "Low application-data disk space",
+                  "Less than 5 GiB is free on the application-data filesystem.",
+                  "Review backup retention and host storage capacity. Do not delete model or data volumes as a quick fix.")
+    memory_limit = resources.get("container_memory_limit_bytes")
+    memory_current = resources.get("container_memory_current_bytes")
+    if isinstance(memory_limit, int) and memory_limit > 0 and isinstance(memory_current, int) and memory_current / memory_limit > 0.9:
+        add_issue("Backend resources", "warning", "Container memory pressure",
+                  "Backend container memory use is above 90% of its visible limit.",
+                  "Review model/context settings and recent workload. Avoid increasing context or parallel inference until memory headroom is restored.")
     states = [item["state"] for item in components.values()]
     overall = "healthy" if llama_ready and streamerbot_reachable and runtime_running and runtime_connected else "degraded"
     return {
-        "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "generated_at": generated_at,
         "overall": overall,
         "components": components,
-        "resources": _resource_snapshot(Path(data_dir), Path(model_dir)),
+        "resources": resources,
         "recent_events": _recent_audit_events(Path(audit_file)),
+        "issues": issues,
         "warnings": warnings,
         "privacy": "Diagnostic output excludes credentials, tokens, viewer identifiers, chat text and raw exception messages.",
         "read_only": True,
