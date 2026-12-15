@@ -4,6 +4,10 @@
 
 **Workflow boundary:** All development changes stay on `develop`. The operator's V1.1 test installation has been updated and backend startup health verified; remaining validation is tracked in `ROADMAP_V1.1.md`. No merge to `main` or GitHub Actions are used. Regression coverage is added as work is completed; only final validation/acceptance remains. No GitHub Actions are used.
 
+### December 15, 2026 — Streamer.bot capability refresh polling correction
+
+The dashboard previously fetched the asynchronous capability snapshot only once. If discovery was still running, the page remained stuck on “Refreshing…”. The browser now polls the read-only status endpoint at 1.5-second intervals, up to 40 checks, and gives explicit feedback if discovery is unusually slow. Automated tests and live acceptance remain pending.
+
 ### December 15, 2026 — Always-visible categorized sidebar
 - [x] Keep all dashboard destinations visible in the left navigation at all times, grouped under Overview, Personality, Streamer.bot, Models, Memory and System instead of hiding groups until a category is selected.
 - [x] Preserve panel switching and responsive navigation; browser acceptance remains pending.
