@@ -55,7 +55,11 @@ def build_capability_manifest(
         blocked=None, *, configured=True, disconnected=False, blocked_by_policy=False, permission_scope="read-only",
         health_state="healthy", last_successful_operation=None,
     ):
-        if health_state == "unhealthy":
+        manifest = _BUILTIN_MANIFESTS.get(identifier, {})
+        supported = manifest.get("supported", True) is True
+        if not supported:
+            state = "unsupported"
+        elif health_state == "unhealthy":
             state = "unhealthy"
         elif not configured:
             state = "not_configured"
@@ -69,7 +73,6 @@ def build_capability_manifest(
             state = "unavailable"
         else:
             state = "active"
-        manifest = _BUILTIN_MANIFESTS.get(identifier, {})
         items.append({
             "id": identifier,
             "manifest_version": manifest.get("schema_version", MANIFEST_VERSION),
@@ -79,7 +82,7 @@ def build_capability_manifest(
             "required_permissions": manifest.get("permissions", []),
             "title": title,
             "state": state,
-            "supported": True,
+            "supported": supported,
             "configured": bool(configured),
             "enabled": bool(enabled),
             "available": bool(available),
@@ -107,12 +110,14 @@ def build_capability_manifest(
         configured=bool(str(settings.get("bot_login", "saint_prototype_nr5")).strip()) and bool(str(settings.get("send_platform", "twitch")).strip()),
         permission_scope="public chat messages; gated by central permission and emergency stop",
         disconnected=not bot_ready, blocked_by_policy=emergency_stop or offline)
+    streamerbot_health = "unhealthy" if streamerbot.get("connected") is True and discovery.get("status") == "failed" else "healthy"
     add("streamerbot-connection", "Streamer.bot connection", True,
         streamerbot.get("connected") is True, [], "Streamer.bot",
         "Authenticated WebSocket and subscription readiness.",
         "Streamer.bot WebSocket is not reachable or authenticated.",
         configured=True, disconnected=streamerbot.get("connected") is not True,
-        permission_scope="read integration state; outbound actions are separately gated")
+        permission_scope="read integration state; outbound actions are separately gated",
+        health_state=streamerbot_health)
     add("event-reactions", "Streamer.bot event reactions", event_permission and selected_response_count > 0,
         bot_ready and event_count > 0 and (offline or (not emergency_stop and chat_permission)),
         ["streamerbot-connection"], "Central permissions",
