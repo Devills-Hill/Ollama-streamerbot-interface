@@ -349,7 +349,10 @@ def settings_compatibility_warnings(
 
     applied_hardware = hardware_snapshot.get("applied", {}) if isinstance(hardware_snapshot, dict) else {}
     desired_hardware = hardware_snapshot.get("desired", {}) if isinstance(hardware_snapshot, dict) else {}
+    selected_model = hardware_snapshot.get("selected_model", {}) if isinstance(hardware_snapshot, dict) else {}
     context_size = (
+        selected_model.get("effective_context") if isinstance(selected_model, dict) else None
+    ) or (
         applied_hardware.get("context_size") if isinstance(applied_hardware, dict) else None
     ) or (
         desired_hardware.get("context_size") if isinstance(desired_hardware, dict) else None
