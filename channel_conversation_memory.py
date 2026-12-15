@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 _LOCK = threading.RLock()
+CHANNEL_CONVERSATION_MEMORY_LOCK = _LOCK
 _MAX_ITEMS = 24
 _MAX_ITEM_CHARS = 200
 _MAX_FILE_BYTES = 64 * 1024
