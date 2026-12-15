@@ -1,6 +1,6 @@
 # Number 5 — Version 1.1 Roadmap
 
-**Status:** Active development on `develop`; not production-released.  
+**Status:** V1.1 implementation phase complete on `develop`; only validation and acceptance remain. Not production-released.  
 **Target:** Make normal application setup and supported runtime configuration manageable from the dashboard, without requiring routine edits to `.env`, JSON, Python files or Docker Compose.  
 **Repository:** `fabianvdbussche-star/Ollama-streamerbot-interface`  
 **Policy:** Checklist items are marked complete only when their implementation is present in `develop`; validation status is tracked separately. Do not use GitHub Actions.
