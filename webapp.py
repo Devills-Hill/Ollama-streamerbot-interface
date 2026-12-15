@@ -43,6 +43,7 @@ from backup_manager import create_backup, inspect_backup, list_backups, restore_
 from diagnostics import build_diagnostics
 from safety_controls import emergency_stop_active, set_emergency_stop
 from setup_wizard import build_setup_overview, mark_setup_complete, reopen_setup
+from prompt_lab import PROMPT_FIELDS, create_prompt_draft, delete_prompt_draft, list_prompt_drafts, read_prompt_draft
 from hardware_detection import (detect_hardware, hardware_snapshot, read_hardware_settings,
                                 save_hardware_settings, validate_hardware_settings)
 from config_profiles import (BUILTIN_PROFILE_TEMPLATES, PROFILE_FIELDS, create_profile, delete_profile, duplicate_profile,
@@ -764,12 +765,17 @@ def delete_viewer_memory(user_id: str) -> dict:
 
 
 def preview_personality(payload: object) -> dict:
-    if not isinstance(payload, dict) or set(payload) != {"message"}:
-        raise ValueError("Preview request requires exactly one message field.")
+    if not isinstance(payload, dict) or set(payload) not in ({"message"}, {"message", "overrides"}):
+        raise ValueError("Preview request requires a message and optional settings overrides.")
     message = payload["message"]
     if not isinstance(message, str) or not message.strip() or len(message) > 500:
         raise ValueError("Preview message must be non-empty text of at most 500 characters.")
     settings = safe_settings()
+    if "overrides" in payload:
+        overrides = payload["overrides"]
+        if not isinstance(overrides, dict) or set(overrides) - PROMPT_FIELDS:
+            raise ValueError("Preview overrides contain unsupported or secret settings.")
+        settings = validate_settings(overrides, current_settings=settings)
     traits = {
         "curiosity": settings.get("trait_curiosity", 85),
         "humour": settings.get("trait_humour", 65),
@@ -815,7 +821,11 @@ def preview_personality(payload: object) -> dict:
         timeout=settings.get("inference_timeout", 90),
         allowed_hosts={"llama"},
     )
-    return {"preview": llama_response_text(response), "model": model}
+    return {
+        "preview": llama_response_text(response), "model": model,
+        "effective_prompt": system_prompt,
+        "effective_settings": {key: settings[key] for key in PROMPT_FIELDS if key in settings},
+    }
 
 
 def tcp_check(host: str, port: int, timeout: float = 1.5) -> dict:
@@ -992,7 +1002,15 @@ class Handler(BaseHTTPRequestHandler):
         if not self.authorized():
             self.send_json(401, {"error": "Authentication required"})
             return
-        if self.path == "/api/v1/hardware":
+        if self.path == "/api/v1/prompt-drafts":
+            self.send_json(200, {"drafts": list_prompt_drafts(DATA_DIR)})
+        elif re.fullmatch(r"/api/v1/prompt-drafts/[a-f0-9]{12}", self.path):
+            try:
+                draft_id = self.path.rsplit("/", 1)[1]
+                self.send_json(200, {"draft": read_prompt_draft(DATA_DIR, draft_id)})
+            except (OSError, ValueError, TypeError, json.JSONDecodeError):
+                self.send_json(404, {"error": "Prompt draft not found or invalid."})
+        elif self.path == "/api/v1/hardware":
             try:
                 self.send_json(200, hardware_snapshot(DATA_DIR))
             except (OSError, ValueError, TypeError):
@@ -1189,7 +1207,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.request_host_is_local():
             self.send_json(421, {"error": "Request Host must be a local address"})
             return
-        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware"}:
+        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/prompt-drafts"}:
             self.send_json(404, {"error": "Unknown API endpoint"})
             return
         if not self.authorized():
@@ -1225,6 +1243,23 @@ class Handler(BaseHTTPRequestHandler):
             if length <= 0 or length > MAX_BODY:
                 raise ValueError("Request body is empty or too large")
             payload = json.loads(self.rfile.read(length))
+            if self.path == "/api/v1/prompt-drafts":
+                if not isinstance(payload, dict) or not isinstance(payload.get("action"), str):
+                    raise ValueError("Prompt draft request requires an action.")
+                if payload["action"] == "create" and set(payload) == {"action", "name", "overrides"}:
+                    overrides = payload["overrides"]
+                    if not isinstance(overrides, dict) or set(overrides) - PROMPT_FIELDS:
+                        raise ValueError("Prompt draft contains unsupported settings.")
+                    validated = validate_settings(overrides, current_settings=safe_settings())
+                    clean = {key: validated[key] for key in overrides}
+                    draft = create_prompt_draft(DATA_DIR, payload["name"], clean)
+                    self.send_json(201, {"draft": draft})
+                    return
+                if payload["action"] == "delete" and set(payload) == {"action", "draft_id", "confirmation"}:
+                    delete_prompt_draft(DATA_DIR, payload["draft_id"], payload["confirmation"])
+                    self.send_json(200, {"deleted": True})
+                    return
+                raise ValueError("Unsupported prompt draft action or request shape.")
             if self.path == "/api/v1/hardware":
                 settings = save_hardware_settings(DATA_DIR, payload)
                 append_audit_event("hardware_settings_saved", {
