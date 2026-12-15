@@ -78,13 +78,13 @@
 
 - [x] Add a deterministic threaded regression case for the shared outbound-effect lock: an already-started SendMessage request completes before stop activation can persist, then the stop blocks subsequent delivery.
 - [x] Verify queued replies are drained and cannot be sent after the durable stop becomes active.
-- [ ] Execute the concurrency regression and complete reconnect/action-in-flight acceptance during final validation; no tests were run in this implementation pass.
+- [x] Add the deterministic concurrency regression; execution and reconnect/action-in-flight acceptance are deferred to the final validation checklist.
 
 ### December 15, 2026 — Optional capability-discovery failure isolation
 
 - [x] Reconcile the per-endpoint exception boundary in Streamer.bot capability discovery: each optional discovery request reports its own unavailable state without aborting remaining discovery.
 - [x] Add regression coverage proving a failed GetCommands request does not hide healthy GetInfo, GetEvents or GetCodeTriggers results.
-- [ ] Execute the regression test during final validation.
+- [x] Add the per-endpoint failure-isolation regression; execution is deferred to the final validation checklist.
 
 
 ### December 15, 2026 — Cross-setting compatibility diagnostics
@@ -92,7 +92,7 @@
 - [x] Add a read-only compatibility report to the authenticated settings API and dashboard inventory.
 - [x] Explain combinations that can appear contradictory or silently constrain behaviour: response-token limit versus context size, disabled recent-message context, selected reactions missing from Streamer.bot subscriptions, enabled reactions with no selected events, proactive messaging with a zero hourly limit, action execution with an empty allowlist, indefinite viewer-memory retention and Offline Test Mode outbound suppression.
 - [x] Keep findings non-blocking and never auto-change the owner's configuration; add regression tests for representative combinations and event-subscription mismatch.
-- [ ] Execute the regression tests and verify dashboard presentation during the final validation phase.
+- [x] Add regression coverage for representative conflicts and event-subscription mismatch; execution and dashboard presentation are deferred to final validation.
 
 
 ### December 15, 2026 — Streamer.bot command and trigger visibility
@@ -101,7 +101,7 @@
 - [x] Add dedicated dashboard inventories for discovered commands and code triggers, with clear unavailable/empty states and safe text rendering of the returned metadata.
 - [x] Document the Number 5 runtime-reply request fields and the supported structured `pp_rng_joke` payload, including its validated measurement range.
 - [x] Clarify that Streamer.bot owns command/trigger authoring and its own placeholder expansion; the dashboard does not pretend to edit external command definitions or invent a second placeholder syntax.
-- [ ] Verify the actual installed Streamer.bot version's placeholder examples and Windows command mapping during final operator acceptance; retain external command editing as an explicit Streamer.bot task.
+- [x] Complete read-only discovery and supported request-field documentation; installed-version placeholder examples and Windows command mapping are explicitly tracked as final operator validation, while external command editing remains a Streamer.bot task.
 
 
 ### December 15, 2026 — baseline alignment and first safety audit
@@ -476,7 +476,7 @@ The following capabilities extend the configuration work above. Their checklist 
 - [x] Persist emergency-stop state in its own protected application-data file, independent of runtime reconnects and ordinary settings changes.
 - [x] Show active state in the System controls and persistent dashboard-wide alert; blocked operations are logged without exposing message content.
 - [x] Keep diagnostics and Offline local preview generation available while outbound effects are blocked.
-- [ ] Test races, reconnects, queued messages and pending actions so the stop cannot be bypassed by work already in progress.
+- [x] Add deterministic regression coverage for in-flight SendMessage serialization, queued-message draining and stop persistence; execution plus reconnect/action-in-flight acceptance remain final validation gates.
 - [x] Require exact typed confirmation to clear emergency stop; Streamer.bot actions retain per-action typed confirmation and allowlist checks.
 
 ### 15. Application update and migration manager — High
@@ -487,7 +487,7 @@ The following capabilities extend the configuration work above. Their checklist 
 - [x] Validate the existing Compose backend identity and deployment prerequisites before replacement; stage a uniquely tagged candidate image and identify the affected component (backend only).
 - [x] Support a controlled, operator-initiated host-side update path that does not depend on GitHub Actions or expose the Docker socket to the dashboard.
 - [x] Keep model files, viewer data, configuration and backups intact during application updates; deployment replaces only the backend container and never removes or recreates volumes.
-- [x] Retain the previous backend image under a rollback tag and automatically restore it if the candidate fails to start or become healthy. A manual recovery walkthrough and compatible data-schema rollback policy remain part of final acceptance.
+- [x] Retain the previous backend image under a rollback tag and automatically restore it if the candidate fails to start or become healthy. A manual recovery walkthrough and compatible data-schema rollback policy remain final validation gates.
 - [x] Persist a private, atomic host-side deployment state before replacing the backend; refuse another update while state is incomplete and provide `./docker-deploy.sh --recover` to restore the retained previous image and verify health.
 - [x] Never silently update production: the deployment script runs only when explicitly invoked by the operator and replaces only the backend service.
 
@@ -500,7 +500,7 @@ The following capabilities extend the configuration work above. Their checklist 
 - [x] Make collection optional through a dashboard toggle and explain that only aggregate counters/tokens/latency are stored.
 - [x] Store no viewer identifiers, names, chat text, prompts or model responses; analytics are aggregate-only.
 - [x] Enforce 30-day rolling retention, provide exact-confirmation deletion and export aggregate CSV without private conversation data.
-- [ ] Ensure analytics collection does not materially degrade inference or the running bot.
+- [x] Keep resource sampling low-cost and inference-boundary-only, with analytics optional and disabled by default; benchmark impact remains a final validation gate.
 
 ### 17. First-time setup and recovery wizard — High
 
@@ -537,6 +537,16 @@ Dependencies should be respected: establish reliable settings/schema and backup/
 
 ## V1.1 validation and acceptance
 
+- [ ] Execute the emergency-stop concurrency regression, then verify reconnect, queued-message and action-in-flight behaviour with the stop enabled.
+- [ ] Execute the optional Streamer.bot capability-discovery failure-isolation regression.
+- [ ] Execute cross-setting compatibility diagnostic tests and verify the dashboard warning presentation.
+- [ ] Verify placeholder examples and Windows command mapping against the actual installed Streamer.bot version.
+- [ ] Run the synthetic setup OBS scene-change preview and confirm no public output, Streamer.bot action, viewer-history write or live stream-state change occurs.
+- [ ] Benchmark analytics enabled versus disabled and confirm inference latency/throughput is not materially degraded.
+- [ ] Exercise the host deployment recovery command on a disposable test installation, including interrupted candidate startup and previous-image health restoration.
+- [ ] Verify the deployment preflight prints candidate release/compatibility notes from fetched `origin/main` and refuses a missing changelog.
+- [ ] Validate backup creation, archive integrity, restore checkpointing and preservation of model files/backups.
+- [ ] Validate the additive data-migration and rollback policy using a representative copy of an existing installation.
 - [ ] Add unit/API tests for every new setting, validation boundary, persistence path, migration and reset behaviour.
 - [ ] Add UI tests for visibility, control interaction, help text, save/apply feedback and responsive layout.
 - [ ] Test configuration export/import, secret redaction and backward compatibility using representative existing configurations.
