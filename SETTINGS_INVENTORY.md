@@ -59,7 +59,7 @@ Types, effective defaults and supported enum values are served from the backend 
 
 | Area | Supported controls |
 |---|---|
-| Inference hardware | Automatic/Manual mode, backend selection, CPU threads, GPU layers, context size; hardware detection, selected-GGUF context limit checks, desired/applied state and controlled llama-only apply |
+| Inference hardware | Automatic/Manual mode, backend selection, CPU threads, GPU layers, context size and parallel inference slots (1–4, default 1); hardware detection, selected-GGUF context limit checks, desired/applied state and controlled llama-only apply |
 | Model lifecycle | Discover/search GGUF repositories, inspect local GGUF metadata, download/resume/cancel, integrity validation, select model, protect active model, remove only an inactive confirmed GGUF file; per-model sampling/context overrides are stored separately and context-bounded |
 | Character identity | Display name, descriptions, backstory, voice/style, vocabulary, catchphrases, avoid-list, likes/dislikes/interests, boundaries and example conversations; bounded version history and restore |
 | Configuration profiles | Built-in and owner profiles; settings, hardware, character profile and per-model inference overrides; preview, apply, import/export, duplicate, rename and delete |
