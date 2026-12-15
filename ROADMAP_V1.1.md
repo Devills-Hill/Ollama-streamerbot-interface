@@ -711,15 +711,15 @@ These remain host/operator responsibilities unless a future, separately secured 
 
 V1.1 is not complete merely because controls exist. It is complete when the repository-wide settings inventory has been reconciled, every supported application setting has an appropriate UI surface, changes persist and validate safely, restart requirements are explicit and narrowly applied, existing installations upgrade without losing configuration/data, and the acceptance suite plus clean-install/upgrade walkthrough pass.
 
-**Release note:** V1.1 is under active development on `develop`. These changes are not in `main` and have not been deployed; the current production bot, running containers, persistent volumes and model files remain untouched.
+**Release note:** V1.1 development remains on `develop` and has been deployed to the operator's separate test installation. It has not been merged to `main` or production-released; the production bot and its persistent data remain untouched.
 
 ## Capability discovery runtime import hotfix — December 15, 2026
 
 - [x] Diagnose the deployed capability-refresh HTTP 500 from the backend logs: a duplicated `_last_error_at` assignment in `headless_runtime.py` had excess indentation, raising `IndentationError` while importing `HeadlessChatbotRuntime`. This also prevented automatic chatbot startup.
 - [x] Remove the malformed duplicate assignment. Keep the existing capability-discovery failure isolation and read-only discovery contract unchanged; action execution remains disabled.
-- [ ] Pull the hotfix on the test host, rebuild the backend candidate, create and verify a data checkpoint, deploy backend-only with rollback available, and confirm the runtime starts.
-- [ ] Verify capability refresh returns a structured discovery result (including partial/unavailable endpoint statuses where appropriate) against the installed Streamer.bot version.
-- [ ] Run the targeted capability-discovery regression and full isolated test suite. No tests have been executed for this hotfix yet.
+- [x] Pull the hotfix on the test host, build the backend candidate, preserve a rollback image, deploy backend-only and confirm the runtime starts. A separate verified data-checkpoint artifact was not recorded; do not mark that checkpoint step complete.
+- [x] Confirm backend health, successful in-container runtime import, clean post-deployment startup logs, unchanged healthy llama.cpp service, and operator-reported recovery of the Streamer.bot capability refresh.
+- [ ] Verify structured partial/unavailable endpoint results against the installed Streamer.bot version and run the targeted capability-discovery regression plus full isolated test suite. Automated tests remain unexecuted.
 
 
 ### December 15, 2026 — Traditional left-sidebar navigation
@@ -760,3 +760,10 @@ V1.1 is not complete merely because controls exist. It is complete when the repo
 - [x] Preserve keyboard arrow/Home/End behaviour for the six primary tabs and existing workspace click/persistence logic.
 - [x] Recheck source structure: all five secondary navigation groups exist, all 30 workspace links map to 30 panels, no duplicate element IDs or stray workspace links remain, and navigation divs are balanced.
 - [ ] Browser-check screen-reader announcements, keyboard focus, active-state styling and desktop/tablet/mobile layouts before deployment. No browser tests or deployment performed.
+
+### December 15, 2026 — Workspace restoration hardening
+
+- [x] Guard session-persisted workspace restoration against deleted, renamed, malformed or cross-tab panel IDs. A stale selection now falls back to the owning tab's valid default panel instead of leaving every workspace panel hidden.
+- [x] Preserve normal active-tab and active-workspace persistence when the stored panel still exists and belongs to the selected tab.
+- [x] Source-level verification confirms all six primary tabs map to the 31 workspace panels' owning tab semantics; all 30 sidebar links still map to a panel; no duplicate IDs or missing panel labels were found. The Streamer.bot Guarded Actions panel intentionally uses a summary rather than a heading.
+- [ ] Real-browser verification of refresh restoration, deliberately stale session storage, keyboard/screen-reader operation and responsive layouts remains part of final acceptance. No browser tests or deployment performed for this fix.
