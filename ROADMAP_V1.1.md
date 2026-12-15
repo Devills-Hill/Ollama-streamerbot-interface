@@ -7,6 +7,14 @@
 
 ## V1.1 implementation log
 
+### December 15, 2026 — Interrupted deployment recovery
+
+- [x] Persist an atomic, mode-0600 host-side state file containing candidate/rollback image tags, prior build identity and the verified checkpoint.
+- [x] Detect incomplete or corrupt state before a new deployment; refuse to proceed until the operator explicitly recovers.
+- [x] Add `docker-deploy.sh --recover`, which restores only the retained backend image, verifies health and records the recovery result without touching llama.cpp or volumes.
+- [x] Ignore the local recovery state file in Git and document the recovery command in the update manager/dashboard.
+- [x] Add source-contract regression coverage. Recovery execution remains deferred to final validation.
+
 ### December 15, 2026 — Hardware option scope and setup validation
 
 - [x] Reconcile the llama.cpp settings scope against the actual Compose/server arguments: expose the verified CPU/CUDA mode, CPU threads, GPU layers, context size and parallel slots only.
@@ -473,7 +481,7 @@ The following capabilities extend the configuration work above. Their checklist 
 - [x] Support a controlled, operator-initiated host-side update path that does not depend on GitHub Actions or expose the Docker socket to the dashboard.
 - [x] Keep model files, viewer data, configuration and backups intact during application updates; deployment replaces only the backend container and never removes or recreates volumes.
 - [x] Retain the previous backend image under a rollback tag and automatically restore it if the candidate fails to start or become healthy. A manual recovery walkthrough and compatible data-schema rollback policy remain part of final acceptance.
-- [ ] Detect host/process interruption at every deployment phase and expose a guided recovery action for an incomplete update.
+- [x] Persist a private, atomic host-side deployment state before replacing the backend; refuse another update while state is incomplete and provide `./docker-deploy.sh --recover` to restore the retained previous image and verify health.
 - [x] Never silently update production: the deployment script runs only when explicitly invoked by the operator and replaces only the backend service.
 
 ### 16. Usage and performance analytics — Medium
