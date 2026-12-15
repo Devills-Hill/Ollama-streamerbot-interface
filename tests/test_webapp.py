@@ -369,6 +369,18 @@ class WebSettingsTests(unittest.TestCase):
             self.assertEqual(token_path.read_text(encoding="utf-8").strip(), token)
             self.assertEqual(token_path.stat().st_mode & 0o777, 0o600)
 
+    def test_rotated_token_survives_backend_restart(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            token_path = root / "web-ui-token"
+            with patch.object(webapp, "DATA_DIR", root), patch.object(webapp, "TOKEN_FILE", token_path), patch.dict(os.environ, {"WEB_UI_TOKEN": ""}):
+                rotated = webapp.rotate_dashboard_token()
+                self.assertEqual(token_path.read_text(encoding="utf-8").strip(), rotated)
+                self.assertNotIn("\\\\n", token_path.read_text(encoding="utf-8"))
+                # Simulate a fresh backend process loading the persisted token.
+                self.assertEqual(webapp.get_token(), rotated)
+                self.assertEqual(token_path.stat().st_mode & 0o777, 0o600)
+
     def test_blank_existing_token_fails_closed(self):
         with tempfile.TemporaryDirectory() as directory:
             token_path = Path(directory) / "web-ui-token"
