@@ -278,7 +278,7 @@ async function refreshAnalytics(){
   const metrics=[
    ["Inference requests",t.inference_requests],["Successful",t.inference_successes],["Failed",t.inference_failures],
    ["Tokens",t.token_count],["Average latency",t.inference_ms_average+" ms"],["Maximum latency",t.inference_ms_max+" ms"],
-   ["Chat messages",t.chat_messages_sent],["Event reactions",t.event_reactions_sent],
+   ["Chat messages received",t.chat_messages_received],["Chat messages sent",t.chat_messages_sent],["Suppressed outputs",t.suppressed_outputs],["Event reactions",t.event_reactions_sent],
    ["Proactive messages",t.proactive_messages_sent],["Actions executed",t.actions_executed],["Offline previews",t.offline_previews]
   ];
   metrics.forEach(([name,value])=>{const card=document.createElement("article");card.className="card";const title=document.createElement("strong");title.textContent=String(value);card.appendChild(title);const label=document.createElement("p");label.className="muted";label.textContent=name;card.appendChild(label);root.appendChild(card)});
@@ -290,7 +290,7 @@ $("analytics-refresh").onclick=refreshAnalytics;
 $("analytics-period").onchange=refreshAnalytics;
 $("analytics-export").onclick=()=>{
  if(!lastAnalyticsReport){$("analytics-status").textContent="Load analytics before exporting.";return}
- const columns=["date","inference_requests","inference_successes","inference_failures","prompt_tokens","completion_tokens","inference_ms_total","inference_ms_max","chat_messages_sent","event_reactions_sent","proactive_messages_sent","actions_executed","offline_previews"];
+ const columns=["date","inference_requests","inference_successes","inference_failures","prompt_tokens","completion_tokens","inference_ms_total","inference_ms_max","chat_messages_received","chat_messages_sent","suppressed_outputs","event_reactions_sent","proactive_messages_sent","actions_executed","offline_previews"];
  const rows=[columns,...(lastAnalyticsReport.daily||[]).map(day=>columns.map(key=>day[key]??0))];
  const csv=rows.map(row=>row.map(value=>'"'+String(value).replace(/"/g,'""')+'"').join(",")).join("\r\n");
  const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));const link=document.createElement("a");link.href=url;link.download="number5-usage-analytics-"+lastAnalyticsReport.period_days+"d.csv";document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
