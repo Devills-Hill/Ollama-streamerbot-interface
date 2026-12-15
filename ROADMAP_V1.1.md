@@ -7,6 +7,14 @@
 
 ## V1.1 implementation log
 
+### December 15, 2026 — Explicit response outcome analytics
+
+- [x] Separate generated responses, successfully delivered messages, permission/emergency-stop/Offline-suppressed outputs and delivery failures from inference failures.
+- [x] Record delivery outcomes at the actual SendMessage boundary for addressed chat, event reactions and proactive messages; count remaining chunks when a response is suppressed or abandoned.
+- [x] Expose the new aggregate counters in dashboard totals, daily summaries and CSV export without recording message contents or viewer identifiers.
+- [x] Backfill new counters into existing daily analytics rows without changing the existing schema or discarding historical totals.
+- [x] Add regression coverage for outcome accounting and old-row compatibility. Test execution and live delivery checks remain deferred.
+
 ### December 15, 2026 — Staged backend update and rollback path
 
 - [x] Give the backend a version-selectable image tag so a candidate can be built without retagging or stopping the running backend.
@@ -436,7 +444,7 @@ The following capabilities extend the configuration work above. Their checklist 
 - [x] Provide aggregate counts for incoming/outgoing chat, event/proactive messages, inference latency, token usage when reported, actions, Offline-suppressed previews and inference failures.
 - [x] Show daily trends over selectable 7-, 14- and 30-day ranges; report token and latency limitations where the model does not expose usage data.
 - [ ] Include model/backend utilisation and resource trends where supported by reliable telemetry.
-- [ ] Distinguish generated, suppressed, failed and successfully delivered responses.
+- [x] Distinguish generated responses, Offline/permission/emergency-stop suppressed messages, inference failures, delivery failures and successfully delivered messages; preserve older daily analytics rows when the new counters are introduced.
 - [x] Make collection optional through a dashboard toggle and explain that only aggregate counters/tokens/latency are stored.
 - [x] Store no viewer identifiers, names, chat text, prompts or model responses; analytics are aggregate-only.
 - [x] Enforce 30-day rolling retention, provide exact-confirmation deletion and export aggregate CSV without private conversation data.
