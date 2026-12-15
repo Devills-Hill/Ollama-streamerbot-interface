@@ -1835,54 +1835,58 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/api/v1/config/import":
                 if not isinstance(payload, dict) or set(payload) not in ({"action", "package"}, {"action", "package", "confirmation"}):
                     raise ValueError("Configuration import requires an action and package.")
-                current_settings = read_settings(strict=True)
-                current_hardware = read_hardware_settings(DATA_DIR)
-                current_character_profile = read_character_profile(DATA_DIR)
-                validated = validate_configuration_import(
-                    payload["package"],
-                    lambda candidate: validate_settings(candidate, current_settings=current_settings),
-                    validate_hardware_for_selected_model,
-                    validate_character_profile,
-                    validate_model_parameter_bundle,
-                )
-                current_model_parameters = export_all_model_parameters(DATA_DIR)
-                summary = import_summary(
-                    current_settings, validated["settings"], current_hardware, validated["hardware"],
-                    current_character_profile, validated["character_profile"],
-                    current_model_parameters, validated["model_parameters"],
-                )
-                if payload["action"] == "preview":
-                    self.send_json(200, {"summary": summary, "secret_fields_excluded": True})
-                    return
-                if payload["action"] == "apply":
-                    if payload.get("confirmation") != "IMPORT CONFIGURATION":
-                        raise PermissionError("Type IMPORT CONFIGURATION to confirm.")
+                if payload["action"] not in {"preview", "apply"}:
+                    raise ValueError("Unsupported configuration import action.")
+                if payload["action"] == "apply" and payload.get("confirmation") != "IMPORT CONFIGURATION":
+                    raise PermissionError("Type IMPORT CONFIGURATION to confirm.")
+                # Snapshot, validate, summarize and (for apply) commit against one
+                # configuration generation. Otherwise an ordinary settings save
+                # between validation and this lock could be silently overwritten.
+                with SETTINGS_LOCK:
+                    current_settings = read_settings(strict=True)
+                    current_hardware = read_hardware_settings(DATA_DIR)
+                    current_character_profile = read_character_profile(DATA_DIR)
+                    current_model_parameters = export_all_model_parameters(DATA_DIR)
+                    validated = validate_configuration_import(
+                        payload["package"],
+                        lambda candidate: validate_settings(candidate, current_settings=current_settings),
+                        validate_hardware_for_selected_model,
+                        validate_character_profile,
+                        validate_model_parameter_bundle,
+                    )
+                    summary = import_summary(
+                        current_settings, validated["settings"], current_hardware, validated["hardware"],
+                        current_character_profile, validated["character_profile"],
+                        current_model_parameters, validated["model_parameters"],
+                    )
+                    if payload["action"] == "preview":
+                        self.send_json(200, {"summary": summary, "secret_fields_excluded": True})
+                        return
                     checkpoint = create_backup(DATA_DIR)
-                    with SETTINGS_LOCK:
-                        try:
-                            atomic_save_settings(validated["settings"])
-                            save_hardware_settings(DATA_DIR, validated["hardware"], hardware=hardware_dashboard_snapshot()["hardware"])
-                            save_character_profile(DATA_DIR, validated["character_profile"])
-                            replace_all_model_parameters(DATA_DIR, validated["model_parameters"])
-                            clear_active_profile(DATA_DIR)
-                        except Exception:
-                            atomic_save_settings(current_settings)
-                            save_hardware_settings(DATA_DIR, current_hardware, hardware=hardware_dashboard_snapshot()["hardware"])
-                            save_character_profile(DATA_DIR, current_character_profile)
-                            replace_all_model_parameters(DATA_DIR, current_model_parameters)
-                            raise
-                    append_audit_event("configuration_imported", {
-                        "changed_settings": summary["changed_settings"][:12],
-                        "changed_hardware": summary["changed_hardware"],
-                        "character_profile_changed": summary["character_profile_changed"],
-                        "model_parameters_changed": summary["model_parameters_changed"],
-                    })
-                    self.send_json(200, {
-                        "imported": True, "summary": summary,
-                        "safety_checkpoint": checkpoint["filename"],
-                        "restart_required": summary["requires_runtime_restart"],
-                    })
-                    return
+                    try:
+                        atomic_save_settings(validated["settings"])
+                        save_hardware_settings(DATA_DIR, validated["hardware"], hardware=hardware_dashboard_snapshot()["hardware"])
+                        save_character_profile(DATA_DIR, validated["character_profile"])
+                        replace_all_model_parameters(DATA_DIR, validated["model_parameters"])
+                        clear_active_profile(DATA_DIR)
+                    except Exception:
+                        atomic_save_settings(current_settings)
+                        save_hardware_settings(DATA_DIR, current_hardware, hardware=hardware_dashboard_snapshot()["hardware"])
+                        save_character_profile(DATA_DIR, current_character_profile)
+                        replace_all_model_parameters(DATA_DIR, current_model_parameters)
+                        raise
+                append_audit_event("configuration_imported", {
+                    "changed_settings": summary["changed_settings"][:12],
+                    "changed_hardware": summary["changed_hardware"],
+                    "character_profile_changed": summary["character_profile_changed"],
+                    "model_parameters_changed": summary["model_parameters_changed"],
+                })
+                self.send_json(200, {
+                    "imported": True, "summary": summary,
+                    "safety_checkpoint": checkpoint["filename"],
+                    "restart_required": summary["requires_runtime_restart"],
+                })
+                return
                 raise ValueError("Configuration import action must be preview or apply.")
             if self.path == "/api/v1/prompt-drafts":
                 if not isinstance(payload, dict) or not isinstance(payload.get("action"), str):
