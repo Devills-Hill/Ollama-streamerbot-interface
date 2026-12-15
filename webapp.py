@@ -49,6 +49,8 @@ from capability_manager import build_capability_manifest
 from usage_analytics import delete_analytics, read_analytics
 from config_transfer import export_configuration, import_summary, validate_configuration_import
 from update_manager import create_pre_update_checkpoint, update_status
+from character_profile import (build_character_guidance, list_character_profile_versions,
+                               read_character_profile, restore_character_profile_version, save_character_profile)
 from hardware_detection import (detect_hardware, hardware_snapshot, read_hardware_settings,
                                 save_hardware_settings, validate_hardware_settings)
 from config_profiles import (BUILTIN_PROFILE_TEMPLATES, PROFILE_FIELDS, clear_active_profile, create_profile, delete_profile, duplicate_profile,
@@ -703,6 +705,7 @@ def _append_audit_event_locked(event: str, metadata: dict | None = None) -> None
         "setup_completed", "setup_reopened", "hardware_settings_saved",
         "configuration_imported", "settings_reset", "settings_bulk_updated",
         "pre_update_backup_created", "model_removed",
+        "character_profile_saved", "character_profile_restored",
     }:
         raise ValueError("Unsupported audit event.")
     safe_metadata = metadata or {}
@@ -864,8 +867,10 @@ def preview_personality(payload: object) -> dict:
         "friendliness": settings.get("trait_friendliness", 90),
         "eccentricity": settings.get("trait_eccentricity", 60),
     }
+    profile_guidance = build_character_guidance(read_character_profile(DATA_DIR))
+    owner_guidance = "\n\n".join(part for part in (settings.get("custom_instructions", ""), profile_guidance) if part)
     system_prompt = PersonalityEngine.build_character_prompt(
-        custom_instructions=settings.get("custom_instructions", ""),
+        custom_instructions=owner_guidance,
         configured_state=settings.get("personality_state", "auto"),
         viewer_message=message,
         traits=traits,
@@ -1082,7 +1087,11 @@ class Handler(BaseHTTPRequestHandler):
         if not self.authorized():
             self.send_json(401, {"error": "Authentication required"})
             return
-        if self.path == "/api/v1/update/status":
+        if self.path == "/api/v1/character/profile":
+            self.send_json(200, {"profile": read_character_profile(DATA_DIR), "versions": list_character_profile_versions(DATA_DIR)})
+        elif self.path == "/api/v1/character/profile/versions":
+            self.send_json(200, {"versions": list_character_profile_versions(DATA_DIR)})
+        elif self.path == "/api/v1/update/status":
             self.send_json(200, update_status(DATA_DIR))
         elif self.path == "/api/v1/settings/inventory":
             self.send_json(200, {"settings": settings_inventory()})
@@ -1311,7 +1320,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.request_host_is_local():
             self.send_json(421, {"error": "Request Host must be a local address"})
             return
-        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/remove", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/backups/schedule", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset", "/api/v1/settings/bulk", "/api/v1/analytics", "/api/v1/update/prepare"}:
+        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/remove", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/backups/schedule", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset", "/api/v1/settings/bulk", "/api/v1/analytics", "/api/v1/update/prepare", "/api/v1/character/profile", "/api/v1/character/profile/restore"}:
             self.send_json(404, {"error": "Unknown API endpoint"})
             return
         if not self.authorized():
@@ -1347,6 +1356,18 @@ class Handler(BaseHTTPRequestHandler):
             if length <= 0 or length > MAX_BODY:
                 raise ValueError("Request body is empty or too large")
             payload = json.loads(self.rfile.read(length))
+            if self.path == "/api/v1/character/profile":
+                result = save_character_profile(DATA_DIR, payload)
+                append_audit_event("character_profile_saved", {"name": result["profile"]["name"], "version_count": len(result["versions"])})
+                self.send_json(200, result)
+                return
+            if self.path == "/api/v1/character/profile/restore":
+                if not isinstance(payload, dict) or set(payload) != {"version_id", "confirmation"}:
+                    raise ValueError("Character restore requires a version ID and exact confirmation.")
+                result = restore_character_profile_version(DATA_DIR, payload["version_id"], payload["confirmation"])
+                append_audit_event("character_profile_restored", {"version_id": payload["version_id"]})
+                self.send_json(200, result)
+                return
             if self.path == "/api/v1/update/prepare":
                 if not isinstance(payload, dict) or set(payload) != {"confirmation"} or payload["confirmation"] != "CREATE PRE-UPDATE BACKUP":
                     raise PermissionError("Type CREATE PRE-UPDATE BACKUP to confirm.")
