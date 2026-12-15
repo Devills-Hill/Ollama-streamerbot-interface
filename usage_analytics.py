@@ -12,11 +12,14 @@ from pathlib import Path
 _LOCK = threading.RLock()
 _FILE = "usage-analytics.json"
 _RETENTION_DAYS = 30
+_MAX_FIELDS = {"inference_ms_max", "load_average_1m_milli_max", "container_memory_current_bytes_max", "container_memory_percent_milli_max"}
 
 
 def _empty_day() -> dict:
     return {
         "inference_requests": 0, "inference_successes": 0, "inference_failures": 0, "generated_responses": 0, "delivered_messages": 0, "delivery_failures": 0, "suppressed_messages": 0,
+        "resource_samples": 0, "load_average_1m_milli_total": 0, "load_average_1m_reports": 0, "load_average_1m_milli_max": 0,
+        "container_memory_current_bytes_max": 0, "container_memory_percent_milli_total": 0, "container_memory_percent_reports": 0, "container_memory_percent_milli_max": 0,
         "prompt_tokens": 0, "completion_tokens": 0, "token_reports": 0,
         "inference_ms_total": 0, "inference_ms_max": 0,
         "prompt_speed_milli_total": 0, "prompt_speed_reports": 0,
@@ -76,11 +79,45 @@ def _update(data_dir: Path, changes: dict) -> None:
         for key, amount in changes.items():
             if key not in current or isinstance(amount, bool) or not isinstance(amount, int) or amount < 0:
                 continue
-            if key == "inference_ms_max":
+            if key in _MAX_FIELDS:
                 current[key] = max(current[key], amount)
             else:
                 current[key] += amount
         _write(path, data)
+
+
+def _resource_sample_changes(data_dir: Path) -> dict:
+    """Collect only low-cost, aggregate resource metrics exposed by this container."""
+    changes: dict[str, int] = {}
+    try:
+        load_average = os.getloadavg()[0]
+        if isinstance(load_average, (int, float)) and math.isfinite(load_average) and load_average >= 0:
+            milli = int(round(load_average * 1000))
+            changes.update({
+                "load_average_1m_milli_total": milli,
+                "load_average_1m_reports": 1,
+                "load_average_1m_milli_max": milli,
+            })
+    except (AttributeError, OSError, TypeError, ValueError):
+        pass
+    try:
+        current_raw = Path("/sys/fs/cgroup/memory.current").read_text(encoding="ascii").strip()
+        current = int(current_raw)
+        if current >= 0:
+            changes["container_memory_current_bytes_max"] = current
+            limit_raw = Path("/sys/fs/cgroup/memory.max").read_text(encoding="ascii").strip()
+            if limit_raw != "max":
+                limit = int(limit_raw)
+                if limit > 0:
+                    percent_milli = int(round(current / limit * 100_000))
+                    changes["container_memory_percent_milli_total"] = percent_milli
+                    changes["container_memory_percent_reports"] = 1
+                    changes["container_memory_percent_milli_max"] = percent_milli
+    except (OSError, TypeError, ValueError):
+        pass
+    if changes:
+        changes["resource_samples"] = 1
+    return changes
 
 
 def record_inference(data_dir: Path, response: object, elapsed_ms: int,
@@ -114,6 +151,7 @@ def record_inference(data_dir: Path, response: object, elapsed_ms: int,
         if isinstance(completion_speed, (int, float)) and not isinstance(completion_speed, bool) and math.isfinite(completion_speed) and completion_speed >= 0:
             changes["completion_speed_milli_total"] = int(round(completion_speed * 1000))
             changes["completion_speed_reports"] = 1
+    changes.update(_resource_sample_changes(data_dir))
     _update(data_dir, changes)
 
 
@@ -164,10 +202,22 @@ def read_analytics(data_dir: Path, days: int = 14) -> dict:
         for key in totals:
             value = entry.get(key, 0)
             if isinstance(value, int) and not isinstance(value, bool):
-                if key == "inference_ms_max":
+                if key in _MAX_FIELDS:
                     totals[key] = max(totals[key], value)
                 else:
                     totals[key] += value
+    totals["load_average_1m_average"] = (
+        round(totals["load_average_1m_milli_total"] / totals["load_average_1m_reports"] / 1000, 2)
+        if totals["load_average_1m_reports"] else None
+    )
+    totals["container_memory_percent_average"] = (
+        round(totals["container_memory_percent_milli_total"] / totals["container_memory_percent_reports"] / 1000, 2)
+        if totals["container_memory_percent_reports"] else None
+    )
+    totals["container_memory_percent_max"] = (
+        round(totals["container_memory_percent_milli_max"] / 1000, 2)
+        if totals["container_memory_percent_reports"] else None
+    )
     totals["inference_ms_average"] = (
         round(totals["inference_ms_total"] / totals["inference_requests"])
         if totals["inference_requests"] else 0
