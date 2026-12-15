@@ -1523,7 +1523,7 @@ class Handler(BaseHTTPRequestHandler):
                     "gpu_layers": settings["gpu_layers"],
                     "context_size": settings["context_size"],
                 })
-                self.send_json(200, {"saved": True, **hardware_snapshot(DATA_DIR)})
+                self.send_json(200, {"saved": True, **hardware_dashboard_snapshot()})
                 return
             if self.path == "/api/v1/setup":
                 if not isinstance(payload, dict) or set(payload) != {"action", "confirmation"}:
@@ -1535,7 +1535,7 @@ class Handler(BaseHTTPRequestHandler):
                 overview = build_setup_overview(
                     DATA_DIR, safe_settings(), llama_check(),
                     tcp_check(STREAMERBOT_HOST, STREAMERBOT_PORT), snapshot, capabilities,
-                    hardware=hardware_snapshot(DATA_DIR),
+                    hardware=hardware_dashboard_snapshot(),
                 )
                 if payload["action"] == "complete":
                     if payload["confirmation"] != "COMPLETE SETUP":
