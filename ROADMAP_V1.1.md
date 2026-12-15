@@ -133,6 +133,12 @@
 - [x] Reconcile the existing hardware optimisation implementation: selected-GGUF metadata (including block count, file size and context limit) feeds the explainable VRAM/context recommendation; Automatic mode consumes the recommendation, Manual mode preserves owner values, and the dashboard displays detected/recommended/desired/applied values and resource warnings.
 - [x] Fix the missing `recommend_for_selected_model` import in `webapp.py`, which otherwise caused the selected-model hardware dashboard/validation path to raise `NameError`. No build, test, deployment or runtime restart performed.
 
+### December 15, 2026 — Capability state and manifest validation reconciliation
+
+- [x] Verify capability states explicitly distinguish unsupported, unhealthy, not-configured, disabled, policy-blocked, disconnected, unavailable and active conditions.
+- [x] Verify built-in capability manifests are schema-validated at registry construction, including version/type/dependency/compatibility/permission constraints; unknown permissions and executable manifest fields are rejected.
+- [x] Reconcile the corresponding roadmap checklist entries. Failure isolation between optional integrations remains separate development work; regression execution and acceptance remain deferred.
+
 ## Product goal
 
 Make the dashboard the primary, understandable control surface for Number 5. Every application setting and supported setup choice should be discoverable in the UI, documented in plain language, validated, persisted, and clearly indicate whether it takes effect immediately or requires a controlled service restart.
@@ -314,7 +320,7 @@ The following capabilities extend the configuration work above. Their checklist 
 
 - [x] Add a read-only capability overview covering local inference/model management, Twitch chat output, Streamer.bot, OBS-related event handling, viewer memory, stream memory, proactive messages and safety controls.
 - [x] Show each capability's availability, enabled/disabled state, connection/health state, required dependencies and permission scope; last-successful-operation is represented as unavailable until a subsystem exposes trustworthy evidence.
-- [ ] Distinguish unavailable, unsupported, not configured, disconnected, disabled and unhealthy states instead of presenting them as the same error.
+- [x] Distinguish unavailable, unsupported, not configured, disconnected, disabled, policy-blocked and unhealthy states instead of presenting them as the same error.
 - [x] Explain which dashboard features depend on each capability and link to the relevant setup/diagnostic section.
 - [x] Provide safe permission controls through Central Permissions and read-only connection checks; no test sends public messages or executes actions.
 - [x] Make permission scopes explicit and least-privilege by default; action execution remains disabled until explicitly enabled with a strict allowlist and per-action confirmation.
@@ -395,7 +401,7 @@ The following capabilities extend the configuration work above. Their checklist 
 - [x] Define internal Protocol interfaces for inference backends, model management, chat platforms, event sources, memory providers and action handlers.
 - [x] Drive capability-card metadata from a validated built-in manifest registry; live runtime state remains derived from the connected subsystems.
 - [x] Define versioned capability manifests describing app compatibility ranges, dependencies, declarative configuration schema and required permissions.
-- [ ] Validate manifests and permission scopes before enabling a capability.
+- [x] Validate built-in manifests, compatibility metadata, dependency IDs and permission scopes before registering/exposing a capability; reject executable/unknown manifest fields.
 - [ ] Isolate failures so an unavailable optional integration does not take down core inference or unrelated integrations.
 - [x] Make capability status, manifest version, compatibility range, dependency list, permission scope and declarative config schema discoverable through the capability API/dashboard.
 - [x] Establish extension boundaries that reject executable manifest fields and unknown permissions; manifests cannot invoke host shell commands, access arbitrary filesystem paths or grant privileges.
