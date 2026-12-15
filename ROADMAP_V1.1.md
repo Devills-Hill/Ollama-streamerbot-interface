@@ -8,6 +8,7 @@
 ## V1.1 implementation log
 
 ### December 15, 2026 — Effective context compatibility correction
+- [x] Keep the compatibility endpoint available if optional hardware telemetry is unavailable, falling back to the legacy context target rather than failing the report.
 
 - [x] Compare response-token limits against the selected model's effective context first, then applied/desired hardware context, with the legacy global context only as a fallback.
 - [x] Add regression coverage for applied hardware context and a selected model with a lower effective context. Execution remains in final validation.
