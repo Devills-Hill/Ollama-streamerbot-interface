@@ -1,6 +1,6 @@
 # Number 5 — Version 1.1 Roadmap
 
-**Status:** The four primary December 15 source-review defects and four follow-up issues have been corrected on `develop`, with regression coverage added. Follow-ups cover dashboard token persistence, configuration import/profile apply timing, the Prompt Lab draft limit, and host startup hardware persistence/script cleanup. Tests have not been executed; remaining operator validation and acceptance follow in the final validation phase. Not production-released.  
+**Status:** Eight confirmed review issues have been corrected on `develop`, with regression coverage added: backup filename validation, restore allowlist preservation, applied parallel-slot persistence, dashboard-token persistence, configuration import timing, configuration profile timing, Prompt Lab draft-limit enforcement, and host startup hardware persistence/script cleanup. Tests have not been executed; remaining operator validation and acceptance follow in the final validation phase. Not production-released.  
 **Target:** Make normal application setup and supported runtime configuration manageable from the dashboard, without requiring routine edits to `.env`, JSON, Python files or Docker Compose.  
 **Repository:** `fabianvdbussche-star/Ollama-streamerbot-interface`  
 **Policy:** Checklist items are marked complete only when their implementation is present in `develop`; validation status is tracked separately. Do not use GitHub Actions.
