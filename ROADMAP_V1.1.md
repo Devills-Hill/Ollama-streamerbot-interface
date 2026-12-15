@@ -29,6 +29,14 @@
 - [x] Add focused backup, diagnostics, permission, emergency-stop and runtime regression tests. **No tests have been executed**, as requested; all execution/browser/target-host acceptance remains in the final validation phase.
 - [x] Package new modules in the backend image definition. No image was built, no service was deployed/restarted, and no production data/model volume was accessed.
 
+### December 15, 2026 — Capability contracts and manifest architecture
+
+- [x] Define internal Protocol contracts for inference, model management, chat platforms, event sources, memory providers and action handlers.
+- [x] Add schema-validated, versioned built-in capability manifests with compatibility ranges, dependencies, declarative configuration schema and allowlisted permission scopes.
+- [x] Drive dashboard capability metadata from the validated built-in manifest registry; expose type, version, compatibility, dependencies and permissions.
+- [x] Reject unknown manifest fields, executable entrypoints, unknown permission scopes, malformed versions and unresolved dependencies. Manifests cannot execute code or grant permissions.
+- [x] Add regression coverage for manifest validation, compatibility, dependency resolution and registry metadata. Tests remain unexecuted by request.
+
 ### December 15, 2026 — Hardware-aware diagnostics
 
 - [x] Add detected CPU, logical cores, visible memory/container limit, GPU availability/name/VRAM, desired/applied inference allocation and restart-required state to the privacy-safe diagnostics report.
@@ -360,13 +368,13 @@ The following capabilities extend the configuration work above. Their checklist 
 
 ### 18. Modular capability architecture — Architectural priority
 
-- [ ] Define clear internal interfaces for inference backends, model management, chat platforms, event sources, memory providers and action handlers.
-- [ ] Keep the dashboard capability catalogue driven by supported capability metadata rather than hard-coded assumptions wherever practical.
-- [ ] Define versioned capability manifests describing compatibility, dependencies, configuration schema and required permissions.
+- [x] Define internal Protocol interfaces for inference backends, model management, chat platforms, event sources, memory providers and action handlers.
+- [x] Drive capability-card metadata from a validated built-in manifest registry; live runtime state remains derived from the connected subsystems.
+- [x] Define versioned capability manifests describing app compatibility ranges, dependencies, declarative configuration schema and required permissions.
 - [ ] Validate manifests and permission scopes before enabling a capability.
 - [ ] Isolate failures so an unavailable optional integration does not take down core inference or unrelated integrations.
-- [ ] Make capability status, compatibility and configuration discoverable in the dashboard.
-- [ ] Establish extension boundaries that prohibit arbitrary host shell execution, unrestricted filesystem access or implicit privilege escalation.
+- [x] Make capability status, manifest version, compatibility range, dependency list, permission scope and declarative config schema discoverable through the capability API/dashboard.
+- [x] Establish extension boundaries that reject executable manifest fields and unknown permissions; manifests cannot invoke host shell commands, access arbitrary filesystem paths or grant privileges.
 - [ ] Treat future Discord, YouTube and additional OBS/platform integrations as separate planned capabilities requiring their own implementation and acceptance tests; do not imply they are included in V1.1 merely because the architecture supports extension.
 
 ## Priority and delivery order
