@@ -653,12 +653,23 @@ def inspect_gguf_file(path: str | Path) -> dict:
     def read_u64(handle) -> int:
         return struct.unpack("<Q", read_exact(handle, 8))[0]
 
+    def skip_exact(handle, length: int) -> None:
+        # Metadata is capped by its on-disk header position as well as file size.
+        # Seeking lets large fixed-width arrays be skipped without allocating or
+        # iterating over every tokenizer entry.
+        end = handle.tell() + length
+        if length < 0 or end > size or end > 16 * 1024 * 1024:
+            raise ValueError("GGUF metadata header exceeds the 16 MiB inspection limit.")
+        handle.seek(end)
+
     def read_string(handle, keep: bool = True):
         length = read_u64(handle)
         if length > 1024 * 1024:
             raise ValueError("GGUF metadata string is too large.")
-        raw = read_exact(handle, length)
-        return raw.decode("utf-8", errors="strict") if keep else None
+        if not keep:
+            skip_exact(handle, length)
+            return None
+        return read_exact(handle, length).decode("utf-8", errors="strict")
 
     def read_value(handle, value_type: int, keep: bool = True):
         if value_type == 8:
@@ -666,15 +677,27 @@ def inspect_gguf_file(path: str | Path) -> dict:
         if value_type == 9:
             subtype = read_u32(handle)
             count = read_u64(handle)
-            if count > 100000:
-                raise ValueError("GGUF metadata array exceeds the safe inspection limit.")
             if subtype == 9:
                 raise ValueError("Nested GGUF metadata arrays are unsupported.")
+            if subtype == 8:
+                # A string needs at least its 8-byte length prefix. The header
+                # byte limit therefore provides a tight bound on iteration too.
+                if count > (16 * 1024 * 1024) // 8:
+                    raise ValueError("GGUF metadata array exceeds the safe inspection limit.")
+                values = []
+                for index in range(count):
+                    value = read_string(handle, keep and index < 64)
+                    if keep and index < 64:
+                        values.append(value)
+                return values if keep else None
+            if subtype not in _GGUF_VALUE_FORMATS:
+                raise ValueError("GGUF metadata uses an unsupported array value type.")
+            fmt, item_length = _GGUF_VALUE_FORMATS[subtype]
+            retained = min(count, 64) if keep else 0
             values = []
-            for index in range(count):
-                value = read_value(handle, subtype, keep and index < 64)
-                if keep and index < 64:
-                    values.append(value)
+            for _ in range(retained):
+                values.append(struct.unpack(fmt, read_exact(handle, item_length))[0])
+            skip_exact(handle, (count - retained) * item_length)
             return values if keep else None
         if value_type not in _GGUF_VALUE_FORMATS:
             raise ValueError("GGUF metadata uses an unsupported value type.")
