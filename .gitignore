@@ -8,3 +8,7 @@ models/
 data/
 backups/
 test-results/
+
+# Local state for staged host-side deployment recovery
+.nr5-deploy-state
+.nr5-deploy-state.*
