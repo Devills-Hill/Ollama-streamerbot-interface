@@ -203,6 +203,7 @@ def list_profiles(data_dir: Path) -> list[dict]:
                 "setting_count": len(profile["settings"]),
                 "hardware_setting_count": len(profile.get("hardware", {})),
                 "character_field_count": len(profile.get("character_profile", {})),
+                "model_override_count": len(profile.get("model_parameters", {})),
                 "active": profile["id"] == active,
             })
         except (OSError, ValueError, TypeError, json.JSONDecodeError):
