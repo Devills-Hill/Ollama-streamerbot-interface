@@ -7,17 +7,17 @@ cd "$ROOT_DIR"
 fail() { printf '[ERROR] %s\n' "$*" >&2; exit 1; }
 info() { printf '[INFO] %s\n' "$*"; }
 
-# This deployment is deliberately pinned to the project's develop branch.
+# This deployment is deliberately pinned to the project's main branch.
 command -v git >/dev/null 2>&1 || fail "Git is required to update this checkout."
 [[ -d .git ]] || fail "Run this script from the Ollama-streamerbot-interface Git checkout."
 BRANCH="$(git branch --show-current)"
-[[ "$BRANCH" == "develop" ]] || fail "Expected branch 'develop'; current branch is '${BRANCH:-detached}'. Switch to develop first."
+[[ "$BRANCH" == "main" ]] || fail "Expected branch 'main'; current branch is '${BRANCH:-detached}'. Switch to main first."
 
 if ! git diff --quiet || ! git diff --cached --quiet; then
   fail "Tracked changes are present. Commit or stash them before deploying; this script will not overwrite local work."
 fi
-info "Fetching the latest origin/develop..."
-git fetch --prune origin develop
+info "Fetching the latest origin/main..."
+git fetch --prune origin main
 
 # Preserve unrelated untracked files. Block only when an incoming tracked path
 # would collide with an untracked file/directory (including parent/child paths).
@@ -31,7 +31,7 @@ for incoming in "${INCOMING_PATHS[@]}"; do
   done
 done
 
-info "Fast-forwarding the develop checkout (unrelated untracked files are preserved)..."
+info "Fast-forwarding the main checkout (unrelated untracked files are preserved)..."
 git merge --ff-only FETCH_HEAD
 
 [[ -f .env ]] || fail "Missing .env. Create it from .env.example and configure the RTX 2070 SUPER UUID first."
