@@ -1,6 +1,6 @@
 # Number 5 — Version 1.1 Roadmap
 
-**Status:** The four primary December 15 source-review defects and three follow-up issues have been corrected on `develop`, with regression coverage added. Follow-ups cover dashboard token persistence, configuration import/profile apply timing, and the Prompt Lab draft limit. Tests have not been executed; remaining operator validation and acceptance follow in the final validation phase. Not production-released.  
+**Status:** The four primary December 15 source-review defects and four follow-up issues have been corrected on `develop`, with regression coverage added. Follow-ups cover dashboard token persistence, configuration import/profile apply timing, the Prompt Lab draft limit, and host startup hardware persistence/script cleanup. Tests have not been executed; remaining operator validation and acceptance follow in the final validation phase. Not production-released.  
 **Target:** Make normal application setup and supported runtime configuration manageable from the dashboard, without requiring routine edits to `.env`, JSON, Python files or Docker Compose.  
 **Repository:** `fabianvdbussche-star/Ollama-streamerbot-interface`  
 **Policy:** Checklist items are marked complete only when their implementation is present in `develop`; validation status is tracked separately. Do not use GitHub Actions.
@@ -596,6 +596,13 @@ A second targeted pass over authentication and deployment code found and fixed a
 - [x] Align saved-profile preview metadata with the settings inventory: a changed selected model requires a model reload, not a chatbot/llama runtime restart; the legacy `num_ctx` suitability target is not a restart trigger; Streamer.bot subscription changes remain restart-dependent.
 - [x] Add regression coverage for model-only and legacy-context-only profile changes.
 - [x] Test execution remains deferred to final validation.
+
+## Host startup script correction — December 15, 2026
+
+- [x] Fix `docker-up.sh` applied-hardware persistence to pass all six arguments, including `LLAMA_PARALLEL`, matching the Python marker writer.
+- [x] Remove a duplicated legacy script tail after the completed startup flow. The stale tail contained malformed shell text and duplicated model discovery/startup logic.
+- [x] Add static regression coverage for all six persisted hardware values and absence of the duplicated tail.
+- [x] Tests and shell execution remain deferred to final validation.
 
 ## V1.1 validation and acceptance
 
