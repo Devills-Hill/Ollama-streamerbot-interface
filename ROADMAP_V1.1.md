@@ -616,6 +616,14 @@ A second targeted pass over authentication and deployment code found and fixed a
 - [x] Add static regression coverage ensuring preview/apply use the same validator.
 - [x] Test execution remains deferred to final validation.
 
+## Character-driven event reaction correction — December 15, 2026
+
+- [x] Remove canned category-wide event responses. Every explicitly enabled event now receives a model-generated reaction grounded in its source, exact event type and bounded allowlisted event details.
+- [x] Use the configured Number 5 character/personality prompt and current model-specific inference settings for event reactions in both live and Offline test modes.
+- [x] Prompt for original, natural chat phrasing; prohibit robotic status announcements, stock phrases and invented observations. Ad-break reactions must not celebrate or praise advertisements; the model may skip an event when it has nothing useful to add.
+- [x] Classify ad-break/commercial events as stream events and unknown event types as `other`, never silently as community events.
+- [x] Add regression coverage for ad-break classification, unknown event classification, event-data allowlisting, live model-generated reactions and event-specific prompt context. Execution remains deferred to final validation.
+
 ## V1.1 validation and acceptance
 
 - [ ] Execute the emergency-stop concurrency regression, then verify reconnect, queued-message and action-in-flight behaviour with the stop enabled.
