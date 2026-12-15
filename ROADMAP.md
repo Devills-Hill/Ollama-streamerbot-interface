@@ -4,6 +4,10 @@
 
 **Workflow boundary:** All development changes stay on `develop`. The operator's V1.1 test installation has been updated and backend startup health verified; remaining validation is tracked in `ROADMAP_V1.1.md`. No merge to `main` or GitHub Actions are used. Regression coverage is added as work is completed; only final validation/acceptance remains. No GitHub Actions are used.
 
+### December 15, 2026 — Always-visible categorized sidebar
+- [x] Keep all dashboard destinations visible in the left navigation at all times, grouped under Overview, Personality, Streamer.bot, Models, Memory and System instead of hiding groups until a category is selected.
+- [x] Preserve panel switching and responsive navigation; browser acceptance remains pending.
+
 ### December 15, 2026 — V1.1 test-install deployment confirmation
 
 - [x] Deploy develop commit c95579ee79ab3c1b1a2f1d32d1f720c36478ae8e as backend image ollama-streamerbot-interface-backend:release-c95579e-20261215T144847Z; verify the backend is running and healthy with version 1.1.0-dev.
