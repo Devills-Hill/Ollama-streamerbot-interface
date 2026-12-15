@@ -7,6 +7,14 @@
 
 ## V1.1 implementation log
 
+### December 15, 2026 — Staged backend update and rollback path
+
+- [x] Give the backend a version-selectable image tag so a candidate can be built without retagging or stopping the running backend.
+- [x] Replace the destructive full-project deployment sequence with a staged backend-only update: validate the existing Compose backend, preserve its exact image under a rollback tag, build the candidate while production remains online, and create/verify an application-data checkpoint before replacement.
+- [x] Replace only the backend service with `--no-deps --no-build`; leave the llama.cpp service untouched and never run Compose down, remove containers or alter named volumes.
+- [x] Wait for backend health and automatically restore the retained previous backend image if candidate startup or health validation fails. Keep the rollback image instead of deleting it.
+- [x] Add source-contract regression coverage for staging, checkpointing, rollback and the no-volume/no-llama-restart boundaries. Tests and shell syntax/host acceptance remain deferred; this script was not executed.
+
 ### December 15, 2026 — Emergency-stop concurrency regression coverage
 
 - [x] Add a deterministic threaded regression case for the shared outbound-effect lock: an already-started SendMessage request completes before stop activation can persist, then the stop blocks subsequent delivery.
@@ -413,15 +421,15 @@ The following capabilities extend the configuration work above. Their checklist 
 
 ### 15. Application update and migration manager — High
 
-- [ ] Display the installed application version and, where a supported release source is configured, whether a newer version is available.
-- [ ] Present release notes, compatibility information and required configuration/data migrations before an update.
+- [x] Display the installed application version, branch, commit and current/pending data-schema migration status in the dashboard; report that remote release checks are not configured rather than implying an update check occurred.
+- [ ] Present release notes and compatibility information from a trusted release source before an update; no authenticated private-repository release source is currently configured.
 - [x] Provide an explicit pre-update checkpoint action that creates and verifies a safety backup before data migrations or operator-managed updates.
-- [ ] Validate update prerequisites and report the exact planned application changes and affected components.
-- [ ] Support a controlled, operator-initiated update path that does not depend on GitHub Actions.
-- [ ] Keep model files, viewer data, configuration and backups intact during application updates.
-- [ ] Provide a documented rollback path to the previous application version where technically safe, including compatible configuration restoration.
-- [ ] Detect interrupted or incomplete updates and preserve a recoverable last-known-good state.
-- [ ] Never silently update production or restart services without clear operator consent and an explanation of impact.
+- [x] Validate the existing Compose backend identity and deployment prerequisites before replacement; stage a uniquely tagged candidate image and identify the affected component (backend only).
+- [x] Support a controlled, operator-initiated host-side update path that does not depend on GitHub Actions or expose the Docker socket to the dashboard.
+- [x] Keep model files, viewer data, configuration and backups intact during application updates; deployment replaces only the backend container and never removes or recreates volumes.
+- [x] Retain the previous backend image under a rollback tag and automatically restore it if the candidate fails to start or become healthy. A manual recovery walkthrough and compatible data-schema rollback policy remain part of final acceptance.
+- [ ] Detect host/process interruption at every deployment phase and expose a guided recovery action for an incomplete update.
+- [x] Never silently update production: the deployment script runs only when explicitly invoked by the operator and replaces only the backend service.
 
 ### 16. Usage and performance analytics — Medium
 
