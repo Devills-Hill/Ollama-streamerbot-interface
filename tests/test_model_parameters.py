@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from model_parameters import read_model_parameters, save_model_parameters, validate_model_parameters
+from model_parameters import apply_model_parameters, read_model_parameters, save_model_parameters, validate_model_parameters
 
 
 class ModelParameterTests(unittest.TestCase):
@@ -19,6 +19,16 @@ class ModelParameterTests(unittest.TestCase):
             validate_model_parameters({"num_ctx": 8192}, 4096)
         with self.assertRaises(ValueError):
             validate_model_parameters({"stream_url": "ws://example"})
+
+    def test_apply_model_parameters_overrides_only_selected_model(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            save_model_parameters(root, "model-a.gguf", {"temperature": 0.3, "num_predict": 256})
+            global_settings = {"temperature": 0.8, "top_k": 40, "num_predict": 180}
+            effective = apply_model_parameters(global_settings, root, "model-a.gguf")
+            self.assertEqual(effective, {"temperature": 0.3, "top_k": 40, "num_predict": 256})
+            other_model = apply_model_parameters(global_settings, root, "model-b.gguf")
+            self.assertEqual(other_model, global_settings)
 
     def test_empty_override_resets_model_to_global_defaults(self):
         with tempfile.TemporaryDirectory() as directory:
