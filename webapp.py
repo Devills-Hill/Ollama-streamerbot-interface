@@ -56,7 +56,7 @@ from hardware_detection import (detect_hardware, hardware_snapshot, read_hardwar
 from config_profiles import (BUILTIN_PROFILE_TEMPLATES, PROFILE_FIELDS, clear_active_profile, create_profile, delete_profile, duplicate_profile,
                              list_profiles, profile_apply_summary, read_profile,
                              save_profile, set_active_profile)
-from model_manager import (DownloadCancelled, download_gguf, estimate_model_suitability, get_model_details, list_gguf_files, normalize_hf_repo_reference, remove_downloaded_model, search_gguf_models)
+from model_manager import (DownloadCancelled, download_gguf, estimate_model_suitability, get_model_details, list_gguf_files, normalize_hf_repo_reference, remove_downloaded_model, search_gguf_models, inspect_gguf_file, validate_repo_path)
 
 LOG = logging.getLogger("saint-web")
 DATA_DIR = Path(os.environ.get("APP_DATA_DIR", "/data"))
@@ -499,6 +499,39 @@ def current_model_selection() -> str:
         return ""
     value = payload.get("path", "") if isinstance(payload, dict) else ""
     return value if isinstance(value, str) else ""
+
+def hardware_dashboard_snapshot() -> dict:
+    snapshot = hardware_snapshot(DATA_DIR)
+    selected = current_model_selection() or os.environ.get("MODEL_FILE", "")
+    if selected:
+        try:
+            relative = validate_repo_path(selected)
+            metadata = inspect_gguf_file(MODEL_DIR / relative)
+            snapshot["selected_model"] = metadata
+            limit = metadata.get("context_length")
+            if isinstance(limit, int) and snapshot["desired"]["context_size"] > limit:
+                snapshot["warnings"].append(
+                    f"Configured context {snapshot['desired']['context_size']} exceeds the selected GGUF context limit of {limit}."
+                )
+        except (OSError, ValueError):
+            snapshot["selected_model"] = {"path": selected, "inspection": "unavailable"}
+    else:
+        snapshot["selected_model"] = None
+    return snapshot
+
+
+def validate_hardware_for_selected_model(payload: object) -> dict:
+    settings = validate_hardware_settings(payload, detect_hardware())
+    selected = current_model_selection() or os.environ.get("MODEL_FILE", "")
+    if selected:
+        relative = validate_repo_path(selected)
+        metadata = inspect_gguf_file(MODEL_DIR / relative)
+        limit = metadata.get("context_length")
+        if isinstance(limit, int) and settings["context_size"] > limit:
+            raise ValueError(
+                f"Context size {settings['context_size']} exceeds the selected model limit of {limit} tokens."
+            )
+    return settings
 
 
 def save_model_selection(payload: object) -> dict:
@@ -1119,7 +1152,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(404, {"error": "Prompt draft not found or invalid."})
         elif self.path == "/api/v1/hardware":
             try:
-                self.send_json(200, hardware_snapshot(DATA_DIR))
+                self.send_json(200, hardware_dashboard_snapshot())
             except (OSError, ValueError, TypeError):
                 self.send_json(503, {"error": "Hardware configuration or detection is unavailable."})
         elif self.path == "/api/v1/setup":
@@ -1130,7 +1163,7 @@ class Handler(BaseHTTPRequestHandler):
             overview = build_setup_overview(
                 DATA_DIR, safe_settings(), llama_check(),
                 tcp_check(STREAMERBOT_HOST, STREAMERBOT_PORT), snapshot, capabilities,
-                hardware=hardware_snapshot(DATA_DIR),
+                hardware=hardware_dashboard_snapshot(),
             )
             self.send_json(200, {"setup": overview})
         elif self.path == "/api/v1/emergency-stop":
@@ -1428,7 +1461,7 @@ class Handler(BaseHTTPRequestHandler):
                 validated = validate_configuration_import(
                     payload["package"],
                     lambda candidate: validate_settings(candidate, current_settings=current_settings),
-                    lambda candidate: validate_hardware_settings(candidate, detect_hardware()),
+                    validate_hardware_for_selected_model,
                     validate_character_profile,
                 )
                 summary = import_summary(
@@ -1483,7 +1516,7 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 raise ValueError("Unsupported prompt draft action or request shape.")
             if self.path == "/api/v1/hardware":
-                settings = save_hardware_settings(DATA_DIR, payload)
+                settings = save_hardware_settings(DATA_DIR, validate_hardware_for_selected_model(payload))
                 append_audit_event("hardware_settings_saved", {
                     "backend_mode": settings["backend_mode"],
                     "cpu_threads": settings["cpu_threads"],
@@ -1534,7 +1567,7 @@ class Handler(BaseHTTPRequestHandler):
                     result = create_profile(
                         DATA_DIR, payload["name"], template["settings"], validator,
                         hardware_settings=read_hardware_settings(DATA_DIR),
-                        hardware_validator=lambda value: validate_hardware_settings(value, detect_hardware()),
+                        hardware_validator=validate_hardware_for_selected_model,
                         character_profile=read_character_profile(DATA_DIR),
                         character_validator=validate_character_profile,
                     )
@@ -1592,7 +1625,7 @@ class Handler(BaseHTTPRequestHandler):
                         candidate = validate_settings(profile["settings"], current_settings=current)
                         current_hardware = read_hardware_settings(DATA_DIR)
                         candidate_hardware = (
-                            validate_hardware_settings(profile["hardware"], detect_hardware())
+                            validate_hardware_for_selected_model(profile["hardware"])
                             if profile.get("hardware") else current_hardware
                         )
                         current_character = read_character_profile(DATA_DIR)
