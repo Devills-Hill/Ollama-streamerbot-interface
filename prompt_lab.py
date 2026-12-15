@@ -93,7 +93,7 @@ def create_prompt_draft(data_dir: Path, name: str, overrides: dict) -> dict:
     directory = _directory(data_dir)
     clean_name, clean_overrides = _clean(name, overrides)
     existing = sum(1 for path in directory.glob("*.json")
-                   if not path.is_symlink() and re.fullmatch(r"[a-f0-9]{12}\\.json", path.name))
+                   if not path.is_symlink() and re.fullmatch(r"[a-f0-9]{12}\.json", path.name))
     if existing >= MAX_DRAFTS:
         raise ValueError(f"Prompt draft limit reached ({MAX_DRAFTS}). Delete an old draft before creating another.")
     identifier = uuid.uuid4().hex[:12]
