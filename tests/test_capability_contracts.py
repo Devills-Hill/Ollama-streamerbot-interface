@@ -1,0 +1,42 @@
+"""Tests for declarative capability contracts and manifest safety."""
+import unittest
+
+from capability_contracts import (
+    ALLOWED_PERMISSIONS, builtin_capability_manifests, validate_capability_manifest,
+)
+
+
+class CapabilityContractTests(unittest.TestCase):
+    def test_builtin_manifests_are_versioned_and_dependencies_resolve(self):
+        manifests = builtin_capability_manifests()
+        by_id = {item["id"]: item for item in manifests}
+        self.assertIn("local-inference", by_id)
+        self.assertIn("model-manager", by_id)
+        self.assertIn("streamerbot-actions", by_id)
+        self.assertTrue(all(item["schema_version"] == 1 for item in manifests))
+        self.assertTrue(all(
+            dependency in by_id
+            for item in manifests for dependency in item["dependencies"]
+        ))
+        self.assertTrue(all(
+            permission in ALLOWED_PERMISSIONS
+            for item in manifests for permission in item["permissions"]
+        ))
+
+    def test_manifest_rejects_executable_entrypoints_and_unknown_permissions(self):
+        manifest = builtin_capability_manifests()[0]
+        with self.assertRaises(ValueError):
+            validate_capability_manifest({**manifest, "entrypoint": "os.system"})
+        with self.assertRaises(ValueError):
+            validate_capability_manifest({**manifest, "permissions": ["host.shell"]})
+
+    def test_manifest_rejects_invalid_types_and_duplicate_dependencies(self):
+        manifest = builtin_capability_manifests()[0]
+        with self.assertRaises(ValueError):
+            validate_capability_manifest({**manifest, "type": []})
+        with self.assertRaises(ValueError):
+            validate_capability_manifest({**manifest, "dependencies": ["model-manager", "model-manager"]})
+
+
+if __name__ == "__main__":
+    unittest.main()
