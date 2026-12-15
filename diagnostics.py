@@ -83,6 +83,7 @@ def build_diagnostics(
     data_dir: Path,
     model_dir: Path,
     audit_file: Path,
+    analytics: dict | None = None,
 ) -> dict:
     runtime = runtime if isinstance(runtime, dict) else {}
     caps = capabilities.get("capabilities", {}) if isinstance(capabilities, dict) else {}
@@ -136,6 +137,38 @@ def build_diagnostics(
     if runtime.get("last_error"):
         warnings.append("The runtime has recorded an error. The error type is shown without exposing private message contents.")
     resources = _resource_snapshot(Path(data_dir), Path(model_dir))
+    totals = analytics.get("totals", {}) if isinstance(analytics, dict) else {}
+    if not isinstance(totals, dict):
+        totals = {}
+
+    def metric(name: str) -> int:
+        value = totals.get(name, 0)
+        return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else 0
+
+    inference_requests = metric("inference_requests")
+    inference_successes = metric("inference_successes")
+    inference_failures = metric("inference_failures")
+    average_latency = metric("inference_ms_average")
+    maximum_latency = metric("inference_ms_max")
+    inference_metrics = {
+        "period_days": analytics.get("period_days", 14) if isinstance(analytics, dict) else 14,
+        "requests": inference_requests,
+        "successes": inference_successes,
+        "failures": inference_failures,
+        "average_latency_ms": average_latency,
+        "maximum_latency_ms": maximum_latency,
+        "prompt_tokens": metric("prompt_tokens"),
+        "completion_tokens": metric("completion_tokens"),
+        "token_count": metric("token_count"),
+        "token_reports": metric("token_reports"),
+        "available": inference_requests > 0,
+        "note": "Aggregate metrics are available only when usage analytics is enabled; token counts depend on llama.cpp reporting usage.",
+    }
+    bottlenecks = []
+    if inference_requests and average_latency >= 10000:
+        bottlenecks.append("Average inference latency is at least 10 seconds; review model size, context, CPU/GPU offload and available memory.")
+    if inference_requests >= 5 and inference_failures / inference_requests >= 0.1:
+        bottlenecks.append("At least 10% of recorded inference requests failed; review model readiness, memory pressure and recent runtime errors.")
     generated_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
     issues = []
     def add_issue(component: str, severity: str, title: str, detail: str, remediation: str) -> None:
@@ -182,6 +215,8 @@ def build_diagnostics(
         "overall": overall,
         "components": components,
         "resources": resources,
+        "inference_metrics": inference_metrics,
+        "bottlenecks": bottlenecks,
         "recent_events": _recent_audit_events(Path(audit_file)),
         "issues": issues,
         "warnings": warnings,
