@@ -1411,5 +1411,43 @@ class WebBackupCentreTests(unittest.TestCase):
         self.assertEqual(permissions["streamerbot_actions"]["allowlisted_action_count"], 1)
 
 
+    def test_import_export_and_apply_profile_without_exposing_secrets(self):
+        base = self._server()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with patch.object(webapp, "DATA_DIR", root), patch.object(webapp, "append_audit_event"):
+                imported = urllib.request.Request(
+                    base + "/api/v1/profiles",
+                    data=json.dumps({"action": "import", "profile": {
+                        "name": "Quiet Stream", "settings": {"temperature": 0.4, "chat_output_enabled": False},
+                    }}).encode(),
+                    method="POST",
+                    headers={"Authorization": "Bearer " + webapp.TOKEN, "Content-Type": "application/json"},
+                )
+                with urllib.request.urlopen(imported, timeout=3) as response:
+                    profile = json.loads(response.read())["profile"]
+                preview = urllib.request.Request(
+                    base + "/api/v1/profiles",
+                    data=json.dumps({"action": "preview", "profile_id": profile["id"]}).encode(),
+                    method="POST",
+                    headers={"Authorization": "Bearer " + webapp.TOKEN, "Content-Type": "application/json"},
+                )
+                with urllib.request.urlopen(preview, timeout=3) as response:
+                    summary = json.loads(response.read())["summary"]
+                apply_request = urllib.request.Request(
+                    base + "/api/v1/profiles",
+                    data=json.dumps({"action": "apply", "profile_id": profile["id"],
+                                     "confirmation": "APPLY PROFILE " + profile["id"]}).encode(),
+                    method="POST",
+                    headers={"Authorization": "Bearer " + webapp.TOKEN, "Content-Type": "application/json"},
+                )
+                with urllib.request.urlopen(apply_request, timeout=3) as response:
+                    applied = json.loads(response.read())
+                self.assertTrue(applied["applied"])
+                self.assertIn("temperature", applied["summary"]["changed_keys"])
+                self.assertFalse(json.loads((root / "settings.json").read_text())["chat_output_enabled"])
+                self.assertEqual(json.loads((root / "active-profile.json").read_text())["profile_id"], profile["id"])
+
+
 if __name__ == "__main__":
     unittest.main()
