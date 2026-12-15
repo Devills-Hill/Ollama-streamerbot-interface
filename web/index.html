@@ -199,6 +199,28 @@ hr{border:0;border-top:1px solid rgba(126,153,186,.18);margin:24px 0}
  #dashboard>.tabs>.primary-tab-list{flex-direction:row;flex:1 0 100%;width:100%;overflow-x:auto;gap:6px}
  #dashboard>.tabs>.primary-tab-list>button{width:auto;min-height:42px;flex:0 0 auto;text-align:center;padding:9px 13px}
 }
+
+/* Sidebar hierarchy and top clearance refinement */
+@media(min-width:861px){
+ #dashboard>.tabs{padding-top:126px}
+ #dashboard>.tabs:before{top:34px}
+ #dashboard>.tabs>.workspace-subnav:first-of-type{margin-top:0}
+ #dashboard>.tabs .workspace-subnav{gap:16px;padding-top:16px;padding-bottom:15px}
+ #dashboard>.tabs .system-nav-group>span{
+  display:block;padding:0 10px 8px;color:#8fdedb;font-size:.78rem;
+  font-weight:900;letter-spacing:.105em;line-height:1.35;
+  text-shadow:0 0 18px rgba(101,216,208,.12)
+ }
+ #dashboard>.tabs .system-nav-group>button{font-size:.84rem;min-height:37px}
+}
+@media(max-width:860px){
+ #dashboard>.tabs .system-nav-group>span{
+  display:block;padding:2px 8px 8px;color:#8fdedb;font-size:.78rem;
+  font-weight:900;letter-spacing:.105em;line-height:1.35
+ }
+ #dashboard>.tabs .workspace-subnav{row-gap:14px}
+}
+
 </style>
 </head>
 <body>
