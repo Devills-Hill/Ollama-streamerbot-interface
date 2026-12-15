@@ -1423,6 +1423,12 @@ class WebBackupCentreTests(unittest.TestCase):
         self.assertEqual(permissions["streamerbot_actions"]["allowlisted_action_count"], 1)
 
 
+    def test_profile_apply_uses_model_aware_hardware_validation(self):
+        source = (Path(__file__).resolve().parents[1] / "webapp.py").read_text(encoding="utf-8")
+        apply_section = source.split('if action == "apply" and set(payload)', 1)[1].split('if action == "delete"', 1)[0]
+        self.assertIn('validate_hardware_for_selected_model(profile["hardware"])', apply_section)
+        self.assertNotIn('validate_hardware_settings(profile["hardware"], detect_hardware())', apply_section)
+
     def test_import_export_and_apply_profile_without_exposing_secrets(self):
         base = self._server()
         with tempfile.TemporaryDirectory() as directory:
