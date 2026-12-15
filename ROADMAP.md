@@ -1936,3 +1936,7 @@ Per-model override updates now hold a shared re-entrant lock across the complete
 ### December 15, 2026 — V1.1 oversized numeric settings recovery
 
 Hardened runtime settings loading against extremely large JSON integers supplied for float-valued settings. Conversion overflow is now treated as an invalid field, so the affected setting falls back to its default while other valid settings remain available. Added focused regression coverage. Tests remain unexecuted; no deployment, merge to `main` or GitHub Actions were performed.
+
+### December 15, 2026 — V1.1 backup manifest resource bound
+
+Hardened backup inspection and restore validation against oversized embedded manifests. The manifest's declared tar size is checked before reading, and parsing uses a bounded read with a 16 MiB ceiling. This prevents a crafted archive from forcing unbounded JSON allocation during inventory or restore validation. Added a focused regression test; execution remains deferred. No deployment, merge to `main` or GitHub Actions were performed.
