@@ -1856,7 +1856,9 @@ The isolated automated suite remains 650/650 passing, but that does not cover th
 - Hotfix commit: `c7913b32da74e1a793ade5ef0b1f95ba552dc323`.
 - Built and deployed candidate image `release-fbf5a1b-20261215T123207Z` from corrected `develop` commit `fbf5a1b` to the operator's test installation, replacing only the backend service. Candidate and in-container runtime imports passed, backend health became healthy, checked post-deployment logs contained no startup traceback/indentation errors, and the existing llama.cpp service remained healthy and untouched.
 - Operator subsequently confirmed the Streamer.bot capabilities refresh appears to work again. This verifies recovery of the reported dashboard symptom; live event delivery/reactions and automated regression execution remain separate validation tasks.
-- [ ] Test-host update, runtime startup, capability refresh, targeted regression and full-suite validation remain outstanding. Do not treat the source fix as deployed or tested.
+- [x] Test-host update completed backend-only from the corrected `develop` source; candidate and in-container runtime imports passed, backend health recovered, post-deployment logs showed no startup traceback, and llama.cpp remained healthy and untouched.
+- [x] Operator confirmed the Streamer.bot capability refresh appears to work again. This verifies recovery of the reported symptom, not every partial/unavailable endpoint response.
+- [ ] Targeted capability-discovery regression and full isolated test suite remain outstanding. A separate verified data-checkpoint artifact was not recorded.
 - No GitHub Actions used.
 
 
@@ -1898,3 +1900,10 @@ The isolated automated suite remains 650/650 passing, but that does not cover th
 - [x] Preserve keyboard arrow/Home/End behaviour for the six primary tabs and existing workspace click/persistence logic.
 - [x] Recheck source structure: all five secondary navigation groups exist, all 30 workspace links map to 30 panels, no duplicate element IDs or stray workspace links remain, and navigation divs are balanced.
 - [ ] Browser-check screen-reader announcements, keyboard focus, active-state styling and desktop/tablet/mobile layouts before deployment. No browser tests or deployment performed.
+
+### December 15, 2026 — Workspace restoration hardening
+
+- [x] Guard session-persisted workspace restoration against deleted, renamed, malformed or cross-tab panel IDs. A stale selection now falls back to the owning tab's valid default panel instead of leaving every workspace panel hidden.
+- [x] Preserve normal active-tab and active-workspace persistence when the stored panel still exists and belongs to the selected tab.
+- [x] Source-level verification confirms all six primary tabs map to the 31 workspace panels' owning tab semantics; all 30 sidebar links still map to a panel; no duplicate IDs or missing panel labels were found. The Streamer.bot Guarded Actions panel intentionally uses a summary rather than a heading.
+- [ ] Real-browser verification of refresh restoration, deliberately stale session storage, keyboard/screen-reader operation and responsive layouts remains part of final acceptance. No browser tests or deployment performed for this fix.
