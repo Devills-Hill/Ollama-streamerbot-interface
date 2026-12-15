@@ -1738,7 +1738,8 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/api/v1/migrations/apply":
                 if not isinstance(payload, dict) or set(payload) != {"confirmation"}:
                     raise ValueError("Migration request requires explicit confirmation.")
-                result = apply_migrations(DATA_DIR, payload["confirmation"])
+                with SETTINGS_LOCK:
+                    result = apply_migrations(DATA_DIR, payload["confirmation"])
                 append_audit_event("data_migrations_applied", {"migrations": result["applied"]})
                 self.send_json(200, result)
                 return
@@ -1980,14 +1981,16 @@ class Handler(BaseHTTPRequestHandler):
                     if not overview["required_ready"]:
                         self.send_json(409, {"error": "Required setup steps are not ready.", "warnings": overview["warnings"]})
                         return
-                    state = mark_setup_complete(DATA_DIR)
+                    with SETTINGS_LOCK:
+                        state = mark_setup_complete(DATA_DIR)
                     append_audit_event("setup_completed")
                     self.send_json(200, {"completed": True, "state": state})
                     return
                 if payload["action"] == "reopen":
                     if payload["confirmation"] != "REOPEN SETUP":
                         raise PermissionError("Type REOPEN SETUP to confirm.")
-                    reopen_setup(DATA_DIR)
+                    with SETTINGS_LOCK:
+                        reopen_setup(DATA_DIR)
                     append_audit_event("setup_reopened")
                     self.send_json(200, {"completed": False})
                     return
