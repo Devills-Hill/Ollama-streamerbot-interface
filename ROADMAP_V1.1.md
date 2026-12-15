@@ -12,10 +12,10 @@
 - [x] Align `develop` with the newly promoted stable `main` baseline. Fast-forwarded `develop` from `6ffea078bcaad7b55a7e428bd6ee3eebea430ad8` to `42c72e85288e23a297c88921273df3973938afea`; GitHub comparison subsequently reported the branches identical. No files in `main` were changed by this operation.
 - [x] Inspect the existing host-level `backup.sh` and `restore.sh` before designing dashboard backup controls. The current backup script archives both `/data` and `/models`; the restore script stops the Compose deployment and replaces the contents of both named volumes. These scripts are operator tools, not safe dashboard actions.
 - [x] Confirm the backend already has read/write access to the `/data` and `/models` mounts, but no Docker socket or Docker-control integration. Dashboard backup/restore must therefore operate on explicitly supported application data and must not shell out to Compose or stop services.
-- [ ] Implement a non-disruptive backup centre foundation: authenticated inventory and on-demand application-data backup, with atomic creation, restrictive permissions, manifest/validation, and explicit exclusion of the backup destination to prevent recursive archives.
+- [x] Implement the first non-disruptive Backup Centre slice: authenticated inventory and on-demand application-data backup, atomic archive publication, mode-0700 backup directory/mode-0600 archive permissions, a versioned manifest with per-file SHA-256 digests, gzip/tar readability validation, symlink exclusion, bounded file/size limits, and recursive-backup exclusion. Models are deliberately excluded. UI, API and focused regression tests added; test execution and target-browser verification remain pending.
 - [ ] Design restore as a separate guarded workflow: inspect/validate first, create a verified pre-restore checkpoint, require explicit confirmation, preserve model binaries and Docker volumes, and never stop or restart production services implicitly.
 
-**Current V1.1 implementation status:** baseline alignment and safety audit complete; no V1.1 runtime/UI feature has been shipped yet. Production deployment and persistent volumes have not been touched.
+**Current V1.1 implementation status:** stable baseline aligned; the first Backup Centre slice is implemented on `develop` (authenticated inventory and application-data backup creation). Automated execution and browser/target-host acceptance remain pending. No restore operation is exposed. Production deployment and persistent volumes have not been touched.
 
 ---
 
