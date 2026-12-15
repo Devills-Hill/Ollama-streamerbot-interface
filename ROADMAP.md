@@ -1,5 +1,8 @@
 # Saint Prototypr NR5 — Roadmap
 
+**V1.1 progress:** Streamer.bot command and code-trigger discovery now has dedicated read-only dashboard inventories. The UI documents the Number 5 runtime-reply payload and clarifies that command authoring and placeholder expansion remain owned by Streamer.bot. See [ROADMAP_V1.1.md](ROADMAP_V1.1.md).
+
+
 **V1.1 progress:** repository-wide settings/startup-input audit completed and classified in `SETTINGS_INVENTORY.md`, including Compose/Docker variables, secrets, derived metadata, host prerequisites and deployment-only controls. Remaining llama.cpp options and apply-state UX are still development work. Validation remains deferred. See [ROADMAP_V1.1.md](ROADMAP_V1.1.md).
 
 
