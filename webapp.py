@@ -222,6 +222,62 @@ def safe_settings() -> dict:
         cleaned[key] = value
     return cleaned
 
+SETTING_BOUNDS = {
+    "temperature": (0, 2), "top_p": (0, 1), "top_k": (0, 100),
+    "repeat_penalty": (0.5, 2), "num_ctx": (512, 131072),
+    "num_predict": (1, 4096), "context_messages": (0, 100),
+    "inference_timeout": (5, 120), "max_pending_replies": (1, 1000),
+    "event_reaction_cooldown_seconds": (1, 86400), "event_reaction_max_per_hour": (0, 60),
+    "proactive_quiet_period_seconds": (0, 86400), "proactive_cooldown_seconds": (1, 86400),
+    "proactive_max_per_hour": (0, 60), "viewer_memory_retention_days": (0, 3650),
+    "action_cooldown_seconds": (1, 3600),
+}
+SETTING_RESTART_KEYS = {"model", "num_ctx", "stream_url", "stream_events_json"}
+
+
+def settings_inventory() -> list[dict]:
+    current = safe_settings()
+    descriptions = {
+        "chat_output_enabled": "Master permission for public chat replies and proactive/event messages.",
+        "offline_mode": "Capture local previews and suppress public chat output and external actions.",
+        "stream_url": "Streamer.bot WebSocket URL. Credentials and URL query strings are not accepted.",
+        "stream_events_json": "Streamer.bot event subscription configuration.",
+        "event_response_events_json": "Event sources and event names Number 5 is allowed to react to.",
+        "action_allowlist_json": "Exact Streamer.bot action IDs permitted for explicitly confirmed execution.",
+        "custom_instructions": "Owner-written character guidance appended to the protected Number 5 identity prompt.",
+        "model": "Preferred loaded llama.cpp model identifier; leave empty to use the first loaded model.",
+    }
+    result = []
+    for key, expected in SAFE_SETTINGS.items():
+        if key in current:
+            value = current[key]
+            is_set = True
+        else:
+            value = None
+            is_set = False
+        category = (
+            "Memory" if "memory" in key or "continuity" in key else
+            "Streamer.bot and events" if any(word in key for word in ("stream", "event", "action", "bot_login")) else
+            "Character" if any(word in key for word in ("personality", "trait", "humour", "instruction", "response_length")) else
+            "Proactive behaviour" if "proactive" in key else
+            "AI and inference" if any(word in key for word in ("model", "temperature", "top_", "repeat", "num_", "context", "inference", "pending")) else
+            "Other"
+        )
+        result.append({
+            "key": key,
+            "label": key.replace("_", " ").replace("top ", "top ").title(),
+            "description": descriptions.get(key, "Advanced application setting. Values are validated before they are saved."),
+            "type": expected.__name__,
+            "value": value,
+            "is_set": is_set,
+            "options": list(ENUMS[key]) if key in ENUMS else [],
+            "minimum": SETTING_BOUNDS.get(key, (None, None))[0],
+            "maximum": SETTING_BOUNDS.get(key, (None, None))[1],
+            "restart_required": key in SETTING_RESTART_KEYS,
+            "category": category,
+        })
+    return result
+
 
 def validate_settings(payload: object, *, current_settings: dict | None = None) -> dict:
     if not isinstance(payload, dict) or len(payload) > len(SAFE_SETTINGS):
@@ -626,7 +682,7 @@ def _append_audit_event_locked(event: str, metadata: dict | None = None) -> None
         "emergency_stop_enabled", "emergency_stop_cleared",
         "configuration_profile_applied", "configuration_profile_deleted",
         "setup_completed", "setup_reopened", "hardware_settings_saved",
-        "configuration_imported",
+        "configuration_imported", "settings_reset",
     }:
         raise ValueError("Unsupported audit event.")
     safe_metadata = metadata or {}
@@ -1006,7 +1062,9 @@ class Handler(BaseHTTPRequestHandler):
         if not self.authorized():
             self.send_json(401, {"error": "Authentication required"})
             return
-        if self.path == "/api/v1/config/export":
+        if self.path == "/api/v1/settings/inventory":
+            self.send_json(200, {"settings": settings_inventory()})
+        elif self.path == "/api/v1/config/export":
             self.send_json(200, export_configuration(safe_settings(), read_hardware_settings(DATA_DIR)))
         elif self.path == "/api/v1/analytics":
             self.send_json(200, read_analytics(DATA_DIR, 14))
@@ -1226,7 +1284,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.request_host_is_local():
             self.send_json(421, {"error": "Request Host must be a local address"})
             return
-        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/prompt-drafts", "/api/v1/config/import"}:
+        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset"}:
             self.send_json(404, {"error": "Unknown API endpoint"})
             return
         if not self.authorized():
@@ -1262,6 +1320,22 @@ class Handler(BaseHTTPRequestHandler):
             if length <= 0 or length > MAX_BODY:
                 raise ValueError("Request body is empty or too large")
             payload = json.loads(self.rfile.read(length))
+            if self.path == "/api/v1/settings/reset":
+                if not isinstance(payload, dict) or set(payload) != {"keys"}:
+                    raise ValueError("Settings reset requires a keys array.")
+                keys = payload["keys"]
+                if (not isinstance(keys, list) or not keys or len(keys) > len(SAFE_SETTINGS)
+                        or any(not isinstance(key, str) or key not in SAFE_SETTINGS for key in keys)
+                        or len(set(keys)) != len(keys)):
+                    raise ValueError("Settings reset contains unsupported or duplicate keys.")
+                with SETTINGS_LOCK:
+                    current = read_settings(strict=True)
+                    for key in keys:
+                        current.pop(key, None)
+                    atomic_save_settings(current)
+                append_audit_event("settings_reset", {"keys": keys[:12]})
+                self.send_json(200, {"reset": keys, "restart_required": sorted(set(keys) & SETTING_RESTART_KEYS)})
+                return
             if self.path == "/api/v1/config/import":
                 if not isinstance(payload, dict) or set(payload) not in ({"action", "package"}, {"action", "package", "confirmation"}):
                     raise ValueError("Configuration import requires an action and package.")
