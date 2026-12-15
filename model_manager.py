@@ -597,6 +597,11 @@ def remove_downloaded_model(models_dir: str | Path, relative_path: str, *,
     if relative.is_absolute() or ".." in relative.parts or relative.suffix.casefold() != ".gguf":
         raise ValueError("Only a relative GGUF file path can be removed.")
     normalized = relative.as_posix()
+    parent = root
+    for part in relative.parts[:-1]:
+        parent = parent / part
+        if parent.is_symlink():
+            raise ValueError("Symbolic-link model directories cannot be removed through.")
     if active_model and (normalized == active_model or relative.name == active_model):
         raise PermissionError("The currently selected model is protected and cannot be removed.")
     if confirmation != f"DELETE MODEL {normalized}":
