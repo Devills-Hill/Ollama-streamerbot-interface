@@ -1096,7 +1096,7 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/api/v1/settings/inventory":
             self.send_json(200, {"settings": settings_inventory()})
         elif self.path == "/api/v1/config/export":
-            self.send_json(200, export_configuration(safe_settings(), read_hardware_settings(DATA_DIR)))
+            self.send_json(200, export_configuration(safe_settings(), read_hardware_settings(DATA_DIR), read_character_profile(DATA_DIR)))
         elif self.path == "/api/v1/analytics":
             self.send_json(200, read_analytics(DATA_DIR, 14))
         elif self.path == "/api/v1/capabilities":
@@ -1423,12 +1423,17 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("Configuration import requires an action and package.")
                 current_settings = read_settings(strict=True)
                 current_hardware = read_hardware_settings(DATA_DIR)
+                current_character_profile = read_character_profile(DATA_DIR)
                 validated = validate_configuration_import(
                     payload["package"],
                     lambda candidate: validate_settings(candidate, current_settings=current_settings),
                     lambda candidate: validate_hardware_settings(candidate, detect_hardware()),
+                    validate_character_profile,
                 )
-                summary = import_summary(current_settings, validated["settings"], current_hardware, validated["hardware"])
+                summary = import_summary(
+                    current_settings, validated["settings"], current_hardware, validated["hardware"],
+                    current_character_profile, validated["character_profile"],
+                )
                 if payload["action"] == "preview":
                     self.send_json(200, {"summary": summary, "secret_fields_excluded": True})
                     return
@@ -1440,14 +1445,17 @@ class Handler(BaseHTTPRequestHandler):
                         try:
                             atomic_save_settings(validated["settings"])
                             save_hardware_settings(DATA_DIR, validated["hardware"])
+                            save_character_profile(DATA_DIR, validated["character_profile"])
                             clear_active_profile(DATA_DIR)
                         except Exception:
                             atomic_save_settings(current_settings)
                             save_hardware_settings(DATA_DIR, current_hardware)
+                            save_character_profile(DATA_DIR, current_character_profile)
                             raise
                     append_audit_event("configuration_imported", {
                         "changed_settings": summary["changed_settings"][:12],
                         "changed_hardware": summary["changed_hardware"],
+                        "character_profile_changed": summary["character_profile_changed"],
                     })
                     self.send_json(200, {
                         "imported": True, "summary": summary,
