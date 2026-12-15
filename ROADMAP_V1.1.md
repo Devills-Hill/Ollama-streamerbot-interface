@@ -151,6 +151,13 @@
 - [x] Confirm secrets and host/container infrastructure are excluded from generic editable settings; event subscriptions and action allowlists remain controlled by purpose-built validated UI.
 - [ ] A repository-wide audit of every environment variable, startup option and setup prerequisite remains open; this is broader than the persisted `SAFE_SETTINGS` inventory and will be completed separately.
 
+### December 15, 2026 — Repository-wide settings and startup-input audit
+
+- [x] Reconcile the persisted `SAFE_SETTINGS` surface, dedicated dashboard controls, `.env.example`, Docker Compose environment, Dockerfile defaults, host startup/apply scripts and documented setup prerequisites.
+- [x] Expand `SETTINGS_INVENTORY.md` with a classified environment/startup/prerequisite matrix covering secrets, derived hardware/build metadata, model fallback values, inference startup inputs, Streamer.bot routing, web binding/auth policy, storage mounts, internal service routing, logging and host infrastructure.
+- [x] Confirm that only supported application settings belong in the dashboard editor; secrets, deployment topology, host GPU binding, mount paths and host prerequisites remain outside it. No arbitrary Compose or host-shell control is exposed.
+- [ ] Follow-up implementation remains for supported llama.cpp server options not yet represented by the hardware settings schema, and for explicit operator-facing restart/apply state across all configuration areas.
+
 ## Product goal
 
 Make the dashboard the primary, understandable control surface for Number 5. Every application setting and supported setup choice should be discoverable in the UI, documented in plain language, validated, persisted, and clearly indicate whether it takes effect immediately or requires a controlled service restart.
@@ -251,8 +258,8 @@ The UI must distinguish application configuration from host/container infrastruc
 
 ### Settings inventory and completeness
 
-- [ ] Audit every setting, environment variable, persisted configuration field, startup option and setup prerequisite in the repository.
-- [ ] Classify each item as: UI-editable application setting; advanced UI setting; secret; derived/read-only status; or host/container infrastructure that must remain outside the application UI.
+- [x] Audit every persisted application setting, environment variable, Compose/Docker input, host startup/apply option and documented setup prerequisite; reconcile the complete classification in `SETTINGS_INVENTORY.md`.
+- [x] Classify each item as UI-editable application setting, advanced/dedicated UI control, secret, derived/read-only status, deployment-managed value or host/container infrastructure; document why deployment inputs are intentionally not editable in the dashboard.
 - [x] Add `SETTINGS_INVENTORY.md` and a generated authenticated inventory endpoint; its maintenance rule requires classification, UI mapping, validation, regression coverage and roadmap updates for every new setting.
 - [x] Ensure every supported persisted application setting in `SAFE_SETTINGS` appears in the generated dashboard inventory, with dedicated controls remaining authoritative for structured/event/security settings.
 - [x] Keep obsolete/unsupported/secret/host-infrastructure values out of the editable allowlist; structured event/action fields remain read-only in the generic editor and use their dedicated validated controls.
