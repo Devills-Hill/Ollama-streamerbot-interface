@@ -786,3 +786,9 @@ V1.1 is not complete merely because controls exist. It is complete when the repo
 - [x] Correct the GGUF header inspector so large irrelevant tokenizer arrays are skipped safely instead of rejected solely for exceeding a fixed 100,000-entry count.
 - [x] Keep the 16 MiB header boundary, per-string size limit, file-bound checks and bounded retention of at most 64 array values; fixed-width arrays are skipped by a checked seek without allocating their contents.
 - [x] Add regression cases for 100,001-entry fixed-width and tokenizer string arrays followed by required metadata, verifying parser alignment and continued inspection. Test execution remains deferred to final validation.
+
+### December 15, 2026 — Scheduled-backup timestamp validation
+
+- [x] Reject timezone-naive persisted `last_run_at` values during schedule validation, before they can trigger an aware/naive datetime comparison failure in the background worker.
+- [x] Bound timestamp text length and require an explicit UTC offset while retaining valid ISO-8601 timestamps.
+- [x] Add regression coverage for a parseable timezone-naive schedule timestamp. Test execution remains deferred to final validation.
