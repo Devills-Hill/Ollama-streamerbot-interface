@@ -1858,3 +1858,11 @@ The isolated automated suite remains 650/650 passing, but that does not cover th
 - Operator subsequently confirmed the Streamer.bot capabilities refresh appears to work again. This verifies recovery of the reported dashboard symptom; live event delivery/reactions and automated regression execution remain separate validation tasks.
 - [ ] Test-host update, runtime startup, capability refresh, targeted regression and full-suite validation remain outstanding. Do not treat the source fix as deployed or tested.
 - No GitHub Actions used.
+
+
+### Traditional left-sidebar dashboard navigation — December 15, 2026
+
+- [x] Move the six existing primary dashboard destinations from the horizontal top tab strip into a fixed left sidebar on desktop, with clear active-page treatment and a full-height navigation surface.
+- [x] Expand the authenticated header/content shell to use the available width beside the sidebar; preserve existing tab IDs, ARIA tab semantics, JavaScript activation and session persistence.
+- [x] Keep navigation compact and horizontally scrollable on tablet/mobile viewports.
+- [ ] Browser validation of desktop/tablet/mobile layout, keyboard navigation and page content remains outstanding. Presentation-only change; no API, setting, persistence or runtime behaviour changed.
