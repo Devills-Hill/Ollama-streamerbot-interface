@@ -128,6 +128,11 @@
 - [x] Verify that diagnostics surfaces those aggregates alongside bounded runtime context use and detected hardware/container/disk resource information, with unavailable measurements left unset rather than fabricated.
 - [x] Mark the performance/diagnostics checklist complete based on existing implementation. Analytics resource-trend graphs remain a separate outstanding item.
 
+### December 15, 2026 — Hardware optimisation wiring correction
+
+- [x] Reconcile the existing hardware optimisation implementation: selected-GGUF metadata (including block count, file size and context limit) feeds the explainable VRAM/context recommendation; Automatic mode consumes the recommendation, Manual mode preserves owner values, and the dashboard displays detected/recommended/desired/applied values and resource warnings.
+- [x] Fix the missing `recommend_for_selected_model` import in `webapp.py`, which otherwise caused the selected-model hardware dashboard/validation path to raise `NameError`. No build, test, deployment or runtime restart performed.
+
 ## Product goal
 
 Make the dashboard the primary, understandable control surface for Number 5. Every application setting and supported setup choice should be discoverable in the UI, documented in plain language, validated, persisted, and clearly indicate whether it takes effect immediately or requires a controlled service restart.
