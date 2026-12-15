@@ -1989,3 +1989,10 @@ Prompt draft mutations now use a shared re-entrant lock across read/modify/write
 - [x] Serialize GGUF selection validation and persistence with the shared dashboard configuration lock.
 - [x] Serialize the active-model protection check and GGUF deletion with the same lock, preventing a concurrent selection from making a file active while it is being removed.
 - [x] Add source-contract regression coverage for both model routes and their transaction ordering. Tests remain deferred to final validation; no deployment, merge to `main` or GitHub Actions.
+
+
+### December 15, 2026 — V1.1 backup-restore transaction and runtime lifecycle safety
+
+- [x] Serialize the full application-data restore with dashboard configuration mutations so a concurrent settings, hardware, profile, model-selection or character-profile save cannot be lost during file replacement.
+- [x] Hold the runtime lifecycle lock across restore's stopped-runtime check and file replacement; serialize Start/Stop transitions on the same lock so the runtime cannot start midway through recovery.
+- [x] Add source-contract regression coverage for restore/configuration lock ordering and Start/Stop lifecycle serialization. Tests remain deferred to final validation; no deployment, merge to `main` or GitHub Actions.
