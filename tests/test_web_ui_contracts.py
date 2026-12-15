@@ -109,5 +109,15 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn('Discovery is taking longer than expected.', self.html)
 
 
+    def test_streamerbot_capability_refresh_uses_its_own_function_name(self):
+        self.assertIn("async function refreshStreamerBotCapabilities()", self.html)
+        self.assertIn("await refreshStreamerBotCapabilities()", self.html)
+        self.assertIn("void refreshStreamerBotCapabilities()", self.html)
+        self.assertNotIn("void refreshCapabilities();", self.html)
+        self.assertIn('"0 "+label.toLowerCase()+" discovered."', self.html)
+        # The separate product-capabilities panel retains its own refresh handler.
+        self.assertIn('$("capabilities-refresh").onclick=refreshCapabilities;', self.html)
+
+
 if __name__ == "__main__":
     unittest.main()
