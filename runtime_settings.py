@@ -60,8 +60,8 @@ class Settings:
     event_awareness_enabled: bool = False
     event_reactions_enabled: bool = False
     event_reaction_categories_json: str = '["community"]'
-    event_reaction_cooldown_seconds: int = 120
-    event_reaction_max_per_hour: int = 2
+    event_reaction_cooldown_seconds: int = 10
+    event_reaction_max_per_hour: int = 20
     proactive_enabled: bool = False
     proactive_quiet_period_seconds: int = 300
     proactive_cooldown_seconds: int = 900
