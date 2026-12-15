@@ -32,7 +32,7 @@ from urllib.parse import urlsplit, urlparse, parse_qs, unquote
 
 import requests
 
-from runtime_settings import validate_local_llama_url
+from runtime_settings import Settings as RuntimeSettings, validate_local_llama_url
 from llama_runtime import llama_chat_completion, llama_response_text, select_loaded_model_id
 from personality import PersonalityEngine
 from viewer_memory import VIEWER_MEMORY_FILE_LOCK, ViewerMemory, read_viewer_memory_file, save_viewer_memory_file
@@ -238,6 +238,14 @@ SETTING_RESTART_KEYS = {"model", "num_ctx", "stream_url", "stream_events_json"}
 
 def settings_inventory() -> list[dict]:
     current = safe_settings()
+    runtime_defaults = RuntimeSettings()
+    defaults = {
+        "inference_timeout": runtime_defaults.request_timeout,
+        "custom_instructions": runtime_defaults.custom_character_instructions,
+        "offline_mode": False,
+        "viewer_memory_enabled": False,
+        "usage_analytics_enabled": False,
+    }
     descriptions = {
         "chat_output_enabled": "Master permission for public chat replies and proactive/event messages.",
         "offline_mode": "Capture local previews and suppress public chat output and external actions.",
@@ -250,11 +258,12 @@ def settings_inventory() -> list[dict]:
     }
     result = []
     for key, expected in SAFE_SETTINGS.items():
+        default_value = getattr(runtime_defaults, key, defaults.get(key))
         if key in current:
             value = current[key]
             is_set = True
         else:
-            value = None
+            value = default_value
             is_set = False
         category = (
             "Analytics and privacy" if "analytics" in key else
@@ -271,6 +280,7 @@ def settings_inventory() -> list[dict]:
             "description": descriptions.get(key, "Advanced application setting. Values are validated before they are saved."),
             "type": "number" if isinstance(expected, tuple) else expected.__name__,
             "value": value,
+            "default": default_value,
             "is_set": is_set,
             "options": list(ENUMS[key]) if key in ENUMS else [],
             "minimum": SETTING_BOUNDS.get(key, (None, None))[0],
