@@ -17,7 +17,7 @@ class HardwareDetectionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             hardware = detect_hardware()
             settings = {
-                "backend_mode": "cpu", "cpu_threads": 1,
+                "tuning_mode": "manual", "backend_mode": "cpu", "cpu_threads": 1,
                 "gpu_layers": 0, "context_size": 4096,
             }
             saved = save_hardware_settings(Path(directory), settings)
@@ -29,11 +29,11 @@ class HardwareDetectionTests(unittest.TestCase):
             hardware = detect_hardware()
             with self.assertRaises(ValueError):
                 save_hardware_settings(Path(directory), {
-                    "backend_mode": "cpu", "cpu_threads": 1, "gpu_layers": 20, "context_size": 4096,
+                    "tuning_mode": "manual", "backend_mode": "cpu", "cpu_threads": 1, "gpu_layers": 20, "context_size": 4096,
                 })
             with self.assertRaises(ValueError):
                 save_hardware_settings(Path(directory), {
-                    "backend_mode": "auto", "cpu_threads": 1, "gpu_layers": 99, "context_size": 4096,
+                    "tuning_mode": "manual", "backend_mode": "auto", "cpu_threads": 1, "gpu_layers": 99, "context_size": 4096,
                 } if not hardware["gpu"]["available"] else {
                     "backend_mode": "auto", "cpu_threads": 1, "gpu_layers": 99, "context_size": 999999,
                 })
