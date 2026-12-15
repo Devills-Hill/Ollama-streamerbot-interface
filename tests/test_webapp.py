@@ -1359,5 +1359,57 @@ class WebBackupCentreTests(unittest.TestCase):
             self.assertEqual(root.joinpath("backups", created["filename"]).stat().st_mode & 0o777, 0o600)
 
 
+    def test_emergency_stop_requires_authentication_and_typed_confirmation(self):
+        base = self._server()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with patch.object(webapp, "DATA_DIR", root), patch.object(webapp, "append_audit_event"):
+                with self.assertRaises(urllib.error.HTTPError) as caught:
+                    urllib.request.urlopen(
+                        urllib.request.Request(
+                            base + "/api/v1/emergency-stop", data=b'{"enabled":true,"confirmation":"ENABLE EMERGENCY STOP"}',
+                            method="POST", headers={"Content-Type": "application/json"},
+                        ), timeout=2,
+                    )
+                self.assertEqual(caught.exception.code, 401)
+                request = urllib.request.Request(
+                    base + "/api/v1/emergency-stop",
+                    data=b'{"enabled":true,"confirmation":"wrong"}',
+                    method="POST",
+                    headers={"Authorization": "Bearer " + webapp.TOKEN, "Content-Type": "application/json"},
+                )
+                with self.assertRaises(urllib.error.HTTPError) as caught:
+                    urllib.request.urlopen(request, timeout=2)
+                self.assertEqual(caught.exception.code, 403)
+                request = urllib.request.Request(
+                    base + "/api/v1/emergency-stop",
+                    data=b'{"enabled":true,"confirmation":"ENABLE EMERGENCY STOP"}',
+                    method="POST",
+                    headers={"Authorization": "Bearer " + webapp.TOKEN, "Content-Type": "application/json"},
+                )
+                with urllib.request.urlopen(request, timeout=2) as response:
+                    self.assertTrue(json.loads(response.read())["emergency_stop"]["enabled"])
+                self.assertTrue((root / "emergency-stop.json").exists())
+
+    def test_permissions_endpoint_reports_safe_outbound_scopes(self):
+        base = self._server()
+        with patch.object(webapp, "safe_settings", return_value={
+            "chat_output_enabled": False, "send_platform": "twitch",
+            "event_reactions_enabled": True, "event_response_events_json": '{"OBS":["SceneChanged"]}',
+            "action_execution_enabled": True, "action_allowlist_json": '["safe-action"]',
+            "proactive_enabled": False, "viewer_memory_enabled": True,
+            "viewer_memory_retention_days": 30, "stream_memory_enabled": False,
+        }), patch.object(webapp, "DATA_DIR", Path(tempfile.mkdtemp())):
+            request = urllib.request.Request(
+                base + "/api/v1/permissions",
+                headers={"Authorization": "Bearer " + webapp.TOKEN},
+            )
+            with urllib.request.urlopen(request, timeout=2) as response:
+                permissions = json.loads(response.read())["permissions"]
+        self.assertFalse(permissions["chat_output"]["enabled"])
+        self.assertEqual(permissions["event_reactions"]["selected_event_count"], 1)
+        self.assertEqual(permissions["streamerbot_actions"]["allowlisted_action_count"], 1)
+
+
 if __name__ == "__main__":
     unittest.main()
