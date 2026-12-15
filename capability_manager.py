@@ -48,7 +48,7 @@ def build_capability_manifest(
 
     def add(
         identifier, title, enabled, available, dependencies, control, description,
-        blocked=None, *, configured=True, disconnected=False, permission_scope="read-only",
+        blocked=None, *, configured=True, disconnected=False, blocked_by_policy=False, permission_scope="read-only",
         health_state="healthy", last_successful_operation=None,
     ):
         if health_state == "unhealthy":
@@ -57,10 +57,12 @@ def build_capability_manifest(
             state = "not_configured"
         elif not enabled:
             state = "disabled"
+        elif blocked_by_policy:
+            state = "blocked"
         elif disconnected and not available:
             state = "disconnected"
         elif not available:
-            state = "blocked"
+            state = "unavailable"
         else:
             state = "active"
         items.append({
@@ -95,7 +97,7 @@ def build_capability_manifest(
         "Emergency stop is active." if emergency_stop else ("Offline Test Mode is active." if offline else "Inference or Streamer.bot connection is unavailable."),
         configured=bool(str(settings.get("bot_login", "saint_prototype_nr5")).strip()) and bool(str(settings.get("send_platform", "twitch")).strip()),
         permission_scope="public chat messages; gated by central permission and emergency stop",
-        disconnected=not bot_ready)
+        disconnected=not bot_ready, blocked_by_policy=emergency_stop or offline)
     add("streamerbot-connection", "Streamer.bot connection", True,
         streamerbot.get("connected") is True, [], "Streamer.bot",
         "Authenticated WebSocket and subscription readiness.",
@@ -109,7 +111,7 @@ def build_capability_manifest(
         "Emergency stop is active." if emergency_stop else "Enable event reactions and select response events.",
         configured=event_count > 0 and selected_response_count > 0,
         permission_scope="selected event-triggered local inference; outbound effects remain separately gated",
-        disconnected=not bot_ready)
+        disconnected=not bot_ready, blocked_by_policy=emergency_stop)
     add("obs-events", "OBS event integration", event_count > 0 and bot_ready,
         bot_ready and event_count > 0, ["streamerbot-connection"], "Streamer.bot",
         "OBS and other subscribed events are delivered through Streamer.bot.",
@@ -122,7 +124,8 @@ def build_capability_manifest(
         f"{len(action_ids)} allowlisted action(s); each execution requires explicit confirmation.",
         "Emergency stop or Offline Test Mode blocks actions." if emergency_stop or offline else "No allowlisted actions or Streamer.bot connection.",
         configured=bool(action_ids), disconnected=not bot_ready,
-        permission_scope="explicit allowlisted actions only; typed confirmation required")
+        permission_scope="explicit allowlisted actions only; typed confirmation required",
+        blocked_by_policy=emergency_stop or offline)
     add("viewer-memory", "Viewer memory", settings.get("viewer_memory_enabled") is True,
         True, [], "Central permissions", "Owner-controlled viewer memory with configured retention.",
         permission_scope="per-viewer memory writes; owner-controlled and retention-limited")
