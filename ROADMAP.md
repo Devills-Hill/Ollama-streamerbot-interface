@@ -1,37 +1,8 @@
 # Saint Prototypr NR5 — Roadmap
 
-**V1.1 progress:** confirmed and regression-covered per-endpoint Streamer.bot capability failure isolation: unavailable optional discovery does not prevent independent event/action/trigger discovery. Test execution remains pending. See [ROADMAP_V1.1.md](ROADMAP_V1.1.md).
+**V1.1 status:** Active development on `develop`; stable V1 remains on `main`. Recent development includes the repository-wide settings/startup audit, model-specific inference integration, model-aware hardware recommendations, context-limit enforcement, dashboard network safeguards, Streamer.bot command/trigger visibility, cross-setting compatibility diagnostics and isolated optional capability discovery. The V1.1 implementation log and remaining development/validation gates are tracked in [ROADMAP_V1.1.md](ROADMAP_V1.1.md).
 
-
-**V1.1 progress:** added authenticated, read-only cross-setting compatibility diagnostics in the settings inventory. The dashboard now explains conflicting or suppressed combinations without silently changing configuration; regression coverage was added but not executed. See [ROADMAP_V1.1.md](ROADMAP_V1.1.md).
-
-
-**V1.1 progress:** Streamer.bot command and code-trigger discovery now has dedicated read-only dashboard inventories. The UI documents the Number 5 runtime-reply payload and clarifies that command authoring and placeholder expansion remain owned by Streamer.bot. See [ROADMAP_V1.1.md](ROADMAP_V1.1.md).
-
-
-**V1.1 progress:** repository-wide settings/startup-input audit completed and classified in `SETTINGS_INVENTORY.md`, including Compose/Docker variables, secrets, derived metadata, host prerequisites and deployment-only controls. Remaining llama.cpp options and apply-state UX are still development work. Validation remains deferred. See [ROADMAP_V1.1.md](ROADMAP_V1.1.md).
-
-
-**V1.1 progress:** model-specific inference, model-aware hardware optimisation, diagnostics and capability metadata are reconciled; the settings inventory UI is confirmed to cover every persisted `SAFE_SETTINGS` entry. The broader environment/startup-option audit and final validation remain open. See [ROADMAP_V1.1.md](ROADMAP_V1.1.md).
-
-
-**V1.1 progress:** model-aware hardware optimisation and per-model inference are implemented; capability state distinctions and manifest validation have also been reconciled. Testing and browser/host acceptance remain deferred. See [ROADMAP_V1.1.md](ROADMAP_V1.1.md).
-
-
-**V1.1 progress:** model-specific inference overrides and model-aware hardware recommendations are integrated on `develop`; a missing hardware recommendation import was corrected. Automated/browser validation remains deferred by request. See [ROADMAP_V1.1.md](ROADMAP_V1.1.md).
-
-
-**V1.1 progress:** model-specific overrides now apply consistently across inference paths, and existing llama.cpp throughput/latency/context/resource diagnostics have been reconciled as implemented. Validation remains deferred. See [ROADMAP_V1.1.md](ROADMAP_V1.1.md).
-
-
-**V1.1 progress:** model-specific inference settings are now fully integrated across chat, proactive generation and local previews, with per-model validation and persistence. Automated/browser validation remains intentionally deferred. See [ROADMAP_V1.1.md](ROADMAP_V1.1.md).
-
-
-**V1.1 progress:** context-size/model-limit enforcement and dashboard network/access safeguards are implemented on `develop`; final automated and browser/host validation remains intentionally deferred. See [ROADMAP_V1.1.md](ROADMAP_V1.1.md).
-
-
-**V1.1 development:** Active on `develop`; see [ROADMAP_V1.1.md](ROADMAP_V1.1.md). Context-size controls and selected-GGUF context-limit enforcement are implemented; validation remains pending by operator request. No deployment or GitHub Actions.
-
+**Workflow boundary:** No deployment, build, test execution or production restart is being performed during this implementation phase. Regression tests may be added, but execution and browser/host acceptance remain deferred. No GitHub Actions are used.
 
 This roadmap tracks the evolution of **saint_prototype_nr5** into a distinctive, Johnny 5-inspired Twitch chat personality.
 
