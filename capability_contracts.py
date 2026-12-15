@@ -1,0 +1,129 @@
+"""Declarative, versioned capability contracts.
+
+These Protocols describe internal boundaries only. Manifests are data, never
+executable plugins: they cannot name entry points, shell commands or modules.
+"""
+from __future__ import annotations
+
+import copy
+import re
+from typing import Any, Protocol, runtime_checkable
+
+MANIFEST_SCHEMA_VERSION = 1
+CAPABILITY_TYPES = {
+    "inference_backend", "model_manager", "chat_platform", "event_source",
+    "memory_provider", "action_handler", "operator_control",
+}
+ALLOWED_PERMISSIONS = {
+    "inference.local", "models.read", "models.write", "chat.read", "chat.write",
+    "events.read", "actions.execute", "memory.read", "memory.write",
+    "settings.read", "settings.write", "safety.override",
+}
+
+
+@runtime_checkable
+class InferenceBackend(Protocol):
+    def health(self) -> dict[str, Any]: ...
+    def generate(self, messages: list[dict[str, str]], settings: dict[str, Any]) -> dict[str, Any]: ...
+
+
+@runtime_checkable
+class ModelManager(Protocol):
+    def list_models(self) -> list[dict[str, Any]]: ...
+    def inspect_model(self, model_id: str) -> dict[str, Any]: ...
+
+
+@runtime_checkable
+class ChatPlatform(Protocol):
+    def send_message(self, destination: str, message: str) -> dict[str, Any]: ...
+
+
+@runtime_checkable
+class EventSource(Protocol):
+    def health(self) -> dict[str, Any]: ...
+    def subscribe(self, events: list[str]) -> dict[str, Any]: ...
+
+
+@runtime_checkable
+class MemoryProvider(Protocol):
+    def recall(self, scope: str, query: str) -> list[dict[str, Any]]: ...
+    def store(self, scope: str, record: dict[str, Any]) -> None: ...
+
+
+@runtime_checkable
+class ActionHandler(Protocol):
+    def list_actions(self) -> list[dict[str, Any]]: ...
+    def execute(self, action_id: str, confirmation: str) -> dict[str, Any]: ...
+
+
+def validate_capability_manifest(value: object) -> dict:
+    required = {
+        "schema_version", "id", "version", "type", "dependencies",
+        "config_schema", "permissions", "description", "supported",
+    }
+    if not isinstance(value, dict) or set(value) != required:
+        raise ValueError("Capability manifest has missing or unsupported fields.")
+    if value["schema_version"] != MANIFEST_SCHEMA_VERSION:
+        raise ValueError("Capability manifest schema version is unsupported.")
+    if not isinstance(value["id"], str) or not re.fullmatch(r"[a-z][a-z0-9-]{1,63}", value["id"]):
+        raise ValueError("Capability manifest ID is invalid.")
+    if not isinstance(value["version"], str) or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", value["version"]):
+        raise ValueError("Capability version must use semantic version format.")
+    if value["type"] not in CAPABILITY_TYPES:
+        raise ValueError("Capability type is unsupported.")
+    dependencies = value["dependencies"]
+    if not isinstance(dependencies, list) or len(dependencies) > 20:
+        raise ValueError("Capability dependencies must be a bounded list.")
+    if any(not isinstance(item, str) or not re.fullmatch(r"[a-z][a-z0-9-]{1,63}", item) for item in dependencies):
+        raise ValueError("Capability dependency ID is invalid.")
+    if len(set(dependencies)) != len(dependencies):
+        raise ValueError("Capability dependencies must be unique.")
+    if not isinstance(value["config_schema"], dict) or len(value["config_schema"]) > 64:
+        raise ValueError("Capability configuration schema must be a bounded declarative object.")
+    permissions = value["permissions"]
+    if not isinstance(permissions, list) or len(permissions) > len(ALLOWED_PERMISSIONS):
+        raise ValueError("Capability permissions must be a bounded list.")
+    if any(item not in ALLOWED_PERMISSIONS for item in permissions) or len(set(permissions)) != len(permissions):
+        raise ValueError("Capability requests an unknown or duplicate permission.")
+    if not isinstance(value["description"], str) or not value["description"].strip() or len(value["description"]) > 240:
+        raise ValueError("Capability description must contain 1–240 characters.")
+    if not isinstance(value["supported"], bool):
+        raise ValueError("Capability supported flag must be boolean.")
+    return copy.deepcopy(value)
+
+
+_BUILTIN = (
+    ("local-inference", "1.0.0", "inference_backend", [], ["inference.local"], "Local llama.cpp inference; no external output."),
+    ("model-manager", "1.0.0", "model_manager", [], ["models.read", "models.write"], "Bounded GGUF discovery, inspection and model-volume management."),
+    ("streamerbot-connection", "1.0.0", "event_source", [], ["events.read"], "Authenticated Streamer.bot event transport and capability discovery."),
+    ("twitch-chat-output", "1.0.0", "chat_platform", ["local-inference", "streamerbot-connection"], ["chat.write"], "Permission-gated public chat output."),
+    ("event-reactions", "1.0.0", "event_source", ["streamerbot-connection", "local-inference"], ["events.read", "inference.local", "chat.write"], "Selected event-triggered local inference and chat response."),
+    ("obs-events", "1.0.0", "event_source", ["streamerbot-connection"], ["events.read"], "OBS events delivered through Streamer.bot."),
+    ("streamerbot-actions", "1.0.0", "action_handler", ["streamerbot-connection"], ["actions.execute"], "Explicitly allowlisted actions with typed confirmation."),
+    ("viewer-memory", "1.0.0", "memory_provider", [], ["memory.read", "memory.write"], "Owner-controlled, isolated per-viewer memory."),
+    ("stream-memory", "1.0.0", "memory_provider", [], ["memory.read", "memory.write"], "Temporary anonymous stream context."),
+    ("proactive-messages", "1.0.0", "chat_platform", ["local-inference", "streamerbot-connection"], ["inference.local", "chat.write"], "Rate-limited proactive chat output."),
+    ("offline-test", "1.0.0", "operator_control", ["local-inference"], ["inference.local"], "Local previews with external effects suppressed."),
+    ("emergency-stop", "1.0.0", "operator_control", [], ["safety.override"], "Persistent outbound-effect override."),
+)
+
+
+def builtin_capability_manifests() -> list[dict]:
+    manifests = []
+    for identifier, version, kind, dependencies, permissions, description in _BUILTIN:
+        manifests.append(validate_capability_manifest({
+            "schema_version": MANIFEST_SCHEMA_VERSION,
+            "id": identifier,
+            "version": version,
+            "type": kind,
+            "dependencies": list(dependencies),
+            "config_schema": {},
+            "permissions": list(permissions),
+            "description": description,
+            "supported": True,
+        }))
+    ids = {item["id"] for item in manifests}
+    for item in manifests:
+        if any(dependency not in ids for dependency in item["dependencies"]):
+            raise ValueError("Built-in capability manifest references an unknown dependency.")
+    return manifests
