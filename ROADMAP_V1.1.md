@@ -7,6 +7,14 @@
 
 ## V1.1 implementation log
 
+### December 15, 2026 — V1.1 test-install deployment confirmation (commit c95579e)
+
+- [x] Deploy the exact develop commit c95579ee79ab3c1b1a2f1d32d1f720c36478ae8e to the operator's test installation by building and replacing only the backend service with candidate image ollama-streamerbot-interface-backend:release-c95579e-20261215T144847Z.
+- [x] Verify the backend container is running and Docker health is healthy; confirm /app/VERSION reports 1.1.0-dev.
+- [x] Verify llama.cpp remains running, Streamer.bot 1.0.7 connects, event subscriptions are acknowledged, and capability discovery completes with 6/6 endpoints available.
+- [x] Verify the source checkout is clean on develop at the deployed commit and create the correctly named rollback alias ollama-streamerbot-interface-backend:rollback-c95579e-20261215T144847Z; both rollback aliases resolve to the preserved previous image ID sha256:6a63b730fb099a3b1fcf31bd8fb50f7be0cfd15392a55b0217a22b5bd59a08a2.
+- [ ] Continue browser, runtime, live-event and automated regression validation. Deployment health is not proof of full V1.1 acceptance; automated tests have not been run. This remains a test installation, not a production release.
+
 ### December 15, 2026 — Finvista-inspired System workspace redesign
 
 - [x] Reorganise all 15 System-tab sections into a responsive 12-column workspace: compact operational/configuration panels use a two-column desktop layout, while information-dense sections (settings inventory, hardware, import/export, updates, analytics, diagnostics, backups and security) span the full width.
