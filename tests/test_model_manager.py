@@ -25,8 +25,7 @@ class ModelManagerTests(unittest.TestCase):
                 handle.write(struct.pack("<IQQ", 3, 0, 3))
                 key = b"tokenizer.ggml.token_type"
                 handle.write(struct.pack("<Q", len(key)) + key)
-                handle.write(struct.pack("<IQ", 9, entries))
-                handle.write(struct.pack("<I", 4))  # uint32 array subtype
+                handle.write(struct.pack("<IIQ", 9, 4, entries))  # array type, uint32 subtype, count
                 handle.write(struct.pack("<I", 1) * entries)
                 key = b"general.architecture"
                 value = b"llama"
@@ -35,11 +34,11 @@ class ModelManagerTests(unittest.TestCase):
                 handle.write(struct.pack("<Q", len(value)) + value)
                 key = b"llama.context_length"
                 handle.write(struct.pack("<Q", len(key)) + key)
-                handle.write(struct.pack("<IIQ", 4, 8192, 0)[:8])
+                handle.write(struct.pack("<II", 4, 8192))
 
             result = inspect_gguf_file(path)
             self.assertEqual(result["architecture"], "llama")
-            self.assertIsNone(result["context_length"])
+            self.assertEqual(result["context_length"], 8192)
 
     def test_hugging_face_repository_reference_accepts_direct_model_urls(self):
         self.assertEqual(
