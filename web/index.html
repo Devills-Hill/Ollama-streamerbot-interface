@@ -484,7 +484,8 @@ async function refreshHardware(){
    "GPU source: "+h.gpu.source,
    "",
    "Recommendation: "+h.recommendations.backend_mode+" · "+h.recommendations.cpu_threads+" CPU threads · "+h.recommendations.gpu_layers+" GPU layers · context "+h.recommendations.context_size,
-   h.recommendations.reason
+   h.recommendations.reason,
+   ...(result.warnings||[]).map(item=>"WARNING: "+item)
   ].join("\n");
   $("hardware-mode").value=result.desired.backend_mode;
   $("hardware-threads").value=result.desired.cpu_threads;
