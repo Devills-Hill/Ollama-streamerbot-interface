@@ -1,6 +1,6 @@
 # Number 5 — Version 1.1 Roadmap
 
-**Status:** Proposed scope — planning only.  
+**Status:** Active development on `develop`; not production-released.  
 **Target:** Make normal application setup and supported runtime configuration manageable from the dashboard, without requiring routine edits to `.env`, JSON, Python files or Docker Compose.  
 **Repository:** `fabianvdbussche-star/Ollama-streamerbot-interface`  
 **Policy:** This roadmap adds planned work; none of the items below are claimed as implemented or validated. Do not use GitHub Actions.
@@ -15,7 +15,7 @@
 - [x] Implement the first non-disruptive Backup Centre slice: authenticated inventory and on-demand application-data backup, atomic archive publication, mode-0700 backup directory/mode-0600 archive permissions, a versioned manifest with per-file SHA-256 digests, gzip/tar readability validation, symlink exclusion, bounded file/size limits, and recursive-backup exclusion. Models are deliberately excluded. UI, API and focused regression tests added; test execution and target-browser verification remain pending.
 - [ ] Design restore as a separate guarded workflow: inspect/validate first, create a verified pre-restore checkpoint, require explicit confirmation, preserve model binaries and Docker volumes, and never stop or restart production services implicitly.
 
-**Current V1.1 implementation status:** stable baseline aligned; the first Backup Centre slice is implemented on `develop` (authenticated inventory and application-data backup creation). Automated execution and browser/target-host acceptance remain pending. No restore operation is exposed. Production deployment and persistent volumes have not been touched.
+**Current V1.1 implementation status:** stable baseline aligned; the first Backup Centre slice is implemented on `develop` (authenticated inventory and application-data backup creation, with archive/member SHA-256 integrity verification). Focused and full automated test execution plus browser/target-host acceptance remain pending. No restore operation is exposed. Production deployment and persistent volumes have not been touched.
 
 ---
 
@@ -333,4 +333,4 @@ These remain host/operator responsibilities unless a future, separately secured 
 
 V1.1 is not complete merely because controls exist. It is complete when the repository-wide settings inventory has been reconciled, every supported application setting has an appropriate UI surface, changes persist and validate safely, restart requirements are explicit and narrowly applied, existing installations upgrade without losing configuration/data, and the acceptance suite plus clean-install/upgrade walkthrough pass.
 
-**Planning note:** This is a proposed V1.1 scope document. It does not change the current V1 implementation, production deployment, running containers, persistent volumes or model files.
+**Release note:** V1.1 is under active development on `develop`. These changes are not in `main` and have not been deployed; the current production bot, running containers, persistent volumes and model files remain untouched.
