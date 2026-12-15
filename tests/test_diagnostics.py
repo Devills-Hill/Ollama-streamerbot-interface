@@ -21,6 +21,7 @@ class DiagnosticsTests(unittest.TestCase):
                 runtime={
                     "running": True, "connected": False, "last_error": "RuntimeError: token=secret",
                     "recent_logs": ["private chat message"], "current_viewer": "123456",
+                    "last_error_at": "2026-12-15T12:34:56+00:00",
                     "handled_events": 3, "replies_sent": 1,
                 },
                 llama={"connected": True, "reachable": True, "state": "ready", "models": ["private-model-id"]},
@@ -35,6 +36,7 @@ class DiagnosticsTests(unittest.TestCase):
             self.assertNotIn("token=secret", encoded)
             self.assertNotIn("private-model-id", encoded)
             self.assertEqual(result["components"]["chatbot_runtime"]["last_error_type"], "RuntimeError")
+            self.assertEqual(result["recent_errors"][0]["observed_at"], "2026-12-15T12:34:56+00:00")
             self.assertEqual(result["recent_events"][0]["event"], "runtime_started")
             self.assertTrue(result["read_only"])
 
