@@ -44,7 +44,8 @@ from backup_scheduler import read_backup_schedule, save_backup_schedule, start_b
 from diagnostics import build_diagnostics
 from safety_controls import emergency_stop_active, set_emergency_stop
 from setup_wizard import build_setup_overview, mark_setup_complete, reopen_setup
-from prompt_lab import PROMPT_FIELDS, create_prompt_draft, delete_prompt_draft, list_prompt_drafts, read_prompt_draft
+from prompt_lab import (PROMPT_FIELDS, create_prompt_draft, delete_prompt_draft, list_prompt_drafts,
+                        read_prompt_draft, restore_prompt_draft_version, update_prompt_draft)
 from capability_manager import build_capability_manifest
 from usage_analytics import delete_analytics, read_analytics
 from config_transfer import export_configuration, import_summary, validate_configuration_import
@@ -1563,6 +1564,21 @@ class Handler(BaseHTTPRequestHandler):
                     clean = {key: validated[key] for key in overrides}
                     draft = create_prompt_draft(DATA_DIR, payload["name"], clean)
                     self.send_json(201, {"draft": draft})
+                    return
+                if payload["action"] == "update" and set(payload) == {"action", "draft_id", "name", "overrides"}:
+                    overrides = payload["overrides"]
+                    if not isinstance(overrides, dict) or set(overrides) - PROMPT_FIELDS:
+                        raise ValueError("Prompt draft contains unsupported settings.")
+                    validated = validate_settings(overrides, current_settings=safe_settings())
+                    clean = {key: validated[key] for key in overrides}
+                    draft = update_prompt_draft(DATA_DIR, payload["draft_id"], payload["name"], clean)
+                    self.send_json(200, {"draft": draft})
+                    return
+                if payload["action"] == "restore" and set(payload) == {"action", "draft_id", "version", "confirmation"}:
+                    draft = restore_prompt_draft_version(
+                        DATA_DIR, payload["draft_id"], payload["version"], payload["confirmation"]
+                    )
+                    self.send_json(200, {"draft": draft, "restored": True})
                     return
                 if payload["action"] == "delete" and set(payload) == {"action", "draft_id", "confirmation"}:
                     delete_prompt_draft(DATA_DIR, payload["draft_id"], payload["confirmation"])
