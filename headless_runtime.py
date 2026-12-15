@@ -446,7 +446,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
     def _queue_reply(self, display: str, text: str, settings: dict[str, Any],
                      generation: int, viewer_id: str | None) -> bool:
         limit = self._bounded_int_setting(settings, "max_pending_replies", 25, 1, 1000)
-        if emergency_stop_active(self.data_dir) and settings.get("offline_mode") is not True:
+        if ((emergency_stop_active(self.data_dir) or settings.get("chat_output_enabled", True) is not True)
+                and settings.get("offline_mode") is not True):
             return False
         with self._lock:
             if self.stop_event.is_set() or generation != self.session_generation:
@@ -930,7 +931,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             if self.stop_event.is_set() or emergency_stop_active(self.data_dir):
                 continue
             settings = self.settings_provider()
-            if settings.get("proactive_enabled") is not True:
+            if (settings.get("proactive_enabled") is not True
+                    or settings.get("chat_output_enabled", True) is not True):
                 continue
             now = time.monotonic()
             with self._lock:
@@ -1566,6 +1568,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             for chunk in chunks:
                 self._record_offline_output("chat reply", chunk)
         elif send_to_chat:
+            if settings.get("chat_output_enabled", True) is not True:
+                self._log("Chat reply suppressed because outbound chat permission is disabled.")
+                return ""
             connection = self.connection
             if not connection:
                 return ""
