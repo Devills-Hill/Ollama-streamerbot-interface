@@ -98,6 +98,7 @@ hr{border:0;border-top:1px solid rgba(126,153,186,.18);margin:24px 0}
 <section class="card"><h2>Streamer.bot</h2><div id="sb-status" class="status">Checking…</div><p class="muted" id="sb-target"></p><small>Streamer.bot is reached through the configured WebSocket endpoint.</small></section>
 <section class="card"><h2>Application</h2><div id="runtime-status" class="status">Chatbot stopped</div><p class="muted" id="runtime-details">Start Number 5 after Streamer.bot and llama.cpp are available.</p><pre id="runtime-logs" class="muted"></pre><div class="row"><button id="runtime-start">Start chatbot</button><button class="secondary" id="runtime-stop">Stop chatbot</button></div></section>
 </div>
+<section class="card" data-tab-section="overview" role="tabpanel" aria-labelledby="tab-overview"><h2>First-run setup and recovery wizard</h2><p class="muted">A guided, non-destructive checklist for inference, Number 5 identity, Twitch, Streamer.bot, event reactions, memory and Offline Test Mode. Existing installations are detected and never overwritten. Optional steps can be skipped and the wizard can be resumed later.</p><div class="row"><button id="setup-refresh" class="secondary">Run preflight checks</button><button id="setup-complete">Mark setup complete</button><button id="setup-reopen" class="secondary">Reopen wizard</button><span id="setup-status" class="muted" role="status" aria-live="polite">Not checked</span></div><div id="setup-steps" class="grid" style="margin-top:14px"></div><pre id="setup-warnings" class="muted">Run preflight checks to see setup status.</pre></section>
 <section class="card" data-tab-section="personality" hidden role="tabpanel" aria-labelledby="tab-personality"><h2>Personality controls</h2>
 <p class="muted">These controls are consumed by the headless chatbot when it generates addressed-chat replies.</p>
 <div class="grid">
@@ -308,7 +309,7 @@ async function unlockDashboard(){
   activateTab(sessionStorage.getItem("nr5-active-tab")||"overview");sessionStorage.setItem("nr5-token",accessToken);
   $("login-error").textContent="";
   // Authentication is complete. Optional panels must never block dashboard access.
-  void refresh();void refreshViewers();void refreshCapabilities();void refreshModelFiles();void refreshEmergencyStop();void refreshDiagnostics();void refreshBackups();void refreshPermissions();void refreshProfiles();void refreshProfileTemplates();
+  void refresh();void refreshViewers();void refreshCapabilities();void refreshModelFiles();void refreshEmergencyStop();void refreshDiagnostics();void refreshBackups();void refreshPermissions();void refreshProfiles();void refreshProfileTemplates();void refreshSetup();
   if(runtimePoll===null){runtimePoll=true;connectRuntimeEvents();window.setInterval(()=>{if(accessToken)void refresh()},4000)}
  }catch(error){
   $("login-error").textContent=error.message||"Could not authenticate with the backend.";
@@ -478,6 +479,42 @@ $("profile-create-template").onclick=async()=>{
  const name=$("profile-template").value;if(!name){$("profiles-status").textContent="Choose a built-in template first.";return}
  try{const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"template",name})});$("profile-select").value=result.profile.id;$("profile-name").value=result.profile.name;$("profiles-status").textContent="Created "+name+" profile. Review it before applying.";await refreshProfiles();await loadSelectedProfile()}
  catch(error){$("profiles-status").textContent="Could not create template: "+error.message}
+};
+let setupOverview=null;
+async function refreshSetup(){
+ $("setup-status").textContent="Checking setup…";
+ try{
+  const result=await api("/api/v1/setup");setupOverview=result.setup;
+  const root=$("setup-steps");root.replaceChildren();
+  setupOverview.steps.forEach(step=>{
+   const card=document.createElement("article");card.className="card";
+   const title=document.createElement("strong");title.textContent=step.title+" · "+step.state.toUpperCase();card.appendChild(title);
+   const detail=document.createElement("p");detail.className="muted";detail.textContent=step.detail;card.appendChild(detail);
+   const open=document.createElement("button");open.className="secondary";open.textContent="Open section";open.onclick=()=>activateTab(step.tab);card.appendChild(open);
+   root.appendChild(card);
+  });
+  $("setup-warnings").textContent=(setupOverview.existing_installation?"Existing installation detected. Current settings and data will not be overwritten.\n":"New installation detected.\n")+
+   (setupOverview.completed?"Setup was marked complete "+(setupOverview.completed_at||"")+".\n":"Setup is not marked complete.\n")+
+   (setupOverview.warnings.length?setupOverview.warnings.map(item=>"- "+item).join("\n"):"All required setup steps are ready.")+
+   "\n\n"+setupOverview.note;
+  $("setup-complete").disabled=!setupOverview.required_ready||setupOverview.completed;
+  $("setup-reopen").disabled=!setupOverview.completed;
+  $("setup-status").textContent=setupOverview.completed?"Setup complete":setupOverview.required_ready?"Required steps ready · optional steps may be skipped":"Some required steps need attention";
+ }catch(error){$("setup-status").textContent="Setup preflight failed: "+error.message}
+}
+$("setup-refresh").onclick=refreshSetup;
+$("setup-complete").onclick=async()=>{
+ if(!setupOverview||!setupOverview.required_ready)return;
+ const confirmation=window.prompt("Type COMPLETE SETUP to mark this installation configured.");
+ if(confirmation!=="COMPLETE SETUP")return;
+ try{await api("/api/v1/setup",{method:"POST",body:JSON.stringify({action:"complete",confirmation})});await refreshSetup()}
+ catch(error){$("setup-status").textContent="Could not complete setup: "+error.message}
+};
+$("setup-reopen").onclick=async()=>{
+ const confirmation=window.prompt("Type REOPEN SETUP to resume the wizard.");
+ if(confirmation!=="REOPEN SETUP")return;
+ try{await api("/api/v1/setup",{method:"POST",body:JSON.stringify({action:"reopen",confirmation})});await refreshSetup()}
+ catch(error){$("setup-status").textContent="Could not reopen setup: "+error.message}
 };
 async function refreshProfiles(){
  try{
