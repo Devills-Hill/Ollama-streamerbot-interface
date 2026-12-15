@@ -1,0 +1,120 @@
+"""Non-destructive first-run setup and recovery overview."""
+from __future__ import annotations
+
+import json
+import os
+import tempfile
+from datetime import datetime, timezone
+from pathlib import Path
+
+
+def _state_path(data_dir: Path) -> Path:
+    return Path(data_dir) / "setup-state.json"
+
+
+def read_setup_state(data_dir: Path) -> dict:
+    path = _state_path(data_dir)
+    try:
+        if path.is_symlink():
+            return {"completed": False}
+        value = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(value, dict) and value.get("schema_version") == 1 and isinstance(value.get("completed"), bool):
+            return value
+    except (OSError, ValueError, TypeError):
+        pass
+    return {"completed": False}
+
+
+def mark_setup_complete(data_dir: Path) -> dict:
+    root = Path(data_dir)
+    root.mkdir(parents=True, exist_ok=True)
+    path = _state_path(root)
+    if path.is_symlink():
+        raise PermissionError("Setup state file must not be a symbolic link.")
+    payload = {
+        "schema_version": 1, "completed": True,
+        "completed_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    }
+    fd, temporary = tempfile.mkstemp(prefix=".setup-state-", suffix=".tmp", dir=root)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump(payload, handle)
+            handle.write("\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.chmod(temporary, 0o600)
+        os.replace(temporary, path)
+    except Exception:
+        try:
+            os.unlink(temporary)
+        except OSError:
+            pass
+        raise
+    return payload
+
+
+def reopen_setup(data_dir: Path) -> None:
+    path = _state_path(Path(data_dir))
+    if path.is_symlink():
+        raise PermissionError("Setup state file must not be a symbolic link.")
+    path.unlink(missing_ok=True)
+
+
+def build_setup_overview(
+    data_dir: Path, settings: dict, llama: dict, streamerbot: dict,
+    runtime: dict, capabilities: dict,
+) -> dict:
+    data_dir = Path(data_dir)
+    state = read_setup_state(data_dir)
+    try:
+        existing = any((data_dir / name).exists() for name in (
+            "settings.json", "viewer_memory.json", "character_continuity.json",
+            "model-selection.json", "chat_history.jsonl",
+        ))
+    except OSError:
+        existing = True
+    events = {}
+    try:
+        events = json.loads(settings.get("event_response_events_json", "{}"))
+    except (TypeError, ValueError):
+        events = {}
+    selected_events = sum(len(items) for items in events.values() if isinstance(items, list)) if isinstance(events, dict) else 0
+    model_ready = llama.get("connected") is True
+    streamerbot_ready = runtime.get("connected") is True
+    bot_login_ready = bool(str(settings.get("bot_login", "")).strip())
+    character_ready = bool(settings.get("personality_preset") or settings.get("custom_instructions"))
+    steps = [
+        {"id": "inference", "title": "Local inference and model", "state": "ready" if model_ready else "attention",
+         "detail": "A model is loaded and ready." if model_ready else "Select a GGUF model and wait for llama.cpp readiness.",
+         "tab": "models", "required": True},
+        {"id": "character", "title": "Number 5 character", "state": "ready" if character_ready else "attention",
+         "detail": "Character preset and owner guidance are available." if character_ready else "Review the Personality tab and character guidance.",
+         "tab": "personality", "required": True},
+        {"id": "twitch", "title": "Twitch bot identity", "state": "ready" if bot_login_ready else "attention",
+         "detail": "Bot login is configured." if bot_login_ready else "Set the Twitch bot login on the Streamer.bot tab.",
+         "tab": "streamerbot", "required": True},
+        {"id": "streamerbot", "title": "Streamer.bot connection", "state": "ready" if streamerbot_ready else ("attention" if streamerbot.get("connected") is False else "optional"),
+         "detail": "Authenticated WebSocket connected and subscriptions acknowledged." if streamerbot_ready else "Connect Streamer.bot and complete authentication/subscription setup.",
+         "tab": "streamerbot", "required": True},
+        {"id": "events", "title": "Event reactions", "state": "ready" if settings.get("event_reactions_enabled") and selected_events else "optional",
+         "detail": f"{selected_events} response event(s) selected." if selected_events else "Optional; choose event subscriptions and response events if desired.",
+         "tab": "streamerbot", "required": False},
+        {"id": "memory", "title": "Viewer memory and continuity", "state": "ready" if settings.get("viewer_memory_enabled") or settings.get("stream_memory_enabled") else "optional",
+         "detail": "Memory features are enabled." if settings.get("viewer_memory_enabled") or settings.get("stream_memory_enabled") else "Optional; memory is currently disabled.",
+         "tab": "memory", "required": False},
+        {"id": "offline", "title": "Offline safety preview", "state": "ready" if settings.get("offline_mode") else "optional",
+         "detail": "Offline Test Mode is enabled; outbound chat/actions are suppressed." if settings.get("offline_mode") else "Recommended before going live; enable Offline Test Mode to preview events safely.",
+         "tab": "system", "required": False},
+    ]
+    required_ready = all(step["state"] == "ready" for step in steps if step["required"])
+    warnings = [step["detail"] for step in steps if step["required"] and step["state"] != "ready"]
+    return {
+        "existing_installation": existing,
+        "completed": state.get("completed") is True,
+        "completed_at": state.get("completed_at", ""),
+        "required_ready": required_ready,
+        "steps": steps,
+        "warnings": warnings,
+        "non_destructive": True,
+        "note": "The wizard guides and checks configuration; it does not overwrite existing settings, send public messages or execute actions.",
+    }
