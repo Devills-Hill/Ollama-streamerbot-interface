@@ -53,7 +53,7 @@ from update_manager import create_pre_update_checkpoint, update_status
 from character_profile import (build_character_guidance, list_character_profile_versions,
                                read_character_profile, restore_character_profile_version, save_character_profile, validate_character_profile)
 from hardware_detection import (detect_hardware, hardware_snapshot, read_hardware_settings,
-                                save_hardware_settings, validate_hardware_settings)
+                                recommend_for_selected_model, save_hardware_settings, validate_hardware_settings)
 from config_profiles import (BUILTIN_PROFILE_TEMPLATES, PROFILE_FIELDS, clear_active_profile, create_profile, delete_profile, duplicate_profile,
                              list_profiles, profile_apply_summary, read_profile,
                              save_profile, set_active_profile)
