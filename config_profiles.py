@@ -70,7 +70,28 @@ BUILTIN_PROFILE_TEMPLATES = {
             "event_reactions_enabled": False, "stream_memory_enabled": False,
         },
     },
+    "CPU-only Fallback": {
+        "description": "Uses CPU inference with zero GPU layers while preserving the current CPU thread, context and parallel settings. The configured NVIDIA container runtime is still required by this deployment.",
+        "settings": {
+            "num_predict": 120, "context_messages": 12, "max_pending_replies": 10,
+            "proactive_enabled": False, "event_reactions_enabled": False,
+        },
+    },
 }
+
+
+def template_hardware_settings(name: str, current_hardware: dict) -> dict:
+    """Return safe hardware settings for a built-in profile template."""
+    if name != "CPU-only Fallback":
+        return dict(current_hardware)
+    if not isinstance(current_hardware, dict):
+        raise ValueError("Current hardware settings are unavailable.")
+    return {
+        **current_hardware,
+        "tuning_mode": "manual",
+        "backend_mode": "cpu",
+        "gpu_layers": 0,
+    }
 
 
 def _paths(data_dir: Path) -> tuple[Path, Path]:
