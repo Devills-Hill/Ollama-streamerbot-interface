@@ -1593,7 +1593,7 @@ class Handler(BaseHTTPRequestHandler):
                     result = create_profile(
                         DATA_DIR, payload["name"], profile_settings, validator,
                         hardware_settings=read_hardware_settings(DATA_DIR),
-                        hardware_validator=lambda value: validate_hardware_settings(value, detect_hardware()),
+                        hardware_validator=validate_hardware_for_selected_model,
                         character_profile=read_character_profile(DATA_DIR),
                         character_validator=validate_character_profile,
                     )
@@ -1608,7 +1608,7 @@ class Handler(BaseHTTPRequestHandler):
                     result = create_profile(
                         DATA_DIR, imported["name"], imported["settings"], validator,
                         hardware_settings=hardware,
-                        hardware_validator=lambda value: validate_hardware_settings(value, detect_hardware()),
+                        hardware_validator=validate_hardware_for_selected_model,
                         character_profile=character,
                         character_validator=validate_character_profile,
                     )
@@ -1630,7 +1630,9 @@ class Handler(BaseHTTPRequestHandler):
                         result = save_profile(
                             DATA_DIR, profile_id, payload["name"], profile_settings, validator,
                             hardware_settings=read_hardware_settings(DATA_DIR),
-                            hardware_validator=lambda value: validate_hardware_settings(value, detect_hardware()),
+                            hardware_validator=validate_hardware_for_selected_model,
+                            character_profile=read_character_profile(DATA_DIR),
+                            character_validator=validate_character_profile,
                         )
                         self.send_json(200, {"profile": result})
                         return
