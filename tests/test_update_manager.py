@@ -23,5 +23,22 @@ class UpdateManagerTests(unittest.TestCase):
             self.assertGreater(backup["file_count"], 0)
 
 
+    def test_deployment_script_stages_backend_and_keeps_inference_and_volumes_untouched(self):
+        repository = Path(__file__).resolve().parents[1]
+        script = (repository / "docker-deploy.sh").read_text(encoding="utf-8")
+        compose = (repository / "docker-compose.yml").read_text(encoding="utf-8")
+
+        self.assertIn("docker image tag", script)
+        self.assertIn("docker compose build --pull backend", script)
+        self.assertIn("create_pre_update_checkpoint", script)
+        self.assertIn("--no-deps --no-build backend", script)
+        self.assertIn("rollback_backend", script)
+        self.assertIn("ollama-streamerbot-interface-backend:${APP_IMAGE_TAG:-current}", compose)
+        self.assertNotIn("docker compose down", script)
+        self.assertNotIn("docker compose pull llama", script)
+        self.assertNotIn("docker rm", script)
+        self.assertNotIn("docker volume rm", script)
+
+
 if __name__ == "__main__":
     unittest.main()
