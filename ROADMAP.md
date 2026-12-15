@@ -14,6 +14,10 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 **V1.1 implementation:** All ten review fixes and their regression tests are now present on `develop`. Test execution and the remaining validation/acceptance checklist are still outstanding. V1.1 has not been merged to `main` or deployed. See [ROADMAP_V1.1.md](ROADMAP_V1.1.md) for the remaining validation checklist.
 
 
+### V1.1 event reaction rate-limit correction — December 15, 2026
+
+Changed event cooldowns from a single global timer to per-event-type cooldowns so an unrelated follow, raid, subscription or cheer does not suppress another event. Fresh-install defaults now allow twenty event reactions per hour with a ten-second cooldown per event type; the hourly cap remains owner-configurable. Existing saved settings are preserved.
+
 ### V1.1 event-specific acknowledgements and per-event tooltips — December 15, 2026
 
 Added event-specific reaction intent for follows, subscriptions/resubs, gifts, raids, cheers, donations, redemptions, milestones, stream/OBS events, ads and moderation. The correct person is thanked by name when the event payload identifies them; raiders and gift-givers are explicitly distinguished from recipients/viewers. Expanded bounded nested Streamer.bot metadata extraction and added a reaction-intent tooltip to every dynamically discovered event option, including safe fallback guidance. Regression coverage added; tests remain pending.
