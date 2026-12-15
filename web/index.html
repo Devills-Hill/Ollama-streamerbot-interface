@@ -725,7 +725,7 @@ async function runPromptPreview(candidate){
 $("prompt-preview-a").onclick=async()=>{try{$("prompt-status").textContent="Generating candidate A locally…";await runPromptPreview("A");$("prompt-status").textContent="Candidate A preview ready; nothing was sent to chat."}catch(error){$("prompt-status").textContent="Candidate A failed: "+error.message}};
 $("prompt-preview-b").onclick=async()=>{try{$("prompt-status").textContent="Generating candidate B locally…";await runPromptPreview("B");$("prompt-status").textContent="Candidate B preview ready; nothing was sent to chat."}catch(error){$("prompt-status").textContent="Candidate B failed: "+error.message}};
 $("prompt-compare").onclick=async()=>{
- try{$("prompt-status").textContent="Comparing both candidates locally…";const results=await Promise.all([runPromptPreview("A"),runPromptPreview("B")]);$("prompt-status").textContent="Both previews generated with model "+results[0].model+"; neither was sent to chat."}
+ try{$("prompt-status").textContent="Comparing both candidates locally…";const first=await runPromptPreview("A");const second=await runPromptPreview("B");$("prompt-status").textContent="Both previews generated sequentially with model "+first.model+"; neither was sent to chat."}
  catch(error){$("prompt-status").textContent="Prompt comparison failed: "+error.message}
 };
 $("prompt-save").onclick=async()=>{
