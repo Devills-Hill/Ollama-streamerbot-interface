@@ -117,7 +117,7 @@ The UI must distinguish application configuration from host/container infrastruc
 - [x] Provide UI selection and switching for installed GGUF models.
 - [x] Provide model discovery/inspection, download progress, cancellation/resume, integrity validation and confirmed safe removal controls.
 - [x] Expose quantization/model metadata and explain suitability, memory and performance trade-offs.
-- [x] Display each inspected GGUF's known context metadata and model suitability; configured context warnings are shown against detected memory limits. Strict per-model context enforcement remains a follow-up.
+- [ ] Enforce configured context against the selected model's known context limit. The dashboard already displays GGUF context metadata and hardware-memory warnings, but strict per-model enforcement remains development work.
 - [ ] Expose model-specific supported parameters and distinguish model metadata from global inference settings.
 - [x] Show model loading, readiness, failure and recovery status.
 - [x] Make model selection persistent and provide clear recovery guidance if the selected file is missing or invalid.
