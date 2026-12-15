@@ -16,6 +16,14 @@ Owner-curated preferences are editable alongside a viewer's preferred name, inte
 
 The Docker deployment is being built as the replacement for the desktop installer. It avoids installing the application's Python dependencies on the host. GPU inference still requires a compatible existing NVIDIA driver and NVIDIA Container Toolkit; the project does not install or modify drivers.
 
+### V1.1 operator controls
+
+The System tab includes a complete supported-settings inventory with search, backend validation, bulk save and reset-to-runtime-default controls. It also provides secret-filtered configuration import/export; imports are previewed, validated and checkpointed with an application-data backup before they are applied. No import or settings save restarts a service automatically.
+
+Configuration profiles support built-in Normal Streaming, Quiet Stream, High Energy, Offline Testing and Low Resource templates, plus create/update/duplicate/import/export/delete and a before/after apply preview. Profiles contain only allowlisted non-secret application settings and validated hardware preferences.
+
+The Personality tab includes a prompt laboratory with saved drafts, effective-prompt inspection and local A/B response previews. These previews are local inference only and do not send public chat or execute actions. The System tab also contains a resumable setup wizard, capability/dependency manager, safe connection checks and privacy-preserving 30-day aggregate usage analytics.
+
 ### Dashboard-managed hardware and inference settings
 
 The System tab detects the CPU model, container CPU quota, memory limits and the host-verified inference GPU. It exposes CPU thread count, context size, GPU offload layers and Automatic/CPU/CUDA inference modes. CPU mode sets GPU offload to zero; the current CUDA container still requires the configured RTX 2070 SUPER host runtime. The Quadro P4000 remains reserved for transcoding and is never selectable.
