@@ -203,7 +203,7 @@ The UI must distinguish application configuration from host/container infrastruc
 - [ ] Expose supported API endpoint configuration and diagnostics without allowing arbitrary unsafe endpoint injection.
 - [x] Expose connection and security diagnostics useful for troubleshooting through the diagnostics overview and network/access status controls.
 - [x] Provide guidance for host firewall/router rules without claiming the dashboard can change host firewall or router configuration.
-- [ ] Ensure secrets are stored securely, masked in responses/logs, and excluded from exports unless the owner explicitly requests a secure secret migration.
+- [x] Store dashboard tokens with private file permissions, never return stored token values, redact sensitive data from diagnostics/logs and exclude secrets from configuration exports.
 
 ## Cross-cutting requirements
 
@@ -336,7 +336,7 @@ The following capabilities extend the configuration work above. Their checklist 
 
 - [ ] Display the installed application version and, where a supported release source is configured, whether a newer version is available.
 - [ ] Present release notes, compatibility information and required configuration/data migrations before an update.
-- [ ] Provide a pre-update backup checkpoint and verify it before proceeding.
+- [x] Provide an explicit pre-update checkpoint action that creates and verifies a safety backup before data migrations or operator-managed updates.
 - [ ] Validate update prerequisites and report the exact planned application changes and affected components.
 - [ ] Support a controlled, operator-initiated update path that does not depend on GitHub Actions.
 - [ ] Keep model files, viewer data, configuration and backups intact during application updates.
