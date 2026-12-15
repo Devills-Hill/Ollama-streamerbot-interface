@@ -306,7 +306,7 @@ from pathlib import Path
 from hardware_detection import mark_hardware_applied
 mark_hardware_applied(Path("/data"), {
     "tuning_mode": sys.argv[1], "backend_mode": sys.argv[2], "cpu_threads": int(sys.argv[3]),
-    "gpu_layers": int(sys.argv[4]), "context_size": int(sys.argv[5]),
+    "gpu_layers": int(sys.argv[4]), "context_size": int(sys.argv[5]), "parallel": int(sys.argv[6]),
 })
 ' "$HARDWARE_TUNING" "$HARDWARE_MODE" "$LLAMA_THREADS" "$LLAMA_GPU_LAYERS" "$LLAMA_CONTEXT_SIZE"
 else
