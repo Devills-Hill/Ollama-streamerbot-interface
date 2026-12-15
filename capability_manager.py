@@ -1,7 +1,9 @@
-"""Read-only capability registry and dependency/status explanation."""
+"""Versioned read-only capability registry and dependency/status explanation."""
 from __future__ import annotations
 
 import json
+
+MANIFEST_VERSION = 1
 
 
 def _json_list(value: object) -> list:
@@ -44,53 +46,108 @@ def build_capability_manifest(
     names = sorted(str(key) for key in discovered)[:100]
     items = []
 
-    def add(identifier, title, enabled, available, dependencies, control, description, blocked=None):
-        state = "blocked" if enabled and not available else ("active" if enabled else ("available" if available else "unavailable"))
+    def add(
+        identifier, title, enabled, available, dependencies, control, description,
+        blocked=None, *, configured=True, disconnected=False, permission_scope="read-only",
+        health_state="healthy", last_successful_operation=None,
+    ):
+        if health_state == "unhealthy":
+            state = "unhealthy"
+        elif not configured:
+            state = "not_configured"
+        elif disconnected and not available:
+            state = "disconnected"
+        elif enabled and not available:
+            state = "blocked"
+        elif enabled:
+            state = "active"
+        else:
+            state = "disabled"
         items.append({
-            "id": identifier, "title": title, "state": state,
-            "enabled": bool(enabled), "available": bool(available),
-            "dependencies": dependencies, "control": control,
-            "description": description, "blocked_reason": blocked or "",
+            "id": identifier,
+            "manifest_version": MANIFEST_VERSION,
+            "title": title,
+            "state": state,
+            "supported": True,
+            "configured": bool(configured),
+            "enabled": bool(enabled),
+            "available": bool(available),
+            "health": health_state,
+            "dependencies": dependencies,
+            "control": control,
+            "permission_scope": permission_scope,
+            "last_successful_operation": last_successful_operation,
+            "description": description,
+            "blocked_reason": blocked or "",
         })
 
-    add("local-inference", "Local llama.cpp inference", inference_ready, True, [],
-        "Models", "Local model server readiness and loaded model availability.")
+    add("local-inference", "Local llama.cpp inference", inference_ready, inference_ready, [],
+        "Models", "Local model server readiness and loaded model availability.",
+        "llama.cpp is not reporting a ready loaded model." if not inference_ready else "",
+        permission_scope="local inference; no external output")
+    add("model-manager", "GGUF model manager", True, True, [],
+        "Models", "Repository inspection, GGUF downloads, integrity checks and model selection.",
+        permission_scope="model-volume writes through the bounded model manager")
     add("twitch-chat-output", "Twitch/chat output", chat_permission,
         inference_ready and bot_ready and not emergency_stop and not offline,
         ["local-inference", "streamerbot-connection"], "Central permissions",
         "Replies are sent only when chat output is allowed, runtime is connected and no safety override is active.",
-        "Emergency stop is active." if emergency_stop else ("Offline Test Mode is active." if offline else "Inference or Streamer.bot connection is unavailable."))
-    add("streamerbot-connection", "Streamer.bot connection", bot_ready,
+        "Emergency stop is active." if emergency_stop else ("Offline Test Mode is active." if offline else "Inference or Streamer.bot connection is unavailable."),
+        configured=bool(str(settings.get("bot_login", "")).strip()) and bool(str(settings.get("send_platform", "twitch")).strip()),
+        permission_scope="public chat messages; gated by central permission and emergency stop",
+        disconnected=not bot_ready)
+    add("streamerbot-connection", "Streamer.bot connection", True,
         streamerbot.get("connected") is True, [], "Streamer.bot",
-        "Authenticated WebSocket and subscription readiness.")
+        "Authenticated WebSocket and subscription readiness.",
+        "Streamer.bot WebSocket is not reachable or authenticated.",
+        configured=True, disconnected=streamerbot.get("connected") is not True,
+        permission_scope="read integration state; outbound actions are separately gated")
     add("event-reactions", "Streamer.bot event reactions", event_permission and selected_response_count > 0,
-        bot_ready and event_count > 0 and (offline or (not emergency_stop and chat_permission)), ["streamerbot-connection"], "Central permissions",
+        bot_ready and event_count > 0 and (offline or (not emergency_stop and chat_permission)),
+        ["streamerbot-connection"], "Central permissions",
         f"{selected_response_count} response event(s) configured; {event_count} subscribed event(s).",
-        "Emergency stop is active." if emergency_stop else "Enable event reactions and select response events.")
+        "Emergency stop is active." if emergency_stop else "Enable event reactions and select response events.",
+        configured=event_count > 0 and selected_response_count > 0,
+        permission_scope="selected event-triggered local inference; outbound effects remain separately gated",
+        disconnected=not bot_ready)
     add("obs-events", "OBS event integration", event_count > 0 and bot_ready,
         bot_ready and event_count > 0, ["streamerbot-connection"], "Streamer.bot",
-        "OBS and other subscribed events are delivered through Streamer.bot.")
+        "OBS and other subscribed events are delivered through Streamer.bot.",
+        "No event subscriptions are configured." if event_count == 0 else "Streamer.bot is disconnected.",
+        configured=event_count > 0, disconnected=not bot_ready,
+        permission_scope="read subscribed OBS/Streamer.bot events")
     add("streamerbot-actions", "Allowlisted Streamer.bot actions", action_permission and bool(action_ids),
         bot_ready and bool(action_ids) and not emergency_stop and not offline,
         ["streamerbot-connection"], "Central permissions",
         f"{len(action_ids)} allowlisted action(s); each execution requires explicit confirmation.",
-        "Emergency stop or Offline Test Mode blocks actions." if emergency_stop or offline else "No allowlisted actions or Streamer.bot connection.")
+        "Emergency stop or Offline Test Mode blocks actions." if emergency_stop or offline else "No allowlisted actions or Streamer.bot connection.",
+        configured=bool(action_ids), disconnected=not bot_ready,
+        permission_scope="explicit allowlisted actions only; typed confirmation required")
     add("viewer-memory", "Viewer memory", settings.get("viewer_memory_enabled") is True,
-        True, [], "Central permissions", "Owner-controlled viewer memory with configured retention.")
+        True, [], "Central permissions", "Owner-controlled viewer memory with configured retention.",
+        permission_scope="per-viewer memory writes; owner-controlled and retention-limited")
     add("stream-memory", "Temporary stream memory", settings.get("stream_memory_enabled") is True,
-        True, [], "Central permissions", "Ephemeral stream topic and context memory.")
+        True, [], "Central permissions", "Ephemeral stream topic and context memory.",
+        permission_scope="anonymous temporary stream context")
     add("proactive-messages", "Proactive messages", settings.get("proactive_enabled") is True,
         inference_ready and bot_ready and chat_permission and not offline and not emergency_stop,
         ["local-inference", "streamerbot-connection", "twitch-chat-output"], "Central permissions",
         "Rate-limited proactive chat output; disabled by default.",
-        "Blocked by chat output, Offline Test Mode or emergency stop." if not chat_permission or offline or emergency_stop else "Inference or Streamer.bot connection is unavailable.")
+        "Blocked by chat output, Offline Test Mode or emergency stop." if not chat_permission or offline or emergency_stop else "Inference or Streamer.bot connection is unavailable.",
+        permission_scope="public proactive chat; rate-limited and independently permission-gated",
+        disconnected=not bot_ready)
     add("offline-test", "Offline Test Mode", offline, True, [], "System",
-        "Local previews and event reactions without public chat or external actions.")
+        "Local previews and event reactions without public chat or external actions.",
+        permission_scope="local preview only; no external effects")
     add("emergency-stop", "Global emergency stop", emergency_stop, True, [], "System",
-        "Persistent operator override blocking all outbound chat and external actions.")
+        "Persistent operator override blocking all outbound chat and external actions.",
+        permission_scope="global outbound-effect override")
+
     return {
+        "manifest_version": MANIFEST_VERSION,
         "discovery_status": discovery.get("status", "unknown") if isinstance(discovery, dict) else "unknown",
         "discovered_capability_names": names,
         "capabilities": items,
         "safe_to_inspect": True,
+        "execution_policy": "Capabilities are descriptive metadata only; no manifest can invoke shell commands or grant permissions.",
     }
