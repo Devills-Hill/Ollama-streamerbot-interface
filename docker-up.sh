@@ -41,6 +41,11 @@ GPU_NAME="$(nvidia-smi --query-gpu=uuid,name --format=csv,noheader | awk -F', ' 
 GPU_MEMORY_MB="$(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits -i "$GPU_UUID" | head -n 1 | tr -d '[:space:]')"
 [[ "$GPU_MEMORY_MB" =~ ^[0-9]+$ ]] || GPU_MEMORY_MB=0
 export NVIDIA_GPU_UUID="$GPU_UUID" NVIDIA_GPU_NAME="$GPU_NAME" NVIDIA_GPU_MEMORY_MB="$GPU_MEMORY_MB"
+APP_VERSION="$(tr -d '[:space:]' < VERSION 2>/dev/null || printf 'unknown')"
+APP_BRANCH="$(git branch --show-current 2>/dev/null || printf 'unknown')"
+APP_COMMIT="$(git rev-parse HEAD 2>/dev/null || printf 'unknown')"
+export APP_VERSION APP_BRANCH APP_COMMIT
+info "Application build: $APP_VERSION · $APP_BRANCH · $APP_COMMIT"
 info "Verified inference GPU: $GPU_NAME ($GPU_UUID, ${GPU_MEMORY_MB} MiB)"
 info "Validating Docker Compose configuration..."
 docker compose config --quiet
