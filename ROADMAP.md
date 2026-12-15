@@ -1,5 +1,8 @@
 # Saint Prototypr NR5 — Roadmap
 
+**V1.1 progress:** model-specific inference, model-aware hardware optimisation, diagnostics and capability metadata are reconciled; the settings inventory UI is confirmed to cover every persisted `SAFE_SETTINGS` entry. The broader environment/startup-option audit and final validation remain open. See [ROADMAP_V1.1.md](ROADMAP_V1.1.md).
+
+
 **V1.1 progress:** model-aware hardware optimisation and per-model inference are implemented; capability state distinctions and manifest validation have also been reconciled. Testing and browser/host acceptance remain deferred. See [ROADMAP_V1.1.md](ROADMAP_V1.1.md).
 
 
