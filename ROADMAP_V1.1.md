@@ -7,6 +7,13 @@
 
 ## V1.1 implementation log
 
+### December 15, 2026 — Event reaction rate-limit correction
+
+- [x] Make the cooldown apply per event type rather than globally, so a follow does not suppress an unrelated raid/subscription/cheer reaction.
+- [x] Raise fresh-install defaults from two reactions per hour and a two-minute global cooldown to twenty per hour and a ten-second per-event cooldown. The existing hourly cap remains an explicit owner-controlled safety limit.
+- [x] Add regression coverage for independent event cooldown keys. Existing saved owner settings are not silently overwritten; test execution remains deferred.
+
+
 ### December 15, 2026 — Event-specific acknowledgements and per-event help
 
 - [x] Add distinct reaction intent for follows, subscriptions/resubs, gifted subscriptions, raids, cheers/Bits, Super Chats/Stickers, donations, channel-point redemptions, Hype Trains, polls/goals, stream lifecycle, OBS, ad breaks and moderation events.
