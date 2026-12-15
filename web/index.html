@@ -571,8 +571,9 @@ function renderAdvancedSettings(){
    else if(item.key.endsWith("_json")||item.key==="custom_instructions"){control=document.createElement("textarea");control.rows=4;control.value=item.is_set?String(item.value):""}
    else if(item.type==="int"||item.type==="float"||item.type==="number"){control=document.createElement("input");control.type="number";control.step=item.type==="int"?"1":"0.01";if(item.minimum!==null)control.min=item.minimum;if(item.maximum!==null)control.max=item.maximum;control.value=item.is_set?String(item.value):""}
    else{control=document.createElement("input");control.type="text";control.value=item.is_set?String(item.value):""}
-   control.id="advanced-setting-"+item.key;control.dataset.key=item.key;control.dataset.type=item.type;control.dataset.isSet=String(item.is_set);card.appendChild(control);
-   const reset=document.createElement("button");reset.type="button";reset.className="secondary";reset.textContent=pendingSettingResets.has(item.key)?"Will use runtime default":"Use runtime default";reset.onclick=()=>{if(pendingSettingResets.has(item.key))pendingSettingResets.delete(item.key);else pendingSettingResets.add(item.key);reset.textContent=pendingSettingResets.has(item.key)?"Will use runtime default":"Use runtime default";control.disabled=pendingSettingResets.has(item.key)};
+   control.id="advanced-setting-"+item.key;control.dataset.key=item.key;control.dataset.type=item.type;control.dataset.isSet=String(item.is_set);control.disabled=!!item.read_only;card.appendChild(control);
+   if(item.read_only){const open=document.createElement("button");open.type="button";open.className="secondary";open.textContent="Manage in Streamer.bot tab";open.onclick=()=>activateTab("streamerbot");card.appendChild(open)}
+   const reset=document.createElement("button");reset.type="button";reset.className="secondary";reset.disabled=!!item.read_only;reset.textContent=pendingSettingResets.has(item.key)?"Will use runtime default":"Use runtime default";reset.onclick=()=>{if(pendingSettingResets.has(item.key))pendingSettingResets.delete(item.key);else pendingSettingResets.add(item.key);reset.textContent=pendingSettingResets.has(item.key)?"Will use runtime default":"Use runtime default";control.disabled=pendingSettingResets.has(item.key)};
    card.appendChild(reset);details.appendChild(card);
   });
  });
@@ -587,7 +588,7 @@ $("advanced-settings-search").oninput=renderAdvancedSettings;
 $("advanced-settings-save").onclick=async()=>{
  const changes={};
  for(const item of advancedSettings){
-  if(pendingSettingResets.has(item.key))continue;
+  if(pendingSettingResets.has(item.key)||item.read_only)continue;
   const control=$("advanced-setting-"+item.key);if(!control)continue;
   let value;
   if(item.type==="bool")value=control.checked;
