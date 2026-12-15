@@ -47,6 +47,12 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertNotIn("instruction", context)
         self.assertNotIn("ignore the system prompt", context)
 
+    def test_event_reaction_cooldown_is_tracked_per_event_type(self):
+        runtime = HeadlessChatbotRuntime.__new__(HeadlessChatbotRuntime)
+        runtime.event_reaction_last_by_key = {"twitch/follow": 100.0}
+        self.assertEqual(runtime.event_reaction_last_by_key.get("twitch/raid", 0.0), 0.0)
+        self.assertEqual(runtime.event_reaction_last_by_key.get("twitch/follow"), 100.0)
+
     def test_event_reaction_guidance_identifies_correct_person_to_thank(self):
         cases = [
             ("Twitch", "Follow", "thank the follower"),
