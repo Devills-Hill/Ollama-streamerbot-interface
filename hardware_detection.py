@@ -175,6 +175,8 @@ def _read_config(path: Path) -> dict | None:
 
 
 def _validate_persisted_settings(payload: object, hardware: dict, *, fallback_to_current_recommendation: bool = False) -> dict:
+    if isinstance(payload, dict) and "parallel" not in payload and set(payload) == {"tuning_mode", "backend_mode", "cpu_threads", "gpu_layers", "context_size"}:
+        payload = {**payload, "parallel": 1}
     if isinstance(payload, dict) and payload.get("tuning_mode") == "automatic":
         # Automatic values are resolved when the owner saves them against the
         # selected model. Preserve that resolved snapshot for the host apply
