@@ -75,6 +75,7 @@ def detect_hardware() -> dict:
             "cpu_threads": max(1, min(cores, 8)),
             "gpu_layers": 99 if gpu_available else 0,
             "context_size": 4096,
+            "parallel": 1,
             "reason": "Conservative defaults; context and GPU offload should be adjusted only after considering model size and available memory.",
         },
     }
@@ -127,8 +128,8 @@ def recommend_for_selected_model(hardware: dict, model: dict) -> dict:
 
 
 def validate_hardware_settings(payload: object, hardware: dict | None = None) -> dict:
-    if not isinstance(payload, dict) or set(payload) != {"tuning_mode", "backend_mode", "cpu_threads", "gpu_layers", "context_size"}:
-        raise ValueError("Hardware settings require tuning_mode, backend_mode, cpu_threads, gpu_layers and context_size.")
+    if not isinstance(payload, dict) or set(payload) != {"tuning_mode", "backend_mode", "cpu_threads", "gpu_layers", "context_size", "parallel"}:
+        raise ValueError("Hardware settings require tuning_mode, backend_mode, cpu_threads, gpu_layers, context_size and parallel.")
     hardware = hardware or detect_hardware()
     if payload["tuning_mode"] not in {"automatic", "manual"}:
         raise ValueError("tuning_mode must be automatic or manual.")
@@ -136,7 +137,7 @@ def validate_hardware_settings(payload: object, hardware: dict | None = None) ->
         recommendations = hardware["recommendations"]
         return {
             "tuning_mode": "automatic",
-            **{key: recommendations[key] for key in ("backend_mode", "cpu_threads", "gpu_layers", "context_size")},
+            **{key: recommendations[key] for key in ("backend_mode", "cpu_threads", "gpu_layers", "context_size", "parallel")},
         }
     cores = int(hardware.get("cpu", {}).get("logical_cores", 1))
     if payload["backend_mode"] not in {"auto", "cpu", "cuda"}:
@@ -145,6 +146,7 @@ def validate_hardware_settings(payload: object, hardware: dict | None = None) ->
         ("cpu_threads", 1, max(1, cores)),
         ("gpu_layers", 0, 99),
         ("context_size", 512, 131072),
+        ("parallel", 1, 4),
     ):
         value = payload[key]
         if isinstance(value, bool) or not isinstance(value, int) or not minimum <= value <= maximum:
@@ -178,7 +180,7 @@ def read_hardware_settings(data_dir: Path) -> dict:
     if stored is None:
         recommendations = hardware["recommendations"]
         defaults = {"tuning_mode": "automatic", **{
-            key: recommendations[key] for key in ("backend_mode", "cpu_threads", "gpu_layers", "context_size")
+            key: recommendations[key] for key in ("backend_mode", "cpu_threads", "gpu_layers", "context_size", "parallel")
         }}
         return validate_hardware_settings(defaults, hardware)
     return validate_hardware_settings(stored.get("settings"), hardware)
