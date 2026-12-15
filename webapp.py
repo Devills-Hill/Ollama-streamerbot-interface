@@ -40,6 +40,7 @@ from viewer_conversation_memory import delete_viewer_history, list_viewer_digest
 from character_continuity import read_curiosity_store_file, validate_curiosity_store
 from streamerbot_protocol import StreamerBotProtocol
 from backup_manager import create_backup, inspect_backup, list_backups, restore_backup
+from diagnostics import build_diagnostics
 from model_manager import (DownloadCancelled, download_gguf, estimate_model_suitability, get_model_details, list_gguf_files, normalize_hf_repo_reference, search_gguf_models)
 
 LOG = logging.getLogger("saint-web")
@@ -979,7 +980,22 @@ class Handler(BaseHTTPRequestHandler):
         if not self.authorized():
             self.send_json(401, {"error": "Authentication required"})
             return
-        if self.path == "/api/v1/backups":
+        if self.path == "/api/v1/diagnostics":
+            with RUNTIME_LOCK:
+                runtime = RUNTIME
+            snapshot = runtime.snapshot() if runtime else {"running": False, "connected": False}
+            capabilities = runtime.capability_snapshot() if runtime else {"status": "disconnected", "capabilities": {}}
+            result = build_diagnostics(
+                runtime=snapshot,
+                llama=llama_check(),
+                streamerbot=tcp_check(STREAMERBOT_HOST, STREAMERBOT_PORT),
+                capabilities=capabilities,
+                data_dir=DATA_DIR,
+                model_dir=MODEL_DIR,
+                audit_file=AUDIT_FILE,
+            )
+            self.send_json(200, result)
+        elif self.path == "/api/v1/backups":
             try:
                 self.send_json(200, {"backups": list_backups(DATA_DIR)})
             except (OSError, ValueError, tarfile.TarError) as exc:
