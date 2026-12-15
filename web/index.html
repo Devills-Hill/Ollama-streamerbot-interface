@@ -99,7 +99,7 @@ hr{border:0;border-top:1px solid rgba(126,153,186,.18);margin:24px 0}
 <section class="card"><h2>Streamer.bot</h2><div id="sb-status" class="status">Checking…</div><p class="muted" id="sb-target"></p><small>Streamer.bot is reached through the configured WebSocket endpoint.</small></section>
 <section class="card"><h2>Application</h2><div id="runtime-status" class="status">Chatbot stopped</div><p class="muted" id="runtime-details">Start Number 5 after Streamer.bot and llama.cpp are available.</p><pre id="runtime-logs" class="muted"></pre><div class="row"><button id="runtime-start">Start chatbot</button><button class="secondary" id="runtime-stop">Stop chatbot</button></div></section>
 </div>
-<section class="card" data-tab-section="overview" role="tabpanel" aria-labelledby="tab-overview"><h2>First-run setup and recovery wizard</h2><p class="muted">A guided, non-destructive checklist for inference, Number 5 identity, Twitch, Streamer.bot, event reactions, memory and Offline Test Mode. Existing installations are detected and never overwritten. Optional steps can be skipped and the wizard can be resumed later.</p><div class="row"><button id="setup-refresh" class="secondary">Run preflight checks</button><button id="setup-complete">Mark setup complete</button><button id="setup-reopen" class="secondary">Reopen wizard</button><span id="setup-status" class="muted" role="status" aria-live="polite">Not checked</span></div><div id="setup-steps" class="grid" style="margin-top:14px"></div><div class="row"><button id="setup-inference-test" class="secondary">Run safe local inference preview</button><button id="setup-offline-test" class="secondary">Open Offline Test Mode</button></div><pre id="setup-inference-result" class="muted">Local preview has not been run.</pre><pre id="setup-warnings" class="muted">Run preflight checks to see setup status.</pre></section>
+<section class="card" data-tab-section="overview" role="tabpanel" aria-labelledby="tab-overview"><h2>First-run setup and recovery wizard</h2><p class="muted">A guided, non-destructive checklist for inference, Number 5 identity, Twitch, Streamer.bot, event reactions, memory and Offline Test Mode. Existing installations are detected and never overwritten. Optional steps can be skipped and the wizard can be resumed later.</p><div class="row"><button id="setup-refresh" class="secondary">Run preflight checks</button><button id="setup-complete">Mark setup complete</button><button id="setup-reopen" class="secondary">Reopen wizard</button><span id="setup-status" class="muted" role="status" aria-live="polite">Not checked</span></div><div id="setup-steps" class="grid" style="margin-top:14px"></div><div class="row"><button id="setup-inference-test" class="secondary">Run safe local inference preview</button><button id="setup-offline-test" class="secondary">Open Offline Test Mode</button><button id="setup-event-preview" class="secondary">Run offline event-reaction preview</button></div><pre id="setup-inference-result" class="muted">Local preview has not been run.</pre><pre id="setup-event-preview-result" class="muted">Offline event-reaction preview has not been run.</pre><pre id="setup-warnings" class="muted">Run preflight checks to see setup status.</pre></section>
 <section class="card" data-tab-section="personality" hidden role="tabpanel" aria-labelledby="tab-personality"><h2>Personality controls</h2>
 <p class="muted">These controls are consumed by the headless chatbot when it generates addressed-chat replies.</p>
 <div class="grid">
@@ -980,6 +980,13 @@ $("setup-inference-test").onclick=async()=>{
  catch(error){$("setup-inference-result").textContent="Local inference preview failed: "+error.message}
 };
 $("setup-offline-test").onclick=()=>activateTab("system");
+$("setup-event-preview").onclick=async()=>{
+ $("setup-event-preview-result").textContent="Generating a synthetic OBS scene-change reaction locally; no event will be sent to Streamer.bot…";
+ try{
+  const result=await api("/api/v1/setup",{method:"POST",body:JSON.stringify({action:"offline_event_preview"})});
+  $("setup-event-preview-result").textContent=result.preview+"\\n\\nEvent: "+result.event_type+" · Scene: "+result.scene_name+"\\nNo public output, Streamer.bot action, viewer-history write or live stream-state change occurred.";
+ }catch(error){$("setup-event-preview-result").textContent="Offline event-reaction preview failed: "+error.message}
+};
 
 $("setup-complete").onclick=async()=>{
  if(!setupOverview||!setupOverview.required_ready)return;
