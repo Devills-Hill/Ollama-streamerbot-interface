@@ -1519,6 +1519,16 @@ class WebBackupCentreTests(unittest.TestCase):
                 self.assertEqual(result["reset_keys"], ["top_p"])
 
 
+    def test_settings_inventory_explains_apply_timing_for_each_setting(self):
+        inventory = {item["key"]: item for item in webapp.settings_inventory()}
+        self.assertEqual(set(inventory), set(webapp.SAFE_SETTINGS))
+        self.assertEqual(inventory["stream_url"]["apply_mode"], "runtime_restart")
+        self.assertEqual(inventory["temperature"]["apply_mode"], "next_inference")
+        self.assertEqual(inventory["event_response_events_json"]["apply_mode"], "next_event")
+        self.assertEqual(inventory["num_ctx"]["apply_mode"], "llama_apply")
+        self.assertTrue(all(item["apply_description"] for item in inventory.values()))
+
+
     def test_settings_compatibility_warnings_explain_conflicting_and_suppressed_controls(self):
         warnings = webapp.settings_compatibility_warnings({
             "num_ctx": 2048,
