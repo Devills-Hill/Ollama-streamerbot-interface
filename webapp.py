@@ -276,6 +276,70 @@ SETTING_BOUNDS = {
 SETTING_RESTART_KEYS = {"model", "num_ctx", "stream_url", "stream_events_json", "bot_login"}
 
 
+
+def settings_compatibility_warnings(settings: dict | None = None) -> list[dict]:
+    """Return non-blocking explanations for combinations that are valid but surprising."""
+    current = safe_settings() if settings is None else dict(settings)
+    warnings: list[dict] = []
+
+    def add(code: str, message: str, severity: str = "warning") -> None:
+        warnings.append({"code": code, "severity": severity, "message": message})
+
+    context_size = current.get("num_ctx", RuntimeSettings().num_ctx)
+    output_limit = current.get("num_predict", RuntimeSettings().num_predict)
+    if isinstance(context_size, int) and isinstance(output_limit, int) and output_limit > context_size:
+        add("output_exceeds_context", "Maximum response tokens exceed the configured context window. Actual output can be shorter because the prompt and conversation also consume context.")
+
+    if current.get("context_messages", RuntimeSettings().context_messages) == 0:
+        add("no_recent_chat_context", "Recent channel messages are excluded from the prompt; Number 5 will rely on the current addressed message and other enabled context.")
+
+    if current.get("event_reactions_enabled") is True:
+        try:
+            selected = json.loads(current.get("event_response_events_json", "{}"))
+        except (TypeError, ValueError):
+            selected = {}
+        selected_count = sum(len(items) for items in selected.values() if isinstance(items, list)) if isinstance(selected, dict) else 0
+        if selected_count == 0:
+            add("event_reactions_without_selection", "Event reactions are enabled, but no event types are selected for Number 5 to respond to.")
+
+        try:
+            subscriptions = StreamerBotProtocol.parse_subscriptions(current.get("stream_events_json", "{}"))
+            subscribed = {
+                (source.casefold(), event.casefold())
+                for source in subscriptions
+                for event in StreamerBotProtocol.subscription_events(subscriptions, source)
+            }
+        except (TypeError, ValueError):
+            subscribed = set()
+        if isinstance(selected, dict):
+            missing = [
+                f"{source}/{event}"
+                for source, events in selected.items() if isinstance(source, str) and isinstance(events, list)
+                for event in events if isinstance(event, str) and (source.casefold(), event.casefold()) not in subscribed
+            ]
+            if missing:
+                add("selected_events_not_subscribed", "Some selected reaction events are not included in Streamer.bot subscriptions: " + ", ".join(missing[:12]) + ("…" if len(missing) > 12 else ""))
+
+    if current.get("proactive_enabled") is True and current.get("proactive_max_per_hour", 0) == 0:
+        add("proactive_zero_hourly_limit", "Proactive messaging is enabled, but its hourly limit is zero, so no proactive messages can be sent.")
+
+    if current.get("action_execution_enabled") is True:
+        try:
+            allowlist = json.loads(current.get("action_allowlist_json", "[]"))
+        except (TypeError, ValueError):
+            allowlist = []
+        if not allowlist:
+            add("actions_without_allowlist", "Action execution is enabled, but the allowlist is empty; no Streamer.bot action can be executed.")
+
+    if current.get("viewer_memory_enabled") is True and current.get("viewer_memory_retention_days", 0) == 0:
+        add("viewer_memory_no_time_expiry", "Viewer memory is enabled with time-based expiry disabled (0 days). Use the viewer controls to remove records when they are no longer needed.")
+
+    if current.get("offline_mode") is True and any(current.get(key) is True for key in ("chat_output_enabled", "action_execution_enabled", "event_reactions_enabled", "proactive_enabled")):
+        add("offline_mode_suppresses_outbound", "Offline Test Mode currently suppresses outbound chat and external actions even though one or more outbound permissions are enabled.", "info")
+
+    return warnings
+
+
 def settings_inventory() -> list[dict]:
     current = safe_settings()
     runtime_defaults = RuntimeSettings()
@@ -1242,6 +1306,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(200, update_status(DATA_DIR))
         elif self.path == "/api/v1/settings/inventory":
             self.send_json(200, {"settings": settings_inventory()})
+        elif self.path == "/api/v1/settings/compatibility":
+            self.send_json(200, {"warnings": settings_compatibility_warnings()})
         elif self.path == "/api/v1/config/export":
             self.send_json(200, export_configuration(
                 {item["key"]: item["value"] for item in settings_inventory()},
