@@ -206,6 +206,23 @@ class WebSettingsTests(unittest.TestCase):
         else:
             self.settings_path.write_text(self.original, encoding="utf-8")
 
+    def test_profile_update_apply_and_delete_share_configuration_transaction_lock(self):
+        source = (Path(__file__).resolve().parents[1] / "webapp.py").read_text(encoding="utf-8")
+        update = source.index('if action == "update" and set(payload)')
+        update_lock = source.index("with SETTINGS_LOCK:", update)
+        update_save = source.index("result = save_profile(", update)
+        self.assertLess(update_lock, update_save)
+        apply = source.index('if action == "apply" and set(payload)')
+        apply_lock = source.index("with SETTINGS_LOCK:", apply)
+        apply_read = source.index("profile = read_profile(DATA_DIR, profile_id)", apply_lock)
+        apply_write = source.index("atomic_save_settings(candidate)", apply_read)
+        self.assertLess(apply_lock, apply_read)
+        self.assertLess(apply_read, apply_write)
+        delete = source.index('if action == "delete" and set(payload)')
+        delete_lock = source.index("with SETTINGS_LOCK:", delete)
+        delete_call = source.index("delete_profile(DATA_DIR, profile_id", delete_lock)
+        self.assertLess(delete_lock, delete_call)
+
     def test_only_allowlisted_settings_are_exposed(self):
         webapp.SETTINGS_FILE.write_text(
             '{"bot_login":"saint_prototype_nr5","stream_password":"secret","action_allowlist_json":"[]","unknown_secret":"hidden"}',

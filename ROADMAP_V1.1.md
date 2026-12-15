@@ -833,3 +833,8 @@ V1.1 is not complete merely because controls exist. It is complete when the repo
 ### December 15, 2026 — V1.1 configuration-profile mutation serialization
 
 Profile creation, saves, duplication, deletion and active-profile marker changes now share a re-entrant store lock across their complete mutation transactions. This prevents a settings-only save from restoring stale hardware/character/model sections after another save, and serializes save/delete/activation operations. Added a threaded regression test that holds the first save during validation and verifies the second save retains the first save's hardware section. Tests remain deferred to final validation; no deployment, merge to `main` or GitHub Actions.
+
+
+### December 15, 2026 — V1.1 profile API transaction boundary
+
+Profile update, apply and delete now coordinate through the dashboard configuration lock. Apply re-reads the profile after acquiring that lock, so it cannot apply an outdated snapshot after a concurrent edit or deletion. Profile updates take their configuration snapshot and persist it within the same boundary; deletion cannot remove a profile midway through apply. Added a source-contract regression test for lock ordering. Test execution remains deferred; no deployment, merge to `main` or GitHub Actions.

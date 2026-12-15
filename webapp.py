@@ -2040,17 +2040,18 @@ class Handler(BaseHTTPRequestHandler):
                         self.send_json(201, {"profile": result})
                         return
                     if action == "update" and set(payload) == {"action", "profile_id", "name"}:
-                        current = safe_settings()
-                        profile_settings = {key: value for key, value in current.items() if key in PROFILE_FIELDS}
-                        result = save_profile(
-                            DATA_DIR, profile_id, payload["name"], profile_settings, validator,
-                            hardware_settings=read_hardware_settings(DATA_DIR),
-                            hardware_validator=validate_hardware_for_selected_model,
-                            character_profile=read_character_profile(DATA_DIR),
-                            character_validator=validate_character_profile,
-                            model_parameters=export_all_model_parameters(DATA_DIR),
-                            model_parameters_validator=validate_model_parameter_bundle,
-                        )
+                        with SETTINGS_LOCK:
+                            current = safe_settings()
+                            profile_settings = {key: value for key, value in current.items() if key in PROFILE_FIELDS}
+                            result = save_profile(
+                                DATA_DIR, profile_id, payload["name"], profile_settings, validator,
+                                hardware_settings=read_hardware_settings(DATA_DIR),
+                                hardware_validator=validate_hardware_for_selected_model,
+                                character_profile=read_character_profile(DATA_DIR),
+                                character_validator=validate_character_profile,
+                                model_parameters=export_all_model_parameters(DATA_DIR),
+                                model_parameters_validator=validate_model_parameter_bundle,
+                            )
                         self.send_json(200, {"profile": result})
                         return
                     if action == "preview" and set(payload) == {"action", "profile_id"}:
@@ -2077,6 +2078,10 @@ class Handler(BaseHTTPRequestHandler):
                         if payload["confirmation"] != f"APPLY PROFILE {profile_id}":
                             raise PermissionError("Type the exact APPLY PROFILE <id> confirmation.")
                         with SETTINGS_LOCK:
+                            # Re-read after acquiring the configuration lock so
+                            # an overlapping profile edit/delete cannot leave
+                            # this apply operating on a stale profile snapshot.
+                            profile = read_profile(DATA_DIR, profile_id)
                             current = read_settings(strict=True)
                             candidate = validate_settings(profile["settings"], current_settings=current)
                             current_hardware = read_hardware_settings(DATA_DIR)
@@ -2112,7 +2117,8 @@ class Handler(BaseHTTPRequestHandler):
                         self.send_json(200, {"applied": True, "profile": profile["name"], "summary": summary})
                         return
                     if action == "delete" and set(payload) == {"action", "profile_id", "confirmation"}:
-                        delete_profile(DATA_DIR, profile_id, payload["confirmation"])
+                        with SETTINGS_LOCK:
+                            delete_profile(DATA_DIR, profile_id, payload["confirmation"])
                         append_audit_event("configuration_profile_deleted", {"profile_id": profile_id})
                         self.send_json(200, {"deleted": True, "profile_id": profile_id})
                         return

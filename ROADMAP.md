@@ -1960,3 +1960,10 @@ Prompt draft mutations now use a shared re-entrant lock across read/modify/write
 - [x] Serialize profile create/save/duplicate/delete and active-marker mutations with one re-entrant lock across complete read/modify/write transactions.
 - [x] Prevent concurrent settings-only saves from restoring stale hardware, character-profile or model-override sections from an earlier profile read.
 - [x] Add a deterministic threaded regression test for overlapping profile saves and section preservation. Execution remains deferred to final validation; no deployment or `main` merge.
+
+
+### Profile API transaction consistency — December 15, 2026
+
+- [x] Serialize profile update snapshots/saves, apply operations and deletion through the shared dashboard configuration lock.
+- [x] Re-read the selected profile inside the apply lock before changing settings, hardware, character profile, model overrides or active-profile marker.
+- [x] Add source-contract regression coverage for transaction lock ordering. Execution remains deferred to final validation; no deployment or `main` merge.
