@@ -1047,7 +1047,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             "repeat_penalty": settings.get("repeat_penalty", 1.1),
             "num_predict": min(100, int(settings.get("num_predict", 180))),
         }
-        response = llama_chat_completion(
+        response = self._llama_inference(
             self.llama_url, self._model_id(settings), messages, options,
             analytics_kind="proactive",
             timeout=float(settings.get("inference_timeout", 90)), allowed_hosts={"llama"},
@@ -1575,12 +1575,12 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             "repeat_penalty": settings.get("repeat_penalty", 1.1),
             "num_predict": settings.get("num_predict", 180),
         }
-        response = llama_chat_completion(
+        response = self._llama_inference(
             self.llama_url,
             self._model_id(settings),
-            analytics_kind="chat" if send_to_chat else "command",
             messages,
             options,
+            analytics_kind="chat" if send_to_chat else "command",
             timeout=float(settings.get("inference_timeout", 90)),
             allowed_hosts={"llama"},
         )
