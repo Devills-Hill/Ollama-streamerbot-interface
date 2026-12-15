@@ -1,6 +1,6 @@
 # Saint Prototypr NR5 — Roadmap
 
-**V1.1 status:** Active development on `develop`; stable V1 remains on `main`. Recent development includes the repository-wide settings/startup audit, model-specific inference integration, model-aware hardware recommendations, context-limit enforcement, dashboard network safeguards, Streamer.bot command/trigger visibility, cross-setting compatibility diagnostics and isolated optional capability discovery. The V1.1 implementation log and remaining development/validation gates are tracked in [ROADMAP_V1.1.md](ROADMAP_V1.1.md).
+**V1.1 status:** Active development on `develop`; stable V1 remains on `main`. Recent development includes the repository-wide settings/startup audit, model-specific inference integration, model-aware hardware recommendations, context-limit enforcement, dashboard network safeguards, Streamer.bot command/trigger visibility, cross-setting compatibility diagnostics, isolated optional capability discovery and emergency-stop concurrency regression coverage. The V1.1 implementation log and remaining development/validation gates are tracked in [ROADMAP_V1.1.md](ROADMAP_V1.1.md).
 
 **Workflow boundary:** No deployment, build, test execution or production restart is being performed during this implementation phase. Regression tests may be added, but execution and browser/host acceptance remain deferred. No GitHub Actions are used.
 
