@@ -84,6 +84,7 @@ def build_diagnostics(
     model_dir: Path,
     audit_file: Path,
     analytics: dict | None = None,
+    hardware: dict | None = None,
 ) -> dict:
     runtime = runtime if isinstance(runtime, dict) else {}
     caps = capabilities.get("capabilities", {}) if isinstance(capabilities, dict) else {}
@@ -118,6 +119,10 @@ def build_diagnostics(
             "replies_sent": int(runtime.get("replies_sent", 0) or 0),
             "dropped_events": int(runtime.get("dropped_events", 0) or 0),
             "generation_active": runtime.get("generation_active") is True,
+            "context_messages": int(runtime.get("conversation_context_messages", 0) or 0),
+            "context_characters": int(runtime.get("conversation_context_characters", 0) or 0),
+            "stream_memory_topics": int(runtime.get("stream_memory_topics", 0) or 0),
+            "transcript_bytes": int(runtime.get("transcript_bytes", 0) or 0),
             "last_error_type": _safe_component_error(runtime.get("last_error")),
         },
         "streamerbot_capabilities": {
@@ -136,6 +141,23 @@ def build_diagnostics(
         warnings.append("The chatbot runtime is stopped. Start it only when you are ready for normal event handling.")
     if runtime.get("last_error"):
         warnings.append("The runtime has recorded an error. The error type is shown without exposing private message contents.")
+    hardware_data = hardware.get("hardware", {}) if isinstance(hardware, dict) else {}
+    cpu = hardware_data.get("cpu", {}) if isinstance(hardware_data, dict) else {}
+    memory = hardware_data.get("memory", {}) if isinstance(hardware_data, dict) else {}
+    gpu = hardware_data.get("gpu", {}) if isinstance(hardware_data, dict) else {}
+    hardware_summary = {
+        "cpu_model": str(cpu.get("model", "unknown"))[:120],
+        "logical_cores": cpu.get("logical_cores") if isinstance(cpu.get("logical_cores"), int) else None,
+        "memory_total_bytes": memory.get("total_bytes") if isinstance(memory.get("total_bytes"), int) else None,
+        "container_memory_limit_bytes": memory.get("container_limit_bytes") if isinstance(memory.get("container_limit_bytes"), int) else None,
+        "gpu_available": gpu.get("available") is True,
+        "gpu_name": str(gpu.get("name", "not exposed"))[:120],
+        "gpu_memory_mb": gpu.get("memory_mb") if isinstance(gpu.get("memory_mb"), int) else None,
+        "gpu_source": str(gpu.get("source", "unknown"))[:80],
+        "desired_inference": hardware.get("desired") if isinstance(hardware, dict) else None,
+        "applied_inference": hardware.get("applied") if isinstance(hardware, dict) else None,
+        "restart_required": hardware.get("restart_required") is True if isinstance(hardware, dict) else False,
+    }
     resources = _resource_snapshot(Path(data_dir), Path(model_dir))
     totals = analytics.get("totals", {}) if isinstance(analytics, dict) else {}
     if not isinstance(totals, dict):
@@ -227,6 +249,7 @@ def build_diagnostics(
         "overall": overall,
         "components": components,
         "resources": resources,
+        "hardware": hardware_summary,
         "inference_metrics": inference_metrics,
         "bottlenecks": bottlenecks,
         "recent_errors": recent_errors,
