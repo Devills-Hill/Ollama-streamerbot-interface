@@ -1364,10 +1364,10 @@ class Handler(BaseHTTPRequestHandler):
         except PermissionError as exc:
             self.send_json(403, {"error": str(exc)[:240]})
         except (OSError, tarfile.TarError):
-            if self.path != "/api/v1/backups":
+            if not self.path.startswith("/api/v1/backups"):
                 raise
             LOG.exception("Application-data backup operation failed")
-            self.send_json(503, {"error": "Could not create or inspect the application-data backup."})
+            self.send_json(503, {"error": "The backup operation failed. Existing application data was preserved where possible."})
         except requests.Timeout as exc:
             if self.path == "/api/v1/personality/preview":
                 LOG.warning("Local llama.cpp personality preview timed out: %s", type(exc).__name__)
