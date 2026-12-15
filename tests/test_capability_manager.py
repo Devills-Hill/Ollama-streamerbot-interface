@@ -1,7 +1,7 @@
 """Tests for capability status and dependency evaluation."""
 import unittest
 
-from capability_manager import build_capability_manifest
+from capability_manager import (build_capability_manifest, capability_is_supported, capability_support_evidence)
 
 
 class CapabilityManifestTests(unittest.TestCase):
@@ -27,6 +27,27 @@ class CapabilityManifestTests(unittest.TestCase):
         self.assertIn("models.write", items["model-manager"]["required_permissions"])
         self.assertEqual(items["streamerbot-actions"]["capability_version"], "1.0.0")
         self.assertGreaterEqual(len(manifest["manifest_catalogue"]), len(items))
+
+    def test_unknown_capabilities_are_not_claimed_as_supported(self):
+        self.assertFalse(capability_is_supported("future-discord"))
+        self.assertIsNone(capability_support_evidence("future-discord"))
+
+    def test_every_supported_builtin_has_explicit_implementation_and_regression_evidence(self):
+        from pathlib import Path
+        from capability_contracts import builtin_capability_manifests
+
+        root = Path(__file__).resolve().parents[1]
+        manifest = build_capability_manifest(
+            {"offline_mode": False}, {"connected": True}, {"connected": True},
+            {"connected": True}, {"status": "ready", "capabilities": {}}, False,
+        )
+        catalogue = {item["id"]: item for item in manifest["manifest_catalogue"]}
+        for builtin in builtin_capability_manifests():
+            item = catalogue[builtin["id"]]
+            self.assertTrue(item["supported"], builtin["id"])
+            self.assertTrue((root / item["implementation_evidence"]["module"]).is_file())
+            self.assertTrue((root / item["implementation_evidence"]["tests"]).is_file())
+
 
     def test_connected_streamerbot_with_failed_discovery_is_unhealthy(self):
         manifest = build_capability_manifest(
