@@ -178,6 +178,8 @@ def restore_character_profile_version(data_dir: Path, version_id: str, confirmat
     if path.is_symlink():
         raise ValueError("Character profile version must not be a symbolic link.")
     payload = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(payload, dict) or payload.get("schema_version") != 1:
+        raise ValueError("Character profile version is invalid or unsupported.")
     profile = validate_character_profile(payload.get("profile"))
     _snapshot_current(data_dir)
     _atomic_json(_profile_path(data_dir), {
