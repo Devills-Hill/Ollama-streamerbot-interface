@@ -225,14 +225,19 @@ def safe_settings() -> dict:
     return cleaned
 
 SETTING_BOUNDS = {
-    "temperature": (0, 2), "top_p": (0, 1), "top_k": (0, 100),
-    "repeat_penalty": (0.5, 2), "num_ctx": (512, 131072),
-    "num_predict": (1, 4096), "context_messages": (0, 100),
+    "temperature": (0, 2), "top_p": (0.000001, 1), "top_k": (0, 1000),
+    "repeat_penalty": (0.5, 2), "num_ctx": (256, 131072),
+    "num_predict": (1, 8192), "context_messages": (0, 200),
     "inference_timeout": (5, 120), "max_pending_replies": (1, 1000),
+    "event_dedup_window_seconds": (1, 3600), "stream_memory_max_topics": (1, 50),
     "event_reaction_cooldown_seconds": (1, 86400), "event_reaction_max_per_hour": (0, 60),
-    "proactive_quiet_period_seconds": (0, 86400), "proactive_cooldown_seconds": (1, 86400),
-    "proactive_max_per_hour": (0, 60), "viewer_memory_retention_days": (0, 3650),
+    "proactive_quiet_period_seconds": (60, 86400), "proactive_cooldown_seconds": (60, 86400),
+    "proactive_max_per_hour": (0, 12), "viewer_memory_retention_days": (0, 3650),
     "action_cooldown_seconds": (1, 3600),
+    "personality_intensity": (0, 100), "trait_curiosity": (0, 100),
+    "trait_humour": (0, 100), "trait_enthusiasm": (0, 100),
+    "trait_sarcasm": (0, 100), "trait_friendliness": (0, 100),
+    "trait_eccentricity": (0, 100), "humour_level": (0, 100),
 }
 SETTING_RESTART_KEYS = {"model", "num_ctx", "stream_url", "stream_events_json"}
 
