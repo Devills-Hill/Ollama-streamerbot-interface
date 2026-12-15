@@ -728,3 +728,10 @@ V1.1 is not complete merely because controls exist. It is complete when the repo
 - [x] Rebalance the authenticated application shell so the header and selected-page content use the remaining width instead of remaining constrained to the old centred top-navigation layout.
 - [x] Retain a compact horizontal, scrollable navigation treatment on tablet/mobile widths; no routes, APIs, settings, or handlers are changed.
 - [ ] Verify desktop, tablet and mobile navigation, active-tab state, keyboard operation and all page content in a real browser.
+
+### December 15, 2026 — System workspace sidebar navigation
+
+- [x] Promote all 15 independent System panels from one long workspace into focused left-sidebar destinations, grouped under Configuration, Control & Safety, and Monitoring & Maintenance.
+- [x] Make Hardware & Inference a first-class navigation destination alongside the complete settings inventory, profiles, import/export, permissions, emergency stop, security, event categories, offline testing, updates, analytics, capabilities, diagnostics and backups.
+- [x] Keep the six primary destinations and existing panel IDs, controls, APIs and settings behaviour intact; selecting a System destination displays only its focused panel. The settings search now opens the matching System workspace before focusing its control.
+- [ ] Verify desktop/tablet/mobile navigation, keyboard accessibility, persisted active workspace and every panel's controls in the browser. No tests or deployment performed for this navigation change.
