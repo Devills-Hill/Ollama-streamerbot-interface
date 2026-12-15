@@ -29,6 +29,13 @@
 - [x] Add focused backup, diagnostics, permission, emergency-stop and runtime regression tests. **No tests have been executed**, as requested; all execution/browser/target-host acceptance remains in the final validation phase.
 - [x] Package new modules in the backend image definition. No image was built, no service was deployed/restarted, and no production data/model volume was accessed.
 
+### December 15, 2026 — Hardware-aware diagnostics
+
+- [x] Add detected CPU, logical cores, visible memory/container limit, GPU availability/name/VRAM, desired/applied inference allocation and restart-required state to the privacy-safe diagnostics report.
+- [x] Include bounded runtime context usage, temporary stream-topic count and transcript storage size without exposing conversation content, model identifiers or GPU UUIDs.
+- [x] Keep diagnostics operational if analytics or hardware settings cannot be read; those optional sections fall back to unavailable/empty values.
+- [x] Add regression coverage for hardware/context reporting and privacy boundaries. Tests remain unexecuted by request.
+
 ### December 15, 2026 — Setup and recovery wizard reconciliation
 
 - [x] Confirm the guided setup overview covers hardware/inference, model readiness, Number 5 identity, Twitch bot identity, Streamer.bot, event reactions, memory and Offline Test Mode.
@@ -94,16 +101,16 @@ The UI must distinguish application configuration from host/container infrastruc
 
 ### 1. System and hardware
 
-- [ ] Add a System/Hardware configuration area covering the supported inference hardware options.
-- [ ] Expose CPU/GPU/backend selection where supported by the installed llama.cpp build and host hardware.
-- [ ] Expose GPU offload/layer count with detected capability limits and safe validation.
-- [ ] Expose CPU thread count with a detected/sensible default.
+- [x] Add a System/Hardware configuration area covering the supported inference hardware options.
+- [x] Expose CPU/GPU/backend selection where supported by the installed llama.cpp build and host hardware, with CUDA disabled when no configured GPU is detected.
+- [x] Expose GPU offload/layer count with detected GPU availability, bounded layer validation and CPU-mode zero-offload enforcement.
+- [x] Expose CPU thread count with a container-aware detected default and bounded validation.
 - [ ] Expose context size with model and available-memory-aware limits/warnings.
-- [ ] Show detected CPU, GPU, available RAM/VRAM, selected inference backend and current allocation where the host/container can report them reliably.
+- [x] Show detected CPU, GPU, visible/container memory and VRAM where exposed; report desired/applied inference backend and allocation separately.
 - [ ] Show inference performance/diagnostics such as prompt and generation throughput, latency, context use and resource use when available.
 - [ ] Expose supported llama.cpp server/runtime options with descriptions, defaults, validation and compatibility checks.
-- [ ] Clearly identify hardware settings that require llama.cpp restart; apply them through a controlled llama-only restart/reload path where possible, without unnecessarily restarting the backend or disconnecting unrelated services.
-- [ ] Never delete or recreate model/data volumes as part of applying hardware settings.
+- [x] Clearly identify hardware settings that require llama.cpp restart and provide the controlled llama-only apply helper; the dashboard never restarts the backend or unrelated services.
+- [x] Never delete or recreate model/data volumes as part of applying hardware settings.
 
 ### 2. Model management
 
