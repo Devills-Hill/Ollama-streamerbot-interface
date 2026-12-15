@@ -738,12 +738,12 @@ $("hardware-recommend").onclick=()=>{
  $("hardware-tuning").value="automatic";
  const r=detectedHardware.recommendations;
  $("hardware-mode").value=r.backend_mode;$("hardware-threads").value=r.cpu_threads;
- $("hardware-gpu-layers").value=r.gpu_layers;$("hardware-context").value=r.context_size;
+ $("hardware-gpu-layers").value=r.gpu_layers;$("hardware-context").value=r.context_size;$("hardware-parallel").value=r.parallel;
  applyHardwareTuningMode();
 };
 function applyHardwareTuningMode(){
  const automatic=$("hardware-tuning").value==="automatic";
- for(const id of ["hardware-mode","hardware-threads","hardware-gpu-layers","hardware-context"])$(id).disabled=automatic;
+ for(const id of ["hardware-mode","hardware-threads","hardware-gpu-layers","hardware-context","hardware-parallel"])$(id).disabled=automatic;
  if(automatic&&detectedHardware){
   const r=detectedHardware.recommendations;
   $("hardware-mode").value=r.backend_mode;$("hardware-threads").value=r.cpu_threads;
