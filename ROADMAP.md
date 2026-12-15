@@ -7,7 +7,7 @@ The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and ec
 **Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
 **Roadmap completion: 98.24% (447/455 checklist items complete; calculated from every checked/unchecked roadmap box, not weighted by effort).**
-**V1.1 development:** Active on `develop`, based on the stable V1 `main` baseline. The first Backup Centre slice is being implemented and is not deployed to production. See [ROADMAP_V1.1.md](ROADMAP_V1.1.md) for scope, progress and acceptance criteria.
+**V1.1 development:** Active on `develop`, based on the stable V1 `main` baseline. The Backup Centre implementation (verified backup creation, inspection and guarded transactional restore) is in place on `develop`; validation remains outstanding and it is not deployed to production. See [ROADMAP_V1.1.md](ROADMAP_V1.1.md) for scope, progress and acceptance criteria.
 
 
 ---
