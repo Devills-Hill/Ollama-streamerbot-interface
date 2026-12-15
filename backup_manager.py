@@ -275,7 +275,7 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
                     relative = PurePosixPath(record["path"])
                     # Dashboard authentication and the current emergency-stop
                     # state are local security controls, not restorable snapshot data.
-                    if record["path"] in {"web-ui-token", "emergency-stop.json", "runtime.log"}:
+                    if record["path"] in {"web-ui-token", "emergency-stop.json", "allowed-networks.json", "runtime.log"}:
                         continue
                     target = stage.joinpath(*relative.parts)
                     target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
