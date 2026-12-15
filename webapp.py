@@ -2076,8 +2076,10 @@ class Handler(BaseHTTPRequestHandler):
                 metadata = inspect_local_model(payload["path"])
                 context = read_hardware_settings(DATA_DIR)["context_size"]
                 limit = metadata.get("context_length")
-                if isinstance(limit, int) and context > limit:
-                    raise ValueError(f"Selected model supports {limit} context tokens; reduce the configured context before selecting it.")
+                model_overrides = read_model_parameters(DATA_DIR, payload["path"])
+                effective_context = model_overrides.get("num_ctx", context)
+                if isinstance(limit, int) and effective_context > limit:
+                    raise ValueError(f"Selected model supports {limit} context tokens; reduce the global or model-specific context before selecting it.")
                 self.send_json(200, save_model_selection(payload))
                 return
             if self.path == "/api/v1/models/download":
