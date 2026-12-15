@@ -300,11 +300,11 @@ The UI must distinguish application configuration from host/container infrastruc
 
 ### 7. Networking, access and security
 
-- [ ] Audit application-owned networking/security settings and expose safe supported options.
-- [ ] Expose dashboard access/authentication configuration and current access status.
+- [x] Audit application-owned networking/security settings and expose safe supported options: dashboard access policy, token rotation, application CIDR allowlist and the validated Streamer.bot WebSocket endpoint; deployment-only bindings remain documented in `SETTINGS_INVENTORY.md`.
+- [x] Show the active dashboard authentication mode (LAN or token) and explain that changing `WEB_AUTH_MODE` is a private deployment-environment operation, not a dashboard setting.
 - [x] Provide secure dashboard-token rotation where supported; the new token is shown once in the authenticated session, the previous token is invalidated, and environment-managed tokens require an external secret update. Separate create/revoke controls are not applicable to the current single-token model.
 - [x] Explain allowed network access and provide clear LAN-only/public-access warnings, including the distinction between the application CIDR allowlist and the host firewall.
-- [ ] Expose supported API endpoint configuration and diagnostics without allowing arbitrary unsafe endpoint injection.
+- [x] Expose diagnostics for the supported fixed internal llama.cpp endpoint and configurable Streamer.bot WebSocket endpoint without allowing arbitrary unsafe endpoint injection.
 - [x] Expose connection and security diagnostics useful for troubleshooting through the diagnostics overview and network/access status controls.
 - [x] Provide guidance for host firewall/router rules without claiming the dashboard can change host firewall or router configuration.
 - [x] Store dashboard tokens with private file permissions, never return stored token values, redact sensitive data from diagnostics/logs and exclude secrets from configuration exports.
