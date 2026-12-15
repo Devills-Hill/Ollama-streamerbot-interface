@@ -221,6 +221,24 @@ hr{border:0;border-top:1px solid rgba(126,153,186,.18);margin:24px 0}
  #dashboard>.tabs .workspace-subnav{row-gap:14px}
 }
 
+
+/* Sidebar category hierarchy: stronger titles and indented destinations */
+@media(min-width:861px){
+ #dashboard>.tabs .system-nav-group>span{
+  padding-left:10px;font-size:.88rem;font-weight:950;letter-spacing:.11em;line-height:1.4
+ }
+ #dashboard>.tabs .workspace-subnav .system-nav-group>button{
+  width:calc(100% - 12px);margin-left:12px;padding-left:15px
+ }
+}
+@media(max-width:860px){
+ #dashboard>.tabs .system-nav-group>span{
+  font-size:.86rem;font-weight:950;letter-spacing:.105em
+ }
+ #dashboard>.tabs .workspace-subnav .system-nav-group{padding-left:8px}
+ #dashboard>.tabs .workspace-subnav .system-nav-group>button{padding-left:15px}
+}
+
 </style>
 </head>
 <body>
