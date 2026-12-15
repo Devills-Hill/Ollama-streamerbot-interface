@@ -193,22 +193,47 @@ function renderEventCategoryVisibility(){
  $("event-category-visibility-status").textContent=categories.length+" categories discovered. Checked categories are shown in the event subscription selector.";
 }
 const eventDescriptions={
- ChatMessage:"A viewer sends a message in Twitch chat. Required for addressed replies.",
- StreamOnline:"Your Twitch channel goes live.",
- StreamOffline:"Your Twitch channel goes offline; temporary stream context is cleared.",
+ ChatMessage:"A viewer sends a message in chat. Required for addressed replies; not automatically a public event reaction.",
+ StreamOnline:"Your channel goes live.", StreamOffline:"Your channel goes offline; temporary stream context is cleared.",
  Follow:"A viewer follows your channel.", Cheer:"A viewer cheers with Bits.", Sub:"A viewer subscribes.",
  ReSub:"A viewer renews a subscription.", GiftSub:"A viewer gifts a subscription.", GiftBomb:"A viewer gifts multiple subscriptions.",
  Raid:"Another channel sends a raid to your stream.", RewardRedemption:"A viewer redeems a channel-point reward.",
  HypeTrainStart:"A Hype Train starts.", HypeTrainLevelUp:"A Hype Train reaches another level.", HypeTrainEnd:"A Hype Train ends.",
- ChatMessageDeleted:"A chat message is deleted.", UserBanned:"A viewer is banned.", UserTimedOut:"A viewer is timed out.", UserUnbanned:"A viewer is unbanned.",
- Whisper:"A private message is received.", StreamUpdate:"Stream metadata such as title or category changes.",
- SceneChanged:"The active OBS scene changes.", StreamingStarted:"OBS starts streaming.", StreamingStopped:"OBS stops streaming.",
- NewSubscriber:"A new subscriber is detected.", SuperChat:"A viewer sends a YouTube Super Chat.", SuperSticker:"A viewer sends a YouTube Super Sticker."
+ ChatMessageDeleted:"A chat message is deleted; Number 5 stays neutral and never repeats deleted content.",
+ UserBanned:"A moderation ban occurs; Number 5 stays neutral and does not speculate.",
+ UserTimedOut:"A moderation timeout occurs; Number 5 stays neutral and does not celebrate punishment.",
+ UserUnbanned:"A moderation ban is lifted; Number 5 acknowledges the change without guessing why.",
+ Whisper:"A private message is received; never repeat private content in public chat.",
+ StreamUpdate:"Stream title/category/game metadata changes; acknowledge supplied new values.",
+ SceneChanged:"The active OBS scene changes; comment on the scene name, not imagined visuals.",
+ StreamingStarted:"OBS starts streaming; give a brief opening welcome.", StreamingStopped:"OBS stops streaming; give a brief sign-off.",
+ NewSubscriber:"A new subscriber is detected; thank the subscriber by name.",
+ SuperChat:"A viewer sends a YouTube Super Chat; thank the sender by name.",
+ SuperSticker:"A viewer sends a YouTube Super Sticker; thank the sender by name."
 };
 function describeStreamerBotEvent(name){
  if(eventDescriptions[name])return eventDescriptions[name];
  const readable=name.replace(/([a-z0-9])([A-Z])/g,"$1 $2").replace(/([A-Z])([A-Z][a-z])/g,"$1 $2").toLowerCase();
  return "Streamer.bot reports this event when "+readable+" occurs.";
+}
+function describeEventReaction(source,name){
+ const k=name.replace(/[^a-z0-9]/gi,"").toLowerCase();
+ if(k.includes("follow"))return "Reaction: thank the follower by display name and welcome them briefly.";
+ if(k.includes("resub")||k.includes("renew"))return "Reaction: thank the subscriber by name for continuing their support; mention supplied month/streak count.";
+ if(k.includes("giftsub")||k.includes("giftbomb")||k.includes("massgift"))return "Reaction: thank the gift-giver by name, not the recipient; mention supplied recipient/count.";
+ if(k.includes("sub")||k.includes("subscription"))return "Reaction: thank the subscriber by name and acknowledge the subscription.";
+ if(k.includes("raid"))return "Reaction: thank the raider by name and welcome their incoming community.";
+ if(k.includes("cheer")||k.includes("bits"))return "Reaction: thank the person who cheered by name and acknowledge supplied Bits.";
+ if(["superchat","supersticker","donation","donordrive","kofi","tip"].some(x=>k.includes(x)))return "Reaction: thank the donor/sender by name and mention supplied amount only.";
+ if(k.includes("reward")||k.includes("redeem")||k.includes("channelpoint"))return "Reaction: address the redeemer by name and acknowledge the supplied reward.";
+ if(k.includes("hypetrain"))return "Reaction: celebrate collective community effort and supplied progress.";
+ if(k.includes("poll")||k.includes("prediction")||k.includes("goal"))return "Reaction: acknowledge the poll/prediction/goal and invite participation.";
+ if(k.includes("streamonline")||k.includes("streamingstarted"))return "Reaction: give the room a short in-character opening welcome.";
+ if(k.includes("streamoffline")||k.includes("streamingstopped"))return "Reaction: give the room a brief, warm sign-off.";
+ if(k.includes("adbreak")||k.includes("commercial")||k.includes("adstarted"))return "Reaction: at most a dry aside; never praise advertisements.";
+ if(k.includes("scene")||k.includes("recording")||k.includes("sourcevisibility"))return "Reaction: use the supplied scene/source name; never claim to see it.";
+ if(k.includes("ban")||k.includes("timeout")||k.includes("unban"))return "Reaction: stay neutral; do not celebrate punishment or speculate.";
+ return "Reaction: acknowledge only what the event establishes; thank a person only when clearly identified, never guess.";
 }
 function renderEventSubscriptions(){
  const root=$("event-subscription-list");if(!root)return;
@@ -240,6 +265,9 @@ function renderEventSubscriptions(){
    responseCheckbox.checked=responding[source.toLowerCase()]?responding[source.toLowerCase()].has(name):false;
    const textWrap=document.createElement("span");const title=document.createElement("strong");title.className="event-name";title.textContent=name;
    const description=document.createElement("small");description.className="event-description";description.textContent=describeStreamerBotEvent(name);
+   const reactionTooltip=describeEventReaction(source,name);title.title=reactionTooltip;description.title=reactionTooltip;
+   checkbox.title="Subscribe to "+source+" / "+name+". "+describeStreamerBotEvent(name);
+   responseCheckbox.title="Allow Number 5 to respond to "+source+" / "+name+". "+reactionTooltip;
    textWrap.append(title,description);row.append(checkbox,responseCheckbox,textWrap);label.appendChild(row);card.appendChild(label);
    checkbox.addEventListener("change",function(){
     let next={};try{next=JSON.parse($("stream-events-json").value||"{}")}catch(e){next={}}
