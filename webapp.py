@@ -1985,9 +1985,10 @@ class Handler(BaseHTTPRequestHandler):
                     template = BUILTIN_PROFILE_TEMPLATES.get(payload["name"])
                     if template is None:
                         raise ValueError("Unknown built-in profile template.")
+                    current_hardware = read_hardware_settings(DATA_DIR)
                     result = create_profile(
                         DATA_DIR, payload["name"], template["settings"], validator,
-                        hardware_settings=read_hardware_settings(DATA_DIR),
+                        hardware_settings=template_hardware_settings(payload["name"], current_hardware),
                         hardware_validator=validate_hardware_for_selected_model,
                         character_profile=read_character_profile(DATA_DIR),
                         character_validator=validate_character_profile,
