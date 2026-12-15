@@ -792,3 +792,9 @@ V1.1 is not complete merely because controls exist. It is complete when the repo
 - [x] Reject timezone-naive persisted `last_run_at` values during schedule validation, before they can trigger an aware/naive datetime comparison failure in the background worker.
 - [x] Bound timestamp text length and require an explicit UTC offset while retaining valid ISO-8601 timestamps.
 - [x] Add regression coverage for a parseable timezone-naive schedule timestamp. Test execution remains deferred to final validation.
+
+### December 15, 2026 — Concurrent model-override persistence
+
+- [x] Serialize model-override read/modify/write updates with a process-local re-entrant lock so simultaneous dashboard saves cannot overwrite each other's model entries.
+- [x] Serialize full configuration/profile model-override replacement with the same lock.
+- [x] Add a concurrent-save regression test that verifies independent model entries both survive simultaneous updates. Test execution remains deferred to final validation.
