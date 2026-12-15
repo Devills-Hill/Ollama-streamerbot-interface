@@ -23,6 +23,21 @@ class UpdateManagerTests(unittest.TestCase):
             self.assertGreater(backup["file_count"], 0)
 
 
+    def test_release_notes_are_read_and_bounded(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "CHANGELOG.md"
+            path.write_text("# Release notes\\nCompatibility: additive migrations.\\n", encoding="utf-8")
+            notes = read_release_notes(path)
+            self.assertIn("Compatibility: additive migrations.", notes)
+            self.assertLessEqual(len(notes), 12000)
+
+    def test_deployment_requires_candidate_changelog_before_update(self):
+        repository = Path(__file__).resolve().parents[1]
+        script = (repository / "docker-deploy.sh").read_text(encoding="utf-8")
+        self.assertIn("git cat-file -e FETCH_HEAD:CHANGELOG.md", script)
+        self.assertIn("git show FETCH_HEAD:CHANGELOG.md", script)
+
+
     def test_deployment_script_detects_and_recovers_interrupted_updates(self):
         repository = Path(__file__).resolve().parents[1]
         script = (repository / "docker-deploy.sh").read_text(encoding="utf-8")
