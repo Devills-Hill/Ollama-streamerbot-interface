@@ -286,7 +286,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             pass
 
     def _record_usage(self, callback: Callable[..., None], *args: Any, **kwargs: Any) -> None:
-        if not self.settings.get("usage_analytics_enabled", False):
+        if not self.settings_provider().get("usage_analytics_enabled", False):
             return
         try:
             callback(self.data_dir, *args, **kwargs)
