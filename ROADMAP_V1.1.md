@@ -7,6 +7,12 @@
 
 ## V1.1 implementation log
 
+### December 15, 2026 — Always-visible categorized sidebar
+- [x] Replace click-to-reveal category navigation with a persistent, category-first sidebar: Overview, Personality, Streamer.bot, Models, Memory and System groups and every workspace link remain visible together.
+- [x] Keep workspace panel switching and remembered last-selected panel behaviour; selecting a link changes the content area without collapsing or hiding other navigation categories.
+- [x] Keep the full navigation usable on smaller screens by stacking category groups and using a compact two-column link layout. Browser visual/responsive acceptance remains in the outstanding validation checklist; no tests or deployment performed.
+
+
 ### December 15, 2026 — V1.1 test-install deployment confirmation (commit c95579e)
 
 - [x] Deploy the exact develop commit c95579ee79ab3c1b1a2f1d32d1f720c36478ae8e to the operator's test installation by building and replacing only the backend service with candidate image ollama-streamerbot-interface-backend:release-c95579e-20261215T144847Z.
