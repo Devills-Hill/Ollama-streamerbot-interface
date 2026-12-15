@@ -43,7 +43,8 @@ from backup_manager import create_backup, inspect_backup, list_backups, restore_
 from diagnostics import build_diagnostics
 from safety_controls import emergency_stop_active, set_emergency_stop
 from setup_wizard import build_setup_overview, mark_setup_complete, reopen_setup
-from hardware_detection import hardware_snapshot, save_hardware_settings
+from hardware_detection import (detect_hardware, hardware_snapshot, read_hardware_settings,
+                                save_hardware_settings, validate_hardware_settings)
 from config_profiles import (BUILTIN_PROFILE_TEMPLATES, PROFILE_FIELDS, create_profile, delete_profile, duplicate_profile,
                              list_profiles, profile_apply_summary, read_profile,
                              save_profile, set_active_profile)
@@ -1272,27 +1273,40 @@ class Handler(BaseHTTPRequestHandler):
                     template = BUILTIN_PROFILE_TEMPLATES.get(payload["name"])
                     if template is None:
                         raise ValueError("Unknown built-in profile template.")
-                    result = create_profile(DATA_DIR, payload["name"], template["settings"], validator)
+                    result = create_profile(
+                        DATA_DIR, payload["name"], template["settings"], validator,
+                        hardware_settings=read_hardware_settings(DATA_DIR),
+                        hardware_validator=lambda value: validate_hardware_settings(value, detect_hardware()),
+                    )
                     self.send_json(201, {"profile": result})
                     return
                 if action == "create" and set(payload) == {"action", "name"}:
                     current = safe_settings()
                     profile_settings = {key: value for key, value in current.items() if key in PROFILE_FIELDS}
-                    result = create_profile(DATA_DIR, payload["name"], profile_settings, validator)
+                    result = create_profile(
+                        DATA_DIR, payload["name"], profile_settings, validator,
+                        hardware_settings=read_hardware_settings(DATA_DIR),
+                        hardware_validator=lambda value: validate_hardware_settings(value, detect_hardware()),
+                    )
                     self.send_json(201, {"profile": result})
                     return
                 if action == "import" and set(payload) == {"action", "profile"}:
                     imported = payload["profile"]
-                    if not isinstance(imported, dict) or set(imported) != {"name", "settings"}:
-                        raise ValueError("Import requires a profile name and settings object.")
-                    result = create_profile(DATA_DIR, imported["name"], imported["settings"], validator)
+                    if not isinstance(imported, dict) or set(imported) not in ({"name", "settings"}, {"name", "settings", "hardware"}):
+                        raise ValueError("Import requires a profile name, settings and optional hardware settings.")
+                    hardware = imported.get("hardware", read_hardware_settings(DATA_DIR))
+                    result = create_profile(
+                        DATA_DIR, imported["name"], imported["settings"], validator,
+                        hardware_settings=hardware,
+                        hardware_validator=lambda value: validate_hardware_settings(value, detect_hardware()),
+                    )
                     self.send_json(201, {"profile": result})
                     return
                 if action in {"update", "duplicate", "preview", "apply", "export", "delete"}:
                     profile_id = payload.get("profile_id")
                     profile = read_profile(DATA_DIR, profile_id)
                     if action == "export" and set(payload) == {"action", "profile_id"}:
-                        self.send_json(200, {"profile": {"name": profile["name"], "settings": profile["settings"]}})
+                        self.send_json(200, {"profile": {"name": profile["name"], "settings": profile["settings"], "hardware": profile.get("hardware", {})}})
                         return
                     if action == "duplicate" and set(payload) == {"action", "profile_id", "name"}:
                         result = duplicate_profile(DATA_DIR, profile_id, payload["name"], validator)
@@ -1301,13 +1315,25 @@ class Handler(BaseHTTPRequestHandler):
                     if action == "update" and set(payload) == {"action", "profile_id", "name"}:
                         current = safe_settings()
                         profile_settings = {key: value for key, value in current.items() if key in PROFILE_FIELDS}
-                        result = save_profile(DATA_DIR, profile_id, payload["name"], profile_settings, validator)
+                        result = save_profile(
+                            DATA_DIR, profile_id, payload["name"], profile_settings, validator,
+                            hardware_settings=read_hardware_settings(DATA_DIR),
+                            hardware_validator=lambda value: validate_hardware_settings(value, detect_hardware()),
+                        )
                         self.send_json(200, {"profile": result})
                         return
                     if action == "preview" and set(payload) == {"action", "profile_id"}:
                         current = read_settings(strict=True)
                         candidate = validate_settings(profile["settings"], current_settings=current)
-                        self.send_json(200, {"summary": profile_apply_summary(current, candidate), "profile": {"id": profile_id, "name": profile["name"]}})
+                        current_hardware = read_hardware_settings(DATA_DIR)
+                        candidate_hardware = (
+                            validate_hardware_settings(profile["hardware"], detect_hardware())
+                            if profile.get("hardware") else current_hardware
+                        )
+                        self.send_json(200, {
+                            "summary": profile_apply_summary(current, candidate, current_hardware, candidate_hardware),
+                            "profile": {"id": profile_id, "name": profile["name"]},
+                        })
                         return
                     if action == "apply" and set(payload) == {"action", "profile_id", "confirmation"}:
                         if payload["confirmation"] != f"APPLY PROFILE {profile_id}":
@@ -1315,12 +1341,21 @@ class Handler(BaseHTTPRequestHandler):
                         with SETTINGS_LOCK:
                             current = read_settings(strict=True)
                             candidate = validate_settings(profile["settings"], current_settings=current)
-                            summary = profile_apply_summary(current, candidate)
+                            current_hardware = read_hardware_settings(DATA_DIR)
+                            candidate_hardware = (
+                                validate_hardware_settings(profile["hardware"], detect_hardware())
+                                if profile.get("hardware") else current_hardware
+                            )
+                            summary = profile_apply_summary(current, candidate, current_hardware, candidate_hardware)
                             atomic_save_settings(candidate)
                             try:
+                                if profile.get("hardware"):
+                                    save_hardware_settings(DATA_DIR, candidate_hardware)
                                 set_active_profile(DATA_DIR, profile_id)
                             except Exception:
                                 atomic_save_settings(current)
+                                if profile.get("hardware"):
+                                    save_hardware_settings(DATA_DIR, current_hardware)
                                 raise
                         append_audit_event("configuration_profile_applied", {"profile_id": profile_id, "changed_keys": summary["changed_keys"][:12]})
                         self.send_json(200, {"applied": True, "profile": profile["name"], "summary": summary})
