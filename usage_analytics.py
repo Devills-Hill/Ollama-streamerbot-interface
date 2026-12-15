@@ -193,7 +193,7 @@ def read_analytics(data_dir: Path, days: int = 14) -> dict:
         data = _read(path)
     cutoff = (date.today() - timedelta(days=days - 1)).isoformat()
     entries = [
-        {"date": key, **value}
+        {"date": key, **_empty_day(), **value}
         for key, value in sorted(data["days"].items())
         if isinstance(key, str) and key >= cutoff and isinstance(value, dict)
     ]
@@ -234,7 +234,7 @@ def read_analytics(data_dir: Path, days: int = 14) -> dict:
     return {
         "period_days": days, "retention_days": _RETENTION_DAYS,
         "totals": totals, "daily": entries,
-        "privacy": "Aggregate counts and token/latency totals only; no chat text, viewer IDs, names, prompts or model responses are stored.",
+        "privacy": "Aggregate counts, token/latency totals and exposed system-load/container-memory samples only; no chat text, viewer IDs, names, prompts or model responses are stored.",
     }
 
 
