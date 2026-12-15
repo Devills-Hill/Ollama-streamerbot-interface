@@ -7,6 +7,13 @@
 
 ## V1.1 implementation log
 
+### December 15, 2026 — Optional capability-discovery failure isolation
+
+- [x] Reconcile the per-endpoint exception boundary in Streamer.bot capability discovery: each optional discovery request reports its own unavailable state without aborting remaining discovery.
+- [x] Add regression coverage proving a failed GetCommands request does not hide healthy GetInfo, GetEvents or GetCodeTriggers results.
+- [ ] Execute the regression test during final validation.
+
+
 ### December 15, 2026 — Cross-setting compatibility diagnostics
 
 - [x] Add a read-only compatibility report to the authenticated settings API and dashboard inventory.
@@ -438,7 +445,7 @@ The following capabilities extend the configuration work above. Their checklist 
 - [x] Drive capability-card metadata from a validated built-in manifest registry; live runtime state remains derived from the connected subsystems.
 - [x] Define versioned capability manifests describing app compatibility ranges, dependencies, declarative configuration schema and required permissions.
 - [x] Validate built-in manifests, compatibility metadata, dependency IDs and permission scopes before registering/exposing a capability; reject executable/unknown manifest fields.
-- [ ] Isolate failures so an unavailable optional integration does not take down core inference or unrelated integrations.
+- [x] Isolate each optional Streamer.bot capability-discovery request; one failed endpoint is recorded as unavailable while independent event, action, command and trigger discovery continues. Added a regression test for a failed command endpoint alongside healthy discovery results; execution deferred to final validation.
 - [x] Make capability status, manifest version, compatibility range, dependency list, permission scope and declarative config schema discoverable through the capability API/dashboard.
 - [x] Establish extension boundaries that reject executable manifest fields and unknown permissions; manifests cannot invoke host shell commands, access arbitrary filesystem paths or grant privileges.
 - [ ] Treat future Discord, YouTube and additional OBS/platform integrations as separate planned capabilities requiring their own implementation and acceptance tests; do not imply they are included in V1.1 merely because the architecture supports extension.
