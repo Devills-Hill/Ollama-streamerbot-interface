@@ -45,7 +45,7 @@ from safety_controls import emergency_stop_active, set_emergency_stop
 from setup_wizard import build_setup_overview, mark_setup_complete, reopen_setup
 from prompt_lab import PROMPT_FIELDS, create_prompt_draft, delete_prompt_draft, list_prompt_drafts, read_prompt_draft
 from capability_manager import build_capability_manifest
-from usage_analytics import read_analytics
+from usage_analytics import delete_analytics, read_analytics
 from config_transfer import export_configuration, import_summary, validate_configuration_import
 from hardware_detection import (detect_hardware, hardware_snapshot, read_hardware_settings,
                                 save_hardware_settings, validate_hardware_settings)
