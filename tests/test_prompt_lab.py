@@ -1,6 +1,8 @@
 """Tests for prompt laboratory draft storage."""
 import tempfile
 import unittest
+
+import prompt_lab
 from pathlib import Path
 
 from prompt_lab import (create_prompt_draft, delete_prompt_draft, list_prompt_drafts,
@@ -58,6 +60,13 @@ class PromptDraftTests(unittest.TestCase):
                 create_prompt_draft(Path(directory), "Unsafe", {"stream_password": "secret"})
             with self.assertRaises(ValueError):
                 create_prompt_draft(Path(directory), "Too long", {"custom_instructions": "x" * 4001})
+
+
+    def test_preview_transcripts_are_not_part_of_persisted_prompt_draft_schema(self):
+        self.assertNotIn("preview", prompt_lab.PROMPT_FIELDS)
+        self.assertNotIn("transcript", prompt_lab.PROMPT_FIELDS)
+        self.assertEqual(prompt_lab.MAX_DRAFTS, 100)
+        self.assertEqual(prompt_lab.MAX_HISTORY, 10)
 
 
 if __name__ == "__main__":
