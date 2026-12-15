@@ -269,7 +269,7 @@ def settings_inventory() -> list[dict]:
             "key": key,
             "label": key.replace("_", " ").replace("top ", "top ").title(),
             "description": descriptions.get(key, "Advanced application setting. Values are validated before they are saved."),
-            "type": expected.__name__,
+            "type": "number" if isinstance(expected, tuple) else expected.__name__,
             "value": value,
             "is_set": is_set,
             "options": list(ENUMS[key]) if key in ENUMS else [],
