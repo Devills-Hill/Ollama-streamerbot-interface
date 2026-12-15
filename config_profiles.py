@@ -173,7 +173,7 @@ def read_profile(data_dir: Path, profile_id: str) -> dict:
             or profile.get("id") != identifier or not isinstance(profile.get("settings"), dict)
             or set(profile["settings"]) - PROFILE_FIELDS
             or not isinstance(profile.get("hardware", {}), dict)
-            or set(profile.get("hardware", {})) - {"tuning_mode", "backend_mode", "cpu_threads", "gpu_layers", "context_size"}
+            or set(profile.get("hardware", {})) - {"tuning_mode", "backend_mode", "cpu_threads", "gpu_layers", "context_size", "parallel"}
             or not isinstance(profile.get("character_profile", {}), dict)
             or not isinstance(profile.get("model_parameters", {}), dict)):
         raise ValueError("Profile file is invalid or unsupported.")
