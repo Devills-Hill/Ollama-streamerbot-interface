@@ -1866,3 +1866,10 @@ The isolated automated suite remains 650/650 passing, but that does not cover th
 - [x] Expand the authenticated header/content shell to use the available width beside the sidebar; preserve existing tab IDs, ARIA tab semantics, JavaScript activation and session persistence.
 - [x] Keep navigation compact and horizontally scrollable on tablet/mobile viewports.
 - [ ] Browser validation of desktop/tablet/mobile layout, keyboard navigation and page content remains outstanding. Presentation-only change; no API, setting, persistence or runtime behaviour changed.
+
+### December 15, 2026 — System workspace sidebar navigation
+
+- [x] Promote all 15 independent System panels from one long workspace into focused left-sidebar destinations, grouped under Configuration, Control & Safety, and Monitoring & Maintenance.
+- [x] Make Hardware & Inference a first-class navigation destination alongside the complete settings inventory, profiles, import/export, permissions, emergency stop, security, event categories, offline testing, updates, analytics, capabilities, diagnostics and backups.
+- [x] Keep the six primary destinations and existing panel IDs, controls, APIs and settings behaviour intact; selecting a System destination displays only its focused panel. The settings search now opens the matching System workspace before focusing its control.
+- [ ] Verify desktop/tablet/mobile navigation, keyboard accessibility, persisted active workspace and every panel's controls in the browser. No tests or deployment performed for this navigation change.
