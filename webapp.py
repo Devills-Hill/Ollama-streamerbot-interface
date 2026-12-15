@@ -1737,16 +1737,17 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/api/v1/models/parameters":
                 if not isinstance(payload, dict) or set(payload) != {"parameters"}:
                     raise ValueError("Model parameter update requires a parameters object.")
-                active_model = selected_model_path(DATA_DIR, os.environ.get("MODEL_FILE", ""))
-                if not active_model:
-                    raise ValueError("Select a GGUF model before configuring model-specific parameters.")
-                metadata = inspect_local_model(active_model)
-                model_limit = metadata.get("context_length")
-                server_context = read_hardware_settings(DATA_DIR)["context_size"]
-                effective_limit = min(model_limit, server_context) if isinstance(model_limit, int) else server_context
-                parameters = save_model_parameters(
-                    DATA_DIR, active_model, payload["parameters"], effective_limit,
-                )
+                with SETTINGS_LOCK:
+                    active_model = selected_model_path(DATA_DIR, os.environ.get("MODEL_FILE", ""))
+                    if not active_model:
+                        raise ValueError("Select a GGUF model before configuring model-specific parameters.")
+                    metadata = inspect_local_model(active_model)
+                    model_limit = metadata.get("context_length")
+                    server_context = read_hardware_settings(DATA_DIR)["context_size"]
+                    effective_limit = min(model_limit, server_context) if isinstance(model_limit, int) else server_context
+                    parameters = save_model_parameters(
+                        DATA_DIR, active_model, payload["parameters"], effective_limit,
+                    )
                 append_audit_event("model_parameters_updated", {"model": active_model, "keys": sorted(parameters)})
                 self.send_json(200, {"model": active_model, "parameters": parameters, "context_limit": metadata.get("context_length")})
                 return
@@ -1767,14 +1768,16 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(200, {"token": new_token, "rotated": True})
                 return
             if self.path == "/api/v1/character/profile":
-                result = save_character_profile(DATA_DIR, payload)
+                with SETTINGS_LOCK:
+                    result = save_character_profile(DATA_DIR, payload)
                 append_audit_event("character_profile_saved", {"name": result["profile"]["name"], "version_count": len(result["versions"])})
                 self.send_json(200, result)
                 return
             if self.path == "/api/v1/character/profile/restore":
                 if not isinstance(payload, dict) or set(payload) != {"version_id", "confirmation"}:
                     raise ValueError("Character restore requires a version ID and exact confirmation.")
-                result = restore_character_profile_version(DATA_DIR, payload["version_id"], payload["confirmation"])
+                with SETTINGS_LOCK:
+                    result = restore_character_profile_version(DATA_DIR, payload["version_id"], payload["confirmation"])
                 append_audit_event("character_profile_restored", {"version_id": payload["version_id"]})
                 self.send_json(200, result)
                 return
@@ -1921,7 +1924,8 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 raise ValueError("Unsupported prompt draft action or request shape.")
             if self.path == "/api/v1/hardware":
-                settings = save_hardware_settings(DATA_DIR, validate_hardware_for_selected_model(payload), hardware=hardware_dashboard_snapshot()["hardware"])
+                with SETTINGS_LOCK:
+                    settings = save_hardware_settings(DATA_DIR, validate_hardware_for_selected_model(payload), hardware=hardware_dashboard_snapshot()["hardware"])
                 append_audit_event("hardware_settings_saved", {
                     "backend_mode": settings["backend_mode"],
                     "cpu_threads": settings["cpu_threads"],
