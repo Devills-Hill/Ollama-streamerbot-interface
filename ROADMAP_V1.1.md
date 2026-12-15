@@ -29,6 +29,13 @@
 - [x] Add focused backup, diagnostics, permission, emergency-stop and runtime regression tests. **No tests have been executed**, as requested; all execution/browser/target-host acceptance remains in the final validation phase.
 - [x] Package new modules in the backend image definition. No image was built, no service was deployed/restarted, and no production data/model volume was accessed.
 
+### December 15, 2026 — Model-aware hardware recommendations
+
+- [x] Extend GGUF inspection to report transformer block count alongside file size and context metadata.
+- [x] Calculate conservative GPU layer-offload estimates from selected GGUF size, layer count and exposed VRAM while reserving VRAM headroom; missing metadata falls back to zero forced GPU layers.
+- [x] Cap automatic context recommendations to the selected GGUF's context limit and apply the same recommendation during automatic settings validation.
+- [x] Keep the estimate explicitly labelled as approximate; first-load validation is still required. Add regression coverage for context capping and missing-metadata fallback. Tests remain unexecuted by request.
+
 ### December 15, 2026 — Capability contracts and manifest architecture
 
 - [x] Define internal Protocol contracts for inference, model management, chat platforms, event sources, memory providers and action handlers.
@@ -264,14 +271,14 @@ The following capabilities extend the configuration work above. Their checklist 
 
 ### 9. Hardware detection and automatic optimisation — High
 
-- [ ] Detect and display available CPU, GPU, RAM and VRAM information where the host/container exposes it reliably.
-- [ ] Offer an explainable recommended configuration for backend, CPU threads, GPU offload and context size based on detected hardware and selected model.
-- [ ] Provide distinct Automatic/Recommended and Manual modes; manual choices must never be silently overwritten.
-- [ ] Explain trade-offs between response quality, context capacity, speed and resource consumption.
-- [ ] Warn before applying settings likely to exceed available memory or make the inference service unstable.
-- [ ] Provide conservative fallback guidance when GPU support is unavailable or fails, including CPU-only operation where supported.
-- [ ] Show detected values, recommended values, effective values and the reason for any enforced limit separately.
-- [ ] Never attempt to install drivers, change host operating-system settings or modify physical hardware.
+- [x] Detect and display available CPU, GPU, RAM and VRAM information where the host/container exposes it reliably.
+- [x] Offer an explainable recommendation for backend, CPU threads, GPU offload and context size using detected hardware plus selected GGUF size, layer count and context limit.
+- [x] Provide distinct Automatic/Recommended and Manual modes; manual choices are preserved and never silently overwritten.
+- [x] Explain the approximate GPU offload/VRAM trade-off and context-size/resource trade-off alongside the recommendation.
+- [x] Warn about high offload with limited VRAM, large contexts and container memory pressure before settings are applied.
+- [x] Provide conservative no-forced-GPU fallback and an explicit CPU-only inference mode where supported.
+- [x] Show detected values, recommended values, desired/applied values and the reason for model/hardware limits separately.
+- [x] Never install drivers, change host operating-system settings or modify physical hardware; the dashboard only changes application-owned inference configuration.
 
 ### 10. Backup and restore centre — Critical
 
