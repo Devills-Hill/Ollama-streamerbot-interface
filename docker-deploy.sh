@@ -7,7 +7,7 @@ cd "$ROOT_DIR"
 fail() { printf '[ERROR] %s\n' "$*" >&2; exit 1; }
 info() { printf '[INFO] %s\n' "$*"; }
 
-# This deployment is deliberately pinned to the project's main branch.
+# Production updates are deliberately pinned to the stable main branch.
 command -v git >/dev/null 2>&1 || fail "Git is required to update this checkout."
 [[ -d .git ]] || fail "Run this script from the Ollama-streamerbot-interface Git checkout."
 BRANCH="$(git branch --show-current)"
@@ -19,14 +19,13 @@ fi
 info "Fetching the latest origin/main..."
 git fetch --prune origin main
 
-# Preserve unrelated untracked files. Block only when an incoming tracked path
-# would collide with an untracked file/directory (including parent/child paths).
+# Preserve unrelated untracked files. Block only incoming tracked-path collisions.
 mapfile -d '' -t UNTRACKED_PATHS < <(git ls-files --others --exclude-standard -z)
 mapfile -d '' -t INCOMING_PATHS < <(git diff --diff-filter=ACMRT --name-only -z HEAD FETCH_HEAD)
 for incoming in "${INCOMING_PATHS[@]}"; do
   for local_path in "${UNTRACKED_PATHS[@]}"; do
     if [[ "$local_path" == "$incoming" || "$local_path" == "$incoming/"* || "$incoming" == "$local_path/"* ]]; then
-      fail "Incoming Git path '$incoming' conflicts with your untracked local path '$local_path'. Move that specific path safely, then rerun; no local files were deleted."
+      fail "Incoming Git path '$incoming' conflicts with untracked local path '$local_path'. Move that path safely; no local files were deleted."
     fi
   done
 done
@@ -34,7 +33,7 @@ done
 info "Fast-forwarding the main checkout (unrelated untracked files are preserved)..."
 git merge --ff-only FETCH_HEAD
 
-[[ -f .env ]] || fail "Missing .env. Create it from .env.example and configure the RTX 2070 SUPER UUID first."
+[[ -f .env ]] || fail "Missing .env. Create it from .env.example and configure the inference GPU first."
 command -v docker >/dev/null 2>&1 || fail "Docker Engine is not installed."
 command -v ss >/dev/null 2>&1 || fail "The ss command is required (install iproute2)."
 docker info >/dev/null 2>&1 || fail "Docker Engine is unavailable or the current user lacks permission."
@@ -47,10 +46,8 @@ if (( COMPOSE_MAJOR < 2 || (COMPOSE_MAJOR == 2 && COMPOSE_MINOR < 20) )); then
   fail "Docker Compose v2.20.0 or newer is required (detected: $COMPOSE_VERSION)."
 fi
 
-# Docker Desktop may have been removed while its credential helper remains
-# configured in ~/.docker/config.json. Detect missing helpers before stopping
-# any running project containers or attempting registry pulls.
-python3 - <<'PY' || fail "Docker credential configuration references a missing helper. Repair ~/.docker/config.json before deployment; no project containers have been stopped."
+# Detect missing credential helpers before touching the running deployment.
+python3 - <<'PY' || fail "Docker credential configuration references a missing helper. Repair ~/.docker/config.json; the running deployment has not been changed."
 import json
 import os
 import shutil
@@ -65,7 +62,6 @@ try:
 except (OSError, json.JSONDecodeError) as exc:
     print(f"[ERROR] Cannot read Docker client config {config_file}: {exc}")
     raise SystemExit(1)
-
 helpers = set()
 store = config.get("credsStore")
 if isinstance(store, str) and store:
@@ -73,22 +69,18 @@ if isinstance(store, str) and store:
 per_registry = config.get("credHelpers", {})
 if isinstance(per_registry, dict):
     helpers.update(value for value in per_registry.values() if isinstance(value, str) and value)
-
-missing = sorted(
-    helper for helper in helpers
-    if shutil.which("docker-credential-" + helper) is None
-)
+missing = sorted(helper for helper in helpers if shutil.which("docker-credential-" + helper) is None)
 if missing:
     for helper in missing:
         print(f"[ERROR] Missing Docker credential helper: docker-credential-{helper}")
-    print(f"[ERROR] Docker client config: {config_file}")
-    print("[ERROR] Remove only the stale credsStore/credHelpers entry after backing up config.json; preserve auths and other settings.")
     raise SystemExit(1)
 PY
 
-# Keep the Compose project and named-volume identities stable regardless of
-# the directory name or the shell's current working directory.
 export COMPOSE_PROJECT_NAME="ollama-streamerbot-interface"
+APP_VERSION="$(tr -d '[:space:]' < VERSION 2>/dev/null || printf 'unknown')"
+APP_BRANCH="$(git branch --show-current 2>/dev/null || printf 'unknown')"
+APP_COMMIT="$(git rev-parse HEAD 2>/dev/null || printf 'unknown')"
+export APP_VERSION APP_BRANCH APP_COMMIT
 
 read_env() {
   local key="$1" value
@@ -101,50 +93,80 @@ WEB_PORT="$(read_env WEB_PORT)"
 WEB_PORT="${WEB_PORT:-8000}"
 [[ "$WEB_PORT" =~ ^[0-9]+$ ]] && (( WEB_PORT >= 1 && WEB_PORT <= 65535 )) || fail "WEB_PORT must be a TCP port from 1 to 65535."
 
-info "Validating the updated Compose configuration..."
+info "Validating the candidate Compose configuration..."
 docker compose config --quiet
 
-# Detect unrelated host listeners before stopping the currently working stack.
-# An existing saint-nr5-web container is expected and will be replaced below;
-# Docker Desktop or another process must be stopped/reconfigured by its owner.
 LISTENERS="$(ss -H -ltnp "sport = :${WEB_PORT}" 2>/dev/null || true)"
 if [[ -n "$LISTENERS" ]]; then
   PUBLISHED_BACKEND="$(docker ps --filter "publish=${WEB_PORT}" --format '{{.Names}}' | grep -Fx 'saint-nr5-web' || true)"
-  if [[ -z "$PUBLISHED_BACKEND" ]]; then
+  [[ -n "$PUBLISHED_BACKEND" ]] || {
     printf '%s\n' "$LISTENERS" >&2
-    fail "Host port ${WEB_PORT} is occupied by a process outside this Compose backend. Nothing was stopped. Free the port, then rerun this script."
-  fi
+    fail "Host port ${WEB_PORT} is occupied by a process outside this Compose backend. Nothing was stopped."
+  }
 fi
 
-info "Stopping and removing containers in Compose project ${COMPOSE_PROJECT_NAME}..."
-# Deliberately omit -v: application data and GGUF model volumes must survive.
-docker compose down --remove-orphans
+# Refuse to replace an unrelated container that happens to use our fixed name.
+docker inspect saint-nr5-web >/dev/null 2>&1 || fail "No existing backend container was found. Use docker-up.sh for a first installation."
+PREVIOUS_PROJECT="$(docker inspect --format '{{index .Config.Labels "com.docker.compose.project"}}' saint-nr5-web 2>/dev/null || true)"
+PREVIOUS_SERVICE="$(docker inspect --format '{{index .Config.Labels "com.docker.compose.service"}}' saint-nr5-web 2>/dev/null || true)"
+[[ "$PREVIOUS_PROJECT" == "$COMPOSE_PROJECT_NAME" && "$PREVIOUS_SERVICE" == "backend" ]] || fail "The saint-nr5-web container is not the expected Compose backend; refusing to replace it."
 
-# Clean up only the two legacy fixed-name containers belonging to this app.
-# Refuse to remove a same-name container running an unexpected image.
-for name in saint-nr5-web saint-nr5-llama; do
-  if docker inspect "$name" >/dev/null 2>&1; then
-    image="$(docker inspect --format '{{.Config.Image}}' "$name")"
-    case "$name:$image" in
-      saint-nr5-web:ollama-streamerbot-interface-backend|saint-nr5-web:ollama-streamerbot-interface-backend:*)
-        ;;
-      saint-nr5-llama:ghcr.io/ggml-org/llama.cpp:server-cuda)
-        ;;
-      *)
-        fail "Container name '$name' is still occupied by unexpected image '$image'; refusing to remove it."
-        ;;
-    esac
-    info "Removing stale project container: $name"
-    docker rm -f "$name" >/dev/null
-  fi
-done
+PREVIOUS_IMAGE_ID="$(docker inspect --format '{{.Image}}' saint-nr5-web)"
+[[ "$PREVIOUS_IMAGE_ID" =~ ^sha256:[a-f0-9]{64}$ ]] || fail "Could not identify the currently running backend image."
+PREVIOUS_APP_VERSION="$(docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' saint-nr5-web | sed -n 's/^APP_VERSION=//p' | tail -n 1)"
+PREVIOUS_APP_BRANCH="$(docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' saint-nr5-web | sed -n 's/^APP_BRANCH=//p' | tail -n 1)"
+PREVIOUS_APP_COMMIT="$(docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' saint-nr5-web | sed -n 's/^APP_COMMIT=//p' | tail -n 1)"
+PREVIOUS_APP_VERSION="${PREVIOUS_APP_VERSION:-unknown}"
+PREVIOUS_APP_BRANCH="${PREVIOUS_APP_BRANCH:-unknown}"
+PREVIOUS_APP_COMMIT="${PREVIOUS_APP_COMMIT:-unknown}"
 
-info "Pulling the current llama.cpp server image..."
-docker compose pull llama
-info "Building the backend against the current base image..."
-docker compose build --pull backend
+IMAGE_NAME="ollama-streamerbot-interface-backend"
+STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
+CANDIDATE_TAG="release-${APP_COMMIT:0:12}-${STAMP}"
+ROLLBACK_TAG="rollback-${STAMP}"
+ROLLBACK_IMAGE="${IMAGE_NAME}:${ROLLBACK_TAG}"
 
-info "Starting the updated deployment..."
-bash "$ROOT_DIR/docker-up.sh"
+info "Preserving the currently running backend image as ${ROLLBACK_IMAGE}..."
+docker image tag "$PREVIOUS_IMAGE_ID" "$ROLLBACK_IMAGE"
 
-info "Deployment command completed. Persistent nr5-data and nr5-models volumes were preserved."
+info "Building candidate backend image ${IMAGE_NAME}:${CANDIDATE_TAG} while production remains online..."
+APP_IMAGE_TAG="$CANDIDATE_TAG" docker compose build --pull backend
+
+info "Creating and verifying a pre-update application-data checkpoint..."
+CHECKPOINT="$(docker compose exec -T backend python -c 'from pathlib import Path; from update_manager import create_pre_update_checkpoint; print(create_pre_update_checkpoint(Path("/data"))["filename"])')" || fail "Pre-update checkpoint failed. The running backend has not been replaced."
+[[ -n "$CHECKPOINT" ]] || fail "Pre-update checkpoint returned no verified archive name."
+
+wait_for_backend_health() {
+  local attempt status
+  for attempt in {1..60}; do
+    status="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' saint-nr5-web 2>/dev/null || true)"
+    [[ "$status" == "healthy" ]] && return 0
+    [[ "$status" == "unhealthy" || "$status" == "exited" || "$status" == "dead" ]] && return 1
+    sleep 2
+  done
+  return 1
+}
+
+rollback_backend() {
+  info "Candidate backend did not become healthy. Restoring the previous backend image..."
+  APP_IMAGE_TAG="$ROLLBACK_TAG" APP_VERSION="$PREVIOUS_APP_VERSION" APP_BRANCH="$PREVIOUS_APP_BRANCH" APP_COMMIT="$PREVIOUS_APP_COMMIT" \
+    docker compose up -d --no-deps --no-build backend || fail "Automatic backend rollback could not be started. Previous image remains available as ${ROLLBACK_IMAGE}; volumes were not changed."
+  wait_for_backend_health || fail "Previous backend image was restored but did not become healthy. Previous image remains available as ${ROLLBACK_IMAGE}; volumes were not changed."
+  info "Previous backend is healthy again. The verified checkpoint is ${CHECKPOINT}."
+  fail "Update was rolled back; the running llama.cpp container and persistent volumes were not changed."
+}
+
+info "Replacing only the backend service with the staged candidate..."
+if ! APP_IMAGE_TAG="$CANDIDATE_TAG" docker compose up -d --no-deps --no-build backend; then
+  rollback_backend
+fi
+if ! wait_for_backend_health; then
+  rollback_backend
+fi
+
+info "Backend update is healthy."
+info "Installed build: ${APP_VERSION} · ${APP_BRANCH} · ${APP_COMMIT}"
+info "Verified pre-update checkpoint: ${CHECKPOINT}"
+info "Previous backend image retained for rollback: ${ROLLBACK_IMAGE}"
+info "The llama.cpp service was not pulled, stopped or recreated."
+info "Persistent nr5-data and nr5-models volumes were not removed or recreated."
