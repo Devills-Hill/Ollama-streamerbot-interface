@@ -40,6 +40,30 @@ class ModelManagerTests(unittest.TestCase):
             self.assertEqual(result["architecture"], "llama")
             self.assertEqual(result["context_length"], 8192)
 
+    def test_gguf_inspector_skips_large_irrelevant_string_arrays(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "model.gguf"
+            entries = 100_001
+            with path.open("wb") as handle:
+                handle.write(b"GGUF")
+                handle.write(struct.pack("<IQQ", 3, 0, 3))
+                key = b"tokenizer.ggml.tokens"
+                handle.write(struct.pack("<Q", len(key)) + key)
+                handle.write(struct.pack("<IIQ", 9, 8, entries))  # array of strings
+                handle.write(struct.pack("<Q", 0) * entries)
+                key = b"general.architecture"
+                value = b"llama"
+                handle.write(struct.pack("<Q", len(key)) + key)
+                handle.write(struct.pack("<I", 8))
+                handle.write(struct.pack("<Q", len(value)) + value)
+                key = b"llama.context_length"
+                handle.write(struct.pack("<Q", len(key)) + key)
+                handle.write(struct.pack("<II", 4, 4096))
+
+            result = inspect_gguf_file(path)
+            self.assertEqual(result["architecture"], "llama")
+            self.assertEqual(result["context_length"], 4096)
+
     def test_hugging_face_repository_reference_accepts_direct_model_urls(self):
         self.assertEqual(
             normalize_hf_repo_reference("https://huggingface.co/nace-ai/Qwen3.5-9B-GGUF"),
