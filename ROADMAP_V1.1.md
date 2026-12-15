@@ -15,9 +15,19 @@
 - [x] Implement the first non-disruptive Backup Centre slice: authenticated inventory and on-demand application-data backup, atomic archive publication, mode-0700 backup directory/mode-0600 archive permissions, a versioned manifest with per-file SHA-256 digests verified on creation and inventory, gzip/tar readability validation, symlink exclusion, bounded file/size limits, and recursive-backup exclusion. Models are deliberately excluded. UI, API and focused regression tests added; test execution and target-browser verification remain pending.
 - [x] Implement guarded restore: authenticated archive inspection verifies the schema, safe member paths and every file SHA-256; restore requires the chatbot runtime to be stopped and an explicit typed confirmation, creates a verified pre-restore checkpoint, stages and transactionally replaces application-data files with rollback on installation failure, preserves the backups folder and model volume, and never restarts services implicitly. UI and API controls added; execution and target-host acceptance remain pending.
 
-**Current V1.1 implementation status:** stable baseline aligned; Backup Centre implementation now includes authenticated creation, verified inventory/inspection, and guarded transactional restore with a pre-restore checkpoint. Models and the backups directory are preserved; restore requires the chatbot runtime stopped and never restarts services. Focused/full automated test execution and browser/target-host acceptance remain pending. No V1.1 code has been deployed to production.
+**Current V1.1 implementation status:** stable baseline aligned. Backup Centre creation/inspection/guarded restore, privacy-safe diagnostics, central permission controls and the persistent global emergency stop are implemented on `develop`. Focused/full automated test execution and browser/target-host acceptance remain pending by operator request. No V1.1 code has been deployed to production.
 
 ---
+
+### December 15, 2026 — Backup Centre, Diagnostics and Safety Controls implementation
+
+- [x] Complete authenticated backup inventory, creation, integrity inspection and guarded restore UI/API on `develop`.
+- [x] Restore requires a stopped chatbot runtime, validates every archive member and SHA-256 digest, creates a pre-restore checkpoint, stages replacement and rolls back on installation failure. It preserves model files, existing backups, the dashboard token, runtime log and current emergency-stop state; it never restarts services.
+- [x] Add privacy-safe diagnostics API/UI with backend, llama.cpp, Streamer.bot, runtime, capability, storage and container-memory status; include generated timestamps, recent safe audit events, warnings and copyable report.
+- [x] Add central permission overview and controls for chat output, event reactions, allowlisted actions, proactive messages, viewer-memory writes and stream context.
+- [x] Add persistent global emergency stop with a dashboard-wide alert. Shared outbound-effect locking serializes stop activation with SendMessage/DoAction requests; queued work is invalidated/drained, in-flight inference is blocked at its send boundary, and offline local previews remain available.
+- [x] Add focused backup, diagnostics, permission, emergency-stop and runtime regression tests. **No tests have been executed**, as requested; all execution/browser/target-host acceptance remains in the final validation phase.
+- [x] Package new modules in the backend image definition. No image was built, no service was deployed/restarted, and no production data/model volume was accessed.
 
 ## Product goal
 
@@ -185,16 +195,16 @@ The following capabilities extend the configuration work above. Their checklist 
 
 ### 10. Backup and restore centre — Critical
 
-- [ ] Provide a dashboard view of available backups, timestamps, sizes, included data and backup status.
-- [ ] Support on-demand backups of application configuration, character definition, profiles and supported viewer-memory/continuity data.
+- [x] Provide a dashboard view of available backups, timestamps, sizes, included data and integrity status, with per-backup inspection.
+- [x] Support on-demand backups of persisted application configuration/personality guidance and supported viewer-memory/continuity data. Profiles will join the backup inventory when the profile feature is implemented.
 - [ ] Support optional scheduled backups with configurable frequency and retention limits.
-- [ ] Provide restore-point selection and a pre-restore summary of what will be replaced.
-- [ ] Validate backup format/schema and compatibility before restore; offer a dry-run/inspection step where practical.
-- [ ] Create a safety backup of current state before any restore operation.
-- [ ] Preserve current data if backup validation or restore fails; provide a clear recovery path.
-- [ ] Redact or separately protect credentials, tokens and other secrets; never expose them in backup listings, logs or ordinary exports.
-- [ ] Exclude model binaries by default to avoid needless duplication; make model inclusion an explicit, clearly explained optional choice.
-- [ ] Never delete Docker volumes, model directories or unrelated backups as part of backup rotation or restore.
+- [x] Provide restore-point selection and a pre-restore inspection/confirmation summary of archived files.
+- [x] Validate backup format/schema, safe paths and every file digest before restore; provide a read-only inspection step.
+- [x] Create and verify a safety backup of current state before any restore operation.
+- [x] Stage restore contents and preserve the previous application-data tree for rollback if installation fails; expose the safety-checkpoint filename for recovery.
+- [x] Exclude the dashboard bearer-token file and runtime log from backups and preserve the currently installed token/emergency-stop state during restore; runtime/host secrets remain outside the application-data archive.
+- [x] Exclude model binaries by default; model volume and active model files are never modified by application-data restore.
+- [x] Never delete Docker volumes, model directories or unrelated backups as part of backup/restore.
 
 ### 11. Integration and capability manager — High
 
@@ -209,15 +219,15 @@ The following capabilities extend the configuration work above. Their checklist 
 
 ### 12. Diagnostics and troubleshooting centre — Critical
 
-- [ ] Provide a consolidated health view for the backend, llama.cpp/model, Twitch, Streamer.bot and other implemented capabilities.
-- [ ] Show actionable connection details such as WebSocket connectivity, authentication state, subscription status, model readiness and recent inference failures where available.
+- [x] Provide a consolidated read-only health view for the backend, llama.cpp/model readiness, Streamer.bot reachability/capabilities and chatbot runtime.
+- [x] Show connection/reachability, authenticated runtime connection and capability-discovery state, plus model readiness; detailed inference-failure history remains a follow-up.
 - [ ] Surface recent errors with timestamps, affected component, severity and operator-focused remediation guidance.
 - [ ] Include resource and inference bottleneck indicators when reliable measurements are available.
-- [ ] Provide a safe diagnostic report that can be copied/exported for support.
-- [ ] Redact Twitch credentials, WebSocket/API tokens, authorization headers, private viewer content and other sensitive values from diagnostic output.
-- [ ] Distinguish current failures from historical warnings and avoid presenting stale status as live.
-- [ ] Include a safe self-check/test action for each supported subsystem; tests must not unexpectedly send public chat, execute real Streamer.bot actions or interrupt the running bot.
-- [ ] Keep diagnostics read-only by default; any repair action must describe its effect and require explicit operator initiation.
+- [x] Provide a safe diagnostic report in the dashboard with a copy-to-clipboard action.
+- [x] Redact credentials, tokens, authorization headers, viewer identifiers, chat text, model IDs and raw exception text from diagnostic output.
+- [x] Timestamp each generated diagnostic snapshot and separate current component state from recent audit events.
+- [x] Include an authenticated, read-only self-check of supported service readiness and connectivity; it does not send chat, execute actions or interrupt the runtime.
+- [x] Keep diagnostics read-only; no repair action is exposed in the diagnostics centre.
 
 ### 13. Prompt laboratory and response preview — High
 
@@ -232,15 +242,15 @@ The following capabilities extend the configuration work above. Their checklist 
 
 ### 14. Central permissions, action controls and emergency stop — Critical
 
-- [ ] Provide one central view of permissions and outbound capabilities, including Twitch chat output, event reactions, Streamer.bot actions, OBS-related actions, commands and memory writes where supported.
-- [ ] Show the scope and effect of every permission, with conservative defaults and explicit opt-in for potentially disruptive actions.
-- [ ] Provide a prominent global emergency stop that immediately blocks all outbound messages and external action side effects.
-- [ ] Keep the emergency stop distinct from Offline Test Mode: Offline mode is for controlled testing, while emergency stop is an operator override that takes precedence over normal operating modes.
-- [ ] Ensure the emergency stop remains active across reconnects and configuration/profile changes until the operator explicitly clears it.
-- [ ] Show clearly when the stop is active and which operations are being suppressed.
-- [ ] Ensure internal diagnostics and safe local testing remain available while outbound effects are blocked.
+- [x] Provide one central view of chat output, event reactions, allowlisted Streamer.bot actions, proactive messages, viewer-memory writes, stream context, Offline Test Mode and emergency-stop state.
+- [x] Show the scope/effect of each central permission; action execution remains disabled by default and restricted to explicit allowlist entries.
+- [x] Provide a persistent global emergency stop with a dashboard-wide warning banner; it blocks outbound chat and external Streamer.bot actions.
+- [x] Keep emergency stop distinct from Offline Test Mode; Offline mode may still produce local previews, while emergency stop overrides every outbound permission.
+- [x] Persist emergency-stop state in its own protected application-data file, independent of runtime reconnects and ordinary settings changes.
+- [x] Show active state in the System controls and persistent dashboard-wide alert; blocked operations are logged without exposing message content.
+- [x] Keep diagnostics and Offline local preview generation available while outbound effects are blocked.
 - [ ] Test races, reconnects, queued messages and pending actions so the stop cannot be bypassed by work already in progress.
-- [ ] Require explicit confirmation for clearing the emergency stop and for expanding high-impact permissions.
+- [x] Require exact typed confirmation to clear emergency stop; Streamer.bot actions retain per-action typed confirmation and allowlist checks.
 
 ### 15. Application update and migration manager — High
 
