@@ -7,6 +7,12 @@
 
 ## V1.1 implementation log
 
+### December 15, 2026 — Recovery boundary regression coverage
+
+- [x] Extend deployment recovery source-contract coverage for the stable-main checkout guard, backend-only Compose replacement, health verification and explicit absence of Compose teardown or volume removal.
+- [x] Confirm all capability implementation and test evidence paths registered by the capability manager exist in the repository.
+- [x] No tests were executed; these checks remain part of final validation.
+
 ### December 15, 2026 — Deployment checkpoint compatibility correction
 
 - [x] Run the pre-update checkpoint command from the staged candidate image, not the currently running backend. This allows upgrades from stable V1 installations that predate the V1.1 backup/update modules while keeping the live backend online.
