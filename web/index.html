@@ -571,7 +571,7 @@ function promptLabOverrides(instructions){
 async function runPromptPreview(candidate){
  const instructions=$("prompt-"+candidate.toLowerCase()).value;
  const result=await api("/api/v1/personality/preview",{method:"POST",body:JSON.stringify({message:$("prompt-lab-message").value,overrides:promptLabOverrides(instructions)})});
- $("prompt-output-"+candidate.toLowerCase()).textContent=result.preview+"\n\nModel: "+result.model;
+ $("prompt-output-"+candidate.toLowerCase()).textContent=result.preview+"\n\nModel: "+result.model+"\nEffective settings: "+JSON.stringify(result.effective_settings);
  $("prompt-effective-"+candidate.toLowerCase()).textContent=result.effective_prompt;
  return result;
 }
