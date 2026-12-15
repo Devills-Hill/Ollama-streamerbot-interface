@@ -2012,3 +2012,10 @@ Prompt draft mutations now use a shared re-entrant lock across read/modify/write
 - [x] Serialize the full application-data restore with dashboard configuration mutations so a concurrent settings, hardware, profile, model-selection or character-profile save cannot be lost during file replacement.
 - [x] Hold the runtime lifecycle lock across restore's stopped-runtime check and file replacement; serialize Start/Stop transitions on the same lock so the runtime cannot start midway through recovery.
 - [x] Add source-contract regression coverage for restore/configuration lock ordering and Start/Stop lifecycle serialization. Tests remain deferred to final validation; no deployment, merge to `main` or GitHub Actions.
+
+
+### December 15, 2026 — Sidebar typography and top spacing refinement
+
+- [x] Improve category heading readability with larger, heavier, higher-contrast labels across desktop and mobile navigation.
+- [x] Increase fixed sidebar top clearance to separate the brand from the Overview group and prevent crowding.
+- [x] Add UI source-contract coverage. Browser visual acceptance and automated regression execution remain pending; no deployment or merge to main.
