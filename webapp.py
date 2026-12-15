@@ -1023,6 +1023,7 @@ class Handler(BaseHTTPRequestHandler):
             overview = build_setup_overview(
                 DATA_DIR, safe_settings(), llama_check(),
                 tcp_check(STREAMERBOT_HOST, STREAMERBOT_PORT), snapshot, capabilities,
+                hardware=hardware_snapshot(DATA_DIR),
             )
             self.send_json(200, {"setup": overview})
         elif self.path == "/api/v1/emergency-stop":
@@ -1280,6 +1281,7 @@ class Handler(BaseHTTPRequestHandler):
                 overview = build_setup_overview(
                     DATA_DIR, safe_settings(), llama_check(),
                     tcp_check(STREAMERBOT_HOST, STREAMERBOT_PORT), snapshot, capabilities,
+                    hardware=hardware_snapshot(DATA_DIR),
                 )
                 if payload["action"] == "complete":
                     if payload["confirmation"] != "COMPLETE SETUP":
