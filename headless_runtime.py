@@ -828,6 +828,32 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         answer = llama_response_text(response).strip()
         return "" if not answer or answer == "[SKIP]" else answer[:180].strip()
 
+
+    def preview_offline_event_reaction(self, scene_name: str = "Setup preview scene") -> dict:
+        """Generate a synthetic OBS scene-change reaction without dispatching an external event."""
+        safe_scene = str(scene_name or "Setup preview scene").strip()[:80] or "Setup preview scene"
+        settings = dict(self.settings_provider())
+        settings["offline_mode"] = True
+        settings["chat_output_enabled"] = False
+        settings["event_reactions_enabled"] = True
+        settings["event_response_events_json"] = {"obs": ["SceneChanged"]}
+        answer = self._generate_scene_reaction(settings, safe_scene)
+        if not answer:
+            raise RuntimeError("The model returned no event-reaction preview.")
+        # Store only in the runtime's bounded in-memory preview; never call
+        # Streamer.bot, mutate viewer memory or alter live stream state.
+        self._record_offline_output("setup event reaction", answer)
+        return {
+            "event_type": "OBS.SceneChanged",
+            "scene_name": safe_scene,
+            "preview": answer,
+            "offline": True,
+            "external_effects": False,
+            "viewer_history_modified": False,
+            "stream_state_modified": False,
+        }
+
+
     def _maybe_react_to_event(self, source: str, event_type: str,
                               expected_generation: int | None = None,
                               event_data: dict[str, Any] | None = None) -> None:
