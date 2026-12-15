@@ -7,6 +7,13 @@
 
 ## V1.1 implementation log
 
+### December 15, 2026 — Settings apply timing and roadmap reconciliation
+
+- [x] Expose per-setting apply timing and explanation in the authenticated inventory, plus apply metadata in bulk save/reset API responses.
+- [x] Distinguish runtime reconnect, model reload, model-suitability-only, next inference, event, message, proactive check, memory operation, action and analytics sample.
+- [x] Correct the legacy global `num_ctx` classification: it is used for model suitability/compatibility, while actual llama.cpp server context is managed by the dedicated Hardware/Inference controls; it no longer falsely reports a service restart requirement.
+- [x] Reconcile roadmap entries against the existing settings inventory, validation, persistence, reset, import/export, model/hardware apply and deployment boundaries. Remaining implementation gaps are tracked separately from final validation.
+
 ### December 15, 2026 — Explicit response outcome analytics
 ### December 15, 2026 — Resource trend analytics
 
@@ -204,14 +211,15 @@
 
 - [x] Verify `SETTINGS_INVENTORY.md`, the authenticated generated settings inventory, and the dashboard's settings search/advanced inventory UI. The generated list is sourced from `SAFE_SETTINGS` and includes defaults, descriptions, types, enum options, bounds, read-only status, dedicated tab and restart metadata.
 - [x] Confirm secrets and host/container infrastructure are excluded from generic editable settings; event subscriptions and action allowlists remain controlled by purpose-built validated UI.
-- [ ] A repository-wide audit of every environment variable, startup option and setup prerequisite remains open; this is broader than the persisted `SAFE_SETTINGS` inventory and will be completed separately.
+- [x] Complete the repository-wide audit of environment variables, startup options and setup prerequisites in `SETTINGS_INVENTORY.md`, including Compose/Docker inputs, host startup/apply scripts, secrets, derived values and infrastructure boundaries.
 
 ### December 15, 2026 — Repository-wide settings and startup-input audit
 
 - [x] Reconcile the persisted `SAFE_SETTINGS` surface, dedicated dashboard controls, `.env.example`, Docker Compose environment, Dockerfile defaults, host startup/apply scripts and documented setup prerequisites.
 - [x] Expand `SETTINGS_INVENTORY.md` with a classified environment/startup/prerequisite matrix covering secrets, derived hardware/build metadata, model fallback values, inference startup inputs, Streamer.bot routing, web binding/auth policy, storage mounts, internal service routing, logging and host infrastructure.
 - [x] Confirm that only supported application settings belong in the dashboard editor; secrets, deployment topology, host GPU binding, mount paths and host prerequisites remain outside it. No arbitrary Compose or host-shell control is exposed.
-- [ ] Follow-up implementation remains for supported llama.cpp server options not yet represented by the hardware settings schema, and for explicit operator-facing restart/apply state across all configuration areas.
+- [x] Add explicit operator-facing apply timing to the generated settings inventory and save/reset API responses; the dashboard distinguishes next inference/event/message/memory/action, model suitability/reload and chatbot runtime restart.
+- [ ] Follow-up implementation remains for additional supported llama.cpp server options not yet represented by the hardware settings schema.
 
 ## Product goal
 
@@ -230,7 +238,7 @@ The UI must distinguish application configuration from host/container infrastruc
 - [x] Expose context size with selected-GGUF context-limit validation and available-memory-aware warnings.
 - [x] Show detected CPU, GPU, visible/container memory and VRAM where exposed; report desired/applied inference backend and allocation separately.
 - [x] Show inference performance/diagnostics when reported: prompt/generation throughput and token usage from llama.cpp timing/usage fields, aggregate latency and failures, bounded context usage, and CPU/GPU/container/disk resource indicators. Unreported token/timing fields remain explicitly unavailable rather than estimated.
-- [ ] Expose supported llama.cpp server/runtime options with descriptions, defaults, validation and compatibility checks.
+- [ ] Expose additional supported llama.cpp server/runtime options beyond the existing hardware controls, with descriptions, defaults, validation and compatibility checks.
 - [x] Clearly identify hardware settings that require llama.cpp restart and provide the controlled llama-only apply helper; the dashboard never restarts the backend or unrelated services.
 - [x] Never delete or recreate model/data volumes as part of applying hardware settings.
 
@@ -261,12 +269,12 @@ The UI must distinguish application configuration from host/container infrastruc
 
 ### 4. Twitch and Streamer.bot setup
 
-- [ ] Audit every Twitch and Streamer.bot setup value and expose all safe, application-owned settings in the dashboard.
-- [ ] Provide clear Twitch bot identity/login and credential setup/status, storing secrets securely and never displaying secret values after saving.
+- [x] Audit every Twitch and Streamer.bot setup value and expose all safe, application-owned settings in the dashboard; deployment-only secrets and host routing are classified in `SETTINGS_INVENTORY.md`.
+- [x] Expose the Twitch bot login identity and Streamer.bot connection status. Twitch/Streamer.bot authentication material remains managed by Streamer.bot or the private deployment environment and is never returned to the browser.
 - [x] Expose Streamer.bot WebSocket connection configuration and connection diagnostics.
 - [x] Expose chat output platform selection and explain the effects.
 - [x] Expose event subscriptions and per-event Number 5 responds choices, preserving their independent meanings.
-- [ ] Expose command/trigger configuration and supported placeholders with examples.
+- [x] Provide read-only command/trigger discovery, document the supported Number 5 request fields and direct the operator to Streamer.bot for command authoring and placeholder expansion; the dashboard does not claim to edit external definitions.
 - [x] Expose guarded action allowlists, central permission controls and safety defaults.
 - [x] Expose Offline Test Mode and explain exactly which outbound messages/actions are suppressed.
 - [x] Provide read-only connection checks and local preview controls that do not send unintended public chat or execute real actions.
@@ -321,36 +329,36 @@ The UI must distinguish application configuration from host/container infrastruc
 
 ### Consistent setting behaviour
 
-- [ ] Give every editable setting a clear name, plain-language description/tooltip, default, validation rules and sensible bounds.
-- [ ] Persist settings reliably and validate them both at the API boundary and when loading persisted configuration.
-- [ ] Indicate whether a change applies immediately, on the next inference, on reconnect, or after a service restart.
-- [ ] Provide explicit Save/Apply behaviour with clear success and failure feedback; avoid ambiguous silent saves.
-- [ ] Provide per-section and/or per-setting reset-to-default controls with confirmation where data may be lost.
-- [ ] Preserve unrelated settings when one setting is changed, reset, invalid or migrated.
-- [ ] Show the effective value when a configured value is overridden by hardware/model capability or a higher-priority setting.
-- [ ] Provide safe configuration export/import with schema versioning, validation, secret redaction and migration handling.
-- [ ] Keep configuration changes backward-compatible with existing installations and existing `.env`/persisted settings during migration.
-- [ ] Do not require the operator to hand-edit JSON for normal configuration.
+- [x] Give every editable setting a clear name, plain-language description, effective default, validation rules and sensible numeric/string bounds in the generated inventory.
+- [x] Persist settings atomically and validate them at the API boundary and when persisted configuration is loaded into the runtime.
+- [x] Indicate apply timing for every setting: next inference/event/message/memory/action, model suitability/reload or chatbot runtime restart.
+- [x] Provide explicit Save/Apply behaviour with clear success/failure feedback; no service is restarted automatically by a settings save.
+- [x] Provide per-setting reset-to-runtime-default controls in the complete inventory, with structured/read-only settings routed to their dedicated controls.
+- [x] Preserve unrelated settings when one setting is changed or reset; strict reads refuse to overwrite corrupt persisted JSON.
+- [ ] Show every effective value when a configured value is overridden by hardware/model capability or a higher-priority setting; hardware desired/applied and selected-model effective context are already shown, but a unified overview remains.
+- [x] Provide safe configuration export/import with schema versioning, validation, secret redaction, pre-import backup and migration handling.
+- [x] Keep configuration changes backward-compatible through additive data migrations and compatibility handling for existing persisted settings and deployment `.env` values.
+- [x] Do not require the operator to hand-edit JSON for normal configuration; structured event/action settings use dedicated controls.
 
 ### UI organisation and usability
 
-- [ ] Organise configuration into clear sections: System/Hardware, Models, Character, Personality/AI, Twitch, Streamer.bot, Memory, Network/Security and Diagnostics.
-- [ ] Use collapsible advanced sections so common settings remain approachable.
-- [ ] Add search/filter across settings, with results linking to the relevant control.
-- [ ] Add contextual help, examples, warnings and links between dependent settings.
-- [ ] Make all settings usable at desktop and mobile widths, keyboard accessible and compatible with existing dashboard styling.
-- [ ] Clearly distinguish editable controls from detected/read-only status.
-- [ ] Add a configuration overview showing unsaved changes, active configuration and restart-required changes.
+- [x] Organise configuration into clear tabs/sections for System/Hardware, Models, Character, Personality/AI, Twitch/Streamer.bot, Memory, Network/Security and Diagnostics.
+- [x] Use collapsible advanced inventory sections so common controls remain approachable.
+- [x] Add search/filter across the complete settings inventory; filtered results contain the corresponding editable control or a direct link to its dedicated tab.
+- [x] Add contextual descriptions, compatibility warnings, safety explanations and links to dedicated controls for structured settings.
+- [x] Implement responsive layouts and keyboard-labelled controls across the dashboard; desktop/mobile browser acceptance remains in the final validation checklist.
+- [x] Clearly distinguish editable controls from detected/read-only status and disable generic editing for structured/external settings.
+- [ ] Add a unified configuration overview showing unsaved changes, active configuration and all restart-required changes across sections.
 
 ### Safe application and infrastructure boundaries
 
-- [ ] Apply settings using the narrowest affected component; changing llama.cpp options must not restart the backend unless technically unavoidable and explicitly explained.
-- [ ] Provide a staged apply/rollback mechanism for settings that can make the inference service unavailable.
-- [ ] Validate candidate configuration before applying it and retain the last known-good configuration for rollback.
-- [ ] Never remove Docker volumes, model files, viewer data or backups during ordinary settings changes.
-- [ ] Keep Docker Compose topology, volume mounts, container privileges, host drivers, OS packages, firewall/router configuration and other host-level infrastructure outside ordinary application settings.
-- [ ] Where an infrastructure value has a safe application-level equivalent, expose only that supported abstraction and explain its limits.
-- [ ] Never imply that selecting a GPU in the UI installs drivers or changes host hardware support.
+- [x] Apply inference settings using the narrowest affected component: the host helper recreates only llama.cpp and leaves the backend untouched; ordinary saves never restart services automatically.
+- [x] Provide a staged inference apply/rollback mechanism that restores the last known-good llama.cpp settings when candidate startup or health validation fails.
+- [x] Validate the selected model, GGUF signature, context limit and candidate hardware settings before applying; retain and restore the last known-good applied settings on failure.
+- [x] Never remove Docker volumes, model files, viewer data or backups during ordinary settings changes.
+- [x] Keep Docker Compose topology, volume mounts, container privileges, host drivers, OS packages, firewall/router configuration and other host-level infrastructure outside ordinary application settings.
+- [x] Where an infrastructure value has a safe application-level equivalent, expose only the supported hardware/model abstraction and explain its limits.
+- [x] Never imply that selecting a GPU in the UI installs drivers or changes host hardware support.
 
 ## V1.1 — Operator experience, reliability and extensibility
 
