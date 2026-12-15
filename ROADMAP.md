@@ -4,6 +4,11 @@
 
 **Workflow boundary:** All development changes stay on `develop`. The operator's V1.1 test installation has been updated and backend startup health verified; remaining validation is tracked in `ROADMAP_V1.1.md`. No merge to `main` or GitHub Actions are used. Regression coverage is added as work is completed; only final validation/acceptance remains. No GitHub Actions are used.
 
+### December 15, 2026 — Backup restore coordinates all replaced data stores
+
+- [x] Serialize backup restore against viewer profile/history and conversation-memory writes, character continuity, prompt-draft mutations, usage analytics and scheduled-backup workers, in addition to configuration and runtime lifecycle operations.
+- [x] Reuse the stores' existing re-entrant locks and add regression coverage for the restore lock boundary. Automated tests remain pending; no deployment or `main` merge.
+
 ### December 15, 2026 — Finvista-inspired System workspace redesign
 
 - [x] Reorganise all 15 System-tab sections into a responsive 12-column workspace: compact operational/configuration panels use a two-column desktop layout, while information-dense sections (settings inventory, hardware, import/export, updates, analytics, diagnostics, backups and security) span the full width.
