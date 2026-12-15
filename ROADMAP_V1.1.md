@@ -96,6 +96,11 @@
 - [x] Reconcile the context-size roadmap entries against the existing implementation rather than duplicating it: the hardware UI exposes a bounded context control; `inspect_gguf_file()` reads the architecture-specific GGUF context length; the hardware dashboard displays selected-model metadata and memory warnings; and `/api/v1/hardware` rejects a saved context above a known selected-model limit.
 - [x] Mark both the user-facing context-size control and strict known-model-limit enforcement complete based on source evidence. Regression execution and browser/target-host acceptance remain pending by operator request.
 
+### December 15, 2026 — Network/access controls reconciliation
+
+- [x] Verify the existing dashboard-token rotation flow, one-time token display, external-environment-token limitation, optional IPv4/IPv6 CIDR allowlist, current-client lockout prevention, and explicit host-firewall boundary.
+- [x] Reconcile the corresponding roadmap entries as implemented. Full authentication-mode editing, endpoint injection/configuration and a complete secret-management audit remain outstanding; no claim that all networking/security work is complete.
+
 ## Product goal
 
 Make the dashboard the primary, understandable control surface for Number 5. Every application setting and supported setup choice should be discoverable in the UI, documented in plain language, validated, persisted, and clearly indicate whether it takes effect immediately or requires a controlled service restart.
@@ -185,11 +190,11 @@ The UI must distinguish application configuration from host/container infrastruc
 
 - [ ] Audit application-owned networking/security settings and expose safe supported options.
 - [ ] Expose dashboard access/authentication configuration and current access status.
-- [ ] Provide secure token management, including create/rotate/revoke flows where supported; never reveal stored tokens again.
-- [ ] Explain allowed network access and provide clear LAN-only/public-access warnings.
+- [x] Provide secure dashboard-token rotation where supported; the new token is shown once in the authenticated session, the previous token is invalidated, and environment-managed tokens require an external secret update. Separate create/revoke controls are not applicable to the current single-token model.
+- [x] Explain allowed network access and provide clear LAN-only/public-access warnings, including the distinction between the application CIDR allowlist and the host firewall.
 - [ ] Expose supported API endpoint configuration and diagnostics without allowing arbitrary unsafe endpoint injection.
-- [ ] Expose connection and security diagnostics useful for troubleshooting.
-- [ ] Provide guidance for host firewall/router rules, but do not claim the dashboard can change host firewall or router configuration unless a separately secured, explicitly supported integration exists.
+- [x] Expose connection and security diagnostics useful for troubleshooting through the diagnostics overview and network/access status controls.
+- [x] Provide guidance for host firewall/router rules without claiming the dashboard can change host firewall or router configuration.
 - [ ] Ensure secrets are stored securely, masked in responses/logs, and excluded from exports unless the owner explicitly requests a secure secret migration.
 
 ## Cross-cutting requirements
