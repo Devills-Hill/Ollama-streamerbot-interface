@@ -1913,3 +1913,10 @@ The isolated automated suite remains 650/650 passing, but that does not cover th
 - [x] Extend `tests/test_web_ui_contracts.py` with static contracts for the six primary tabs, five secondary navigation groups, all 30 workspace-link-to-panel mappings, unique workspace panel IDs, mobile navigation hooks, keyboard navigation and persisted workspace selection.
 - [x] Add a regression contract for invalid, removed or cross-tab session-persisted workspace IDs falling back to the valid default panel.
 - [ ] Execute the UI contract tests and full isolated suite during the planned final validation phase; tests were added but not run as part of this development-only pass.
+
+### December 15, 2026 — Validation checklist consolidation
+
+- [x] Reconcile duplicate browser-acceptance entries created by the successive sidebar/workspace refinements. Historical entries now point to one consolidated acceptance gate instead of repeating overlapping desktop/mobile/keyboard checks.
+- [x] Expand the single dashboard acceptance gate to cover all workspaces, desktop/tablet/mobile, screen readers, keyboard operation, session restoration including stale/cross-tab IDs, settings search, model management, viewer memory and System controls.
+- [x] Refresh the roadmap's outstanding validation count after consolidation: 28 unchecked validation/operator-acceptance items remain.
+- [ ] Complete the consolidated acceptance gate and remaining runtime, live-event, upgrade, backup/recovery and automated-suite validation. No tests or deployment performed as part of this roadmap cleanup.
