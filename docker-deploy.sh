@@ -61,6 +61,8 @@ recover_incomplete_deployment() {
   [[ "$CANDIDATE_IMAGE" =~ ^ollama-streamerbot-interface-backend:release-[a-f0-9]{7,40}-[0-9]{8}T[0-9]{6}Z$ ]] || fail "Candidate image reference in deployment state is invalid."
   [[ "$ROLLBACK_IMAGE" =~ ^ollama-streamerbot-interface-backend:rollback-[0-9]{8}T[0-9]{6}Z$ ]] || fail "Rollback image reference in deployment state is invalid."
   docker image inspect "$ROLLBACK_IMAGE" >/dev/null 2>&1 || fail "The retained rollback image is missing; no container or volume was changed."
+  command -v git >/dev/null 2>&1 || fail "Git is required for safe recovery."
+  [[ "$(git branch --show-current)" == "main" ]] || fail "Run recovery from the stable main branch so the previous Compose configuration is used."
   [[ -f .env ]] || fail "Missing .env; recovery cannot continue."
   command -v docker >/dev/null 2>&1 || fail "Docker Engine is not installed."
   docker info >/dev/null 2>&1 || fail "Docker Engine is unavailable or the current user lacks permission."
@@ -107,6 +109,10 @@ if ! git diff --quiet || ! git diff --cached --quiet; then
 fi
 info "Fetching the latest origin/main..."
 git fetch --prune origin main
+
+info "Release notes and compatibility information from fetched origin/main:"
+git cat-file -e FETCH_HEAD:CHANGELOG.md 2>/dev/null || fail "The fetched main branch has no CHANGELOG.md; refusing to deploy without release/compatibility notes."
+git show FETCH_HEAD:CHANGELOG.md | sed -n '1,180p'
 
 # Preserve unrelated untracked files. Block only incoming tracked-path collisions.
 mapfile -d '' -t UNTRACKED_PATHS < <(git ls-files --others --exclude-standard -z)
