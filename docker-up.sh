@@ -87,6 +87,20 @@ print("|".join(str(settings[key]) for key in ("tuning_mode", "backend_mode", "cp
 ' 2>/dev/null)" || fail "Could not read validated hardware settings from the backend data volume."
 IFS='|' read -r HARDWARE_TUNING HARDWARE_MODE HARDWARE_THREADS HARDWARE_GPU_LAYERS HARDWARE_CONTEXT <<< "$HARDWARE_SETTINGS"
 [[ "$HARDWARE_THREADS" =~ ^[0-9]+$ && "$HARDWARE_GPU_LAYERS" =~ ^[0-9]+$ && "$HARDWARE_CONTEXT" =~ ^[0-9]+$ ]] || fail "Dashboard hardware settings are invalid."
+
+docker compose exec -T backend python -c '
+import sys
+from pathlib import Path
+from model_manager import validate_repo_path, inspect_gguf_file
+root = Path("/models").resolve()
+path = (root / validate_repo_path(sys.argv[1])).resolve(strict=True)
+if not path.is_relative_to(root):
+    raise SystemExit("Selected model escapes the models volume.")
+metadata = inspect_gguf_file(path)
+limit = metadata.get("context_length")
+if isinstance(limit, int) and int(sys.argv[2]) > limit:
+    raise SystemExit(f"Configured context {sys.argv[2]} exceeds model limit {limit}.")
+' "$MODEL_FILE" "$HARDWARE_CONTEXT" >/dev/null || fail "Selected model metadata is invalid or configured context exceeds its declared limit."
 export LLAMA_THREADS="$HARDWARE_THREADS" LLAMA_GPU_LAYERS="$HARDWARE_GPU_LAYERS" LLAMA_CONTEXT_SIZE="$HARDWARE_CONTEXT"
 info "Using dashboard inference settings: mode=$HARDWARE_MODE threads=$LLAMA_THREADS GPU-layers=$LLAMA_GPU_LAYERS context=$LLAMA_CONTEXT_SIZE"
 
