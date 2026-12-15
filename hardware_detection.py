@@ -177,11 +177,18 @@ def mark_hardware_applied(data_dir: Path, settings: dict) -> None:
         raise
 
 
+def read_applied_hardware_settings(data_dir: Path) -> dict | None:
+    hardware = detect_hardware()
+    applied_payload = _read_config(Path(data_dir) / "inference-hardware-applied.json")
+    if applied_payload is None:
+        return None
+    return validate_hardware_settings(applied_payload.get("settings"), hardware)
+
+
 def hardware_snapshot(data_dir: Path) -> dict:
     hardware = detect_hardware()
     desired = read_hardware_settings(data_dir)
-    applied_payload = _read_config(Path(data_dir) / "inference-hardware-applied.json")
-    applied = applied_payload.get("settings") if applied_payload else None
+    applied = read_applied_hardware_settings(data_dir)
     return {
         "hardware": hardware,
         "desired": desired,
