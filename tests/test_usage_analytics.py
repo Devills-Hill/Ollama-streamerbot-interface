@@ -63,6 +63,26 @@ class UsageAnalyticsTests(unittest.TestCase):
             self.assertEqual(totals["generated_responses"], 0)
 
 
+    def test_legacy_daily_rows_render_new_counters_as_zero_and_max_latency_is_not_summed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / "usage-analytics.json"
+            from datetime import date, timedelta
+            import json
+            today = date.today()
+            path.write_text(json.dumps({
+                "schema_version": 1,
+                "days": {
+                    (today - timedelta(days=1)).isoformat(): {"inference_requests": 1, "inference_ms_max": 40},
+                    today.isoformat(): {"inference_requests": 1, "inference_ms_max": 90},
+                }
+            }), encoding="utf-8")
+            report = read_analytics(root, 7)
+            self.assertEqual(report["totals"]["inference_ms_max"], 90)
+            self.assertEqual(report["daily"][0]["generated_responses"], 0)
+            self.assertEqual(report["daily"][1]["delivered_messages"], 0)
+
+
     def test_analytics_history_can_be_deleted_with_confirmation(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
