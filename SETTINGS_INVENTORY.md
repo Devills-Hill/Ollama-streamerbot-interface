@@ -53,7 +53,7 @@ This document is the review reference for the dashboard's supported configuratio
 | `proactive_enabled` | Proactive behaviour | boolean | Central Permissions / Personality |
 | `usage_analytics_enabled` | Analytics/privacy | boolean | System analytics; opt-in and off by default |
 
-Types, effective defaults and supported enum values are served from the backend schema at runtime. The API validates values on write and again when persisted settings are loaded. The generic editor compares against the effective default, preserves unrelated settings, supports reset-to-runtime-default, and reports reconnect/restart requirements. The event-subscription JSON fields are intentionally not raw-editable in the inventory.
+Types, effective defaults and supported enum values are served from the backend schema at runtime. The API validates values on write and again when persisted settings are loaded. The generic editor compares against the effective default, preserves unrelated settings, supports reset-to-runtime-default, and reports the exact apply timing (next inference/event/message/memory/action, model reload, llama-only apply or chatbot runtime restart). The event-subscription JSON fields are intentionally not raw-editable in the inventory.
 
 ## Other dashboard-managed configuration
 
