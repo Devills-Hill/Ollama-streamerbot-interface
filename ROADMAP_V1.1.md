@@ -114,66 +114,66 @@ The UI must distinguish application configuration from host/container infrastruc
 
 ### 2. Model management
 
-- [ ] Provide UI selection and switching for installed GGUF models.
-- [ ] Provide model discovery/inspection, download, progress, cancellation, resume, checksum/integrity validation and safe removal controls.
-- [ ] Expose quantization/model metadata and explain relevant quality, memory and performance trade-offs.
-- [ ] Display each model's known context limits and validate configured context against the selected model.
+- [x] Provide UI selection and switching for installed GGUF models.
+- [x] Provide model discovery/inspection, download progress, cancellation/resume, integrity validation and confirmed safe removal controls.
+- [x] Expose quantization/model metadata and explain suitability, memory and performance trade-offs.
+- [x] Display each inspected GGUF's known context metadata and model suitability; configured context warnings are shown against detected memory limits. Strict per-model context enforcement remains a follow-up.
 - [ ] Expose model-specific supported parameters and distinguish model metadata from global inference settings.
-- [ ] Show model loading, readiness, failure and recovery status.
-- [ ] Make model selection persistent and provide clear recovery guidance if the selected file is missing or invalid.
-- [ ] Protect the active model and persistent model directory from accidental destructive operations; require explicit confirmation for removal and never remove a model merely because another model is selected.
+- [x] Show model loading, readiness, failure and recovery status.
+- [x] Make model selection persistent and provide clear recovery guidance if the selected file is missing or invalid.
+- [x] Protect the active model and persistent model directory; removal requires exact path confirmation and cannot remove the active model or a directory.
 
 ### 3. Character definition and identity
 
-- [ ] Add a dedicated Character/Identity editor for the model-independent Number 5 character definition.
-- [ ] Expose character name and short description.
-- [ ] Expose full character description, background and backstory.
-- [ ] Expose voice, speech style, vocabulary and tone guidance.
-- [ ] Expose optional catchphrases and phrases/behaviours to avoid, with repetition safeguards.
-- [ ] Expose likes, dislikes, interests and conversational preferences.
-- [ ] Expose explicit behavioural boundaries: what Number 5 should and should not do.
-- [ ] Support original example conversations/few-shot examples through a manageable UI.
-- [ ] Preserve the permanent core identity and safety boundaries as protected/system-owned instructions; owner customisation must remain subordinate and must not be able to disable safety constraints.
-- [ ] Preview the effective character definition and a sample response using the configured local model before saving/applying.
-- [ ] Version or back up character edits and provide restore-defaults/restore-previous-version controls.
+- [x] Add a dedicated Character/Identity editor for the model-independent Number 5 character definition.
+- [x] Expose character name and short description.
+- [x] Expose full character description, background and backstory.
+- [x] Expose voice, speech style, vocabulary and tone guidance.
+- [x] Expose optional catchphrases and phrases/behaviours to avoid, with prompt safeguards against repetitive use.
+- [x] Expose likes, dislikes, interests and conversational preferences.
+- [x] Expose explicit behavioural boundaries: what Number 5 should and should not do.
+- [x] Support original example conversations/few-shot examples through a manageable UI.
+- [x] Preserve the permanent core identity and safety boundaries as protected/system-owned instructions; owner customisation remains subordinate.
+- [x] Preview the effective character definition and sample response using the configured local model before applying.
+- [x] Version character edits and provide restore-defaults/restore-previous-version controls.
 
 ### 4. Twitch and Streamer.bot setup
 
 - [ ] Audit every Twitch and Streamer.bot setup value and expose all safe, application-owned settings in the dashboard.
 - [ ] Provide clear Twitch bot identity/login and credential setup/status, storing secrets securely and never displaying secret values after saving.
-- [ ] Expose Streamer.bot WebSocket connection configuration and connection diagnostics.
-- [ ] Expose chat output platform selection and explain the effects.
-- [ ] Expose event subscriptions and per-event Number 5 responds choices, preserving their independent meanings.
+- [x] Expose Streamer.bot WebSocket connection configuration and connection diagnostics.
+- [x] Expose chat output platform selection and explain the effects.
+- [x] Expose event subscriptions and per-event Number 5 responds choices, preserving their independent meanings.
 - [ ] Expose command/trigger configuration and supported placeholders with examples.
-- [ ] Expose guarded action allowlists, permission controls and safety defaults.
-- [ ] Expose Offline test mode and explain exactly which outbound messages/actions are suppressed.
-- [ ] Provide connection/test controls that do not send unintended public chat or execute real actions.
-- [ ] Keep secrets, authentication and action execution protected by validation, least privilege and explicit confirmation where appropriate.
+- [x] Expose guarded action allowlists, central permission controls and safety defaults.
+- [x] Expose Offline Test Mode and explain exactly which outbound messages/actions are suppressed.
+- [x] Provide read-only connection checks and local preview controls that do not send unintended public chat or execute real actions.
+- [x] Keep secrets outside browser responses, validate settings, default action execution off, and require explicit allowlisting and typed confirmation.
 
 ### 5. Memory and viewer intelligence
 
-- [ ] Audit all memory-related configuration and expose supported settings in the dashboard.
-- [ ] Expose short-term and long-term memory enablement and behaviour.
-- [ ] Expose memory retention/inactivity periods and explain expiry behaviour.
-- [ ] Expose per-viewer memory limits and bounded storage settings.
-- [ ] Expose summarisation/digest refresh and expiry behaviour where supported.
-- [ ] Expose recall behaviour and relevant-memory controls with understandable explanations.
-- [ ] Expose owner-curated facts, preferences, relationship context and continuity controls.
-- [ ] Provide clear per-viewer inspect/edit/delete controls and explain identity isolation.
-- [ ] Provide privacy controls, deletion/retention explanations and safe defaults.
-- [ ] Make it clear which memory settings affect existing stored data and require confirmation before destructive changes.
+- [x] Audit memory-related configuration and expose supported settings in the dashboard.
+- [x] Expose temporary stream memory and persistent per-viewer/long-term memory enablement and behaviour.
+- [x] Expose memory retention/inactivity periods and explain expiry behaviour.
+- [x] Expose per-viewer history limits and bounded digest/storage settings.
+- [x] Expose owner-managed digest refresh, pin/remove and retention/expiry behaviour.
+- [x] Expose recall behaviour and a per-viewer timeline/context preview with understandable explanations.
+- [x] Expose owner-curated facts, preferences, relationship context and character-continuity controls.
+- [x] Provide per-viewer inspect/edit/delete controls and explain numeric-ID identity isolation.
+- [x] Provide privacy controls, deletion/retention explanations and safe defaults.
+- [x] Explain which memory settings affect existing stored data and require confirmation before destructive deletion/reset operations.
 
 ### 6. AI behaviour and response generation
 
-- [ ] Audit all inference and response-generation settings and expose supported controls in the UI.
-- [ ] Expose temperature, Top P, Top K and repetition penalty with ranges, defaults and tooltips.
-- [ ] Expose inference timeout and explain the impact of longer requests.
-- [ ] Expose maximum response length/token limits.
-- [ ] Expose context-history sizing and explain its interaction with model context size.
-- [ ] Provide a safe, advanced prompt-configuration area for owner guidance while protecting system identity and safety instructions.
-- [ ] Expose event-reaction behaviour, master enablement, cooldowns and rate/hourly limits.
-- [ ] Expose supported proactive behaviour only where implemented, disabled by default and with rate limits.
-- [ ] Show the effective prompt/configuration in a privacy-safe diagnostic preview.
+- [x] Audit inference and response-generation settings and expose supported controls in the UI.
+- [x] Expose temperature, Top P, Top K and repetition penalty with ranges, defaults and tooltips.
+- [x] Expose inference timeout and explain the impact of longer requests.
+- [x] Expose maximum response length/token limits.
+- [x] Expose context-history sizing and explain its interaction with model context size.
+- [x] Provide a safe prompt laboratory and owner-guidance editor while protecting system identity and safety instructions.
+- [x] Expose event-reaction behaviour, master enablement, cooldowns and hourly limits.
+- [x] Expose supported proactive behaviour only where implemented, disabled by default and with rate limits.
+- [x] Show the effective prompt in an owner-only local preview without secrets or private viewer data.
 - [ ] Validate cross-setting compatibility and explain when a setting is ignored or constrained by the model/backend.
 
 ### 7. Networking, access and security
