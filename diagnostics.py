@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from collections import deque
 from datetime import datetime, timezone
+import math
 import os
 import re
 from pathlib import Path
@@ -172,6 +173,11 @@ def build_diagnostics(
     inference_failures = metric("inference_failures")
     average_latency = metric("inference_ms_average")
     maximum_latency = metric("inference_ms_max")
+    def speed_metric(name: str):
+        value = totals.get(name)
+        return round(float(value), 2) if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value) and value >= 0 else None
+    prompt_speed = speed_metric("prompt_tokens_per_second")
+    completion_speed = speed_metric("completion_tokens_per_second")
     inference_metrics = {
         "period_days": analytics.get("period_days", 14) if isinstance(analytics, dict) else 14,
         "requests": inference_requests,
@@ -183,6 +189,8 @@ def build_diagnostics(
         "completion_tokens": metric("completion_tokens"),
         "token_count": metric("token_count"),
         "token_reports": metric("token_reports"),
+        "prompt_tokens_per_second": prompt_speed,
+        "completion_tokens_per_second": completion_speed,
         "available": inference_requests > 0,
         "note": "Aggregate metrics are available only when usage analytics is enabled; token counts depend on llama.cpp reporting usage.",
     }
