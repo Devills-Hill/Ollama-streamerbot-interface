@@ -5,6 +5,7 @@ import json
 import os
 import re
 import tempfile
+import threading
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -12,6 +13,7 @@ from pathlib import Path
 SCHEMA_VERSION = 1
 MAX_HISTORY = 10
 MAX_DRAFTS = 100
+_STORE_LOCK = threading.RLock()
 PROMPT_FIELDS = {
     "custom_instructions", "personality_state", "personality_preset",
     "personality_intensity", "trait_curiosity", "trait_humour", "trait_enthusiasm",
@@ -90,22 +92,22 @@ def _validated_history(value: object) -> list[dict]:
 
 
 def create_prompt_draft(data_dir: Path, name: str, overrides: dict) -> dict:
-    directory = _directory(data_dir)
-    clean_name, clean_overrides = _clean(name, overrides)
-    existing = sum(1 for path in directory.glob("*.json")
-                   if not path.is_symlink() and re.fullmatch(r"[a-f0-9]{12}\.json", path.name))
-    if existing >= MAX_DRAFTS:
-        raise ValueError(f"Prompt draft limit reached ({MAX_DRAFTS}). Delete an old draft before creating another.")
-    identifier = uuid.uuid4().hex[:12]
-    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    result = {
-        "schema_version": SCHEMA_VERSION, "id": identifier, "name": clean_name,
-        "created_at": now, "updated_at": now, "version": 1,
-        "history": [], "overrides": clean_overrides,
-    }
-    _write(directory / f"{identifier}.json", result)
-    return result
-
+    with _STORE_LOCK:
+        directory = _directory(data_dir)
+        clean_name, clean_overrides = _clean(name, overrides)
+        existing = sum(1 for path in directory.glob("*.json")
+                       if not path.is_symlink() and re.fullmatch(r"[a-f0-9]{12}\\.json", path.name))
+        if existing >= MAX_DRAFTS:
+            raise ValueError(f"Prompt draft limit reached ({MAX_DRAFTS}). Delete an old draft before creating another.")
+        identifier = uuid.uuid4().hex[:12]
+        now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        result = {
+            "schema_version": SCHEMA_VERSION, "id": identifier, "name": clean_name,
+            "created_at": now, "updated_at": now, "version": 1,
+            "history": [], "overrides": clean_overrides,
+        }
+        _write(directory / f"{identifier}.json", result)
+        return result
 
 def read_prompt_draft(data_dir: Path, draft_id: str) -> dict:
     directory = _directory(data_dir)
@@ -126,42 +128,40 @@ def read_prompt_draft(data_dir: Path, draft_id: str) -> dict:
 
 
 def update_prompt_draft(data_dir: Path, draft_id: str, name: str, overrides: dict) -> dict:
-    current = read_prompt_draft(data_dir, draft_id)
-    clean_name, clean_overrides = _clean(name, overrides)
-    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    history = current["history"] + [
-        _history_entry(current["version"], current["updated_at"], current["name"], current["overrides"])
-    ]
-    history = history[-MAX_HISTORY:]
-    updated = {
-        **current, "name": clean_name, "overrides": clean_overrides,
-        "version": current["version"] + 1, "updated_at": now, "history": history,
-    }
-    _write(_directory(data_dir) / f"{current['id']}.json", updated)
-    return updated
-
+    with _STORE_LOCK:
+        current = read_prompt_draft(data_dir, draft_id)
+        clean_name, clean_overrides = _clean(name, overrides)
+        now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        history = (current["history"] + [
+            _history_entry(current["version"], current["updated_at"], current["name"], current["overrides"])
+        ])[-MAX_HISTORY:]
+        updated = {
+            **current, "name": clean_name, "overrides": clean_overrides,
+            "version": current["version"] + 1, "updated_at": now, "history": history,
+        }
+        _write(_directory(data_dir) / f"{current['id']}.json", updated)
+        return updated
 
 def restore_prompt_draft_version(data_dir: Path, draft_id: str, version: int, confirmation: str) -> dict:
-    current = read_prompt_draft(data_dir, draft_id)
-    if confirmation != f"RESTORE PROMPT {current['id']} VERSION {version}":
-        raise PermissionError("Type the exact RESTORE PROMPT <id> VERSION <version> confirmation.")
-    if isinstance(version, bool) or not isinstance(version, int):
-        raise ValueError("Prompt draft version must be an integer.")
-    selected = next((item for item in current["history"] if item["version"] == version), None)
-    if selected is None:
-        raise LookupError("That prompt draft version is no longer available.")
-    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    history = current["history"] + [
-        _history_entry(current["version"], current["updated_at"], current["name"], current["overrides"])
-    ]
-    restored = {
-        **current, "name": selected["name"], "overrides": dict(selected["overrides"]),
-        "version": current["version"] + 1, "updated_at": now,
-        "history": history[-MAX_HISTORY:],
-    }
-    _write(_directory(data_dir) / f"{current['id']}.json", restored)
-    return restored
-
+    with _STORE_LOCK:
+        current = read_prompt_draft(data_dir, draft_id)
+        if confirmation != f"RESTORE PROMPT {current['id']} VERSION {version}":
+            raise PermissionError("Type the exact RESTORE PROMPT <id> VERSION <version> confirmation.")
+        if isinstance(version, bool) or not isinstance(version, int):
+            raise ValueError("Prompt draft version must be an integer.")
+        selected = next((item for item in current["history"] if item["version"] == version), None)
+        if selected is None:
+            raise LookupError("That prompt draft version is no longer available.")
+        now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        history = (current["history"] + [
+            _history_entry(current["version"], current["updated_at"], current["name"], current["overrides"])
+        ])[-MAX_HISTORY:]
+        restored = {
+            **current, "name": selected["name"], "overrides": dict(selected["overrides"]),
+            "version": current["version"] + 1, "updated_at": now, "history": history,
+        }
+        _write(_directory(data_dir) / f"{current['id']}.json", restored)
+        return restored
 
 def list_prompt_drafts(data_dir: Path) -> list[dict]:
     directory = _directory(data_dir)
@@ -185,9 +185,11 @@ def list_prompt_drafts(data_dir: Path) -> list[dict]:
 
 
 def delete_prompt_draft(data_dir: Path, draft_id: str, confirmation: str) -> None:
-    directory = _directory(data_dir)
-    identifier = _id(draft_id)
-    if confirmation != f"DELETE PROMPT {identifier}":
-        raise PermissionError("Type the exact DELETE PROMPT <id> confirmation.")
-    read_prompt_draft(data_dir, identifier)
-    (directory / f"{identifier}.json").unlink()
+    with _STORE_LOCK:
+        directory = _directory(data_dir)
+        identifier = _id(draft_id)
+        if confirmation != f"DELETE PROMPT {identifier}":
+            raise PermissionError("Type the exact DELETE PROMPT <id> confirmation.")
+        read_prompt_draft(data_dir, identifier)
+        (directory / f"{identifier}.json").unlink()
+
