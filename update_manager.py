@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 
 from backup_manager import create_backup, list_backups
+from migration_manager import migration_status
 
 
 def update_status(data_dir: Path) -> dict:
@@ -16,11 +17,13 @@ def update_status(data_dir: Path) -> dict:
             version = "unknown"
     backup_dir = Path(data_dir) / "backups"
     backups = list_backups(data_dir) if backup_dir.exists() else []
+    migrations = migration_status(data_dir)
     return {
         "version": version,
         "branch": os.environ.get("APP_BRANCH", "unknown"),
         "commit": os.environ.get("APP_COMMIT", "unknown"),
-        "configuration_schema": 1,
+        "configuration_schema": migrations["current_version"],
+        "migrations": migrations,
         "last_backup": backups[0] if backups else None,
         "release_check": "not_configured",
         "update_available": None,
