@@ -183,7 +183,7 @@ def rotate_dashboard_token() -> str:
     fd, temporary = tempfile.mkstemp(prefix=".web-ui-token-", dir=DATA_DIR)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            handle.write(token + "\\n")
+            handle.write(token + "\n")
             handle.flush()
             os.fsync(handle.fileno())
         os.chmod(temporary, 0o600)
