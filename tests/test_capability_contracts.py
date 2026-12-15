@@ -14,6 +14,7 @@ class CapabilityContractTests(unittest.TestCase):
         self.assertIn("model-manager", by_id)
         self.assertIn("streamerbot-actions", by_id)
         self.assertTrue(all(item["schema_version"] == 1 for item in manifests))
+        self.assertTrue(all(item["compatibility"]["minimum_app_version"] == "1.0.0" for item in manifests))
         self.assertTrue(all(
             dependency in by_id
             for item in manifests for dependency in item["dependencies"]
