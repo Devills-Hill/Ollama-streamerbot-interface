@@ -11,23 +11,13 @@ class WebUIContractTests(unittest.TestCase):
 
     def test_primary_v11_controls_are_present(self):
         required_ids = (
-            "configuration-overview-refresh",
-            "configuration-overview",
-            "advanced-settings-search",
-            "advanced-settings-save",
-            "settings-compatibility",
-            "hardware-save",
-            "profile-apply",
-            "permissions-save",
-            "emergency-stop-toggle",
-            "update-refresh",
-            "analytics-refresh",
-            "capabilities-refresh",
-            "backup-create",
-            "setup-event-preview",
-            "setup-event-preview-result",
-            "security-access-status",
-            "dashboard-token-rotate",
+            "configuration-overview-refresh", "configuration-overview",
+            "advanced-settings-search", "advanced-settings-save",
+            "settings-compatibility", "hardware-save", "profile-apply",
+            "permissions-save", "emergency-stop-toggle", "update-refresh",
+            "analytics-refresh", "capabilities-refresh", "backup-create",
+            "setup-event-preview", "setup-event-preview-result",
+            "security-access-status", "dashboard-token-rotate",
         )
         for element_id in required_ids:
             with self.subTest(element_id=element_id):
@@ -58,16 +48,12 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn('role="status"', self.html)
         self.assertIn('aria-live="polite"', self.html)
 
-
     def test_sidebar_workspace_links_resolve_to_unique_panels(self):
         nav_start = self.html.index('<nav class="tabs"')
         nav_end = self.html.index("</nav>", nav_start)
         nav = self.html[nav_start:nav_end]
         links = re.findall(r'data-workspace-panel-link="([^"]+)"', nav)
-        panels = re.findall(
-            r'<section\b(?=[^>]*\bdata-workspace-panel)([^>]*)>',
-            self.html,
-        )
+        panels = re.findall(r'<section\b(?=[^>]*\bdata-workspace-panel)([^>]*)>', self.html)
         panel_ids = [
             match.group(1)
             for attributes in panels
@@ -75,7 +61,7 @@ class WebUIContractTests(unittest.TestCase):
         ]
         self.assertEqual(len(links), 31)
         self.assertEqual(len(links), len(set(links)))
-        self.assertEqual(len(panel_ids), 31)  # includes the Overview setup wizard
+        self.assertEqual(len(panel_ids), 31)
         self.assertEqual(len(panel_ids), len(set(panel_ids)))
         self.assertEqual(set(links), set(panel_ids))
 
@@ -105,17 +91,22 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn("font-weight:900", self.html)
         self.assertIn("#dashboard>.tabs{padding-top:126px}", self.html)
 
-        def test_sidebar_category_items_are_indented_under_larger_headings(self):
+    def test_sidebar_category_items_are_indented_under_larger_headings(self):
         self.assertIn("Sidebar category hierarchy: stronger titles and indented destinations", self.html)
         self.assertIn("font-size:.88rem;font-weight:950", self.html)
         self.assertIn("width:calc(100% - 12px);margin-left:12px;padding-left:15px", self.html)
         self.assertIn(".workspace-subnav .system-nav-group{padding-left:8px}", self.html)
 
-def test_sidebar_workspace_navigation_is_always_visible_and_responsive(self):
+    def test_sidebar_workspace_navigation_is_always_visible_and_responsive(self):
         self.assertIn("Always-visible, category-first navigation", self.html)
         self.assertIn("@media(max-width:860px)", self.html)
         self.assertIn('sessionStorage.setItem("nr5-active-workspace-panel-"+tab,target.id)', self.html)
         self.assertNotIn('nav.hidden=nav.dataset.workspaceSubnav!==active', self.html)
+
+    def test_streamerbot_capability_refresh_polls_until_discovery_finishes(self):
+        self.assertIn('while(result.status==="refreshing"&&polls<40)', self.html)
+        self.assertIn('window.setTimeout(resolve,1500)', self.html)
+        self.assertIn('Discovery is taking longer than expected.', self.html)
 
 
 if __name__ == "__main__":
