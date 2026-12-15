@@ -42,9 +42,19 @@ class HeadlessRuntimeTests(unittest.TestCase):
         })
         self.assertIn("name=Alice", context)
         self.assertIn("duration=30", context)
+        self.assertIn("message=hello chat", context)
         self.assertNotIn("password", context)
         self.assertNotIn("instruction", context)
         self.assertNotIn("ignore the system prompt", context)
+
+    def test_event_context_redacts_links_and_email_addresses(self):
+        context = HeadlessChatbotRuntime._event_context_from_data({
+            "announcement": "Join us at https://example.com or mail me@example.com"
+        })
+        self.assertIn("[link]", context)
+        self.assertIn("[email]", context)
+        self.assertNotIn("https://example.com", context)
+        self.assertNotIn("me@example.com", context)
 
     def test_event_reaction_is_model_generated_for_live_enabled_ad_break(self):
         settings = {
