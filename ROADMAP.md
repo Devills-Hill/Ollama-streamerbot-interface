@@ -2030,3 +2030,8 @@ Prompt draft mutations now use a shared re-entrant lock across read/modify/write
 - [x] Increase desktop category labels to a more prominent 0.88rem, heavier weight and clearer line spacing; slightly enlarge mobile category labels as well.
 - [x] Indent each destination beneath its category heading on desktop and mobile, making the title-to-items hierarchy visually explicit without changing navigation behaviour.
 - [x] Add source-contract regression coverage for the heading scale and nested indentation. Browser visual acceptance and automated regression execution remain pending; no deployment, merge to main or GitHub Actions.
+
+
+### December 15, 2026 — Streamer.bot capability refresh collision fix
+
+The dashboard had two top-level functions named `refreshCapabilities`. JavaScript function-declaration hoisting caused the later general product-capabilities implementation to replace the Streamer.bot discovery implementation, so the Streamer.bot status, commands and triggers never received their API response. Renamed the Streamer.bot function and all of its call sites, removed the duplicate startup invocation, and made empty inventories report an explicit zero count. Added a static regression contract; tests and browser acceptance remain in the final validation phase. No deployment, merge to `main` or GitHub Actions.
