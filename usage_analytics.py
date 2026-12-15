@@ -164,7 +164,10 @@ def read_analytics(data_dir: Path, days: int = 14) -> dict:
         for key in totals:
             value = entry.get(key, 0)
             if isinstance(value, int) and not isinstance(value, bool):
-                totals[key] += value
+                if key == "inference_ms_max":
+                    totals[key] = max(totals[key], value)
+                else:
+                    totals[key] += value
     totals["inference_ms_average"] = (
         round(totals["inference_ms_total"] / totals["inference_requests"])
         if totals["inference_requests"] else 0
