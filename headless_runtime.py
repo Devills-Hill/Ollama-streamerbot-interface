@@ -27,7 +27,7 @@ from viewer_conversation_memory import append_viewer_message, format_viewer_conv
 from channel_conversation_memory import append_channel_message, clear_channel_digest, format_channel_context
 from runtime_settings import validate_local_llama_url
 from safety_controls import OUTBOUND_EFFECT_LOCK, emergency_stop_active
-from usage_analytics import record_action, record_chat_output, record_inference, record_offline_preview
+from usage_analytics import record_action, record_chat_output, record_chat_received, record_inference, record_offline_preview
 from character_profile import build_character_guidance, read_character_profile
 
 
@@ -1257,6 +1257,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             if generation != self.session_generation:
                 return
             self._chat_messages_seen += 1
+        self._record_usage(record_chat_received)
         # Every valid channel message enters the transcript, not only @mentions.
         viewer_id = self.extract_twitch_user_id(source, chatter, data)
         if viewer_id and settings.get("viewer_memory_enabled") is True and not offline_mode:
