@@ -241,6 +241,23 @@ class WebSettingsTests(unittest.TestCase):
         self.assertLess(backup, apply_write)
         self.assertEqual(block.count("with SETTINGS_LOCK:"), 1)
 
+    def test_remaining_configuration_mutations_share_dashboard_lock(self):
+        source = (Path(__file__).resolve().parents[1] / "webapp.py").read_text(encoding="utf-8")
+        cases = [
+            ('if self.path == "/api/v1/models/parameters":', "parameters = save_model_parameters("),
+            ('if self.path == "/api/v1/character/profile":', "result = save_character_profile(DATA_DIR, payload)"),
+            ('if self.path == "/api/v1/character/profile/restore":', "result = restore_character_profile_version("),
+            ('if self.path == "/api/v1/hardware":', "settings = save_hardware_settings("),
+        ]
+        for route_marker, mutation in cases:
+            with self.subTest(route=route_marker):
+                start = source.index(route_marker)
+                end = source.find('if self.path == "', start + len(route_marker))
+                block = source[start:end if end >= 0 else len(source)]
+                lock = block.index("with SETTINGS_LOCK:")
+                write = block.index(mutation)
+                self.assertLess(lock, write)
+
     def test_only_allowlisted_settings_are_exposed(self):
         webapp.SETTINGS_FILE.write_text(
             '{"bot_login":"saint_prototype_nr5","stream_password":"secret","action_allowlist_json":"[]","unknown_secret":"hidden"}',
