@@ -589,11 +589,17 @@ def hardware_dashboard_snapshot() -> dict:
     if selected:
         try:
             metadata = inspect_local_model(selected)
-            snapshot["selected_model"] = metadata
+            model_overrides = read_model_parameters(DATA_DIR, selected)
+            effective_context = model_overrides.get("num_ctx", snapshot["desired"]["context_size"])
+            snapshot["selected_model"] = {**metadata, "effective_context": effective_context}
             limit = metadata.get("context_length")
             if isinstance(limit, int) and snapshot["desired"]["context_size"] > limit:
                 snapshot["warnings"].append(
                     f"Configured context {snapshot['desired']['context_size']} exceeds the selected GGUF context limit of {limit}."
+                )
+            if effective_context > snapshot["desired"]["context_size"]:
+                snapshot["warnings"].append(
+                    f"Model-specific context {effective_context} exceeds the llama.cpp server context {snapshot['desired']['context_size']}."
                 )
         except (OSError, ValueError):
             snapshot["selected_model"] = {"path": selected, "inspection": "unavailable"}
@@ -608,9 +614,15 @@ def validate_hardware_for_selected_model(payload: object) -> dict:
     if selected:
         metadata = inspect_local_model(selected)
         limit = metadata.get("context_length")
+        model_overrides = read_model_parameters(DATA_DIR, selected)
+        model_context = model_overrides.get("num_ctx")
         if isinstance(limit, int) and settings["context_size"] > limit:
             raise ValueError(
                 f"Context size {settings['context_size']} exceeds the selected model limit of {limit} tokens."
+            )
+        if isinstance(model_context, int) and model_context > settings["context_size"]:
+            raise ValueError(
+                f"Model-specific context {model_context} exceeds the proposed llama.cpp server context {settings['context_size']}."
             )
     return settings
 
@@ -1529,8 +1541,11 @@ class Handler(BaseHTTPRequestHandler):
                 if not active_model:
                     raise ValueError("Select a GGUF model before configuring model-specific parameters.")
                 metadata = inspect_local_model(active_model)
+                model_limit = metadata.get("context_length")
+                server_context = read_hardware_settings(DATA_DIR)["context_size"]
+                effective_limit = min(model_limit, server_context) if isinstance(model_limit, int) else server_context
                 parameters = save_model_parameters(
-                    DATA_DIR, active_model, payload["parameters"], metadata.get("context_length"),
+                    DATA_DIR, active_model, payload["parameters"], effective_limit,
                 )
                 append_audit_event("model_parameters_updated", {"model": active_model, "keys": sorted(parameters)})
                 self.send_json(200, {"model": active_model, "parameters": parameters, "context_limit": metadata.get("context_length")})
@@ -2078,8 +2093,9 @@ class Handler(BaseHTTPRequestHandler):
                 limit = metadata.get("context_length")
                 model_overrides = read_model_parameters(DATA_DIR, payload["path"])
                 effective_context = model_overrides.get("num_ctx", context)
-                if isinstance(limit, int) and effective_context > limit:
-                    raise ValueError(f"Selected model supports {limit} context tokens; reduce the global or model-specific context before selecting it.")
+                effective_limit = min(limit, context) if isinstance(limit, int) else context
+                if effective_context > effective_limit:
+                    raise ValueError(f"Selected model supports a context limit of {effective_limit}; reduce the global or model-specific context before selecting it.")
                 self.send_json(200, save_model_selection(payload))
                 return
             if self.path == "/api/v1/models/download":
