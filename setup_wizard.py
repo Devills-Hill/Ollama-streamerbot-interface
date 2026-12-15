@@ -81,8 +81,8 @@ def build_setup_overview(
     selected_events = sum(len(items) for items in events.values() if isinstance(items, list)) if isinstance(events, dict) else 0
     model_ready = llama.get("connected") is True
     streamerbot_ready = runtime.get("connected") is True
-    bot_login_ready = bool(str(settings.get("bot_login", "")).strip())
-    character_ready = bool(settings.get("personality_preset") or settings.get("custom_instructions"))
+    bot_login_ready = bool(str(settings.get("bot_login", "saint_prototype_nr5")).strip())
+    character_ready = bool(settings.get("personality_preset", "Johnny 5-inspired") or settings.get("custom_instructions", ""))
     steps = [
         {"id": "inference", "title": "Local inference and model", "state": "ready" if model_ready else "attention",
          "detail": "A model is loaded and ready." if model_ready else "Select a GGUF model and wait for llama.cpp readiness.",
