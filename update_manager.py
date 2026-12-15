@@ -8,6 +8,14 @@ from backup_manager import create_backup, list_backups
 from migration_manager import migration_status
 
 
+def read_release_notes(path: Path | None = None) -> str:
+    source = Path(path) if path is not None else Path(__file__).parent / "CHANGELOG.md"
+    try:
+        return source.read_text(encoding="utf-8")[:12000]
+    except OSError:
+        return "Release notes are not available in this installed build."
+
+
 def update_status(data_dir: Path) -> dict:
     version = os.environ.get("APP_VERSION", "").strip()
     if not version:
@@ -27,7 +35,9 @@ def update_status(data_dir: Path) -> dict:
         "last_backup": backups[0] if backups else None,
         "release_check": "not_configured",
         "update_available": None,
-        "release_source_note": "Remote release checks are disabled until an authenticated private-repository release source is configured.",
+        "release_source_note": "Remote version checks are disabled. The host deployment script displays CHANGELOG.md from the fetched origin/main branch before building or replacing the backend.",
+        "release_notes": read_release_notes(),
+        "release_notes_source": "Installed build CHANGELOG.md; candidate notes are read from fetched origin/main by the host deployment script.",
         "update_method": "operator_initiated",
         "automatic_deployment": False,
         "github_actions_used": False,
