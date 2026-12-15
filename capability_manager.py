@@ -1,0 +1,89 @@
+"""Read-only capability registry and dependency/status explanation."""
+from __future__ import annotations
+
+import json
+
+
+def _json_list(value: object) -> list:
+    try:
+        result = json.loads(value) if isinstance(value, str) else value
+        return result if isinstance(result, list) else []
+    except (TypeError, ValueError):
+        return []
+
+
+def build_capability_manifest(
+    settings: dict, llama: dict, streamerbot: dict, runtime: dict,
+    discovery: dict, emergency_stop: bool,
+) -> dict:
+    inference_ready = llama.get("connected") is True
+    bot_ready = runtime.get("connected") is True
+    offline = settings.get("offline_mode") is True
+    chat_permission = settings.get("chat_output_enabled", True) is True
+    action_permission = settings.get("action_execution_enabled") is True
+    event_permission = settings.get("event_reactions_enabled") is True
+    action_ids = _json_list(settings.get("action_allowlist_json", "[]"))
+    events = _json_list(settings.get("stream_events_json", "[]"))
+    response_events = settings.get("event_response_events_json", "{}")
+    try:
+        response_events = json.loads(response_events) if isinstance(response_events, str) else response_events
+    except (TypeError, ValueError):
+        response_events = {}
+    selected_response_count = (
+        sum(len(value) for value in response_events.values() if isinstance(value, list))
+        if isinstance(response_events, dict) else 0
+    )
+    discovered = discovery.get("capabilities", {}) if isinstance(discovery, dict) else {}
+    names = sorted(str(key) for key in discovered)[:100]
+    items = []
+
+    def add(identifier, title, enabled, available, dependencies, control, description, blocked=None):
+        state = "blocked" if enabled and not available else ("active" if enabled else ("available" if available else "unavailable"))
+        items.append({
+            "id": identifier, "title": title, "state": state,
+            "enabled": bool(enabled), "available": bool(available),
+            "dependencies": dependencies, "control": control,
+            "description": description, "blocked_reason": blocked or "",
+        })
+
+    add("local-inference", "Local llama.cpp inference", inference_ready, True, [],
+        "Models", "Local model server readiness and loaded model availability.")
+    add("twitch-chat-output", "Twitch/chat output", chat_permission and not offline and not emergency_stop,
+        inference_ready and bot_ready and not emergency_stop and not offline,
+        ["local-inference", "streamerbot-connection"], "Central permissions",
+        "Replies are sent only when chat output is allowed, runtime is connected and no safety override is active.",
+        "Emergency stop is active." if emergency_stop else ("Offline Test Mode is active." if offline else "Inference or Streamer.bot connection is unavailable."))
+    add("streamerbot-connection", "Streamer.bot connection", bot_ready,
+        streamerbot.get("connected") is True, [], "Streamer.bot",
+        "Authenticated WebSocket and subscription readiness.")
+    add("event-reactions", "Streamer.bot event reactions", event_permission and selected_response_count > 0 and not emergency_stop,
+        bot_ready and bool(events), ["streamerbot-connection"], "Central permissions",
+        f"{selected_response_count} response event(s) configured; {len(events)} event subscription group(s).",
+        "Emergency stop is active." if emergency_stop else "Enable event reactions and select response events.")
+    add("obs-events", "OBS event integration", bool(events) and bot_ready,
+        bot_ready and bool(events), ["streamerbot-connection"], "Streamer.bot",
+        "OBS and other subscribed events are delivered through Streamer.bot.")
+    add("streamerbot-actions", "Allowlisted Streamer.bot actions", action_permission and bool(action_ids) and not emergency_stop and not offline,
+        bot_ready and bool(action_ids) and not emergency_stop and not offline,
+        ["streamerbot-connection"], "Central permissions",
+        f"{len(action_ids)} allowlisted action(s); each execution requires explicit confirmation.",
+        "Emergency stop or Offline Test Mode blocks actions." if emergency_stop or offline else "No allowlisted actions or Streamer.bot connection.")
+    add("viewer-memory", "Viewer memory", settings.get("viewer_memory_enabled") is True,
+        True, [], "Central permissions", "Owner-controlled viewer memory with configured retention.")
+    add("stream-memory", "Temporary stream memory", settings.get("stream_memory_enabled") is True,
+        True, [], "Central permissions", "Ephemeral stream topic and context memory.")
+    add("proactive-messages", "Proactive messages", settings.get("proactive_enabled") is True and chat_permission and not offline and not emergency_stop,
+        inference_ready and bot_ready and chat_permission and not offline and not emergency_stop,
+        ["local-inference", "streamerbot-connection", "twitch-chat-output"], "Central permissions",
+        "Rate-limited proactive chat output; disabled by default.",
+        "Blocked by chat output, Offline Test Mode or emergency stop." if not chat_permission or offline or emergency_stop else "Inference or Streamer.bot connection is unavailable.")
+    add("offline-test", "Offline Test Mode", offline, True, [], "System",
+        "Local previews and event reactions without public chat or external actions.")
+    add("emergency-stop", "Global emergency stop", emergency_stop, True, [], "System",
+        "Persistent operator override blocking all outbound chat and external actions.")
+    return {
+        "discovery_status": discovery.get("status", "unknown") if isinstance(discovery, dict) else "unknown",
+        "discovered_capability_names": names,
+        "capabilities": items,
+        "safe_to_inspect": True,
+    }
