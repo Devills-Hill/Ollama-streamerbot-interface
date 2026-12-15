@@ -42,6 +42,9 @@ from streamerbot_protocol import StreamerBotProtocol
 from backup_manager import create_backup, inspect_backup, list_backups, restore_backup
 from diagnostics import build_diagnostics
 from safety_controls import emergency_stop_active, set_emergency_stop
+from config_profiles import (PROFILE_FIELDS, create_profile, delete_profile, duplicate_profile,
+                             list_profiles, profile_apply_summary, read_profile,
+                             save_profile, set_active_profile)
 from model_manager import (DownloadCancelled, download_gguf, estimate_model_suitability, get_model_details, list_gguf_files, normalize_hf_repo_reference, search_gguf_models)
 
 LOG = logging.getLogger("saint-web")
@@ -614,6 +617,7 @@ def _append_audit_event_locked(event: str, metadata: dict | None = None) -> None
         "action_execution_requested", "action_execution_completed", "action_execution_failed",
         "application_backup_created", "application_backup_restored",
         "emergency_stop_enabled", "emergency_stop_cleared",
+        "configuration_profile_applied", "configuration_profile_deleted",
     }:
         raise ValueError("Unsupported audit event.")
     safe_metadata = metadata or {}
@@ -989,6 +993,14 @@ class Handler(BaseHTTPRequestHandler):
                 "enabled": emergency_stop_active(DATA_DIR),
                 "description": "Blocks outbound chat messages and external Streamer.bot actions.",
             }) 
+        elif self.path == "/api/v1/profiles":
+            self.send_json(200, {"profiles": list_profiles(DATA_DIR)})
+        elif re.fullmatch(r"/api/v1/profiles/[a-f0-9]{12}", self.path):
+            try:
+                profile_id = self.path.rsplit("/", 1)[1]
+                self.send_json(200, {"profile": read_profile(DATA_DIR, profile_id)})
+            except (OSError, ValueError, TypeError, json.JSONDecodeError):
+                self.send_json(404, {"error": "Profile not found or invalid."})
         elif self.path == "/api/v1/permissions":
             settings = safe_settings()
             try:
@@ -1153,7 +1165,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.request_host_is_local():
             self.send_json(421, {"error": "Request Host must be a local address"})
             return
-        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/emergency-stop"}:
+        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/emergency-stop", "/api/v1/profiles"}:
             self.send_json(404, {"error": "Unknown API endpoint"})
             return
         if not self.authorized():
@@ -1189,6 +1201,67 @@ class Handler(BaseHTTPRequestHandler):
             if length <= 0 or length > MAX_BODY:
                 raise ValueError("Request body is empty or too large")
             payload = json.loads(self.rfile.read(length))
+            if self.path == "/api/v1/profiles":
+                if not isinstance(payload, dict) or not isinstance(payload.get("action"), str):
+                    raise ValueError("Profile request requires an action.")
+                action = payload["action"]
+                validator = lambda candidate: validate_settings(candidate, current_settings={})
+                if action == "create" and set(payload) == {"action", "name"}:
+                    current = safe_settings()
+                    profile_settings = {key: value for key, value in current.items() if key in PROFILE_FIELDS}
+                    result = create_profile(DATA_DIR, payload["name"], profile_settings, validator)
+                    self.send_json(201, {"profile": result})
+                    return
+                if action == "import" and set(payload) == {"action", "profile"}:
+                    imported = payload["profile"]
+                    if not isinstance(imported, dict) or set(imported) != {"name", "settings"}:
+                        raise ValueError("Import requires a profile name and settings object.")
+                    result = create_profile(DATA_DIR, imported["name"], imported["settings"], validator)
+                    self.send_json(201, {"profile": result})
+                    return
+                if action in {"update", "duplicate", "preview", "apply", "export", "delete"}:
+                    profile_id = payload.get("profile_id")
+                    profile = read_profile(DATA_DIR, profile_id)
+                    if action == "export" and set(payload) == {"action", "profile_id"}:
+                        self.send_json(200, {"profile": {"name": profile["name"], "settings": profile["settings"]}})
+                        return
+                    if action == "duplicate" and set(payload) == {"action", "profile_id", "name"}:
+                        result = duplicate_profile(DATA_DIR, profile_id, payload["name"], validator)
+                        self.send_json(201, {"profile": result})
+                        return
+                    if action == "update" and set(payload) == {"action", "profile_id", "name"}:
+                        current = safe_settings()
+                        profile_settings = {key: value for key, value in current.items() if key in PROFILE_FIELDS}
+                        result = save_profile(DATA_DIR, profile_id, payload["name"], profile_settings, validator)
+                        self.send_json(200, {"profile": result})
+                        return
+                    if action == "preview" and set(payload) == {"action", "profile_id"}:
+                        current = read_settings(strict=True)
+                        candidate = validate_settings(profile["settings"], current_settings=current)
+                        self.send_json(200, {"summary": profile_apply_summary(current, candidate), "profile": {"id": profile_id, "name": profile["name"]}})
+                        return
+                    if action == "apply" and set(payload) == {"action", "profile_id", "confirmation"}:
+                        if payload["confirmation"] != f"APPLY PROFILE {profile_id}":
+                            raise PermissionError("Type the exact APPLY PROFILE <id> confirmation.")
+                        with SETTINGS_LOCK:
+                            current = read_settings(strict=True)
+                            candidate = validate_settings(profile["settings"], current_settings=current)
+                            summary = profile_apply_summary(current, candidate)
+                            atomic_save_settings(candidate)
+                            try:
+                                set_active_profile(DATA_DIR, profile_id)
+                            except Exception:
+                                atomic_save_settings(current)
+                                raise
+                        append_audit_event("configuration_profile_applied", {"profile_id": profile_id, "changed_keys": summary["changed_keys"][:12]})
+                        self.send_json(200, {"applied": True, "profile": profile["name"], "summary": summary})
+                        return
+                    if action == "delete" and set(payload) == {"action", "profile_id", "confirmation"}:
+                        delete_profile(DATA_DIR, profile_id, payload["confirmation"])
+                        append_audit_event("configuration_profile_deleted", {"profile_id": profile_id})
+                        self.send_json(200, {"deleted": True, "profile_id": profile_id})
+                        return
+                raise ValueError("Unsupported profile action or request shape.")
             if self.path == "/api/v1/emergency-stop":
                 if (not isinstance(payload, dict) or set(payload) != {"enabled", "confirmation"}
                         or not isinstance(payload.get("enabled"), bool)):
