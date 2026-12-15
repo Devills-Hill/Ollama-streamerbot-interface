@@ -213,6 +213,6 @@ def list_backups(data_dir: Path) -> list[dict]:
                 "scope": "application-data-only",
                 "includes_models": False,
             })
-        except (OSError, tarfile.TarError, ValueError, TypeError, KeyError, json.JSONDecodeError):
+        except Exception:
             continue
     return results
