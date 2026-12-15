@@ -9,7 +9,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 COPY requirements.txt /app/requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt
-COPY backup_manager.py backup_scheduler.py capability_contracts.py capability_manager.py character_profile.py config_profiles.py config_transfer.py diagnostics.py hardware_detection.py prompt_lab.py safety_controls.py setup_wizard.py update_manager.py usage_analytics.py webapp.py runtime_settings.py llama_runtime.py personality.py character_guide.py character_continuity.py streamerbot_protocol.py streamerbot_connection.py viewer_memory.py viewer_conversation_memory.py channel_conversation_memory.py headless_runtime.py migration_manager.py model_manager.py network_access.py /app/
+COPY backup_manager.py backup_scheduler.py capability_contracts.py capability_manager.py character_profile.py config_profiles.py config_transfer.py diagnostics.py hardware_detection.py prompt_lab.py safety_controls.py setup_wizard.py update_manager.py usage_analytics.py webapp.py runtime_settings.py llama_runtime.py personality.py character_guide.py character_continuity.py streamerbot_protocol.py streamerbot_connection.py viewer_memory.py viewer_conversation_memory.py channel_conversation_memory.py headless_runtime.py migration_manager.py model_manager.py model_parameters.py network_access.py /app/
 COPY VERSION /app/VERSION
 COPY web /app/web
 RUN useradd --system --uid 10001 --create-home appuser \
