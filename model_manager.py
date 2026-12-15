@@ -5,6 +5,7 @@ import hashlib
 import os
 import re
 import shutil
+import struct
 import threading
 import time
 from pathlib import Path, PurePosixPath
@@ -620,3 +621,99 @@ def remove_downloaded_model(models_dir: str | Path, relative_path: str, *,
     size = resolved.stat().st_size
     resolved.unlink()
     return {"path": normalized, "size_bytes": size, "removed": True}
+
+
+_GGUF_VALUE_FORMATS = {
+    0: ("<B", 1), 1: ("<b", 1), 2: ("<H", 2), 3: ("<h", 2),
+    4: ("<I", 4), 5: ("<i", 4), 6: ("<f", 4), 7: ("<?", 1),
+    10: ("<Q", 8), 11: ("<q", 8), 12: ("<d", 8),
+}
+
+
+def inspect_gguf_file(path: str | Path) -> dict:
+    """Read bounded GGUF header metadata without loading tensor data into memory."""
+    candidate = Path(path)
+    if candidate.is_symlink() or not candidate.is_file():
+        raise ValueError("Model must be a regular, non-symlink GGUF file.")
+    size = candidate.stat().st_size
+    if size < 24:
+        raise ValueError("GGUF file is too small to contain a valid header.")
+
+    def read_exact(handle, length: int) -> bytes:
+        if length < 0 or length > 1024 * 1024:
+            raise ValueError("GGUF metadata field exceeds the safe inspection limit.")
+        value = handle.read(length)
+        if len(value) != length:
+            raise ValueError("GGUF metadata is truncated.")
+        return value
+
+    def read_u32(handle) -> int:
+        return struct.unpack("<I", read_exact(handle, 4))[0]
+
+    def read_u64(handle) -> int:
+        return struct.unpack("<Q", read_exact(handle, 8))[0]
+
+    def read_string(handle, keep: bool = True):
+        length = read_u64(handle)
+        if length > 1024 * 1024:
+            raise ValueError("GGUF metadata string is too large.")
+        raw = read_exact(handle, length)
+        return raw.decode("utf-8", errors="strict") if keep else None
+
+    def read_value(handle, value_type: int, keep: bool = True):
+        if value_type == 8:
+            return read_string(handle, keep)
+        if value_type == 9:
+            subtype = read_u32(handle)
+            count = read_u64(handle)
+            if count > 100000:
+                raise ValueError("GGUF metadata array exceeds the safe inspection limit.")
+            if subtype == 9:
+                raise ValueError("Nested GGUF metadata arrays are unsupported.")
+            values = []
+            for index in range(count):
+                value = read_value(handle, subtype, keep and index < 64)
+                if keep and index < 64:
+                    values.append(value)
+            return values if keep else None
+        if value_type not in _GGUF_VALUE_FORMATS:
+            raise ValueError("GGUF metadata uses an unsupported value type.")
+        fmt, length = _GGUF_VALUE_FORMATS[value_type]
+        raw = read_exact(handle, length)
+        return struct.unpack(fmt, raw)[0] if keep else None
+
+    relevant = {"general.architecture", "general.name", "general.file_type", "general.quantization_version"}
+    values = {}
+    with candidate.open("rb") as handle:
+        if read_exact(handle, 4) != b"GGUF":
+            raise ValueError("File does not have a GGUF signature.")
+        version = read_u32(handle)
+        if version not in {2, 3}:
+            raise ValueError("Only GGUF version 2 or 3 headers are supported.")
+        tensor_count = read_u64(handle)
+        metadata_count = read_u64(handle)
+        if metadata_count > 100000 or tensor_count > 10_000_000:
+            raise ValueError("GGUF header counts exceed the safe inspection limits.")
+        for _ in range(metadata_count):
+            key = read_string(handle)
+            value_type = read_u32(handle)
+            keep = key in relevant or key.endswith(".context_length")
+            value = read_value(handle, value_type, keep)
+            if keep:
+                values[key] = value
+
+    architecture = values.get("general.architecture")
+    context_limit = values.get(f"{architecture}.context_length") if isinstance(architecture, str) else None
+    quant_match = re.search(r"(?:^|[-_])(Q[0-9]+(?:_[A-Z0-9]+)*)(?:[-_.]|$)", candidate.name.upper())
+    return {
+        "filename": candidate.name,
+        "size_bytes": size,
+        "gguf_version": version,
+        "tensor_count": tensor_count,
+        "name": values.get("general.name") or candidate.stem,
+        "architecture": architecture,
+        "quantization": quant_match.group(1) if quant_match else None,
+        "file_type": values.get("general.file_type"),
+        "quantization_version": values.get("general.quantization_version"),
+        "context_length": context_limit if isinstance(context_limit, int) else None,
+    }
