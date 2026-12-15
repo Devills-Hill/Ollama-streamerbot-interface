@@ -584,27 +584,32 @@ def inspect_local_model(relative_path: str) -> dict:
 
 
 def hardware_dashboard_snapshot() -> dict:
-    snapshot = hardware_snapshot(DATA_DIR)
+    hardware = detect_hardware()
     selected = current_model_selection() or os.environ.get("MODEL_FILE", "")
+    metadata = None
     if selected:
         try:
             metadata = inspect_local_model(selected)
-            snapshot["hardware"]["recommendations"] = recommend_for_selected_model(snapshot["hardware"], metadata)
-            model_overrides = read_model_parameters(DATA_DIR, selected)
-            effective_context = model_overrides.get("num_ctx", snapshot["desired"]["context_size"])
-            snapshot["selected_model"] = {**metadata, "effective_context": effective_context}
-            limit = metadata.get("context_length")
-            if isinstance(limit, int) and snapshot["desired"]["context_size"] > limit:
-                snapshot["warnings"].append(
-                    f"Configured context {snapshot['desired']['context_size']} exceeds the selected GGUF context limit of {limit}."
-                )
-            if effective_context > snapshot["desired"]["context_size"]:
-                snapshot["warnings"].append(
-                    f"Model-specific context {effective_context} exceeds the llama.cpp server context {snapshot['desired']['context_size']}."
-                )
+            hardware["recommendations"] = recommend_for_selected_model(hardware, metadata)
         except (OSError, ValueError):
-            snapshot["selected_model"] = {"path": selected, "inspection": "unavailable"}
-            snapshot["warnings"].append("Selected GGUF metadata could not be inspected; model-aware hardware recommendations are unavailable.")
+            metadata = None
+    snapshot = hardware_snapshot(DATA_DIR, hardware)
+    if selected and metadata:
+        model_overrides = read_model_parameters(DATA_DIR, selected)
+        effective_context = model_overrides.get("num_ctx", snapshot["desired"]["context_size"])
+        snapshot["selected_model"] = {**metadata, "effective_context": effective_context}
+        limit = metadata.get("context_length")
+        if isinstance(limit, int) and snapshot["desired"]["context_size"] > limit:
+            snapshot["warnings"].append(
+                f"Configured context {snapshot['desired']['context_size']} exceeds the selected GGUF context limit of {limit}."
+            )
+        if effective_context > snapshot["desired"]["context_size"]:
+            snapshot["warnings"].append(
+                f"Model-specific context {effective_context} exceeds the llama.cpp server context {snapshot['desired']['context_size']}."
+            )
+    elif selected:
+        snapshot["selected_model"] = {"path": selected, "inspection": "unavailable"}
+        snapshot["warnings"].append("Selected GGUF metadata could not be inspected; model-aware hardware recommendations are unavailable.")
     else:
         snapshot["selected_model"] = None
     return snapshot
