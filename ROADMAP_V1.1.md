@@ -116,6 +116,12 @@
 - [x] Verify the existing dashboard-token rotation flow, one-time token display, external-environment-token limitation, optional IPv4/IPv6 CIDR allowlist, current-client lockout prevention, and explicit host-firewall boundary.
 - [x] Reconcile the corresponding roadmap entries as implemented. Full authentication-mode editing, endpoint injection/configuration and a complete secret-management audit remain outstanding; no claim that all networking/security work is complete.
 
+### December 15, 2026 — Per-model inference settings completion
+
+- [x] Reconcile the existing model-parameter storage, authenticated API, model-manager UI, import/export/profile support and context-bound validation against the roadmap.
+- [x] Ensure the active model's overrides are consistently applied to addressed chat inference, proactive generation, offline OBS scene-reaction previews and the local prompt preview; invalid stored overrides fall back to global settings with a safe log message.
+- [x] Add regression coverage proving selected-model overrides merge over global defaults and do not leak to another model. Test execution remains deferred until the final validation phase.
+
 ## Product goal
 
 Make the dashboard the primary, understandable control surface for Number 5. Every application setting and supported setup choice should be discoverable in the UI, documented in plain language, validated, persisted, and clearly indicate whether it takes effect immediately or requires a controlled service restart.
@@ -143,7 +149,7 @@ The UI must distinguish application configuration from host/container infrastruc
 - [x] Provide model discovery/inspection, download progress, cancellation/resume, integrity validation and confirmed safe removal controls.
 - [x] Expose quantization/model metadata and explain suitability, memory and performance trade-offs.
 - [x] Display each selected GGUF's known context limit, warn when desired settings exceed it, and reject saving hardware settings whose context exceeds the selected model limit.
-- [ ] Expose model-specific supported parameters and distinguish model metadata from global inference settings.
+- [x] Expose model-specific supported parameters separately from global inference settings, with blank fields inheriting global values, per-GGUF persistence, strict range/type validation, and context limits bounded by both GGUF metadata and the configured llama.cpp server context.
 - [x] Show model loading, readiness, failure and recovery status.
 - [x] Make model selection persistent and provide clear recovery guidance if the selected file is missing or invalid.
 - [x] Protect the active model and persistent model directory; removal requires exact path confirmation and cannot remove the active model or a directory.
