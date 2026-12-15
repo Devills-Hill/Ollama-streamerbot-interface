@@ -130,13 +130,18 @@ def _validated_settings(settings: object, validator: Callable[[object], dict]) -
 def create_profile(data_dir: Path, name: str, settings: dict,
                    validator: Callable[[object], dict], profile_id: str | None = None,
                    hardware_settings: dict | None = None,
-                   hardware_validator: Callable[[object], dict] | None = None) -> dict:
+                   hardware_validator: Callable[[object], dict] | None = None,
+                   character_profile: dict | None = None,
+                   character_validator: Callable[[object], dict] | None = None) -> dict:
     directory, _ = _paths(data_dir)
     clean_name = _clean_name(name)
     clean_settings = _validated_settings(settings, validator)
     clean_hardware = hardware_validator(hardware_settings) if hardware_settings is not None and hardware_validator else {}
     if hardware_settings is not None and hardware_validator is None:
         raise ValueError("Hardware profile settings require the hardware validator.")
+    clean_character = character_validator(character_profile) if character_profile is not None and character_validator else {}
+    if character_profile is not None and character_validator is None:
+        raise ValueError("Character profile settings require the character validator.")
     identifier = _profile_id(profile_id) if profile_id else uuid.uuid4().hex[:12]
     path = directory / f"{identifier}.json"
     if path.exists() or path.is_symlink():
@@ -145,7 +150,7 @@ def create_profile(data_dir: Path, name: str, settings: dict,
     profile = {
         "schema_version": SCHEMA_VERSION, "id": identifier, "name": clean_name,
         "created_at": now, "updated_at": now, "settings": clean_settings,
-        "hardware": clean_hardware,
+        "hardware": clean_hardware, "character_profile": clean_character,
     }
     _atomic_json(path, profile)
     return profile
@@ -162,10 +167,12 @@ def read_profile(data_dir: Path, profile_id: str) -> dict:
             or profile.get("id") != identifier or not isinstance(profile.get("settings"), dict)
             or set(profile["settings"]) - PROFILE_FIELDS
             or not isinstance(profile.get("hardware", {}), dict)
-            or set(profile.get("hardware", {})) - {"tuning_mode", "backend_mode", "cpu_threads", "gpu_layers", "context_size"}):
+            or set(profile.get("hardware", {})) - {"tuning_mode", "backend_mode", "cpu_threads", "gpu_layers", "context_size"}
+            or not isinstance(profile.get("character_profile", {}), dict)):
         raise ValueError("Profile file is invalid or unsupported.")
     profile["name"] = _clean_name(profile.get("name"))
     profile.setdefault("hardware", {})
+    profile.setdefault("character_profile", {})
     return profile
 
 
@@ -196,7 +203,9 @@ def list_profiles(data_dir: Path) -> list[dict]:
 def save_profile(data_dir: Path, profile_id: str, name: str, settings: dict,
                  validator: Callable[[object], dict],
                  hardware_settings: dict | None = None,
-                 hardware_validator: Callable[[object], dict] | None = None) -> dict:
+                 hardware_validator: Callable[[object], dict] | None = None,
+                 character_profile: dict | None = None,
+                 character_validator: Callable[[object], dict] | None = None) -> dict:
     directory, _ = _paths(data_dir)
     existing = read_profile(data_dir, profile_id)
     clean_settings = _validated_settings(settings, validator)
@@ -205,9 +214,14 @@ def save_profile(data_dir: Path, profile_id: str, name: str, settings: dict,
         if hardware_validator is None:
             raise ValueError("Hardware profile settings require the hardware validator.")
         clean_hardware = hardware_validator(hardware_settings)
+    clean_character = existing.get("character_profile", {})
+    if character_profile is not None:
+        if character_validator is None:
+            raise ValueError("Character profile settings require the character validator.")
+        clean_character = character_validator(character_profile)
     updated = {
         **existing, "name": _clean_name(name), "settings": clean_settings,
-        "hardware": clean_hardware,
+        "hardware": clean_hardware, "character_profile": clean_character,
         "updated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     }
     _atomic_json(directory / f"{existing['id']}.json", updated)
@@ -219,7 +233,9 @@ def duplicate_profile(data_dir: Path, profile_id: str, name: str,
     source = read_profile(data_dir, profile_id)
     return create_profile(data_dir, name, source["settings"], validator,
                           hardware_settings=source.get("hardware", {}),
-                          hardware_validator=lambda value: value)
+                          hardware_validator=lambda value: value,
+                          character_profile=source.get("character_profile", {}),
+                          character_validator=lambda value: value)
 
 
 def delete_profile(data_dir: Path, profile_id: str, confirmation: str) -> None:
@@ -257,7 +273,9 @@ def set_active_profile(data_dir: Path, profile_id: str) -> None:
 
 def profile_apply_summary(current: dict, candidate: dict,
                           current_hardware: dict | None = None,
-                          candidate_hardware: dict | None = None) -> dict:
+                          candidate_hardware: dict | None = None,
+                          current_character_profile: dict | None = None,
+                          candidate_character_profile: dict | None = None) -> dict:
     changed = sorted(key for key, value in candidate.items() if current.get(key) != value)
     hardware_changed = sorted(
         key for key, value in (candidate_hardware or {}).items()
@@ -267,6 +285,8 @@ def profile_apply_summary(current: dict, candidate: dict,
     return {
         "changed_keys": changed,
         "hardware_changed_keys": hardware_changed,
+        "character_profile_changed": (candidate_character_profile is not None
+                                      and candidate_character_profile != current_character_profile),
         "restart_required_keys": restart,
         "takes_effect": "after llama.cpp/chatbot runtime restart" if restart else "on subsequent runtime operations",
     }
