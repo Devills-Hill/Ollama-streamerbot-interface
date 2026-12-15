@@ -612,6 +612,8 @@ def _append_audit_event_locked(event: str, metadata: dict | None = None) -> None
         "viewer_memory_saved", "viewer_memory_deleted", "viewer_pp_measurement_recorded",
         "character_continuity_saved", "character_continuity_reset", "stream_context_cleared",
         "action_execution_requested", "action_execution_completed", "action_execution_failed",
+        "application_backup_created", "application_backup_restored",
+        "emergency_stop_enabled", "emergency_stop_cleared",
     }:
         raise ValueError("Unsupported audit event.")
     safe_metadata = metadata or {}
