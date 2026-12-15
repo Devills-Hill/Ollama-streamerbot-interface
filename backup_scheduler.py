@@ -26,6 +26,7 @@ _DEFAULTS = {
     "last_filename": None,
 }
 _LOCK = threading.RLock()
+BACKUP_SCHEDULE_LOCK = _LOCK
 _START_LOCK = threading.Lock()
 _THREAD = None
 _ARCHIVE_RE = re.compile(r"nr5-data-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}\.tar\.gz")
