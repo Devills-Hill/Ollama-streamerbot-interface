@@ -30,6 +30,17 @@ class RuntimeSettingsTests(unittest.TestCase):
             self.assertEqual(settings.personality_state, Settings().personality_state)
             self.assertEqual(settings.model, "local-model")
 
+    def test_settings_load_rejects_extremely_large_integer_for_float_without_losing_other_values(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "settings.json"
+            path.write_text(
+                '{"temperature": ' + ("9" * 10000) + ', "model": "kept-model"}',
+                encoding="utf-8",
+            )
+            settings = Settings.load(config_file=path)
+            self.assertEqual(settings.temperature, Settings().temperature)
+            self.assertEqual(settings.model, "kept-model")
+
     def test_settings_save_is_atomic_and_private(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
