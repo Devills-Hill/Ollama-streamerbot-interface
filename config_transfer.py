@@ -9,7 +9,7 @@ RESTART_SETTING_KEYS = {"model", "num_ctx", "stream_events_json"}
 HARDWARE_KEYS = {"tuning_mode", "backend_mode", "cpu_threads", "gpu_layers", "context_size"}
 
 
-def export_configuration(settings: dict, hardware: dict, character_profile: dict) -> dict:
+def export_configuration(settings: dict, hardware: dict, character_profile: dict, model_parameters: dict | None = None) -> dict:
     safe = {
         key: value for key, value in settings.items()
         if not any(fragment in key.casefold() for fragment in SENSITIVE_FRAGMENTS)
@@ -20,12 +20,13 @@ def export_configuration(settings: dict, hardware: dict, character_profile: dict
         "settings": safe,
         "hardware": {key: value for key, value in hardware.items() if key in HARDWARE_KEYS},
         "character_profile": character_profile,
+        "model_parameters": model_parameters or {},
         "excluded": ["Streamer.bot WebSocket URL and credentials", "dashboard authentication token", "network allowlist", "runtime logs"],
     }
 
 
-def validate_configuration_import(payload: object, settings_validator, hardware_validator, character_validator) -> dict:
-    if not isinstance(payload, dict) or set(payload) - {"schema_version", "exported_at", "settings", "hardware", "character_profile", "excluded"}:
+def validate_configuration_import(payload: object, settings_validator, hardware_validator, character_validator, model_parameters_validator) -> dict:
+    if not isinstance(payload, dict) or set(payload) - {"schema_version", "exported_at", "settings", "hardware", "character_profile", "model_parameters", "excluded"}:
         raise ValueError("Configuration package contains unsupported fields.")
     if payload.get("schema_version") != SCHEMA_VERSION:
         raise ValueError("Configuration package version is unsupported.")
@@ -40,17 +41,23 @@ def validate_configuration_import(payload: object, settings_validator, hardware_
     character_profile = payload.get("character_profile")
     if not isinstance(character_profile, dict):
         raise ValueError("Configuration package has no structured character profile.")
+    model_parameters = payload.get("model_parameters")
+    if not isinstance(model_parameters, dict):
+        raise ValueError("Configuration package has no model-specific parameter map.")
     return {
         "settings": settings_validator(settings),
         "hardware": hardware_validator(hardware),
         "character_profile": character_validator(character_profile),
+        "model_parameters": model_parameters_validator(model_parameters),
     }
 
 
 def import_summary(current_settings: dict, candidate_settings: dict,
                    current_hardware: dict, candidate_hardware: dict,
                    current_character_profile: dict | None = None,
-                   candidate_character_profile: dict | None = None) -> dict:
+                   candidate_character_profile: dict | None = None,
+                   current_model_parameters: dict | None = None,
+                   candidate_model_parameters: dict | None = None) -> dict:
     changed = sorted(key for key, value in candidate_settings.items() if current_settings.get(key) != value)
     hardware_changed = sorted(key for key, value in candidate_hardware.items() if current_hardware.get(key) != value)
     restart = sorted((set(changed) & RESTART_SETTING_KEYS) | set(hardware_changed))
@@ -60,5 +67,7 @@ def import_summary(current_settings: dict, candidate_settings: dict,
         "restart_required": restart,
         "character_profile_changed": (candidate_character_profile is not None
                                       and candidate_character_profile != current_character_profile),
+        "model_parameters_changed": (candidate_model_parameters is not None
+                                     and candidate_model_parameters != current_model_parameters),
         "requires_runtime_restart": bool(restart),
     }
