@@ -1,0 +1,138 @@
+"""Privacy-preserving daily usage and performance aggregates."""
+from __future__ import annotations
+
+import json
+import os
+import tempfile
+import threading
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+
+_LOCK = threading.RLock()
+_FILE = "usage-analytics.json"
+_RETENTION_DAYS = 30
+
+
+def _empty_day() -> dict:
+    return {
+        "inference_requests": 0, "inference_successes": 0, "inference_failures": 0,
+        "prompt_tokens": 0, "completion_tokens": 0, "token_reports": 0,
+        "inference_ms_total": 0, "inference_ms_max": 0,
+        "chat_messages_sent": 0, "event_reactions_sent": 0, "actions_executed": 0,
+        "offline_previews": 0,
+    }
+
+
+def _read(path: Path) -> dict:
+    if path.is_symlink():
+        raise ValueError("Analytics file must not be a symbolic link.")
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {"schema_version": 1, "days": {}}
+    if not isinstance(value, dict) or value.get("schema_version") != 1 or not isinstance(value.get("days"), dict):
+        raise ValueError("Analytics data is invalid or unsupported.")
+    return value
+
+
+def _write(path: Path, payload: dict) -> None:
+    fd, temporary = tempfile.mkstemp(prefix=".usage-analytics-", suffix=".tmp", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump(payload, handle, sort_keys=True, separators=(",", ":"))
+            handle.write("\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.chmod(temporary, 0o600)
+        os.replace(temporary, path)
+    except Exception:
+        try:
+            os.unlink(temporary)
+        except OSError:
+            pass
+        raise
+
+
+def _update(data_dir: Path, changes: dict) -> None:
+    root = Path(data_dir)
+    root.mkdir(parents=True, exist_ok=True)
+    path = root / _FILE
+    today = date.today().isoformat()
+    cutoff = (date.today() - timedelta(days=_RETENTION_DAYS - 1)).isoformat()
+    with _LOCK:
+        data = _read(path)
+        days = data["days"]
+        for key in list(days):
+            if not isinstance(key, str) or key < cutoff:
+                days.pop(key, None)
+        current = days.setdefault(today, _empty_day())
+        for key, amount in changes.items():
+            if key not in current or isinstance(amount, bool) or not isinstance(amount, int) or amount < 0:
+                continue
+            current[key] += amount
+        _write(path, data)
+
+
+def record_inference(data_dir: Path, response: object, elapsed_ms: int,
+                     kind: str = "chat", success: bool = True) -> None:
+    usage = response.get("usage", {}) if isinstance(response, dict) else {}
+    prompt = usage.get("prompt_tokens") if isinstance(usage, dict) else None
+    completion = usage.get("completion_tokens") if isinstance(usage, dict) else None
+    changes = {
+        "inference_requests": 1,
+        "inference_successes" if success else "inference_failures": 1,
+        "inference_ms_total": max(0, int(elapsed_ms)),
+    }
+    if isinstance(prompt, int) and not isinstance(prompt, bool) and prompt >= 0:
+        changes["prompt_tokens"] = prompt
+    if isinstance(completion, int) and not isinstance(completion, bool) and completion >= 0:
+        changes["completion_tokens"] = completion
+    if isinstance(prompt, int) or isinstance(completion, int):
+        changes["token_reports"] = 1
+    _update(data_dir, changes)
+
+
+def record_chat_output(data_dir: Path, count: int = 1, event_reaction: bool = False) -> None:
+    _update(data_dir, {
+        "chat_messages_sent": count,
+        "event_reactions_sent": count if event_reaction else 0,
+    })
+
+
+def record_action(data_dir: Path) -> None:
+    _update(data_dir, {"actions_executed": 1})
+
+
+def record_offline_preview(data_dir: Path) -> None:
+    _update(data_dir, {"offline_previews": 1})
+
+
+def read_analytics(data_dir: Path, days: int = 14) -> dict:
+    if isinstance(days, bool) or not isinstance(days, int):
+        days = 14
+    days = max(1, min(days, _RETENTION_DAYS))
+    path = Path(data_dir) / _FILE
+    with _LOCK:
+        data = _read(path)
+    cutoff = (date.today() - timedelta(days=days - 1)).isoformat()
+    entries = [
+        {"date": key, **value}
+        for key, value in sorted(data["days"].items())
+        if isinstance(key, str) and key >= cutoff and isinstance(value, dict)
+    ]
+    totals = _empty_day()
+    for entry in entries:
+        for key in totals:
+            value = entry.get(key, 0)
+            if isinstance(value, int) and not isinstance(value, bool):
+                totals[key] += value
+    totals["inference_ms_average"] = (
+        round(totals["inference_ms_total"] / totals["inference_requests"])
+        if totals["inference_requests"] else 0
+    )
+    totals["token_count"] = totals["prompt_tokens"] + totals["completion_tokens"]
+    return {
+        "period_days": days, "retention_days": _RETENTION_DAYS,
+        "totals": totals, "daily": entries,
+        "privacy": "Aggregate counts and token/latency totals only; no chat text, viewer IDs, names, prompts or model responses are stored.",
+    }
