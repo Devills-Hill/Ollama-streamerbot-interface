@@ -265,6 +265,7 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
         rollback = Path(tempfile.mkdtemp(prefix=".restore-rollback-", dir=data_dir))
         moved_old = []
         installed = []
+        committed = False
         try:
             with tarfile.open(backup_path, "r:gz") as archive:
                 manifest = _validate_archive(backup_path)
@@ -313,6 +314,9 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
                 os.replace(child, destination)
                 installed.append(child.name)
 
+            # All restored files are installed. This is the transaction commit
+            # point; cleanup failure must never trigger a partial rollback.
+            committed = True
             # The restored settings and memory files are now in place. Keep
             # the pre-restore checkpoint in backups/ for immediate recovery.
             for child in list(rollback.iterdir()):
@@ -334,6 +338,8 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
                 "runtime_restarted": False,
             }
         except Exception:
+            if committed:
+                raise
             # Remove any partially installed snapshot and roll the original
             # top-level application-data entries back into place.
             for child in list(data_dir.iterdir()):
