@@ -79,16 +79,17 @@ class WebUIContractTests(unittest.TestCase):
         self.assertEqual(len(panel_ids), len(set(panel_ids)))
         self.assertEqual(set(links), set(panel_ids) - {"setup-wizard"})
 
-    def test_sidebar_uses_primary_tabs_and_named_secondary_groups(self):
+    def test_sidebar_shows_every_category_and_workspace_link_at_once(self):
         nav_start = self.html.index('<nav class="tabs"')
         nav_end = self.html.index("</nav>", nav_start)
         nav = self.html[nav_start:nav_end]
-        self.assertEqual(nav.count('role="tab"'), 6)
-        self.assertEqual(nav.count('role="tablist"'), 1)
-        self.assertEqual(nav.count('role="group"'), 7)
-        for tab in ("personality", "streamerbot", "models", "memory", "system"):
-            with self.subTest(tab=tab):
-                self.assertIn(f'data-workspace-subnav="{tab}"', nav)
+        self.assertNotIn('role="tablist"', nav)
+        self.assertEqual(nav.count('role="group"'), 8)
+        for category in ("overview", "personality", "streamerbot", "models", "memory", "system"):
+            with self.subTest(category=category):
+                self.assertIn(f'data-workspace-subnav="{category}"', nav)
+        self.assertNotRegex(nav, r'data-workspace-subnav="[^"]+"[^>]*hidden')
+        self.assertIn('data-workspace-panel-link="setup-wizard"', nav)
 
     def test_stale_saved_workspace_falls_back_to_tab_default(self):
         self.assertIn('const savedPanel=saved?document.getElementById(saved):null;', self.html)
@@ -98,11 +99,11 @@ class WebUIContractTests(unittest.TestCase):
         )
         self.assertIn("activateWorkspacePanel(restored);", self.html)
 
-    def test_sidebar_workspace_navigation_has_mobile_layout_and_keyboard_support(self):
-        self.assertIn("#dashboard>.tabs>.primary-tab-list", self.html)
+    def test_sidebar_workspace_navigation_is_always_visible_and_responsive(self):
+        self.assertIn("Always-visible, category-first navigation", self.html)
         self.assertIn("@media(max-width:860px)", self.html)
-        self.assertIn('["ArrowLeft","ArrowRight","Home","End"]', self.html)
         self.assertIn('sessionStorage.setItem("nr5-active-workspace-panel-"+tab,target.id)', self.html)
+        self.assertNotIn('nav.hidden=nav.dataset.workspaceSubnav!==active', self.html)
 
 
 if __name__ == "__main__":
