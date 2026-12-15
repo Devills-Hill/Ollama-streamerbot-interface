@@ -7,6 +7,12 @@
 
 ## V1.1 implementation log
 
+### December 15, 2026 — Emergency-stop concurrency regression coverage
+
+- [x] Add a deterministic threaded regression case for the shared outbound-effect lock: an already-started SendMessage request completes before stop activation can persist, then the stop blocks subsequent delivery.
+- [x] Verify queued replies are drained and cannot be sent after the durable stop becomes active.
+- [ ] Execute the concurrency regression and complete reconnect/action-in-flight acceptance during final validation; no tests were run in this implementation pass.
+
 ### December 15, 2026 — Optional capability-discovery failure isolation
 
 - [x] Reconcile the per-endpoint exception boundary in Streamer.bot capability discovery: each optional discovery request reports its own unavailable state without aborting remaining discovery.
