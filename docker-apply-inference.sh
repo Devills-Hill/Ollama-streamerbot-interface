@@ -84,11 +84,12 @@ settings = read_applied_hardware_settings(Path("/data"))
 print("|".join(str(settings[key]) for key in ("tuning_mode", "backend_mode", "cpu_threads", "gpu_layers", "context_size", "parallel")) if settings else "")
 ' 2>/dev/null)" || fail "Could not read the last known-good inference settings."
 if [[ -n "$PREVIOUS_SETTINGS" ]]; then
-  IFS='|' read -r PREVIOUS_TUNING PREVIOUS_MODE PREVIOUS_THREADS PREVIOUS_GPU_LAYERS PREVIOUS_CONTEXT <<< "$PREVIOUS_SETTINGS"
+  IFS='|' read -r PREVIOUS_TUNING PREVIOUS_MODE PREVIOUS_THREADS PREVIOUS_GPU_LAYERS PREVIOUS_CONTEXT PREVIOUS_PARALLEL <<< "$PREVIOUS_SETTINGS"
 else
   PREVIOUS_THREADS="$(read_env LLAMA_THREADS)"; PREVIOUS_THREADS="${PREVIOUS_THREADS:-8}"
   PREVIOUS_GPU_LAYERS="$(read_env LLAMA_GPU_LAYERS)"; PREVIOUS_GPU_LAYERS="${PREVIOUS_GPU_LAYERS:-99}"
   PREVIOUS_CONTEXT="$(read_env LLAMA_CONTEXT_SIZE)"; PREVIOUS_CONTEXT="${PREVIOUS_CONTEXT:-4096}"
+  PREVIOUS_PARALLEL="$(read_env LLAMA_PARALLEL)"; PREVIOUS_PARALLEL="${PREVIOUS_PARALLEL:-1}"
   PREVIOUS_TUNING=manual
   PREVIOUS_MODE=cuda
   [[ "$PREVIOUS_GPU_LAYERS" == "0" ]] && PREVIOUS_MODE=cpu
@@ -109,7 +110,7 @@ rollback_inference() {
   local reason="$1"
   info "Requested inference settings did not become healthy: $reason"
   info "Restoring the last known-good llama.cpp configuration."
-  export LLAMA_THREADS="$PREVIOUS_THREADS" LLAMA_GPU_LAYERS="$PREVIOUS_GPU_LAYERS" LLAMA_CONTEXT_SIZE="$PREVIOUS_CONTEXT"
+  export LLAMA_THREADS="$PREVIOUS_THREADS" LLAMA_GPU_LAYERS="$PREVIOUS_GPU_LAYERS" LLAMA_CONTEXT_SIZE="$PREVIOUS_CONTEXT" LLAMA_PARALLEL="$PREVIOUS_PARALLEL"
   if ! docker compose exec -T backend python -c '
 import sys
 from pathlib import Path
@@ -118,7 +119,7 @@ save_hardware_settings(Path("/data"), {
     "tuning_mode": sys.argv[1], "backend_mode": sys.argv[2], "cpu_threads": int(sys.argv[3]),
     "gpu_layers": int(sys.argv[4]), "context_size": int(sys.argv[5]), "parallel": int(sys.argv[6]),
 })
-' "$PREVIOUS_TUNING" "$PREVIOUS_MODE" "$PREVIOUS_THREADS" "$PREVIOUS_GPU_LAYERS" "$PREVIOUS_CONTEXT"; then
+' "$PREVIOUS_TUNING" "$PREVIOUS_MODE" "$PREVIOUS_THREADS" "$PREVIOUS_GPU_LAYERS" "$PREVIOUS_CONTEXT" "$PREVIOUS_PARALLEL"; then
     fail "Could not restore the previous desired configuration. The existing model and data volumes remain untouched."
   fi
   if ! docker compose --profile inference up -d --no-deps --force-recreate llama; then
@@ -135,7 +136,7 @@ mark_hardware_applied(Path("/data"), {
     "tuning_mode": sys.argv[1], "backend_mode": sys.argv[2], "cpu_threads": int(sys.argv[3]),
     "gpu_layers": int(sys.argv[4]), "context_size": int(sys.argv[5]),
 })
-' "$PREVIOUS_TUNING" "$PREVIOUS_MODE" "$PREVIOUS_THREADS" "$PREVIOUS_GPU_LAYERS" "$PREVIOUS_CONTEXT" || fail "Previous llama.cpp settings are running but their applied marker could not be saved."
+' "$PREVIOUS_TUNING" "$PREVIOUS_MODE" "$PREVIOUS_THREADS" "$PREVIOUS_GPU_LAYERS" "$PREVIOUS_CONTEXT" "$PREVIOUS_PARALLEL" || fail "Previous llama.cpp settings are running but their applied marker could not be saved."
   fail "New settings were rejected. The last known-good inference configuration was restored."
 }
 
