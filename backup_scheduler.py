@@ -1,0 +1,176 @@
+"""Opt-in scheduled application-data backups with bounded retention.
+
+The scheduler only creates verified application-data archives. It never stops
+services, touches model files or changes Docker volumes.
+"""
+from __future__ import annotations
+
+import json
+import logging
+import os
+import re
+import tempfile
+import threading
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+from backup_manager import create_backup, list_backups
+
+_LOG = logging.getLogger("saint-backup-scheduler")
+_SCHEMA_VERSION = 1
+_DEFAULTS = {
+    "enabled": False,
+    "interval_hours": 24,
+    "retention_count": 14,
+    "last_run_at": None,
+    "last_filename": None,
+}
+_LOCK = threading.RLock()
+_START_LOCK = threading.Lock()
+_THREAD = None
+_ARCHIVE_RE = re.compile(r"nr5-data-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}\.tar\.gz")
+
+
+def _path(data_dir: Path) -> Path:
+    root = Path(data_dir)
+    if root.is_symlink():
+        raise ValueError("Application data directory must not be a symbolic link.")
+    root.mkdir(parents=True, exist_ok=True)
+    path = root / "backup-schedule.json"
+    if path.is_symlink():
+        raise ValueError("Backup schedule must not be a symbolic link.")
+    return path
+
+
+def _clean(value: object) -> dict:
+    if not isinstance(value, dict) or set(value) != set(_DEFAULTS):
+        raise ValueError("Backup schedule has an unsupported shape.")
+    if not isinstance(value["enabled"], bool):
+        raise ValueError("Backup schedule enabled must be boolean.")
+    for key, low, high in (("interval_hours", 6, 168), ("retention_count", 1, 60)):
+        item = value[key]
+        if isinstance(item, bool) or not isinstance(item, int) or not low <= item <= high:
+            raise ValueError(f"{key} must be between {low} and {high}.")
+    for key in ("last_run_at", "last_filename"):
+        item = value[key]
+        if item is not None and not isinstance(item, str):
+            raise ValueError(f"{key} must be text or null.")
+    if value["last_filename"] is not None and not _ARCHIVE_RE.fullmatch(value["last_filename"]):
+        raise ValueError("Last backup filename is invalid.")
+    if value["last_run_at"] is not None:
+        try:
+            datetime.fromisoformat(value["last_run_at"])
+        except ValueError as exc:
+            raise ValueError("Last backup timestamp is invalid.") from exc
+    return dict(value)
+
+
+def _write(path: Path, schedule: dict) -> None:
+    fd, temporary = tempfile.mkstemp(prefix=".backup-schedule-", suffix=".tmp", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump({"schema_version": _SCHEMA_VERSION, **schedule}, handle, indent=2, sort_keys=True)
+            handle.write("\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.chmod(temporary, 0o600)
+        os.replace(temporary, path)
+    except Exception:
+        try:
+            os.unlink(temporary)
+        except OSError:
+            pass
+        raise
+
+
+def read_backup_schedule(data_dir: Path) -> dict:
+    path = _path(data_dir)
+    try:
+        stored = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return dict(_DEFAULTS)
+    if not isinstance(stored, dict) or stored.get("schema_version") != _SCHEMA_VERSION:
+        raise ValueError("Backup schedule schema is invalid or unsupported.")
+    return _clean({key: stored.get(key) for key in _DEFAULTS})
+
+
+def save_backup_schedule(data_dir: Path, payload: object) -> dict:
+    if not isinstance(payload, dict) or set(payload) != {"enabled", "interval_hours", "retention_count"}:
+        raise ValueError("Schedule update requires enabled, interval_hours and retention_count.")
+    current = read_backup_schedule(data_dir)
+    candidate = {
+        **current,
+        "enabled": payload["enabled"],
+        "interval_hours": payload["interval_hours"],
+        "retention_count": payload["retention_count"],
+    }
+    candidate = _clean(candidate)
+    # Enabling or changing the cadence starts a fresh interval rather than
+    # unexpectedly creating a backup immediately during a settings save.
+    if candidate["enabled"] and (
+        not current["enabled"] or candidate["interval_hours"] != current["interval_hours"]
+    ):
+        candidate["last_run_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        candidate["last_filename"] = current["last_filename"]
+    with _LOCK:
+        _write(_path(data_dir), candidate)
+    return candidate
+
+
+def _prune(data_dir: Path, retention_count: int) -> int:
+    backups = list_backups(data_dir)
+    removed = 0
+    for item in backups[retention_count:]:
+        filename = item.get("filename", "")
+        if not isinstance(filename, str) or not _ARCHIVE_RE.fullmatch(filename):
+            continue
+        path = Path(data_dir) / "backups" / filename
+        if path.is_symlink() or not path.is_file():
+            continue
+        path.unlink()
+        removed += 1
+    return removed
+
+
+def run_scheduled_backup_if_due(data_dir: Path, *, now: datetime | None = None) -> dict:
+    now = now or datetime.now(timezone.utc)
+    if now.tzinfo is None:
+        raise ValueError("Scheduler time must be timezone-aware.")
+    with _LOCK:
+        schedule = read_backup_schedule(data_dir)
+        if not schedule["enabled"]:
+            return {"ran": False, "reason": "disabled"}
+        last = schedule["last_run_at"]
+        if last:
+            last_time = datetime.fromisoformat(last)
+            if now < last_time + timedelta(hours=schedule["interval_hours"]):
+                return {"ran": False, "reason": "not_due"}
+        result = create_backup(data_dir)
+        schedule["last_run_at"] = now.astimezone(timezone.utc).isoformat(timespec="seconds")
+        schedule["last_filename"] = result["filename"]
+        _write(_path(data_dir), schedule)
+        removed = _prune(data_dir, schedule["retention_count"])
+        return {"ran": True, "backup": result, "pruned": removed}
+
+
+def _worker(data_dir: Path) -> None:
+    while True:
+        try:
+            result = run_scheduled_backup_if_due(data_dir)
+            if result.get("ran"):
+                _LOG.info("Scheduled application-data backup completed: %s", result["backup"]["filename"])
+        except Exception:
+            _LOG.exception("Scheduled application-data backup failed; existing backups were preserved.")
+        threading.Event().wait(60)
+
+
+def start_backup_scheduler(data_dir: Path) -> None:
+    global _THREAD
+    with _START_LOCK:
+        if _THREAD is not None and _THREAD.is_alive():
+            return
+        _THREAD = threading.Thread(
+            target=_worker, args=(Path(data_dir),),
+            name="application-backup-scheduler", daemon=True,
+        )
+        _THREAD.start()
