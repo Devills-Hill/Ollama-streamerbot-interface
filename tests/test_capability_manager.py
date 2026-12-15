@@ -17,6 +17,17 @@ class CapabilityManifestTests(unittest.TestCase):
         self.assertEqual(items["streamerbot-actions"]["state"], "blocked")
         self.assertEqual(items["local-inference"]["state"], "active")
 
+    def test_capability_cards_are_backed_by_versioned_manifest_metadata(self):
+        manifest = build_capability_manifest(
+            {"offline_mode": False}, {"connected": True}, {"connected": True},
+            {"connected": True}, {"status": "ready", "capabilities": {}}, False,
+        )
+        items = {item["id"]: item for item in manifest["capabilities"]}
+        self.assertEqual(items["model-manager"]["capability_type"], "model_manager")
+        self.assertIn("models.write", items["model-manager"]["required_permissions"])
+        self.assertEqual(items["streamerbot-actions"]["capability_version"], "1.0.0")
+        self.assertGreaterEqual(len(manifest["manifest_catalogue"]), len(items))
+
     def test_manifest_distinguishes_not_configured_disconnected_and_disabled(self):
         manifest = build_capability_manifest(
             {"chat_output_enabled": False, "offline_mode": False,
