@@ -27,6 +27,7 @@ from channel_conversation_memory import append_channel_message, clear_channel_di
 from runtime_settings import validate_local_llama_url
 from safety_controls import OUTBOUND_EFFECT_LOCK, emergency_stop_active
 from usage_analytics import record_action, record_chat_output, record_inference, record_offline_preview
+from character_profile import build_character_guidance, read_character_profile
 
 
 class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
@@ -1426,8 +1427,16 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             else:
                 reference_key, reference_guidance = "", ""
         self.on_log(f"Personality state selected: {selected_state} (setting: {configured_state})")
+        try:
+            profile_guidance = build_character_guidance(read_character_profile(self.data_dir))
+        except (OSError, ValueError, TypeError):
+            profile_guidance = ""
+            self._log("Character profile could not be loaded; continuing with the protected default identity.")
+        owner_guidance = "\n\n".join(
+            part for part in (str(settings.get("custom_instructions", "")), profile_guidance) if part
+        )
         system_prompt = self.build_character_prompt(
-            custom_instructions=str(settings.get("custom_instructions", "")),
+            custom_instructions=owner_guidance,
             configured_state=selected_state,
             viewer_message=viewer_text,
             traits=traits,
