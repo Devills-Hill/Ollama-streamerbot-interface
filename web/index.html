@@ -145,7 +145,7 @@ function refreshSettingsSearch(){
  const matches=[];
  document.querySelectorAll('label[for]').forEach(label=>{
   const id=label.htmlFor;const control=document.getElementById(id);
-  if(!control||id==="settings-search"||control.disabled)return;
+  if(!control||id==="settings-search")return;
   const section=control.closest("[data-tab-section]");if(!section)return;
   const text=(label.textContent+" "+(control.placeholder||"")+" "+id).toLowerCase();
   if(text.includes(query))matches.push({id,tab:section.dataset.tabSection,label:label.textContent.trim()});
