@@ -798,3 +798,9 @@ V1.1 is not complete merely because controls exist. It is complete when the repo
 - [x] Serialize model-override read/modify/write updates with a process-local re-entrant lock so simultaneous dashboard saves cannot overwrite each other's model entries.
 - [x] Serialize full configuration/profile model-override replacement with the same lock.
 - [x] Add a concurrent-save regression test that verifies independent model entries both survive simultaneous updates. Test execution remains deferred to final validation.
+
+### December 15, 2026 — Oversized numeric settings recovery
+
+- [x] Make persisted float-setting validation safely reject integers too large to convert to a finite float, instead of allowing an `OverflowError` to abort the settings load.
+- [x] Preserve other valid settings from the same file when one numeric value is malformed or out of range.
+- [x] Add a regression test using an extremely large JSON integer; test execution remains deferred to final validation.
