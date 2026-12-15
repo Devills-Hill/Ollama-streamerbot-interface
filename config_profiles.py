@@ -1,0 +1,194 @@
+"""Named, secret-free configuration profiles for Number 5."""
+from __future__ import annotations
+
+import json
+import os
+import re
+import tempfile
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Callable
+
+SCHEMA_VERSION = 1
+PROFILE_FIELDS = {
+    "model", "custom_instructions", "personality_state", "personality_preset",
+    "personality_intensity", "trait_curiosity", "trait_humour", "trait_enthusiasm",
+    "trait_sarcasm", "trait_friendliness", "trait_eccentricity", "response_length",
+    "humour_level", "temperature", "top_p", "top_k", "repeat_penalty", "num_ctx",
+    "num_predict", "context_messages", "inference_timeout", "max_pending_replies",
+    "send_platform", "chat_output_enabled", "stream_events_json",
+    "event_response_events_json", "deduplicate_events", "event_dedup_window_seconds",
+    "event_reactions_enabled", "event_reaction_cooldown_seconds",
+    "event_reaction_max_per_hour", "proactive_enabled", "proactive_quiet_period_seconds",
+    "proactive_cooldown_seconds", "proactive_max_per_hour", "stream_memory_enabled",
+    "stream_memory_max_topics", "viewer_memory_enabled", "viewer_memory_retention_days",
+    "action_execution_enabled", "action_allowlist_json", "action_cooldown_seconds",
+    "offline_mode",
+}
+RESTART_KEYS = {
+    "model", "num_ctx", "stream_url", "stream_events_json",
+}
+
+
+def _paths(data_dir: Path) -> tuple[Path, Path]:
+    root = Path(data_dir)
+    directory = root / "profiles"
+    if directory.is_symlink():
+        raise ValueError("Profiles directory must not be a symbolic link.")
+    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    os.chmod(directory, 0o700)
+    return directory, root / "active-profile.json"
+
+
+def _clean_name(name: object) -> str:
+    if not isinstance(name, str):
+        raise ValueError("Profile name must be text.")
+    value = " ".join(name.split())
+    if not value or len(value) > 48 or any(ord(char) < 32 for char in value):
+        raise ValueError("Profile name must contain 1–48 printable characters.")
+    return value
+
+
+def _profile_id(value: object) -> str:
+    if not isinstance(value, str) or not re.fullmatch(r"[a-f0-9]{12}", value):
+        raise ValueError("Profile ID is invalid.")
+    return value
+
+
+def _atomic_json(path: Path, payload: dict) -> None:
+    fd, temporary = tempfile.mkstemp(prefix=".profile-", suffix=".tmp", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump(payload, handle, ensure_ascii=False, indent=2, sort_keys=True)
+            handle.write("\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.chmod(temporary, 0o600)
+        os.replace(temporary, path)
+    except Exception:
+        try:
+            os.unlink(temporary)
+        except OSError:
+            pass
+        raise
+
+
+def _validated_settings(settings: object, validator: Callable[[object], dict]) -> dict:
+    if not isinstance(settings, dict) or not settings:
+        raise ValueError("A profile must contain at least one supported setting.")
+    unknown = set(settings) - PROFILE_FIELDS
+    if unknown:
+        raise ValueError("Profiles cannot contain unsupported or secret settings: " + ", ".join(sorted(unknown)))
+    return validator(settings)
+
+
+def create_profile(data_dir: Path, name: str, settings: dict,
+                   validator: Callable[[object], dict], profile_id: str | None = None) -> dict:
+    directory, _ = _paths(data_dir)
+    clean_name = _clean_name(name)
+    clean_settings = _validated_settings(settings, validator)
+    identifier = _profile_id(profile_id) if profile_id else uuid.uuid4().hex[:12]
+    path = directory / f"{identifier}.json"
+    if path.exists() or path.is_symlink():
+        raise FileExistsError("Profile ID already exists.")
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    profile = {
+        "schema_version": SCHEMA_VERSION, "id": identifier, "name": clean_name,
+        "created_at": now, "updated_at": now, "settings": clean_settings,
+    }
+    _atomic_json(path, profile)
+    return profile
+
+
+def read_profile(data_dir: Path, profile_id: str) -> dict:
+    directory, _ = _paths(data_dir)
+    identifier = _profile_id(profile_id)
+    path = directory / f"{identifier}.json"
+    if path.is_symlink():
+        raise ValueError("Profile file must not be a symbolic link.")
+    profile = json.loads(path.read_text(encoding="utf-8"))
+    if (not isinstance(profile, dict) or profile.get("schema_version") != SCHEMA_VERSION
+            or profile.get("id") != identifier or not isinstance(profile.get("settings"), dict)
+            or set(profile["settings"]) - PROFILE_FIELDS):
+        raise ValueError("Profile file is invalid or unsupported.")
+    profile["name"] = _clean_name(profile.get("name"))
+    return profile
+
+
+def list_profiles(data_dir: Path) -> list[dict]:
+    directory, marker = _paths(data_dir)
+    try:
+        active = json.loads(marker.read_text(encoding="utf-8")).get("profile_id")
+    except (OSError, ValueError, AttributeError):
+        active = None
+    results = []
+    for path in sorted(directory.glob("*.json")):
+        if path.is_symlink() or not re.fullmatch(r"[a-f0-9]{12}\.json", path.name):
+            continue
+        try:
+            profile = read_profile(data_dir, path.stem)
+            results.append({
+                "id": profile["id"], "name": profile["name"],
+                "created_at": profile.get("created_at", ""),
+                "updated_at": profile.get("updated_at", ""),
+                "setting_count": len(profile["settings"]),
+                "active": profile["id"] == active,
+            })
+        except (OSError, ValueError, TypeError, json.JSONDecodeError):
+            continue
+    return results
+
+
+def save_profile(data_dir: Path, profile_id: str, name: str, settings: dict,
+                 validator: Callable[[object], dict]) -> dict:
+    directory, _ = _paths(data_dir)
+    existing = read_profile(data_dir, profile_id)
+    clean_settings = _validated_settings(settings, validator)
+    updated = {
+        **existing, "name": _clean_name(name), "settings": clean_settings,
+        "updated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    }
+    _atomic_json(directory / f"{existing['id']}.json", updated)
+    return updated
+
+
+def duplicate_profile(data_dir: Path, profile_id: str, name: str,
+                      validator: Callable[[object], dict]) -> dict:
+    source = read_profile(data_dir, profile_id)
+    return create_profile(data_dir, name, source["settings"], validator)
+
+
+def delete_profile(data_dir: Path, profile_id: str, confirmation: str) -> None:
+    directory, marker = _paths(data_dir)
+    identifier = _profile_id(profile_id)
+    if confirmation != f"DELETE PROFILE {identifier}":
+        raise PermissionError("Type the exact DELETE PROFILE <id> confirmation.")
+    read_profile(data_dir, identifier)
+    (directory / f"{identifier}.json").unlink()
+    try:
+        active = json.loads(marker.read_text(encoding="utf-8")).get("profile_id")
+    except (OSError, ValueError, AttributeError):
+        active = None
+    if active == identifier:
+        marker.unlink(missing_ok=True)
+
+
+def set_active_profile(data_dir: Path, profile_id: str) -> None:
+    _, marker = _paths(data_dir)
+    identifier = _profile_id(profile_id)
+    read_profile(data_dir, identifier)
+    _atomic_json(marker, {
+        "schema_version": SCHEMA_VERSION, "profile_id": identifier,
+        "updated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    })
+
+
+def profile_apply_summary(current: dict, candidate: dict) -> dict:
+    changed = sorted(key for key, value in candidate.items() if current.get(key) != value)
+    restart = sorted(set(changed) & RESTART_KEYS)
+    return {
+        "changed_keys": changed,
+        "restart_required_keys": restart,
+        "takes_effect": "after chatbot runtime restart" if restart else "on subsequent runtime operations",
+    }
