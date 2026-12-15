@@ -717,7 +717,7 @@ async function refreshHardware(){
    "GPU source: "+h.gpu.source,
    result.selected_model?"Selected GGUF: "+result.selected_model.name+" · "+(result.selected_model.architecture||"unknown")+" · "+(result.selected_model.quantization||"unknown")+" · context "+(result.selected_model.context_length||"unknown"):"No selected GGUF metadata available.",
    "",
-   "Recommendation: "+h.recommendations.backend_mode+" · "+h.recommendations.cpu_threads+" CPU threads · "+h.recommendations.gpu_layers+" GPU layers · context "+h.recommendations.context_size,
+   "Recommendation: "+h.recommendations.backend_mode+" · "+h.recommendations.cpu_threads+" CPU threads · "+h.recommendations.gpu_layers+" GPU layers · context "+h.recommendations.context_size+" · parallel "+h.recommendations.parallel,
    h.recommendations.reason,
    ...(result.warnings||[]).map(item=>"WARNING: "+item)
   ].join("\n");
@@ -725,7 +725,7 @@ async function refreshHardware(){
   $("hardware-mode").value=result.desired.backend_mode;
   $("hardware-threads").value=result.desired.cpu_threads;
   $("hardware-gpu-layers").value=result.desired.gpu_layers;
-  $("hardware-context").value=result.desired.context_size;
+  $("hardware-context").value=result.desired.context_size;$("hardware-parallel").value=result.desired.parallel;
   $("hardware-mode").querySelector('option[value="cuda"]').disabled=!h.gpu.available;
   applyHardwareTuningMode();
   $("hardware-apply-status").textContent="Desired: "+JSON.stringify(result.desired)+"\nApplied: "+JSON.stringify(result.applied)+"\nRestart required: "+(result.restart_required?"YES":"No")+(result.restart_required?"\nWhen ready, run: "+result.apply_command:"");
