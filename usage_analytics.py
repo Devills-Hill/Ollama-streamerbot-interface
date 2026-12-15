@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import tempfile
 import threading
@@ -103,10 +104,10 @@ def record_inference(data_dir: Path, response: object, elapsed_ms: int,
     if isinstance(timings, dict):
         prompt_speed = timings.get("prompt_per_second")
         completion_speed = timings.get("predicted_per_second")
-        if isinstance(prompt_speed, (int, float)) and not isinstance(prompt_speed, bool) and prompt_speed >= 0:
+        if isinstance(prompt_speed, (int, float)) and not isinstance(prompt_speed, bool) and math.isfinite(prompt_speed) and prompt_speed >= 0:
             changes["prompt_speed_milli_total"] = int(round(prompt_speed * 1000))
             changes["prompt_speed_reports"] = 1
-        if isinstance(completion_speed, (int, float)) and not isinstance(completion_speed, bool) and completion_speed >= 0:
+        if isinstance(completion_speed, (int, float)) and not isinstance(completion_speed, bool) and math.isfinite(completion_speed) and completion_speed >= 0:
             changes["completion_speed_milli_total"] = int(round(completion_speed * 1000))
             changes["completion_speed_reports"] = 1
     _update(data_dir, changes)
