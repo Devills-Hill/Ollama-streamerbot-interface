@@ -277,6 +277,21 @@ class WebSettingsTests(unittest.TestCase):
         select_block = source.split('if self.path == "/api/v1/models/select":', 1)[1].split('if self.path == "/api/v1/models/download":', 1)[0]
         self.assertLess(select_block.index("inspect_local_model("), select_block.index("result = save_model_selection(payload)"))
 
+    def test_backup_restore_serializes_runtime_lifecycle_and_configuration(self):
+        source = (Path(__file__).resolve().parents[1] / "webapp.py").read_text(encoding="utf-8")
+        start = source.split('if self.path == "/api/v1/runtime/start":', 1)[1].split('if self.path == "/api/v1/runtime/stop":', 1)[0]
+        self.assertLess(start.index("with RUNTIME_LOCK:"), start.index("runtime.start()"))
+        stop = source.split('if self.path == "/api/v1/runtime/stop":', 1)[1].split("try:", 1)[0]
+        self.assertLess(stop.index("with RUNTIME_LOCK:"), stop.index("runtime.stop()"))
+        restore = source.split('if self.path == "/api/v1/backups/restore":', 1)[1].split('if self.path == "/api/v1/viewer-digests/item":', 1)[0]
+        lifecycle_lock = restore.index("with RUNTIME_LOCK:")
+        settings_lock = restore.index("with SETTINGS_LOCK:")
+        restore_call = restore.index("restore_backup(DATA_DIR, payload[\"filename\"])")
+        self.assertLess(lifecycle_lock, settings_lock)
+        self.assertLess(settings_lock, restore_call)
+        self.assertEqual(restore.count("with RUNTIME_LOCK:"), 1)
+        self.assertEqual(restore.count("with SETTINGS_LOCK:"), 1)
+
     def test_only_allowlisted_settings_are_exposed(self):
         webapp.SETTINGS_FILE.write_text(
             '{"bot_login":"saint_prototype_nr5","stream_password":"secret","action_allowlist_json":"[]","unknown_secret":"hidden"}',
