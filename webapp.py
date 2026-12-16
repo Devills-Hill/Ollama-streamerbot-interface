@@ -781,6 +781,11 @@ def hardware_dashboard_snapshot() -> dict:
             hardware["recommendations"] = recommend_for_selected_model(hardware, metadata)
         except (OSError, ValueError):
             metadata = None
+    saved_hardware = read_hardware_settings(DATA_DIR, hardware)
+    if not saved_hardware.get("inference_gpu_uuids"):
+        hardware["recommendations"]["backend_mode"] = "cpu"
+        hardware["recommendations"]["gpu_layers"] = 0
+        hardware["recommendations"]["reason"] += " No inference GPU is selected; CPU-only remains the default."
     snapshot = hardware_snapshot(DATA_DIR, hardware)
     if selected and metadata:
         model_overrides = read_model_parameters(DATA_DIR, selected)
