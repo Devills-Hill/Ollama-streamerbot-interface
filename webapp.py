@@ -51,8 +51,10 @@ from capability_manager import build_capability_manifest
 from usage_analytics import USAGE_ANALYTICS_LOCK, delete_analytics, read_analytics
 from config_transfer import export_configuration, import_summary, validate_configuration_import
 from update_manager import create_pre_update_checkpoint, update_status
-from character_profile import (build_character_guidance, list_character_profile_versions,
-                               read_character_profile, restore_character_profile_version, save_character_profile, validate_character_profile)
+from character_profile import (build_character_guidance, delete_named_character, list_named_characters,
+                               list_character_profile_versions, read_character_profile, read_named_character,
+                               restore_character_profile_version, save_character_profile, save_named_character,
+                               validate_character_profile)
 from hardware_detection import (detect_hardware, hardware_snapshot, read_hardware_settings,
                                 recommend_for_selected_model, save_hardware_settings, validate_hardware_settings)
 from config_profiles import (BUILTIN_PROFILE_TEMPLATES, PROFILE_FIELDS, clear_active_profile, create_profile, delete_profile, duplicate_profile,
@@ -1416,7 +1418,9 @@ class Handler(BaseHTTPRequestHandler):
         if not self.authorized():
             self.send_json(401, {"error": "Authentication required"})
             return
-        if self.path == "/api/v1/character/profile":
+        if self.path == "/api/v1/character/profiles":
+            self.send_json(200, {"characters": list_named_characters(DATA_DIR)})
+        elif self.path == "/api/v1/character/profile":
             self.send_json(200, {"profile": read_character_profile(DATA_DIR), "versions": list_character_profile_versions(DATA_DIR)})
         elif self.path == "/api/v1/character/profile/versions":
             self.send_json(200, {"versions": list_character_profile_versions(DATA_DIR)})
@@ -1692,7 +1696,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.request_host_is_local():
             self.send_json(421, {"error": "Request Host must be a local address"})
             return
-        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/remove", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/backups/schedule", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset", "/api/v1/settings/bulk", "/api/v1/analytics", "/api/v1/update/prepare", "/api/v1/character/profile", "/api/v1/character/profile/restore", "/api/v1/security/token/rotate", "/api/v1/security/network-allowlist", "/api/v1/migrations/apply", "/api/v1/models/parameters"}:
+        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/remove", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/backups/schedule", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset", "/api/v1/settings/bulk", "/api/v1/analytics", "/api/v1/update/prepare", "/api/v1/character/profile", "/api/v1/character/profile/restore", "/api/v1/character/profiles", "/api/v1/security/token/rotate", "/api/v1/security/network-allowlist", "/api/v1/migrations/apply", "/api/v1/models/parameters"}:
             self.send_json(404, {"error": "Unknown API endpoint"})
             return
         if not self.authorized():
@@ -1776,6 +1780,29 @@ class Handler(BaseHTTPRequestHandler):
                 append_audit_event("dashboard_token_rotated", {})
                 self.send_json(200, {"token": new_token, "rotated": True})
                 return
+            if self.path == "/api/v1/character/profiles":
+                if not isinstance(payload, dict) or payload.get("action") not in {"create", "save", "load", "delete"}:
+                    raise ValueError("Saved character action must be create, save, load or delete.")
+                action = payload["action"]
+                with SETTINGS_LOCK:
+                    if action == "create" and set(payload) == {"action", "profile"}:
+                        result = save_named_character(DATA_DIR, payload["profile"])
+                        append_audit_event("character_created", {"character_id": result["id"]})
+                        self.send_json(201, result); return
+                    if action == "save" and set(payload) == {"action", "character_id", "profile"}:
+                        result = save_named_character(DATA_DIR, payload["profile"], payload["character_id"])
+                        append_audit_event("character_saved", {"character_id": result["id"]})
+                        self.send_json(200, result); return
+                    if action == "load" and set(payload) == {"action", "character_id"}:
+                        profile = read_named_character(DATA_DIR, payload["character_id"])
+                        active = save_character_profile(DATA_DIR, profile)
+                        append_audit_event("character_loaded", {"character_id": payload["character_id"], "name": profile["name"]})
+                        self.send_json(200, {"profile": active["profile"], "versions": active["versions"]}); return
+                    if action == "delete" and set(payload) == {"action", "character_id"}:
+                        characters = delete_named_character(DATA_DIR, payload["character_id"])
+                        append_audit_event("character_deleted", {"character_id": payload["character_id"]})
+                        self.send_json(200, {"characters": characters}); return
+                raise ValueError("Saved character action payload is invalid.")
             if self.path == "/api/v1/character/profile":
                 with SETTINGS_LOCK:
                     result = save_character_profile(DATA_DIR, payload)
