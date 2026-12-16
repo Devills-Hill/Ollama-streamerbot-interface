@@ -989,3 +989,10 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Correct the addressed-reply prompt test to record its two historical chat messages against the runtime's active session generation.
 - [x] Preserve the production stale-session guard: messages from an earlier generation must not leak into a new stream/session prompt.
 - [x] Keep the assertion that the prior named speaker and the assistant's previous turn are both present in the prompt. The 816-test run reported this single fixture failure; the corrected suite has not yet been rerun. Shell syntax checks passed. No deployment, merge to main or GitHub Actions.
+
+
+### December 16, 2026 — Headless runtime test data isolation
+
+- [x] Give each `HeadlessRuntimeTests.make_runtime()` instance a unique temporary data directory instead of sharing the host-wide temporary directory.
+- [x] Prevent persistent chat transcripts and channel digests from unrelated tests/runs contaminating the addressed-reply prompt history.
+- [x] Retain the active-session-generation fixture correction and assertions for named speaker attribution and turn-taking. Latest report still showed one failure; the isolated fixture has not yet been rerun. Shell syntax checks passed. No deployment, merge to main or GitHub Actions.
