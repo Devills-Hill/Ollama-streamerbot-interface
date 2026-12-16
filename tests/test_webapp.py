@@ -12,10 +12,7 @@ from http.server import ThreadingHTTPServer
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-_TEMP = tempfile.TemporaryDirectory(prefix="nr5-web-tests-")
-os.environ["APP_DATA_DIR"] = _TEMP.name
-os.environ["WEB_UI_TOKEN"] = "test-token-that-is-long-enough-123456"
-os.environ["WEB_AUTH_MODE"] = "token"
+import _test_environment  # noqa: F401 — isolate import-time token/data initialization
 import webapp
 
 
@@ -749,6 +746,7 @@ class WebAccessModeTests(unittest.TestCase):
 
     def test_token_mode_still_requires_the_exact_bearer_token(self):
         handler = object.__new__(webapp.Handler)
+        handler.client_address = ("127.0.0.1", 12345)
         handler.headers = {"Authorization": "Bearer test-token-that-is-long-enough-123456"}
         with patch.object(webapp, "TOKEN", "test-token-that-is-long-enough-123456"), patch.object(webapp, "WEB_AUTH_MODE", "token"):
             self.assertTrue(handler.authorized())
@@ -1614,7 +1612,7 @@ class WebBackupCentreTests(unittest.TestCase):
             from hardware_detection import save_hardware_settings
             save_hardware_settings(root, {
                 "tuning_mode": "manual", "backend_mode": "cpu",
-                "cpu_threads": 1, "gpu_layers": 0, "context_size": 4096,
+                "cpu_threads": 1, "gpu_layers": 0, "context_size": 4096, "parallel": 1,
             })
             with patch.object(webapp, "DATA_DIR", root), patch.object(webapp, "SETTINGS_FILE", root / "settings.json"), patch.object(webapp, "append_audit_event"):
                 export_request = urllib.request.Request(
