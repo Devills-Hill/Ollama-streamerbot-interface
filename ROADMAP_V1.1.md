@@ -1115,3 +1115,10 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Keep the existing event ordering, category visibility preferences, checkbox state, independent Subscribe/React semantics and save behaviour unchanged.
 - [x] Remove the now-unused event-category disclosure styling. All Streamer.bot workspace content is visible without expanding cards; Prompt Laboratory prompt disclosures remain unrelated and unchanged.
 - [x] Extend the static UI contract to prevent event-category foldouts from returning. Tests and browser visual acceptance have not been run; no deployment or merge to main.
+
+
+### December 16, 2026 — Hardware detection dashboard response fix
+
+- [x] Read CPU, memory, GPU and recommendations from the API response's nested `hardware` object; read desired/applied settings and selected-model metadata from their documented top-level fields.
+- [x] Validate the response shape before rendering and show a useful incomplete-snapshot error rather than a JavaScript property-access error.
+- [x] Add a static UI regression contract covering the nested response shape. Regression tests and live host detection remain pending; no deployment or merge to main.
