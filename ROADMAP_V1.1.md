@@ -14,7 +14,7 @@
 - [x] Update public-facing README and Linux installer guidance to describe the configured character and bot login rather than presenting the legacy Twitch account as a fixed product identity.
 - [x] Rebrand the desktop installer label and core character prompt so the character identity is Number 5 without carrying the former product name; retain the Johnny 5-inspired configurable preset and character-guide material.
 - [x] Add static UI contract coverage for the LocalCast AI dashboard title, brand heading, tagline and absence of the former product name.
-- [x] Remove the former product-derived Twitch username as the fresh-install default; new installs must enter their own bot login, while previously saved settings remain untouched.
+- [x] Remove the former product-derived Twitch username as the fresh-install default; new installs must enter their own bot login, while previously saved settings remain untouched. Removed the legacy username fallback from the dashboard as well.
 - [ ] Continue the repository-wide branding audit across installer output, documentation, package metadata and user-facing runtime messages; preserve legacy storage/container/API identifiers where changing them would risk existing installations.
 - [ ] Verify the rebrand in the browser at desktop, tablet and mobile sizes as part of operator acceptance. No tests or deployment performed for this branding pass.
 
