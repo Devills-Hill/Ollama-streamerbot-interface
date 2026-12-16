@@ -225,8 +225,7 @@ Streamer.bot setup (required for Twitch chat):
   2. Enable its WebSocket Server in Streamer.bot.
   3. Set a WebSocket password; keep it private.
   4. In this app's Streamer.bot tab, enter the WebSocket URL (normally
-     ws://127.0.0.1:8080/), password and Twitch bot login:
-     saint_prototype_nr5
+     ws://127.0.0.1:8080/), password and the Twitch bot account's login.
   5. Save, connect, then refresh capabilities.
   6. Keep action execution disabled until you have reviewed the allowlist.
 
