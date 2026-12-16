@@ -21,7 +21,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
                 "stream_url": "ws://host.docker.internal:8080/",
             },
             llama_url="http://llama:8080/v1",
-            data_dir=Path(tempfile.gettempdir()),
+            data_dir=Path(tempfile.mkdtemp(prefix="nr5-headless-runtime-test-")),
         )
 
     def test_stream_state_starts_unknown_until_a_lifecycle_event_arrives(self):
