@@ -46,7 +46,7 @@ Before starting, make sure you have:
 - A Twitch bot account if you want the companion to read and send Twitch chat.
 - Sufficient disk space for the application, Docker images and GGUF model files.
 
-GPU inference is configurable. LocalCast AI discovers host GPUs by UUID and lets you select one or multiple devices, or use CPU-only inference. Only the selected UUIDs are exposed to the llama.cpp container; every unselected GPU remains outside that container. GPU inference requires a working host driver and NVIDIA Container Toolkit; LocalCast AI does not install or change drivers, OBS, desktop or host GPU assignments.
+GPU inference is configurable. LocalCast AI discovers host GPUs by UUID and lets you select one or multiple devices, or use CPU-only inference. Only the selected UUIDs are exposed to the llama.cpp container; every unselected GPU remains outside that container. A separate utility-only monitor reads live host GPU telemetry for all devices without granting CUDA compute access to the backend or changing OBS/desktop assignments. GPU monitoring and GPU inference require a working host driver and NVIDIA Container Toolkit; LocalCast AI does not install or change drivers or host GPU assignments.
 
 ### First-time setup
 
@@ -123,7 +123,10 @@ Settings are saved explicitly. Saving a desired hardware configuration does not 
 
 Open **Configuration → Hardware & inference**.
 
-The page detects the CPU visible to the backend, container memory limits and the host-verified inference GPU. It provides:
+The live GPU panel refreshes every three seconds and reports GPU utilisation, VRAM use, temperature and power draw/limit where the driver exposes those values. A GPU is labelled as inference-selected or monitor-only. The monitor runs in a separate container with NVIDIA's `utility` driver capability only; it has no CUDA compute capability, no network access and no access to the backend's writable application data. The backend reads an atomically published telemetry JSON file through its existing read-only host-runtime mount. If telemetry is unavailable or older than 15 seconds, the dashboard marks it stale instead of presenting old values as live.
+
+
+The page detects the CPU visible to the backend, container memory limits and every host GPU. It also displays live telemetry for all GPUs, whether or not they are selected for inference. It provides:
 
 - Tuning policy: Automatic or Manual.
 - Inference mode: Automatic, CPU or CUDA.
