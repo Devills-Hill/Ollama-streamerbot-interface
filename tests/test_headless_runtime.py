@@ -442,6 +442,19 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime._log("diagnostic retained")
         self.assertIn("diagnostic retained", runtime.snapshot()["recent_logs"])
 
+    def test_dashboard_activity_timeline_is_timestamped_bounded_and_content_specific(self):
+        runtime = self.make_runtime()
+        runtime._record_activity("ViewerOne addressed the bot; queued a chat reply.", "chat")
+        runtime._record_activity("Reacted to Twitch.Follow: Welcome aboard!", "event")
+        activity = runtime.snapshot()["recent_activity"]
+        self.assertEqual([item["category"] for item in activity], ["chat", "event"])
+        self.assertIn("ViewerOne", activity[0]["message"])
+        self.assertIn("Twitch.Follow", activity[1]["message"])
+        self.assertTrue(activity[0]["timestamp"])
+        for index in range(210):
+            runtime._record_activity(f"activity {index}")
+        self.assertEqual(len(runtime.snapshot()["recent_activity"]), 80)
+
     def test_runtime_status_callback_failure_does_not_escape_connection_status(self):
         runtime = self.make_runtime()
         runtime.on_status = Mock(side_effect=RuntimeError("UI callback failed"))
