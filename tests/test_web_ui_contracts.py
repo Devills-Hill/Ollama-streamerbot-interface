@@ -174,6 +174,15 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn("width:calc(100% - 12px);margin-left:12px;padding-left:15px", self.html)
         self.assertIn(".workspace-subnav .system-nav-group{padding-left:8px}", self.html)
 
+    def test_notice_feedback_never_renders_as_a_floating_bar(self):
+        self.assertIn("Status feedback is inline; never reserve a floating/sticky notice bar.", self.html)
+        notice_styles = self.html[self.html.index("/* Status feedback is inline;"):self.html.index("</style>")]
+        self.assertIn("#notice{position:static", notice_styles)
+        self.assertIn("display:none;min-height:0", notice_styles)
+        self.assertIn("#notice:not(:empty){display:block", notice_styles)
+        self.assertNotIn("position:sticky", notice_styles)
+        self.assertNotIn("backdrop-filter:blur", notice_styles)
+
     def test_dashboard_topbar_stays_in_flow_and_reserves_content_space(self):
         shell = self.html[self.html.index("/* Authoritative shell geometry:"):self.html.index("</style>")]
         self.assertIn("position:sticky;top:0", shell)
