@@ -7,6 +7,14 @@
 
 
 
+### December 17, 2026 — Login and responsive navigation refinement
+
+- [x] Give the unauthenticated login screen its own centered, narrow access panel and a clean brand header; hide dashboard-only search controls until the dashboard is unlocked.
+- [x] Refine tablet/mobile navigation into a bounded, scrollable two-column category layout so navigation does not consume the entire page before content.
+- [x] Reinforce the current-page navigation state, keyboard focus treatment and readable maximum content widths for workspace panels.
+- [x] Add static UI contract coverage for the login and responsive shell rules.
+- [ ] Browser-check login, unlock transition, category navigation, long labels and all responsive breakpoints on real desktop/tablet/mobile viewports. No tests, builds, deployment, GitHub Actions or main changes performed.
+
 ### December 17, 2026 — Sidebar-first interface reorganisation
 
 - [x] Rework the dashboard shell around a persistent, compact left navigation rail with LocalCast AI identity in the sidebar and a restrained top bar for global settings search and the LAN access warning.
