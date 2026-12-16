@@ -16,6 +16,30 @@ import _test_environment  # noqa: F401 — isolate import-time token/data initia
 import webapp
 
 
+class DashboardActivityTests(unittest.TestCase):
+    def test_audit_feed_returns_only_timestamp_and_event(self):
+        with tempfile.TemporaryDirectory() as directory:
+            audit = Path(directory) / "audit.jsonl"
+            audit.write_text(json.dumps({"timestamp": "2026-12-16T12:00:00+00:00", "event": "runtime_started", "metadata": {"secret": "must-not-appear"}}) + "\n", encoding="utf-8")
+            with patch.object(webapp, "AUDIT_FILE", audit):
+                result = webapp.read_recent_audit_events()
+        self.assertEqual(result, [{"timestamp": "2026-12-16T12:00:00+00:00", "event": "runtime_started"}])
+        self.assertNotIn("metadata", json.dumps(result))
+
+    def test_dashboard_endpoint_is_authenticated_and_returns_operational_snapshot(self):
+        payload = {"captured_at": "2026-12-16T12:00:00+00:00", "llama": {}, "streamerbot": {}, "runtime": {}, "gpu_telemetry": {"gpus": []}, "audit": []}
+        with patch.object(webapp, "WEB_AUTH_MODE", "lan"), patch.object(webapp, "dashboard_activity_snapshot", return_value=payload):
+            captured, body = WaitressWSGIAdapterTests._request("/api/v1/dashboard")
+        self.assertTrue(captured["status"].startswith("200 "))
+        self.assertEqual(json.loads(body), payload)
+
+    def test_dashboard_endpoint_requires_authentication_in_token_mode(self):
+        with patch.object(webapp, "WEB_AUTH_MODE", "token"):
+            captured, body = WaitressWSGIAdapterTests._request("/api/v1/dashboard")
+        self.assertTrue(captured["status"].startswith("401 "))
+        self.assertEqual(json.loads(body), {"error": "Authentication required"})
+
+
 class DockerImagePackagingTests(unittest.TestCase):
     def test_dockerfile_copies_every_new_runtime_module(self):
         dockerfile = (Path(__file__).resolve().parents[1] / "Dockerfile").read_text(encoding="utf-8")
