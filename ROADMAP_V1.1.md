@@ -1,11 +1,22 @@
 # Number 5 — Version 1.1 Roadmap
 
-**Status:** V1.1 implementation is complete on `develop`; all implementation checklist items are checked. The operator updated the test installation to `develop` commit `593010d` on December 16 and rebuilt/recreated the backend; the container reports healthy and `/app/VERSION` reports `1.1.0-dev`. The operator visually confirmed the Overview shows Streamer.bot connected, event subscriptions acknowledged and capability discovery complete (6/6). Regression coverage and the local one-command runner are now available. The first host-side run executed 375 tests and failed with 6 failures and 35 errors. A subsequent run executed 717 tests and reported 10 errors; the latest diagnosis isolated import-time `/data` writes during test discovery, an incomplete authorization-test fixture, and a hardware-settings fixture missing `parallel`. Corrective test-isolation and fixture changes are now on `develop;` the remaining HTTP disconnect needs confirmation on the next run. The 29 remaining unchecked items below are validation and operator-acceptance tasks only. The Overview connection-activity refinement has been deployed to the operator's test installation and visually confirmed. Browser-wide and live-event acceptance remain outstanding. Not production-released.  
+**Status:** V1.1 implementation is complete on `develop`; all implementation checklist items are checked. The operator updated the test installation to `develop` commit `593010d` on December 16 and rebuilt/recreated the backend; the container reports healthy and `/app/VERSION` reports `1.1.0-dev`. The operator visually confirmed the Overview shows Streamer.bot connected, event subscriptions acknowledged and capability discovery complete (6/6). Regression coverage and the local one-command runner are now available. The first host-side run executed 375 tests and failed with 6 failures and 35 errors. A subsequent run executed 717 tests and reported 10 errors. The next run executed 720 tests and reported 7 errors: a malformed test continuation, one remaining webapp import before test bootstrap, corrupt digest timestamp handling, a profile-test settings path mismatch, and a model-details HTTP disconnect. The first four are corrected on `develop`; the HTTP disconnect remains under investigation. The 29 remaining unchecked items below are validation and operator-acceptance tasks only. The Overview connection-activity refinement has been deployed to the operator's test installation and visually confirmed. Browser-wide and live-event acceptance remain outstanding. Not production-released.  
 **Target:** Make normal application setup and supported runtime configuration manageable from the dashboard, without requiring routine edits to `.env`, JSON, Python files or Docker Compose.  
 **Repository:** `fabianvdbussche-star/Ollama-streamerbot-interface`  
 **Policy:** Checklist items are marked complete only when their implementation is present in `develop`; validation status is tracked separately. Do not use GitHub Actions. Keep all remaining work in the validation checklist; do not deploy or run tests until explicitly requested.
 
 ## V1.1 implementation log
+
+### December 16, 2026 — Third host-side regression report and targeted corrections
+
+- [x] Record the third host-side result accurately: 720 tests executed with 7 errors.
+- [x] Fix the malformed explicit line continuation in the prompt-lab concurrency test so unittest can import the module.
+- [x] Initialize the shared disposable test environment before `webapp` is imported by the runtime-autostart test, removing its remaining host-side `/data` permission failure.
+- [x] Normalize corrupt/non-finite timestamps in viewer digest summaries using the same safe timestamp helper already used for history records.
+- [x] Correct the profile-apply test to patch both the data directory and the module-level settings-file path, so assertions inspect the temporary settings file actually written by the route.
+- [ ] Diagnose the model-details test's `RemoteDisconnected`; the current excerpt does not include the server-side exception. Do not mark the HTTP error-response contract fixed until the next report confirms it.
+- [ ] Re-run the full suite after these source/test corrections. No tests or deployment were run during this correction.
+
 
 ### December 16, 2026 — Follow-up regression run and test isolation correction
 
