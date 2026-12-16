@@ -497,6 +497,11 @@ hr{border-color:#2b2b2b}
  body:has(#dashboard:not(.hidden)) main{padding:14px 12px 32px}
 }
 
+
+/* Status feedback is inline; never reserve a floating/sticky notice bar. */
+#notice{position:static;inset:auto;z-index:auto;display:none;min-height:0;margin:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;backdrop-filter:none;color:#f5c46b}
+#notice:not(:empty){display:block;margin:10px 0;padding:0;color:#f5c46b}
+
 </style>
 </head>
 <body>
