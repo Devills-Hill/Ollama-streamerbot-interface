@@ -31,7 +31,8 @@ print("|".join([str(settings[key]) for key in ("tuning_mode", "backend_mode", "c
 ' 2>/dev/null)" || fail "Could not read validated hardware settings from the running backend."
 IFS='|' read -r HARDWARE_TUNING HARDWARE_MODE HARDWARE_THREADS HARDWARE_GPU_LAYERS HARDWARE_CONTEXT HARDWARE_PARALLEL HARDWARE_GPU_UUIDS <<< "$HARDWARE_SETTINGS"
 [[ "$HARDWARE_THREADS" =~ ^[0-9]+$ && "$HARDWARE_GPU_LAYERS" =~ ^[0-9]+$ && "$HARDWARE_CONTEXT" =~ ^[0-9]+$ && "$HARDWARE_PARALLEL" =~ ^[1-4]$ ]] || fail "Saved hardware settings are invalid."
-IFS=',' read -r -a SELECTED_GPU_UUIDS <<< "${HARDWARE_GPU_UUIDS:-}"
+SELECTED_GPU_UUIDS=()
+if [[ -n "${HARDWARE_GPU_UUIDS:-}" ]]; then IFS=',' read -r -a SELECTED_GPU_UUIDS <<< "$HARDWARE_GPU_UUIDS"; fi
 if [[ "$HARDWARE_MODE" == "cuda" && "${#SELECTED_GPU_UUIDS[@]}" -eq 0 ]]; then fail "CUDA mode requires at least one selected GPU."; fi
 HOST_GPU_ROWS="$(nvidia-smi --query-gpu=uuid,name,memory.total --format=csv,noheader,nounits)" || fail "Could not enumerate host GPUs."
 for uuid in "${SELECTED_GPU_UUIDS[@]}"; do
@@ -128,7 +129,8 @@ rollback_inference() {
   info "Requested inference settings did not become healthy: $reason"
   info "Restoring the last known-good llama.cpp configuration."
   export LLAMA_THREADS="$PREVIOUS_THREADS" LLAMA_GPU_LAYERS="$PREVIOUS_GPU_LAYERS" LLAMA_CONTEXT_SIZE="$PREVIOUS_CONTEXT" LLAMA_PARALLEL="$PREVIOUS_PARALLEL"
-  IFS=',' read -r -a RESTORE_GPU_UUIDS <<< "${PREVIOUS_GPU_UUIDS:-}"
+  RESTORE_GPU_UUIDS=()
+  if [[ -n "${PREVIOUS_GPU_UUIDS:-}" ]]; then IFS=',' read -r -a RESTORE_GPU_UUIDS <<< "$PREVIOUS_GPU_UUIDS"; fi
   python3 - "${PREVIOUS_MODE}" "${RESTORE_GPU_UUIDS[@]}" <<'PY'
 import json, pathlib, sys
 mode, *uuids = sys.argv[1:]
