@@ -859,12 +859,15 @@ async function unlockDashboard(){
  try{
   await loadSettings();
   $("login").classList.add("hidden");$("dashboard").classList.remove("hidden");
-  activateTab(sessionStorage.getItem("nr5-active-tab")||"dashboard");sessionStorage.setItem("nr5-token",accessToken);await refreshConfigurationOverview();
+  activateTab(sessionStorage.getItem("nr5-active-tab")||"dashboard");sessionStorage.setItem("nr5-token",accessToken);
   $("login-error").textContent="";
+  // Start the live dashboard independently: a slow or broken optional overview must not leave it in its initial Checking state.
+  void refreshLiveDashboard();
+  if(runtimePoll===null){runtimePoll=true;connectRuntimeEvents();window.setInterval(()=>{if(accessToken){void refresh();void refreshLiveDashboard()}},5000)}
+  try{await refreshConfigurationOverview()}catch(error){console.warn("Configuration overview could not be refreshed:",error)}
   // Authentication is complete. Optional panels must never block dashboard access.
   if(gpuTelemetryPoll===null)gpuTelemetryPoll=window.setInterval(()=>{if(accessToken)void refreshGpuTelemetry()},3000);
-  void refreshLiveDashboard();void refresh();void refreshViewers();void refreshStreamerBotCapabilities();void refreshAnalytics();void refreshUpdateStatus();void refreshNetworkAllowlist();void refreshModelFiles();void refreshModelParameters();void refreshEmergencyStop();void refreshDiagnostics();void refreshBackups();void refreshBackupSchedule();void refreshPermissions();void refreshProfiles();void refreshProfileTemplates();void refreshSetup();void refreshPromptDrafts();void refreshCharacterProfile();void refreshHardware().then(()=>refreshGpuTelemetry());void refreshAdvancedSettings();
-  if(runtimePoll===null){runtimePoll=true;connectRuntimeEvents();window.setInterval(()=>{if(accessToken){void refresh();void refreshLiveDashboard()}},5000)}
+  void refresh();void refreshViewers();void refreshStreamerBotCapabilities();void refreshAnalytics();void refreshUpdateStatus();void refreshNetworkAllowlist();void refreshModelFiles();void refreshModelParameters();void refreshEmergencyStop();void refreshDiagnostics();void refreshBackups();void refreshBackupSchedule();void refreshPermissions();void refreshProfiles();void refreshProfileTemplates();void refreshSetup();void refreshPromptDrafts();void refreshCharacterProfile();void refreshHardware().then(()=>refreshGpuTelemetry());void refreshAdvancedSettings();
  }catch(error){
   $("login-error").textContent=error.message||"Could not authenticate with the backend.";
   accessToken="";sessionStorage.removeItem("nr5-token");
