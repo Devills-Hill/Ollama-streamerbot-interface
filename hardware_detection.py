@@ -133,7 +133,10 @@ def validate_hardware_settings(payload: object, hardware: dict | None = None) ->
     if payload["tuning_mode"] not in {"automatic", "manual"}:
         raise ValueError("tuning_mode must be automatic or manual.")
     if payload["tuning_mode"] == "automatic":
-        recommendations = hardware["recommendations"]
+        recommendations = dict(hardware["recommendations"])
+        if not payload["inference_gpu_uuids"]:
+            recommendations["backend_mode"] = "cpu"
+            recommendations["gpu_layers"] = 0
         return {
             "tuning_mode": "automatic",
             **{key: recommendations[key] for key in ("backend_mode", "cpu_threads", "gpu_layers", "context_size", "parallel")},
