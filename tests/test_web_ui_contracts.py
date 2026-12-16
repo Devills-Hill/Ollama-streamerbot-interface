@@ -174,6 +174,15 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn("width:calc(100% - 12px);margin-left:12px;padding-left:15px", self.html)
         self.assertIn(".workspace-subnav .system-nav-group{padding-left:8px}", self.html)
 
+    def test_dashboard_topbar_stays_in_flow_and_reserves_content_space(self):
+        shell = self.html[self.html.index("/* Authoritative shell geometry:"):self.html.index("</style>")]
+        self.assertIn("position:sticky;top:0", shell)
+        self.assertIn("width:calc(100% - 256px)", shell)
+        self.assertIn("main{box-sizing:border-box;width:calc(100% - 256px);max-width:none;margin:0 0 0 256px;padding:26px", shell)
+        self.assertIn("@media(max-width:860px)", shell)
+        self.assertIn("position:relative;inset:auto;width:auto;height:auto", shell)
+        self.assertIn("main{box-sizing:border-box;width:auto;max-width:none;margin:0;padding:18px", shell)
+
     def test_sidebar_workspace_navigation_is_always_visible_and_responsive(self):
         self.assertIn("Always-visible, category-first navigation", self.html)
         self.assertIn("@media(max-width:860px)", self.html)
