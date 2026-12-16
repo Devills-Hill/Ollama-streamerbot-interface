@@ -103,6 +103,13 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn('sessionStorage.setItem("nr5-active-workspace-panel-"+tab,target.id)', self.html)
         self.assertNotIn('nav.hidden=nav.dataset.workspaceSubnav!==active', self.html)
 
+    def test_overview_runtime_logs_focus_on_the_current_connection(self):
+        self.assertIn('id="runtime-log-label"', self.html)
+        self.assertIn("recentLogs.slice(latestConnection)", self.html)
+        self.assertIn("recentLogs.slice(-12)", self.html)
+        self.assertIn("Current connection activity", self.html)
+        self.assertIn("Recent runtime activity (last 12 entries)", self.html)
+
     def test_streamerbot_capability_refresh_polls_until_discovery_finishes(self):
         self.assertIn('while(result.status==="refreshing"&&polls<40)', self.html)
         self.assertIn('window.setTimeout(resolve,1500)', self.html)
