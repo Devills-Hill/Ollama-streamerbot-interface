@@ -49,9 +49,23 @@ def read_host_gpu_telemetry(
     *,
     stale_after_seconds: int = 15,
 ) -> dict:
-    """Read host-collected, read-only GPU telemetry; never opens GPU devices."""
+    """Read host-collected, read-only GPU telemetry and retain every inventory GPU."""
     path = telemetry_path or Path(os.environ.get("HOST_GPU_TELEMETRY_FILE", "/host-runtime/gpu-telemetry.json"))
-    unavailable = {"status": "unavailable", "captured_at": None, "age_seconds": None, "gpus": []}
+    devices = inventory if inventory is not None else detect_host_gpus()
+    known = {
+        item.get("uuid"): item for item in devices
+        if isinstance(item, dict) and isinstance(item.get("uuid"), str)
+    }
+    unavailable = {
+        "status": "unavailable", "captured_at": None, "age_seconds": None,
+        "gpus": [
+            {"uuid": uuid, "name": str(item.get("name", ""))[:120],
+             "utilization_gpu_pct": None, "memory_used_mb": None,
+             "memory_total_mb": item.get("memory_mb"), "temperature_c": None,
+             "power_draw_w": None, "power_limit_w": None, "telemetry_status": "unavailable"}
+            for uuid, item in known.items()
+        ],
+    }
     try:
         if path.is_symlink():
             return {**unavailable, "error": "Telemetry file is not a regular file."}
@@ -70,33 +84,57 @@ def read_host_gpu_telemetry(
         age = max(0.0, (datetime.now(timezone.utc) - captured.astimezone(timezone.utc)).total_seconds())
     except (TypeError, ValueError, OverflowError):
         return {**unavailable, "error": "GPU telemetry timestamp is invalid."}
-    known = {item.get("uuid") for item in (inventory if inventory is not None else detect_host_gpus())}
+
+    is_live = payload.get("status") == "live" and age <= stale_after_seconds
+    samples = {}
+    raw_items = payload.get("gpus", [])
+    if isinstance(raw_items, list):
+        for item in raw_items:
+            if not isinstance(item, dict):
+                continue
+            uuid = item.get("uuid")
+            if uuid in known and uuid not in samples:
+                samples[uuid] = item
+
     metrics = []
-    for item in payload.get("gpus", []) if isinstance(payload.get("gpus"), list) else []:
-        if not isinstance(item, dict) or item.get("uuid") not in known:
-            continue
+    for uuid, device in known.items():
+        sample = samples.get(uuid) if is_live else None
+
         def numeric(key: str, *, maximum: float | None = None):
-            value = item.get(key)
+            value = sample.get(key) if sample else None
             if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0:
                 return None
             return min(float(value), maximum) if maximum is not None else float(value)
+
+        total = device.get("memory_mb")
+        if not isinstance(total, (int, float)) or isinstance(total, bool) or total < 0:
+            total = numeric("memory_total_mb")
+        else:
+            total = float(total)
+        used = numeric("memory_used_mb", maximum=total)
         metrics.append({
-            "uuid": item["uuid"],
-            "name": str(item.get("name", ""))[:120],
+            "uuid": uuid,
+            "name": str(device.get("name", ""))[:120],
             "utilization_gpu_pct": numeric("utilization_gpu_pct", maximum=100),
-            "memory_used_mb": numeric("memory_used_mb"),
-            "memory_total_mb": numeric("memory_total_mb"),
+            "memory_used_mb": used,
+            "memory_total_mb": total,
             "temperature_c": numeric("temperature_c", maximum=150),
             "power_draw_w": numeric("power_draw_w"),
             "power_limit_w": numeric("power_limit_w"),
+            "telemetry_status": ("live" if sample else "missing") if is_live else ("stale" if payload.get("status") == "live" else "unavailable"),
         })
-    status = "live" if payload.get("status") == "live" and age <= stale_after_seconds else "stale"
+
+    status = "live" if is_live else ("stale" if payload.get("status") == "live" else "unavailable")
+    error = None if is_live else (
+        "GPU telemetry is stale." if status == "stale"
+        else "GPU telemetry monitor reported unavailable data."
+    )
     return {
         "status": status,
         "captured_at": captured.isoformat(),
         "age_seconds": round(age, 1),
-        "gpus": metrics if status == "live" else [],
-        "error": None if status == "live" else "GPU telemetry is stale or the monitor reported an error.",
+        "gpus": metrics,
+        "error": error,
     }
 
 def detect_hardware() -> dict:
