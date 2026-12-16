@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-# Guided Linux installer for Saint Prototypr NR5.
+# Guided Linux installer for LocalCast AI.
 # Optional PYTHON=/path/to/python3 overrides the detected interpreter.
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 cd "$ROOT_DIR"
 PYTHON_BIN="${PYTHON:-python3}"
-APP_NAME="Saint Prototypr NR5"
+APP_NAME="LocalCast AI"
 
 fail() { printf '\n[ERROR] %s\n' "$*" >&2; exit 1; }
 step() { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
@@ -233,7 +233,7 @@ Streamer.bot setup (required for Twitch chat):
 Twitch:
   The configured Twitch bot account must be connected through Streamer.bot
   with permission to read and send chat messages in your channel.
-  The bot responds to mentions/replies addressed to @saint_prototype_nr5.
+  The bot responds to mentions/replies addressed to the configured Twitch bot login.
 GUIDE
 
 step "6/6 — Finish and launch"
