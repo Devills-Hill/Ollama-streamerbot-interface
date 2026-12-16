@@ -293,4 +293,17 @@ def import_named_character(data_dir: Path, document: object) -> dict:
         raise ValueError("Character import file must contain format, schema_version and profile only.")
     if document.get("format") != CHARACTER_EXPORT_FORMAT or document.get("schema_version") != 1:
         raise ValueError("This character file format or version is not supported.")
-    return save_named_character(data_dir, document["profile"])
+    profile = validate_character_profile(document["profile"])
+    store = _read_named_character_store(data_dir)
+    for item in store["characters"]:
+        if not isinstance(item, dict):
+            continue
+        try:
+            existing_profile = validate_character_profile(item.get("profile"))
+        except (ValueError, TypeError):
+            continue
+        if existing_profile == profile:
+            raise ValueError(
+                f"An identical character profile is already saved as '{existing_profile['name']}'. Nothing was imported."
+            )
+    return save_named_character(data_dir, profile)
