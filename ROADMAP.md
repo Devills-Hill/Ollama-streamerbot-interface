@@ -2080,3 +2080,8 @@ The dashboard had two top-level functions named `refreshCapabilities`. JavaScrip
 ### December 16, 2026 — Addressed-reply prompt regression fixture
 
 The sole failure in the 816-test regression run came from the test fixture recording historical chat messages with generation 0, while the runtime's current session generation had advanced. The production transcript writer correctly discarded those stale-generation messages, leaving only the current viewer message in the prompt. Updated the test to use runtime.session_generation for both history entries, preserving the intended check for speaker attribution and turn-taking while retaining the stale-session isolation guard. The corrected suite has not yet been rerun; shell syntax checks passed. No deployment, merge to main or GitHub Actions.
+
+
+### December 16, 2026 — Headless runtime test data isolation
+
+A follow-up run showed the addressed-reply prompt test still receiving unrelated transcript content. The shared `make_runtime()` fixture used the global system temporary directory, allowing persistent chat-history files from other tests and prior runs to contaminate the prompt window. Changed the fixture to allocate a unique temporary data directory per runtime instance. Combined with the active-session-generation correction, this isolates transcript and channel-digest state without weakening production stale-session protection. The suite has not yet been rerun; shell syntax checks passed. No deployment, merge to main or GitHub Actions.
