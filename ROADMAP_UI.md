@@ -2,7 +2,7 @@
 
 **Branch:** `develop`  
 **Scope:** Dashboard, login, navigation, workspace layouts, visual design, accessibility and responsive behaviour.  
-**Working method:** Complete these items one at a time, in order unless a dependency or newly discovered issue justifies a change. Keep changes on `develop`. Do not use GitHub Actions. Do not mark an item complete until its implementation and relevant acceptance checks are complete.
+**Working method:** Implement the nine work packages as a coordinated pass when explicitly requested. Keep changes on `develop`. Do not use GitHub Actions. Separate source implementation from operator/browser acceptance; do not mark visual acceptance complete without it.
 
 ## Principles
 
@@ -25,66 +25,66 @@
 - **Acceptance:** Source baseline and component rules are documented and foundational tokens are in place. Final visual-equivalence acceptance remains open until desktop/tablet/mobile browser review confirms no unintended changes.
 
 ### UI-02 — Consolidate the stylesheet
-- [ ] Audit the approximately 46 KB inline stylesheet and map repeated/overridden selectors to their owning components.
-- [ ] Consolidate repeated rules into one authoritative definition per component/state; remove superseded overrides and obsolete styles.
-- [ ] Replace repeated hard-coded design values with UI-01 tokens where appropriate.
-- [ ] Preserve responsive breakpoints, state selectors and intentional workspace-specific exceptions.
+- [x] Audit the extracted approximately 48 KB stylesheet and map repeated/overridden selectors to their owning components; inventory 451 rules, 262 selector strings and the most repeated shell/component families in `web/ASSETS.md`.
+- [ ] Consolidate the remaining differing selector variants into authoritative component/state rules. Removed 11 exact duplicate rules in the same cascade context; the remaining repeated selectors are deliberately retained until their media-query and specificity interactions can be safely rewritten.
+- [x] Replace foundational repeated design values with UI-01 tokens where appropriate; continue migrating component-specific values during the remaining consolidation.
+- [x] Preserve existing responsive breakpoints, state selectors and intentional workspace-specific exceptions during extraction and exact-duplicate cleanup.
 - **Acceptance:** No unexplained duplicate override chains remain; all 32 workspaces retain their established layout and interaction states.
 
 ### UI-03 — Split the monolithic page into maintainable assets
-- [ ] Move CSS into appropriately named static stylesheet file(s).
-- [ ] Move JavaScript into maintainable static module/file boundaries, starting with shared helpers and workspace-specific behaviour.
-- [ ] Keep Flask/static asset paths and deployment packaging correct.
-- [ ] Preserve DOM IDs, data attributes, API routes, event wiring, settings contracts and load order.
-- [ ] Document the asset structure for future contributors.
+- [x] Move CSS into `web/assets/css/tokens.css` and `web/assets/css/app.css`.
+- [x] Move JavaScript into ordered static assets: `ui-core.js`, `event-guidance.js` and `app.js`; isolate shared status helpers and the event-guidance feature boundary while preserving classic-script globals.
+- [x] Add a path-confined `/assets/` route to the Flask backend; Docker already copies the complete `web/` directory, so no additional image packaging rule is needed.
+- [x] Preserve DOM IDs, data attributes, API routes, event wiring and settings contracts; load scripts in explicit dependency order.
+- [x] Document the asset structure and remaining stylesheet cascade debt in `web/ASSETS.md`.
 - **Acceptance:** The page is materially easier to navigate and maintain; assets load in the packaged Docker deployment; no feature or API behaviour is lost.
 
 ### UI-04 — Standardise the shared workspace shell
-- [ ] Define consistent workspace title, short description, optional context/status and content-start spacing.
-- [ ] Standardise cards, section headings, spacing, grids, form rows and responsive stacking.
-- [ ] Standardise primary/secondary action placement and button hierarchy.
-- [ ] Standardise empty, loading, success, warning and error states.
+- [x] Standardise top-level workspace heading, introductory copy and content spacing through shared panel rules while retaining System's contextual intro.
+- [x] Apply shared heading, card, action-row and responsive event-catalog layout rules; workspace-specific grids remain intact.
+- [x] Reinforce the existing primary/secondary button hierarchy and consistent secondary action treatment.
+- [ ] Finish a full pass over empty/loading/success/warning/error states across all workspaces; shared polite status handling is now available, but not every legacy status renderer has been migrated.
 - [ ] Standardise destructive-action confirmation and explain consequences before execution.
 - **Acceptance:** Shared patterns look and behave consistently across all workspaces without flattening genuinely different workflows.
 
 ### UI-05 — Improve Events & reactions catalog navigation
-- [ ] Add search across event names and source names.
-- [ ] Add source filtering and clear source-level grouping.
-- [ ] Add source-scoped bulk enable/disable actions with clear scope and confirmation where appropriate.
-- [ ] Keep individual On (listen) and React (AI response) controls distinct; React remains dependent on On.
-- [ ] Preserve per-event guidance and explicit opt-in; bulk actions must never silently enable AI reactions.
-- [ ] Keep the interface responsive and usable with the full Streamer.bot event catalog.
+- [x] Add live search across event names and source names.
+- [x] Add source filtering and retain clear source-level grouping.
+- [x] Add source-scoped Listen to all / Stop all actions with explicit confirmation.
+- [x] Keep individual On (listen) and React (AI response) controls distinct; React remains dependent on On.
+- [x] Preserve per-event guidance and explicit opt-in; bulk actions change On only and never alter React preferences.
+- [x] Add responsive search/filter controls and source-level bulk actions for the full dynamic catalog; live visual acceptance remains in UI-08.
 - **Acceptance:** Users can quickly find and manage events; bulk operations are predictable, scoped and do not override reaction preferences unexpectedly.
 
 ### UI-06 — Accessibility and interaction audit
 - [ ] Audit all form controls for persistent visible labels and meaningful accessible names.
-- [ ] Check keyboard-only navigation, logical focus order, visible focus, dialogs/popovers and keyboard activation.
-- [ ] Ensure dynamic status, validation, loading and result messages are announced appropriately to assistive technology.
+- [ ] Complete keyboard-only navigation and focus-order review for every workspace; visible focus styling and keyboard-operable event controls are implemented.
+- [ ] Migrate every dynamic status/validation/loading/result renderer to the shared polite announcement helper; event catalog and connection status now expose live announcements.
 - [ ] Check text, control and focus contrast; do not rely on colour alone to convey state.
-- [ ] Ensure disabled controls explain why they are unavailable; tooltips are supplementary, not the only source of essential information.
-- [ ] Check semantic heading hierarchy, landmarks, tables and button/link roles.
+- [ ] Audit all disabled controls for an adjacent/accessible explanation; the event React control now has an explicit accessible name explaining its On dependency.
+- [ ] Complete a full semantic heading/landmark/table/button/link review; navigation landmarks, group labels and current-page state are present.
 - **Acceptance:** All important workflows can be completed by keyboard; controls and changing states have usable accessible names/announcements; contrast issues are resolved or documented.
 
 ### UI-07 — Information architecture and navigation clarity
-- [ ] Review all navigation labels against the actual destination and user task.
-- [ ] Group related destinations consistently and reduce ambiguous or overlapping names.
-- [ ] Review workspace introductions and contextual navigation so users can understand where they are and what belongs there.
+- [x] Review all 31 visible navigation labels against their workspace IDs and task purpose; no misleading destination labels were found.
+- [x] Confirm related destinations are grouped under the existing Dashboard, Overview, Personality, Streamer.bot, Model Management, Viewer Memory and System categories.
+- [x] Preserve the shared workspace heading/intro pattern and System's destination-aware context; active destinations expose `aria-current="page"`.
 - [ ] Reduce unnecessary scrolling and duplicated explanations in long System and Memory workspaces.
 - [ ] Keep navigation usable on narrow screens without reintroducing a floating status bar.
 - **Acceptance:** Users can predict where a task lives, current location is clear, and long workspaces are easier to scan.
 
 ### UI-08 — Responsive and visual acceptance pass
-- [ ] Inspect login and every workspace at representative desktop, tablet and mobile viewport sizes.
-- [ ] Check long labels, large event catalogs, wide tables, multi-column forms, nested cards and action rows.
+- [ ] Inspect login and every workspace at representative desktop, tablet and mobile viewport sizes (operator/browser acceptance required).
+- [x] Add responsive event-catalog toolbar and source action wrapping; [ ] inspect long labels, wide tables, nested cards and all remaining multi-column forms in browser.
 - [ ] Inspect empty, loading, success, warning, validation and error states.
-- [ ] Check text zoom/reflow, overflow, sticky/fixed elements and touch target sizing.
-- [ ] Record and fix visual regressions found during the pass.
+- [ ] Check text zoom/reflow, overflow, sticky/fixed elements and touch target sizing in browser.
+- [ ] Record and fix visual regressions found during the operator/browser pass.
 - **Acceptance:** No clipped/overlapping controls or unintended horizontal scrolling at supported widths; primary workflows remain usable at each viewport.
 
 ### UI-09 — Final consistency and regression review
 - [ ] Revisit all 32 workspace destinations against the shared design rules.
-- [ ] Check navigation-to-panel mapping, duplicate IDs, stale selectors, console/runtime errors and asset loading.
-- [ ] Run the relevant existing UI contract tests and broader project regression checks when explicitly authorised.
+- [x] Add/retain source-level navigation mapping and asset-loading contract coverage; browser console/runtime and live asset-load acceptance remain outstanding.
+- [x] Extend UI contract coverage for external assets, safe static serving, event filtering/bulk semantics and shared UI modules. Execution remains pending explicit test authorisation.
 - [ ] Record remaining intentional exceptions and deferred polish.
 - **Acceptance:** UI roadmap items are either accepted or explicitly deferred with reasons; no known regressions are left undocumented.
 
@@ -98,6 +98,15 @@
 - Foundational tokens are defined near the start of the LocalCast AI theme in `web/index.html` (`--ui-*`). Their initial values are sampled from existing declarations; no palette redesign is part of UI-01. Core typography, page background, content width, primary card geometry, control padding, compact preformatted surface radius and focus treatment now consume tokens. Workspace-specific declarations remain untouched pending later work.
 - Component baseline rules: workspace cards use layered surfaces and borders; controls use dark inset fields and a visible focus ring; primary actions use blue gradients while secondary actions use subdued slate surfaces; navigation uses a distinct active state; disabled controls reduce opacity and block interaction; responsive navigation changes form rather than disappearing.
 - Visual screenshots and live interaction checks have not been performed. The source-level baseline is not a substitute for browser acceptance; do not mark UI-01 complete until the remaining visual review is done.
+
+## Coordinated UI implementation pass — 2026-12-17
+
+- Externalised the inline CSS/JavaScript and added a safe, read-only `/assets/` serving route. The Dockerfile already copies `web/` recursively, so the existing packaging contract remains valid.
+- Added shared status announcement helpers and isolated event descriptions/reaction guidance from the main dashboard controller.
+- Added event/source search, source filtering, enabled-only filtering and source-scoped bulk listen controls. Bulk changes require confirmation and modify only the On subscription state; React preferences and guidance remain untouched.
+- Standardised shared workspace heading/intro/action treatments and keyboard focus visibility; added accessible names to generated event controls and live status announcements.
+- CSS cleanup removed 11 exact duplicate rules in the same cascade context. Remaining differing override chains are documented in `web/ASSETS.md`; they are not blindly collapsed because specificity and media-query order still determine layout.
+- No tests, builds, browser checks, deployment or GitHub Actions were run. UI-01/UI-08 visual acceptance, remaining UI-02 cascade consolidation, and the full UI-06 audit remain open.
 
 ## Review notes
 
@@ -114,3 +123,5 @@
 - **2026-12-17:** UI-01 started. Recorded the source-level shell/workspace/component baseline and introduced foundational `--ui-*` tokens using existing theme values. Desktop/tablet/mobile visual capture and no-regression acceptance remain open; no tests, builds or browser checks were run.
 
 - **2026-12-17:** Extended UI-01 token use to shared content geometry and core control/card primitives; documented concrete baseline values. Browser review is still outstanding, so UI-01 remains in progress.
+
+- **2026-12-17:** Coordinated UI-01–UI-09 implementation pass started/completed at source level where marked. External assets, event catalog controls, shared styling/accessibility hooks and source contracts are implemented. Remaining tasks are explicitly left open for cascade cleanup and operator/browser acceptance; no tests/builds/browser checks were run.
