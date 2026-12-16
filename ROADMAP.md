@@ -2149,3 +2149,8 @@ Fixed the saved-character library failure reported during JSON import. The dashb
 ### December 16, 2026 — Character import button and duplicate detection
 
 Replaced the faux import label with a proper dashboard secondary button. Import now validates the normalized character profile and compares its full content with existing saved entries before creating anything; duplicate detection ignores filenames and prevents identical content from being imported twice. Added regression coverage for duplicate rejection and distinct-content import. Tests and browser acceptance remain pending; no deployment or merge to main.
+
+
+### December 16, 2026 — Sidebar label cleanup
+
+Removed the redundant “LOCALCAST AI / CONTROL” decorative label above the dashboard navigation. The main LocalCast AI header branding remains; only the extra sidebar text was removed. Visual acceptance after rebuild remains pending. No tests or deployment were run.
