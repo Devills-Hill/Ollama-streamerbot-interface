@@ -4,6 +4,20 @@
 
 **Workflow boundary:** All development changes stay on `develop`. V1.1 implementation is complete. The operator's local `bash run-tests.sh --all` report `20261216T203755Z` confirms both shell syntax checks and the complete Python regression suite pass (exit codes 0). Remaining work is validation/operator acceptance only and is tracked in `ROADMAP_V1.1.md`. Do not deploy or run additional tests unless explicitly requested. No merge to `main` or GitHub Actions are used.
 
+## Additional release-acceptance gates
+
+The core five acceptance areas remain the primary operator checklist. Add these cross-cutting checks so release readiness also covers the failure cases and operational edges:
+
+- [ ] **Security and permissions:** verify unauthenticated access is denied; owner permissions and confirmation gates protect outbound chat, event reactions and actions; secrets never appear in logs, diagnostics, exports or error responses.
+- [ ] **Dependency-loss and recovery:** independently interrupt Streamer.bot, llama.cpp and model-service connectivity; confirm clear status/error feedback, bounded retries and recovery without duplicate runtime starts or event subscriptions.
+- [ ] **Data integrity and privacy:** verify viewer memory can be inspected, corrected and deleted; retention controls work; viewer/channel histories remain isolated; exports and backups contain only intended data.
+- [ ] **Load and long-run stability:** observe an extended runtime and a burst of chat/events; check for duplicate reactions, stuck jobs, reconnect loops, unbounded log/memory growth and correct rate-limit behaviour.
+- [ ] **Fresh-install and invalid-configuration paths:** validate first-run setup plus missing credentials, unavailable model files, malformed settings and incompatible configuration; guidance must be actionable and existing data must remain intact.
+- [ ] **Operator documentation and release package:** reconcile install, upgrade, troubleshooting, backup/restore and rollback instructions with the actual UI/scripts; verify changelog, version identifiers and packaged files agree.
+
+These are validation-only gates unless an acceptance failure exposes a real defect. Do not reopen completed implementation or deploy/test automatically.
+
+
 ### December 16, 2026 — Complete regression suite PASS
 
 - [x] Record operator report run `20261216T203755Z`, mode `--all`.
