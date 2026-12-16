@@ -1276,6 +1276,9 @@ class HeadlessRuntimeTests(unittest.TestCase):
         prompt = inference.call_args.args[2][1]["content"]
         self.assertIn("Welcome them by name, then ask what they are playing.", prompt)
         self.assertIn("subordinate to event facts", prompt)
+        self.assertIn("Never use a fixed, prewritten, or fill-in-the-blank response template", prompt)
+        self.assertIn("Compose each reaction afresh", prompt)
+        self.assertIn("Owner instructions describe intent and style, not text to quote", prompt)
 
     def test_event_reaction_requires_individual_event_response_selection(self):
         runtime = self.make_runtime()
