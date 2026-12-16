@@ -2225,3 +2225,13 @@ The README now documents only the supported Docker dashboard. The legacy desktop
 - [x] Add regression coverage for dashboard endpoint authentication and metadata-free audit activity.
 - [ ] Operator acceptance: verify statuses update during connect/disconnect, chat/event activity appears in runtime logs, audit actions appear in the history, GPU telemetry matches the Hardware page, and the dashboard remains usable on desktop/mobile.
 - [ ] Run the local regression suite when explicitly requested. No tests, builds, browser checks or deployment were performed for this change.
+
+### December 16, 2026 — Unified live operations dashboard
+
+- [x] Add a dedicated Dashboard destination at the top of navigation and make it the default landing workspace for a new browser session.
+- [x] Consolidate application runtime state, llama.cpp readiness, Streamer.bot runtime connection and TCP reachability, stream state, GPU telemetry, recent runtime logs and recent recorded actions.
+- [x] Refresh the operational view automatically and provide a manual refresh control without restarting services or changing configuration.
+- [x] Add an authenticated dashboard snapshot API; bound audit-file reads, reject non-regular/symlink audit files, omit audit metadata and expose only timestamp/event names.
+- [x] Add regression coverage for endpoint authentication, metadata-free audit output and dashboard UI contracts.
+- [ ] Operator acceptance: verify statuses during dependency connect/disconnect, chat/event activity in runtime logs, audit actions in history, GPU telemetry consistency and desktop/mobile usability.
+- [ ] Run local regression tests when explicitly requested. No tests, builds, browser checks or deployment were performed for this change.
