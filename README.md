@@ -86,7 +86,7 @@ GPU inference is configurable. LocalCast AI discovers host GPUs by UUID and lets
    bash docker-up.sh
    ```
 
-   The helper refreshes host GPU inventory, starts the browser backend, and applies the dashboard-saved inference configuration. Only explicitly selected GPU UUIDs are exposed to llama.cpp. If no model is staged, use the dashboard Model Manager to download one before starting inference.
+   The helper refreshes host GPU inventory, starts the browser backend, starts the separate utility-only telemetry monitor when NVIDIA GPUs are detected, and applies the dashboard-saved inference configuration. Only explicitly selected GPU UUIDs are exposed to llama.cpp; the telemetry monitor can observe all GPUs but cannot run CUDA workloads. If no model is staged, use the dashboard Model Manager to download one before starting inference.
 
 6. Open the dashboard at:
 
