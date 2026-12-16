@@ -210,7 +210,18 @@ def read_hardware_settings(data_dir: Path, hardware: dict | None = None) -> dict
             key: recommendations[key] for key in ("backend_mode", "cpu_threads", "gpu_layers", "context_size", "parallel")
         }}
         return validate_hardware_settings(defaults, hardware)
-    return _validate_persisted_settings(stored.get("settings"), hardware, fallback_to_current_recommendation=True)
+    try:
+        return _validate_persisted_settings(stored.get("settings"), hardware, fallback_to_current_recommendation=True)
+    except ValueError:
+        # A manually selected device may have been removed or its UUID changed.
+        # Keep the dashboard available and fail closed to CPU-only without
+        # rewriting the stored file; the owner can select current devices.
+        recommendations = dict(hardware["recommendations"])
+        recommendations.update({"backend_mode": "cpu", "gpu_layers": 0})
+        return validate_hardware_settings({"tuning_mode": "manual", "backend_mode": "cpu",
+            "cpu_threads": recommendations["cpu_threads"], "gpu_layers": 0,
+            "context_size": recommendations["context_size"], "parallel": recommendations["parallel"],
+            "inference_gpu_uuids": []}, hardware)
 
 
 def save_hardware_settings(data_dir: Path, payload: object, hardware: dict | None = None) -> dict:
