@@ -18,6 +18,18 @@ class WebUIContractTests(unittest.TestCase):
         self.assertNotIn("Saint Prototypr NR5", self.html)
         self.assertNotIn("saint_prototype_nr5", self.html)
 
+    def test_system_workspace_intro_tracks_selected_destination_and_lan_warning_is_in_header(self):
+        self.assertIn('heading.textContent=title;', self.html)
+        self.assertIn('eyebrow.textContent="SYSTEM / "+(category?category.textContent.trim():"WORKSPACE");', self.html)
+        self.assertIn('data-workspace-panel-link="system-complete-supported-settings-inventory">All settings</button>', self.html)
+        header_start = self.html.index("<header>")
+        header_end = self.html.index("</header>", header_start)
+        header = self.html[header_start:header_end]
+        self.assertLess(header.index('<div class="brand-lockup">'), header.index('id="lan-access-warning"'))
+        self.assertLess(header.index('id="lan-access-warning"'), header.index('class="header-search card"'))
+        self.assertIn("Private-network control is enabled.", header)
+        self.assertIn("never a detached banner", self.html)
+
     def test_primary_v11_controls_are_present(self):
         required_ids = (
             "configuration-overview-refresh", "configuration-overview",
