@@ -108,7 +108,7 @@ class BackupManagerTests(unittest.TestCase):
             root = Path(directory)
             (root / "settings.json").write_text('{"value":"before"}', encoding="utf-8")
             snapshot = create_backup(root)
-            self.assertRegex(snapshot["filename"], r"^nr5-data-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}\\.tar\\.gz$")
+            self.assertRegex(snapshot["filename"], r"^nr5-data-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}\.tar\.gz$")
             self.assertEqual(inspect_backup(root, snapshot["filename"])["integrity"], "verified")
             (root / "settings.json").write_text('{"value":"after"}', encoding="utf-8")
             restore_backup(root, snapshot["filename"])
