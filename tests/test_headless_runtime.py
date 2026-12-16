@@ -1258,7 +1258,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
             "event_reaction_cooldown_seconds": 120,
             "event_reaction_max_per_hour": 2,
         }
-        with patch.object(runtime, "_send_runtime_message") as send:
+        with patch.object(runtime, "_generate_event_reaction", return_value="Thanks for the follow!"), patch.object(runtime, "_send_runtime_message") as send:
             runtime._maybe_react_to_event("Twitch", "Follow")
             time.sleep(0.05)
             send.assert_not_called()
@@ -1285,7 +1285,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
             "event_reaction_max_per_hour": 2,
         }
         send_done = __import__("threading").Event()
-        with patch.object(runtime, "_send_runtime_message", side_effect=lambda *args, **kwargs: send_done.set() or True) as send:
+        with patch.object(runtime, "_generate_event_reaction", return_value="Thanks for the follow!"), patch.object(runtime, "_send_runtime_message", side_effect=lambda *args, **kwargs: send_done.set() or True) as send:
             runtime._maybe_react_to_event("Twitch", "Follow")
             self.assertFalse(send_done.wait(0.05))
             runtime.settings_provider = lambda: {
@@ -1371,11 +1371,11 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(thread_class.call_count, 1)
         self.assertEqual(thread_class.call_args.kwargs["name"], "nr5-reply-worker")
 
-    def test_event_category_classifier_uses_generic_reaction_for_other_catalog_events(self):
+    def test_event_category_classifier_keeps_unknown_catalog_events_generic(self):
         self.assertEqual(HeadlessChatbotRuntime._event_category("TwitchFollow"), "community")
         self.assertEqual(HeadlessChatbotRuntime._event_category("HypeTrainLevelUp"), "milestone")
         self.assertEqual(HeadlessChatbotRuntime._event_category("OBSSceneChanged"), "obs")
-        self.assertEqual(HeadlessChatbotRuntime._event_category("CustomUnknown"), "community")
+        self.assertEqual(HeadlessChatbotRuntime._event_category("CustomUnknown"), "other")
 
     def test_generation_status_is_cleared_even_when_inference_fails(self):
         runtime = self.make_runtime()
