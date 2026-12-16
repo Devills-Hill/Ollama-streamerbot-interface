@@ -1,0 +1,7 @@
+FROM nvidia/cuda:12.4.1-base-ubuntu22.04
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends python3 ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+COPY docker-gpu-monitor.sh /usr/local/bin/docker-gpu-monitor.sh
+RUN chmod 0755 /usr/local/bin/docker-gpu-monitor.sh
+ENTRYPOINT ["/usr/local/bin/docker-gpu-monitor.sh"]
