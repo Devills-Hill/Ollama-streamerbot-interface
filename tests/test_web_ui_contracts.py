@@ -112,6 +112,15 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn("result.recovery_method", self.html)
         self.assertIn("result.release_notes", self.html)
 
+    def test_events_and_reactions_workspace_has_conditional_per_event_guidance(self):
+        self.assertIn('data-workspace-panel-link="streamerbot-event-settings">Events &amp; reactions</button>', self.html)
+        self.assertIn("<h2>Events &amp; reactions</h2>", self.html)
+        self.assertIn('id="event-reaction-guidance-json"', self.html)
+        self.assertIn('className="event-reaction-config";reactionConfig.hidden=!responseCheckbox.checked', self.html)
+        self.assertIn('responseCheckbox.addEventListener("change",function(){reactionConfig.hidden=!responseCheckbox.checked})', self.html)
+        self.assertIn('How should the bot react to this event?', self.html)
+        self.assertIn('event_reaction_guidance_json:$(\"event-reaction-guidance-json\").value', self.html)
+
     def test_dashboard_what_happened_panel_is_the_bot_activity_timeline(self):
         self.assertIn("Bot activity · events and chat", self.html)
         self.assertIn('id="dashboard-bot-activity"', self.html)
