@@ -15,6 +15,14 @@ APP_DIR = Path.home() / ".config" / "ollama-streamerbot-interface"
 CONFIG_FILE = APP_DIR / "settings.json"
 BOT_LOGIN_DEFAULT = "saint_prototype_nr5"
 
+
+def _parse_json_integer(value: str) -> int | None:
+    """Reject an oversized JSON integer without discarding the other settings."""
+    try:
+        return int(value)
+    except (ValueError, OverflowError):
+        return None
+
 def valid_gpu_selection(value: Any) -> bool:
     if not isinstance(value, str):
         return False
@@ -117,7 +125,7 @@ class Settings:
     def load(cls, config_file: Path | None = None) -> "Settings":
         settings_path = config_file or CONFIG_FILE
         try:
-            raw = json.loads(settings_path.read_text(encoding="utf-8"))
+            raw = json.loads(settings_path.read_text(encoding="utf-8"), parse_int=_parse_json_integer)
             if not isinstance(raw, dict):
                 return cls()
             defaults = cls()
