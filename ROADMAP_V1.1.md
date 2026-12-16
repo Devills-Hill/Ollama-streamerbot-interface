@@ -1056,3 +1056,11 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Add the six existing character-library events (create, save, load, delete, export and import) to the allowlist without weakening rejection of unknown events.
 - [x] Add regression coverage for all six accepted events and continued rejection of arbitrary event names.
 - [ ] Operator to rebuild the backend and verify character JSON import/export and the other saved-character actions in the dashboard. No tests or deployment were run for this correction.
+
+
+### December 16, 2026 — Character import button and content-level duplicate protection
+
+- [x] Replace the styled text label with a real secondary button that opens the hidden JSON file picker, matching the rest of the dashboard's button controls.
+- [x] Validate and normalize the incoming profile, then compare its complete structured content against every valid saved character before writing. An identical profile is rejected with the existing character's name; filename and file path are not used for duplicate detection.
+- [x] Keep distinct profiles importable even when their filenames match, and ensure a duplicate attempt leaves the library unchanged.
+- [x] Update profile and UI contract regression coverage. Tests and browser acceptance have not been run; no deployment or merge to main.
