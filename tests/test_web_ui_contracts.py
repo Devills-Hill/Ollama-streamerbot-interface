@@ -119,6 +119,10 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn('className="event-reaction-config";reactionConfig.hidden=!responseCheckbox.checked', self.html)
         self.assertIn('responseCheckbox.addEventListener("change",function(){reactionConfig.hidden=!responseCheckbox.checked})', self.html)
         self.assertIn('How should the bot react to this event?', self.html)
+        self.assertIn("const suggestedGuidance=describeEventReaction(source,name)", self.html)
+        self.assertIn("guidance.value=savedGuidance||suggestedGuidance", self.html)
+        self.assertIn("if(!savedGuidance)setReactionGuidance(source,name,suggestedGuidance)", self.html)
+        self.assertIn("the local model still generates a fresh, unique message each time", self.html)
         self.assertIn('event_reaction_guidance_json:$(\"event-reaction-guidance-json\").value', self.html)
 
     def test_dashboard_what_happened_panel_is_the_bot_activity_timeline(self):
