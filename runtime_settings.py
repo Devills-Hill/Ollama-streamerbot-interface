@@ -13,7 +13,7 @@ from urllib.parse import urlsplit
 
 APP_DIR = Path.home() / ".config" / "ollama-streamerbot-interface"
 CONFIG_FILE = APP_DIR / "settings.json"
-BOT_LOGIN_DEFAULT = "saint_prototype_nr5"
+BOT_LOGIN_DEFAULT = ""
 
 
 def _parse_json_integer(value: str) -> int | None:
