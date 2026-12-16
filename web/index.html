@@ -234,6 +234,26 @@ hr{border:0;border-top:1px solid rgba(126,153,186,.18);margin:24px 0}
 }
 
 
+/* Live operations dashboard */
+.live-dashboard{display:grid;gap:16px}
+.live-dashboard-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.live-dashboard-heading h2{margin:4px 0 5px;font-size:1.45rem}
+.live-dashboard-heading p{margin:0;max-width:72ch}
+.live-dashboard-status-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.live-dashboard-status-grid .configuration-overview-card{margin:0}
+.live-dashboard-gpu-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
+.live-dashboard-gpu{padding:13px;border:1px solid rgba(126,153,186,.14);border-radius:11px;background:rgba(5,12,22,.3);min-width:0}
+.live-dashboard-gpu strong{display:block;overflow-wrap:anywhere;margin-bottom:7px}
+.live-dashboard-gpu p{margin:4px 0;color:#9eafc5;font-size:.78rem}
+.live-dashboard-activity-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.live-dashboard-activity-grid .configuration-overview-card{min-width:0;margin:0}
+.live-dashboard-log{max-height:360px;min-height:180px;overflow:auto;margin:0;padding:12px;border:1px solid rgba(126,153,186,.13);border-radius:10px;background:rgba(5,12,22,.42);font-size:.76rem;line-height:1.55}
+.live-dashboard-audit{display:grid;gap:7px;max-height:360px;overflow:auto}
+.live-dashboard-audit-item{display:flex;justify-content:space-between;gap:12px;padding:9px 10px;border-bottom:1px solid rgba(126,153,186,.12);font-size:.76rem}
+.live-dashboard-audit-item strong{font-weight:700;color:#dce8f8}
+.live-dashboard-audit-item time{color:#8fa4bf;white-space:nowrap}
+@media(max-width:900px){.live-dashboard-status-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.live-dashboard-status-grid,.live-dashboard-activity-grid{grid-template-columns:1fr}.live-dashboard-heading .row{width:100%;justify-content:space-between}.live-dashboard-audit-item{flex-direction:column;gap:3px}}
 /* Configuration overview: purpose-built operational summary */
 #system-configuration-overview{grid-column:1/-1!important}
 .configuration-overview-dashboard{display:grid;gap:18px;margin-top:18px}
@@ -298,6 +318,12 @@ hr{border:0;border-top:1px solid rgba(126,153,186,.18);margin:24px 0}
  <div class="system-intro-note"><span class="system-intro-dot"></span><span>Changes remain explicit. Nothing restarts automatically.</span></div>
 </section>
 <nav class="tabs" aria-label="Dashboard navigation">
+ <div class="workspace-subnav" data-workspace-subnav="dashboard">
+  <div class="system-nav-group" role="group" aria-label="Dashboard">
+   <span>LIVE OVERVIEW</span>
+   <button type="button" data-workspace-panel-link="live-dashboard">Dashboard</button>
+  </div>
+ </div>
  <div class="workspace-subnav" data-workspace-subnav="overview">
   <div class="system-nav-group" role="group" aria-label="Overview">
    <span>OVERVIEW</span>
@@ -366,6 +392,21 @@ hr{border:0;border-top:1px solid rgba(126,153,186,.18);margin:24px 0}
   </div>
  </div>
 </nav>
+<section id="live-dashboard" class="card live-dashboard" data-tab-section="dashboard" hidden role="tabpanel" aria-labelledby="tab-dashboard" data-workspace-panel>
+ <div class="live-dashboard-heading"><div><div class="configuration-overview-eyebrow">LOCALCAST AI / LIVE OPERATIONS</div><h2>Dashboard</h2><p class="muted">Live service health, bot activity, host GPU telemetry and a record of recent actions.</p></div><div class="row"><span id="dashboard-updated" class="muted">Waiting for first update…</span><button type="button" class="secondary" id="dashboard-refresh">Refresh</button></div></div>
+ <div class="live-dashboard-status-grid">
+  <article class="configuration-overview-card"><div class="configuration-overview-card-head"><h3>LocalCast AI</h3></div><div id="dashboard-app-status" class="status">Checking…</div><p id="dashboard-app-detail" class="configuration-overview-muted">Runtime state</p></article>
+  <article class="configuration-overview-card"><div class="configuration-overview-card-head"><h3>llama.cpp</h3></div><div id="dashboard-llama-status" class="status">Checking…</div><p id="dashboard-llama-detail" class="configuration-overview-muted">Inference service</p></article>
+  <article class="configuration-overview-card"><div class="configuration-overview-card-head"><h3>Streamer.bot</h3></div><div id="dashboard-streamerbot-status" class="status">Checking…</div><p id="dashboard-streamerbot-detail" class="configuration-overview-muted">WebSocket service</p></article>
+  <article class="configuration-overview-card"><div class="configuration-overview-card-head"><h3>Stream</h3></div><div id="dashboard-stream-status" class="status">Checking…</div><p id="dashboard-stream-detail" class="configuration-overview-muted">Stream state</p></article>
+ </div>
+ <section class="configuration-overview-card"><div class="configuration-overview-card-head"><h3>GPU telemetry</h3><span id="dashboard-gpu-status" class="muted">Waiting…</span></div><div id="dashboard-gpu-list" class="live-dashboard-gpu-grid"><p class="configuration-overview-muted">Waiting for GPU telemetry…</p></div></section>
+ <div class="live-dashboard-activity-grid">
+  <section class="configuration-overview-card"><div class="configuration-overview-card-head"><h3>What the bot is doing</h3><span class="muted">Runtime activity</span></div><pre id="dashboard-runtime-log" class="live-dashboard-log">No runtime activity received yet.</pre></section>
+  <section class="configuration-overview-card"><div class="configuration-overview-card-head"><h3>What happened</h3><span class="muted">Recent recorded actions</span></div><div id="dashboard-audit-log" class="live-dashboard-audit"><p class="configuration-overview-muted">No recorded actions yet.</p></div></section>
+ </div>
+ <p class="configuration-overview-muted">Status refreshes automatically. Activity entries are informational; this dashboard does not trigger actions or change configuration.</p>
+</section>
 <div class="card" style="margin:12px 0"><label for="settings-search">Search settings and controls</label><input id="settings-search" type="search" placeholder="Search e.g. temperature, GPU layers, viewer memory, event reactions"><div id="settings-search-results" class="grid" hidden></div>
   
   
