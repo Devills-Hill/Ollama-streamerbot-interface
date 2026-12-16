@@ -3,6 +3,7 @@
 import unittest
 from unittest.mock import Mock, patch
 
+import _test_environment  # noqa: F401 - configure isolated APP_DATA_DIR before webapp import
 import webapp
 
 
