@@ -2,6 +2,9 @@
 set -Eeuo pipefail
 
 INTERVAL_SECONDS="${GPU_TELEMETRY_INTERVAL_SECONDS:-3}"
+if [[ ! "$INTERVAL_SECONDS" =~ ^[0-9]+$ ]] || (( INTERVAL_SECONDS < 1 || INTERVAL_SECONDS > 30 )); then
+  INTERVAL_SECONDS=3
+fi
 mkdir -p /host-runtime
 
 while true; do
