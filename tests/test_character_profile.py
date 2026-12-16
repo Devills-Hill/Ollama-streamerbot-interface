@@ -6,7 +6,7 @@ from pathlib import Path
 from character_profile import (
     build_character_guidance, default_character_profile, list_character_profile_versions,
     read_character_profile, restore_character_profile_version, save_character_profile,
-    delete_named_character, list_named_characters, read_named_character, save_named_character,
+    delete_named_character, export_named_character, import_named_character, list_named_characters, read_named_character, save_named_character,
 )
 
 
@@ -42,6 +42,22 @@ class CharacterProfileTests(unittest.TestCase):
             self.assertEqual(read_named_character(data_dir, character_id)["voice_style"], "Calm")
             self.assertEqual(delete_named_character(data_dir, character_id), [])
             with self.assertRaises(ValueError): read_named_character(data_dir, character_id)
+
+    def test_named_character_export_import_round_trip_and_rejects_invalid_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            data_dir = Path(directory)
+            profile = default_character_profile()
+            profile["name"] = "Shared Character"
+            profile["short_description"] = "Portable profile."
+            saved = save_named_character(data_dir, profile)
+            document = export_named_character(data_dir, saved["id"])
+            self.assertEqual(document["format"], "saint-character-profile")
+            self.assertEqual(document["schema_version"], 1)
+            imported = import_named_character(data_dir, document)
+            self.assertNotEqual(imported["id"], saved["id"])
+            self.assertEqual(read_named_character(data_dir, imported["id"]), profile)
+            with self.assertRaises(ValueError):
+                import_named_character(data_dir, {"format": "unknown", "schema_version": 1, "profile": profile})
 
     def test_profile_rejects_oversized_and_empty_identity(self):
         with self.assertRaises(ValueError):
