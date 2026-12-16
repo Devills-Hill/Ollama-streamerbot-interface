@@ -480,6 +480,23 @@ hr{border-color:#2b2b2b}
  #system-page-intro{padding-bottom:16px}
 }
 
+
+/* Authoritative shell geometry: sticky top bar stays in document flow and cannot cover page content. */
+@media(min-width:861px){
+ body:has(#dashboard:not(.hidden)) header.app-topbar{position:sticky;top:0;left:auto;right:auto;width:calc(100% - 256px);height:68px;margin:0 0 0 256px;padding:0 clamp(20px,2.5vw,36px)}
+ body:has(#dashboard:not(.hidden)) main{box-sizing:border-box;width:calc(100% - 256px);max-width:none;margin:0 0 0 256px;padding:26px clamp(20px,2.5vw,36px) 56px}
+ #dashboard>.tabs{top:0;height:100vh}
+}
+@media(max-width:860px){
+ body:has(#dashboard:not(.hidden)) header.app-topbar{position:relative;inset:auto;width:auto;height:auto;min-height:62px;margin:0;padding:12px 14px}
+ body:has(#dashboard:not(.hidden)) main{box-sizing:border-box;width:auto;max-width:none;margin:0;padding:18px 14px 40px}
+ #dashboard>.tabs{position:relative;top:auto;max-height:46vh}
+}
+@media(max-width:520px){
+ body:has(#dashboard:not(.hidden)) header.app-topbar{padding:10px 12px}
+ body:has(#dashboard:not(.hidden)) main{padding:14px 12px 32px}
+}
+
 </style>
 </head>
 <body>
