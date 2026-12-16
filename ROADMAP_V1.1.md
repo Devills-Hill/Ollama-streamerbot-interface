@@ -1310,3 +1310,9 @@ The README now documents only the supported Docker dashboard. The legacy desktop
 - [x] Expand specialised guidance across community, support, stream lifecycle, production/OBS, moderation, private messages, chat, commands and system-status event families.
 - [x] Give every remaining/future catalog event a source-and-event-name-specific instruction with factual grounding and a silence-when-inappropriate safeguard; mirror the same policy in runtime generation.
 - [x] Add regression coverage for unknown/future catalog events. Exact coverage is dynamic against the connected GetEvents catalog; tests and live Streamer.bot acceptance remain unrun.
+
+### December 17, 2026 — Guarantee reaction suggestions are actual editable text
+
+- [x] Assign suggested event instructions to the textarea value (never merely its placeholder), including when a previously saved value is empty or whitespace-only.
+- [x] Clarify in the UI that suggestions are prefilled editable text; owners can edit or remove them.
+- [x] Strengthen the UI contract to reject placeholder-only suggestions. Automated tests and browser acceptance remain unrun.
