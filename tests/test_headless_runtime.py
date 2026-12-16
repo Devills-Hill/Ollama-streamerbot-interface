@@ -117,7 +117,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
             finished.set()
             return True
 
-        with patch.object(runtime, "_generate_event_reaction", return_value=generated) as generate, \\
+        with patch.object(runtime, "_generate_event_reaction", return_value=generated) as generate, \
              patch.object(runtime, "_send_runtime_message", side_effect=send):
             runtime._maybe_react_to_event(
                 "Twitch", "AdBreakStarting", runtime.session_generation,
@@ -134,8 +134,8 @@ class HeadlessRuntimeTests(unittest.TestCase):
     def test_event_reaction_can_skip_without_falling_back_to_a_canned_line(self):
         runtime = self.make_runtime()
         response = {"choices": [{"message": {"content": "[SKIP]"}}]}
-        with patch.object(runtime, "_model_id", return_value="nr5-local"), \\
-             patch("headless_runtime.llama_chat_completion", return_value=response), \\
+        with patch.object(runtime, "_model_id", return_value="nr5-local"), \
+             patch("headless_runtime.llama_chat_completion", return_value=response), \
              patch("headless_runtime.llama_response_text", return_value="[SKIP]"):
             generated = runtime._generate_event_reaction(
                 {"personality_state": "auto", "personality_intensity": 75,
@@ -150,8 +150,8 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime = self.make_runtime()
         answer = "A fresh, specific reaction."
         response = {"choices": [{"message": {"content": answer}}]}
-        with patch.object(runtime, "_model_id", return_value="nr5-local"), \\
-             patch("headless_runtime.llama_chat_completion", return_value=response) as inference, \\
+        with patch.object(runtime, "_model_id", return_value="nr5-local"), \
+             patch("headless_runtime.llama_chat_completion", return_value=response) as inference, \
              patch("headless_runtime.llama_response_text", return_value=answer):
             generated = runtime._generate_event_reaction(
                 {"personality_state": "auto", "personality_intensity": 75,
