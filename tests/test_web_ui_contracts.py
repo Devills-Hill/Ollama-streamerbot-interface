@@ -27,8 +27,8 @@ class WebUIContractTests(unittest.TestCase):
             'src="/assets/js/app.js"',
         ):
             self.assertIn(asset, self.index_html)
-        self.assertNotRegex(self.index_html, r"<style\\b")
-        self.assertNotRegex(self.index_html, r"<script\\s*>")
+        self.assertNotRegex(self.index_html, r"<style\b")
+        self.assertNotRegex(self.index_html, r"<script\s*>")
 
     def test_event_catalog_search_filter_and_source_bulk_controls_preserve_reaction_choices(self):
         for token in ("event-catalog-search", "event-catalog-source", "event-catalog-enabled-only", "Listen to all", "Stop all"):
