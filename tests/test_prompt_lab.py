@@ -104,7 +104,7 @@ class PromptDraftTests(unittest.TestCase):
                 except Exception as exc:
                     errors.append(exc)
 
-            with patch.object(prompt_lab, "_write", side_effect=controlled_write), \\
+            with patch.object(prompt_lab, "_write", side_effect=controlled_write), \
                  patch.object(prompt_lab, "read_prompt_draft", side_effect=tracked_read):
                 first = threading.Thread(target=update, args=("First", "v2"))
                 first.start()
