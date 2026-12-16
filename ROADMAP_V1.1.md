@@ -1041,3 +1041,10 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Preserve active-character version history when loading a saved character; keep the protected Number 5 core identity and safety guidance unchanged.
 - [x] Add unit and static UI regression coverage for library operations and controls. Tests and browser acceptance have not been run; no deployment or merge to main.
 
+### December 16, 2026 — Character profile import and export
+
+- [x] Add a versioned, portable JSON character format with strict format/schema validation and normal profile validation on import.
+- [x] Add selected-character export to a downloadable JSON file and import as a new saved character, without replacing the active character or overwriting existing entries.
+- [x] Limit browser imports to 256 KB and audit import/export actions; retain the existing 100-character library limit.
+- [x] Add round-trip, invalid-format and UI contract coverage. Tests and browser acceptance have not been run; no deployment or merge to main.
+
