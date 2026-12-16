@@ -75,7 +75,7 @@ class HardwareDetectionTests(unittest.TestCase):
             }
             generic = {
                 "cpu": {"logical_cores": 8},
-                "gpu": {"available": True, "memory_mb": 8192},
+                "gpu": {"available": True, "memory_mb": 8192}, "gpus": [{"uuid": "GPU-test"}],
                 "recommendations": {
                     "backend_mode": "cuda", "cpu_threads": 8,
                     "gpu_layers": 99, "context_size": 4096, "parallel": 1,
