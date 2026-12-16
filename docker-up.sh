@@ -26,6 +26,7 @@ if (( COMPOSE_MAJOR < 2 || (COMPOSE_MAJOR == 2 && COMPOSE_MINOR < 20) )); then
   fail "Docker Compose v2.20.0 or newer is required (detected: $COMPOSE_VERSION)."
 fi
 bash docker-detect-gpus.sh || fail "Could not refresh host GPU inventory. NVIDIA drivers are not installed or changed by LocalCast AI."
+mkdir -p runtime/gpu-telemetry
 
 read_env() {
   local key="$1"
