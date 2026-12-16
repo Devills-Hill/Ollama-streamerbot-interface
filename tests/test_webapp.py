@@ -1791,6 +1791,18 @@ class WebBackupCentreTests(unittest.TestCase):
         self.assertIn("output_exceeds_context", {item["code"] for item in warnings})
 
 
+    def test_per_event_reaction_guidance_is_validated_and_persisted_as_a_setting(self):
+        guidance = '{"Twitch":{"Follow":"Welcome them warmly."}}'
+        result = webapp.validate_settings({"event_reaction_guidance_json": guidance}, current_settings={})
+        self.assertEqual(result["event_reaction_guidance_json"], guidance)
+        with self.assertRaises(ValueError):
+            webapp.validate_settings({"event_reaction_guidance_json": "not-json"}, current_settings={})
+        with self.assertRaises(ValueError):
+            webapp.validate_settings({"event_reaction_guidance_json": '{"Twitch":{"Follow":"' + ("x" * 501) + '"}}'}, current_settings={})
+        inventory = {item["key"]: item for item in webapp.settings_inventory()}
+        self.assertIn("event_reaction_guidance_json", inventory)
+        self.assertEqual(inventory["event_reaction_guidance_json"]["apply_mode"], "next_event")
+
     def test_settings_compatibility_detects_selected_events_missing_from_subscriptions(self):
         warnings = webapp.settings_compatibility_warnings({
             "event_reactions_enabled": True,
