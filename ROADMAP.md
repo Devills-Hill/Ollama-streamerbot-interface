@@ -1,3 +1,11 @@
+
+### December 17, 2026 — UI-01 visual baseline and design tokens
+
+- [x] Record the source-level baseline for the login, shared shell, responsive navigation and all 32 workspace panels; document foundational component rules and existing breakpoints.
+- [x] Add foundational `--ui-*` CSS tokens for the current palette, typography, spacing, radii, focus treatment, shadows and content width, applying them to core theme declarations using existing values.
+- [ ] Capture and visually verify login, navigation and all workspaces at desktop, tablet and mobile widths. UI-01 remains in progress until browser acceptance confirms no unintended visual changes. No tests, builds or browser checks run.
+- Detail: [`ROADMAP_UI.md`](ROADMAP_UI.md).
+
 ### December 17, 2026 — Event listen/reaction dependency clarity
 
 - [x] Make the first event toggle (`On`) the prerequisite for the second (`React`): disable React while listening is off, and show per-event reaction instructions only when both toggles are enabled.
