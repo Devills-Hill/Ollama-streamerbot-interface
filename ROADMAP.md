@@ -2133,3 +2133,8 @@ Rebuilt Configuration overview from a raw diagnostic text dump into a responsive
 - [x] Limit browser imports to 256 KB and audit import/export actions; retain the existing 100-character library limit.
 - [x] Add round-trip, invalid-format and UI contract coverage. Tests and browser acceptance have not been run; no deployment or merge to main.
 
+
+
+### December 16, 2026 — Character library import audit-event fix
+
+Fixed the saved-character library failure reported during JSON import. The dashboard already implemented six audited library actions, but the audit logger's explicit allowlist omitted their event names and rejected the operation after the profile operation ran. Added the six known events and regression coverage while preserving rejection of unknown audit events. Operator rebuild and dashboard acceptance remain pending; no tests or deployment were run for this correction.
