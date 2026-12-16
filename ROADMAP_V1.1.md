@@ -1342,3 +1342,7 @@ The README now documents only the supported Docker dashboard. The legacy desktop
 - [x] Assign suggested event instructions to the textarea value (never merely its placeholder), including when a previously saved value is empty or whitespace-only.
 - [x] Clarify in the UI that suggestions are prefilled editable text; owners can edit or remove them.
 - [x] Strengthen the UI contract to reject placeholder-only suggestions. Automated tests and browser acceptance remain unrun.
+
+### December 17, 2026 — Dedicated UI roadmap
+
+- [x] Create [`ROADMAP_UI.md`](ROADMAP_UI.md) as the dedicated ordered plan for the dashboard-wide UI improvements identified in the source review. Work will be implemented and accepted one item at a time; the new roadmap's individual work items remain open.
