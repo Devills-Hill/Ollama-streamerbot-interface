@@ -160,7 +160,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
  #dashboard>.tabs button:hover{background:rgba(65,105,151,.17);border-color:rgba(126,160,205,.12);transform:none}
  #dashboard>.tabs button.active{background:linear-gradient(110deg,rgba(57,116,207,.28),rgba(40,109,136,.18));border-color:rgba(121,190,224,.28);color:#fff;box-shadow:inset 3px 0 #65d8d0}
  #dashboard:has(#system-page-intro:not([hidden])){column-gap:18px}
- #dashboard:has(#system-page-intro:not([hidden]))>.tabs{grid-column:auto}
 }
 @media(max-width:860px){
  body:has(#dashboard:not(.hidden)) header{margin-left:0}
@@ -175,7 +174,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 @media(min-width:861px){
  #dashboard>.tabs{gap:0;padding:24px 13px 28px}
  #dashboard>.tabs .workspace-subnav{display:flex;flex-direction:column;gap:8px;margin:0;padding:13px 0 11px;border:0;border-bottom:1px solid rgba(126,160,205,.12)}
- #dashboard>.tabs .workspace-subnav[hidden]{display:flex!important}
  #dashboard>.tabs .system-nav-group>span{padding:0 10px 6px;color:#75d8d2;font-size:.64rem;letter-spacing:.15em}
  #dashboard>.tabs .system-nav-group>button{min-height:32px;padding:7px 10px;font-size:.78rem}
 }
@@ -183,7 +181,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
  #dashboard>.tabs .workspace-subnav{display:flex;flex:1 0 100%;width:100%;margin:0;padding:10px 0;border-top:1px solid rgba(126,160,205,.12)}
  #dashboard>.tabs .workspace-subnav[hidden]{display:flex!important}
  #dashboard>.tabs .system-nav-group{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 8px}
- #dashboard>.tabs .system-nav-group>span{grid-column:1/-1}
  #dashboard>.tabs .system-nav-group>button{min-height:34px;text-align:left}
 }
 /* Focused System workspaces in the left navigation */
@@ -195,7 +192,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 #dashboard>.tabs .system-nav-group>button:hover{background:rgba(65,105,151,.17);border-color:rgba(126,160,205,.12);transform:none;color:#edf5ff}
 #dashboard>.tabs .system-nav-group>button.active{background:rgba(57,116,207,.2);border-color:rgba(121,190,224,.2);color:#fff;box-shadow:inset 2px 0 #65d8d0}
 #dashboard:has(#system-page-intro:not([hidden]))>.system-panel:not([hidden]){grid-column:1/-1;width:100%;}
-@media(max-width:860px){#dashboard>.tabs .workspace-subnav{flex:1 0 100%;width:100%;margin:0;padding:10px 0 4px 8px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}#dashboard>.tabs .workspace-subnav[hidden]{display:none!important}#dashboard>.tabs .system-nav-group>button{width:100%;min-height:36px}}
+@media(max-width:860px){#dashboard>.tabs .workspace-subnav{flex:1 0 100%;width:100%;margin:0;padding:10px 0 4px 8px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}#dashboard>.tabs .system-nav-group>button{width:100%;min-height:36px}}
 
 /* Accessible primary tablist separated from secondary workspace navigation */
 #dashboard>.tabs{display:flex;flex-direction:column;align-items:stretch}
@@ -374,13 +371,6 @@ body:has(#login:not(.hidden)) #login>button{width:100%;min-height:42px}
  #dashboard>.tabs .system-nav-group>button{min-height:33px;padding:6px 7px;font-size:.72rem;line-height:1.3}
 }
 @media(max-width:520px){
- #dashboard>.tabs{grid-template-columns:repeat(2,minmax(0,1fr));max-height:42vh;padding:7px}
- #dashboard>.tabs .workspace-subnav,
- #dashboard>.tabs .workspace-subnav[hidden]{padding:7px 5px}
- #dashboard>.tabs .system-nav-group>span{font-size:.6rem;letter-spacing:.045em}
- #dashboard>.tabs .system-nav-group>button{font-size:.68rem;padding:6px 5px}
- #dashboard>.system-panel:not([hidden]){max-width:none}
- #system-page-intro{padding-bottom:16px}
 }
 
 /* Open WebUI v0.11-inspired application shell: quiet surfaces, consistent navigation, less chrome. */
@@ -468,7 +458,6 @@ hr{border-color:#2b2b2b}
  #dashboard>.tabs .system-nav-group>button{min-height:34px}
 }
 @media(max-width:520px){
- body:has(#dashboard:not(.hidden)) header.app-topbar{padding:10px 12px}
  body:has(#dashboard:not(.hidden)) .topbar-tools{flex-direction:column;align-items:stretch}
  #dashboard>.tabs .workspace-subnav{grid-template-columns:minmax(0,1fr)}
  #dashboard>.tabs .system-nav-group>button{min-height:36px}
@@ -517,7 +506,8 @@ hr{border-color:#2b2b2b}
 .event-reaction-config{margin:0 0 10px 56px;padding:12px;border:1px solid #303030;border-radius:9px;background:#111;min-width:0}
 .event-reaction-config[hidden]{display:none}
 .event-reaction-config label{display:block;margin:0 0 6px;font-size:.82rem;font-weight:700;color:#dedede}
-.event-reaction-config textarea{width:100%;min-height:66px;resize:vertical;background:#171717;border-color:#393939}\n.event-option input[data-control="response"]:disabled{opacity:.35;cursor:not-allowed}
+.event-reaction-config textarea{width:100%;min-height:66px;resize:vertical;background:#171717;border-color:#393939}
+.event-option input[data-control="response"]:disabled{opacity:.35;cursor:not-allowed}
 .event-reaction-config small{display:block;margin-top:5px;color:#999;font-size:.76rem}
 @media(max-width:640px){.event-reaction-config{margin-left:0}}
 
