@@ -189,5 +189,14 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn('$("capabilities-refresh").onclick=refreshCapabilities;', self.html)
 
 
+    def test_dashboard_refresh_starts_before_optional_configuration_overview(self):
+        start = self.html.index("async function unlockDashboard(){")
+        end = self.html.index('$(\"unlock\").onclick=unlockDashboard;', start)
+        unlock = self.html[start:end]
+        self.assertLess(unlock.index("void refreshLiveDashboard();"), unlock.index("await refreshConfigurationOverview()"))
+        self.assertIn('window.setInterval(()=>{if(accessToken){void refresh();void refreshLiveDashboard()}},5000)', unlock)
+        self.assertIn('try{await refreshConfigurationOverview()}catch(error){console.warn("Configuration overview could not be refreshed:",error)}', unlock)
+
+
 if __name__ == "__main__":
     unittest.main()
