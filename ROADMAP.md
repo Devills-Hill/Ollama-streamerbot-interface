@@ -6,6 +6,15 @@
 
 
 
+### December 17, 2026 — Sidebar-first interface reorganisation
+
+- [x] Rework the dashboard shell around a persistent, compact left navigation rail with LocalCast AI identity in the sidebar and a restrained top bar for global settings search and the LAN access warning.
+- [x] Apply a quieter, more consistent visual system inspired by the Open WebUI v0.11.0 reorganisation: neutral dark surfaces, lighter typography, predictable section headings, consistent cards, outlined fields and restrained button treatments. Preserve LocalCast AI branding, controls, navigation destinations and runtime behaviour.
+- [x] Keep the full settings search in the top bar and retain responsive navigation for tablet and mobile widths.
+- [x] Add static UI contract coverage for the new application shell.
+- [ ] Browser-check dashboard, every workspace category, settings search, LAN warning, login and responsive layouts at desktop/tablet/mobile sizes. No tests, builds, deployment, GitHub Actions or main changes performed.
+- Reference: Open WebUI v0.11.0 interface reorganisation; visual/layout principles only, no Open WebUI code or branding copied.
+
 ### December 17, 2026 — Contextual settings heading and integrated LAN warning
 
 - [x] Make the System workspace introduction follow the selected destination, so All settings identifies itself as SYSTEM / CONFIGURATION — All settings and uses that page's own description rather than the generic System workspace copy.
