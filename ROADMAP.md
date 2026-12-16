@@ -2138,3 +2138,8 @@ Rebuilt Configuration overview from a raw diagnostic text dump into a responsive
 ### December 16, 2026 — Character library import audit-event fix
 
 Fixed the saved-character library failure reported during JSON import. The dashboard already implemented six audited library actions, but the audit logger's explicit allowlist omitted their event names and rejected the operation after the profile operation ran. Added the six known events and regression coverage while preserving rejection of unknown audit events. Operator rebuild and dashboard acceptance remain pending; no tests or deployment were run for this correction.
+
+
+### December 16, 2026 — Character import button and duplicate detection
+
+Replaced the faux import label with a proper dashboard secondary button. Import now validates the normalized character profile and compares its full content with existing saved entries before creating anything; duplicate detection ignores filenames and prevents identical content from being imported twice. Added regression coverage for duplicate rejection and distinct-content import. Tests and browser acceptance remain pending; no deployment or merge to main.
