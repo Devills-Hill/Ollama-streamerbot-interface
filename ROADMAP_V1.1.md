@@ -1026,3 +1026,11 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Add clear navigation actions into the existing settings, hardware, profiles and import/export workspaces; keep editing and apply operations in their existing dedicated destinations.
 - [x] Format hardware values as readable metrics instead of JSON. Do not claim an apply is pending when the applied-state snapshot is unavailable; show the comparison as unknown instead.
 - [x] Extend static UI regression contracts for the new overview structure and unknown hardware-state handling. Tests and browser visual acceptance have not been run for this refinement; remain in the acceptance phase.
+
+### December 16, 2026 — All-settings inventory categories always visible
+
+- [x] Remove collapsible category accordions from the complete supported-settings inventory; render each category as a persistent heading.
+- [x] Keep every matching setting card visible in responsive category grids, including after search filtering.
+- [x] Preserve existing setting editors, runtime-default reset controls, read-only handling, save flow and inventory counts.
+- [x] Add a static UI contract preventing the inventory from reverting to collapsed `<details>` sections. Automated tests and browser visual acceptance have not been run for this refinement; no deployment or merge to `main`.
+
