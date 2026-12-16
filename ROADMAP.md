@@ -5,6 +5,17 @@
 - [x] Clarify the control meanings in accessible titles and status copy, and replace the remaining legacy character label in the event control.
 - [x] Extend the static UI contract for the dependency, conditional guidance and preservation behaviour. Tests and browser acceptance remain unrun.
 
+### December 17, 2026 — Whole-dashboard UI review and improvement backlog
+
+- [x] Review all 32 workspace destinations, navigation-to-panel mappings, duplicate element IDs, shared shell, stylesheet selector repetition, major control groups and responsive/accessibility hooks by source inspection. All 32 navigation destinations map to exactly one panel; no duplicate IDs were found.
+- [ ] Consolidate the 46 KB inline stylesheet: repeated selector overrides are extensive (for example, the sidebar shell selectors recur up to 15 times). Establish one authoritative rule per component and remove superseded legacy declarations without changing appearance.
+- [ ] Split the 288 KB single-page dashboard into maintainable static CSS and JavaScript modules, with clear workspace-level boundaries and shared UI helpers; preserve Flask routes, element IDs and current behaviour.
+- [ ] Standardise workspace introductions, card spacing, form rows, action placement, empty/loading/error states and destructive-action confirmation patterns across all 32 panels.
+- [ ] Improve event-catalog usability with source/event search, bulk selection scoped to a source, and clearer grouping/filtering for very large event lists; preserve explicit per-event opt-in.
+- [ ] Audit every form control for a persistent visible label, keyboard operation, focus order, screen-reader name/status and contrast; titles/tooltips must not be the only explanation for important controls.
+- [ ] Review dashboard information hierarchy and navigation naming so labels describe the destination's actual content; reduce unnecessary scrolling on long System and Memory workspaces.
+- [ ] Visually inspect login and all workspaces at desktop, tablet and mobile sizes, including long content, empty/loading/error states and narrow event rows. No browser checks, tests, builds, deployment or GitHub Actions performed during this source review.
+
 # LocalCast AI — Roadmap
 
 
