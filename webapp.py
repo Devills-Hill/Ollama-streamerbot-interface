@@ -51,7 +51,7 @@ from capability_manager import build_capability_manifest
 from usage_analytics import USAGE_ANALYTICS_LOCK, delete_analytics, read_analytics
 from config_transfer import export_configuration, import_summary, validate_configuration_import
 from update_manager import create_pre_update_checkpoint, update_status
-from character_profile import (build_character_guidance, delete_named_character, list_named_characters,
+from character_profile import (build_character_guidance, delete_named_character, export_named_character, import_named_character, list_named_characters,
                                list_character_profile_versions, read_character_profile, read_named_character,
                                restore_character_profile_version, save_character_profile, save_named_character,
                                validate_character_profile)
@@ -1781,7 +1781,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(200, {"token": new_token, "rotated": True})
                 return
             if self.path == "/api/v1/character/profiles":
-                if not isinstance(payload, dict) or payload.get("action") not in {"create", "save", "load", "delete"}:
+                if not isinstance(payload, dict) or payload.get("action") not in {"create", "save", "load", "delete", "export", "import"}:
                     raise ValueError("Saved character action must be create, save, load or delete.")
                 action = payload["action"]
                 with SETTINGS_LOCK:
@@ -1802,6 +1802,14 @@ class Handler(BaseHTTPRequestHandler):
                         characters = delete_named_character(DATA_DIR, payload["character_id"])
                         append_audit_event("character_deleted", {"character_id": payload["character_id"]})
                         self.send_json(200, {"characters": characters}); return
+                    if action == "export" and set(payload) == {"action", "character_id"}:
+                        document = export_named_character(DATA_DIR, payload["character_id"])
+                        append_audit_event("character_exported", {"character_id": payload["character_id"]})
+                        self.send_json(200, document); return
+                    if action == "import" and set(payload) == {"action", "document"}:
+                        result = import_named_character(DATA_DIR, payload["document"])
+                        append_audit_event("character_imported", {"character_id": result["id"]})
+                        self.send_json(201, result); return
                 raise ValueError("Saved character action payload is invalid.")
             if self.path == "/api/v1/character/profile":
                 with SETTINGS_LOCK:
