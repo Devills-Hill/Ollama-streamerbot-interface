@@ -1286,3 +1286,11 @@ The README now documents only the supported Docker dashboard. The legacy desktop
 - [x] Persist guidance per event source/name, validate its JSON structure and 500-character per-event limit, and apply it to the next matching event without changing subscription selection.
 - [x] Keep the existing built-in event intent, factual grounding, rate limits, master reaction switch and safety boundaries; custom guidance is subordinate to event facts and safety rules.
 - [x] Add UI, settings-validation and runtime prompt regression coverage. Tests and browser visual acceptance have not been run; no deployment or merge to `main`.
+
+
+### December 17, 2026 — Keep event reactions dynamically generated
+
+- [x] Explicitly prohibit fixed/prewritten/fill-in-the-blank reaction templates in the event-generation prompt.
+- [x] Require each reaction to be composed afresh from the current event and its actual details, naturally varying its wording and angle without recycling prior reactions.
+- [x] Clarify that per-event owner instructions define intent and style, not copy to quote; the local model continues to generate the final message at runtime.
+- [x] Add regression assertions for dynamic, non-template generation. Tests and live model behaviour have not been run/verified.
