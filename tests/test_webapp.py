@@ -1540,7 +1540,7 @@ class WebBackupCentreTests(unittest.TestCase):
         base = self._server()
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            with patch.object(webapp, "DATA_DIR", root), patch.object(webapp, "append_audit_event"):
+            with patch.object(webapp, "DATA_DIR", root), patch.object(webapp, "SETTINGS_FILE", root / "settings.json"), patch.object(webapp, "append_audit_event"):
                 imported = urllib.request.Request(
                     base + "/api/v1/profiles",
                     data=json.dumps({"action": "import", "profile": {
