@@ -859,45 +859,54 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
 
     @staticmethod
     def _event_reaction_guidance(source: str, event_type: str) -> str:
-        """Describe the social intent for each known event family."""
+        """Return a contextual instruction for every event supplied by GetEvents."""
         name = re.sub(r"[^a-z0-9]", "", str(event_type or "").casefold())
+        readable = re.sub(r"([a-z0-9])([A-Z])", r"\\1 \\2", str(event_type or "event"))
+        readable = re.sub(r"[_-]+", " ", readable).strip().lower() or "event"
+        category = str(source or "Streamer.bot")[:40]
         if "follow" in name:
-            return "Thank the follower by their display name and welcome them briefly."
-        if any(x in name for x in ("resub", "subscriptionrenew", "subrenew")):
-            return "Thank the subscriber by name for continuing their support; mention a supplied month/streak count."
+            return "For this " + category + " follow event, welcome the follower by supplied display name and make it personal."
+        if any(x in name for x in ("resub", "renew")):
+            return "For this " + category + " renewal event, thank the returning subscriber by name and mention only supplied tenure/streak details."
         if any(x in name for x in ("giftsub", "giftbomb", "massgift")):
-            return "Thank the GIFT-GIVER by name, not the recipient as though they paid; mention supplied gift count/recipient."
+            return "For this " + category + " gift event, thank the gift-giver (not the recipient) and use only supplied gift details."
         if any(x in name for x in ("subscription", "subscribe", "newsub", "subscribed", "sub")):
-            return "Thank the subscriber by name and acknowledge the subscription; mention tier only when supplied."
+            return "For this " + category + " subscription event, thank or welcome the subscriber by name; do not assume paid, gifted, or renewed status."
         if "raid" in name:
-            return "Thank the RAIDER by name and welcome their incoming community; mention supplied viewer count. Do not confuse raider and viewers."
+            return "For this " + category + " raid event, welcome the incoming community and thank the identified raider; use only supplied viewer count."
         if any(x in name for x in ("cheer", "bits")):
-            return "Thank the person who cheered by name and acknowledge the supplied Bits amount."
-        if any(x in name for x in ("superchat", "supersticker", "donation", "donordrive", "kofi", "tip")):
-            return "Thank the donor/sender by name and mention the supplied amount/currency only when present."
-        if any(x in name for x in ("rewardredemption", "channelpoint", "redeem")):
-            return "Address the redeemer by name, acknowledge the supplied reward, and respond to its request only when clear and safe."
-        if "shoutout" in name:
-            return "Acknowledge the person/channel actually named; do not claim they are present unless the payload says so."
+            return "For this " + category + " cheer event, thank the chatter and acknowledge only the supplied Bits amount."
+        if any(x in name for x in ("superchat", "supersticker", "donation", "donordrive", "kofi", "tip", "patreon", "fourthwall", "streamlabs", "tipeee", "treatstream")):
+            return "For this " + category + " support event, thank the identified sender and mention amount/currency only when supplied."
+        if any(x in name for x in ("reward", "redeem", "channelpoint")):
+            return "For this " + category + " reward event, acknowledge the redeemer and supplied reward; fulfil a request only when clear and safe."
         if "hypetrain" in name:
-            return "Celebrate collective community effort; mention supplied level/progress, not an invented individual."
+            return "For this " + category + " Hype Train event, celebrate collective participation and supplied progress, not an invented individual."
         if any(x in name for x in ("poll", "prediction", "goal")):
-            return "Acknowledge the poll/prediction/goal and invite participation using supplied details."
+            return "For this " + category + " " + readable + " event, acknowledge supplied status/results and invite participation without guessing."
         if any(x in name for x in ("streamonline", "streamstarted", "streamingstarted", "livestart")):
-            return "Give the room a short in-character opening welcome."
+            return "For this " + category + " start event, give the room a concise in-character welcome."
         if any(x in name for x in ("streamoffline", "streamstopped", "streamingstopped", "livestop")):
-            return "Give the room a brief, warm sign-off."
+            return "For this " + category + " stop event, give the room a brief warm sign-off."
         if any(x in name for x in ("adbreak", "commercial", "adstarted")):
-            return "At most make a dry, context-aware aside; never praise advertisements."
-        if any(x in name for x in ("scenechange", "sourcevisibility", "recordingstart", "recordingstop")):
-            return "Make a short production-aware aside using the supplied scene/source name; never claim to see it."
-        if any(x in name for x in ("streamupdate", "titlechanged", "gamechanged", "categorychanged")):
-            return "Acknowledge supplied new stream title/category/game values; do not invent gameplay."
-        if any(x in name for x in ("userbanned", "banned", "timeout", "timedout", "unbanned")):
-            return "Stay neutral and brief; do not celebrate punishment or speculate about the reason."
-        if any(x in name for x in ("message", "chat")):
-            return "Do not duplicate normal chat replies or expose private/deleted message content."
-        return f"A {str(source)[:40]} event occurred. Acknowledge only what the supplied details establish; thank a person only when clearly identified, never guess who caused it."
+            return "For this " + category + " ad event, at most make a brief dry aside; do not praise ads or pressure viewers."
+        if any(x in name for x in ("scene", "recording", "sourcevisibility", "obs")):
+            return "For this " + category + " production event (" + readable + "), use supplied names/status only; never claim to see visuals."
+        if any(x in name for x in ("ban", "timeout", "unban", "moderation", "delete")):
+            return "For this " + category + " moderation event (" + readable + "), remain neutral, protect deleted/private content, and do not shame or speculate."
+        if any(x in name for x in ("whisper", "directmessage", "private")):
+            return "For this " + category + " private-message event, never repeat private content in public chat."
+        if any(x in name for x in ("chat", "message")):
+            return "For this " + category + " message event, do not duplicate normal chat replies or expose private/deleted content."
+        if any(x in name for x in ("error", "fail", "disconnect", "connect")):
+            return "For this " + category + " status event (" + readable + "), report only supplied state and never claim recovery until confirmed."
+        if "command" in name:
+            return "For this " + category + " command event, acknowledge its actual purpose and supplied arguments without exposing internal commands or secrets."
+        return (
+            "For this " + category + " event (" + readable + "), infer its purpose only from the event name and payload, "
+            "then create a brief relevant in-character acknowledgement. Use supplied names and values only; never invent "
+            "a person, amount, action, result, or visual detail. Stay silent if a public reaction would be inappropriate."
+        )
 
     def _generate_event_reaction(
         self, settings: dict[str, Any], source: str, event_type: str,
