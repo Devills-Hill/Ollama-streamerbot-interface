@@ -35,6 +35,14 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn('id="configuration-overview-status"', self.html)
         self.assertIn('aria-live="polite"', self.html)
 
+    def test_complete_settings_inventory_categories_are_always_visible(self):
+        self.assertIn('section.className="settings-category-section"', self.html)
+        self.assertIn('heading.className="settings-category-heading"', self.html)
+        self.assertIn('grid.className="settings-category-grid"', self.html)
+        self.assertNotIn('document.createElement("details");details.open=!!query||groups.size<=2', self.html)
+        self.assertNotIn("#advanced-settings-list>details>summary", self.html)
+        self.assertIn("#advanced-settings-list>.settings-category-section", self.html)
+
     def test_offline_setup_preview_uses_local_only_endpoint(self):
         self.assertIn('JSON.stringify({action:"offline_event_preview"})', self.html)
         self.assertIn("No public output, Streamer.bot action, viewer-history write or live stream-state change occurred.", self.html)
