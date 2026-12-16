@@ -861,7 +861,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
     def _event_reaction_guidance(source: str, event_type: str) -> str:
         """Return a contextual instruction for every event supplied by GetEvents."""
         name = re.sub(r"[^a-z0-9]", "", str(event_type or "").casefold())
-        readable = re.sub(r"([a-z0-9])([A-Z])", r"\\1 \\2", str(event_type or "event"))
+        readable = re.sub(r"([a-z0-9])([A-Z])", lambda match: match.group(1) + " " + match.group(2), str(event_type or "event"))
         readable = re.sub(r"[_-]+", " ", readable).strip().lower() or "event"
         category = str(source or "Streamer.bot")[:40]
         if "follow" in name:
