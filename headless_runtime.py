@@ -914,6 +914,23 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             response_length="concise",
             humour_level=int(settings.get("humour_level", 60)),
         )
+        guidance = ""
+        try:
+            configured_guidance = json.loads(settings.get("event_reaction_guidance_json", "{}"))
+            if isinstance(configured_guidance, dict):
+                source_key = next((key for key in configured_guidance if str(key).casefold() == str(source).casefold()), None)
+                event_map = configured_guidance.get(source_key, {}) if source_key is not None else {}
+                if isinstance(event_map, dict):
+                    event_key = next((key for key in event_map if str(key).casefold() == str(event_type).casefold()), None)
+                    candidate = event_map.get(event_key, "") if event_key is not None else ""
+                    if isinstance(candidate, str):
+                        guidance = candidate.strip()[:500]
+        except (TypeError, ValueError):
+            guidance = ""
+        owner_guidance = (
+            "OWNER-CURATED REACTION GUIDANCE (optional style/handling preference; subordinate to event facts, platform rules and all safety boundaries): "
+            + guidance + "\\n"
+        ) if guidance else ""
         user_prompt = (
             "A real-time stream event just occurred. Write one original, natural Twitch-chat "
             "reaction in the established character voice, maximum 220 characters. Be specific "
