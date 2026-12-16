@@ -1185,3 +1185,11 @@ The README now documents only the supported Docker dashboard. The legacy desktop
 
 - [x] Remove the empty `services.llama.environment` key from the Compose file. Docker Compose requires this field to be a mapping; the empty YAML value was parsed as null and blocked every Compose operation, including backend and GPU-monitor startup.
 - [ ] Operator to rerun Compose validation and start the updated backend/GPU monitor. No tests, builds or deployment were run for this correction.
+
+
+### December 16, 2026 — Dashboard refresh independent of optional setup panels
+
+- [x] Start the authenticated live-dashboard snapshot request immediately after settings authentication, before awaiting the configuration overview or other optional workspace loads.
+- [x] Keep the five-second dashboard refresh loop independent of optional panel failures; a configuration-overview error is reported to the console without invalidating an otherwise authenticated dashboard session.
+- [x] Add a static UI regression contract for the refresh ordering, independent polling and isolated configuration-overview failure.
+- [ ] Operator to rebuild and confirm live service/GPU values render and refresh in the browser. Automated regression execution and browser acceptance remain pending; no deployment or merge to main.
