@@ -44,7 +44,7 @@ os.chmod(tmp,0o644);os.replace(tmp,"/host-runtime/gpu-telemetry.json")'
     python3 -c 'import datetime,json,os,tempfile
 payload={"schema_version":1,"status":"unavailable","captured_at":datetime.datetime.now(datetime.timezone.utc).isoformat(),"gpus":[],"error":"nvidia-smi unavailable"}
 fd,tmp=tempfile.mkstemp(prefix=".gpu-telemetry-",suffix=".tmp",dir="/host-runtime")
-with os.fdopen(fd,"w",encoding="utf-8") as f: json.dump(payload,f);f.write("\\n")
+with os.fdopen(fd,"w",encoding="utf-8") as f: json.dump(payload,f);f.write("\n")
 os.chmod(tmp,0o644);os.replace(tmp,"/host-runtime/gpu-telemetry.json")'
   fi
   sleep "$INTERVAL_SECONDS"
