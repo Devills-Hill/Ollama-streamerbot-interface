@@ -419,7 +419,7 @@ hr{border:0;border-top:1px solid rgba(126,153,186,.18);margin:24px 0}
  <section class="configuration-overview-card"><div class="configuration-overview-card-head"><h3>GPU telemetry</h3><span id="dashboard-gpu-status" class="muted">Waiting…</span></div><div id="dashboard-gpu-list" class="live-dashboard-gpu-grid"><p class="configuration-overview-muted">Waiting for GPU telemetry…</p></div></section>
  <div class="live-dashboard-activity-grid">
   <section class="configuration-overview-card"><div class="configuration-overview-card-head"><h3>What the bot is doing</h3><span class="muted">Runtime activity</span></div><pre id="dashboard-runtime-log" class="live-dashboard-log">No runtime activity received yet.</pre></section>
-  <section class="configuration-overview-card"><div class="configuration-overview-card-head"><h3>What happened</h3><span class="muted">Recent recorded actions</span></div><div id="dashboard-audit-log" class="live-dashboard-audit"><p class="configuration-overview-muted">No recorded actions yet.</p></div></section>
+  <section class="configuration-overview-card"><div class="configuration-overview-card-head"><h3>What happened</h3><span class="muted">Bot activity · events and chat</span></div><div id="dashboard-bot-activity" class="live-dashboard-audit"><p class="configuration-overview-muted">No bot activity yet.</p></div></section>
  </div>
  <p class="configuration-overview-muted">Status refreshes automatically. Activity entries are informational; this dashboard does not trigger actions or change configuration.</p>
 </section>
@@ -856,9 +856,9 @@ function renderDashboardActivity(data){
  if(!telemetry.gpus||!telemetry.gpus.length){const empty=document.createElement("p");empty.className="configuration-overview-muted";empty.textContent="No host GPUs found in inventory.";gpuRoot.appendChild(empty)}
  $("dashboard-gpu-status").textContent="Telemetry "+(telemetry.status||"unavailable")+(telemetry.age_seconds===null||telemetry.age_seconds===undefined?"":" · "+telemetry.age_seconds+"s old");
  const logs=Array.isArray(runtime.recent_logs)?runtime.recent_logs:[];$("dashboard-runtime-log").textContent=logs.slice(-60).join("\n")||"No runtime activity recorded yet.";
- const auditRoot=$("dashboard-audit-log");auditRoot.replaceChildren();const audit=Array.isArray(data.audit)?data.audit:[];
- audit.forEach(item=>{const row=document.createElement("div");row.className="live-dashboard-audit-item";const label=document.createElement("strong");label.textContent=dashboardEventLabel(item.event);const time=document.createElement("time");const parsed=Date.parse(item.timestamp||"");time.textContent=Number.isFinite(parsed)?new Date(parsed).toLocaleString():"Time unavailable";row.append(label,time);auditRoot.appendChild(row)});
- if(!audit.length){const empty=document.createElement("p");empty.className="configuration-overview-muted";empty.textContent="No recorded actions yet.";auditRoot.appendChild(empty)}
+ const activityRoot=$("dashboard-bot-activity");activityRoot.replaceChildren();const activity=Array.isArray(runtime.recent_activity)?runtime.recent_activity:[];
+ activity.slice(-80).reverse().forEach(item=>{const row=document.createElement("div");row.className="live-dashboard-audit-item";const label=document.createElement("strong");label.textContent=String(item.message||"Bot activity") ;const time=document.createElement("time");const parsed=Date.parse(item.timestamp||"");time.textContent=Number.isFinite(parsed)?new Date(parsed).toLocaleString():"Time unavailable";row.append(label,time);activityRoot.appendChild(row)});
+ if(!activity.length){const empty=document.createElement("p");empty.className="configuration-overview-muted";empty.textContent="No bot activity yet. Incoming events and chatter interactions will appear here.";activityRoot.appendChild(empty)}
  $("dashboard-updated").textContent="Updated "+new Date(data.captured_at||Date.now()).toLocaleTimeString();
 }
 async function refreshLiveDashboard(){if(!hasDashboardSession())return;try{renderDashboardActivity(await api("/api/v1/dashboard"))}catch(error){$("dashboard-updated").textContent="Dashboard refresh failed: "+error.message}}
