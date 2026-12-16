@@ -2429,11 +2429,6 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(200, {"saved": True, "settings": safe_settings()})
         except PermissionError as exc:
             self.send_json(403, {"error": str(exc)[:240]})
-        except (OSError, tarfile.TarError):
-            if not self.path.startswith("/api/v1/backups"):
-                raise
-            LOG.exception("Application-data backup operation failed")
-            self.send_json(503, {"error": "The backup operation failed. Existing application data was preserved where possible."})
         except requests.Timeout as exc:
             if self.path == "/api/v1/personality/preview":
                 LOG.warning("Local llama.cpp personality preview timed out: %s", type(exc).__name__)
@@ -2457,6 +2452,11 @@ class Handler(BaseHTTPRequestHandler):
                 LOG.warning("Hugging Face model request failed: %s (status=%s, detail=%r)",
                             type(exc).__name__, status, detail)
                 self.send_json(502, {"error": "Hugging Face model service is temporarily unavailable."})
+        except (OSError, tarfile.TarError):
+            if not self.path.startswith("/api/v1/backups"):
+                raise
+            LOG.exception("Application-data backup operation failed")
+            self.send_json(503, {"error": "The backup operation failed. Existing application data was preserved where possible."})
         except (ConnectionError, TimeoutError) as exc:
             self.send_json(503, {"error": str(exc)[:240]})
         except (ValueError, TypeError, LookupError, RuntimeError, json.JSONDecodeError) as exc:
