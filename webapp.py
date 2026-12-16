@@ -1135,7 +1135,7 @@ def dashboard_activity_snapshot() -> dict:
         "llama": llama_check(),
         "streamerbot": tcp_check(STREAMERBOT_HOST, STREAMERBOT_PORT),
         "runtime": runtime.snapshot() if runtime else {"running": False, "connected": False, "stream_live": False, "stream_state": "unknown", "recent_logs": []},
-        "hardware": hardware_dashboard_snapshot(),
+        "gpu_telemetry": read_host_gpu_telemetry(),
         "audit": read_recent_audit_events(),
     }
 
