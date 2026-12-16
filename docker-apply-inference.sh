@@ -21,22 +21,39 @@ read_env() {
   printf '%s' "$value"
 }
 
-GPU_UUID="$(read_env NVIDIA_GPU_UUID)"
-[[ "$GPU_UUID" =~ ^GPU-[A-Za-z0-9-]+$ ]] || fail "NVIDIA_GPU_UUID in .env is missing or invalid."
 command -v nvidia-smi >/dev/null 2>&1 || fail "nvidia-smi is unavailable; no inference container was changed."
-GPU_NAME="$(nvidia-smi --query-gpu=uuid,name --format=csv,noheader | awk -F', ' -v uuid="$GPU_UUID" '$1 == uuid {print $2; exit}')"
-[[ "$GPU_NAME" == *"RTX 2070 SUPER"* ]] || fail "Configured inference GPU is not the RTX 2070 SUPER; refusing to alter the running inference service."
-GPU_MEMORY_MB="$(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits -i "$GPU_UUID" | head -n 1 | tr -d '[:space:]')"
-[[ "$GPU_MEMORY_MB" =~ ^[0-9]+$ ]] || GPU_MEMORY_MB=0
 
 HARDWARE_SETTINGS="$(docker compose exec -T backend python -c '
 from pathlib import Path
 from hardware_detection import read_hardware_settings
 settings = read_hardware_settings(Path("/data"))
-print("|".join(str(settings[key]) for key in ("tuning_mode", "backend_mode", "cpu_threads", "gpu_layers", "context_size", "parallel")))
+print("|".join([str(settings[key]) for key in ("tuning_mode", "backend_mode", "cpu_threads", "gpu_layers", "context_size", "parallel")] + [",".join(settings.get("inference_gpu_uuids", []))]))
 ' 2>/dev/null)" || fail "Could not read validated hardware settings from the running backend."
-IFS='|' read -r HARDWARE_TUNING HARDWARE_MODE HARDWARE_THREADS HARDWARE_GPU_LAYERS HARDWARE_CONTEXT HARDWARE_PARALLEL <<< "$HARDWARE_SETTINGS"
+IFS='|' read -r HARDWARE_TUNING HARDWARE_MODE HARDWARE_THREADS HARDWARE_GPU_LAYERS HARDWARE_CONTEXT HARDWARE_PARALLEL HARDWARE_GPU_UUIDS <<< "$HARDWARE_SETTINGS"
 [[ "$HARDWARE_THREADS" =~ ^[0-9]+$ && "$HARDWARE_GPU_LAYERS" =~ ^[0-9]+$ && "$HARDWARE_CONTEXT" =~ ^[0-9]+$ && "$HARDWARE_PARALLEL" =~ ^[1-4]$ ]] || fail "Saved hardware settings are invalid."
+IFS=',' read -r -a SELECTED_GPU_UUIDS <<< "${HARDWARE_GPU_UUIDS:-}"
+if [[ "$HARDWARE_MODE" == "cuda" && "${#SELECTED_GPU_UUIDS[@]}" -eq 0 ]]; then fail "CUDA mode requires at least one selected GPU."; fi
+HOST_GPU_ROWS="$(nvidia-smi --query-gpu=uuid,name,memory.total --format=csv,noheader,nounits)" || fail "Could not enumerate host GPUs."
+for uuid in "${SELECTED_GPU_UUIDS[@]}"; do
+  [[ "$uuid" =~ ^GPU-[A-Za-z0-9-]+$ ]] || fail "Invalid selected GPU UUID."
+  grep -Fq "$uuid," <<< "$HOST_GPU_ROWS" || fail "Selected GPU $uuid is not available on the host. Refresh detection and save a new selection."
+done
+mkdir -p runtime
+python3 - "${HARDWARE_MODE}" "${SELECTED_GPU_UUIDS[@]}" <<'PY'
+import json, pathlib, sys
+mode, *uuids = sys.argv[1:]
+lines = ["services:", "  llama:", "    environment:",
+         "      NVIDIA_VISIBLE_DEVICES: " + (",".join(uuids) if mode == "cuda" else "void"),
+         "      NVIDIA_DRIVER_CAPABILITIES: compute,utility"]
+if mode == "cuda":
+    lines += ["    deploy:", "      resources:", "        reservations:", "          devices:",
+              "            - driver: nvidia", "              device_ids:"]
+    lines += ["                - " + json.dumps(uuid) for uuid in uuids]
+    lines += ["              capabilities: [gpu]"]
+pathlib.Path("runtime/inference.override.yml").write_text("\n".join(lines) + "\n", encoding="utf-8")
+PY
+export COMPOSE_FILE="docker-compose.yml:runtime/inference.override.yml"
+
 
 SELECTED_MODEL="$(docker compose exec -T backend python -c '
 import json
@@ -140,9 +157,6 @@ mark_hardware_applied(Path("/data"), {
   fail "New settings were rejected. The last known-good inference configuration was restored."
 }
 
-export NVIDIA_GPU_UUID="$GPU_UUID"
-export NVIDIA_GPU_NAME="$GPU_NAME"
-export NVIDIA_GPU_MEMORY_MB="$GPU_MEMORY_MB"
 export MODEL_FILE
 export LLAMA_THREADS="$HARDWARE_THREADS"
 export LLAMA_GPU_LAYERS="$HARDWARE_GPU_LAYERS"
@@ -169,4 +183,4 @@ mark_hardware_applied(Path("/data"), {
 })
 ' "$HARDWARE_TUNING" "$HARDWARE_MODE" "$LLAMA_THREADS" "$LLAMA_GPU_LAYERS" "$LLAMA_CONTEXT_SIZE" "$LLAMA_PARALLEL" || fail "llama.cpp is healthy but the applied-settings marker could not be saved."
 
-info "Inference settings applied. Only the llama.cpp container was recreated."
+info "Inference settings applied. Only the llama.cpp container was recreated. Only the selected GPU UUIDs were exposed to it."
