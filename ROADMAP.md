@@ -2235,3 +2235,9 @@ The README now documents only the supported Docker dashboard. The legacy desktop
 - [x] Add regression coverage for endpoint authentication, metadata-free audit output and dashboard UI contracts.
 - [ ] Operator acceptance: verify statuses during dependency connect/disconnect, chat/event activity in runtime logs, audit actions in history, GPU telemetry consistency and desktop/mobile usability.
 - [ ] Run local regression tests when explicitly requested. No tests, builds, browser checks or deployment were performed for this change.
+
+
+### December 16, 2026 — Compose validation fix
+
+- [x] Remove the empty `services.llama.environment` key from the Compose file. Docker Compose requires this field to be a mapping; the empty YAML value was parsed as null and blocked every Compose operation, including backend and GPU-monitor startup.
+- [ ] Operator to rerun Compose validation and start the updated backend/GPU monitor. No tests, builds or deployment were run for this correction.
