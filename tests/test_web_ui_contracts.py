@@ -51,8 +51,10 @@ class WebUIContractTests(unittest.TestCase):
             self.assertIn(action, self.html)
 
     def test_character_library_supports_portable_json_import_and_export(self):
-        for element_id in ("character-library-export", "character-library-import-file"):
+        for element_id in ("character-library-export", "character-library-import", "character-library-import-file"):
             self.assertIn(f'id="{element_id}"', self.html)
+        self.assertIn('button class="secondary" id="character-library-import">Import character JSON</button>', self.html)
+        self.assertIn('$("character-library-import").onclick=()=> $("character-library-import-file").click()', self.html)
         self.assertIn('action:"export"', self.html)
         self.assertIn('action:"import"', self.html)
         self.assertIn('accept=".json,application/json"', self.html)
