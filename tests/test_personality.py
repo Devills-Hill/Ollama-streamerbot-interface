@@ -64,7 +64,7 @@ class PersonalityEngineTests(unittest.TestCase):
             intensity=80,
             response_length="concise",
         )
-        self.assertIn("Saint Prototypr NR5", prompt)
+        self.assertIn("You are Number 5", prompt)
         self.assertIn("Current personality state: angry", prompt)
         self.assertIn("never threaten", prompt)
         self.assertIn("Response length:", prompt)
