@@ -1105,5 +1105,13 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 
 - [x] Remove the fold-out accordion treatment from **Streamer.bot capabilities**; discovery content is now visible immediately in the same full-width card style as the rest of the workspace.
 - [x] Make **Guarded Streamer.bot actions** use the same always-visible heading, description and card structure instead of a second, visually inconsistent fold-out.
-- [x] Remove obsolete accordion styling for these two panels while preserving the separate event-category disclosure controls and Prompt Laboratory effective-prompt disclosures.
+- [x] Remove obsolete accordion styling for these panels and the event-source category list; every Streamer.bot event category and its controls now remain visible in the same stacked card layout. Preserve the unrelated Prompt Laboratory effective-prompt disclosures.
 - [x] Add a static UI contract preventing the Streamer.bot panels from regressing to fold-outs. Tests and browser visual acceptance have not been run; no deployment or merge to main.
+
+
+### December 16, 2026 — Streamer.bot event categories always visible
+
+- [x] Replace each event-source `<details>` accordion with a standard stacked card containing its category heading, event count and complete Subscribe/React event list.
+- [x] Keep the existing event ordering, category visibility preferences, checkbox state, independent Subscribe/React semantics and save behaviour unchanged.
+- [x] Remove the now-unused event-category disclosure styling. All Streamer.bot workspace content is visible without expanding cards; Prompt Laboratory prompt disclosures remain unrelated and unchanged.
+- [x] Extend the static UI contract to prevent event-category foldouts from returning. Tests and browser visual acceptance have not been run; no deployment or merge to main.
