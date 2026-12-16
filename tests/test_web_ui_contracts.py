@@ -81,6 +81,13 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn("result.recovery_method", self.html)
         self.assertIn("result.release_notes", self.html)
 
+    def test_dashboard_what_happened_panel_is_the_bot_activity_timeline(self):
+        self.assertIn("Bot activity · events and chat", self.html)
+        self.assertIn('id="dashboard-bot-activity"', self.html)
+        self.assertIn("runtime.recent_activity", self.html)
+        self.assertIn("No bot activity yet. Incoming events and chatter interactions will appear here.", self.html)
+        self.assertNotIn("Recent recorded actions", self.html)
+
     def test_dashboard_contains_responsive_and_keyboard_accessibility_hooks(self):
         self.assertIn("@media", self.html)
         self.assertIn("max-width", self.html)
