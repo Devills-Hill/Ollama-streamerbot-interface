@@ -2159,3 +2159,8 @@ Removed the redundant “LOCALCAST AI / CONTROL” decorative label above the da
 ### December 16, 2026 — Streamer.bot event category layout
 
 Changed the event subscription category list to a single-column, full-width stack instead of placing category cards side by side. Existing per-category controls and collapsible behaviour are unchanged. Visual acceptance after rebuild remains pending; no tests or deployment were run.
+
+
+### December 16, 2026 — Dashboard-wide single-column layout
+
+Standardised dashboard grid layouts to one full-width column across workspaces, including Character Identity form fields and paired text areas. System panels and configuration overview grids now stack vertically as well. The event selector's intentional checkbox/event alignment is preserved. Visual acceptance remains pending; no tests or deployment were run.
