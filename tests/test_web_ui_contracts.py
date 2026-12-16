@@ -155,6 +155,9 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn('id="streamerbot-guarded-actions" data-workspace-panel><h2>Guarded Streamer.bot actions</h2>', self.html)
         self.assertNotIn("streamerbot-collapsible", self.html)
         self.assertNotIn("collapsible-content", self.html)
+        self.assertNotIn("event-source-details", self.html)
+        self.assertNotIn("event-source-summary", self.html)
+        self.assertIn('const card=document.createElement("article");card.className="card event-source-card"', self.html)
         self.assertNotIn("<details><summary><span><strong>Streamer.bot capabilities", self.html)
 
     def test_streamerbot_capability_refresh_polls_until_discovery_finishes(self):
