@@ -83,7 +83,6 @@ class Settings(RuntimeSettings):
 
     def save(self) -> None:
         RuntimeSettings.save(self, config_file=CONFIG_FILE, app_dir=APP_DIR)
-BOT_LOGIN_DEFAULT = "saint_prototype_nr5"
 
 
 class Tooltip:
