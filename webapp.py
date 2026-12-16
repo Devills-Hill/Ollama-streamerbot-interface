@@ -87,6 +87,7 @@ SAFE_SETTINGS = {
     "stream_url": str,
     "stream_events_json": str,
     "event_response_events_json": str,
+    "event_reaction_guidance_json": str,
     "send_platform": str,
     "chat_output_enabled": bool,
     "inference_timeout": (int, float),
@@ -287,7 +288,7 @@ _SETTING_NEXT_INFERENCE = {
     "response_length", "humour_level",
 }
 _SETTING_NEXT_EVENT = {
-    "event_reactions_enabled", "event_response_events_json", "event_reaction_cooldown_seconds",
+    "event_reactions_enabled", "event_response_events_json", "event_reaction_guidance_json", "event_reaction_cooldown_seconds",
     "event_reaction_max_per_hour", "deduplicate_events", "event_dedup_window_seconds",
     "max_pending_replies", "stream_memory_enabled", "stream_memory_max_topics",
 }
@@ -429,7 +430,8 @@ def settings_inventory() -> list[dict]:
         "bot_login": "Twitch bot account login used for chat identity; this is not the account password.",
         "stream_url": "Streamer.bot WebSocket URL. Credentials and URL query strings are not accepted.",
         "stream_events_json": "Events subscribed to from Streamer.bot. Manage these through the event subscription controls, not raw JSON.",
-        "event_response_events_json": "Event types Number 5 is allowed to react to. Manage these through the event reaction selectors, not raw JSON.",
+        "event_response_events_json": "Event types the bot is allowed to react to. Manage these through the event reaction selectors, not raw JSON.",
+        "event_reaction_guidance_json": "Owner-written per-event reaction guidance. Manage this beneath each event React checkbox, not raw JSON.",
         "send_platform": "Platform used for outgoing chat messages.",
         "chat_output_enabled": "Master permission for public chat replies and proactive/event messages.",
         "inference_timeout": "Maximum time allowed for one local model inference request, in seconds.",
@@ -595,6 +597,21 @@ def validate_settings(payload: object, *, current_settings: dict | None = None) 
                 raise ValueError("Twitch subscriptions must include ChatMessage, StreamOnline and StreamOffline.")
             # Persist the canonical category casing used by Streamer.bot's protocol.
             value = json.dumps(subscriptions, separators=(",", ":"))
+        if key == "event_reaction_guidance_json":
+            if len(value) > 16000:
+                raise ValueError("event_reaction_guidance_json is too large")
+            try:
+                guidance = json.loads(value)
+            except json.JSONDecodeError as exc:
+                raise ValueError("event_reaction_guidance_json must be valid JSON") from exc
+            if (not isinstance(guidance, dict) or len(guidance) > 64
+                    or any(not isinstance(source, str) or not source or len(source) > 64
+                           or not isinstance(events, dict) or len(events) > 256
+                           or any(not isinstance(event, str) or not event or len(event) > 128
+                                  or not isinstance(instruction, str) or len(instruction) > 500
+                                  for event, instruction in events.items())
+                           for source, events in guidance.items())):
+                raise ValueError("event_reaction_guidance_json must map event sources and names to instructions of at most 500 characters")
         if key == "event_response_events_json":
             if len(value) > 4000:
                 raise ValueError("event_response_events_json is too large")
