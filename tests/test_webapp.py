@@ -40,6 +40,21 @@ class DashboardActivityTests(unittest.TestCase):
         self.assertEqual(json.loads(body), {"error": "Authentication required"})
 
 
+    def test_live_dashboard_ui_contains_operational_sections_and_refresh(self):
+        html = (Path(__file__).resolve().parents[1] / "web" / "index.html").read_text(encoding="utf-8")
+        for contract in (
+            'data-workspace-subnav="dashboard"',
+            'id="live-dashboard"',
+            'id="dashboard-gpu-list"',
+            'id="dashboard-runtime-log"',
+            'id="dashboard-audit-log"',
+            'id="dashboard-refresh"',
+            'api("/api/v1/dashboard")',
+        ):
+            with self.subTest(contract=contract):
+                self.assertIn(contract, html)
+
+
 class DockerImagePackagingTests(unittest.TestCase):
     def test_dockerfile_copies_every_new_runtime_module(self):
         dockerfile = (Path(__file__).resolve().parents[1] / "Dockerfile").read_text(encoding="utf-8")
