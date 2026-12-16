@@ -1147,6 +1147,8 @@ The README now documents only the supported Docker dashboard. The legacy desktop
 - [x] Add a separate GPU telemetry container with NVIDIA `utility` capability only, all-GPU visibility for NVML queries, no network access, read-only root filesystem and bounded CPU/memory.
 - [x] Publish GPU utilisation, VRAM use, temperature and power telemetry every three seconds into a dedicated host runtime directory; the backend mounts that directory read-only and validates UUIDs, numeric ranges and sample freshness.
 - [x] Add a dashboard panel for every detected GPU, including devices not selected for inference; clearly distinguish inference-selected devices from monitor-only devices and mark missing/stale samples unavailable.
+- [x] Keep every inventory GPU visible when the monitor has not started, a sample is stale, or an individual GPU sample is missing; show unavailable values rather than hiding the device or implying zero utilisation.
+- [x] Bound telemetry values against known inventory (including VRAM capacity), ignore unknown GPU UUIDs and reject invalid/non-finite values; add regression coverage for unavailable, partial and stale samples. Tests remain unexecuted.
 - [x] Keep GPU telemetry independent of inference GPU assignment. No GPU worker or additional inference workloads are included.
 - [ ] Operator acceptance: confirm all host GPUs appear, metrics update while OBS is active, unselected GPUs remain unavailable to llama.cpp, and stale/missing telemetry is reported correctly. No tests, builds or deployment performed.
 
