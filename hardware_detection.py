@@ -102,9 +102,15 @@ def read_host_gpu_telemetry(
 
         def numeric(key: str, *, maximum: float | None = None):
             value = sample.get(key) if sample else None
-            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0:
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or value < 0:
                 return None
-            return min(float(value), maximum) if maximum is not None else float(value)
+            try:
+                value = float(value)
+            except (OverflowError, ValueError):
+                return None
+            if not math.isfinite(value):
+                return None
+            return min(value, maximum) if maximum is not None else value
 
         total = device.get("memory_mb")
         if not isinstance(total, (int, float)) or isinstance(total, bool) or total < 0:
