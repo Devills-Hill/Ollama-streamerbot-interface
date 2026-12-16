@@ -43,6 +43,13 @@ class WebUIContractTests(unittest.TestCase):
         self.assertNotIn("#advanced-settings-list>details>summary", self.html)
         self.assertIn("#advanced-settings-list>.settings-category-section", self.html)
 
+    def test_character_editor_has_persistent_named_character_library(self):
+        for element_id in ("character-library-select", "character-library-load", "character-library-create", "character-library-save", "character-library-delete"):
+            self.assertIn(f'id="{element_id}"', self.html)
+        self.assertIn('api("/api/v1/character/profiles"', self.html)
+        for action in ('action:"create"', 'action:"load"', 'action:"save"', 'action:"delete"'):
+            self.assertIn(action, self.html)
+
     def test_offline_setup_preview_uses_local_only_endpoint(self):
         self.assertIn('JSON.stringify({action:"offline_event_preview"})', self.html)
         self.assertIn("No public output, Streamer.bot action, viewer-history write or live stream-state change occurred.", self.html)
