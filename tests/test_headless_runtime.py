@@ -1310,7 +1310,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
             "event_reaction_max_per_hour": 2,
         }
         send_done = __import__("threading").Event()
-        with patch.object(runtime, "_send_runtime_message", side_effect=lambda *args, **kwargs: send_done.set() or True) as send:
+        with patch.object(runtime, "_generate_event_reaction", return_value="Thanks for the follow!"), patch.object(runtime, "_send_runtime_message", side_effect=lambda *args, **kwargs: send_done.set() or True) as send:
             runtime._maybe_react_to_event("Twitch", "Follow")
             self.assertTrue(send_done.wait(1))
         send.assert_called_once()
