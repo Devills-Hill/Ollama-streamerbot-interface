@@ -1,11 +1,18 @@
 # Number 5 — Version 1.1 Roadmap
 
-**Status:** V1.1 implementation is complete on `develop`; all implementation checklist items are checked. The operator updated the test installation to `develop` commit `593010d` on December 16 and rebuilt/recreated the backend; the container reports healthy and `/app/VERSION` reports `1.1.0-dev`. The operator visually confirmed the Overview shows Streamer.bot connected, event subscriptions acknowledged and capability discovery complete (6/6). Regression coverage and the local one-command runner are now available. The first full host-side run executed 375 tests and failed with 6 failures and 35 errors; diagnosis and corrective changes are in progress. The 29 remaining unchecked items below are validation and operator-acceptance tasks only. The Overview connection-activity refinement has been deployed to the operator's test installation and visually confirmed. Browser-wide and live-event acceptance remain outstanding. Not production-released.  
+**Status:** V1.1 implementation is complete on `develop`; all implementation checklist items are checked. The operator updated the test installation to `develop` commit `593010d` on December 16 and rebuilt/recreated the backend; the container reports healthy and `/app/VERSION` reports `1.1.0-dev`. The operator visually confirmed the Overview shows Streamer.bot connected, event subscriptions acknowledged and capability discovery complete (6/6). Regression coverage and the local one-command runner are now available. The first host-side run executed 375 tests and failed with 6 failures and 35 errors. A subsequent run executed 717 tests and reported 10 errors; the latest diagnosis isolated import-time `/data` writes during test discovery, an incomplete authorization-test fixture, and a hardware-settings fixture missing `parallel`. Corrective test-isolation and fixture changes are now on `develop;` the remaining HTTP disconnect needs confirmation on the next run. The 29 remaining unchecked items below are validation and operator-acceptance tasks only. The Overview connection-activity refinement has been deployed to the operator's test installation and visually confirmed. Browser-wide and live-event acceptance remain outstanding. Not production-released.  
 **Target:** Make normal application setup and supported runtime configuration manageable from the dashboard, without requiring routine edits to `.env`, JSON, Python files or Docker Compose.  
 **Repository:** `fabianvdbussche-star/Ollama-streamerbot-interface`  
 **Policy:** Checklist items are marked complete only when their implementation is present in `develop`; validation status is tracked separately. Do not use GitHub Actions. Keep all remaining work in the validation checklist; do not deploy or run tests until explicitly requested.
 
 ## V1.1 implementation log
+
+### December 16, 2026 — Follow-up regression run and test isolation correction
+
+- [x] Record the second host-side full-suite result accurately: 717 tests executed with 10 errors.
+- [x] Trace the `/data` permission failure to `test_web_model_manager.py` importing `webapp` before the test environment was initialized; add a shared disposable test bootstrap imported before `webapp` in both webapp-dependent test modules.
+- [x] Correct the token authorization test's missing loopback client address and the hardware fixture's missing required `parallel` setting.
+- [ ] Confirm the remaining model-details `RemoteDisconnected` is resolved by the isolated test bootstrap or diagnose its server-side exception from the next complete report. No tests or deployment were run during this correction.
 
 ### December 16, 2026 — First full regression run diagnosis
 
@@ -13,7 +20,9 @@
 - [x] Identify confirmed deterministic test issues: stale route-block boundaries in lock-contract tests, stale preview response expectations, escaped backup filename regex, outdated inference marker count and mismatched deployment-recovery wording.
 - [x] Fix runtime settings JSON parsing so an oversized integer is rejected as an individual invalid value without discarding otherwise valid settings.
 - [x] Correct the affected regression assertions and keep the websocket-client dependency requirement explicit in requirements.txt; the operator's host test environment did not have the declared websocket-client package installed.
-- [ ] Re-run the suite after the operator installs declared requirements; inspect the complete failure log for the remaining HTTP disconnect errors and other unclassified failures. No rerun or deployment has been performed.
+- [x] Correct the test-discovery import side effect by establishing one shared disposable `APP_DATA_DIR`, test-only dashboard token and token auth mode before either webapp-importing test module imports `webapp`; this prevents host tests from attempting to write to `/data`.
+- [x] Complete the token-mode authorization fixture with a loopback client address and include the required `parallel` field in the manual hardware-settings fixture.
+- [ ] Re-run the suite and confirm the model-details HTTP timeout test now receives its expected 502 response; investigate any remaining disconnect or unclassified errors from the full report. No rerun or deployment has been performed.
 
 ### December 16, 2026 — Shareable split test reports
 
