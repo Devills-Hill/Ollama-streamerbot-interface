@@ -1097,24 +1097,25 @@ def append_audit_event(event: str, metadata: dict | None = None) -> None:
 
 def read_recent_audit_events(limit: int = 80) -> list[dict]:
     """Return bounded, metadata-free audit entries for the authenticated dashboard."""
-    if AUDIT_FILE.is_symlink():
-        return []
-    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
-    try:
-        fd = os.open(AUDIT_FILE, flags)
-    except FileNotFoundError:
-        return []
-    try:
-        info = os.fstat(fd)
-        if not stat.S_ISREG(info.st_mode) or info.st_size > 5_000_000:
+    with AUDIT_LOCK:
+        if AUDIT_FILE.is_symlink():
             return []
-        with os.fdopen(fd, "rb") as handle:
-            fd = -1
-            handle.seek(max(0, info.st_size - 160_000))
-            lines = handle.read(160_000).splitlines()[-max(1, min(int(limit), 100)): ]
-    finally:
-        if fd >= 0:
-            os.close(fd)
+        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+        try:
+            fd = os.open(AUDIT_FILE, flags)
+        except FileNotFoundError:
+            return []
+        try:
+            info = os.fstat(fd)
+            if not stat.S_ISREG(info.st_mode) or info.st_size > 5_000_000:
+                return []
+            with os.fdopen(fd, "rb") as handle:
+                fd = -1
+                handle.seek(max(0, info.st_size - 160_000))
+                lines = handle.read(160_000).splitlines()[-max(1, min(int(limit), 100)):]
+        finally:
+            if fd >= 0:
+                os.close(fd)
     events = []
     for line in lines:
         try:
@@ -1126,6 +1127,7 @@ def read_recent_audit_events(limit: int = 80) -> list[dict]:
         except (ValueError, TypeError):
             continue
     return list(reversed(events))
+
 
 def dashboard_activity_snapshot() -> dict:
     with RUNTIME_LOCK:
