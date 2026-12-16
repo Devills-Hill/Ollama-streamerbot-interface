@@ -1,13 +1,54 @@
 """Tests for hardware discovery and llama.cpp configuration validation."""
+import json
 import tempfile
 import unittest
+from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
 from hardware_detection import (detect_hardware, detect_host_gpus, hardware_snapshot, read_hardware_settings,
-                                 recommend_for_selected_model, save_hardware_settings)
+                                 recommend_for_selected_model, read_host_gpu_telemetry, save_hardware_settings)
 
 
 class HardwareDetectionTests(unittest.TestCase):
+    def test_live_gpu_telemetry_is_validated_and_scoped_to_inventory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "gpu-telemetry.json"
+            inventory = [{"uuid": "GPU-known", "name": "Known GPU"}]
+            path.write_text(json.dumps({
+                "schema_version": 1, "status": "live",
+                "captured_at": datetime.now(timezone.utc).isoformat(),
+                "gpus": [
+                    {"uuid": "GPU-known", "name": "Known GPU", "utilization_gpu_pct": 73,
+                     "memory_used_mb": 4096, "memory_total_mb": 8192, "temperature_c": 62,
+                     "power_draw_w": 110, "power_limit_w": 200},
+                    {"uuid": "GPU-unlisted", "name": "Must not leak", "utilization_gpu_pct": 99},
+                ],
+            }), encoding="utf-8")
+            result = read_host_gpu_telemetry(path, inventory)
+            self.assertEqual(result["status"], "live")
+            self.assertEqual(len(result["gpus"]), 1)
+            self.assertEqual(result["gpus"][0]["uuid"], "GPU-known")
+            self.assertEqual(result["gpus"][0]["utilization_gpu_pct"], 73.0)
+            self.assertEqual(result["gpus"][0]["memory_used_mb"], 4096.0)
+
+    def test_stale_gpu_telemetry_is_not_reported_as_live(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "gpu-telemetry.json"
+            path.write_text(json.dumps({
+                "schema_version": 1, "status": "live",
+                "captured_at": (datetime.now(timezone.utc) - timedelta(seconds=60)).isoformat(),
+                "gpus": [{"uuid": "GPU-known", "utilization_gpu_pct": 10}],
+            }), encoding="utf-8")
+            result = read_host_gpu_telemetry(path, [{"uuid": "GPU-known"}])
+            self.assertEqual(result["status"], "stale")
+            self.assertEqual(result["gpus"], [])
+
+    def test_missing_gpu_telemetry_is_unavailable_not_an_error(self):
+        with tempfile.TemporaryDirectory() as directory:
+            result = read_host_gpu_telemetry(Path(directory) / "missing.json", [])
+            self.assertEqual(result["status"], "unavailable")
+            self.assertEqual(result["gpus"], [])
+
     def test_detect_hardware_returns_safe_recommendations(self):
         result = detect_hardware()
         self.assertGreaterEqual(result["cpu"]["logical_cores"], 1)
