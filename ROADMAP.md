@@ -2119,3 +2119,10 @@ Rebuilt Configuration overview from a raw diagnostic text dump into a responsive
 - [x] Preserve existing setting editors, runtime-default reset controls, read-only handling, save flow and inventory counts.
 - [x] Add a static UI contract preventing the inventory from reverting to collapsed `<details>` sections. Automated tests and browser visual acceptance have not been run for this refinement; no deployment or merge to `main`.
 
+### December 16, 2026 — Named character library and switching
+
+- [x] Add a persistent server-side character library supporting up to 100 named profiles, with validated create, update, list, load and delete operations.
+- [x] Add Character Identity controls to create a new saved character, load a selected character as active, update a saved entry, and delete a saved entry without deleting the active profile.
+- [x] Preserve active-character version history when loading a saved character; keep the protected Number 5 core identity and safety guidance unchanged.
+- [x] Add unit and static UI regression coverage for library operations and controls. Tests and browser acceptance have not been run; no deployment or merge to main.
+
