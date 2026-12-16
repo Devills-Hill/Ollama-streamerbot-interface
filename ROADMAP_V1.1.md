@@ -7,6 +7,14 @@
 
 ## V1.1 implementation log
 
+### December 16, 2026 — Shareable split test reports
+
+- [x] Extend `bash run-tests.sh` to save each run under a UTC timestamped directory in `test-results/`.
+- [x] Produce separate `summary.txt`, `environment.txt`, `shell-checks.txt`, `python-tests.txt` and `failures.txt` files, plus a ZIP containing the complete report.
+- [x] Print the report directory and ZIP path, and write `test-results/latest-report.txt` for easy discovery. Keep generated reports ignored by Git.
+- [x] Make the summary tell the operator exactly which files to send: summary and failures first on failure, relevant detailed logs as needed, or the complete ZIP.
+- [x] Report generation is implemented but has not been executed; no test result is being claimed.
+
 ### December 16, 2026 — Local regression test runner
 
 - [x] Add `bash run-tests.sh` on `develop`: the default `--all` mode runs the complete `unittest` discovery suite; `--ui` runs the focused static dashboard contract module.
