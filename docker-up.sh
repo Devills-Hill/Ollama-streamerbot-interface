@@ -58,7 +58,9 @@ except (OSError, ValueError, TypeError):
  print(0)')"
 if [[ "$GPU_COUNT" =~ ^[0-9]+$ ]] && (( GPU_COUNT > 0 )); then
   info "Starting read-only GPU telemetry for $GPU_COUNT detected device(s)..."
-  docker compose --profile gpu-monitor up -d --build gpu-monitor
+  if ! docker compose --profile gpu-monitor up -d --build gpu-monitor; then
+    info "GPU telemetry monitor could not start; inference and backend startup will continue without live GPU metrics."
+  fi
 else
   info "No NVIDIA GPUs detected; GPU telemetry monitor will remain stopped."
   docker compose --profile gpu-monitor stop gpu-monitor >/dev/null 2>&1 || true
