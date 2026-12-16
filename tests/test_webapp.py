@@ -225,9 +225,10 @@ class WebSettingsTests(unittest.TestCase):
 
     def test_configuration_import_snapshot_validation_and_apply_share_one_lock(self):
         source = (Path(__file__).resolve().parents[1] / "webapp.py").read_text(encoding="utf-8")
-        route = source.index('if self.path == "/api/v1/config/import":')
-        route_end = source.index('if self.path == "/api/v1/profiles":', route)
-        block = source[route:route_end]
+        post_start = source.index("    def do_POST(self):")
+        route = source.index('if self.path == "/api/v1/config/import":', post_start)
+        route_end = source.find('            if self.path == "', route + 1)
+        block = source[route:route_end if route_end >= 0 else len(source)]
         lock = block.index("with SETTINGS_LOCK:")
         snapshot = block.index("current_settings = read_settings(strict=True)")
         validation = block.index("validated = validate_configuration_import(")
@@ -243,6 +244,7 @@ class WebSettingsTests(unittest.TestCase):
 
     def test_remaining_configuration_mutations_share_dashboard_lock(self):
         source = (Path(__file__).resolve().parents[1] / "webapp.py").read_text(encoding="utf-8")
+        post_start = source.index("    def do_POST(self):")
         cases = [
             ('if self.path == "/api/v1/models/parameters":', "parameters = save_model_parameters("),
             ('if self.path == "/api/v1/character/profile":', "result = save_character_profile(DATA_DIR, payload)"),
@@ -251,8 +253,8 @@ class WebSettingsTests(unittest.TestCase):
         ]
         for route_marker, mutation in cases:
             with self.subTest(route=route_marker):
-                start = source.index(route_marker)
-                end = source.find('if self.path == "', start + len(route_marker))
+                start = source.index(route_marker, post_start)
+                end = source.find('            if self.path == "', start + len(route_marker))
                 block = source[start:end if end >= 0 else len(source)]
                 lock = block.index("with SETTINGS_LOCK:")
                 write = block.index(mutation)
@@ -1227,7 +1229,10 @@ class WebPersonalityPreviewTests(unittest.TestCase):
              patch("webapp.llama_chat_completion", return_value={"choices": [{"message": {"content": "Curious beep!"}}]}) as completion, \
              patch("webapp.llama_response_text", return_value="Curious beep!"):
             result = webapp.preview_personality({"message": "How do robots learn?"})
-        self.assertEqual(result, {"preview": "Curious beep!", "model": "nr5-local"})
+        self.assertEqual(result["preview"], "Curious beep!")
+        self.assertEqual(result["model"], "nr5-local")
+        self.assertIn("effective_prompt", result)
+        self.assertIn("effective_settings", result)
         self.assertEqual(completion.call_args.args[0], webapp.LLAMA_URL)
         self.assertEqual(completion.call_args.args[1], "nr5-local")
         self.assertIn("Current personality state:", completion.call_args.args[2][0]["content"])
