@@ -20,65 +20,59 @@ def _read_int(path: Path) -> int | None:
         return None
 
 
+def detect_host_gpus(inventory_path: Path | None = None) -> list[dict]:
+    """Read host-generated inventory; never probes or configures host devices."""
+    path = inventory_path or Path(os.environ.get("HOST_GPU_INVENTORY_FILE", "/host-runtime/gpu-inventory.json"))
+    try:
+        if path.is_symlink(): return []
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        items = payload.get("gpus", []) if isinstance(payload, dict) else []
+    except (OSError, ValueError, TypeError): return []
+    result, seen = [], set()
+    for item in items:
+        if not isinstance(item, dict): continue
+        uuid, name = item.get("uuid"), item.get("name")
+        total, free = item.get("memory_total_mb"), item.get("memory_free_mb")
+        if not isinstance(uuid, str) or not re.fullmatch(r"GPU-[A-Za-z0-9-]+", uuid): continue
+        if uuid in seen or not isinstance(name, str) or not name.strip(): continue
+        if not isinstance(total, int) or total < 0 or not isinstance(free, int) or free < 0: continue
+        seen.add(uuid)
+        result.append({"uuid": uuid, "name": name[:120], "memory_mb": total, "memory_free_mb": free})
+    return result
+
+
 def detect_hardware() -> dict:
     cpu_model = ""
     try:
         for line in Path("/proc/cpuinfo").read_text(encoding="utf-8").splitlines():
             if line.lower().startswith(("model name", "hardware")) and ":" in line:
                 cpu_model = line.split(":", 1)[1].strip()[:120]
-                if cpu_model:
-                    break
-    except OSError:
-        pass
+                if cpu_model: break
+    except OSError: pass
     total_ram = None
     try:
         for line in Path("/proc/meminfo").read_text(encoding="ascii").splitlines():
             if line.startswith("MemTotal:"):
                 total_ram = int(line.split()[1]) * 1024
                 break
-    except (OSError, ValueError, IndexError):
-        pass
+    except (OSError, ValueError, IndexError): pass
     cgroup_limit = _read_int(Path("/sys/fs/cgroup/memory.max"))
     cgroup_current = _read_int(Path("/sys/fs/cgroup/memory.current"))
-    if cgroup_limit is not None and total_ram is not None:
-        total_ram = min(total_ram, cgroup_limit)
+    if cgroup_limit is not None and total_ram is not None: total_ram = min(total_ram, cgroup_limit)
     cores = max(1, int(os.cpu_count() or 1))
     try:
         quota, period = Path("/sys/fs/cgroup/cpu.max").read_text(encoding="ascii").split()[:2]
-        if quota != "max":
-            cores = max(1, min(cores, math.ceil(int(quota) / int(period))))
-    except (OSError, ValueError, ZeroDivisionError):
-        pass
-    gpu_name = os.environ.get("NVIDIA_GPU_NAME", "").strip()[:120]
-    gpu_uuid = os.environ.get("NVIDIA_GPU_UUID", "").strip()[:80]
-    try:
-        gpu_memory = int(os.environ.get("NVIDIA_GPU_MEMORY_MB", "0"))
-    except ValueError:
-        gpu_memory = 0
-    gpu_available = bool(gpu_name and re.fullmatch(r"GPU-[A-Za-z0-9-]+", gpu_uuid))
-    return {
-        "cpu": {"model": cpu_model or "Unknown CPU", "logical_cores": cores},
-        "memory": {
-            "total_bytes": total_ram,
-            "container_limit_bytes": cgroup_limit,
-            "container_current_bytes": cgroup_current,
-        },
-        "gpu": {
-            "available": gpu_available,
-            "name": gpu_name if gpu_available else "GPU details not exposed to backend",
-            "uuid": gpu_uuid if gpu_available else "",
-            "memory_mb": gpu_memory if gpu_available else None,
-            "source": "host preflight via nvidia-smi" if gpu_available else "not exposed",
-        },
-        "recommendations": {
-            "backend_mode": "cuda" if gpu_available else "auto",
-            "cpu_threads": max(1, min(cores, 8)),
-            "gpu_layers": 99 if gpu_available else 0,
-            "context_size": 4096,
-            "parallel": 1,
-            "reason": "Conservative defaults; context and GPU offload should be adjusted only after considering model size and available memory.",
-        },
-    }
+        if quota != "max": cores = max(1, min(cores, math.ceil(int(quota) / int(period))))
+    except (OSError, ValueError, ZeroDivisionError): pass
+    gpus = detect_host_gpus()
+    first = gpus[0] if gpus else {}
+    return {"cpu":{"model":cpu_model or "Unknown CPU","logical_cores":cores},
+      "memory":{"total_bytes":total_ram,"container_limit_bytes":cgroup_limit,"container_current_bytes":cgroup_current},
+      "gpus":gpus,
+      "gpu":{"available":bool(gpus),"name":first.get("name","No host GPU inventory available"),"uuid":first.get("uuid",""),
+             "memory_mb":first.get("memory_mb"),"source":"read-only host nvidia-smi inventory" if gpus else "run bash docker-detect-gpus.sh"},
+      "recommendations":{"backend_mode":"cpu","cpu_threads":max(1,min(cores,8)),"gpu_layers":0,"context_size":4096,"parallel":1,
+                         "reason":"CPU-only is the safe default until an operator explicitly selects one or more host GPUs."}}
 
 
 def recommend_for_selected_model(hardware: dict, model: dict) -> dict:
@@ -128,9 +122,14 @@ def recommend_for_selected_model(hardware: dict, model: dict) -> dict:
 
 
 def validate_hardware_settings(payload: object, hardware: dict | None = None) -> dict:
-    if not isinstance(payload, dict) or set(payload) != {"tuning_mode", "backend_mode", "cpu_threads", "gpu_layers", "context_size", "parallel"}:
+    if not isinstance(payload, dict) or set(payload) not in ({"tuning_mode", "backend_mode", "cpu_threads", "gpu_layers", "context_size", "parallel"}, {"tuning_mode", "backend_mode", "cpu_threads", "gpu_layers", "context_size", "parallel", "inference_gpu_uuids"}):
         raise ValueError("Hardware settings require tuning_mode, backend_mode, cpu_threads, gpu_layers, context_size and parallel.")
     hardware = hardware or detect_hardware()
+    payload = {**payload, "inference_gpu_uuids": payload.get("inference_gpu_uuids", [])}
+    if not isinstance(payload["inference_gpu_uuids"], list) or any(not isinstance(x, str) or not re.fullmatch(r"GPU-[A-Za-z0-9-]+", x) for x in payload["inference_gpu_uuids"]): raise ValueError("inference_gpu_uuids must be a list of valid GPU UUIDs.")
+    if len(set(payload["inference_gpu_uuids"])) != len(payload["inference_gpu_uuids"]): raise ValueError("GPU selections must not contain duplicates.")
+    detected = {gpu["uuid"] for gpu in hardware.get("gpus", [])}
+    if any(uuid not in detected for uuid in payload["inference_gpu_uuids"]): raise ValueError("A selected GPU is no longer present in the host GPU inventory.")
     if payload["tuning_mode"] not in {"automatic", "manual"}:
         raise ValueError("tuning_mode must be automatic or manual.")
     if payload["tuning_mode"] == "automatic":
@@ -138,6 +137,7 @@ def validate_hardware_settings(payload: object, hardware: dict | None = None) ->
         return {
             "tuning_mode": "automatic",
             **{key: recommendations[key] for key in ("backend_mode", "cpu_threads", "gpu_layers", "context_size", "parallel")},
+            "inference_gpu_uuids": list(payload["inference_gpu_uuids"]),
         }
     cores = int(hardware.get("cpu", {}).get("logical_cores", 1))
     if payload["backend_mode"] not in {"auto", "cpu", "cuda"}:
@@ -153,8 +153,8 @@ def validate_hardware_settings(payload: object, hardware: dict | None = None) ->
             raise ValueError(f"{key} must be between {minimum} and {maximum}.")
     if payload["backend_mode"] == "cpu" and payload["gpu_layers"] != 0:
         raise ValueError("CPU mode requires gpu_layers=0.")
-    if payload["backend_mode"] == "cuda" and not hardware.get("gpu", {}).get("available"):
-        raise ValueError("CUDA mode is unavailable because the backend cannot confirm a configured GPU.")
+    if payload["backend_mode"] == "cuda" and not payload["inference_gpu_uuids"]:
+        raise ValueError("CUDA mode requires at least one explicitly selected GPU.")
     if payload["backend_mode"] == "cuda" and payload["gpu_layers"] == 0:
         raise ValueError("CUDA mode requires at least one GPU offload layer.")
     if payload["backend_mode"] == "auto" and not hardware.get("gpu", {}).get("available") and payload["gpu_layers"] != 0:
@@ -177,6 +177,7 @@ def _read_config(path: Path) -> dict | None:
 def _validate_persisted_settings(payload: object, hardware: dict, *, fallback_to_current_recommendation: bool = False) -> dict:
     if isinstance(payload, dict) and "parallel" not in payload and set(payload) == {"tuning_mode", "backend_mode", "cpu_threads", "gpu_layers", "context_size"}:
         payload = {**payload, "parallel": 1}
+    if isinstance(payload, dict) and "inference_gpu_uuids" not in payload: payload = {**payload, "inference_gpu_uuids": []}
     if isinstance(payload, dict) and payload.get("tuning_mode") == "automatic":
         # Automatic values are resolved when the owner saves them against the
         # selected model. Preserve that resolved snapshot for the host apply
@@ -288,7 +289,7 @@ def hardware_snapshot(data_dir: Path, hardware: dict | None = None) -> dict:
     if desired["parallel"] > 1:
         warnings.append("Parallel slots above 1 increase concurrent KV-cache and memory use; 1 is the conservative default.")
     if desired["backend_mode"] == "cpu":
-        warnings.append("CPU inference disables GPU layer offload but still uses the configured CUDA container and requires the host RTX runtime.")
+        warnings.append("CPU inference exposes no NVIDIA devices to llama.cpp; host GPU assignments remain untouched.")
     return {
         "hardware": hardware,
         "desired": desired,
