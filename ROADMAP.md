@@ -1,4 +1,15 @@
 
+### December 17, 2026 — Coordinated UI roadmap implementation pass
+
+- [x] Extract the dashboard CSS/JavaScript from `web/index.html` into ordered static assets; add safe path-confined `/assets/` serving. Docker already packages the complete `web/` tree.
+- [x] Add shared design tokens, workspace heading/intro/action treatments, keyboard focus visibility, and shared polite status helpers.
+- [x] Improve Events & reactions with event/source search, source filtering, enabled-only filtering, and confirmed source-scoped Listen to all / Stop all actions. Bulk operations change On only; React preferences and event guidance remain unchanged.
+- [x] Remove 11 exact duplicate CSS rules and document the remaining selector override families and asset structure in `web/ASSETS.md`.
+- [x] Extend UI contract coverage for asset order, safe static serving, event catalog controls and shared modules. Tests have not been run.
+- [ ] Remaining acceptance: consolidate differing CSS override chains safely; finish full accessibility/status migration; browser-inspect login and all workspaces at desktop/tablet/mobile; verify live asset loading and runtime console. No tests, builds, browser checks, deployment or GitHub Actions were run.
+- Detail: [`ROADMAP_UI.md`](ROADMAP_UI.md).
+
+
 ### December 17, 2026 — UI-01 source baseline and token coverage
 
 - [x] Inventory the existing theme palette, typography, core spacing, radii, borders, surface levels, shadows, focus treatment and control geometry from source.
