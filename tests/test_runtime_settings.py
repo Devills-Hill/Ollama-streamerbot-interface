@@ -9,6 +9,9 @@ from runtime_settings import Settings, validate_local_llama_url, valid_gpu_selec
 
 
 class RuntimeSettingsTests(unittest.TestCase):
+    def test_new_install_does_not_assume_a_legacy_twitch_bot_account(self):
+        self.assertEqual(Settings().bot_login, "")
+
     def test_module_has_no_desktop_ui_dependency(self):
         import runtime_settings
         self.assertFalse(hasattr(runtime_settings, "tk"))
