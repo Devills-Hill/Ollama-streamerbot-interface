@@ -4,6 +4,10 @@
 
 **Workflow boundary:** All development changes stay on `develop`. The operator's V1.1 test installation is updated through commit `593010d` and reports healthy; the latest Overview connection-log clarity refinement is deployed to the operator's test installation and visually confirmed. A local regression runner is available as `bash run-tests.sh`; the first run exposed 6 failures and 35 errors and the second exposed 10 errors across 717 tests; test-isolation and fixture corrections are recorded in ROADMAP_V1.1.md. Remaining work is validation only and is tracked in `ROADMAP_V1.1.md`. Do not run tests or deploy until explicitly requested. No merge to `main` or GitHub Actions are used.
 
+### December 16, 2026 — Third regression report and targeted corrections
+
+The third host-side run executed 720 tests and reported 7 errors. Corrected the prompt-lab test's malformed line continuation, initialized the shared isolated test environment before the runtime-autostart module imports `webapp`, made viewer digest timestamp parsing resilient to corrupt values, and fixed the profile-apply test to patch the module-level settings file path as well as the data directory. The model-details HTTP disconnect is still unresolved because the provided excerpt contains only the client-side disconnect and no server traceback. No tests or deployment were performed during these corrections.
+
 ### December 16, 2026 — Follow-up regression run and test isolation correction
 
 The second host-side run executed 717 tests and reported 10 errors. The `/data` permission error came from a webapp-dependent test importing the application before test environment initialization. A shared disposable test bootstrap now sets an isolated data directory, test-only token and token auth mode before importing the application. The token authorization fixture now includes its loopback client address, and the hardware settings fixture supplies the required parallel count. The next run must confirm the model-details HTTP disconnect is resolved; no tests or deployment were performed during these corrections.
