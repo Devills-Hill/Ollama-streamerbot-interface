@@ -2174,3 +2174,8 @@ Standardised the Streamer.bot capabilities and guarded-action panels as ordinary
 ### December 16, 2026 — Streamer.bot event categories always visible
 
 Removed the final fold-out behaviour from the Streamer.bot workspace: event-source categories now render as ordinary stacked cards with the event count and all Subscribe/React controls visible. Category visibility preferences, event ordering, saved selections and independent subscription/reaction behaviour are preserved. The Streamer.bot capabilities and guarded-action panels are also always-visible cards. Prompt Laboratory effective-prompt disclosures remain unchanged. Static UI contract coverage was extended; tests and browser visual acceptance remain pending.
+
+
+### December 16, 2026 — Hardware detection dashboard response fix
+
+Fixed the Hardware & inference dashboard response parsing. The `/api/v1/hardware` endpoint wraps detected CPU, memory, GPU and recommendations in `hardware`, while desired/applied settings, selected-model metadata and warnings are top-level snapshot fields. The UI now reads each from the correct location, validates the response before rendering and reports incomplete data clearly. Added a static UI regression contract; tests and live hardware verification remain pending.
