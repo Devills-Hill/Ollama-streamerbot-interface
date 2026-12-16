@@ -530,11 +530,12 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime = self.make_runtime()
         runtime.connected.set()
         runtime._record_chat_message(
-            "user", "Boogaa", "boogaa_au", "I like extrapolating from known data.", 0,
+            "user", "Boogaa", "boogaa_au", "I like extrapolating from known data.",
+            runtime.session_generation,
         )
         runtime._record_chat_message(
             "assistant", "Number 5", "saint_prototype_nr5",
-            "What do you think might be out there?", 0,
+            "What do you think might be out there?", runtime.session_generation,
         )
         with (
             patch("headless_runtime.llama_chat_completion", return_value={"choices": [{"message": {"content": "A reply"}}]}) as infer,
