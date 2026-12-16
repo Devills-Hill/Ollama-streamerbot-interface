@@ -1018,3 +1018,11 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Give each `HeadlessRuntimeTests.make_runtime()` instance a unique temporary data directory instead of sharing the host-wide temporary directory.
 - [x] Prevent persistent chat transcripts and channel digests from unrelated tests/runs contaminating the addressed-reply prompt history.
 - [x] Retain the active-session-generation fixture correction and assertions for named speaker attribution and turn-taking. Latest report still showed one failure; the isolated fixture has not yet been rerun. Shell syntax checks passed. No deployment, merge to main or GitHub Actions.
+
+
+### December 16, 2026 — Configuration overview rebuilt as an operational workspace
+
+- [x] Replace the raw preformatted configuration dump with a structured, responsive read-only overview: active profile, saved settings, selected model/effective context, per-model overrides, desired hardware allocation, applied-state confidence, unsaved edits and reload-dependent settings.
+- [x] Add clear navigation actions into the existing settings, hardware, profiles and import/export workspaces; keep editing and apply operations in their existing dedicated destinations.
+- [x] Format hardware values as readable metrics instead of JSON. Do not claim an apply is pending when the applied-state snapshot is unavailable; show the comparison as unknown instead.
+- [x] Extend static UI regression contracts for the new overview structure and unknown hardware-state handling. Tests and browser visual acceptance have not been run for this refinement; remain in the acceptance phase.
