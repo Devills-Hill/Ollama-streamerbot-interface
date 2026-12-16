@@ -129,7 +129,7 @@ rollback_inference() {
   info "Restoring the last known-good llama.cpp configuration."
   export LLAMA_THREADS="$PREVIOUS_THREADS" LLAMA_GPU_LAYERS="$PREVIOUS_GPU_LAYERS" LLAMA_CONTEXT_SIZE="$PREVIOUS_CONTEXT" LLAMA_PARALLEL="$PREVIOUS_PARALLEL"
   IFS=',' read -r -a RESTORE_GPU_UUIDS <<< "${PREVIOUS_GPU_UUIDS:-}"
-  python3 - " ${PREVIOUS_MODE}" "${RESTORE_GPU_UUIDS[@]}" <<'PY'
+  python3 - "${PREVIOUS_MODE}" "${RESTORE_GPU_UUIDS[@]}" <<'PY'
 import json, pathlib, sys
 mode, *uuids = sys.argv[1:]
 lines = ["services:", "  llama:", "    environment:",
