@@ -4,6 +4,13 @@
 
 **Workflow boundary:** All development changes stay on `develop`. The operator's V1.1 test installation is updated through commit `593010d` and reports healthy; the latest Overview connection-log clarity refinement is deployed to the operator's test installation and visually confirmed. A local regression runner is available as `bash run-tests.sh`; the first run exposed 6 failures and 35 errors and the second exposed 10 errors across 717 tests; test-isolation and fixture corrections are recorded in ROADMAP_V1.1.md. Remaining work is validation only and is tracked in `ROADMAP_V1.1.md`. Do not run tests or deploy until explicitly requested. No merge to `main` or GitHub Actions are used.
 
+### December 16, 2026 — Fifth regression report and targeted corrections
+
+- [x] Record the fifth host-side run: 816 tests executed; shell syntax checks passed; four Python assertion failures.
+- [x] Correct event-reaction tests to stub the inference/generation boundary. These tests exercise event eligibility and dispatch, not a live llama.cpp model; relying on real inference made them nondeterministic and prevented the mocked send boundary from being reached.
+- [x] Align the unknown-event category assertion with the established safe fallback: unknown catalog events remain `other`, not `community`.
+- [ ] Re-run the regression suite to confirm the four assertions pass. No tests or deployment were run during these corrections.
+
 ### December 16, 2026 — Fourth regression report and targeted corrections
 
 - [x] Record the fourth host-side run accurately: 727 tests executed; shell syntax checks passed; Python suite reported 3 errors.
