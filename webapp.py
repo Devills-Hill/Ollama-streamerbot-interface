@@ -15,6 +15,7 @@ from email.message import Message
 from http.server import BaseHTTPRequestHandler
 import ipaddress
 import logging
+import mimetypes
 import logging.handlers
 import math
 import re
@@ -1476,6 +1477,29 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(200, {"status": "ready"})
             else:
                 self.send_json(503, {"status": "not_ready"})
+            return
+        if self.path.startswith("/assets/"):
+            # Serve only CSS/JS beneath web/assets; reject traversal and symlink escapes.
+            try:
+                relative = unquote(urlsplit(self.path).path[len("/assets/"):])
+                if not relative or "\\" in relative:
+                    raise ValueError("Invalid asset path")
+                asset_root = (Path(__file__).parent / "web" / "assets").resolve()
+                asset_path = (asset_root / relative).resolve()
+                if asset_root not in asset_path.parents or asset_path.suffix.lower() not in {".css", ".js"}:
+                    raise ValueError("Invalid asset path")
+                body = asset_path.read_bytes()
+            except (OSError, ValueError):
+                self.send_error(404)
+                return
+            content_type = mimetypes.guess_type(str(asset_path))[0] or "application/octet-stream"
+            self.send_response(200)
+            self.send_header("Content-Type", content_type + ("; charset=utf-8" if content_type.startswith(("text/", "application/javascript")) else ""))
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
             return
         if self.path in {"/", "/index.html"}:
             try:
