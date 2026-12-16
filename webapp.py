@@ -1132,15 +1132,23 @@ def read_recent_audit_events(limit: int = 80) -> list[dict]:
 def dashboard_activity_snapshot() -> dict:
     with RUNTIME_LOCK:
         runtime = RUNTIME
+    try:
+        selected_gpu_uuids = read_hardware_settings(DATA_DIR).get("inference_gpu_uuids", [])
+    except (OSError, ValueError, TypeError):
+        selected_gpu_uuids = []
     return {
         "captured_at": datetime.now(timezone.utc).isoformat(),
         "llama": llama_check(),
         "streamerbot": tcp_check(STREAMERBOT_HOST, STREAMERBOT_PORT),
-        "runtime": runtime.snapshot() if runtime else {"running": False, "connected": False, "stream_live": False, "stream_state": "unknown", "recent_logs": []},
+        "runtime": runtime.snapshot() if runtime else {
+            "running": False, "connected": False, "stream_live": False,
+            "stream_state": "unknown", "recent_logs": [],
+        },
         "gpu_telemetry": read_host_gpu_telemetry(),
-        "inference_gpu_uuids": read_hardware_settings(DATA_DIR).get("inference_gpu_uuids", []),
+        "inference_gpu_uuids": selected_gpu_uuids,
         "audit": read_recent_audit_events(),
     }
+
 
 def read_viewer_memory() -> dict:
     retention_days = safe_settings().get("viewer_memory_retention_days", 0)
