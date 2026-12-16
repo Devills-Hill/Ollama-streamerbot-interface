@@ -2154,3 +2154,8 @@ Replaced the faux import label with a proper dashboard secondary button. Import 
 ### December 16, 2026 — Sidebar label cleanup
 
 Removed the redundant “LOCALCAST AI / CONTROL” decorative label above the dashboard navigation. The main LocalCast AI header branding remains; only the extra sidebar text was removed. Visual acceptance after rebuild remains pending. No tests or deployment were run.
+
+
+### December 16, 2026 — Streamer.bot event category layout
+
+Changed the event subscription category list to a single-column, full-width stack instead of placing category cards side by side. Existing per-category controls and collapsible behaviour are unchanged. Visual acceptance after rebuild remains pending; no tests or deployment were run.
