@@ -1,11 +1,19 @@
 # Number 5 — Version 1.1 Roadmap
 
-**Status:** V1.1 implementation is complete on `develop`; all implementation checklist items are checked. The operator updated the test installation to `develop` commit `593010d` on December 16 and rebuilt/recreated the backend; the container reports healthy and `/app/VERSION` reports `1.1.0-dev`. The operator visually confirmed the Overview shows Streamer.bot connected, event subscriptions acknowledged and capability discovery complete (6/6). Regression coverage has been added and a local one-command runner is now available; neither has been executed. The 29 remaining unchecked items below are validation and operator-acceptance tasks only. A further Overview refinement is now on `develop` to avoid presenting stale pre-reconnection errors as current-session activity; that refinement has not yet been deployed. Browser-wide, live-event and automated regression execution remains outstanding (run locally with `bash run-tests.sh`). Not production-released.  
+**Status:** V1.1 implementation is complete on `develop`; all implementation checklist items are checked. The operator updated the test installation to `develop` commit `593010d` on December 16 and rebuilt/recreated the backend; the container reports healthy and `/app/VERSION` reports `1.1.0-dev`. The operator visually confirmed the Overview shows Streamer.bot connected, event subscriptions acknowledged and capability discovery complete (6/6). Regression coverage and the local one-command runner are now available. The first full host-side run executed 375 tests and failed with 6 failures and 35 errors; diagnosis and corrective changes are in progress. The 29 remaining unchecked items below are validation and operator-acceptance tasks only. The Overview connection-activity refinement has been deployed to the operator's test installation and visually confirmed. Browser-wide and live-event acceptance remain outstanding. Not production-released.  
 **Target:** Make normal application setup and supported runtime configuration manageable from the dashboard, without requiring routine edits to `.env`, JSON, Python files or Docker Compose.  
 **Repository:** `fabianvdbussche-star/Ollama-streamerbot-interface`  
 **Policy:** Checklist items are marked complete only when their implementation is present in `develop`; validation status is tracked separately. Do not use GitHub Actions. Keep all remaining work in the validation checklist; do not deploy or run tests until explicitly requested.
 
 ## V1.1 implementation log
+
+### December 16, 2026 — First full regression run diagnosis
+
+- [x] Record the first host-side full-suite result accurately: 375 tests executed; 6 failures and 35 errors. This is a failed validation run, not a release or deployment failure.
+- [x] Identify confirmed deterministic test issues: stale route-block boundaries in lock-contract tests, stale preview response expectations, escaped backup filename regex, outdated inference marker count and mismatched deployment-recovery wording.
+- [x] Fix runtime settings JSON parsing so an oversized integer is rejected as an individual invalid value without discarding otherwise valid settings.
+- [x] Correct the affected regression assertions and keep the websocket-client dependency requirement explicit in requirements.txt; the operator's host test environment did not have the declared websocket-client package installed.
+- [ ] Re-run the suite after the operator installs declared requirements; inspect the complete failure log for the remaining HTTP disconnect errors and other unclassified failures. No rerun or deployment has been performed.
 
 ### December 16, 2026 — Shareable split test reports
 
