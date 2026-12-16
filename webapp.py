@@ -1095,6 +1095,50 @@ def append_audit_event(event: str, metadata: dict | None = None) -> None:
     with AUDIT_LOCK:
         _append_audit_event_locked(event, metadata)
 
+def read_recent_audit_events(limit: int = 80) -> list[dict]:
+    """Return bounded, metadata-free audit entries for the authenticated dashboard."""
+    if AUDIT_FILE.is_symlink():
+        return []
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        fd = os.open(AUDIT_FILE, flags)
+    except FileNotFoundError:
+        return []
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_size > 5_000_000:
+            return []
+        with os.fdopen(fd, "rb") as handle:
+            fd = -1
+            handle.seek(max(0, info.st_size - 160_000))
+            lines = handle.read(160_000).splitlines()[-max(1, min(int(limit), 100)): ]
+    finally:
+        if fd >= 0:
+            os.close(fd)
+    events = []
+    for line in lines:
+        try:
+            item = json.loads(line)
+            event = item.get("event") if isinstance(item, dict) else None
+            timestamp = item.get("timestamp") if isinstance(item, dict) else None
+            if isinstance(event, str) and re.fullmatch(r"[a-z][a-z0-9_]{1,63}", event) and isinstance(timestamp, str):
+                events.append({"timestamp": timestamp, "event": event})
+        except (ValueError, TypeError):
+            continue
+    return list(reversed(events))
+
+def dashboard_activity_snapshot() -> dict:
+    with RUNTIME_LOCK:
+        runtime = RUNTIME
+    return {
+        "captured_at": datetime.now(timezone.utc).isoformat(),
+        "llama": llama_check(),
+        "streamerbot": tcp_check(STREAMERBOT_HOST, STREAMERBOT_PORT),
+        "runtime": runtime.snapshot() if runtime else {"running": False, "connected": False, "stream_live": False, "stream_state": "unknown", "recent_logs": []},
+        "hardware": hardware_dashboard_snapshot(),
+        "audit": read_recent_audit_events(),
+    }
+
 def read_viewer_memory() -> dict:
     retention_days = safe_settings().get("viewer_memory_retention_days", 0)
     try:
@@ -1631,6 +1675,11 @@ class Handler(BaseHTTPRequestHandler):
             with RUNTIME_LOCK:
                 runtime = RUNTIME
             self.send_json(200, {"runtime": runtime.snapshot() if runtime else {"running": False, "connected": False, "stream_live": False, "stream_state": "unknown"}})
+        elif self.path == "/api/v1/dashboard":
+            try:
+                self.send_json(200, dashboard_activity_snapshot())
+            except (OSError, ValueError, TypeError):
+                self.send_json(503, {"error": "Dashboard status and activity are temporarily unavailable."})
         elif urlsplit(self.path).path == "/api/v1/viewer-facts":
             try:
                 query = parse_qs(urlsplit(self.path).query)
