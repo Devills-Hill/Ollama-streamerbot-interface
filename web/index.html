@@ -855,8 +855,11 @@ function renderEventSubscriptions(){
    textWrap.append(title,description);row.append(checkbox,responseCheckbox,textWrap);label.appendChild(row);card.appendChild(label);
    const reactionConfig=document.createElement("div");reactionConfig.className="event-reaction-config";reactionConfig.hidden=!responseCheckbox.checked;
    const guidanceLabel=document.createElement("label");guidanceLabel.textContent="How should the bot react to this event?";
-   const guidance=document.createElement("textarea");guidance.maxLength=500;guidance.rows=2;guidance.placeholder="Optional: e.g. Welcome the raider warmly, mention their channel name, and keep it to one short sentence.";guidance.value=getReactionGuidance(source,name);guidance.setAttribute("aria-label","Custom reaction instructions for "+source+" / "+name);
-   const guidanceHelp=document.createElement("small");guidanceHelp.textContent="Optional owner guidance. The event details and safety rules still take priority; leave blank to use the built-in reaction behaviour.";
+   const suggestedGuidance=describeEventReaction(source,name);
+   const savedGuidance=getReactionGuidance(source,name);
+   const guidance=document.createElement("textarea");guidance.maxLength=500;guidance.rows=2;guidance.placeholder=suggestedGuidance;guidance.value=savedGuidance||suggestedGuidance;guidance.setAttribute("aria-label","Reaction instructions for "+source+" / "+name);
+   if(!savedGuidance)setReactionGuidance(source,name,suggestedGuidance);
+   const guidanceHelp=document.createElement("small");guidanceHelp.textContent="A suggested instruction is prefilled for this event. Edit it to shape the AI's response; the local model still generates a fresh, unique message each time. Event facts and safety rules take priority.";
    guidance.addEventListener("input",function(){setReactionGuidance(source,name,guidance.value)});
    guidanceLabel.appendChild(guidance);reactionConfig.append(guidanceLabel,guidanceHelp);card.appendChild(reactionConfig);
    responseCheckbox.addEventListener("change",function(){reactionConfig.hidden=!responseCheckbox.checked});
