@@ -1,3 +1,10 @@
+
+### December 17, 2026 — UI roadmap progress: UI-01
+
+- [x] Source-level baseline and foundational component rules recorded; initial shared CSS design tokens added on `develop` using existing visual values.
+- [ ] Desktop/tablet/mobile browser review and visual-equivalence acceptance remain outstanding. No tests, builds, deployments or GitHub Actions.
+- Detailed task status: [`ROADMAP_UI.md`](ROADMAP_UI.md).
+
 ### December 17, 2026 — Event listen/reaction dependency clarity
 
 - [x] Make the first event toggle (`On`) the prerequisite for the second (`React`): disable React while listening is off, and show per-event reaction instructions only when both toggles are enabled.
