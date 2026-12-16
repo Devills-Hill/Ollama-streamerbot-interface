@@ -2271,3 +2271,9 @@ The README now documents only the supported Docker dashboard. The legacy desktop
 - [x] Allow the live operations snapshot, five-second dashboard refresh, GPU telemetry polling and runtime event stream to operate in LAN mode while preserving token checks for token mode.
 - [x] Centralise the session check so the dashboard does not silently remain in its initial “Checking…” state solely because LAN access has no token.
 - [ ] Operator to rebuild and confirm service, Streamer.bot, stream and GPU values populate in LAN mode. No tests, builds, browser checks or deployment performed.
+
+### December 16, 2026 — Remove redundant header status label
+
+- [x] Remove the **SELF-HOSTED CONTROL CENTER** label and its decorative status indicator from the brand header; the LocalCast AI identity and tagline already establish the product context.
+- [x] Preserve the header search, brand lockup and LAN access warning.
+- [ ] Operator to verify header spacing on desktop and mobile after rebuilding. No tests, builds, browser checks or deployment performed.
