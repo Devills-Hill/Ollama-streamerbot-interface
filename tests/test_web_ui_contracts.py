@@ -149,6 +149,14 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn("Current connection activity", self.html)
         self.assertIn("Recent runtime activity (last 12 entries)", self.html)
 
+
+    def test_streamerbot_workspace_sections_are_always_visible_cards(self):
+        self.assertIn('id="streamerbot-discovery" data-workspace-panel><h2>Streamer.bot capabilities</h2>', self.html)
+        self.assertIn('id="streamerbot-guarded-actions" data-workspace-panel><h2>Guarded Streamer.bot actions</h2>', self.html)
+        self.assertNotIn("streamerbot-collapsible", self.html)
+        self.assertNotIn("collapsible-content", self.html)
+        self.assertNotIn("<details><summary><span><strong>Streamer.bot capabilities", self.html)
+
     def test_streamerbot_capability_refresh_polls_until_discovery_finishes(self):
         self.assertIn('while(result.status==="refreshing"&&polls<40)', self.html)
         self.assertIn('window.setTimeout(resolve,1500)', self.html)
