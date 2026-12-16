@@ -1122,3 +1122,11 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Read CPU, memory, GPU and recommendations from the API response's nested `hardware` object; read desired/applied settings and selected-model metadata from their documented top-level fields.
 - [x] Validate the response shape before rendering and show a useful incomplete-snapshot error rather than a JavaScript property-access error.
 - [x] Add a static UI regression contract covering the nested response shape. Regression tests and live host detection remain pending; no deployment or merge to main.
+
+
+### December 16, 2026 — README documentation overhaul
+
+- [x] Replace the wall-of-text README with a scannable public-facing guide: project summary, contents, installation choice, Docker quick start, dashboard map, hardware controls, Streamer.bot setup, character behaviour, viewer memory, safety, backup/restore, troubleshooting, legacy desktop instructions and development/testing notes.
+- [x] Separate the current Docker dashboard path from the legacy Linux desktop application and clearly label V1.1 as development work rather than a stable production release.
+- [x] Remove stale Number 5 product identity and old dashboard navigation labels from the README while preserving upgrade-sensitive storage/container identifiers where they are relevant to existing installations.
+- [ ] Verify every command and UI label against a clean installation and complete operator acceptance; documentation update only, no tests or deployment performed.
