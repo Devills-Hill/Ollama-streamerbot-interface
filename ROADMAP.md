@@ -2075,3 +2075,8 @@ Prompt draft mutations now use a shared re-entrant lock across read/modify/write
 ### December 15, 2026 — Streamer.bot capability refresh collision fix
 
 The dashboard had two top-level functions named `refreshCapabilities`. JavaScript function-declaration hoisting caused the later general product-capabilities implementation to replace the Streamer.bot discovery implementation, so the Streamer.bot status, commands and triggers never received their API response. Renamed the Streamer.bot function and all of its call sites, removed the duplicate startup invocation, and made empty inventories report an explicit zero count. Added a static regression contract; tests and browser acceptance remain in the final validation phase. No deployment, merge to `main` or GitHub Actions.
+
+
+### December 16, 2026 — Addressed-reply prompt regression fixture
+
+The sole failure in the 816-test regression run came from the test fixture recording historical chat messages with generation 0, while the runtime's current session generation had advanced. The production transcript writer correctly discarded those stale-generation messages, leaving only the current viewer message in the prompt. Updated the test to use runtime.session_generation for both history entries, preserving the intended check for speaker attribution and turn-taking while retaining the stale-session isolation guard. The corrected suite has not yet been rerun; shell syntax checks passed. No deployment, merge to main or GitHub Actions.
