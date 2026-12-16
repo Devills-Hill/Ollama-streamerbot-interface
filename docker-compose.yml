@@ -31,9 +31,6 @@ services:
       LLAMA_MODEL: ${LLAMA_MODEL:-}
       MODEL_DIR: /models
       WEB_AUTH_MODE: ${WEB_AUTH_MODE:-lan}
-      NVIDIA_GPU_UUID: ${NVIDIA_GPU_UUID:-}
-      NVIDIA_GPU_NAME: ${NVIDIA_GPU_NAME:-}
-      NVIDIA_GPU_MEMORY_MB: ${NVIDIA_GPU_MEMORY_MB:-0}
       APP_VERSION: ${APP_VERSION:-unknown}
       APP_BRANCH: ${APP_BRANCH:-unknown}
       APP_COMMIT: ${APP_COMMIT:-unknown}
@@ -44,6 +41,7 @@ services:
     volumes:
       - nr5-data:/data
       - nr5-models:/models
+      - ./runtime:/host-runtime:ro
     networks:
       - nr5-internal
 
@@ -75,20 +73,10 @@ services:
       - --n-gpu-layers
       - ${LLAMA_GPU_LAYERS:-99}
     environment:
-      NVIDIA_VISIBLE_DEVICES: ${NVIDIA_GPU_UUID:?Set NVIDIA_GPU_UUID to the RTX 2070 SUPER GPU UUID}
-      NVIDIA_DRIVER_CAPABILITIES: compute,utility
     volumes:
       - nr5-models:/models
     expose:
       - "8080"
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia
-              device_ids:
-                - ${NVIDIA_GPU_UUID:?Set NVIDIA_GPU_UUID to the RTX 2070 SUPER GPU UUID}
-              capabilities: [gpu]
     networks:
       - nr5-internal
 
