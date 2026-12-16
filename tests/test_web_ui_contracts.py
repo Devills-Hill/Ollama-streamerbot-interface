@@ -38,7 +38,8 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn("Open WebUI v0.11-inspired application shell", self.html)
         self.assertIn("width:256px", self.html)
         self.assertIn("background:#141414", self.html)
-        self.assertIn("The LAN warning remains in the top bar", self.html)
+        self.assertIn('<div class="topbar-tools">', self.html)
+        self.assertLess(self.html.index('<header class="app-topbar">'), self.html.index('<nav class="tabs"'))
 
     def test_primary_v11_controls_are_present(self):
         required_ids = (
