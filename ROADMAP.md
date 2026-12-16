@@ -2215,3 +2215,13 @@ The README now documents only the supported Docker dashboard. The legacy desktop
 - [x] Add dashboard multi-GPU selection and explicit save/apply workflow.
 - [x] Remove fixed GPU identity from Compose and example environment; generate a llama-only Compose override with exactly the selected UUIDs, or NVIDIA_VISIBLE_DEVICES=void for CPU mode.
 - [ ] Complete static review and operator acceptance for multi-GPU inference, CPU-only mode, strict exclusion, migration and rollback. No tests or deployment performed.
+
+### December 16, 2026 — Unified live operations dashboard
+
+- [x] Add a dedicated Dashboard destination at the top of the dashboard navigation and make it the default landing workspace for a new browser session.
+- [x] Consolidate LocalCast AI runtime state, llama.cpp readiness, Streamer.bot WebSocket connection/reachability, stream state, GPU telemetry, recent runtime logs and recent audit events in one read-only view.
+- [x] Refresh operational status automatically and provide a manual refresh control without restarting services or changing configuration.
+- [x] Add an authenticated dashboard snapshot API; bound audit-file reads, reject non-regular/symlink audit files, omit audit metadata and expose only timestamp/event names.
+- [x] Add regression coverage for dashboard endpoint authentication and metadata-free audit activity.
+- [ ] Operator acceptance: verify statuses update during connect/disconnect, chat/event activity appears in runtime logs, audit actions appear in the history, GPU telemetry matches the Hardware page, and the dashboard remains usable on desktop/mobile.
+- [ ] Run the local regression suite when explicitly requested. No tests, builds, browser checks or deployment were performed for this change.
