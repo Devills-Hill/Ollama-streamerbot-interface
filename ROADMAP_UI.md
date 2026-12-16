@@ -1,0 +1,99 @@
+# LocalCast AI — UI Roadmap
+
+**Branch:** `develop`  
+**Scope:** Dashboard, login, navigation, workspace layouts, visual design, accessibility and responsive behaviour.  
+**Working method:** Complete these items one at a time, in order unless a dependency or newly discovered issue justifies a change. Keep changes on `develop`. Do not use GitHub Actions. Do not mark an item complete until its implementation and relevant acceptance checks are complete.
+
+## Principles
+
+- Preserve existing functionality, backend contracts, routes, setting names and element IDs unless a deliberate migration is documented.
+- Keep the existing LocalCast AI visual identity; use Open WebUI v0.11.0 only as broad layout and usability inspiration, not as branding or copied implementation.
+- Prefer consistent, calm, information-dense layouts over decorative elements.
+- Make important actions, state and safety consequences clear. Avoid floating status bars and unnecessary persistent overlays.
+- Keep user changes explicit; do not introduce automatic restarts or implicit destructive actions.
+- Make each step small enough to review and accept before moving to the next.
+
+## Ordered work
+
+### UI-01 — Establish a visual baseline and design tokens
+- [ ] Capture/record the current appearance and behaviour of login, shared shell, navigation and all 32 workspaces at desktop, tablet and mobile widths.
+- [ ] Identify the existing colours, typography, spacing, radii, borders, shadows, surface levels, focus styles and control sizes.
+- [ ] Define a small shared set of CSS custom properties/design tokens for those values.
+- [ ] Agree on component-level visual rules before changing individual workspaces.
+- **Acceptance:** Existing screens have a documented baseline; tokens represent current design values and do not cause unintended visual changes.
+
+### UI-02 — Consolidate the stylesheet
+- [ ] Audit the approximately 46 KB inline stylesheet and map repeated/overridden selectors to their owning components.
+- [ ] Consolidate repeated rules into one authoritative definition per component/state; remove superseded overrides and obsolete styles.
+- [ ] Replace repeated hard-coded design values with UI-01 tokens where appropriate.
+- [ ] Preserve responsive breakpoints, state selectors and intentional workspace-specific exceptions.
+- **Acceptance:** No unexplained duplicate override chains remain; all 32 workspaces retain their established layout and interaction states.
+
+### UI-03 — Split the monolithic page into maintainable assets
+- [ ] Move CSS into appropriately named static stylesheet file(s).
+- [ ] Move JavaScript into maintainable static module/file boundaries, starting with shared helpers and workspace-specific behaviour.
+- [ ] Keep Flask/static asset paths and deployment packaging correct.
+- [ ] Preserve DOM IDs, data attributes, API routes, event wiring, settings contracts and load order.
+- [ ] Document the asset structure for future contributors.
+- **Acceptance:** The page is materially easier to navigate and maintain; assets load in the packaged Docker deployment; no feature or API behaviour is lost.
+
+### UI-04 — Standardise the shared workspace shell
+- [ ] Define consistent workspace title, short description, optional context/status and content-start spacing.
+- [ ] Standardise cards, section headings, spacing, grids, form rows and responsive stacking.
+- [ ] Standardise primary/secondary action placement and button hierarchy.
+- [ ] Standardise empty, loading, success, warning and error states.
+- [ ] Standardise destructive-action confirmation and explain consequences before execution.
+- **Acceptance:** Shared patterns look and behave consistently across all workspaces without flattening genuinely different workflows.
+
+### UI-05 — Improve Events & reactions catalog navigation
+- [ ] Add search across event names and source names.
+- [ ] Add source filtering and clear source-level grouping.
+- [ ] Add source-scoped bulk enable/disable actions with clear scope and confirmation where appropriate.
+- [ ] Keep individual On (listen) and React (AI response) controls distinct; React remains dependent on On.
+- [ ] Preserve per-event guidance and explicit opt-in; bulk actions must never silently enable AI reactions.
+- [ ] Keep the interface responsive and usable with the full Streamer.bot event catalog.
+- **Acceptance:** Users can quickly find and manage events; bulk operations are predictable, scoped and do not override reaction preferences unexpectedly.
+
+### UI-06 — Accessibility and interaction audit
+- [ ] Audit all form controls for persistent visible labels and meaningful accessible names.
+- [ ] Check keyboard-only navigation, logical focus order, visible focus, dialogs/popovers and keyboard activation.
+- [ ] Ensure dynamic status, validation, loading and result messages are announced appropriately to assistive technology.
+- [ ] Check text, control and focus contrast; do not rely on colour alone to convey state.
+- [ ] Ensure disabled controls explain why they are unavailable; tooltips are supplementary, not the only source of essential information.
+- [ ] Check semantic heading hierarchy, landmarks, tables and button/link roles.
+- **Acceptance:** All important workflows can be completed by keyboard; controls and changing states have usable accessible names/announcements; contrast issues are resolved or documented.
+
+### UI-07 — Information architecture and navigation clarity
+- [ ] Review all navigation labels against the actual destination and user task.
+- [ ] Group related destinations consistently and reduce ambiguous or overlapping names.
+- [ ] Review workspace introductions and contextual navigation so users can understand where they are and what belongs there.
+- [ ] Reduce unnecessary scrolling and duplicated explanations in long System and Memory workspaces.
+- [ ] Keep navigation usable on narrow screens without reintroducing a floating status bar.
+- **Acceptance:** Users can predict where a task lives, current location is clear, and long workspaces are easier to scan.
+
+### UI-08 — Responsive and visual acceptance pass
+- [ ] Inspect login and every workspace at representative desktop, tablet and mobile viewport sizes.
+- [ ] Check long labels, large event catalogs, wide tables, multi-column forms, nested cards and action rows.
+- [ ] Inspect empty, loading, success, warning, validation and error states.
+- [ ] Check text zoom/reflow, overflow, sticky/fixed elements and touch target sizing.
+- [ ] Record and fix visual regressions found during the pass.
+- **Acceptance:** No clipped/overlapping controls or unintended horizontal scrolling at supported widths; primary workflows remain usable at each viewport.
+
+### UI-09 — Final consistency and regression review
+- [ ] Revisit all 32 workspace destinations against the shared design rules.
+- [ ] Check navigation-to-panel mapping, duplicate IDs, stale selectors, console/runtime errors and asset loading.
+- [ ] Run the relevant existing UI contract tests and broader project regression checks when explicitly authorised.
+- [ ] Record remaining intentional exceptions and deferred polish.
+- **Acceptance:** UI roadmap items are either accepted or explicitly deferred with reasons; no known regressions are left undocumented.
+
+## Review notes
+
+- Initial source inspection found 32 navigation destinations, each mapped to one workspace panel, and no duplicate element IDs.
+- The inline stylesheet was approximately 46 KB and contained extensive repeated selector overrides; some shared sidebar selectors appeared up to 15 times.
+- The dashboard HTML file was approximately 288 KB at the time of review.
+- These are source-inspection observations, not browser-verified visual findings. Baseline screenshots and live responsive acceptance are still required.
+- The existing project roadmaps remain the high-level product plans. This file is the dedicated, ordered UI implementation plan.
+
+## Change log
+
+- **2026-12-17:** Created the dedicated UI roadmap from the whole-dashboard source review. No UI roadmap item is marked complete by this creation.
