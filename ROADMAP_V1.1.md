@@ -1200,3 +1200,11 @@ The README now documents only the supported Docker dashboard. The legacy desktop
 - [x] Preserve the existing search input ID, result container, search behaviour and authentication/dashboard visibility; this is a layout-only move.
 - [x] Make the header search expand across the available middle space on desktop and wrap beneath the brand row on narrower screens.
 - [ ] Operator to verify the header alignment and search results on desktop, tablet and mobile after rebuilding. No tests, builds, browser checks or deployment performed.
+
+
+### December 16, 2026 — LAN access warning placement
+
+- [x] Move the LAN-mode security warning out of the floating/sticky dashboard notice area and anchor it at the upper-left of the application header.
+- [x] Give the warning its own accessible status element, shown only after the dashboard confirms LAN access; preserve the full warning text and keep unrelated dashboard notices unchanged.
+- [x] Keep the warning aligned with the header content and stack its label/message on narrow screens.
+- [ ] Operator to verify the warning's placement and responsive layout in LAN mode, and confirm it is absent in token mode. No tests, builds, browser checks or deployment performed.

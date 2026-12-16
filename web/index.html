@@ -303,6 +303,11 @@ hr{border:0;border-top:1px solid rgba(126,153,186,.18);margin:24px 0}
  grid-column:1/-1!important;
 }
 
+/* LAN security notice is anchored at the upper-left of the application header. */
+.lan-access-warning{position:relative;z-index:2;display:flex;align-items:center;gap:12px;max-width:1180px;margin:0 auto 14px;padding:10px 13px;border:1px solid rgba(238,177,91,.34);border-left:3px solid #e8ad58;border-radius:10px;background:rgba(89,57,22,.22);color:#f0d7b1;font-size:.78rem;line-height:1.45}
+.lan-access-warning[hidden]{display:none}
+.lan-access-warning-label{flex:0 0 auto;color:#f2bd70;font-size:.65rem;font-weight:850;letter-spacing:.13em}
+@media(max-width:700px){.lan-access-warning{align-items:flex-start;flex-direction:column;gap:3px;margin-bottom:12px;font-size:.74rem}}
 /* Header search sits between the brand tagline and the control-centre label. */
 .brand-lockup{gap:22px}
 .brand-copy{flex:0 0 auto;min-width:260px}
@@ -316,7 +321,7 @@ hr{border:0;border-top:1px solid rgba(126,153,186,.18);margin:24px 0}
 </style>
 </head>
 <body>
-<header><div class="brand-lockup"><div class="brand-mark" aria-hidden="true">LC</div><div class="brand-copy"><div class="brand-kicker">SELF-HOSTED STREAMING COMPANION</div><h1>LocalCast AI</h1><div class="brand-subtitle">Your stream. Your companion. Your rules.</div></div><div class="header-search card"><label for="settings-search">Search settings and controls</label><input id="settings-search" type="search" placeholder="Search e.g. temperature, GPU layers, viewer memory, event reactions"><div id="settings-search-results" class="grid" hidden></div></div><div class="header-status"><span class="status-pulse"></span> SELF-HOSTED CONTROL CENTER</div></div></header>
+<header><div id="lan-access-warning" class="lan-access-warning" hidden role="status" aria-live="polite"><span class="lan-access-warning-label">LAN ACCESS</span><span>LAN mode is active: any device on your private home network can control this dashboard. Keep port 8000 off the public internet.</span></div><div class="brand-lockup"><div class="brand-mark" aria-hidden="true">LC</div><div class="brand-copy"><div class="brand-kicker">SELF-HOSTED STREAMING COMPANION</div><h1>LocalCast AI</h1><div class="brand-subtitle">Your stream. Your companion. Your rules.</div></div><div class="header-search card"><label for="settings-search">Search settings and controls</label><input id="settings-search" type="search" placeholder="Search e.g. temperature, GPU layers, viewer memory, event reactions"><div id="settings-search-results" class="grid" hidden></div></div><div class="header-status"><span class="status-pulse"></span> SELF-HOSTED CONTROL CENTER</div></div></header>
 <main>
 <section class="card" id="login">
 <h2>Unlock dashboard</h2><p class="muted">Enter the web UI token from the first-run container log. The token stays in this browser session.</p>
@@ -1751,7 +1756,7 @@ async function initializeDashboard(){
    $("login").querySelector("h2").textContent="Opening dashboard…";
    $("login").querySelector("p").textContent="LAN access is enabled. No token is required from a private home-network address.";
    await unlockDashboard();
-   if(!$("dashboard").classList.contains("hidden"))$("notice").textContent="LAN mode is active: any device on your private home network can control this dashboard. Keep port 8000 off the public internet.";
+   if(!$("dashboard").classList.contains("hidden"))$("lan-access-warning").hidden=false;
    return;
   }
   const remembered=sessionStorage.getItem("nr5-token");
