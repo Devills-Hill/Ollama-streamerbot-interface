@@ -16,6 +16,7 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn("Your stream. Your companion. Your rules.", self.html)
         self.assertNotIn("Saint Prototype NR5", self.html)
         self.assertNotIn("Saint Prototypr NR5", self.html)
+        self.assertNotIn("saint_prototype_nr5", self.html)
 
     def test_primary_v11_controls_are_present(self):
         required_ids = (
