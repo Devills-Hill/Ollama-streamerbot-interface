@@ -2358,3 +2358,11 @@ The README now documents only the supported Docker dashboard. The legacy desktop
 - [x] Seed missing suggestions into the per-event guidance setting so they are included when settings are saved; preserve any owner-customised guidance on subsequent loads.
 - [x] Make clear in the UI that suggestions guide style/intent only and the local model still generates a fresh, unique response for each event.
 - [x] Add UI contract coverage for suggestion prefill, persistence and dynamic generation messaging. Tests and browser acceptance have not been run.
+
+
+### December 17, 2026 — Ensure every live Streamer.bot catalog event has suggested reaction guidance
+
+- [x] Generate a prefilled suggestion for every event returned by the connected Streamer.bot GetEvents catalog, rather than relying on a finite hard-coded event list.
+- [x] Expand specialised guidance across community, support, stream lifecycle, production/OBS, moderation, private messages, chat, commands and system-status event families.
+- [x] Give every remaining/future catalog event a source-and-event-name-specific instruction with factual grounding and a silence-when-inappropriate safeguard; mirror the same policy in runtime generation.
+- [x] Add regression coverage for unknown/future catalog events. Exact coverage is dynamic against the connected GetEvents catalog; tests and live Streamer.bot acceptance remain unrun.
