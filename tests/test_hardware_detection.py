@@ -66,7 +66,7 @@ class HardwareDetectionTests(unittest.TestCase):
             root = Path(directory)
             model_aware = {
                 "cpu": {"logical_cores": 8},
-                "gpu": {"available": True, "memory_mb": 8192},
+                "gpu": {"available": True, "memory_mb": 8192}, "gpus": [{"uuid": "GPU-test"}],
                 "recommendations": {
                     "backend_mode": "cuda", "cpu_threads": 4,
                     "gpu_layers": 20, "context_size": 2048, "parallel": 1,
@@ -108,7 +108,7 @@ class HardwareDetectionTests(unittest.TestCase):
             settings = {
                 "tuning_mode": "manual", "backend_mode": "cuda",
                 "cpu_threads": 4, "gpu_layers": 20, "context_size": 4096,
-                "parallel": 3,
+                "parallel": 3, "inference_gpu_uuids": ["GPU-test"],
             }
             mark_hardware_applied(root, settings, hardware=hardware)
             applied = read_applied_hardware_settings(root, hardware)
