@@ -17,7 +17,41 @@ services:
       retries: 3
       start_period: 30s
     depends_on:
-      llama:
+      gpu-monitor:
+    profiles: ["gpu-monitor"]
+    image: localcast-ai-gpu-monitor:current
+    build:
+      context: .
+      dockerfile: Dockerfile.gpu-monitor
+    container_name: localcast-ai-gpu-monitor
+    restart: unless-stopped
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,noexec,nosuid
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 64
+    mem_limit: 128m
+    cpus: 0.25
+    network_mode: none
+    environment:
+      GPU_TELEMETRY_INTERVAL_SECONDS: "3"
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: utility
+    volumes:
+      - ./runtime:/host-runtime:rw
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+  llama:
         condition: service_healthy
         required: false
     environment:
