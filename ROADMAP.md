@@ -2169,3 +2169,8 @@ Standardised dashboard grid layouts to one full-width column across workspaces, 
 ### December 16, 2026 — Streamer.bot workspace presentation consistency
 
 Standardised the Streamer.bot capabilities and guarded-action panels as ordinary, always-visible dashboard cards. The discovery inventory no longer folds out, and both panels now share the same heading and description hierarchy as neighbouring workspaces. Removed the obsolete accordion styling for these panels while retaining event-category disclosure controls and Prompt Laboratory effective-prompt disclosures. Added a static UI regression contract; test execution and browser visual acceptance remain pending.
+
+
+### December 16, 2026 — Streamer.bot event categories always visible
+
+Removed the final fold-out behaviour from the Streamer.bot workspace: event-source categories now render as ordinary stacked cards with the event count and all Subscribe/React controls visible. Category visibility preferences, event ordering, saved selections and independent subscription/reaction behaviour are preserved. The Streamer.bot capabilities and guarded-action panels are also always-visible cards. Prompt Laboratory effective-prompt disclosures remain unchanged. Static UI contract coverage was extended; tests and browser visual acceptance remain pending.
