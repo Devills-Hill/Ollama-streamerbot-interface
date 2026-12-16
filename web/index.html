@@ -798,23 +798,29 @@ function describeStreamerBotEvent(name){
  return "Streamer.bot reports this event when "+readable+" occurs.";
 }
 function describeEventReaction(source,name){
- const k=name.replace(/[^a-z0-9]/gi,"").toLowerCase();
- if(k.includes("follow"))return "Reaction: thank the follower by display name and welcome them briefly.";
- if(k.includes("resub")||k.includes("renew"))return "Reaction: thank the subscriber by name for continuing their support; mention supplied month/streak count.";
- if(k.includes("giftsub")||k.includes("giftbomb")||k.includes("massgift"))return "Reaction: thank the gift-giver by name, not the recipient; mention supplied recipient/count.";
- if(k.includes("sub")||k.includes("subscription"))return "Reaction: thank the subscriber by name and acknowledge the subscription.";
- if(k.includes("raid"))return "Reaction: thank the raider by name and welcome their incoming community.";
- if(k.includes("cheer")||k.includes("bits"))return "Reaction: thank the person who cheered by name and acknowledge supplied Bits.";
- if(["superchat","supersticker","donation","donordrive","kofi","tip"].some(x=>k.includes(x)))return "Reaction: thank the donor/sender by name and mention supplied amount only.";
- if(k.includes("reward")||k.includes("redeem")||k.includes("channelpoint"))return "Reaction: address the redeemer by name and acknowledge the supplied reward.";
- if(k.includes("hypetrain"))return "Reaction: celebrate collective community effort and supplied progress.";
- if(k.includes("poll")||k.includes("prediction")||k.includes("goal"))return "Reaction: acknowledge the poll/prediction/goal and invite participation.";
- if(k.includes("streamonline")||k.includes("streamingstarted"))return "Reaction: give the room a short in-character opening welcome.";
- if(k.includes("streamoffline")||k.includes("streamingstopped"))return "Reaction: give the room a brief, warm sign-off.";
- if(k.includes("adbreak")||k.includes("commercial")||k.includes("adstarted"))return "Reaction: at most a dry aside; never praise advertisements.";
- if(k.includes("scene")||k.includes("recording")||k.includes("sourcevisibility"))return "Reaction: use the supplied scene/source name; never claim to see it.";
- if(k.includes("ban")||k.includes("timeout")||k.includes("unban"))return "Reaction: stay neutral; do not celebrate punishment or speculate.";
- return "Reaction: acknowledge only what the event establishes; thank a person only when clearly identified, never guess.";
+ const readable=name.replace(/([a-z0-9])([A-Z])/g,"$1 $2").replace(/([A-Z])([A-Z][a-z])/g,"$1 $2").replace(/[_-]+/g," ").trim().toLowerCase();
+ const category=String(source||"Streamer.bot");
+ const k=String(name||"").replace(/[^a-z0-9]/gi,"").toLowerCase();
+ if(k.includes("follow"))return "For this "+category+" follow event: welcome the new follower by their supplied display name, make the welcome feel personal, and keep it natural.";
+ if(k.includes("resub")||k.includes("renew"))return "For this "+category+" renewal event: thank the returning subscriber by name, acknowledge only supplied tenure or streak details, and make the appreciation feel fresh.";
+ if(k.includes("giftsub")||k.includes("giftbomb")||k.includes("massgift"))return "For this "+category+" gift event: make the gift-giver the focus, thank them by name, and mention only supplied recipient or gift-count details.";
+ if(k.includes("sub")||k.includes("subscription"))return "For this "+category+" subscription event: welcome or thank the subscriber by name, acknowledge supplied tier details only, and avoid assuming whether it is paid, gifted, or renewed.";
+ if(k.includes("raid"))return "For this "+category+" raid event: welcome the incoming community, thank the originating channel/person when identified, and use only the supplied viewer count.";
+ if(k.includes("cheer")||k.includes("bits"))return "For this "+category+" cheer event: thank the chatter by name and acknowledge the exact supplied Bits amount without inventing a message or reason.";
+ if(["superchat","supersticker","donation","donordrive","kofi","tip","patreon","fourthwall","streamlabs","tipeeestream","treatstream"].some(x=>k.includes(x)))return "For this "+category+" support event: thank the identified sender by name, mention amount/currency only when supplied, and do not assume what motivated the support.";
+ if(k.includes("reward")||k.includes("redeem")||k.includes("channelpoint"))return "For this "+category+" reward event: address the redeemer by name, acknowledge the supplied reward title, and fulfil or comment on its request only when the payload makes it clear and safe.";
+ if(k.includes("hypetrain"))return "For this "+category+" Hype Train event: celebrate the community's collective participation and refer only to supplied level, progress, or contribution details.";
+ if(k.includes("poll")||k.includes("prediction")||k.includes("goal"))return "For this "+category+" "+readable+" event: explain or acknowledge the supplied status/result and invite participation without guessing outcomes.";
+ if(k.includes("streamonline")||k.includes("streamstarted")||k.includes("streamingstarted")||k.includes("livestart"))return "For this "+category+" start event: give the room a concise, in-character opening welcome grounded in the supplied stream context.";
+ if(k.includes("streamoffline")||k.includes("streamstopped")||k.includes("streamingstopped")||k.includes("livestop"))return "For this "+category+" stop event: give the room a brief, warm sign-off without implying the stream is still live.";
+ if(k.includes("adbreak")||k.includes("commercial")||k.includes("adstarted"))return "For this "+category+" ad event: at most make a brief, dry, context-aware aside; do not praise ads or pressure viewers.";
+ if(k.includes("scene")||k.includes("recording")||k.includes("sourcevisibility")||k.includes("obs"))return "For this "+category+" production event ("+readable+"): make a short production-aware aside using supplied names/status only; never claim to see the scene or infer visuals.";
+ if(k.includes("ban")||k.includes("timeout")||k.includes("unban")||k.includes("moderation")||k.includes("delete"))return "For this "+category+" moderation event ("+readable+"): remain neutral, protect private/deleted content, do not shame anyone, celebrate punishment, or speculate about the reason.";
+ if(k.includes("whisper")||k.includes("directmessage")||k.includes("private"))return "For this "+category+" private-message event: never repeat private content in public chat; only provide a discreet acknowledgement if the event payload and configured destination make that appropriate.";
+ if(k.includes("chat")||k.includes("message"))return "For this "+category+" message event: avoid duplicating the normal chat reply, do not expose private/deleted content, and respond only to the actual supplied message context.";
+ if(k.includes("error")||k.includes("fail")||k.includes("disconnect")||k.includes("connect"))return "For this "+category+" system-status event ("+readable+"): report only the supplied state, avoid alarming speculation, and do not claim a recovery until one is confirmed.";
+ if(k.includes("command"))return "For this "+category+" command event: acknowledge the command's actual purpose and supplied arguments; do not expose internal commands, secrets, or implementation details.";
+ return "For this "+category+" event ("+readable+"): infer the event's purpose only from its name and payload, then create a brief, relevant in-character acknowledgement. Use supplied names and values when present, never invent a person, amount, action, result, or visual detail, and stay silent if a public reaction would be inappropriate.";
 }
 function renderEventSubscriptions(){
  const root=$("event-subscription-list");if(!root)return;
