@@ -126,7 +126,6 @@ class WebUIContractTests(unittest.TestCase):
         self.assertNotIn("if(!savedGuidance)setReactionGuidance", self.html)
         self.assertNotIn("guidance.placeholder=suggestedGuidance", self.html)
         self.assertIn("filled into this text box, not shown as placeholder text", self.html)
-        self.assertIn("if(!savedGuidance)setReactionGuidance(source,name,suggestedGuidance)", self.html)
         self.assertIn("the local model still generates a fresh, unique message each time", self.html)
         self.assertIn('event_reaction_guidance_json:$(\"event-reaction-guidance-json\").value', self.html)
 
