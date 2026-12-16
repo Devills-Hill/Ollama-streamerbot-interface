@@ -18,7 +18,7 @@
 ### UI-01 — Establish a visual baseline and design tokens
 - [x] Record a source-level baseline for the login, shared shell, navigation and all 32 workspace panels, including existing responsive breakpoints and interaction hooks.
 - [ ] Capture and visually verify login, shared shell, navigation and all 32 workspaces at desktop, tablet and mobile widths; this requires operator/browser acceptance.
-- [ ] Identify the existing colours, typography, spacing, radii, borders, shadows, surface levels, focus styles and control sizes.
+- [x] Identify the existing colours, typography, spacing, radii, borders, shadows, surface levels, focus styles and control sizes from the source baseline.
 - [x] Define a foundational shared set of CSS custom properties for the current palette, typography, spacing scale, radii, focus treatment, shadows and content width; apply them to foundational theme rules without changing their sampled values.
 - [x] Record component-level baseline rules before changing individual workspaces: shared shell/sidebar, workspace cards, form controls, primary/secondary buttons, focus states and responsive navigation.
 
@@ -91,9 +91,11 @@
 ## UI-01 baseline and token notes
 
 - Source baseline: the login uses a centred access panel; the authenticated desktop shell uses a fixed left navigation rail with the workspace content offset to its right; tablet/mobile switch to horizontal, wrapping navigation and a full-width content area. The dashboard has 32 workspace panels and matching navigation destinations.
-- Shared theme baseline: dark navy page (`#090e18`), layered blue/navy surfaces, cool blue-grey borders, near-white primary text, muted blue-grey secondary text, teal/blue accents, 11–18px common radii, and restrained card/focus shadows. Typography is Inter with system fallbacks.
+- Shared theme baseline: dark navy page (`#090e18`), layered blue/navy surfaces (`#172234`, `#1c2b40`, `#0d1726`), cool blue-grey borders, near-white primary text (`#edf3ff`), muted blue-grey secondary text (`#9eafc5`), teal/blue accents (`#65d8d0`, `#3977d4`), 11–18px common radii, and restrained card/focus shadows. Typography is Inter with system fallbacks.
+- Core geometry baseline: main content max-width 1180px; standard page inset 22px; workspace card padding 22px; controls use 11px vertical / 13px horizontal padding; common spacing steps are 4, 8, 12, 16 and 22px. Compact cards commonly use 12px radii; primary workspace cards use 18px.
+- Control baseline: dark inset input surface, 11px control radius, cool-blue border, teal focus border/ring; primary buttons use a blue gradient, secondary buttons use slate surfaces; checkboxes retain native accent-colour styling and 17px dimensions.
 - Responsive source breakpoints include 860px for the sidebar-to-compact-navigation transition, 850px for the System workspace grid, 700px for event/control density and 640px/520px for narrower layouts. Workspace-specific breakpoints remain intentional until the consolidation pass.
-- Foundational tokens are defined near the start of the LocalCast AI theme in `web/index.html` (`--ui-*`). Their initial values are sampled from existing declarations; no palette redesign is part of UI-01. Only foundational theme declarations have been switched to tokens so far.
+- Foundational tokens are defined near the start of the LocalCast AI theme in `web/index.html` (`--ui-*`). Their initial values are sampled from existing declarations; no palette redesign is part of UI-01. Core typography, page background, content width, primary card geometry, control padding, compact preformatted surface radius and focus treatment now consume tokens. Workspace-specific declarations remain untouched pending later work.
 - Component baseline rules: workspace cards use layered surfaces and borders; controls use dark inset fields and a visible focus ring; primary actions use blue gradients while secondary actions use subdued slate surfaces; navigation uses a distinct active state; disabled controls reduce opacity and block interaction; responsive navigation changes form rather than disappearing.
 - Visual screenshots and live interaction checks have not been performed. The source-level baseline is not a substitute for browser acceptance; do not mark UI-01 complete until the remaining visual review is done.
 
@@ -110,3 +112,5 @@
 - **2026-12-17:** Created the dedicated UI roadmap from the whole-dashboard source review. No UI roadmap item is marked complete by this creation.
 
 - **2026-12-17:** UI-01 started. Recorded the source-level shell/workspace/component baseline and introduced foundational `--ui-*` tokens using existing theme values. Desktop/tablet/mobile visual capture and no-regression acceptance remain open; no tests, builds or browser checks were run.
+
+- **2026-12-17:** Extended UI-01 token use to shared content geometry and core control/card primitives; documented concrete baseline values. Browser review is still outstanding, so UI-01 remains in progress.
