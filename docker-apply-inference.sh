@@ -104,12 +104,11 @@ if [[ -n "$PREVIOUS_SETTINGS" ]]; then
   IFS='|' read -r PREVIOUS_TUNING PREVIOUS_MODE PREVIOUS_THREADS PREVIOUS_GPU_LAYERS PREVIOUS_CONTEXT PREVIOUS_PARALLEL PREVIOUS_GPU_UUIDS <<< "$PREVIOUS_SETTINGS"
 else
   PREVIOUS_THREADS="$(read_env LLAMA_THREADS)"; PREVIOUS_THREADS="${PREVIOUS_THREADS:-8}"
-  PREVIOUS_GPU_LAYERS="$(read_env LLAMA_GPU_LAYERS)"; PREVIOUS_GPU_LAYERS="${PREVIOUS_GPU_LAYERS:-99}"
+  PREVIOUS_GPU_LAYERS=0
   PREVIOUS_CONTEXT="$(read_env LLAMA_CONTEXT_SIZE)"; PREVIOUS_CONTEXT="${PREVIOUS_CONTEXT:-4096}"
   PREVIOUS_PARALLEL="$(read_env LLAMA_PARALLEL)"; PREVIOUS_PARALLEL="${PREVIOUS_PARALLEL:-1}"
   PREVIOUS_TUNING=manual
-  PREVIOUS_MODE=cuda
-  [[ "$PREVIOUS_GPU_LAYERS" == "0" ]] && PREVIOUS_MODE=cpu
+  PREVIOUS_MODE=cpu
   PREVIOUS_GPU_UUIDS=""
 fi
 
@@ -129,6 +128,20 @@ rollback_inference() {
   info "Requested inference settings did not become healthy: $reason"
   info "Restoring the last known-good llama.cpp configuration."
   export LLAMA_THREADS="$PREVIOUS_THREADS" LLAMA_GPU_LAYERS="$PREVIOUS_GPU_LAYERS" LLAMA_CONTEXT_SIZE="$PREVIOUS_CONTEXT" LLAMA_PARALLEL="$PREVIOUS_PARALLEL"
+  IFS=',' read -r -a RESTORE_GPU_UUIDS <<< "${PREVIOUS_GPU_UUIDS:-}"
+  python3 - " ${PREVIOUS_MODE}" "${RESTORE_GPU_UUIDS[@]}" <<'PY'
+import json, pathlib, sys
+mode, *uuids = sys.argv[1:]
+lines = ["services:", "  llama:", "    environment:",
+         "      NVIDIA_VISIBLE_DEVICES: " + (",".join(uuids) if mode == "cuda" else "void"),
+         "      NVIDIA_DRIVER_CAPABILITIES: compute,utility"]
+if mode == "cuda":
+    lines += ["    deploy:", "      resources:", "        reservations:", "          devices:",
+              "            - driver: nvidia", "              device_ids:"]
+    lines += ["                - " + json.dumps(uuid) for uuid in uuids]
+    lines += ["              capabilities: [gpu]"]
+pathlib.Path("runtime/inference.override.yml").write_text("\n".join(lines) + "\n", encoding="utf-8")
+PY
   if ! docker compose exec -T backend python -c '
 import sys
 from pathlib import Path
@@ -182,6 +195,7 @@ from hardware_detection import mark_hardware_applied
 mark_hardware_applied(Path("/data"), {
     "tuning_mode": sys.argv[1], "backend_mode": sys.argv[2], "cpu_threads": int(sys.argv[3]),
     "gpu_layers": int(sys.argv[4]), "context_size": int(sys.argv[5]), "parallel": int(sys.argv[6]),
+    "inference_gpu_uuids": sys.argv[7].split(",") if sys.argv[7] else [],
 })
 ' "$HARDWARE_TUNING" "$HARDWARE_MODE" "$LLAMA_THREADS" "$LLAMA_GPU_LAYERS" "$LLAMA_CONTEXT_SIZE" "$LLAMA_PARALLEL" "$HARDWARE_GPU_UUIDS" || fail "llama.cpp is healthy but the applied-settings marker could not be saved."
 
