@@ -1,4 +1,11 @@
 
+### December 17, 2026 — UI-01 source baseline and token coverage
+
+- [x] Complete source-level inventory of the current theme and core component values; extend foundational tokens to shared layout and control primitives without a planned visual redesign.
+- [ ] Operator/browser visual acceptance at desktop, tablet and mobile remains outstanding. UI-01 stays open. No tests, builds, deployments or GitHub Actions.
+- Detailed status: [`ROADMAP_UI.md`](ROADMAP_UI.md).
+
+
 ### December 17, 2026 — UI roadmap progress: UI-01
 
 - [x] Source-level baseline and foundational component rules recorded; initial shared CSS design tokens added on `develop` using existing visual values.
