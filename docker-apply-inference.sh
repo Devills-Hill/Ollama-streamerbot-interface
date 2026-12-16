@@ -153,6 +153,7 @@ from hardware_detection import mark_hardware_applied
 mark_hardware_applied(Path("/data"), {
     "tuning_mode": sys.argv[1], "backend_mode": sys.argv[2], "cpu_threads": int(sys.argv[3]),
     "gpu_layers": int(sys.argv[4]), "context_size": int(sys.argv[5]), "parallel": int(sys.argv[6]),
+    "inference_gpu_uuids": sys.argv[7].split(",") if len(sys.argv) > 7 and sys.argv[7] else [],
 })
 ' "$PREVIOUS_TUNING" "$PREVIOUS_MODE" "$PREVIOUS_THREADS" "$PREVIOUS_GPU_LAYERS" "$PREVIOUS_CONTEXT" "$PREVIOUS_PARALLEL" "$PREVIOUS_GPU_UUIDS" || fail "Previous llama.cpp settings are running but their applied marker could not be saved."
   fail "New settings were rejected. The last known-good inference configuration was restored."
