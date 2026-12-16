@@ -98,7 +98,7 @@ class HardwareDetectionTests(unittest.TestCase):
             root = Path(directory)
             hardware = {
                 "cpu": {"logical_cores": 8},
-                "gpu": {"available": True, "memory_mb": 8192},
+                "gpu": {"available": True, "memory_mb": 8192}, "gpus": [{"uuid": "GPU-test"}],
                 "recommendations": {
                     "backend_mode": "cuda", "cpu_threads": 4,
                     "gpu_layers": 20, "context_size": 4096, "parallel": 1,
