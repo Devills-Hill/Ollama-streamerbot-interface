@@ -55,7 +55,7 @@ from character_profile import (build_character_guidance, delete_named_character,
                                list_character_profile_versions, read_character_profile, read_named_character,
                                restore_character_profile_version, save_character_profile, save_named_character,
                                validate_character_profile)
-from hardware_detection import (detect_hardware, hardware_snapshot, read_hardware_settings,
+from hardware_detection import (detect_hardware, hardware_snapshot, read_hardware_settings, read_host_gpu_telemetry,
                                 recommend_for_selected_model, save_hardware_settings, validate_hardware_settings)
 from config_profiles import (BUILTIN_PROFILE_TEMPLATES, PROFILE_FIELDS, clear_active_profile, create_profile, delete_profile, duplicate_profile,
                              list_profiles, profile_apply_summary, read_profile,
@@ -787,6 +787,7 @@ def hardware_dashboard_snapshot() -> dict:
         hardware["recommendations"]["gpu_layers"] = 0
         hardware["recommendations"]["reason"] += " No inference GPU is selected; CPU-only remains the default."
     snapshot = hardware_snapshot(DATA_DIR, hardware)
+    snapshot["gpu_telemetry"] = read_host_gpu_telemetry(inventory=hardware.get("gpus", []))
     if selected and metadata:
         model_overrides = read_model_parameters(DATA_DIR, selected)
         effective_context = model_overrides.get("num_ctx", snapshot["desired"]["context_size"])
@@ -1478,6 +1479,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(200, {"draft": read_prompt_draft(DATA_DIR, draft_id)})
             except (OSError, ValueError, TypeError, json.JSONDecodeError):
                 self.send_json(404, {"error": "Prompt draft not found or invalid."})
+        elif self.path == "/api/v1/hardware/telemetry":
+            self.send_json(200, read_host_gpu_telemetry())
         elif self.path == "/api/v1/hardware":
             try:
                 self.send_json(200, hardware_dashboard_snapshot())
