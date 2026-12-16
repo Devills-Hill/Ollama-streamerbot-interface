@@ -1091,3 +1091,11 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Change the event subscription category container from an auto-fitting multi-column grid to a single full-width column, so categories such as “Streamer.bot and events” and “Other” appear one below another.
 - [x] Preserve each category's existing collapsible behaviour, event controls, counts and subscription/response settings.
 - [ ] Operator to visually confirm the stacked layout after rebuilding. No tests or deployment were run for this presentation-only change.
+
+
+### December 16, 2026 — Consistent stacked layouts across the dashboard
+
+- [x] Apply a single-column layout to dashboard grid-based forms and content groups across workspaces, preventing side-by-side field/card columns throughout the web UI.
+- [x] Stack Character Identity editor fields, paired text areas, saved-character controls' surrounding content, and other `.grid` groups vertically.
+- [x] Make System workspace panels full-width and stack configuration overview and hardware metric grids, while retaining the intentional internal alignment of event subscription controls.
+- [ ] Operator to visually review the full dashboard, especially Character Identity, at desktop and mobile widths after rebuilding. No tests or deployment were run for this presentation-only change.
