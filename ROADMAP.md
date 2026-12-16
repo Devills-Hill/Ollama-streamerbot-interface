@@ -2196,3 +2196,12 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 
 The README now documents only the supported Docker dashboard. The legacy desktop implementation is still present. The user explicitly requested promotion of current `develop` to `main` before its removal; this remains an outstanding task after publication.
 
+
+
+### December 16, 2026 — Configurable inference GPU assignment
+
+- [x] Add host-side read-only NVIDIA inventory refresh (name, UUID, total/free VRAM); backend receives metadata only, never host GPU device access.
+- [x] Add persisted GPU UUID selections with format, duplicate and host-presence validation; CPU-only is the safe default.
+- [x] Add dashboard multi-GPU selection and explicit save/apply workflow.
+- [x] Remove fixed GPU identity from Compose and example environment; generate a llama-only Compose override with exactly the selected UUIDs, or NVIDIA_VISIBLE_DEVICES=void for CPU mode.
+- [ ] Complete static review and operator acceptance for multi-GPU inference, CPU-only mode, strict exclusion, migration and rollback. No tests or deployment performed.
