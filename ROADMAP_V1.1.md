@@ -1,5 +1,13 @@
 # LocalCast AI — Version 1.1 Roadmap
 
+
+### December 17, 2026 — Keep event guidance prefilled without exhausting settings storage
+
+- [x] Keep each event's suggestion as actual textarea value while computing untouched defaults from the live catalog instead of serialising every default into the settings payload.
+- [x] Persist only owner-edited guidance and explicit empty strings; an intentionally cleared instruction remains empty after rerender/reload rather than being silently restored.
+- [x] Preserve runtime fallback guidance for catalog events with no owner override, avoiding the 16 KB settings limit when the full Streamer.bot catalog is present.
+- [x] Extend the UI contract to cover editable prefill, explicit-empty persistence and non-persistence of untouched suggestions. Automated tests and browser acceptance remain unrun.
+
 ### December 17, 2026 — Dashboard shell alignment audit
 
 - [x] Correct the desktop dashboard top bar so it remains sticky in normal document flow instead of overlaying the dashboard title and first row of content.
