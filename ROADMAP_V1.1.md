@@ -11,7 +11,8 @@
 
 - [x] Adopt **LocalCast AI** as the product name and **Your stream. Your companion. Your rules.** as the product tagline.
 - [x] Update the dashboard document title, visible product lockup, control-centre label and README product identity on `develop`.
-- [x] Update public-facing README examples to describe the configured character and bot login rather than presenting the legacy Twitch account as a fixed product identity.
+- [x] Update public-facing README and Linux installer guidance to describe the configured character and bot login rather than presenting the legacy Twitch account as a fixed product identity.
+- [x] Rebrand the desktop installer label and core character prompt so the character identity is Number 5 without carrying the former product name; retain the Johnny 5-inspired configurable preset and character-guide material.
 - [ ] Continue the repository-wide branding audit across installer output, documentation, package metadata and user-facing runtime messages; preserve legacy storage/container/API identifiers where changing them would risk existing installations.
 - [ ] Verify the rebrand in the browser at desktop, tablet and mobile sizes as part of operator acceptance. No tests or deployment performed for this branding pass.
 
