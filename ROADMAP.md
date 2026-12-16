@@ -6,6 +6,13 @@
 
 
 
+### December 17, 2026 — Contextual settings heading and integrated LAN warning
+
+- [x] Make the System workspace introduction follow the selected destination, so All settings identifies itself as SYSTEM / CONFIGURATION — All settings and uses that page's own description rather than the generic System workspace copy.
+- [x] Move the LAN access warning into the LocalCast AI brand header as a compact inline warning; remove the detached full-width banner treatment while keeping the security warning visible in LAN mode.
+- [x] Add static UI contract coverage for destination-aware heading content and header-contained LAN warning markup.
+- [ ] Browser-check All settings, other System destinations, and LAN warning layout at desktop, tablet and mobile widths. No tests, builds, deployment or main changes performed.
+
 ### December 16, 2026 — LocalCast AI product rebrand
 
 Adopted **LocalCast AI** as the product name and **Your stream. Your companion. Your rules.** as the tagline. Updated the dashboard's visible brand lockup and document title, refreshed the README product identity, and removed the hard-coded legacy Twitch account from public-facing setup/behaviour wording. The existing `nr5-data` and `nr5-models` volumes, fixed container names, API/storage keys and other upgrade-sensitive identifiers are intentionally retained until a compatibility-safe migration is designed. The configurable character identity—including Johnny 5-inspired profiles—remains separate from product branding. Repository-wide audit and browser acceptance remain outstanding; no tests, deployment, `main` merge or GitHub Actions.
