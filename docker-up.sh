@@ -47,6 +47,22 @@ docker compose config --quiet
 info "Building and starting the browser backend..."
 docker compose up -d --build backend
 
+# GPU monitoring is a separate, utility-only container. It can observe all host
+# GPUs through NVML but has no CUDA compute capability and no network access.
+GPU_COUNT="$(python3 -c 'import json; from pathlib import Path
+try:
+ data=json.loads(Path("runtime/gpu-inventory.json").read_text())
+ print(len(data.get("gpus", [])) if isinstance(data, dict) else 0)
+except (OSError, ValueError, TypeError):
+ print(0)')"
+if [[ "$GPU_COUNT" =~ ^[0-9]+$ ]] && (( GPU_COUNT > 0 )); then
+  info "Starting read-only GPU telemetry for $GPU_COUNT detected device(s)..."
+  docker compose --profile gpu-monitor up -d --build gpu-monitor
+else
+  info "No NVIDIA GPUs detected; GPU telemetry monitor will remain stopped."
+  docker compose --profile gpu-monitor stop gpu-monitor >/dev/null 2>&1 || true
+fi
+
 # A model selected in the dashboard is persisted in the nr5-data volume.
 # Prefer it over the legacy .env value without granting the web container
 # access to the host Docker socket or host configuration files.
