@@ -1031,6 +1031,8 @@ def _append_audit_event_locked(event: str, metadata: dict | None = None) -> None
         "configuration_imported", "settings_reset", "settings_bulk_updated",
         "pre_update_backup_created", "model_removed",
         "character_profile_saved", "character_profile_restored",
+        "character_created", "character_saved", "character_loaded", "character_deleted",
+        "character_exported", "character_imported",
         "dashboard_token_rotated", "network_allowlist_updated", "data_migrations_applied", "model_parameters_updated",
     }:
         raise ValueError("Unsupported audit event.")
