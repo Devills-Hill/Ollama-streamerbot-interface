@@ -108,6 +108,7 @@ The dashboard is grouped into these workspaces:
 
 | Workspace | What you'll find |
 | --- | --- |
+| **Dashboard** | Live service health, bot activity, GPU telemetry, recent runtime logs and recorded actions |
 | **Overview** | Setup status and recovery guidance |
 | **Personality** | Character identity, personality controls and prompt laboratory |
 | **Streamer.bot** | Connection, event subscriptions, guarded actions, commands and triggers |
