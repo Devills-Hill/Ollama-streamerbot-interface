@@ -1,8 +1,14 @@
-# Saint Prototypr NR5 — Roadmap
+# LocalCast AI — Roadmap
 
 **V1.1 status:** Implementation is complete on `develop`; all V1.1 implementation checklist items are checked. The operator-provided complete local regression report (`20261216T203755Z`, mode `--all`) confirms shell syntax checks PASS and the full Python regression suite PASS, with both exit codes 0. The previously outstanding addressed-reply prompt regression and earlier reported failures are therefore cleared for the tested checkout. Remaining gates are browser-wide, live Streamer.bot/Twitch event, upgrade, backup/recovery and operator acceptance. Stable V1 remains on `main`; no merge to `main` has been performed. Completed work includes the settings/startup inventory and apply-timing metadata, unified configuration overview, model-specific inference settings, hardware controls, backup/restore, safe setup previews, evidence-gated capabilities, central permissions/emergency stop, privacy-safe analytics, staged backend update/rollback/recovery and release/compatibility notes. The operator's V1.1 test installation previously reported healthy with Streamer.bot connected, event subscriptions acknowledged and capability discovery complete (6/6). The remaining gates are tracked in [ROADMAP_V1.1.md](ROADMAP_V1.1.md).
 
 **Workflow boundary:** All development changes stay on `develop`. V1.1 implementation is complete. The operator's local `bash run-tests.sh --all` report `20261216T203755Z` confirms both shell syntax checks and the complete Python regression suite pass (exit codes 0). Remaining work is validation/operator acceptance only and is tracked in `ROADMAP_V1.1.md`. Do not deploy or run additional tests unless explicitly requested. No merge to `main` or GitHub Actions are used.
+
+
+
+### December 16, 2026 — LocalCast AI product rebrand
+
+Adopted **LocalCast AI** as the product name and **Your stream. Your companion. Your rules.** as the tagline. Updated the dashboard's visible brand lockup and document title, refreshed the README product identity, and removed the hard-coded legacy Twitch account from public-facing setup/behaviour wording. The existing `nr5-data` and `nr5-models` volumes, fixed container names, API/storage keys and other upgrade-sensitive identifiers are intentionally retained until a compatibility-safe migration is designed. The configurable character identity—including Johnny 5-inspired profiles—remains separate from product branding. Repository-wide audit and browser acceptance remain outstanding; no tests, deployment, `main` merge or GitHub Actions.
 
 ## Additional release-acceptance gates
 
@@ -92,7 +98,7 @@ The dashboard previously fetched the asynchronous capability snapshot only once.
 - [x] Preserve each existing section, element ID, tab/tabpanel contract, API endpoint, setting key and action handler; the redesign is presentation/layout only.
 - [ ] Verify desktop, tablet and mobile rendering and all System controls in the browser. No tests, deployment or runtime changes performed for this UI commit.
 
-This roadmap tracks the evolution of **saint_prototype_nr5** into a distinctive, Johnny 5-inspired Twitch chat personality.
+This roadmap tracks **LocalCast AI**, a self-hosted streaming companion with local AI inference, Streamer.bot integration and a configurable character identity. Johnny 5-inspired character content remains an optional character choice, not the product brand.
 
 The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and eccentricity—while creating an original character rather than copying film dialogue.
 
