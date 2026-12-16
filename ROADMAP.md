@@ -1,4 +1,12 @@
 
+### December 17, 2026 — UI-01 source baseline and token coverage
+
+- [x] Inventory the existing theme palette, typography, core spacing, radii, borders, surface levels, shadows, focus treatment and control geometry from source.
+- [x] Extend `--ui-*` tokens to shared content geometry and core card/control primitives while retaining sampled values; workspace-specific styling remains unchanged.
+- [ ] Desktop/tablet/mobile visual capture and no-regression acceptance remain outstanding. UI-01 is not yet closed. No tests, builds or browser checks run.
+- Detail: [`ROADMAP_UI.md`](ROADMAP_UI.md).
+
+
 ### December 17, 2026 — UI-01 visual baseline and design tokens
 
 - [x] Record the source-level baseline for the login, shared shell, responsive navigation and all 32 workspace panels; document foundational component rules and existing breakpoints.
