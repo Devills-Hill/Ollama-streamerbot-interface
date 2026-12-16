@@ -75,7 +75,8 @@
 
 ### UI-08 — Responsive and visual acceptance pass
 - [ ] Inspect login and every workspace at representative desktop, tablet and mobile viewport sizes (operator/browser acceptance required).
-- [x] Add responsive event-catalog toolbar and source action wrapping; [ ] inspect long labels, wide tables, nested cards and all remaining multi-column forms in browser.
+- [x] Add responsive event-catalog toolbar and source action wrapping.
+- [ ] Inspect long labels, wide tables, nested cards and all remaining multi-column forms in browser.
 - [ ] Inspect empty, loading, success, warning, validation and error states.
 - [ ] Check text zoom/reflow, overflow, sticky/fixed elements and touch target sizing in browser.
 - [ ] Record and fix visual regressions found during the operator/browser pass.
