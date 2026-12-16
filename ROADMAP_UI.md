@@ -16,11 +16,13 @@
 ## Ordered work
 
 ### UI-01 — Establish a visual baseline and design tokens
-- [ ] Capture/record the current appearance and behaviour of login, shared shell, navigation and all 32 workspaces at desktop, tablet and mobile widths.
+- [x] Record a source-level baseline for the login, shared shell, navigation and all 32 workspace panels, including existing responsive breakpoints and interaction hooks.
+- [ ] Capture and visually verify login, shared shell, navigation and all 32 workspaces at desktop, tablet and mobile widths; this requires operator/browser acceptance.
 - [ ] Identify the existing colours, typography, spacing, radii, borders, shadows, surface levels, focus styles and control sizes.
-- [ ] Define a small shared set of CSS custom properties/design tokens for those values.
-- [ ] Agree on component-level visual rules before changing individual workspaces.
-- **Acceptance:** Existing screens have a documented baseline; tokens represent current design values and do not cause unintended visual changes.
+- [x] Define a foundational shared set of CSS custom properties for the current palette, typography, spacing scale, radii, focus treatment, shadows and content width; apply them to foundational theme rules without changing their sampled values.
+- [x] Record component-level baseline rules before changing individual workspaces: shared shell/sidebar, workspace cards, form controls, primary/secondary buttons, focus states and responsive navigation.
+
+- **Acceptance:** Source baseline and component rules are documented and foundational tokens are in place. Final visual-equivalence acceptance remains open until desktop/tablet/mobile browser review confirms no unintended changes.
 
 ### UI-02 — Consolidate the stylesheet
 - [ ] Audit the approximately 46 KB inline stylesheet and map repeated/overridden selectors to their owning components.
@@ -86,6 +88,15 @@
 - [ ] Record remaining intentional exceptions and deferred polish.
 - **Acceptance:** UI roadmap items are either accepted or explicitly deferred with reasons; no known regressions are left undocumented.
 
+## UI-01 baseline and token notes
+
+- Source baseline: the login uses a centred access panel; the authenticated desktop shell uses a fixed left navigation rail with the workspace content offset to its right; tablet/mobile switch to horizontal, wrapping navigation and a full-width content area. The dashboard has 32 workspace panels and matching navigation destinations.
+- Shared theme baseline: dark navy page (`#090e18`), layered blue/navy surfaces, cool blue-grey borders, near-white primary text, muted blue-grey secondary text, teal/blue accents, 11–18px common radii, and restrained card/focus shadows. Typography is Inter with system fallbacks.
+- Responsive source breakpoints include 860px for the sidebar-to-compact-navigation transition, 850px for the System workspace grid, 700px for event/control density and 640px/520px for narrower layouts. Workspace-specific breakpoints remain intentional until the consolidation pass.
+- Foundational tokens are defined near the start of the LocalCast AI theme in `web/index.html` (`--ui-*`). Their initial values are sampled from existing declarations; no palette redesign is part of UI-01. Only foundational theme declarations have been switched to tokens so far.
+- Component baseline rules: workspace cards use layered surfaces and borders; controls use dark inset fields and a visible focus ring; primary actions use blue gradients while secondary actions use subdued slate surfaces; navigation uses a distinct active state; disabled controls reduce opacity and block interaction; responsive navigation changes form rather than disappearing.
+- Visual screenshots and live interaction checks have not been performed. The source-level baseline is not a substitute for browser acceptance; do not mark UI-01 complete until the remaining visual review is done.
+
 ## Review notes
 
 - Initial source inspection found 32 navigation destinations, each mapped to one workspace panel, and no duplicate element IDs.
@@ -97,3 +108,5 @@
 ## Change log
 
 - **2026-12-17:** Created the dedicated UI roadmap from the whole-dashboard source review. No UI roadmap item is marked complete by this creation.
+
+- **2026-12-17:** UI-01 started. Recorded the source-level shell/workspace/component baseline and introduced foundational `--ui-*` tokens using existing theme values. Desktop/tablet/mobile visual capture and no-regression acceptance remain open; no tests, builds or browser checks were run.
