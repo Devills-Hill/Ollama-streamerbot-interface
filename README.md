@@ -16,7 +16,6 @@ LocalCast AI is a self-hosted streaming companion that connects a locally run la
 
 ## Contents
 
-- [Choose an installation](#choose-an-installation)
 - [Docker dashboard installation](#docker-dashboard-installation)
   - [Requirements](#requirements)
   - [First-time setup](#first-time-setup)
@@ -29,20 +28,10 @@ LocalCast AI is a self-hosted streaming companion that connects a locally run la
 - [Safety and network access](#safety-and-network-access)
 - [Back up and restore](#back-up-and-restore)
 - [Troubleshooting](#troubleshooting)
-- [Legacy Linux desktop application](#legacy-linux-desktop-application)
 - [Development and tests](#development-and-tests)
 - [Roadmap and license](#roadmap-and-license)
 
 ---
-
-## Choose an installation
-
-| Installation | Best for | Entry point |
-| --- | --- | --- |
-| **Docker dashboard** | The current browser-based, self-hosted deployment | [Docker dashboard installation](#docker-dashboard-installation) |
-| **Linux desktop** | Existing installations of the original Tkinter application | [Legacy Linux desktop application](#legacy-linux-desktop-application) |
-
-The Docker dashboard is the primary deployment path. The desktop application remains in the repository for existing users; its setup is documented separately so it does not get mixed up with Docker instructions.
 
 ## Docker dashboard installation
 
@@ -258,22 +247,6 @@ bash restore.sh /secure/path/localcast-ai-backup
 
 Never use `docker compose down -v` as a routine stop/update command. The `-v` option removes named volumes.
 
-### Migrate from the Linux desktop application
-
-The repository includes a migration helper:
-
-```bash
-bash migrate-desktop.sh
-```
-
-You can optionally provide a settings file and an existing GGUF:
-
-```bash
-bash migrate-desktop.sh /path/to/settings.json /path/to/model.gguf
-```
-
-The helper imports supported non-secret settings and can stage a model for the Docker deployment. It deliberately does not import WebSocket passwords, action permissions, local llama.cpp paths or GPU selections. Set secrets in `.env` yourself. Existing viewer notes are not copied automatically; review and re-enter only appropriate owner-curated notes through the dashboard.
-
 ## Troubleshooting
 
 ### The dashboard does not open
@@ -316,61 +289,6 @@ The helper imports supported non-secret settings and can stage a model for the D
 ### A change did not take effect
 
 Saving a setting does not necessarily apply it immediately. Check the setting's apply behaviour in the dashboard. Hardware/inference changes require the separate llama-only apply helper. Do not restart or recreate services unnecessarily.
-
----
-
-## Legacy Linux desktop application
-
-The original Tkinter desktop application remains available for existing users. The guided installer currently targets Linux; Windows and macOS setup must be performed manually.
-
-Run the installer from the repository root:
-
-```bash
-bash install.sh
-```
-
-The wizard installs the required Linux application prerequisites, creates the Python virtual environment, checks NVIDIA hardware without changing driver packages and can offer to build llama.cpp with CUDA support. It does not choose or download a model, configure Streamer.bot or enable live actions for you.
-
-Start the desktop application later with:
-
-```bash
-.venv/bin/python streamerbot_ai.py
-```
-
-### Desktop inference setup
-
-1. Install or build llama.cpp with CUDA support and make `llama-server` available.
-2. Open **Model Manager** in the llama.cpp tab to find and download a GGUF, or browse to a local GGUF.
-3. Keep the inference endpoint on loopback (normally `http://127.0.0.1:8081/v1`).
-4. Select the model and configure the server executable.
-5. Use **Check setup** before starting the managed server.
-6. Start the managed server, refresh models and run **Test inference**.
-
-The managed desktop server is isolated to the RTX 2070 SUPER. The Quadro P4000 is reserved for transcoding and is not exposed to the llama.cpp process.
-
-### Suggested starting settings
-
-These are conservative starting points, not benchmark results or a guarantee that a model will fit:
-
-| Setting | Starting point |
-| --- | --- |
-| Model | 7B–8B GGUF, Q4_K_M quantization |
-| Context | 4096 tokens |
-| GPU offload | Up to 99 layers |
-| Temperature | 0.75 |
-| Top P / Top K | 0.9 / 40 |
-| Repeat penalty | 1.1 |
-| Maximum reply | 120–180 tokens |
-
-Actual memory use depends on the model architecture, quantization, context/KV cache and other GPU workloads. If a model does not load, try a smaller quantization/model or reduce context size.
-
-Desktop configuration and data for existing installations remain under:
-
-```text
-~/.config/ollama-streamerbot-interface/
-```
-
-The established path is retained for compatibility; do not delete it as part of the product rebrand.
 
 ---
 
