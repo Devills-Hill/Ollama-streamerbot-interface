@@ -982,3 +982,10 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Remove the duplicate Streamer.bot discovery request during dashboard unlock.
 - [x] Render explicit discovery totals, including a clear `0 code triggers discovered.` state.
 - [x] Add static UI regression coverage for the distinct refresh entry points and zero-result state. Execution remains deferred to final validation; no deployment performed.
+
+
+### December 16, 2026 — Addressed-reply prompt regression fixture
+
+- [x] Correct the addressed-reply prompt test to record its two historical chat messages against the runtime's active session generation.
+- [x] Preserve the production stale-session guard: messages from an earlier generation must not leak into a new stream/session prompt.
+- [x] Keep the assertion that the prior named speaker and the assistant's previous turn are both present in the prompt. The 816-test run reported this single fixture failure; the corrected suite has not yet been rerun. Shell syntax checks passed. No deployment, merge to main or GitHub Actions.
