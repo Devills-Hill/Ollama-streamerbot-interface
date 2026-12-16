@@ -1,18 +1,26 @@
 # Number 5 — Version 1.1 Roadmap
 
-**Status:** V1.1 implementation is complete on `develop`; all implementation checklist items are checked. The operator updated the test installation to `develop` commit `593010d` on December 16 and rebuilt/recreated the backend; the container reports healthy and `/app/VERSION` reports `1.1.0-dev`. The operator visually confirmed the Overview shows Streamer.bot connected, event subscriptions acknowledged and capability discovery complete (6/6). Regression coverage and the local one-command runner are now available. The first host-side run executed 375 tests and failed with 6 failures and 35 errors. A subsequent run executed 717 tests and reported 10 errors. The next run executed 720 tests and reported 7 errors: a malformed test continuation, one remaining webapp import before test bootstrap, corrupt digest timestamp handling, a profile-test settings path mismatch, and a model-details HTTP disconnect. The first four are corrected on `develop`; the HTTP disconnect remains under investigation. The 29 remaining unchecked items below are validation and operator-acceptance tasks only. The Overview connection-activity refinement has been deployed to the operator's test installation and visually confirmed. Browser-wide and live-event acceptance remain outstanding. Not production-released.  
+**Status:** V1.1 implementation is complete on `develop`; all implementation checklist items are checked. The operator's test installation is on the V1.1 development build and has previously reported healthy, with Streamer.bot connected, event subscriptions acknowledged and capability discovery complete (6/6). The complete local regression run (`--all`) now passes: shell syntax checks PASS, full Python regression suite PASS, both exit codes 0 (report run `20261216T203755Z`). This confirms the outstanding addressed-reply prompt regression and the preceding reported test failures are resolved in the current tested checkout. Remaining work is browser-wide, live Streamer.bot/Twitch event, upgrade, backup/recovery and operator acceptance; automated regression validation is complete for this run. Not production-released.  
 **Target:** Make normal application setup and supported runtime configuration manageable from the dashboard, without requiring routine edits to `.env`, JSON, Python files or Docker Compose.  
 **Repository:** `fabianvdbussche-star/Ollama-streamerbot-interface`  
 **Policy:** Checklist items are marked complete only when their implementation is present in `develop`; validation status is tracked separately. Do not use GitHub Actions. Keep all remaining work in the validation checklist; do not deploy or run tests until explicitly requested.
 
 ## V1.1 implementation log
 
+### December 16, 2026 — Complete regression suite PASS
+
+- [x] Record operator report run `20261216T203755Z`, mode `--all`.
+- [x] Confirm shell syntax checks PASS and complete Python regression suite PASS; both exit codes are 0.
+- [x] Confirm the previously outstanding addressed-reply prompt test now passes as part of the full suite.
+- [x] Mark the automated regression gate complete for this reported checkout. The report is operator-provided; no test command was run by the assistant.
+- [ ] Continue remaining browser, live-event, upgrade and backup/recovery acceptance. This does not constitute a production release or deployment.
+
 ### December 16, 2026 — Fifth regression report and targeted corrections
 
 - [x] Record the fifth host-side run: 816 tests executed; shell syntax checks passed; four Python assertion failures.
 - [x] Correct event-reaction tests to stub the inference/generation boundary. These tests exercise event eligibility and dispatch, not a live llama.cpp model; relying on real inference made them nondeterministic and prevented the mocked send boundary from being reached.
 - [x] Align the unknown-event category assertion with the established safe fallback: unknown catalog events remain `other`, not `community`.
-- [ ] Re-run the regression suite to confirm the four assertions pass. No tests or deployment were run during these corrections.
+- [x] Confirmed by the subsequent complete `--all` regression report: Python suite and shell syntax checks both pass.
 
 
 ### December 16, 2026 — Fourth regression report and targeted corrections
@@ -21,7 +29,7 @@
 - [x] Normalize malformed doubled line-continuation backslashes in the backup-scheduler and headless-runtime test modules.
 - [x] Identify the model-details disconnect: requests.Timeout inherits from OSError through the Requests exception hierarchy, and the broad backup I/O handler re-raised it for non-backup routes before the dedicated 502 handler could run.
 - [x] Move the backup-only OSError/tar handling after the Requests timeout/request exception handlers so model-service failures receive the intended gateway response while backup failures retain their dedicated handling.
-- [ ] Re-run the regression suite and confirm all three reported errors are resolved. No tests or deployment were run during these corrections.
+- [x] Confirmed by the subsequent complete `--all` regression report: Python suite and shell syntax checks both pass.
 
 
 ### December 16, 2026 — Third host-side regression report and targeted corrections
@@ -32,7 +40,7 @@
 - [x] Normalize corrupt/non-finite timestamps in viewer digest summaries using the same safe timestamp helper already used for history records.
 - [x] Correct the profile-apply test to patch both the data directory and the module-level settings-file path, so assertions inspect the temporary settings file actually written by the route.
 - [ ] Diagnose the model-details test's `RemoteDisconnected`; the current excerpt does not include the server-side exception. Do not mark the HTTP error-response contract fixed until the next report confirms it.
-- [ ] Re-run the full suite after these source/test corrections. No tests or deployment were run during this correction.
+- [x] Confirmed by the subsequent complete `--all` regression report: Python suite and shell syntax checks both pass.
 
 
 ### December 16, 2026 — Follow-up regression run and test isolation correction
@@ -40,7 +48,7 @@
 - [x] Record the second host-side full-suite result accurately: 717 tests executed with 10 errors.
 - [x] Trace the `/data` permission failure to `test_web_model_manager.py` importing `webapp` before the test environment was initialized; add a shared disposable test bootstrap imported before `webapp` in both webapp-dependent test modules.
 - [x] Correct the token authorization test's missing loopback client address and the hardware fixture's missing required `parallel` setting.
-- [ ] Confirm the remaining model-details `RemoteDisconnected` is resolved by the isolated test bootstrap or diagnose its server-side exception from the next complete report. No tests or deployment were run during this correction.
+- [x] Confirmed by the subsequent complete `--all` regression report: Python suite and shell syntax checks both pass.
 
 ### December 16, 2026 — First full regression run diagnosis
 
@@ -50,7 +58,7 @@
 - [x] Correct the affected regression assertions and keep the websocket-client dependency requirement explicit in requirements.txt; the operator's host test environment did not have the declared websocket-client package installed.
 - [x] Correct the test-discovery import side effect by establishing one shared disposable `APP_DATA_DIR`, test-only dashboard token and token auth mode before either webapp-importing test module imports `webapp`; this prevents host tests from attempting to write to `/data`.
 - [x] Complete the token-mode authorization fixture with a loopback client address and include the required `parallel` field in the manual hardware-settings fixture.
-- [ ] Re-run the suite and confirm the model-details HTTP timeout test now receives its expected 502 response; investigate any remaining disconnect or unclassified errors from the full report. No rerun or deployment has been performed.
+- [x] Confirmed by the subsequent complete `--all` regression report: Python suite and shell syntax checks both pass.
 
 ### December 16, 2026 — Shareable split test reports
 
