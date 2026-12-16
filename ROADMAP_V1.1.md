@@ -1,6 +1,6 @@
 # LocalCast AI — Version 1.1 Roadmap
 
-**Status:** V1.1 implementation is complete on `develop`; all implementation checklist items are checked. The operator's test installation is on the V1.1 development build and has previously reported healthy, with Streamer.bot connected, event subscriptions acknowledged and capability discovery complete (6/6). The complete local regression run (`--all`) now passes: shell syntax checks PASS, full Python regression suite PASS, both exit codes 0 (report run `20261216T203755Z`). This confirms the outstanding addressed-reply prompt regression and the preceding reported test failures are resolved in the current tested checkout. Remaining work is browser-wide, live Streamer.bot/Twitch event, upgrade, backup/recovery and operator acceptance; automated regression validation is complete for this run. Not production-released.  
+**Status:** V1.1 application implementation is complete on `develop`, but the legacy Tkinter desktop retirement remains an outstanding implementation task; do not publish to `main` until that cleanup is complete.  all implementation checklist items are checked. The operator's test installation is on the V1.1 development build and has previously reported healthy, with Streamer.bot connected, event subscriptions acknowledged and capability discovery complete (6/6). The complete local regression run (`--all`) now passes: shell syntax checks PASS, full Python regression suite PASS, both exit codes 0 (report run `20261216T203755Z`). This confirms the outstanding addressed-reply prompt regression and the preceding reported test failures are resolved in the current tested checkout. Remaining work is browser-wide, live Streamer.bot/Twitch event, upgrade, backup/recovery and operator acceptance; automated regression validation is complete for this run. Not production-released.  
 **Target:** Make normal application setup and supported runtime configuration manageable from the dashboard, without requiring routine edits to `.env`, JSON, Python files or Docker Compose.  
 **Repository:** `Devills-Hill/Ollama-streamerbot-interface`  
 **Policy:** Checklist items are marked complete only when their implementation is present in `develop`; validation status is tracked separately. Do not use GitHub Actions. Keep all remaining work in the validation checklist; do not deploy or run tests until explicitly requested.
@@ -1124,9 +1124,19 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Add a static UI regression contract covering the nested response shape. Regression tests and live host detection remain pending; no deployment or merge to main.
 
 
+### December 16, 2026 — Legacy desktop/Tkinter retirement
+
+- [ ] Remove the original Tkinter desktop interface and its installer/setup flow; LocalCast AI is the browser-based Docker application only.
+- [ ] Remove the desktop-to-Docker migration helper and its tests once any required data compatibility has been reviewed and retained in supported web migration paths.
+- [ ] Remove Tkinter-only dependencies, launch instructions, window/UI code and desktop-only packaging references without removing shared runtime functionality used by the web backend.
+- [ ] Audit the repository for Tkinter imports, GUI widgets, desktop launch paths, installer messaging and stale documentation; add regression coverage that prevents the desktop interface from returning.
+- [ ] Preserve existing Docker application data and model volumes. Do not delete or rename upgrade-sensitive data paths as part of this cleanup.
+
+The README now documents only the supported Docker dashboard. The legacy desktop implementation is still present in the repository and must be removed before the `develop` branch is published to `main`; no code deletion or deployment was performed in this documentation correction.
+
 ### December 16, 2026 — README documentation overhaul
 
-- [x] Replace the wall-of-text README with a scannable public-facing guide: project summary, contents, installation choice, Docker quick start, dashboard map, hardware controls, Streamer.bot setup, character behaviour, viewer memory, safety, backup/restore, troubleshooting, legacy desktop instructions and development/testing notes.
+- [x] Replace the wall-of-text README with a scannable public-facing guide: project summary, contents, installation choice, Docker quick start, dashboard map, hardware controls, Streamer.bot setup, character behaviour, viewer memory, safety, backup/restore, troubleshooting, Docker-only installation instructions and development/testing notes.
 - [x] Separate the current Docker dashboard path from the legacy Linux desktop application and clearly label V1.1 as development work rather than a stable production release.
 - [x] Remove stale Number 5 product identity and old dashboard navigation labels from the README while preserving upgrade-sensitive storage/container identifiers where they are relevant to existing installations.
 - [ ] Verify every command and UI label against a clean installation and complete operator acceptance; documentation update only, no tests or deployment performed.
