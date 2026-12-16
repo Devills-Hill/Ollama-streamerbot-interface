@@ -7,6 +7,14 @@
 
 ## V1.1 implementation log
 
+### December 16, 2026 — Fifth regression report and targeted corrections
+
+- [x] Record the fifth host-side run: 816 tests executed; shell syntax checks passed; four Python assertion failures.
+- [x] Correct event-reaction tests to stub the inference/generation boundary. These tests exercise event eligibility and dispatch, not a live llama.cpp model; relying on real inference made them nondeterministic and prevented the mocked send boundary from being reached.
+- [x] Align the unknown-event category assertion with the established safe fallback: unknown catalog events remain `other`, not `community`.
+- [ ] Re-run the regression suite to confirm the four assertions pass. No tests or deployment were run during these corrections.
+
+
 ### December 16, 2026 — Fourth regression report and targeted corrections
 
 - [x] Record the fourth host-side run accurately: 727 tests executed; shell syntax checks passed; Python suite reported 3 errors.
