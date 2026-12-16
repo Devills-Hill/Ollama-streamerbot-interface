@@ -1,5 +1,13 @@
 # LocalCast AI — Version 1.1 Roadmap
 
+### December 17, 2026 — Dashboard shell alignment audit
+
+- [x] Correct the desktop dashboard top bar so it remains sticky in normal document flow instead of overlaying the dashboard title and first row of content.
+- [x] Keep the 256px sidebar, top bar and main content on the same horizontal grid; reset the shell to normal full-width flow at tablet/mobile breakpoints.
+- [x] Add a static UI contract for desktop and narrow-screen top bar/content geometry.
+- [ ] Follow-up visual consistency audit: the single-page stylesheet still contains many duplicate selectors and legacy palette/layout declarations from earlier redesigns. Consolidate these in controlled groups, then inspect every workspace at desktop, tablet and mobile widths. No browser checks, tests, builds, deployment or GitHub Actions performed.
+
+
 **Status:** V1.1 application implementation is complete on `develop`, but the legacy Tkinter desktop retirement remains an outstanding implementation task; the previous approved publication is on `main`; all new work remains on `develop` until proven and explicitly approved for release. Tkinter retirement remains unfinished. The implementation checklist records completed code separately from outstanding operator acceptance. The operator's test installation is on the V1.1 development build and has previously reported healthy, with Streamer.bot connected, event subscriptions acknowledged and capability discovery complete (6/6). The earlier complete local regression run (`--all`) passed: shell syntax checks PASS, full Python regression suite PASS, both exit codes 0 (report run `20261216T203755Z`). This confirms those regressions were resolved in the checkout tested by that report; the report predates the current GPU telemetry changes, which remain untested. Remaining work is browser-wide, live Streamer.bot/Twitch event, upgrade, backup/recovery and operator acceptance; automated regression validation is complete only for that earlier checkout. Not production-released.  
 **Target:** Make normal application setup and supported runtime configuration manageable from the dashboard, without requiring routine edits to `.env`, JSON, Python files or Docker Compose.  
 **Repository:** `Devills-Hill/Ollama-streamerbot-interface`  
