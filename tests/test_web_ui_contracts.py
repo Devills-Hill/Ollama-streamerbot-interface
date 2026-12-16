@@ -41,6 +41,14 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn('<div class="topbar-tools">', self.html)
         self.assertLess(self.html.index('<header class="app-topbar">'), self.html.index('<nav class="tabs"'))
 
+    def test_login_and_responsive_navigation_shell_refinements(self):
+        self.assertIn("body:has(#login:not(.hidden)) header.app-topbar", self.html)
+        self.assertIn("body:has(#login:not(.hidden)) #login{width:min(100%,480px)", self.html)
+        self.assertIn("grid-template-columns:repeat(2,minmax(0,1fr))", self.html)
+        self.assertIn("max-height:46vh", self.html)
+        self.assertIn('button[aria-current="page"]', self.html)
+        self.assertIn("max-width:1560px", self.html)
+
     def test_primary_v11_controls_are_present(self):
         required_ids = (
             "configuration-overview-refresh", "configuration-overview",
