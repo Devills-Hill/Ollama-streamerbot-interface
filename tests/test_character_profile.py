@@ -53,9 +53,15 @@ class CharacterProfileTests(unittest.TestCase):
             document = export_named_character(data_dir, saved["id"])
             self.assertEqual(document["format"], "saint-character-profile")
             self.assertEqual(document["schema_version"], 1)
-            imported = import_named_character(data_dir, document)
+            with self.assertRaisesRegex(ValueError, "identical character profile"):
+                import_named_character(data_dir, document)
+            self.assertEqual(len(list_named_characters(data_dir)), 1)
+            distinct_profile = dict(profile)
+            distinct_profile["voice_style"] = "A genuinely different voice."
+            distinct_document = dict(document, profile=distinct_profile)
+            imported = import_named_character(data_dir, distinct_document)
             self.assertNotEqual(imported["id"], saved["id"])
-            self.assertEqual(read_named_character(data_dir, imported["id"]), profile)
+            self.assertEqual(read_named_character(data_dir, imported["id"]), distinct_profile)
             with self.assertRaises(ValueError):
                 import_named_character(data_dir, {"format": "unknown", "schema_version": 1, "profile": profile})
 
