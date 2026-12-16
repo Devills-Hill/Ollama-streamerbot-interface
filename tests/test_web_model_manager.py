@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+import _test_environment  # noqa: F401 — isolate import-time token/data initialization
 import webapp
 from model_manager import DownloadCancelled
 
