@@ -41,13 +41,55 @@ class HardwareDetectionTests(unittest.TestCase):
             }), encoding="utf-8")
             result = read_host_gpu_telemetry(path, [{"uuid": "GPU-known"}])
             self.assertEqual(result["status"], "stale")
-            self.assertEqual(result["gpus"], [])
+            self.assertEqual(len(result["gpus"]), 1)
+            self.assertEqual(result["gpus"][0]["telemetry_status"], "stale")
+            self.assertIsNone(result["gpus"][0]["utilization_gpu_pct"])
 
     def test_missing_gpu_telemetry_is_unavailable_not_an_error(self):
         with tempfile.TemporaryDirectory() as directory:
             result = read_host_gpu_telemetry(Path(directory) / "missing.json", [])
             self.assertEqual(result["status"], "unavailable")
             self.assertEqual(result["gpus"], [])
+
+    def test_missing_telemetry_keeps_detected_gpus_visible(self):
+        with tempfile.TemporaryDirectory() as directory:
+            inventory = [{"uuid": "GPU-known", "name": "Known GPU", "memory_mb": 8192}]
+            result = read_host_gpu_telemetry(Path(directory) / "missing.json", inventory)
+            self.assertEqual(result["status"], "unavailable")
+            self.assertEqual(len(result["gpus"]), 1)
+            self.assertEqual(result["gpus"][0]["name"], "Known GPU")
+            self.assertEqual(result["gpus"][0]["memory_total_mb"], 8192)
+            self.assertEqual(result["gpus"][0]["telemetry_status"], "unavailable")
+            self.assertIsNone(result["gpus"][0]["memory_used_mb"])
+
+    def test_partial_telemetry_marks_missing_devices_and_bounds_metrics(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "gpu-telemetry.json"
+            inventory = [
+                {"uuid": "GPU-one", "name": "GPU One", "memory_mb": 8192},
+                {"uuid": "GPU-two", "name": "GPU Two", "memory_mb": 4096},
+            ]
+            path.write_text(json.dumps({
+                "schema_version": 1, "status": "live",
+                "captured_at": datetime.now(timezone.utc).isoformat(),
+                "gpus": [
+                    {"uuid": "GPU-one", "name": "Untrusted name", "utilization_gpu_pct": 150,
+                     "memory_used_mb": 12000, "memory_total_mb": 16000, "temperature_c": 200,
+                     "power_draw_w": True},
+                    {"uuid": "GPU-unlisted", "utilization_gpu_pct": 90},
+                ],
+            }), encoding="utf-8")
+            result = read_host_gpu_telemetry(path, inventory)
+            self.assertEqual(result["status"], "live")
+            self.assertEqual(len(result["gpus"]), 2)
+            first, second = result["gpus"]
+            self.assertEqual(first["name"], "GPU One")
+            self.assertEqual(first["utilization_gpu_pct"], 100)
+            self.assertEqual(first["memory_total_mb"], 8192)
+            self.assertEqual(first["memory_used_mb"], 8192)
+            self.assertIsNone(first["power_draw_w"])
+            self.assertEqual(second["telemetry_status"], "missing")
+            self.assertIsNone(second["utilization_gpu_pct"])
 
     def test_detect_hardware_returns_safe_recommendations(self):
         result = detect_hardware()
