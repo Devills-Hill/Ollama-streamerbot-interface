@@ -27,6 +27,11 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn("Apply timing:", self.html)
         self.assertIn("function pendingAdvancedSettingChanges()", self.html)
         self.assertIn("function renderConfigurationOverview()", self.html)
+        self.assertIn("configuration-overview-grid", self.html)
+        self.assertIn("configuration-overview-workspace-links", self.html)
+        self.assertIn("Applied state not reported", self.html)
+        self.assertNotIn("JSON.stringify(hardware.desired", self.html)
+        self.assertNotIn("Hardware apply pending:", self.html)
         self.assertIn('id="configuration-overview-status"', self.html)
         self.assertIn('aria-live="polite"', self.html)
 
