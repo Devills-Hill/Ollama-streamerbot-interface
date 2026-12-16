@@ -2106,3 +2106,8 @@ The sole failure in the 816-test regression run came from the test fixture recor
 ### December 16, 2026 — Headless runtime test data isolation
 
 A follow-up run showed the addressed-reply prompt test still receiving unrelated transcript content. The shared `make_runtime()` fixture used the global system temporary directory, allowing persistent chat-history files from other tests and prior runs to contaminate the prompt window. Changed the fixture to allocate a unique temporary data directory per runtime instance. Combined with the active-session-generation correction, this isolates transcript and channel-digest state without weakening production stale-session protection. The suite has not yet been rerun; shell syntax checks passed. No deployment, merge to main or GitHub Actions.
+
+
+### December 16, 2026 — Configuration overview operational redesign
+
+Rebuilt Configuration overview from a raw diagnostic text dump into a responsive read-only control-centre summary. It now separates profile, inference/model, hardware allocation, browser-unsaved edits and reload-dependent settings; formats hardware values into labelled metrics; and links directly to the existing editor workspaces. A missing applied-hardware snapshot is presented as unknown rather than asserting that an apply is pending. Static UI regression contracts were extended; no tests, browser validation or deployment were performed for this change. See [ROADMAP_V1.1.md](ROADMAP_V1.1.md) for acceptance tracking.
