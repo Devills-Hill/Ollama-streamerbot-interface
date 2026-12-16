@@ -1262,3 +1262,11 @@ The README now documents only the supported Docker dashboard. The legacy desktop
 - [x] Expose the newest 80 activity entries in the authenticated dashboard snapshot and render newest first with timestamps; retain the separate runtime diagnostic log.
 - [x] Add regression coverage for activity entry shape/bounds and the dashboard's bot-activity data source. Tests, browser checks and live event acceptance have not been run.
 - [ ] Operator to verify follows/subscriptions/other enabled events, chatter messages, bot mentions, successful replies and event reactions appear with accurate timestamps in the dashboard. No deployment or merge to `main`.
+
+
+### December 17, 2026 — Remove floating status notice bar
+
+- [x] Remove the sticky/floating panel presentation from the dashboard's shared `#notice` status element; it was creating an empty horizontal bar above workspace content.
+- [x] Hide the notice completely while empty and render non-empty status/error feedback as ordinary inline text without a fixed position, panel background, border, shadow or backdrop blur.
+- [x] Preserve the existing accessible live-status element and all JavaScript feedback assignments so errors and action confirmations remain available.
+- [x] Add a static UI contract preventing the floating notice treatment from returning. Tests and browser visual acceptance have not been run; no deployment or merge to `main`.
