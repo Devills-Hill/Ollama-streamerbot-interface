@@ -1277,3 +1277,12 @@ The README now documents only the supported Docker dashboard. The legacy desktop
 - [x] Apply the same dark inset log surface used by **What the bot is doing** to the **What happened** activity timeline, including its background, border, rounded corners, padding, scroll bounds and minimum height.
 - [x] Preserve the timeline's existing grid rows, timestamps, responsive layout and empty state.
 - [x] Add a UI contract to keep both dashboard activity panels visually consistent. Tests and browser visual acceptance have not been run; no deployment or merge to `main`.
+
+
+### December 17, 2026 — Rename event workspace and add per-event reaction guidance
+
+- [x] Rename the Streamer.bot sidebar destination and workspace heading to **Events & reactions**, matching its actual purpose rather than presenting it as connection-only settings.
+- [x] Add optional owner-written reaction guidance beneath each event's **React** checkbox; the editor is visible only while that event is selected to react.
+- [x] Persist guidance per event source/name, validate its JSON structure and 500-character per-event limit, and apply it to the next matching event without changing subscription selection.
+- [x] Keep the existing built-in event intent, factual grounding, rate limits, master reaction switch and safety boundaries; custom guidance is subordinate to event facts and safety rules.
+- [x] Add UI, settings-validation and runtime prompt regression coverage. Tests and browser visual acceptance have not been run; no deployment or merge to `main`.
