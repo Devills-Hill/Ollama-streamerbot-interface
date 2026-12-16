@@ -1635,3 +1635,11 @@ class HeadlessRuntimeTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_unknown_catalog_event_gets_contextual_non_generic_reaction_guidance(self):
+        guidance = HeadlessChatbotRuntime._event_reaction_guidance("Custom", "MySpecialEvent")
+        self.assertIn("Custom", guidance)
+        self.assertIn("my special event", guidance)
+        self.assertIn("event name and payload", guidance)
+        self.assertIn("Stay silent if a public reaction would be inappropriate", guidance)
