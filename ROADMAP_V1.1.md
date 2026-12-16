@@ -1,4 +1,13 @@
 
+### December 17, 2026 — Coordinated UI roadmap implementation pass
+
+- [x] Extract CSS and JavaScript into ordered static assets; add safe backend asset serving and document the asset structure.
+- [x] Implement shared workspace styling/focus/status hooks and Events & reactions search, filtering and confirmed source-scoped listen controls. Bulk changes preserve React preferences and guidance.
+- [x] Remove exact duplicate stylesheet rules and add static UI contract coverage for the new asset and event behaviour.
+- [ ] Remaining: finish differing CSS override consolidation, full accessibility/status audit, and operator/browser visual acceptance across all workspaces and viewport sizes. No tests, builds, browser checks, deployments or GitHub Actions were run.
+- Detailed status: [`ROADMAP_UI.md`](ROADMAP_UI.md).
+
+
 ### December 17, 2026 — UI-01 source baseline and token coverage
 
 - [x] Complete source-level inventory of the current theme and core component values; extend foundational tokens to shared layout and control primitives without a planned visual redesign.
