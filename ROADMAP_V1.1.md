@@ -7,6 +7,15 @@
 
 ## V1.1 implementation log
 
+### December 16, 2026 — Fourth regression report and targeted corrections
+
+- [x] Record the fourth host-side run accurately: 727 tests executed; shell syntax checks passed; Python suite reported 3 errors.
+- [x] Normalize malformed doubled line-continuation backslashes in the backup-scheduler and headless-runtime test modules.
+- [x] Identify the model-details disconnect: requests.Timeout inherits from OSError through the Requests exception hierarchy, and the broad backup I/O handler re-raised it for non-backup routes before the dedicated 502 handler could run.
+- [x] Move the backup-only OSError/tar handling after the Requests timeout/request exception handlers so model-service failures receive the intended gateway response while backup failures retain their dedicated handling.
+- [ ] Re-run the regression suite and confirm all three reported errors are resolved. No tests or deployment were run during these corrections.
+
+
 ### December 16, 2026 — Third host-side regression report and targeted corrections
 
 - [x] Record the third host-side result accurately: 720 tests executed with 7 errors.
