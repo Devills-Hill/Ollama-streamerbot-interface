@@ -1193,3 +1193,10 @@ The README now documents only the supported Docker dashboard. The legacy desktop
 - [x] Keep the five-second dashboard refresh loop independent of optional panel failures; a configuration-overview error is reported to the console without invalidating an otherwise authenticated dashboard session.
 - [x] Add a static UI regression contract for the refresh ordering, independent polling and isolated configuration-overview failure.
 - [ ] Operator to rebuild and confirm live service/GPU values render and refresh in the browser. Automated regression execution and browser acceptance remain pending; no deployment or merge to main.
+
+### December 16, 2026 — Header search placement
+
+- [x] Move the existing **Search settings and controls** component into the main brand header, visually between the LocalCast AI tagline and the **SELF-HOSTED CONTROL CENTER** label.
+- [x] Preserve the existing search input ID, result container, search behaviour and authentication/dashboard visibility; this is a layout-only move.
+- [x] Make the header search expand across the available middle space on desktop and wrap beneath the brand row on narrower screens.
+- [ ] Operator to verify the header alignment and search results on desktop, tablet and mobile after rebuilding. No tests, builds, browser checks or deployment performed.

@@ -302,10 +302,21 @@ hr{border:0;border-top:1px solid rgba(126,153,186,.18);margin:24px 0}
 #dashboard>.system-panel{
  grid-column:1/-1!important;
 }
+
+/* Header search sits between the brand tagline and the control-centre label. */
+.brand-lockup{gap:22px}
+.brand-copy{flex:0 0 auto;min-width:260px}
+.header-search{flex:1 1 360px;min-width:220px;max-width:470px;margin:0 auto;padding:11px 14px;border-radius:13px;background:rgba(7,14,25,.58);border-color:rgba(126,160,205,.2);box-shadow:none}
+.header-search label{display:block;margin:0 0 3px;color:#a9bdd5;font-size:.72rem;font-weight:750;letter-spacing:.025em}
+.header-search input{display:block;width:100%;margin:0;padding:8px 11px;font-size:.86rem}
+.header-search #settings-search-results{max-height:min(45vh,360px);overflow:auto;margin-top:8px}
+.header-status{flex:0 0 auto;white-space:nowrap}
+@media(max-width:900px){.brand-lockup{flex-wrap:wrap;gap:14px}.brand-copy{flex:1 1 230px}.header-search{order:3;flex:1 0 100%;max-width:none;margin:0}.header-status{margin-left:auto}}
+@media(max-width:520px){header{padding:18px 14px}.brand-lockup{gap:12px}.brand-copy{min-width:0}.header-status{font-size:.58rem;letter-spacing:.07em}.header-search{padding:10px 12px}}
 </style>
 </head>
 <body>
-<header><div class="brand-lockup"><div class="brand-mark" aria-hidden="true">LC</div><div><div class="brand-kicker">SELF-HOSTED STREAMING COMPANION</div><h1>LocalCast AI</h1><div class="brand-subtitle">Your stream. Your companion. Your rules.</div></div><div class="header-status"><span class="status-pulse"></span> SELF-HOSTED CONTROL CENTER</div></div></header>
+<header><div class="brand-lockup"><div class="brand-mark" aria-hidden="true">LC</div><div class="brand-copy"><div class="brand-kicker">SELF-HOSTED STREAMING COMPANION</div><h1>LocalCast AI</h1><div class="brand-subtitle">Your stream. Your companion. Your rules.</div></div><div class="header-search card"><label for="settings-search">Search settings and controls</label><input id="settings-search" type="search" placeholder="Search e.g. temperature, GPU layers, viewer memory, event reactions"><div id="settings-search-results" class="grid" hidden></div></div><div class="header-status"><span class="status-pulse"></span> SELF-HOSTED CONTROL CENTER</div></div></header>
 <main>
 <section class="card" id="login">
 <h2>Unlock dashboard</h2><p class="muted">Enter the web UI token from the first-run container log. The token stays in this browser session.</p>
@@ -407,10 +418,7 @@ hr{border:0;border-top:1px solid rgba(126,153,186,.18);margin:24px 0}
  </div>
  <p class="configuration-overview-muted">Status refreshes automatically. Activity entries are informational; this dashboard does not trigger actions or change configuration.</p>
 </section>
-<div class="card" style="margin:12px 0"><label for="settings-search">Search settings and controls</label><input id="settings-search" type="search" placeholder="Search e.g. temperature, GPU layers, viewer memory, event reactions"><div id="settings-search-results" class="grid" hidden></div>
-  
-  
-  </div>
+
 <div id="notice" role="status" aria-live="polite"></div><div id="emergency-stop-banner" hidden role="alert" style="padding:14px 18px;margin:12px 0;border:1px solid #d34b4b;border-radius:12px;background:#541f2a;color:#fff;font-weight:800">GLOBAL EMERGENCY STOP ACTIVE — all outbound chat and external actions are blocked. <button id="emergency-stop-open" class="secondary" style="margin-left:10px">Manage safety controls</button></div>
 <div class="row" data-tab-section="overview" style="justify-content:space-between" role="tabpanel" aria-labelledby="tab-overview"><h2>System overview</h2><button class="secondary" id="refresh">Refresh</button></div>
 <div class="grid" data-tab-section="overview" role="tabpanel" aria-labelledby="tab-overview">
