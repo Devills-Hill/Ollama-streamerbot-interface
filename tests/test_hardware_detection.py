@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from hardware_detection import (detect_hardware, hardware_snapshot, read_hardware_settings,
+from hardware_detection import (detect_hardware, detect_host_gpus, hardware_snapshot, read_hardware_settings,
                                  recommend_for_selected_model, save_hardware_settings)
 
 
@@ -113,6 +113,24 @@ class HardwareDetectionTests(unittest.TestCase):
             mark_hardware_applied(root, settings, hardware=hardware)
             applied = read_applied_hardware_settings(root, hardware)
             self.assertEqual(applied["parallel"], 3)
+
+    def test_host_inventory_lists_multiple_gpus(self):
+        import json
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "gpu-inventory.json"
+            path.write_text(json.dumps({"gpus": [
+                {"uuid": "GPU-a1", "name": "GPU One", "memory_total_mb": 8192, "memory_free_mb": 7000},
+                {"uuid": "GPU-b2", "name": "GPU Two", "memory_total_mb": 4096, "memory_free_mb": 3000},
+            ]}), encoding="utf-8")
+            self.assertEqual([gpu["uuid"] for gpu in detect_host_gpus(path)], ["GPU-a1", "GPU-b2"])
+
+    def test_gpu_selection_rejects_unknown_and_duplicate_uuids(self):
+        from hardware_detection import validate_hardware_settings
+        hardware = {"cpu": {"logical_cores": 4}, "gpus": [{"uuid": "GPU-a1"}],
+                    "recommendations": {"backend_mode": "cpu", "cpu_threads": 4, "gpu_layers": 0, "context_size": 4096, "parallel": 1}}
+        base = {"tuning_mode": "manual", "backend_mode": "cpu", "cpu_threads": 2, "gpu_layers": 0, "context_size": 4096, "parallel": 1}
+        with self.assertRaises(ValueError): validate_hardware_settings({**base, "inference_gpu_uuids": ["GPU-missing"]}, hardware)
+        with self.assertRaises(ValueError): validate_hardware_settings({**base, "inference_gpu_uuids": ["GPU-a1", "GPU-a1"]}, hardware)
 
     def test_invalid_cpu_gpu_and_context_combinations_are_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
