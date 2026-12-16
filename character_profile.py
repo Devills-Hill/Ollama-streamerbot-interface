@@ -214,3 +214,67 @@ def build_character_guidance(profile: dict) -> str:
             lines.append(f"Viewer: {example['user']}")
             lines.append(f"Number 5: {example['character']}")
     return "\n".join(lines)
+
+
+MAX_SAVED_CHARACTERS = 100
+
+def _read_named_character_store(data_dir: Path) -> dict:
+    path = Path(data_dir) / "saved-characters.json"
+    if path.is_symlink():
+        raise ValueError("Saved character library must not be a symbolic link.")
+    try:
+        stored = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {"schema_version": 1, "characters": []}
+    if not isinstance(stored, dict) or stored.get("schema_version") != 1 or not isinstance(stored.get("characters"), list) or len(stored["characters"]) > MAX_SAVED_CHARACTERS:
+        raise ValueError("Saved character library is invalid or unsupported.")
+    return stored
+
+def list_named_characters(data_dir: Path) -> list[dict]:
+    result = []
+    for item in _read_named_character_store(data_dir)["characters"]:
+        if not isinstance(item, dict) or set(item) != {"id", "created_at", "updated_at", "profile"} or not isinstance(item["id"], str) or not re.fullmatch(r"[a-f0-9]{16}", item["id"]):
+            continue
+        try:
+            profile = validate_character_profile(item["profile"])
+        except (ValueError, TypeError):
+            continue
+        result.append({"id": item["id"], "name": profile["name"], "description": profile["short_description"], "updated_at": item["updated_at"], "created_at": item["created_at"]})
+    return sorted(result, key=lambda item: (item["name"].casefold(), item["id"]))
+
+def save_named_character(data_dir: Path, payload: object, character_id: str | None = None) -> dict:
+    profile = validate_character_profile(payload)
+    store = _read_named_character_store(data_dir)
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    if character_id is None:
+        if len(store["characters"]) >= MAX_SAVED_CHARACTERS:
+            raise ValueError(f"You can save at most {MAX_SAVED_CHARACTERS} characters.")
+        character_id = os.urandom(8).hex()
+        store["characters"].append({"id": character_id, "created_at": now, "updated_at": now, "profile": profile})
+    else:
+        if not isinstance(character_id, str) or not re.fullmatch(r"[a-f0-9]{16}", character_id):
+            raise ValueError("Saved character ID is invalid.")
+        item = next((entry for entry in store["characters"] if isinstance(entry, dict) and entry.get("id") == character_id), None)
+        if item is None:
+            raise ValueError("Saved character was not found.")
+        item["profile"] = profile
+        item["updated_at"] = now
+    _atomic_json(Path(data_dir) / "saved-characters.json", store)
+    return {"id": character_id, "characters": list_named_characters(data_dir)}
+
+def read_named_character(data_dir: Path, character_id: str) -> dict:
+    if not isinstance(character_id, str) or not re.fullmatch(r"[a-f0-9]{16}", character_id):
+        raise ValueError("Saved character ID is invalid.")
+    item = next((entry for entry in _read_named_character_store(data_dir)["characters"] if isinstance(entry, dict) and entry.get("id") == character_id), None)
+    if item is None:
+        raise ValueError("Saved character was not found.")
+    return validate_character_profile(item.get("profile"))
+
+def delete_named_character(data_dir: Path, character_id: str) -> list[dict]:
+    store = _read_named_character_store(data_dir)
+    remaining = [entry for entry in store["characters"] if not (isinstance(entry, dict) and entry.get("id") == character_id)]
+    if len(remaining) == len(store["characters"]):
+        raise ValueError("Saved character was not found.")
+    store["characters"] = remaining
+    _atomic_json(Path(data_dir) / "saved-characters.json", store)
+    return list_named_characters(data_dir)
