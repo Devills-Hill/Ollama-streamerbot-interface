@@ -150,6 +150,19 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn("Recent runtime activity (last 12 entries)", self.html)
 
 
+    def test_hardware_dashboard_reads_nested_detection_snapshot(self):
+        start = self.html.index('async function refreshHardware(){')
+        end = self.html.index('$("hardware-refresh").onclick=refreshHardware;', start)
+        script = self.html[start:end]
+        self.assertIn('const h=result.hardware;', script)
+        self.assertIn('h.cpu.model', script)
+        self.assertIn('h.memory.total_bytes', script)
+        self.assertIn('h.gpu.name', script)
+        self.assertIn('h.recommendations.backend_mode', script)
+        self.assertIn('result.desired.tuning_mode', script)
+        self.assertIn('if(!h||!h.cpu||!h.memory||!h.gpu||!h.recommendations||!result.desired)', script)
+        self.assertNotIn('const h=result;', script)
+
     def test_streamerbot_workspace_sections_are_always_visible_cards(self):
         self.assertIn('id="streamerbot-discovery" data-workspace-panel><h2>Streamer.bot capabilities</h2>', self.html)
         self.assertIn('id="streamerbot-guarded-actions" data-workspace-panel><h2>Guarded Streamer.bot actions</h2>', self.html)
