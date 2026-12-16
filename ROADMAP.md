@@ -2111,3 +2111,11 @@ A follow-up run showed the addressed-reply prompt test still receiving unrelated
 ### December 16, 2026 — Configuration overview operational redesign
 
 Rebuilt Configuration overview from a raw diagnostic text dump into a responsive read-only control-centre summary. It now separates profile, inference/model, hardware allocation, browser-unsaved edits and reload-dependent settings; formats hardware values into labelled metrics; and links directly to the existing editor workspaces. A missing applied-hardware snapshot is presented as unknown rather than asserting that an apply is pending. Static UI regression contracts were extended; no tests, browser validation or deployment were performed for this change. See [ROADMAP_V1.1.md](ROADMAP_V1.1.md) for acceptance tracking.
+
+### December 16, 2026 — All-settings inventory categories always visible
+
+- [x] Remove collapsible category accordions from the complete supported-settings inventory; render each category as a persistent heading.
+- [x] Keep every matching setting card visible in responsive category grids, including after search filtering.
+- [x] Preserve existing setting editors, runtime-default reset controls, read-only handling, save flow and inventory counts.
+- [x] Add a static UI contract preventing the inventory from reverting to collapsed `<details>` sections. Automated tests and browser visual acceptance have not been run for this refinement; no deployment or merge to `main`.
+
