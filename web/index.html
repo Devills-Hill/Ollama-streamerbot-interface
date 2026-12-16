@@ -851,7 +851,7 @@ function renderEventSubscriptions(){
    const description=document.createElement("small");description.className="event-description";description.textContent=describeStreamerBotEvent(name);
    const reactionTooltip=describeEventReaction(source,name);title.title=reactionTooltip;description.title=reactionTooltip;
    checkbox.title="Subscribe to "+source+" / "+name+". "+describeStreamerBotEvent(name);
-   responseCheckbox.title="Allow Number 5 to respond to "+source+" / "+name+". "+reactionTooltip;
+   responseCheckbox.title="Allow the bot to react to "+source+" / "+name+". "+reactionTooltip;
    textWrap.append(title,description);row.append(checkbox,responseCheckbox,textWrap);label.appendChild(row);card.appendChild(label);
    const reactionConfig=document.createElement("div");reactionConfig.className="event-reaction-config";reactionConfig.hidden=!responseCheckbox.checked;
    const guidanceLabel=document.createElement("label");guidanceLabel.textContent="How should the bot react to this event?";
@@ -874,7 +874,7 @@ function renderEventSubscriptions(){
    });
   });root.appendChild(card);
  });
- status.textContent=total+" events available across "+categories.length+" event sources. Subscription and response choices are independent; save connection and runtime settings to apply them.";
+ status.textContent=total+" events available across "+categories.length+" event sources. On and React choices are independent; save connection and runtime settings to apply them.";
 }
 async function refreshNetworkAllowlist(){
  try{const result=await api("/api/v1/security/network-allowlist");$("network-allowlist").value=(result.networks||[]).join("\n");$("network-allowlist-status").textContent="Current client IP: "+result.client_ip+" · "+(result.networks.length?"Restricted by "+result.networks.length+" network(s).":"No app-level network restriction.")}
