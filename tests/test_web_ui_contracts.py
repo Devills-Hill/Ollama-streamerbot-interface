@@ -50,6 +50,14 @@ class WebUIContractTests(unittest.TestCase):
         for action in ('action:"create"', 'action:"load"', 'action:"save"', 'action:"delete"'):
             self.assertIn(action, self.html)
 
+    def test_character_library_supports_portable_json_import_and_export(self):
+        for element_id in ("character-library-export", "character-library-import-file"):
+            self.assertIn(f'id="{element_id}"', self.html)
+        self.assertIn('action:"export"', self.html)
+        self.assertIn('action:"import"', self.html)
+        self.assertIn('accept=".json,application/json"', self.html)
+        self.assertIn('file.size>262144', self.html)
+
     def test_offline_setup_preview_uses_local_only_endpoint(self):
         self.assertIn('JSON.stringify({action:"offline_event_preview"})', self.html)
         self.assertIn("No public output, Streamer.bot action, viewer-history write or live stream-state change occurred.", self.html)
