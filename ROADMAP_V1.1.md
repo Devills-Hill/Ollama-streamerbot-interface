@@ -1221,3 +1221,12 @@ The README now documents only the supported Docker dashboard. The legacy desktop
 - [x] Remove the **SELF-HOSTED CONTROL CENTER** label and its decorative status indicator from the brand header; the LocalCast AI identity and tagline already establish the product context.
 - [x] Preserve the header search, brand lockup and LAN access warning.
 - [ ] Operator to verify header spacing on desktop and mobile after rebuilding. No tests, builds, browser checks or deployment performed.
+
+
+### December 17, 2026 — Dashboard bot activity timeline
+
+- [x] Replace the dashboard's misleading **Recent recorded actions** panel with a dedicated **What happened** bot-activity timeline sourced from live runtime activity, not the administrative audit log.
+- [x] Record timestamped, bounded entries for incoming Streamer.bot events, chatter messages, messages that address the bot, replies sent to chatters and successful event reactions. Keep viewer message contents out of the timeline.
+- [x] Expose the newest 80 activity entries in the authenticated dashboard snapshot and render newest first with timestamps; retain the separate runtime diagnostic log.
+- [x] Add regression coverage for activity entry shape/bounds and the dashboard's bot-activity data source. Tests, browser checks and live event acceptance have not been run.
+- [ ] Operator to verify follows/subscriptions/other enabled events, chatter messages, bot mentions, successful replies and event reactions appear with accurate timestamps in the dashboard. No deployment or merge to `main`.
