@@ -2164,3 +2164,8 @@ Changed the event subscription category list to a single-column, full-width stac
 ### December 16, 2026 — Dashboard-wide single-column layout
 
 Standardised dashboard grid layouts to one full-width column across workspaces, including Character Identity form fields and paired text areas. System panels and configuration overview grids now stack vertically as well. The event selector's intentional checkbox/event alignment is preserved. Visual acceptance remains pending; no tests or deployment were run.
+
+
+### December 16, 2026 — Streamer.bot workspace presentation consistency
+
+Standardised the Streamer.bot capabilities and guarded-action panels as ordinary, always-visible dashboard cards. The discovery inventory no longer folds out, and both panels now share the same heading and description hierarchy as neighbouring workspaces. Removed the obsolete accordion styling for these panels while retaining event-category disclosure controls and Prompt Laboratory effective-prompt disclosures. Added a static UI regression contract; test execution and browser visual acceptance remain pending.
