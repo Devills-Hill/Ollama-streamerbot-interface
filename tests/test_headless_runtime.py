@@ -1262,6 +1262,21 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime._reset_stream_context()
         self.assertEqual(runtime.stream_topic_counts, {})
 
+    def test_custom_per_event_reaction_guidance_is_included_in_generation_prompt(self):
+        runtime = self.make_runtime()
+        settings = {
+            "event_reaction_guidance_json": '{"twitch":{"follow":"Welcome them by name, then ask what they are playing."}}',
+            "personality_state": "auto", "personality_intensity": 75, "humour_level": 60,
+            "temperature": 0.7, "top_p": 0.9, "top_k": 40, "repeat_penalty": 1.1,
+            "num_predict": 180, "inference_timeout": 90,
+        }
+        with patch.object(runtime, "_llama_inference", return_value={"choices":[{"message":{"content":"Welcome aboard!"}}]}) as inference:
+            answer = runtime._generate_event_reaction(settings, "Twitch", "Follow", {"userName":"Viewer"})
+        self.assertEqual(answer, "Welcome aboard!")
+        prompt = inference.call_args.args[2][1]["content"]
+        self.assertIn("Welcome them by name, then ask what they are playing.", prompt)
+        self.assertIn("subordinate to event facts", prompt)
+
     def test_event_reaction_requires_individual_event_response_selection(self):
         runtime = self.make_runtime()
         runtime.connected.set()
