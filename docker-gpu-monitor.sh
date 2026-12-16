@@ -7,14 +7,14 @@ mkdir -p /host-runtime
 while true; do
   if command -v nvidia-smi >/dev/null 2>&1; then
     if nvidia-smi --query-gpu=uuid,name,utilization.gpu,memory.used,memory.total,temperature.gpu,power.draw,power.limit --format=csv,noheader,nounits 2>/dev/null |
-      python3 -c 'import csv,datetime,json,os,sys,tempfile
+      python3 -c 'import csv,datetime,json,math,os,sys,tempfile
 rows=[]
 def number(value):
  value=value.strip()
  if not value or value.upper() in {"N/A","NA","[NOT SUPPORTED]"}: return None
  try:
   result=float(value)
-  return result if result >= 0 else None
+  return result if math.isfinite(result) and result >= 0 else None
  except ValueError: return None
 for row in csv.reader(sys.stdin):
  if len(row)!=8: continue
