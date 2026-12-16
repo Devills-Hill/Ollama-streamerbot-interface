@@ -2350,3 +2350,11 @@ The README now documents only the supported Docker dashboard. The legacy desktop
 - [x] Require each reaction to be composed afresh from the current event and its actual details, naturally varying its wording and angle without recycling prior reactions.
 - [x] Clarify that per-event owner instructions define intent and style, not copy to quote; the local model continues to generate the final message at runtime.
 - [x] Add regression assertions for dynamic, non-template generation. Tests and live model behaviour have not been run/verified.
+
+
+### December 17, 2026 — Prefill suggested guidance for every reacting event
+
+- [x] Prepopulate every event's reaction editor with event-aware suggested guidance, including a safe generic fallback for event types without a specialised suggestion.
+- [x] Seed missing suggestions into the per-event guidance setting so they are included when settings are saved; preserve any owner-customised guidance on subsequent loads.
+- [x] Make clear in the UI that suggestions guide style/intent only and the local model still generates a fresh, unique response for each event.
+- [x] Add UI contract coverage for suggestion prefill, persistence and dynamic generation messaging. Tests and browser acceptance have not been run.
