@@ -1136,6 +1136,7 @@ def dashboard_activity_snapshot() -> dict:
         "streamerbot": tcp_check(STREAMERBOT_HOST, STREAMERBOT_PORT),
         "runtime": runtime.snapshot() if runtime else {"running": False, "connected": False, "stream_live": False, "stream_state": "unknown", "recent_logs": []},
         "gpu_telemetry": read_host_gpu_telemetry(),
+        "inference_gpu_uuids": read_hardware_settings(DATA_DIR).get("inference_gpu_uuids", []),
         "audit": read_recent_audit_events(),
     }
 
