@@ -41,6 +41,63 @@ def detect_host_gpus(inventory_path: Path | None = None) -> list[dict]:
     return result
 
 
+
+def read_host_gpu_telemetry(
+    telemetry_path: Path | None = None,
+    inventory: list[dict] | None = None,
+    *,
+    stale_after_seconds: int = 15,
+) -> dict:
+    """Read host-collected, read-only GPU telemetry; never opens GPU devices."""
+    path = telemetry_path or Path(os.environ.get("HOST_GPU_TELEMETRY_FILE", "/host-runtime/gpu-telemetry.json"))
+    unavailable = {"status": "unavailable", "captured_at": None, "age_seconds": None, "gpus": []}
+    try:
+        if path.is_symlink():
+            return {**unavailable, "error": "Telemetry file is not a regular file."}
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {**unavailable, "error": "GPU telemetry monitor has not published data yet."}
+    except (OSError, ValueError, TypeError):
+        return {**unavailable, "error": "GPU telemetry data is unavailable or invalid."}
+    if not isinstance(payload, dict) or payload.get("schema_version") != 1:
+        return {**unavailable, "error": "GPU telemetry schema is unsupported."}
+    captured_at = payload.get("captured_at")
+    try:
+        captured = datetime.fromisoformat(str(captured_at).replace("Z", "+00:00"))
+        if captured.tzinfo is None:
+            raise ValueError("timestamp must include timezone")
+        age = max(0.0, (datetime.now(timezone.utc) - captured.astimezone(timezone.utc)).total_seconds())
+    except (TypeError, ValueError, OverflowError):
+        return {**unavailable, "error": "GPU telemetry timestamp is invalid."}
+    known = {item.get("uuid") for item in (inventory if inventory is not None else detect_host_gpus())}
+    metrics = []
+    for item in payload.get("gpus", []) if isinstance(payload.get("gpus"), list) else []:
+        if not isinstance(item, dict) or item.get("uuid") not in known:
+            continue
+        def numeric(key: str, *, maximum: float | None = None):
+            value = item.get(key)
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0:
+                return None
+            return min(float(value), maximum) if maximum is not None else float(value)
+        metrics.append({
+            "uuid": item["uuid"],
+            "name": str(item.get("name", ""))[:120],
+            "utilization_gpu_pct": numeric("utilization_gpu_pct", maximum=100),
+            "memory_used_mb": numeric("memory_used_mb"),
+            "memory_total_mb": numeric("memory_total_mb"),
+            "temperature_c": numeric("temperature_c", maximum=150),
+            "power_draw_w": numeric("power_draw_w"),
+            "power_limit_w": numeric("power_limit_w"),
+        })
+    status = "live" if payload.get("status") == "live" and age <= stale_after_seconds else "stale"
+    return {
+        "status": status,
+        "captured_at": captured.isoformat(),
+        "age_seconds": round(age, 1),
+        "gpus": metrics if status == "live" else [],
+        "error": None if status == "live" else "GPU telemetry is stale or the monitor reported an error.",
+    }
+
 def detect_hardware() -> dict:
     cpu_model = ""
     try:
