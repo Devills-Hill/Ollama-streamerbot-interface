@@ -2843,7 +2843,7 @@ class App(tk.Tk):
 
     def __init__(self):
         super().__init__()
-        self.title("llama.cpp Streamer.bot Interface")
+        self.title("LocalCast AI")
         self.geometry("980x820")
         self.minsize(800, 680)
         self.settings = Settings.load()
