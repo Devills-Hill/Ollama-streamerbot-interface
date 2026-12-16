@@ -6,6 +6,7 @@ from pathlib import Path
 from character_profile import (
     build_character_guidance, default_character_profile, list_character_profile_versions,
     read_character_profile, restore_character_profile_version, save_character_profile,
+    delete_named_character, list_named_characters, read_named_character, save_named_character,
 )
 
 
@@ -28,6 +29,19 @@ class CharacterProfileTests(unittest.TestCase):
             self.assertEqual(restored["profile"]["short_description"], "A curious robot.")
             guidance = build_character_guidance(restored["profile"])
             self.assertIn("must never override", guidance)
+
+    def test_named_character_library_create_update_load_and_delete(self):
+        with tempfile.TemporaryDirectory() as directory:
+            data_dir = Path(directory)
+            profile = default_character_profile(); profile["name"] = "Quiet Observer"
+            created = save_named_character(data_dir, profile); character_id = created["id"]
+            self.assertEqual(len(list_named_characters(data_dir)), 1)
+            self.assertEqual(read_named_character(data_dir, character_id)["name"], "Quiet Observer")
+            changed = default_character_profile(); changed["name"] = "Quiet Observer"; changed["voice_style"] = "Calm"
+            save_named_character(data_dir, changed, character_id)
+            self.assertEqual(read_named_character(data_dir, character_id)["voice_style"], "Calm")
+            self.assertEqual(delete_named_character(data_dir, character_id), [])
+            with self.assertRaises(ValueError): read_named_character(data_dir, character_id)
 
     def test_profile_rejects_oversized_and_empty_identity(self):
         with self.assertRaises(ValueError):
