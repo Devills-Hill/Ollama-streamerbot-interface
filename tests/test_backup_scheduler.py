@@ -112,7 +112,7 @@ class BackupSchedulerTests(unittest.TestCase):
                 except Exception as exc:
                     errors.append(exc)
 
-            with patch.object(backup_scheduler, "create_backup", side_effect=fake_backup), \\
+            with patch.object(backup_scheduler, "create_backup", side_effect=fake_backup), \
                  patch.object(backup_scheduler, "read_backup_schedule", side_effect=tracked_read):
                 worker = threading.Thread(target=run_backup)
                 worker.start()
