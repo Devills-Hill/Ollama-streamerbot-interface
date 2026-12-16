@@ -1,11 +1,18 @@
 # Number 5 — Version 1.1 Roadmap
 
-**Status:** V1.1 implementation is complete on `develop`; all implementation checklist items are checked. The latest source includes the December 15 Streamer.bot dashboard refresh-name collision fix and its regression contract. Regression coverage has been added but has not been executed. The 29 remaining unchecked items below are validation and operator-acceptance tasks only. The operator's test installation was previously updated from `develop`; backend health, runtime import and the capability API response were verified there. The latest dashboard rendering fix has not yet been deployed, and browser-wide, live-event and automated regression validation remain outstanding. Not production-released.  
+**Status:** V1.1 implementation is complete on `develop`; all implementation checklist items are checked. The operator updated the test installation to `develop` commit `593010d` on December 16 and rebuilt/recreated the backend; the container reports healthy and `/app/VERSION` reports `1.1.0-dev`. The operator visually confirmed the Overview shows Streamer.bot connected, event subscriptions acknowledged and capability discovery complete (6/6). Regression coverage has been added but has not been executed. The 29 remaining unchecked items below are validation and operator-acceptance tasks only. A further Overview refinement is now on `develop` to avoid presenting stale pre-reconnection errors as current-session activity; that refinement has not yet been deployed. Browser-wide, live-event and automated regression validation remain outstanding. Not production-released.  
 **Target:** Make normal application setup and supported runtime configuration manageable from the dashboard, without requiring routine edits to `.env`, JSON, Python files or Docker Compose.  
 **Repository:** `fabianvdbussche-star/Ollama-streamerbot-interface`  
 **Policy:** Checklist items are marked complete only when their implementation is present in `develop`; validation status is tracked separately. Do not use GitHub Actions. Keep all remaining work in the validation checklist; do not deploy or run tests until explicitly requested.
 
 ## V1.1 implementation log
+
+### December 16, 2026 — Overview connection activity clarity
+
+- [x] Confirm from the operator's updated test installation that the backend is healthy, Streamer.bot is connected, event subscriptions are acknowledged and all 6 capability endpoints are available.
+- [x] Trace the Overview's confusing error wall to its use of the last 30 runtime log entries without separating prior reconnect attempts from the active connection session.
+- [x] Update the Overview to show activity from the latest successful Streamer.bot connection while connected, and the last 12 runtime entries while disconnected; preserve the backend diagnostic log history and add a static UI regression contract. Tests remain unexecuted; this follow-up source change is not yet deployed.
+
 
 ### December 15, 2026 — Streamer.bot capability refresh polling correction
 
