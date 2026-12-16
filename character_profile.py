@@ -278,3 +278,19 @@ def delete_named_character(data_dir: Path, character_id: str) -> list[dict]:
     store["characters"] = remaining
     _atomic_json(Path(data_dir) / "saved-characters.json", store)
     return list_named_characters(data_dir)
+
+
+CHARACTER_EXPORT_FORMAT = "saint-character-profile"
+
+
+def export_named_character(data_dir: Path, character_id: str) -> dict:
+    profile = read_named_character(data_dir, character_id)
+    return {"format": CHARACTER_EXPORT_FORMAT, "schema_version": 1, "profile": profile}
+
+
+def import_named_character(data_dir: Path, document: object) -> dict:
+    if not isinstance(document, dict) or set(document) != {"format", "schema_version", "profile"}:
+        raise ValueError("Character import file must contain format, schema_version and profile only.")
+    if document.get("format") != CHARACTER_EXPORT_FORMAT or document.get("schema_version") != 1:
+        raise ValueError("This character file format or version is not supported.")
+    return save_named_character(data_dir, document["profile"])
