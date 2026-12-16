@@ -7,14 +7,14 @@ cd "$ROOT_DIR"
 
 MODE="${1:---all}"
 if [[ "$#" -gt 1 ]]; then
-  echo "Usage: ./run-tests.sh [--all|--ui]" >&2
+  echo "Usage: bash run-tests.sh [--all|--ui]" >&2
   exit 2
 fi
 
 case "$MODE" in
   --help|-h)
     cat <<'HELP'
-Usage: ./run-tests.sh [--all|--ui]
+Usage: bash run-tests.sh [--all|--ui]
 
   --all  Run the complete Python unittest suite (default).
   --ui   Run only the static dashboard UI contract tests.
@@ -27,7 +27,7 @@ HELP
   --all|--ui) ;;
   *)
     echo "Unknown option: $MODE" >&2
-    echo "Usage: ./run-tests.sh [--all|--ui]" >&2
+    echo "Usage: bash run-tests.sh [--all|--ui]" >&2
     exit 2
     ;;
 esac
