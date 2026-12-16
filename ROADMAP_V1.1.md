@@ -1048,3 +1048,11 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Limit browser imports to 256 KB and audit import/export actions; retain the existing 100-character library limit.
 - [x] Add round-trip, invalid-format and UI contract coverage. Tests and browser acceptance have not been run; no deployment or merge to main.
 
+
+
+### December 16, 2026 — Character library import audit-event fix
+
+- [x] Trace the reported “Unsupported audit event” import failure to the dashboard audit logger's explicit event allowlist.
+- [x] Add the six existing character-library events (create, save, load, delete, export and import) to the allowlist without weakening rejection of unknown events.
+- [x] Add regression coverage for all six accepted events and continued rejection of arbitrary event names.
+- [ ] Operator to rebuild the backend and verify character JSON import/export and the other saved-character actions in the dashboard. No tests or deployment were run for this correction.
