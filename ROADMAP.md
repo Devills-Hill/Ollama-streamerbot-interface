@@ -4,6 +4,14 @@
 
 **Workflow boundary:** All development changes stay on `develop`. The operator's V1.1 test installation is updated through commit `593010d` and reports healthy; the latest Overview connection-log clarity refinement is deployed to the operator's test installation and visually confirmed. A local regression runner is available as `bash run-tests.sh`; the first run exposed 6 failures and 35 errors and the second exposed 10 errors across 717 tests; test-isolation and fixture corrections are recorded in ROADMAP_V1.1.md. Remaining work is validation only and is tracked in `ROADMAP_V1.1.md`. Do not run tests or deploy until explicitly requested. No merge to `main` or GitHub Actions are used.
 
+### December 16, 2026 — Fourth regression report and targeted corrections
+
+- [x] Record the fourth host-side run accurately: 727 tests executed; shell syntax checks passed; Python suite reported 3 errors.
+- [x] Normalize malformed doubled line-continuation backslashes in the backup-scheduler and headless-runtime test modules.
+- [x] Identify the model-details disconnect: requests.Timeout inherits from OSError through the Requests exception hierarchy, and the broad backup I/O handler re-raised it for non-backup routes before the dedicated 502 handler could run.
+- [x] Move the backup-only OSError/tar handling after the Requests timeout/request exception handlers so model-service failures receive the intended gateway response while backup failures retain their dedicated handling.
+- [ ] Re-run the regression suite and confirm all three reported errors are resolved. No tests or deployment were run during these corrections.
+
 ### December 16, 2026 — Third regression report and targeted corrections
 
 The third host-side run executed 720 tests and reported 7 errors. Corrected the prompt-lab test's malformed line continuation, initialized the shared isolated test environment before the runtime-autostart module imports `webapp`, made viewer digest timestamp parsing resilient to corrupt values, and fixed the profile-apply test to patch the module-level settings file path as well as the data directory. The model-details HTTP disconnect is still unresolved because the provided excerpt contains only the client-side disconnect and no server traceback. No tests or deployment were performed during these corrections.
