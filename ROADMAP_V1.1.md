@@ -1,3 +1,17 @@
+### December 17, 2026 — Event listen/reaction dependency clarity
+
+- [x] Make the first event toggle (`On`) the prerequisite for the second (`React`): disable React while listening is off, and show per-event reaction instructions only when both toggles are enabled.
+- [x] Preserve a saved React preference and its owner guidance when On is switched off; re-enabling On restores the previously selected reaction choice without silently changing stored settings.
+- [x] Clarify the control meanings in accessible titles and status copy, and replace the remaining legacy character label in the event control.
+- [x] Extend the static UI contract for the dependency, conditional guidance and preservation behaviour. Tests and browser acceptance remain unrun.
+
+### December 17, 2026 — Event listen/reaction dependency clarity
+
+- [x] Make the first event toggle (`On`) the prerequisite for the second (`React`): disable React while listening is off, and show per-event reaction instructions only when both toggles are enabled.
+- [x] Preserve a saved React preference and its owner guidance when On is switched off; re-enabling On restores the previously selected reaction choice without silently changing stored settings.
+- [x] Clarify the control meanings in accessible titles and status copy, and replace the remaining legacy character label in the event control.
+- [x] Extend the static UI contract for the dependency, conditional guidance and preservation behaviour. Tests and browser acceptance remain unrun.
+
 # LocalCast AI — Version 1.1 Roadmap
 
 
