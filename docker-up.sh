@@ -25,7 +25,7 @@ COMPOSE_MINOR="${BASH_REMATCH[2]}"
 if (( COMPOSE_MAJOR < 2 || (COMPOSE_MAJOR == 2 && COMPOSE_MINOR < 20) )); then
   fail "Docker Compose v2.20.0 or newer is required (detected: $COMPOSE_VERSION)."
 fi
-command -v nvidia-smi >/dev/null 2>&1 || fail "nvidia-smi is unavailable. This script will not install or change NVIDIA drivers."
+bash docker-detect-gpus.sh || fail "Could not refresh host GPU inventory. NVIDIA drivers are not installed or changed by LocalCast AI."
 
 read_env() {
   local key="$1"
@@ -35,25 +35,13 @@ read_env() {
   printf '%s' "$value"
 }
 
-GPU_UUID="$(read_env NVIDIA_GPU_UUID)"
 MODEL_FILE="$(read_env MODEL_FILE)"
-[[ "$GPU_UUID" =~ ^GPU-[A-Za-z0-9-]+$ ]] || fail "Set NVIDIA_GPU_UUID in .env to the RTX 2070 SUPER GPU UUID."
-if [[ -n "$MODEL_FILE" ]]; then
-  [[ "$MODEL_FILE" == *.gguf && "$MODEL_FILE" != *".."* && "$MODEL_FILE" != /* && "$MODEL_FILE" != *"\\"* ]] || fail "MODEL_FILE must be a safe relative GGUF path under the models volume."
-fi
-
-GPU_NAME="$(nvidia-smi --query-gpu=uuid,name --format=csv,noheader | awk -F', ' -v uuid="$GPU_UUID" '$1 == uuid {print $2; exit}')"
-[[ "$GPU_NAME" == *"RTX 2070 SUPER"* ]] || fail "GPU UUID $GPU_UUID does not identify an RTX 2070 SUPER (detected: ${GPU_NAME:-not found}). Refusing to start; the Quadro P4000 must remain reserved for transcoding."
-
-GPU_MEMORY_MB="$(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits -i "$GPU_UUID" | head -n 1 | tr -d '[:space:]')"
-[[ "$GPU_MEMORY_MB" =~ ^[0-9]+$ ]] || GPU_MEMORY_MB=0
-export NVIDIA_GPU_UUID="$GPU_UUID" NVIDIA_GPU_NAME="$GPU_NAME" NVIDIA_GPU_MEMORY_MB="$GPU_MEMORY_MB"
 APP_VERSION="$(tr -d '[:space:]' < VERSION 2>/dev/null || printf 'unknown')"
 APP_BRANCH="$(git branch --show-current 2>/dev/null || printf 'unknown')"
 APP_COMMIT="$(git rev-parse HEAD 2>/dev/null || printf 'unknown')"
 export APP_VERSION APP_BRANCH APP_COMMIT
 info "Application build: $APP_VERSION · $APP_BRANCH · $APP_COMMIT"
-info "Verified inference GPU: $GPU_NAME ($GPU_UUID, ${GPU_MEMORY_MB} MiB)"
+info "Host GPU inventory refreshed; choose inference devices in System → Hardware."
 info "Validating Docker Compose configuration..."
 docker compose config --quiet
 info "Building and starting the browser backend..."
@@ -295,10 +283,10 @@ finally:
 fi
 
 if [[ "$MODEL_AVAILABLE" -eq 1 ]]; then
-  info "Starting the RTX-pinned llama.cpp inference profile with the selected model..."
+  info "Starting llama.cpp with the explicitly selected inference GPU assignment..."
   # Compose cannot detect that bytes inside a named volume changed. Recreate
   # llama-server so it never keeps serving a model loaded before a replacement.
-  docker compose --profile inference up -d --force-recreate llama
+  bash docker-apply-inference.sh
   LLAMA_HEALTHY=0
   for attempt in $(seq 1 150); do
     HEALTH_STATUS="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' saint-nr5-llama 2>/dev/null || true)"
