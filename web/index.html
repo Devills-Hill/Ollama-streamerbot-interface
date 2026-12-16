@@ -460,7 +460,7 @@ hr{border:0;border-top:1px solid rgba(126,153,186,.18);margin:24px 0}
 </div>
 </main>
 <script>
-let accessToken="";let lanAccess=false;let configurationOverview=null;let lastAnalyticsReport=null;let runtimePoll=null;let gpuTelemetryPoll=null;let lastCapabilityStatus="";let modelResults=[];let modelFiles=[];let selectedModelDetails=null;let lastCompletedDownload="";
+let accessToken="";let lanAccess=false;const hasDashboardSession=()=>Boolean(accessToken)||lanAccess;let configurationOverview=null;let lastAnalyticsReport=null;let runtimePoll=null;let gpuTelemetryPoll=null;let lastCapabilityStatus="";let modelResults=[];let modelFiles=[];let selectedModelDetails=null;let lastCompletedDownload="";
 const $=id=>document.getElementById(id);
 async function api(path,options={}){
  const controller=new AbortController();const timeout=window.setTimeout(()=>controller.abort(),15000);
@@ -861,9 +861,9 @@ function renderDashboardActivity(data){
  if(!audit.length){const empty=document.createElement("p");empty.className="configuration-overview-muted";empty.textContent="No recorded actions yet.";auditRoot.appendChild(empty)}
  $("dashboard-updated").textContent="Updated "+new Date(data.captured_at||Date.now()).toLocaleTimeString();
 }
-async function refreshLiveDashboard(){if(!accessToken)return;try{renderDashboardActivity(await api("/api/v1/dashboard"))}catch(error){$("dashboard-updated").textContent="Dashboard refresh failed: "+error.message}}
+async function refreshLiveDashboard(){if(!hasDashboardSession())return;try{renderDashboardActivity(await api("/api/v1/dashboard"))}catch(error){$("dashboard-updated").textContent="Dashboard refresh failed: "+error.message}}
 $("dashboard-refresh").onclick=refreshLiveDashboard;
-async function connectRuntimeEvents(){while(accessToken){try{const response=await fetch("/api/v1/events",{headers:{"Authorization":"Bearer "+accessToken}});if(!response.ok||!response.body)throw new Error("Runtime event stream unavailable");const reader=response.body.getReader();const decoder=new TextDecoder();let buffer="";while(accessToken){const {value,done}=await reader.read();if(done)break;buffer+=decoder.decode(value,{stream:true});const frames=buffer.split("\n\n");buffer=frames.pop()||"";for(const frame of frames){const line=frame.split("\n").find(item=>item.startsWith("data: "));if(line){const payload=JSON.parse(line.slice(6));if(payload.runtime)renderRuntime(payload.runtime);if(payload.download)renderModelDownload(payload.download)}}}}catch(e){if(!accessToken)return;await new Promise(resolve=>window.setTimeout(resolve,3000))}}}
+async function connectRuntimeEvents(){while(hasDashboardSession()){try{const response=await fetch("/api/v1/events",{headers:{"Authorization":"Bearer "+accessToken}});if(!response.ok||!response.body)throw new Error("Runtime event stream unavailable");const reader=response.body.getReader();const decoder=new TextDecoder();let buffer="";while(hasDashboardSession()){const {value,done}=await reader.read();if(done)break;buffer+=decoder.decode(value,{stream:true});const frames=buffer.split("\n\n");buffer=frames.pop()||"";for(const frame of frames){const line=frame.split("\n").find(item=>item.startsWith("data: "));if(line){const payload=JSON.parse(line.slice(6));if(payload.runtime)renderRuntime(payload.runtime);if(payload.download)renderModelDownload(payload.download)}}}}catch(e){if(!hasDashboardSession())return;await new Promise(resolve=>window.setTimeout(resolve,3000))}}}
 async function loadSettings(){const {settings}=await api("/api/v1/settings");$("offline-mode").checked=settings.offline_mode??false;$("preset").value=settings.personality_preset||"Johnny 5-inspired";$("state").value=settings.personality_state||"auto";$("intensity").value=settings.personality_intensity??75;$("humour").value=settings.humour_level??60;$("response-length").value=settings.response_length||"concise";for(const key of ["trait_curiosity","trait_humour","trait_enthusiasm","trait_sarcasm","trait_friendliness","trait_eccentricity"])$(key).value=settings[key]??({trait_curiosity:85,trait_humour:65,trait_enthusiasm:80,trait_sarcasm:30,trait_friendliness:90,trait_eccentricity:60}[key]);$("bot-login").value=settings.bot_login||"";$("model-id").value=settings.model||"";$("custom-instructions").value=settings.custom_instructions||"";$("action-execution-enabled").checked=settings.action_execution_enabled??false;$("action-allowlist-json").value=settings.action_allowlist_json||"[]";renderActionAllowlist();$("action-cooldown").value=settings.action_cooldown_seconds??60;$("stream-url").value=settings.stream_url||"ws://host.docker.internal:8080/";$("send-platform").value=settings.send_platform||"twitch";$("inference-timeout").value=settings.inference_timeout??90;$("stream-events-json").value=settings.stream_events_json||'{"Twitch":["ChatMessage","StreamOnline","StreamOffline"]}';$("event-response-events-json").value=settings.event_response_events_json||"{}";renderEventSubscriptions();$("temperature").value=settings.temperature??0.75;$("top-p").value=settings.top_p??0.9;$("top-k").value=settings.top_k??40;$("repeat-penalty").value=settings.repeat_penalty??1.1;$("num-ctx").value=settings.num_ctx??4096;$("num-predict").value=settings.num_predict??180;$("context-messages").value=settings.context_messages??20;$("max-pending-replies").value=settings.max_pending_replies??25;$("deduplicate-events").checked=settings.deduplicate_events??true;$("event-dedup-window").value=settings.event_dedup_window_seconds??10;$("stream-memory").checked=settings.stream_memory_enabled??false;$("stream-memory-max-topics").value=settings.stream_memory_max_topics??12;$("viewer-memory-enabled").checked=settings.viewer_memory_enabled??false;$("viewer-memory-retention").value=settings.viewer_memory_retention_days??0;$("proactive-enabled").checked=settings.proactive_enabled??false;$("proactive-quiet").value=settings.proactive_quiet_period_seconds??300;$("proactive-cooldown").value=settings.proactive_cooldown_seconds??900;$("proactive-hourly-cap").value=settings.proactive_max_per_hour??2;$("event-reactions-enabled").checked=settings.event_reactions_enabled??false;$("event-reaction-cooldown").value=settings.event_reaction_cooldown_seconds??120;$("event-reaction-hourly-cap").value=settings.event_reaction_max_per_hour??2}
 async function unlockDashboard(){
  const button=$("unlock");const token=$("token").value.trim();
@@ -876,10 +876,10 @@ async function unlockDashboard(){
   $("login-error").textContent="";
   // Start the live dashboard independently: a slow or broken optional overview must not leave it in its initial Checking state.
   void refreshLiveDashboard();
-  if(runtimePoll===null){runtimePoll=true;connectRuntimeEvents();window.setInterval(()=>{if(accessToken){void refresh();void refreshLiveDashboard()}},5000)}
+  if(runtimePoll===null){runtimePoll=true;connectRuntimeEvents();window.setInterval(()=>{if(hasDashboardSession()){void refresh();void refreshLiveDashboard()}},5000)}
   try{await refreshConfigurationOverview()}catch(error){console.warn("Configuration overview could not be refreshed:",error)}
   // Authentication is complete. Optional panels must never block dashboard access.
-  if(gpuTelemetryPoll===null)gpuTelemetryPoll=window.setInterval(()=>{if(accessToken)void refreshGpuTelemetry()},3000);
+  if(gpuTelemetryPoll===null)gpuTelemetryPoll=window.setInterval(()=>{if(hasDashboardSession())void refreshGpuTelemetry()},3000);
   void refresh();void refreshViewers();void refreshStreamerBotCapabilities();void refreshAnalytics();void refreshUpdateStatus();void refreshNetworkAllowlist();void refreshModelFiles();void refreshModelParameters();void refreshEmergencyStop();void refreshDiagnostics();void refreshBackups();void refreshBackupSchedule();void refreshPermissions();void refreshProfiles();void refreshProfileTemplates();void refreshSetup();void refreshPromptDrafts();void refreshCharacterProfile();void refreshHardware().then(()=>refreshGpuTelemetry());void refreshAdvancedSettings();
  }catch(error){
   $("login-error").textContent=error.message||"Could not authenticate with the backend.";
@@ -1207,7 +1207,7 @@ $("config-apply").onclick=async()=>{
  }catch(error){$("config-transfer-status").textContent="Import failed: "+error.message}
 };
 async function refreshGpuTelemetry(){
- if(!accessToken||$("dashboard").classList.contains("hidden"))return;
+ if(!hasDashboardSession()||$("dashboard").classList.contains("hidden"))return;
  const root=$("hardware-gpu-telemetry");
  try{
   const result=await api("/api/v1/hardware/telemetry");

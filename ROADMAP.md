@@ -2264,3 +2264,10 @@ The README now documents only the supported Docker dashboard. The legacy desktop
 - [x] Give the warning its own accessible status element, shown only after the dashboard confirms LAN access; preserve the full warning text and keep unrelated dashboard notices unchanged.
 - [x] Keep the warning aligned with the header content and stack its label/message on narrow screens.
 - [ ] Operator to verify the warning's placement and responsive layout in LAN mode, and confirm it is absent in token mode. No tests, builds, browser checks or deployment performed.
+
+### December 16, 2026 — LAN-mode live dashboard session handling
+
+- [x] Treat an explicitly detected LAN session as an authenticated dashboard session even though it intentionally has no bearer token.
+- [x] Allow the live operations snapshot, five-second dashboard refresh, GPU telemetry polling and runtime event stream to operate in LAN mode while preserving token checks for token mode.
+- [x] Centralise the session check so the dashboard does not silently remain in its initial “Checking…” state solely because LAN access has no token.
+- [ ] Operator to rebuild and confirm service, Streamer.bot, stream and GPU values populate in LAN mode. No tests, builds, browser checks or deployment performed.
