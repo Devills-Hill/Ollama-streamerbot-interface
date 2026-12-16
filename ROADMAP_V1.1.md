@@ -2,7 +2,7 @@
 
 **Status:** V1.1 implementation is complete on `develop`; all implementation checklist items are checked. The operator's test installation is on the V1.1 development build and has previously reported healthy, with Streamer.bot connected, event subscriptions acknowledged and capability discovery complete (6/6). The complete local regression run (`--all`) now passes: shell syntax checks PASS, full Python regression suite PASS, both exit codes 0 (report run `20261216T203755Z`). This confirms the outstanding addressed-reply prompt regression and the preceding reported test failures are resolved in the current tested checkout. Remaining work is browser-wide, live Streamer.bot/Twitch event, upgrade, backup/recovery and operator acceptance; automated regression validation is complete for this run. Not production-released.  
 **Target:** Make normal application setup and supported runtime configuration manageable from the dashboard, without requiring routine edits to `.env`, JSON, Python files or Docker Compose.  
-**Repository:** `fabianvdbussche-star/Ollama-streamerbot-interface`  
+**Repository:** `Devills-Hill/Ollama-streamerbot-interface`  
 **Policy:** Checklist items are marked complete only when their implementation is present in `develop`; validation status is tracked separately. Do not use GitHub Actions. Keep all remaining work in the validation checklist; do not deploy or run tests until explicitly requested.
 
 
@@ -1099,3 +1099,11 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Stack Character Identity editor fields, paired text areas, saved-character controls' surrounding content, and other `.grid` groups vertically.
 - [x] Make System workspace panels full-width and stack configuration overview and hardware metric grids, while retaining the intentional internal alignment of event subscription controls.
 - [ ] Operator to visually review the full dashboard, especially Character Identity, at desktop and mobile widths after rebuilding. No tests or deployment were run for this presentation-only change.
+
+
+### December 16, 2026 — Streamer.bot workspace presentation consistency
+
+- [x] Remove the fold-out accordion treatment from **Streamer.bot capabilities**; discovery content is now visible immediately in the same full-width card style as the rest of the workspace.
+- [x] Make **Guarded Streamer.bot actions** use the same always-visible heading, description and card structure instead of a second, visually inconsistent fold-out.
+- [x] Remove obsolete accordion styling for these two panels while preserving the separate event-category disclosure controls and Prompt Laboratory effective-prompt disclosures.
+- [x] Add a static UI contract preventing the Streamer.bot panels from regressing to fold-outs. Tests and browser visual acceptance have not been run; no deployment or merge to main.
