@@ -46,7 +46,7 @@ Before starting, make sure you have:
 - A Twitch bot account if you want the companion to read and send Twitch chat.
 - Sufficient disk space for the application, Docker images and GGUF model files.
 
-The current inference deployment is pinned to the **RTX 2070 SUPER**. The **Quadro P4000 is reserved for transcoding and is not selectable for inference**. GPU inference requires a working host driver and NVIDIA Container Toolkit; the project does not install or replace NVIDIA drivers.
+GPU inference is configurable. LocalCast AI discovers host GPUs by UUID and lets you select one or multiple devices, or use CPU-only inference. Only the selected UUIDs are exposed to the llama.cpp container; every unselected GPU remains outside that container. GPU inference requires a working host driver and NVIDIA Container Toolkit; LocalCast AI does not install or change drivers, OBS, desktop or host GPU assignments.
 
 ### First-time setup
 
@@ -63,13 +63,13 @@ The current inference deployment is pinned to the **RTX 2070 SUPER**. The **Quad
    cp .env.example .env
    ```
 
-3. Find the NVIDIA GPU UUIDs:
+3. Refresh the host GPU inventory:
 
    ```bash
-   nvidia-smi --query-gpu=name,uuid --format=csv
+   bash docker-detect-gpus.sh
    ```
 
-   Edit `.env` and set `NVIDIA_GPU_UUID` to the **RTX 2070 SUPER UUID**. Do not use the Quadro P4000 UUID.
+   This records GPU names, UUIDs and VRAM metadata for the dashboard. It does not assign devices or change host configuration. GPU selection is made later in **System → Hardware and inference settings**; `.env` does not pin a GPU.
 
 4. Configure the Streamer.bot address in `.env`:
 
@@ -86,7 +86,7 @@ The current inference deployment is pinned to the **RTX 2070 SUPER**. The **Quad
    bash docker-up.sh
    ```
 
-   The helper validates the Compose configuration and checks that the configured GPU UUID belongs to the RTX 2070 SUPER before starting. It starts the browser backend first. If no model is staged, you can use the dashboard's Model Manager to download one before starting inference.
+   The helper refreshes host GPU inventory, starts the browser backend, and applies the dashboard-saved inference configuration. Only explicitly selected GPU UUIDs are exposed to llama.cpp. If no model is staged, use the dashboard Model Manager to download one before starting inference.
 
 6. Open the dashboard at:
 
@@ -140,9 +140,7 @@ Automatic mode uses conservative recommendations. Manual mode lets you set the s
 bash docker-apply-inference.sh
 ```
 
-The helper validates the selected model and configured RTX 2070 SUPER, recreates **only the llama.cpp inference container**, waits for its health check and attempts to restore the previous known-good inference settings if the new configuration fails. It does not rebuild or restart the backend and does not delete either persistent volume.
-
-The Quadro P4000 is not selectable for inference.
+The helper validates every selected host GPU UUID, generates a temporary Compose override containing exactly those devices, recreates **only the llama.cpp inference container**, waits for its health check and attempts to restore the previous known-good inference settings if the new configuration fails. CPU-only mode sets `NVIDIA_VISIBLE_DEVICES=void` and adds no GPU device reservation. The backend and persistent volumes are not restarted or deleted.
 
 ### Update an installation
 
@@ -258,8 +256,9 @@ Never use `docker compose down -v` as a routine stop/update command. The `-v` op
 
 ### Hardware detection fails
 
-- Confirm the host can see the RTX 2070 SUPER with `nvidia-smi`.
-- Confirm `NVIDIA_GPU_UUID` in `.env` matches the RTX 2070 SUPER UUID, not the Quadro P4000.
+- Run `bash docker-detect-gpus.sh` on the host and refresh detection in **System → Hardware and inference settings**.
+- Confirm each selected UUID is present in `nvidia-smi --query-gpu=uuid,name,memory.total --format=csv`.
+- Confirm NVIDIA Container Toolkit is installed and configured for Docker when CUDA inference is selected.
 - Confirm NVIDIA Container Toolkit is installed and configured for Docker.
 - Refresh detection in **Configuration → Hardware & inference** after the backend is healthy.
 - Review `docker compose logs --tail=150 backend` for the underlying error.
