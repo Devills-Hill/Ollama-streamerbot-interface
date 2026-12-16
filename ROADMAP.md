@@ -4,6 +4,10 @@
 
 **Workflow boundary:** All development changes stay on `develop`. The operator's V1.1 test installation is updated through commit `593010d` and reports healthy; the latest Overview connection-log clarity refinement is deployed to the operator's test installation and visually confirmed. A local regression runner is available as `bash run-tests.sh`; execution remains deferred until explicitly requested. Remaining work is validation only and is tracked in `ROADMAP_V1.1.md`. Do not run tests or deploy until explicitly requested. No merge to `main` or GitHub Actions are used.
 
+### December 16, 2026 — Shareable split test reports
+
+The local test runner now writes a timestamped report directory under `test-results/`, with separate summary, environment, shell-check, Python-test and failure logs. It also creates a ZIP of the complete report and updates `test-results/latest-report.txt`. The summary explicitly tells the operator which files to send depending on pass/fail status. Report generation has not yet been executed; no test result is claimed.
+
 ### December 16, 2026 — Local regression test runner
 
 Added `bash run-tests.sh` on `develop`. The default `--all` mode runs the complete Python unittest discovery suite; `--ui` runs only the dashboard UI contract module. Both modes first syntax-check the host deployment/inference shell scripts. The runner is local and non-destructive: no GitHub Actions, Docker build/start, network access, deployment or application-data access. It has not been executed; tests remain deferred until explicitly requested.
