@@ -1,9 +1,19 @@
-# Number 5 — Version 1.1 Roadmap
+# LocalCast AI — Version 1.1 Roadmap
 
 **Status:** V1.1 implementation is complete on `develop`; all implementation checklist items are checked. The operator's test installation is on the V1.1 development build and has previously reported healthy, with Streamer.bot connected, event subscriptions acknowledged and capability discovery complete (6/6). The complete local regression run (`--all`) now passes: shell syntax checks PASS, full Python regression suite PASS, both exit codes 0 (report run `20261216T203755Z`). This confirms the outstanding addressed-reply prompt regression and the preceding reported test failures are resolved in the current tested checkout. Remaining work is browser-wide, live Streamer.bot/Twitch event, upgrade, backup/recovery and operator acceptance; automated regression validation is complete for this run. Not production-released.  
 **Target:** Make normal application setup and supported runtime configuration manageable from the dashboard, without requiring routine edits to `.env`, JSON, Python files or Docker Compose.  
 **Repository:** `fabianvdbussche-star/Ollama-streamerbot-interface`  
 **Policy:** Checklist items are marked complete only when their implementation is present in `develop`; validation status is tracked separately. Do not use GitHub Actions. Keep all remaining work in the validation checklist; do not deploy or run tests until explicitly requested.
+
+
+
+### December 16, 2026 — LocalCast AI product rebrand
+
+- [x] Adopt **LocalCast AI** as the product name and **Your stream. Your companion. Your rules.** as the product tagline.
+- [x] Update the dashboard document title, visible product lockup, control-centre label and README product identity on `develop`.
+- [x] Update public-facing README examples to describe the configured character and bot login rather than presenting the legacy Twitch account as a fixed product identity.
+- [ ] Continue the repository-wide branding audit across installer output, documentation, package metadata and user-facing runtime messages; preserve legacy storage/container/API identifiers where changing them would risk existing installations.
+- [ ] Verify the rebrand in the browser at desktop, tablet and mobile sizes as part of operator acceptance. No tests or deployment performed for this branding pass.
 
 ## Additional release-acceptance gates
 
