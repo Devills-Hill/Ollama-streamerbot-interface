@@ -69,6 +69,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self._lifecycle_lock = threading.RLock()
         self._inference_lock = threading.Lock()
         self._logs: list[str] = []
+        self._activity: list[dict[str, str]] = []
         self._last_error = ""
         self._last_error_at = ""
         self._handled_events = 0
@@ -281,6 +282,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 "last_error": self._last_error,
                 "last_error_at": self._last_error_at,
                 "recent_logs": list(self._logs[-30:]),
+                "recent_activity": [dict(item) for item in self._activity[-80:]],
             }
 
     @staticmethod
@@ -322,6 +324,17 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             self._offline_outputs = self._offline_outputs[-20:]
         self._record_usage(record_offline_preview)
         self._log("OFFLINE TEST — would have sent " + preview)
+
+    def _record_activity(self, message: str, category: str = "bot") -> None:
+        """Keep a bounded, message-content-free timeline of meaningful bot activity."""
+        entry = {
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "category": str(category)[:24],
+            "message": " ".join(str(message).split())[:240],
+        }
+        with self._lock:
+            self._activity.append(entry)
+            self._activity = self._activity[-200:]
 
     def _log(self, message: str) -> None:
         safe = str(message)[:500]
@@ -1038,6 +1051,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 ):
                     with self._lock:
                         self._event_reactions_sent += 1
+                    self._record_activity(
+                        f"Reacted to {source}.{event_type}: {answer}", "event"
+                    )
                     self._log(
                         f"Optional {category} event reaction captured in Offline test mode."
                         if offline_mode or self.settings_provider().get("offline_mode") is True
@@ -1357,6 +1373,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             if generation != self.session_generation:
                 return
             self._handled_events += 1
+        if "chatmessage" not in event_name:
+            self._record_activity(f"Received {source}.{event_type} event.", "event")
         if offline_mode and ("streamonline" in event_name or "streamoffline" in event_name):
             # Lifecycle test events may exercise reaction templates, but never
             # mutate real stream state or clear persistent conversation data.
@@ -1448,7 +1466,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             text, re.IGNORECASE,
         ))
         if mentioned:
+            self._record_activity(f"{display} addressed the bot; queued a chat reply.", "chat")
             self._queue_reply(display, text, settings, generation, viewer_id)
+        else:
+            self._record_activity(f"Chat message received from {display}; no reply requested.", "chat")
 
     def _model_id(self, settings: dict[str, Any]) -> str:
         response = requests.get(self.llama_url + "/models", timeout=5)
@@ -1838,6 +1859,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             except (OSError, ValueError) as exc:
                 self._log(f"Could not update private viewer conversation memory: {type(exc).__name__}.")
         if send_to_chat and not offline_mode:
+            self._record_activity(f"Replied to {display} in chat ({len(chunks)} message chunk(s)).", "chat")
             self._log(f"Number 5 sent a reply in {len(chunks)} chat message chunk(s).")
         elif send_to_chat:
             self._log("Offline test reply generated; nothing was sent to chat.")
