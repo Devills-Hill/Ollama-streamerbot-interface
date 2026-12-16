@@ -7,8 +7,49 @@ import unittest
 class WebUIContractTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.html = (Path(__file__).resolve().parents[1] / "web" / "index.html").read_text(encoding="utf-8")
+        root = Path(__file__).resolve().parents[1] / "web"
+        cls.index_html = (root / "index.html").read_text(encoding="utf-8")
+        cls.css = (root / "assets" / "css" / "app.css").read_text(encoding="utf-8")
+        cls.tokens = (root / "assets" / "css" / "tokens.css").read_text(encoding="utf-8")
+        cls.ui_core = (root / "assets" / "js" / "ui-core.js").read_text(encoding="utf-8")
+        cls.event_guidance = (root / "assets" / "js" / "event-guidance.js").read_text(encoding="utf-8")
+        cls.app_js = (root / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        # Preserve combined-source assertions while checking external production assets separately.
+        nl = chr(10)
+        cls.html = cls.index_html + nl + "<style>" + nl + cls.tokens + cls.css + nl + "</style>" + nl + "<script>" + nl + cls.ui_core + cls.event_guidance + cls.app_js + nl + "</script>"
 
+    def test_dashboard_assets_are_external_and_loaded_in_dependency_order(self):
+        for asset in (
+            'href="/assets/css/tokens.css"',
+            'href="/assets/css/app.css"',
+            'src="/assets/js/ui-core.js"',
+            'src="/assets/js/event-guidance.js"',
+            'src="/assets/js/app.js"',
+        ):
+            self.assertIn(asset, self.index_html)
+        self.assertNotRegex(self.index_html, r"<style\\b")
+        self.assertNotRegex(self.index_html, r"<script\\s*>")
+
+    def test_event_catalog_search_filter_and_source_bulk_controls_preserve_reaction_choices(self):
+        for token in ("event-catalog-search", "event-catalog-source", "event-catalog-enabled-only", "Listen to all", "Stop all"):
+            self.assertIn(token, self.app_js)
+        self.assertIn("Existing React choices and reaction guidance will not be changed.", self.app_js)
+        self.assertIn('responseCheckbox.setAttribute("aria-label"', self.app_js)
+        self.assertIn('input.dispatchEvent(new Event("change",{bubbles:true}))', self.app_js)
+        self.assertIn("Search and filters affect only this view", self.app_js)
+
+    def test_dashboard_assets_have_safe_static_serving_route(self):
+        source = (Path(__file__).resolve().parents[1] / "webapp.py").read_text(encoding="utf-8")
+        self.assertIn('self.path.startswith("/assets/")', source)
+        self.assertIn('asset_root = (Path(__file__).parent / "web" / "assets").resolve()', source)
+        self.assertIn("asset_root not in asset_path.parents", source)
+        self.assertIn('"X-Content-Type-Options", "nosniff"', source)
+
+    def test_shared_ui_helpers_and_event_guidance_are_separate_assets(self):
+        self.assertIn("window.LocalCastUI.setStatus", self.app_js)
+        self.assertIn("window.LocalCastEventGuidance", self.event_guidance)
+        self.assertIn("role", self.ui_core)
+        self.assertIn("--ui-color-page", self.tokens)
     def test_localcast_ai_product_brand_is_visible(self):
         self.assertIn("<title>LocalCast AI</title>", self.html)
         self.assertIn("<h1>LocalCast AI</h1>", self.html)
@@ -122,7 +163,7 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn("Existing React choices and guidance are preserved when listening is turned off.", self.html)
         self.assertIn('responseHeading.title="Allow an AI response after this event is received. Requires On."', self.html)
         self.assertIn('How should the bot react to this event?', self.html)
-        self.assertIn("const suggestedGuidance=describeEventReaction(source,name)", self.html)
+        self.assertIn("const suggestedGuidance=window.LocalCastEventGuidance.describeEventReaction(source,name)", self.html)
         self.assertIn('return eventKey&&typeof events[eventKey]==="string"?events[eventKey]:null', self.html)
         self.assertIn('guidance.value=typeof savedGuidance==="string"?savedGuidance:suggestedGuidance', self.html)
         self.assertIn("events[eventKey]=value", self.html)
