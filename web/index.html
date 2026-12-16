@@ -1139,7 +1139,7 @@ async function refreshHardware(){
    "Container memory limit: "+(h.memory.container_limit_bytes?Math.round(h.memory.container_limit_bytes/1024/1024)+" MiB":"unavailable"),
    "GPU: "+h.gpu.name+(h.gpu.memory_mb?" · "+h.gpu.memory_mb+" MiB":""),
    "GPU source: "+h.gpu.source,
-   h.selected_model?"Selected GGUF: "+h.selected_model.name+" · "+(h.selected_model.architecture||"unknown")+" · "+(h.selected_model.quantization||"unknown")+" · context "+(h.selected_model.context_length||"unknown"):"No selected GGUF metadata available.",
+   result.selected_model?"Selected GGUF: "+result.selected_model.name+" · "+(result.selected_model.architecture||"unknown")+" · "+(result.selected_model.quantization||"unknown")+" · context "+(result.selected_model.context_length||"unknown"):"No selected GGUF metadata available.",
    "",
    "Recommendation: "+h.recommendations.backend_mode+" · "+h.recommendations.cpu_threads+" CPU threads · "+h.recommendations.gpu_layers+" GPU layers · context "+h.recommendations.context_size+" · parallel "+h.recommendations.parallel,
    h.recommendations.reason,
