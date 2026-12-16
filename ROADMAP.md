@@ -2179,3 +2179,8 @@ Removed the final fold-out behaviour from the Streamer.bot workspace: event-sour
 ### December 16, 2026 — Hardware detection dashboard response fix
 
 Fixed the Hardware & inference dashboard response parsing. The `/api/v1/hardware` endpoint wraps detected CPU, memory, GPU and recommendations in `hardware`, while desired/applied settings, selected-model metadata and warnings are top-level snapshot fields. The UI now reads each from the correct location, validates the response before rendering and reports incomplete data clearly. Added a static UI regression contract; tests and live hardware verification remain pending.
+
+
+### December 16, 2026 — README documentation overhaul
+
+Rewrote README.md into a readable public-facing guide with a contents list, clear Docker-first setup, separated legacy desktop path, concise workspace map, hardware/inference instructions, Streamer.bot connection, character and viewer-memory behaviour, security/network guidance, backup/restore, troubleshooting and developer test instructions. Removed stale product identity and mixed navigation references; retained compatibility-sensitive storage identifiers where they explain existing installations. V1.1 is clearly identified as development work, not a stable release. Command/UI verification and operator acceptance remain outstanding; no tests, deployment, main merge or GitHub Actions.
