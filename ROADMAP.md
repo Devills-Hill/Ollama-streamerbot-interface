@@ -2326,3 +2326,10 @@ The README now documents only the supported Docker dashboard. The legacy desktop
 - [x] Hide the notice completely while empty and render non-empty status/error feedback as ordinary inline text without a fixed position, panel background, border, shadow or backdrop blur.
 - [x] Preserve the existing accessible live-status element and all JavaScript feedback assignments so errors and action confirmations remain available.
 - [x] Add a static UI contract preventing the floating notice treatment from returning. Tests and browser visual acceptance have not been run; no deployment or merge to `main`.
+
+
+### December 17, 2026 — Match bot activity timeline panel styling
+
+- [x] Apply the same dark inset log surface used by **What the bot is doing** to the **What happened** activity timeline, including its background, border, rounded corners, padding, scroll bounds and minimum height.
+- [x] Preserve the timeline's existing grid rows, timestamps, responsive layout and empty state.
+- [x] Add a UI contract to keep both dashboard activity panels visually consistent. Tests and browser visual acceptance have not been run; no deployment or merge to `main`.
