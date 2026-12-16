@@ -43,7 +43,7 @@ class UpdateManagerTests(unittest.TestCase):
         script = (repository / "docker-deploy.sh").read_text(encoding="utf-8")
         ignore = (repository / ".gitignore").read_text(encoding="utf-8")
         self.assertIn('if [[ "${1:-}" == "--recover" ]]', script)
-        self.assertIn("interrupted deployment was detected", script)
+        self.assertIn("interrupted or invalid deployment state was detected", script)
         self.assertIn("write_deploy_state deploying", script)
         self.assertIn("write_deploy_state rolled_back", script)
         self.assertIn("write_deploy_state healthy", script)
