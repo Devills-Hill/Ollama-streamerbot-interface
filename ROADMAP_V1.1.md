@@ -1084,3 +1084,10 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Remove the decorative “LOCALCAST AI / CONTROL” pseudo-element above the dashboard navigation; it duplicated the product identity and visually crowded the sidebar.
 - [x] Keep the primary LocalCast AI header branding intact.
 - [ ] Operator to visually confirm the sidebar spacing on desktop and mobile after rebuilding. No tests or deployment were run for this presentation-only change.
+
+
+### December 16, 2026 — Stack Streamer.bot event categories vertically
+
+- [x] Change the event subscription category container from an auto-fitting multi-column grid to a single full-width column, so categories such as “Streamer.bot and events” and “Other” appear one below another.
+- [x] Preserve each category's existing collapsible behaviour, event controls, counts and subscription/response settings.
+- [ ] Operator to visually confirm the stacked layout after rebuilding. No tests or deployment were run for this presentation-only change.
