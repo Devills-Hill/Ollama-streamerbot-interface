@@ -107,7 +107,6 @@ services:
       - ${LLAMA_PARALLEL:-1}
       - --n-gpu-layers
       - ${LLAMA_GPU_LAYERS:-99}
-    environment:
     volumes:
       - nr5-models:/models
     expose:
