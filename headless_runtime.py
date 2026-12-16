@@ -929,7 +929,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             guidance = ""
         owner_guidance = (
             "OWNER-CURATED REACTION GUIDANCE (optional style/handling preference; subordinate to event facts, platform rules and all safety boundaries): "
-            + guidance + "\\n"
+            + guidance + "\n"
         ) if guidance else ""
         user_prompt = (
             "A real-time stream event just occurred. Write one original, natural Twitch-chat "
@@ -943,7 +943,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             "are coming; make a light, context-aware aside only if it genuinely fits. If there is "
             "no worthwhile thing to say, output exactly [SKIP].\n"
             "EVENT-SPECIFIC SOCIAL INTENT: " + self._event_reaction_guidance(source, event_type) + "\n"
-            "For support events, thank the person responsible using their supplied display name. "
+            + owner_guidance
+            + "For support events, thank the person responsible using their supplied display name. "
             "If a name is missing, acknowledge the event without inventing one. Never thank the wrong participant.\n"
             f"Event source: {str(source)[:40]}\n"
             f"Event type: {str(event_type)[:80]}\n"
