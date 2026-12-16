@@ -1,0 +1,28 @@
+# Dashboard asset structure and stylesheet audit
+
+The browser dashboard is served by the Python backend from `web/`. Static assets are exposed read-only under `/assets/`; the handler resolves every requested path beneath `web/assets`, permits CSS and JavaScript only, rejects traversal/symlink escapes, and sets `X-Content-Type-Options: nosniff`.
+
+## Frontend files
+
+- `index.html` — dashboard structure, navigation and workspace markup.
+- `assets/css/tokens.css` — shared design tokens; load before component styles.
+- `assets/css/app.css` — dashboard shell, workspace components, responsive rules and feature-specific presentation.
+- `assets/js/ui-core.js` — shared status and assistive-technology announcement helpers.
+- `assets/js/event-guidance.js` — Streamer.bot event descriptions and default reaction suggestions.
+- `assets/js/app.js` — dashboard controller, API calls, workspace rendering and feature interactions.
+
+Scripts are classic scripts and intentionally load in dependency order: shared helpers, event guidance, then the dashboard controller. This preserves the existing global controller contract while allowing further feature modules to be extracted without changing API or DOM contracts. Docker already copies the complete `web/` directory, so no additional image build instruction is required.
+
+## UI-02 stylesheet consolidation record
+
+- The original inline stylesheet has been extracted to `assets/css/app.css`; the token block is isolated in `assets/css/tokens.css`.
+- Exact duplicate selector/declaration rules in the same CSS context were removed (11 copies). No differing declaration blocks were merged because the order of the remaining overrides is currently part of the responsive and workspace-specific cascade.
+- Current source inventory after exact duplicate removal: 451 flat style rules, 262 distinct selector strings, 91 selector strings with multiple definitions. The most repeated are `#dashboard>.tabs` (14), `.system-nav-group>button` (12), `.workspace-subnav` (11), `.system-nav-group>span` (11), and the desktop main-content shell (8).
+- The remaining repeated selector families are mapped to these owners: application shell/sidebar; System workspace grid and intro; shared cards/controls; event selector; header/search/LAN warning; and responsive navigation overrides.
+- Full selector-family consolidation is intentionally still open: collapsing variants without a browser baseline risks changing specificity, breakpoint behaviour, and the final winning declaration. The remaining rules are retained in their original order pending visual acceptance.
+
+## UI interaction conventions introduced
+
+- Shared workspace headings, introductory copy, action rows, secondary buttons and visible keyboard focus use common component rules in `app.css`.
+- `ui-core.js` exposes status/announcement helpers. Status changes use a polite live region rather than a floating notification bar.
+- Events & reactions provides event/source search, source filtering, enabled-only filtering and source-scoped Listen to all / Stop all actions. Bulk actions are confirmed and modify only On (listening); they do not enable or disable React or alter reaction guidance.
