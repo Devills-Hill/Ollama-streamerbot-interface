@@ -1121,7 +1121,7 @@ def read_recent_audit_events(limit: int = 80) -> list[dict]:
             item = json.loads(line)
             event = item.get("event") if isinstance(item, dict) else None
             timestamp = item.get("timestamp") if isinstance(item, dict) else None
-            if isinstance(event, str) and re.fullmatch(r"[a-z][a-z0-9_]{1,63}", event) and isinstance(timestamp, str):
+            if isinstance(event, str) and re.fullmatch(r"[a-z][a-z0-9_]{1,63}", event) and isinstance(timestamp, str) and len(timestamp) <= 64:
                 events.append({"timestamp": timestamp, "event": event})
         except (ValueError, TypeError):
             continue
