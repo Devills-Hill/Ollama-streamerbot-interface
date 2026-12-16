@@ -78,9 +78,9 @@ HARDWARE_SETTINGS="$(docker compose exec -T backend python -c '
 from pathlib import Path
 from hardware_detection import read_hardware_settings
 settings = read_hardware_settings(Path("/data"))
-print("|".join(str(settings[key]) for key in ("tuning_mode", "backend_mode", "cpu_threads", "gpu_layers", "context_size", "parallel")))
+print("|".join([str(settings[key]) for key in ("tuning_mode", "backend_mode", "cpu_threads", "gpu_layers", "context_size", "parallel")] + [",".join(settings.get("inference_gpu_uuids", []))]))
 ' 2>/dev/null)" || fail "Could not read validated hardware settings from the backend data volume."
-IFS='|' read -r HARDWARE_TUNING HARDWARE_MODE HARDWARE_THREADS HARDWARE_GPU_LAYERS HARDWARE_CONTEXT HARDWARE_PARALLEL <<< "$HARDWARE_SETTINGS"
+IFS='|' read -r HARDWARE_TUNING HARDWARE_MODE HARDWARE_THREADS HARDWARE_GPU_LAYERS HARDWARE_CONTEXT HARDWARE_PARALLEL HARDWARE_GPU_UUIDS <<< "$HARDWARE_SETTINGS"
 [[ "$HARDWARE_THREADS" =~ ^[0-9]+$ && "$HARDWARE_GPU_LAYERS" =~ ^[0-9]+$ && "$HARDWARE_CONTEXT" =~ ^[0-9]+$ && "$HARDWARE_PARALLEL" =~ ^[1-4]$ ]] || fail "Dashboard hardware settings are invalid."
 
 docker compose exec -T backend python -c '
@@ -301,9 +301,9 @@ from pathlib import Path
 from hardware_detection import mark_hardware_applied
 mark_hardware_applied(Path("/data"), {
     "tuning_mode": sys.argv[1], "backend_mode": sys.argv[2], "cpu_threads": int(sys.argv[3]),
-    "gpu_layers": int(sys.argv[4]), "context_size": int(sys.argv[5]), "parallel": int(sys.argv[6]),
+    "gpu_layers": int(sys.argv[4]), "context_size": int(sys.argv[5]), "parallel": int(sys.argv[6]), "inference_gpu_uuids": sys.argv[7].split(",") if sys.argv[7] else [],
 })
-' "$HARDWARE_TUNING" "$HARDWARE_MODE" "$LLAMA_THREADS" "$LLAMA_GPU_LAYERS" "$LLAMA_CONTEXT_SIZE" "$LLAMA_PARALLEL"
+' "$HARDWARE_TUNING" "$HARDWARE_MODE" "$LLAMA_THREADS" "$LLAMA_GPU_LAYERS" "$LLAMA_CONTEXT_SIZE" "$LLAMA_PARALLEL" "$HARDWARE_GPU_UUIDS"
 else
   # Do not leave an old model serving when the configured model is missing or
   # invalid. The dashboard remains available for the first model download.
