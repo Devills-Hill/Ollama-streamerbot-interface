@@ -1429,7 +1429,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             self._maybe_react_to_event(source, event_type, self.session_generation, data)
             self._log("Stream ended; pending addressed-chat replies and temporary stream context were discarded.")
             return
-        if "chatmessage" not in event_name:
+        if route != "chat":
             self._remember_stream_context("", source, event_type, generation)
             self._maybe_react_to_event(source, event_type, generation, data)
             return
