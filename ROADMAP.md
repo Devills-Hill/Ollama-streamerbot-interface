@@ -2281,17 +2281,17 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 
 ### December 17, 2026 — Legacy desktop/Tkinter retirement
 
-- [x] Disable the old Tkinter application launch path; invoking `streamerbot_ai.py` now exits with a clear retirement message and directs users to the browser dashboard.
 - [x] Remove the obsolete interactive Linux desktop installer (`install.sh`), including its Tk/Tkinter, local virtual-environment and desktop-launch setup flow.
+- [x] Remove the Tkinter GUI implementation, tooltip widget, desktop window class and all Tkinter imports/shims from `streamerbot_ai.py`; direct execution now exits with a clear retirement message.
 - [x] Confirm the production Docker image and `requirements.txt` do not package or declare Tkinter; keep the browser/headless runtime as the only supported application path.
 - [x] Retain `migrate-desktop.sh` as a one-time, source-preserving compatibility importer for legacy settings and optional GGUF files. It imports only validated preferences, does not transfer secrets/action permissions/desktop paths/GPU selections, and no longer injects the former hard-coded bot login or fixed GPU instructions.
 - [x] Document the supported migration path and clarify that the importer is not an installer or desktop launcher.
-- [x] Add source-level regression contracts for the retired installer/launcher, Docker entrypoint boundary and retained migration path. Tests have not been run.
-- [ ] Migrate remaining regression tests and required domain helpers away from `streamerbot_ai.py`; then remove the compatibility module, its Tkinter import shim and all window/widget code.
+- [x] Add source-level regression contracts for the removed GUI/imports, retired installer, Docker entrypoint boundary and retained migration path. Tests have not been run.
+- [ ] Migrate remaining regression tests and required domain helpers away from `streamerbot_ai.py`; then remove the headless compatibility module itself.
 - [ ] Finish repository-wide stale-reference audit, migrate historical documentation where appropriate, and verify no unsupported desktop setup/launch instructions remain.
 - [x] Preserve Docker data/model volume names and the existing desktop settings/model source files; no data deletion or volume rename is part of retirement.
 
-**Status:** The user-facing desktop launch/install paths are retired, but full source retirement is intentionally not claimed. `streamerbot_ai.py` remains a temporary compatibility surface because existing tests still import its domain helpers; deleting it before migrating those tests would remove regression coverage and risk shared behaviour. The one-time data importer remains deliberately available; it replaces the destination settings file, so existing Docker data must be backed up first. New changes stay on `develop`; no tests, builds, deployment or GitHub Actions were run.
+**Status:** The desktop GUI, Tkinter imports and installer are removed. `streamerbot_ai.py` remains only as a temporary headless compatibility module because existing regression tests still import its domain helpers; its final removal requires migrating those tests and shared behaviours. The one-time data importer remains deliberately available; it replaces the destination settings file, so existing Docker data must be backed up first. New changes stay on `develop`; no tests, builds, deployment or GitHub Actions were run.
 
 
 ### December 16, 2026 — Live read-only GPU monitoring
