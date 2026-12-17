@@ -1,3 +1,10 @@
+### December 17, 2026 — Event cooldown dispatch regression coverage
+
+- [x] Add a runtime-dispatch regression that delivers one configured `Twitch.UpcomingAd` event and verifies a repeated case-insensitive event is blocked by its saved 900-second per-event cooldown.
+- [x] Add a focused assertion that the cooldown policy reads the current settings snapshot on each lookup, so a saved value change is not cached by the policy helper.
+- [x] Remove the retired global event cooldown/hourly-cap bounds from the active settings validation inventory.
+- [ ] Execute the focused regression and full suite; verify the settings API save/reload path and live Streamer.bot event identity. No tests, builds, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — UpcomingAd cooldown apply contract
 
 - [x] Classify `event_reaction_cooldowns_json` as a next-event setting so the settings inventory accurately reports when per-event cooldown edits take effect.
