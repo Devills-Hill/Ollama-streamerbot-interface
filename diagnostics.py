@@ -5,6 +5,7 @@ from collections import deque
 from datetime import datetime, timezone
 import math
 import os
+import json
 import re
 from pathlib import Path
 import shutil
@@ -52,26 +53,48 @@ def _resource_snapshot(data_dir: Path, model_dir: Path) -> dict:
     return resources
 
 
-def _recent_audit_events(audit_file: Path, limit: int = 20) -> list[dict]:
+def _recent_audit_events(audit_file: Path, limit: int = 20, max_bytes: int = 256 * 1024) -> list[dict]:
+    """Read only a bounded tail of the audit log; diagnostics must stay cheap on long-lived installs."""
     events = deque(maxlen=limit)
+    flags = os.O_RDONLY | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NOFOLLOW", 0)
+    descriptor = None
     try:
-        info = audit_file.lstat()
-        if not stat.S_ISREG(info.st_mode) or audit_file.is_symlink():
+        descriptor = os.open(audit_file, flags)
+        info = os.fstat(descriptor)
+        if not stat.S_ISREG(info.st_mode):
             return []
-        with audit_file.open("r", encoding="utf-8") as handle:
-            for line in handle:
-                try:
-                    record = __import__("json").loads(line)
-                except (ValueError, TypeError):
-                    continue
-                if not isinstance(record, dict):
-                    continue
-                event = record.get("event")
-                timestamp = record.get("timestamp")
-                if isinstance(event, str) and len(event) <= 80:
-                    events.append({"timestamp": timestamp if isinstance(timestamp, str) else "", "event": event})
-    except OSError:
+        start = max(0, info.st_size - max_bytes)
+        with os.fdopen(descriptor, "rb") as handle:
+            descriptor = None
+            handle.seek(start)
+            raw = handle.read(max_bytes)
+        if start:
+            # The first line may begin before the bounded tail; discard it.
+            newline = raw.find(b"\\n")
+            if newline < 0:
+                return []
+            raw = raw[newline + 1:]
+        for line in raw.splitlines():
+            if not line or len(line) > 16 * 1024:
+                continue
+            try:
+                record = json.loads(line)
+            except (ValueError, TypeError, UnicodeDecodeError):
+                continue
+            if not isinstance(record, dict):
+                continue
+            event = record.get("event")
+            timestamp = record.get("timestamp")
+            if isinstance(event, str) and len(event) <= 80:
+                events.append({
+                    "timestamp": timestamp if isinstance(timestamp, str) and len(timestamp) <= 64 else "",
+                    "event": event,
+                })
+    except (OSError, ValueError):
         return []
+    finally:
+        if descriptor is not None:
+            os.close(descriptor)
     return list(events)
 
 
