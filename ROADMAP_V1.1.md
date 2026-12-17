@@ -1383,3 +1383,11 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Create [`ROADMAP_UI.md`](ROADMAP_UI.md) as the dedicated ordered plan for the dashboard-wide UI improvements identified in the source review. Work will be implemented and accepted one item at a time; the new roadmap's individual work items remain open.
 
 - [x] Keep static UI contract coverage aligned with the extracted frontend assets; no test execution performed. See [`ROADMAP_UI.md`](ROADMAP_UI.md).
+
+
+### December 17, 2026 — Global settings search reliability
+
+- [x] Expand global search beyond explicit label associations to accessible names, nested labels, placeholders, control text, descriptions, IDs and workspace names.
+- [x] Include buttons and controls across workspaces; add keyboard result navigation and a predictable single-column dropdown.
+- [x] Add source-level regression contract. Tests and browser verification have not been run.
+- [ ] Operator acceptance across desktop/tablet/mobile remains outstanding.
