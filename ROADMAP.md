@@ -1,3 +1,8 @@
+### December 17, 2026 — Disabled-control cascade cleanup
+
+- [x] Remove the superseded low-opacity disabled-button declaration; retain the final explicit disabled state with readable text, surface and border.
+- [x] Refresh dashboard asset cache to `20261217-38`. Browser/contrast acceptance remains deferred.
+
 ### December 17, 2026 — Non-destructive Streamer.bot event discovery
 
 - [x] Retain the last valid dynamically discovered event catalog when GetEvents is unavailable or malformed instead of replacing it with an empty list.
