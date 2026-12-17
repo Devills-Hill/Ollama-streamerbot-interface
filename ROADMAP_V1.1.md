@@ -1391,3 +1391,10 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Include buttons and controls across workspaces; add keyboard result navigation and a predictable single-column dropdown.
 - [x] Add source-level regression contract. Tests and browser verification have not been run.
 - [ ] Operator acceptance across desktop/tablet/mobile remains outstanding.
+
+
+### December 17, 2026 — Headless helper extraction
+
+- [x] Extract chat-message chunking into `chat_message_utils.py` and migrate its pure unit tests off the legacy compatibility module.
+- [x] Extract the secret-conscious Streamer.bot capability formatter into `streamerbot_diagnostics.py` and migrate its tests off the legacy module.
+- [ ] Continue migrating the remaining legacy test and shared-domain dependencies before deleting `streamerbot_ai.py`. No tests or deployment run.
