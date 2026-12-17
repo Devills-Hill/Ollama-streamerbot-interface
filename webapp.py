@@ -66,7 +66,7 @@ from network_access import client_allowed, read_allowed_networks, save_allowed_n
 from model_parameters import (apply_model_parameters, export_all_model_parameters, read_model_parameters, replace_all_model_parameters, save_model_parameters, selected_model_path, validate_model_parameter_bundle)
 from migration_manager import apply_migrations, migration_status
 
-LOG = logging.getLogger("saint-web")
+LOG = logging.getLogger("localcast-ai-web")
 DATA_DIR = Path(os.environ.get("APP_DATA_DIR", "/data"))
 SETTINGS_FILE = DATA_DIR / "settings.json"
 VIEWER_MEMORY_FILE = DATA_DIR / "viewer_memory.json"
