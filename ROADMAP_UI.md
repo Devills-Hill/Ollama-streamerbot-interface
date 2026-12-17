@@ -1,3 +1,5 @@
+> December 17, 2026 UI-04/UI-06 viewer-memory result follow-up: viewer profile loading now reports a concise count/error status without announcing full owner-only records; the timeline separately announces loading, invalid ID, matching/retained turn counts and failures, and marks its results busy during retrieval. Browser/privacy/screen-reader acceptance remains open.
+
 > December 17, 2026 UI-06 dynamic disabled-control follow-up: Start/Stop chatbot, Streamer.bot connection save, emergency-stop management and backup creation now reference their live status/explanation regions with `aria-describedby`. Hardware, model, setup and event controls retain their existing explanations. Browser/keyboard/screen-reader acceptance remains open.
 
 > December 17, 2026 UI-06 guarded-action safety follow-up: the Execute control now stays disabled until an enabled discovered action is selected, its exact ID is allowlisted, and the exact `RUN <id>` confirmation is typed. The adjacent explanation identifies the missing prerequisite; successful requests clear the confirmation. Backend safety checks remain authoritative. Browser/operator acceptance remains open.
