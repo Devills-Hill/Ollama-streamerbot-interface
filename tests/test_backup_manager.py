@@ -125,6 +125,35 @@ class BackupManagerTests(unittest.TestCase):
             restore_backup(root, snapshot["filename"])
             self.assertEqual(allowlist.read_text(encoding="utf-8"), '{"cidrs":["198.51.100.0/24"]}')
 
+    def test_restore_rolls_back_original_data_if_snapshot_install_fails(self):
+        from unittest.mock import patch
+        import backup_manager
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            settings = root / "settings.json"
+            settings.write_text('{"value":"before"}', encoding="utf-8")
+            snapshot = create_backup(root)
+            settings.write_text('{"value":"current"}', encoding="utf-8")
+            (root / "current-only.json").write_text('{"keep":true}', encoding="utf-8")
+
+            original_replace = os.replace
+
+            def fail_snapshot_install(source, destination):
+                source_path = Path(source)
+                destination_path = Path(destination)
+                if source_path.parent.name.startswith(".restore-stage-") and destination_path.parent == root:
+                    raise OSError("simulated snapshot install failure")
+                return original_replace(source, destination)
+
+            with patch.object(backup_manager.os, "replace", side_effect=fail_snapshot_install):
+                with self.assertRaisesRegex(OSError, "simulated snapshot install failure"):
+                    restore_backup(root, snapshot["filename"])
+
+            self.assertEqual(json.loads(settings.read_text(encoding="utf-8")), {"value": "current"})
+            self.assertEqual(json.loads((root / "current-only.json").read_text(encoding="utf-8")), {"keep": True})
+            self.assertTrue((root / "backups" / snapshot["filename"]).exists())
+
     def test_restore_rejects_unknown_backup_without_mutating_data(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
