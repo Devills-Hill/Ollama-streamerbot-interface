@@ -1,3 +1,12 @@
+### December 17, 2026 — Announce guarded action workflow outcomes
+
+- [x] Add a concise polite status region separate from the structured action-result output.
+- [x] Announce local allowlist additions/removals and distinguish unsaved local edits from persisted settings.
+- [x] Announce action cooldown save progress, success and failure.
+- [x] Announce explicitly confirmed action request progress and its returned success/failure while keeping the detailed result separate.
+- [x] Increment the shared frontend asset version to `20261217-18`.
+- [ ] Browser and assistive-technology acceptance remains deferred; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Expose model discovery busy state
 
 - [x] Set `aria-busy` on the model repository workspace while searching or inspecting and clear it in every success/error path.
