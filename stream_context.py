@@ -150,7 +150,7 @@ def is_question_like(message: str) -> bool:
     if not text:
         return False
     return text.endswith("?") or bool(re.match(
-        r"^(?:what|why|how|when|where|who|which|can|could|would|should|is|are|am|do|does|did|will|has|have)\\b",
+        r"^(?:what|why|how|when|where|who|which|can|could|would|should|is|are|am|do|does|did|will|has|have)\b",
         text,
     )) or any(cue in text for cue in ("anyone know", "can someone explain", "i wonder if"))
 
