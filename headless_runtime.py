@@ -130,6 +130,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self.proactive_times: list[float] = []
         self.event_reaction_times: list[float] = []
         self.event_reaction_last_by_key: dict[str, float] = {}
+        # Reserve an event while its reaction is being generated/delivered. A
+        # failed attempt must not consume the configured post-delivery cooldown.
+        self.event_reaction_in_flight: set[str] = set()
         self.proactive_worker: threading.Thread | None = None
         self._proactive_sent = 0
         self._event_reactions_sent = 0
@@ -1073,12 +1076,14 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 return
             event_key = event_reaction_cooldown_key(source, event_type)
             last_event_reaction = self.event_reaction_last_by_key.get(event_key, 0.0)
+            if event_key in self.event_reaction_in_flight:
+                self._log(f"Event reaction skipped for {source}.{event_type}: an identical reaction is already in progress.")
+                return
             if cooldown > 0 and last_event_reaction and now - last_event_reaction < cooldown:
                 remaining = max(1, int(cooldown - (now - last_event_reaction)))
                 self._log(f"Event reaction skipped for {source}.{event_type}: event cooldown has {remaining}s remaining.")
                 return
-            if cooldown > 0:
-                self.event_reaction_last_by_key[event_key] = now
+            self.event_reaction_in_flight.add(event_key)
             generation = self.session_generation
 
         def send() -> None:
@@ -1132,6 +1137,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 ):
                     with self._lock:
                         self._event_reactions_sent += 1
+                        if cooldown > 0:
+                            self.event_reaction_last_by_key[event_key] = time.monotonic()
                     self._record_activity(
                         f"Reacted to {source}.{event_type}: {answer}", "event"
                     )
@@ -1151,6 +1158,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     body = " ".join(str(exc.response.text or "").split())[:240]
                     detail = f" (HTTP {exc.response.status_code}: {body})" if body else f" (HTTP {exc.response.status_code})"
                 self._log(f"Optional event reaction failed: {type(exc).__name__}{detail}")
+            finally:
+                # Always release the in-flight reservation, including empty
+                # model output, changed permissions, delivery failure and errors.
+                with self._lock:
+                    self.event_reaction_in_flight.discard(event_key)
         threading.Thread(target=send, name="localcast-event-reaction", daemon=True).start()
 
     def _send_runtime_message(
