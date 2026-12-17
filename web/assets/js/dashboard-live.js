@@ -4,7 +4,6 @@ window.LocalCastDashboardLive = (() => {
  const dashboardSystemHistory = {cpu: [], memory: []};
  function renderGpuTelemetry(telemetry, selectedUuids, getElement, announceStatus) {
   const $ = getElement;
- function renderDashboardGpuTelemetry(telemetry,selectedUuids=[]){
   telemetry=telemetry||{};
   const selectedGpuUuids=new Set(selectedUuids);
   const gpuRoot=$("dashboard-gpu-list");
@@ -65,7 +64,6 @@ window.LocalCastDashboardLive = (() => {
   });
   if(!Array.isArray(telemetry.gpus)||!telemetry.gpus.length){const empty=document.createElement("p");empty.className="configuration-overview-muted";empty.textContent="No host GPUs found in inventory.";gpuRoot.appendChild(empty)}
   announceStatus("dashboard-gpu-status","Telemetry "+(telemetry.status||"unavailable")+(telemetry.age_seconds===null||telemetry.age_seconds===undefined?"":" · "+telemetry.age_seconds+"s old"));
- }
  }
  return Object.freeze({renderGpuTelemetry});
 })();
