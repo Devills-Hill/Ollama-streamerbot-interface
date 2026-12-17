@@ -49,7 +49,7 @@ services:
       - ./runtime:/host-runtime:ro
       - ./runtime/inference-apply.sock:/run/inference-apply.sock
     group_add:
-      - "${INFERENCE_APPLY_GID:-0}"
+      - "${INFERENCE_APPLY_GID:-65534}"
     networks:
       - nr5-internal
 
