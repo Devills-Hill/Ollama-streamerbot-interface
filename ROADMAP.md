@@ -1,3 +1,9 @@
+### December 17, 2026 — Non-destructive viewer-memory refresh
+
+- [x] Preserve existing viewer profiles, conversation digests, timeline and fact/provenance output while refreshing.
+- [x] Validate response shapes and atomically replace visible data only after successful rendering; report retained data on failure.
+- [x] Refresh dashboard asset cache to `20261217-36`. Runtime/browser acceptance remains deferred.
+
 ### December 17, 2026 — Final proactive permission recheck
 
 - [x] Re-read current settings immediately before proactive public delivery and fail closed when retained event context is no longer permitted by both On and React.
