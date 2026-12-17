@@ -2974,3 +2974,11 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 - [x] Connect the supported runtime's initial stream-state reconciliation to dashboard-managed OBS settings; keep environment variables as optional compatibility fallbacks.
 - [x] Include the helper in the backend image and explicitly exclude the OBS secret from backup archives; update setup and settings documentation.
 - [ ] Runtime/operator acceptance, password/backup privacy checks, API integration checks and browser accessibility/responsive review remain postponed. No tests, builds, browser checks, deployments or GitHub Actions were run.
+
+
+### December 17, 2026 — Dashboard search and header layout correction
+
+- [x] Repair the global settings search runtime exception in recursive panel-text indexing by checking text nodes before element-only visibility properties.
+- [x] Resolve conflicting fixed/sticky header overrides with a single final fixed desktop banner rule and an exactly matching content offset; remove the unintended gap/overlap at the content boundary.
+- [x] Keep the compact/mobile header in normal document flow, with the LAN notice and search stacked and full width.
+- [ ] Search behaviour, navigation, responsive layout and browser accessibility acceptance remain unverified; no tests, builds, browser checks, deployments or GitHub Actions were run.
