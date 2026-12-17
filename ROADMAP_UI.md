@@ -293,3 +293,9 @@
 - [x] Move stable event identity interpretation into the pure event policy module while retaining runtime deduplication state and timing.
 - [x] No dashboard/API contract changes; add unexecuted policy contracts.
 - [ ] UI/browser acceptance remains postponed; no UI validation was performed.
+
+### December 17, 2026 — Stream context modularisation
+
+- [x] Move stream-topic privacy filtering into a dedicated runtime policy module; no dashboard/API behaviour was intentionally changed.
+- [x] Include the module in the backend image and add unexecuted policy contracts.
+- [ ] Browser and UI acceptance remain postponed; no UI validation was performed.
