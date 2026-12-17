@@ -8,7 +8,6 @@ def reset_stream_context(runtime, *, clear_conversation: bool = False) -> None:
             runtime.conversation_history.clear()
         runtime.character_state = "thoughtful"
         runtime.character_state_remaining = 0
-        runtime.recent_movie_reference_keys.clear()
         runtime.stream_topic_counts.clear()
         runtime.stream_event_context.clear()
         runtime.stream_event_counts.clear()
