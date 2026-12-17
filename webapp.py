@@ -1846,6 +1846,35 @@ class Handler(BaseHTTPRequestHandler):
             if content_type != "application/json":
                 self.send_json(415, {"error": "Content-Type must be application/json"})
                 return
+        if self.path == "/api/v1/runtime/start":
+            try:
+                # Serialize lifecycle transitions with backup restore so the
+                # runtime cannot start after restore has checked it is stopped.
+                with RUNTIME_LOCK:
+                    runtime = get_runtime()
+                    runtime.start()
+                    snapshot = runtime.snapshot()
+                append_audit_event("runtime_started")
+                self.send_json(202, {"started": True, "runtime": snapshot})
+            except (ValueError, RuntimeError) as exc:
+                self.send_json(400, {"error": str(exc)[:240]})
+            return
+        if self.path == "/api/v1/runtime/stop":
+            with RUNTIME_LOCK:
+                runtime = RUNTIME
+                if runtime:
+                    runtime.stop()
+                    snapshot = runtime.snapshot()
+                else:
+                    snapshot = {"running": False}
+            append_audit_event("runtime_stopped")
+            self.send_json(200, {"stopped": True, "runtime": snapshot})
+            return
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if length <= 0 or length > MAX_BODY:
+                raise ValueError("Request body is empty or too large")
+            payload = json.loads(self.rfile.read(length))
         if self.path == "/api/v1/obs/credentials":
             try:
                 if not isinstance(payload, dict) or set(payload) - {"password", "clear"}:
@@ -1878,35 +1907,6 @@ class Handler(BaseHTTPRequestHandler):
                 LOG.warning("OBS connection test failed (%s).", type(exc).__name__)
                 self.send_json(400, {"error": "OBS connection test failed. Check host, port, password and OBS WebSocket availability."})
             return
-        if self.path == "/api/v1/runtime/start":
-            try:
-                # Serialize lifecycle transitions with backup restore so the
-                # runtime cannot start after restore has checked it is stopped.
-                with RUNTIME_LOCK:
-                    runtime = get_runtime()
-                    runtime.start()
-                    snapshot = runtime.snapshot()
-                append_audit_event("runtime_started")
-                self.send_json(202, {"started": True, "runtime": snapshot})
-            except (ValueError, RuntimeError) as exc:
-                self.send_json(400, {"error": str(exc)[:240]})
-            return
-        if self.path == "/api/v1/runtime/stop":
-            with RUNTIME_LOCK:
-                runtime = RUNTIME
-                if runtime:
-                    runtime.stop()
-                    snapshot = runtime.snapshot()
-                else:
-                    snapshot = {"running": False}
-            append_audit_event("runtime_stopped")
-            self.send_json(200, {"stopped": True, "runtime": snapshot})
-            return
-        try:
-            length = int(self.headers.get("Content-Length", "0"))
-            if length <= 0 or length > MAX_BODY:
-                raise ValueError("Request body is empty or too large")
-            payload = json.loads(self.rfile.read(length))
             if self.path == "/api/v1/migrations/apply":
                 if not isinstance(payload, dict) or set(payload) != {"confirmation"}:
                     raise ValueError("Migration request requires explicit confirmation.")
