@@ -697,7 +697,7 @@ async function refreshHardware(){
   $("hardware-context").value=result.desired.context_size;$("hardware-parallel").value=result.desired.parallel;
   const cudaOption=$("hardware-mode").querySelector('option[value="cuda"]');cudaOption.disabled=!h.gpu.available;cudaOption.textContent=h.gpu.available?"CUDA GPU offload":"CUDA GPU offload (no supported GPU detected)";
   applyHardwareTuningMode();
-  announceStatus("hardware-apply-status","Desired: "+JSON.stringify(result.desired)+"\nApplied: "+JSON.stringify(result.applied)+"\nRestart required: "+(result.restart_required?"YES":"No")+(result.restart_required?"\nApply with the button below.":""));window.hardwareApplyPending=result.restart_required===true;$("hardware-apply-now").disabled=!window.hardwareApplyPending;
+  announceStatus("hardware-apply-status","Desired: "+JSON.stringify(result.desired)+"\nApplied: "+JSON.stringify(result.applied)+"\nRestart required: "+(result.restart_required?"YES":"No")+(result.restart_required?"\nApply with the button below.":""));window.hardwareApplyPending=result.restart_required===true;$("hardware-apply-now").disabled=!window.hardwareApplyPending;const applyHelp=$("hardware-apply-help");if(applyHelp)applyHelp.textContent=window.hardwareApplyPending?"Unapplied inference changes are ready. Applying them restarts only llama.cpp; the chatbot backend is not restarted.":"No unapplied inference changes. Save desired settings first; this button becomes available only when the saved settings require an inference restart.";
   announceStatus("hardware-status","Hardware profile loaded.");
  }catch(error){announceStatus("hardware-status","Hardware detection failed: "+error.message);$("hardware-detection").textContent="Configuration unavailable. GPU telemetry remains separate. Retry detection after checking backend logs."}
 }
@@ -713,8 +713,9 @@ $("hardware-recommend").onclick=()=>{
 function applyHardwareTuningMode(){
  const automatic=$("hardware-tuning").value==="automatic";
  const modeHelp=$("hardware-mode-help");
- if(modeHelp){const gpuAvailable=detectedHardware?.gpu?.available===true;modeHelp.textContent=!detectedHardware?"Refresh hardware detection to check CUDA availability.":!gpuAvailable?"CUDA is unavailable because no supported NVIDIA GPU is currently detected. CPU-only and automatic modes remain available.":automatic?"Automatic tuning selects the inference mode and locks manual controls. Choose Manual to edit these settings.":"Manual tuning is active. CUDA GPU offload is available because a supported NVIDIA GPU was detected."}
+ if(modeHelp){const gpuAvailable=detectedHardware?.gpu?.available===true;const modeMessage=!detectedHardware?"Refresh hardware detection to check CUDA availability.":!gpuAvailable?"CUDA is unavailable because no supported NVIDIA GPU is currently detected. CPU-only and automatic modes remain available.":automatic?"Automatic tuning selects the inference mode and locks the manual inference fields. Choose Manual to edit CPU threads, GPU layers, context size and parallel slots.":"Manual tuning is active. CUDA GPU offload is available because a supported NVIDIA GPU was detected.";modeHelp.textContent=modeMessage;}
  for(const id of ["hardware-mode","hardware-threads","hardware-gpu-layers","hardware-context","hardware-parallel"])$(id).disabled=automatic;
+ const applyHelp=$("hardware-apply-help");if(applyHelp){applyHelp.textContent=window.hardwareApplyPending?"Unapplied inference changes are ready. Applying them restarts only llama.cpp; the chatbot backend is not restarted.":"No unapplied inference changes. Save desired settings first; this button becomes available only when the saved settings require an inference restart.";}
  if(automatic&&detectedHardware){
   const r=detectedHardware.recommendations;
   const selected=[...$("hardware-gpu-list").querySelectorAll("input[type=checkbox]:checked")];
