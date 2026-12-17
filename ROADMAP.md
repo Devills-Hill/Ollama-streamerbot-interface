@@ -2741,3 +2741,10 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 - [x] Add atomic polite announcements while excluding rapidly changing download progress and GPU telemetry from additional announcements.
 - [x] Add source-contract coverage for the shared status-rendering boundary; tests remain unexecuted.
 - [ ] Continue remaining non-ID-addressed result/validation renderer review. CSS cascade consolidation and all visual/keyboard acceptance remain open; no tests, builds or browser checks were run.
+
+### December 17, 2026 — Status migration source review
+
+- [x] Route 209 ID-addressed dashboard status assignments through the shared announcement helper with statement-boundary-aware source rewriting.
+- [x] Migrate event-catalog and connection-state status renderers; keep high-frequency GPU telemetry and model-download progress out of additional live announcements.
+- [x] Source-inspect visible static controls; the only controls without explicit labels are hidden JSON backing textareas.
+- [ ] Disabled-control explanation, contrast, semantic and browser/keyboard acceptance remain open. No tests, builds or browser checks were run.
