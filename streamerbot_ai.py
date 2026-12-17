@@ -42,6 +42,7 @@ from chat_routing import (is_eligible_chat_message, message_mentions_bot,
                           reply_session_is_current, reply_target_login)
 from streamerbot_data import (classify_contribution_style, classify_learning_signal,
                                classify_model_prompt_profile, summarize_active_viewers)
+from chat_rhythm import append_activity_timestamp, build_chat_rhythm_snapshot
 from llama_runtime import (build_model_evaluation_command, llama_chat_completion,
                          llama_response_text, llama_smoke_test)
 
@@ -462,48 +463,22 @@ class Chatbot(PersonalityEngine, StreamerBotProtocol, ViewerMemory):
         """Track anonymous message timestamps only; no usernames or message text are retained."""
         stamp = time.monotonic() if now is None else float(now)
         with self.chat_activity_lock:
-            self.chat_activity_times.append(stamp)
-            cutoff = stamp - 300
-            while self.chat_activity_times and self.chat_activity_times[0] < cutoff:
-                self.chat_activity_times.popleft()
+            append_activity_timestamp(self.chat_activity_times, stamp)
         self.last_chat_activity = stamp
 
     def record_viewer_reply(self, now: float | None = None) -> None:
         """Record reply metadata timing only; discard all message/user identifiers."""
         stamp = time.monotonic() if now is None else float(now)
         with self.chat_activity_lock:
-            self.viewer_reply_times.append(stamp)
-            cutoff = stamp - 300
-            while self.viewer_reply_times and self.viewer_reply_times[0] < cutoff:
-                self.viewer_reply_times.popleft()
+            append_activity_timestamp(self.viewer_reply_times, stamp)
 
     def chat_rhythm_snapshot(self, now: float | None = None) -> dict[str, Any]:
         """Summarize recent chat pace without retaining message content or viewer identities."""
         current = time.monotonic() if now is None else float(now)
         with self.chat_activity_lock:
-            recent = [stamp for stamp in self.chat_activity_times if current - stamp <= 300]
-            viewer_replies = [stamp for stamp in self.viewer_reply_times if current - stamp <= 300]
-        last_minute = sum(current - stamp <= 60 for stamp in recent)
-        last_twenty = sum(current - stamp <= 20 for stamp in recent)
-        last_five = len(recent)
-        replies_last_30 = sum(current - stamp <= 30 for stamp in viewer_replies)
-        if last_minute >= 21:
-            pace = "very busy"
-        elif last_minute >= 9:
-            pace = "busy"
-        elif last_minute >= 2:
-            pace = "steady"
-        else:
-            pace = "quiet"
-        return {
-            "pace": pace,
-            "messages_last_20_seconds": last_twenty,
-            "messages_last_minute": last_minute,
-            "messages_last_5_minutes": last_five,
-            "conversation_active": last_twenty >= 3 or replies_last_30 >= 2,
-            "viewer_replies_last_30_seconds": replies_last_30,
-            "viewer_conversation_active": replies_last_30 >= 2,
-        }
+            return build_chat_rhythm_snapshot(
+                tuple(self.chat_activity_times), tuple(self.viewer_reply_times), current
+            )
 
     def clear_chat_rhythm(self) -> None:
         with self.chat_activity_lock:
