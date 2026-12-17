@@ -1356,6 +1356,7 @@ let profileOperationBusy=false;
 function profileEditorValue(){return JSON.stringify({name:$("profile-name").value,json:$("profile-json").value})}
 profileEditorBaseline=profileEditorValue();
 function profileEditorDirty(){return profileEditorBaseline!==null&&profileEditorValue()!==profileEditorBaseline}
+function profileJsonDraftDirty(){if(!$("profile-json").value)return false;try{return JSON.parse(profileEditorBaseline||"{}").json!==$("profile-json").value}catch{return true}}
 function renderProfileEditorState(){
  const dirty=profileEditorDirty();
  $("profiles-refresh").disabled=profileOperationBusy;
@@ -1390,9 +1391,9 @@ function renderProfilePayload(profile){
  $("profile-json").value=JSON.stringify({name:profile.name,settings:profile.settings,hardware:profile.hardware||{},character_profile:profile.character_profile||{},model_parameters:profile.model_parameters||{}},null,2);
  acceptProfileEditorState();
 }
-async function refreshProfiles({discard=false}={}){
- const select=$("profile-select"),previous=select.value;
- if(profileEditorDirty()&&!discard){
+async function refreshProfiles({discard=false,preserveDraft=false}={}){
+ const select=$("profile-select"),previous=select.value,shouldReloadDraft=profileEditorDirty()&&!discard&&!preserveDraft;
+ if(shouldReloadDraft){
   const confirmed=await confirmProfileEditorDiscard("Refresh the saved profile list");
   if(!confirmed)return false;
  }
@@ -1408,6 +1409,8 @@ async function refreshProfiles({discard=false}={}){
    if(discard||!profileEditorDirty()){$("profile-name").value="";$("profile-json").value="";profileEditorBaseline=profileEditorValue();profileEditorHasLoaded=false}
    announceStatus("profiles-status","The selected profile no longer exists. Choose another profile; the local draft was "+(profileEditorDirty()?"preserved.":"cleared."));
   }
+  if(shouldReloadDraft&&select.value){profileEditorSelectedId=select.value;await loadSelectedProfile({discard:true})}
+  else if(shouldReloadDraft&&!select.value){$("profile-name").value="";$("profile-json").value="";profileEditorBaseline=profileEditorValue();profileEditorHasLoaded=false}
   renderProfileEditorState();
   if(!previous||select.value)announceStatus("profiles-status",result.profiles.length+" saved profile(s) available."+(profileEditorDirty()?" Unsaved local draft preserved.":""));
   return true;
@@ -1444,6 +1447,7 @@ $("profile-select").onchange=async()=>{
 let profileEditorSelectedId="";
 $("profile-load").onclick=()=>loadSelectedProfile();
 $("profile-create").onclick=async()=>{
+ if(profileJsonDraftDirty()&&!await window.LocalCastUI.confirmAction("Save current settings as a new profile? The unsaved JSON draft will be replaced; the profile name will be used."))return;
  setProfileOperationBusy(true);
  try{
   const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"create",name:$("profile-name").value})});
@@ -1498,7 +1502,7 @@ $("profile-apply").onclick=async()=>{
   if(applied?.applied!==true||!applied.summary)throw new Error("The server did not confirm that the profile was applied.");
   $("profile-summary").textContent=JSON.stringify(applied.summary,null,2);
   announceStatus("profiles-status","Saved profile applied to current settings. No services were restarted. "+(profileEditorDirty()?"Your separate unsaved name/JSON draft remains in the editor.":""));
-  await refreshProfiles();
+  await refreshProfiles({preserveDraft:true});
   void refreshConfigurationOverview().catch(error=>console.warn("Configuration overview refresh failed after profile apply:",error));
  }catch(error){announceStatus("profiles-status","Profile apply did not complete successfully: "+error.message)}
  finally{setProfileOperationBusy(false)}
