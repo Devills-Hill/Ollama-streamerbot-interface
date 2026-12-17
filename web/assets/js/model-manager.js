@@ -118,7 +118,7 @@ async function refreshModelParameters({discard=false}={}){
   if(!result||!result.parameters||typeof result.parameters!=="object"||Array.isArray(result.parameters)||Object.values(result.parameters).some(value=>value!==null&&!Number.isFinite(value))||(result.model!==null&&result.model!==undefined&&typeof result.model!=="string"))throw new Error("The model-parameter response has an invalid shape.");
   const parameters={};Object.keys(MODEL_PARAMETER_FIELDS).forEach(key=>{if(Object.hasOwn(result.parameters,key)&&result.parameters[key]!==null)parameters[key]=result.parameters[key]});
   modelParametersBaseline=parameters;
-  if(before!==JSON.stringify(readModelParameterEditor())){renderModelParameterEditState("Saved overrides loaded; edits made while loading were preserved and remain unsaved.");return}
+  if(before!==JSON.stringify(readModelParameterEditor())){renderModelParameterEditState("Saved overrides loaded; edits made while loading were preserved and remain unsaved.");return true}
   Object.entries(MODEL_PARAMETER_FIELDS).forEach(([key,id])=>{const input=$(id);input.value=parameters[key]??""});
   const globals={temperature:"temperature",top_p:"top-p",top_k:"top-k",repeat_penalty:"repeat-penalty",num_ctx:"num-ctx",num_predict:"num-predict",inference_timeout:"inference-timeout"};
   Object.entries(MODEL_PARAMETER_FIELDS).forEach(([key,id])=>{$(id).placeholder="Global: "+($(globals[key]).value||"default")});
