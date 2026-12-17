@@ -73,7 +73,7 @@ document.querySelectorAll("[data-workspace-panel-link]").forEach(button=>{
 window.LocalCastSettingsSearch.init({activateTab,activateWorkspacePanel});
 
 function status(id,connected){window.LocalCastUI.setStatus(id,connected?"Connected":"Unavailable",connected?"ok":"bad")}
-function announceStatus(id,message){window.LocalCastUI.announce(id,message)}
+function announceStatus(id,message){const node=$(id);if(!node)return;if(["model-download-status","hardware-gpu-telemetry-status","dashboard-gpu-status"].includes(id)){node.textContent=message;return}window.LocalCastUI.announce(node,message)}
 function renderLlamaStatus(llama){
  const state=llama.state|| (llama.connected?"ready":"unavailable");
  const labels={ready:"Fully loaded · Ready for inference",loading:"Loading model weights…",starting:"Starting llama.cpp…",checking:"Waiting for llama.cpp health check…",degraded:"Server responding · Model not confirmed",unavailable:"Unavailable"};
