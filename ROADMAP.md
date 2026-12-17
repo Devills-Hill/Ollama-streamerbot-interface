@@ -1,3 +1,5 @@
+> December 17, 2026 v1.1 disabled-control accessibility follow-up: connect runtime start/stop, connection save, emergency-stop and backup actions to their dynamic status explanations via `aria-describedby`. Browser/keyboard/screen-reader acceptance remains deferred; see [ROADMAP_UI.md](ROADMAP_UI.md).
+
 > December 17, 2026 v1.1 guarded-action safety refinement: prevent dashboard submission until the selected action is enabled, explicitly allowlisted and confirmed with its exact `RUN <id>` string; clear confirmation after successful submission. Backend checks remain authoritative and browser/operator acceptance is deferred. See [ROADMAP_UI.md](ROADMAP_UI.md).
 
 > December 17, 2026 v1.1 guarded-action persistence fix: persist the edited action allowlist together with cooldown settings; previously the UI editor loaded and changed the allowlist but submitted only the cooldown. Operator add/remove/reload acceptance remains deferred. See [ROADMAP_UI.md](ROADMAP_UI.md).
