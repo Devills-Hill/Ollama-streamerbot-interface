@@ -78,7 +78,7 @@ except (OSError,ValueError): payload={"schema_version":1,"gpus":[],"status":"una
 payload["system"]=system
 payload["captured_at"]=datetime.datetime.now(datetime.timezone.utc).isoformat()
 fd,tmp=tempfile.mkstemp(prefix=".system-telemetry-",suffix=".tmp",dir="/host-runtime")
-with os.fdopen(fd,"w",encoding="utf-8") as f: json.dump(payload,f,separators=(",",":"));f.write("\\n")
+with os.fdopen(fd,"w",encoding="utf-8") as f: json.dump(payload,f,separators=(",",":"));f.write("\n")
 os.chmod(tmp,0o644);os.replace(tmp,path)' || true
   sleep "$INTERVAL_SECONDS"
 done
