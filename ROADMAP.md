@@ -2748,3 +2748,10 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 - [x] Migrate event-catalog and connection-state status renderers; keep high-frequency GPU telemetry and model-download progress out of additional live announcements.
 - [x] Source-inspect visible static controls; the only controls without explicit labels are hidden JSON backing textareas.
 - [ ] Disabled-control explanation, contrast, semantic and browser/keyboard acceptance remain open. No tests, builds or browser checks were run.
+
+### December 17, 2026 — Disabled-control guidance
+
+- [x] Add an adjacent explanation for unavailable CUDA inference and the automatic-tuning lock on manual hardware controls.
+- [x] Label disabled Streamer.bot actions as disabled and provide the reason in the option title.
+- [x] Add unexecuted source contracts for both explanations.
+- [ ] Continue remaining disabled-control, semantic, contrast and browser/keyboard acceptance review. No tests or builds were run.
