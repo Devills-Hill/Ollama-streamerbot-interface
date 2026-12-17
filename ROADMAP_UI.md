@@ -443,3 +443,11 @@
 - [x] Keep the disabled Download selected GGUF explanation synchronized with current download activity and repository/file selection, including clearing stale active-download guidance after completion or cancellation.
 - [x] Add source-contract coverage; automated validation remains postponed.
 - [ ] Continue the broader disabled-control and result/validation/loading audit; browser, keyboard, contrast and responsive acceptance remain open. No tests or browser checks were run.
+
+
+### December 17, 2026 — Advanced settings control guidance
+
+- [x] Explain read-only advanced settings and link the operator's next step to the Streamer.bot workspace.
+- [x] Explain why a setting becomes disabled while a pending reset-to-default is queued, using an `aria-describedby` association that updates with the control state.
+- [x] Add source-contract coverage; no tests or browser checks were run.
+- [ ] Full keyboard, screen-reader, contrast and responsive acceptance remains open.
