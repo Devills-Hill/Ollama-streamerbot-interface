@@ -1,3 +1,5 @@
+> December 17, 2026 v1.1 dynamic-state accessibility follow-up: expose model repository search/inspection activity through `aria-busy`, clearing it on all paths while keeping announcements concise. Browser/screen-reader acceptance remains deferred; see [ROADMAP_UI.md](ROADMAP_UI.md).
+
 > December 17, 2026 v1.1 disabled-action audit: document when direct GGUF URL download is unavailable and announce its start/failure in the model workspace. Assistive-technology and browser acceptance remain deferred; see [ROADMAP_UI.md](ROADMAP_UI.md).
 
 > December 17, 2026 v1.1 workspace hierarchy refinement: shorten the Events & reactions introduction by removing viewer-memory implementation details already owned by Memory, and make the direct model URL workspace description accurately describe its task. Browser/scroll acceptance remains open; see [ROADMAP_UI.md](ROADMAP_UI.md).
