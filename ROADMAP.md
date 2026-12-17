@@ -2673,3 +2673,11 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 - [x] Preserve guidance for community events, stream lifecycle, OBS/production, moderation, private messages, commands and unknown events.
 - [x] Add unexecuted contracts for event-specific guidance and privacy/moderation safeguards.
 - [ ] Continue extracting deterministic prompt-policy construction while keeping model calls, session checks and send decisions inside the runtime. Testing remains postponed.
+
+### December 17, 2026 — Chat transcript policy extraction and image dependency repair
+
+- [x] Extract transcript size/retention bounds, record shaping and JSONL tail decoding into `headless_chat_history.py`.
+- [x] Keep filesystem access, symlink protections, rotation, retention deletion, session-generation checks, locking and channel-continuity updates in the runtime.
+- [x] Add unexecuted contracts for bounds, malformed records, role filtering, content limits and record shaping.
+- [x] Add the new module and the existing production policy modules imported by the runtime to the backend Docker source-copy list.
+- [ ] Continue decomposing transcript persistence and event orchestration only where filesystem safety and runtime state ownership remain explicit. Testing and image builds remain postponed.
