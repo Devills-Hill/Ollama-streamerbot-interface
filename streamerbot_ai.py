@@ -32,6 +32,8 @@ from personality import PersonalityEngine
 from streamerbot_protocol import NormalizedEvent, StreamerBotProtocol
 from viewer_memory import (VIEWER_MEMORY_FILE_LOCK, ViewerMemory, read_viewer_memory_file, save_viewer_memory_file)
 from runtime_settings import Settings as RuntimeSettings, validate_local_llama_url
+from chat_message_utils import split_chat_message as split_chat_message_chunks
+from streamerbot_diagnostics import format_capability_dashboard as render_capability_dashboard
 from llama_runtime import (build_model_evaluation_command, llama_chat_completion,
                          llama_response_text, llama_smoke_test)
 
@@ -503,77 +505,8 @@ class Chatbot(PersonalityEngine, StreamerBotProtocol, ViewerMemory):
 
     @staticmethod
     def format_capability_dashboard(snapshot: dict[str, Any]) -> str:
-        """Render a concise, secret-free overview of discovered Streamer.bot capabilities."""
-        if not isinstance(snapshot, dict):
-            return "No capability information is available."
-        lines = [
-            "STREAMER.BOT CAPABILITY DASHBOARD",
-            f"Connection: {snapshot.get('connection', 'unknown')}",
-        ]
-        info = snapshot.get("instance") if isinstance(snapshot.get("instance"), dict) else {}
-        instance_name = str(info.get("name") or "Unknown instance")
-        version = str(info.get("version") or "version not reported")
-        lines.extend([f"Instance: {instance_name} ({version})", ""])
-        platforms = snapshot.get("connected_platforms", [])
-        if isinstance(platforms, list):
-            lines.append("Connected platforms: " + (", ".join(map(str, platforms[:12])) or "none reported"))
-        else:
-            lines.append("Connected platforms: not discovered")
-        lines.append("")
-        catalog = snapshot.get("event_catalog", {})
-        lines.append("EVENT CATALOG")
-        if isinstance(catalog, dict) and catalog:
-            for category, names in sorted(catalog.items(), key=lambda item: str(item[0]).casefold()):
-                valid_names = [str(name) for name in names] if isinstance(names, list) else []
-                preview = ", ".join(valid_names[:12]) or "no event names"
-                suffix = f" (+{len(valid_names) - 12} more)" if len(valid_names) > 12 else ""
-                lines.append(f"- {category}: {len(valid_names)} event(s) — {preview}{suffix}")
-        else:
-            lines.append("- Not available; connect and refresh capabilities.")
-        subscriptions = snapshot.get("subscriptions", {})
-        lines.extend(["", "ACTIVE SUBSCRIPTIONS"])
-        if isinstance(subscriptions, dict) and subscriptions:
-            for category, names in sorted(subscriptions.items(), key=lambda item: str(item[0]).casefold()):
-                valid_names = [str(name) for name in names] if isinstance(names, list) else []
-                lines.append(f"- {category}: {', '.join(valid_names) or 'none'}")
-        else:
-            lines.append("- None")
-        for heading, key, field in (
-            ("ACTIONS", "actions", "name"),
-            ("CHAT COMMANDS", "commands", None),
-            ("CODE TRIGGERS", "code_triggers", None),
-        ):
-            values = snapshot.get(key, [])
-            lines.extend(["", heading])
-            if not isinstance(values, list) or not values:
-                lines.append("- None discovered")
-                continue
-            if field:
-                names = [
-                    f"{item.get(field, 'Unnamed')} [ID: {item.get('id', 'unknown')}; enabled: {item.get('enabled', 'unknown')}]"
-                    for item in values if isinstance(item, dict)
-                ]
-            else:
-                names = [str(item) for item in values]
-            lines.extend(f"- {name}" for name in names[:30])
-            if len(names) > 30:
-                lines.append(f"- … and {len(names) - 30} more")
-        request_capabilities = snapshot.get("request_capabilities", {})
-        lines.extend(["", "WEBSOCKET REQUEST CAPABILITIES"])
-        if isinstance(request_capabilities, dict) and request_capabilities:
-            for request_name, capability in sorted(request_capabilities.items(), key=lambda item: str(item[0]).casefold()):
-                if not re.fullmatch(r"[A-Za-z][A-Za-z0-9]{0,63}", str(request_name)):
-                    continue
-                state = str(capability).casefold()
-                if state not in {"supported", "unsupported", "unauthorized"}:
-                    state = "unknown"
-                lines.append(f"- {request_name}: {state}")
-        else:
-            lines.append("- No request support has been confirmed on this connection.")
-        error = str(snapshot.get("last_request_error") or "").strip()
-        if error:
-            lines.extend(["", f"Last request error ({snapshot.get('last_request_error_at', 'time unknown')}): {error}"])
-        return "\n".join(lines)
+        """Compatibility wrapper around the headless diagnostics formatter."""
+        return render_capability_dashboard(snapshot)
 
     def diagnostics_snapshot(self) -> dict[str, Any]:
         """Return a read-only, secret-free snapshot of current WebSocket state."""
@@ -737,35 +670,8 @@ class Chatbot(PersonalityEngine, StreamerBotProtocol, ViewerMemory):
 
     @staticmethod
     def split_chat_message(message: str, max_chars: int = 450) -> list[str]:
-        """Split chat output into conservative, word-aware platform-sized messages."""
-        if isinstance(max_chars, bool) or not isinstance(max_chars, int) or not 1 <= max_chars <= 500:
-            raise ValueError("Chat message chunk size must be an integer from 1 to 500.")
-        remaining = str(message or "").strip()
-        if not remaining:
-            return []
-        chunks: list[str] = []
-        while len(remaining) > max_chars:
-            window = remaining[:max_chars + 1]
-            # Prefer a whitespace boundary so normal words are not broken.
-            boundaries = list(re.finditer(r"\s+", window))
-            if boundaries and boundaries[-1].start() > 0:
-                boundary = boundaries[-1]
-                cut = boundary.start()
-                next_start = boundary.end()
-            else:
-                # A single unusually long token has no safe word boundary.
-                cut = max_chars
-                next_start = cut
-            chunk = remaining[:cut].rstrip()
-            if not chunk:
-                cut = max_chars
-                next_start = cut
-                chunk = remaining[:cut]
-            chunks.append(chunk)
-            remaining = remaining[next_start:].lstrip()
-        if remaining:
-            chunks.append(remaining)
-        return chunks
+        """Compatibility wrapper around the UI-independent chunking helper."""
+        return split_chat_message_chunks(message, max_chars)
 
     @staticmethod
     def validate_globals_response(response: dict[str, Any]) -> dict[str, Any]:
