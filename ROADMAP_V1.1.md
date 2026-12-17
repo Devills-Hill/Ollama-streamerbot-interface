@@ -1718,3 +1718,10 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Suppress repeated unchanged connection-state announcements as well as unchanged ID-addressed status messages.
 - [x] Preserve status text, semantic role, tone class and atomic polite announcement when the state actually changes.
 - [x] Add an unexecuted source contract for unchanged connection-state suppression.
+
+
+### December 17, 2026 — Advanced settings disabled-control guidance
+
+- [x] Provide a live, associated explanation for read-only settings and pending reset-to-runtime-default states.
+- [x] Keep the control's disabled state and explanatory text synchronised as reset intent changes; add source-contract coverage.
+- [ ] Validation, browser accessibility and operator acceptance remain postponed.
