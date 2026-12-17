@@ -26,6 +26,22 @@ def _safe_component_error(value: Any) -> str:
     return prefix[:80] if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*(?:Error|Exception)", prefix) else "RuntimeError"
 
 
+def _safe_inference_summary(value: Any) -> dict | None:
+    """Expose tuning values without leaking selected hardware UUIDs or unknown fields."""
+    if not isinstance(value, dict):
+        return None
+    summary = {}
+    for key in ("backend_mode", "tuning_mode"):
+        item = value.get(key)
+        if isinstance(item, str) and len(item) <= 32:
+            summary[key] = item
+    for key in ("context_size", "cpu_threads", "gpu_layers", "parallel"):
+        item = value.get(key)
+        if isinstance(item, int) and not isinstance(item, bool) and item >= 0:
+            summary[key] = item
+    return summary
+
+
 def _resource_snapshot(data_dir: Path, model_dir: Path) -> dict:
     resources: dict[str, Any] = {}
     try:
@@ -183,8 +199,8 @@ def build_diagnostics(
         "gpu_name": str(gpu.get("name", "not exposed"))[:120],
         "gpu_memory_mb": gpu.get("memory_mb") if isinstance(gpu.get("memory_mb"), int) else None,
         "gpu_source": str(gpu.get("source", "unknown"))[:80],
-        "desired_inference": hardware.get("desired") if isinstance(hardware, dict) else None,
-        "applied_inference": hardware.get("applied") if isinstance(hardware, dict) else None,
+        "desired_inference": _safe_inference_summary(hardware.get("desired")) if isinstance(hardware, dict) else None,
+        "applied_inference": _safe_inference_summary(hardware.get("applied")) if isinstance(hardware, dict) else None,
         "restart_required": hardware.get("restart_required") is True if isinstance(hardware, dict) else False,
     }
     resources = _resource_snapshot(Path(data_dir), Path(model_dir))
