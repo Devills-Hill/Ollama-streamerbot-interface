@@ -1,3 +1,9 @@
+### December 17, 2026 — Legacy event reactions are no longer canned
+
+- [x] Replace fixed template replies in the compatibility event path with fresh model generation grounded in the event summary.
+- [x] Preserve opt-in, session, cooldown and hourly-cap guards; do not generate on the WebSocket dispatch thread.
+- [ ] Continue compatibility-module retirement. No validation was run.
+
 ### December 17, 2026 — Streamer.bot event policy extraction
 
 - [x] Isolate event category validation, bounded event counts and stable event-key generation in `event_policy.py`.
