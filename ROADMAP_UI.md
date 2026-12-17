@@ -146,3 +146,10 @@
 - [x] Search all workspace panels using control labels, contextual text, headings and descriptions rather than relying only on explicit label associations.
 - [x] Navigate directly to matching controls and panels; add result keyboard traversal, listbox semantics and outside-click dismissal.
 - [ ] Verify actual query results and navigation in the browser after the owner updates the installation.
+
+
+### Global settings search — index completeness correction
+
+- [x] Index controls regardless of whether they have an HTML id; include labelled controls, buttons and role=button actions.
+- [x] Match all query terms across accessible names and setting metadata, and provide panel-level results for explanatory copy.
+- [ ] Verify searches against real settings and confirm navigation in browser.
