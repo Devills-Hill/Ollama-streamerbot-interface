@@ -2881,3 +2881,9 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 - [x] Add an adjacent, programmatically associated explanation when a supported setting is read-only and direct the operator to its Streamer.bot workspace.
 - [x] Explain when a setting is temporarily disabled because a pending reset will restore its runtime default on save; keep the explanation and disabled state synchronised when toggled.
 - [x] Add source-contract coverage. Tests, builds, browser checks and deployments remain postponed.
+
+### December 17, 2026 — Runtime retirement documentation reconciliation
+
+- [x] Correct the development guide: `streamerbot_ai.py` is a notice-only retired entrypoint, not a headless compatibility runtime; the supported runtime is `webapp.py` plus `headless_runtime.py`.
+- [x] Remove stale compatibility-runtime wording from the development guide and keep the supported runtime component description aligned.
+- [ ] The remaining repository-wide historical-reference audit is still open; do not infer that every old roadmap entry or archived note has been reconciled. Testing, builds, browser checks and deployment remain postponed.
