@@ -904,7 +904,7 @@ async function refreshSetup(){
   const result=await api("/api/v1/setup"),nextSetup=result&&result.setup;
   if(!nextSetup||!Array.isArray(nextSetup.steps)||nextSetup.steps.some(step=>!step||typeof step.title!=="string"||typeof step.state!=="string"||typeof step.detail!=="string"||typeof step.tab!=="string")||!Array.isArray(nextSetup.warnings)||typeof nextSetup.required_ready!=="boolean"||typeof nextSetup.completed!=="boolean")throw new Error("The setup preflight response has an invalid shape.");
   const fragment=document.createDocumentFragment();
-  setupOverview.steps.forEach(step=>{
+  nextSetup.steps.forEach(step=>{
    const card=document.createElement("article");card.className="card";
    const title=document.createElement("strong");title.textContent=step.title+" · "+step.state.toUpperCase();card.appendChild(title);
    const detail=document.createElement("p");detail.className="muted";detail.textContent=step.detail;card.appendChild(detail);
