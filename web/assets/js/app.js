@@ -336,9 +336,9 @@ $("save-offline-mode").onclick=async()=>{try{const enabled=$("offline-mode").che
 $("runtime-start").onclick=async()=>{try{await api("/api/v1/runtime/start",{method:"POST"});await refreshRuntime()}catch(e){$("notice").textContent=e.message}};
 $("runtime-stop").onclick=async()=>{try{await api("/api/v1/runtime/stop",{method:"POST"});await refreshRuntime()}catch(e){$("notice").textContent=e.message}};
 $("clear-stream-context").onclick=async()=>{try{await api("/api/v1/runtime/stream-context/clear",{method:"POST",body:"{}"});$("notice").textContent="Temporary conversation and stream context cleared.";await refreshRuntime()}catch(e){$("notice").textContent=e.message}};
-async function refreshViewers(){const output=$("viewer-list"),previous=Boolean(output.textContent.trim());announceStatus("viewer-list-status","Loading viewer notes…");try{const result=await api("/api/v1/viewers");if(!result||(!Array.isArray(result.viewers)&&(!result.viewers||typeof result.viewers!=="object")))throw new Error("The viewer-profile response has an invalid shape.");const viewers=result.viewers;output.textContent=JSON.stringify(viewers,null,2);const count=Array.isArray(viewers)?viewers.length:Object.keys(viewers).length;announceStatus("viewer-list-status","Loaded "+count+" viewer profile(s). The detailed owner-only records are shown below.")}catch(e){announceStatus("viewer-list-status","Viewer notes unavailable: "+e.message+(previous?" The previous viewer list remains displayed.":""))}}
+async function refreshViewers(){const output=$("viewer-list"),previous=Boolean(output.textContent.trim());output.setAttribute("aria-busy","true");announceStatus("viewer-list-status","Loading viewer notes…");try{const result=await api("/api/v1/viewers");if(!result||(!Array.isArray(result.viewers)&&(!result.viewers||typeof result.viewers!=="object")))throw new Error("The viewer-profile response has an invalid shape.");const viewers=result.viewers;output.textContent=JSON.stringify(viewers,null,2);const count=Array.isArray(viewers)?viewers.length:Object.keys(viewers).length;announceStatus("viewer-list-status","Loaded "+count+" viewer profile(s). The detailed owner-only records are shown below.")}catch(e){announceStatus("viewer-list-status","Viewer notes unavailable: "+e.message+(previous?" The previous viewer list remains displayed.":""))}finally{output.setAttribute("aria-busy","false")}}
 async function refreshViewerDigests(){
- const root=$("digest-list"),fragment=document.createDocumentFragment(),hadPrevious=Boolean(root.childElementCount);announceStatus("digest-status","Loading…");
+ const root=$("digest-list"),fragment=document.createDocumentFragment(),hadPrevious=Boolean(root.childElementCount);root.setAttribute("aria-busy","true");announceStatus("digest-status","Loading…");
  try{
   const result=await api("/api/v1/viewer-digests");const digests=result&&result.digests;if(!digests||typeof digests!=="object"||Array.isArray(digests)||Object.values(digests).some(items=>!Array.isArray(items)))throw new Error("The viewer-digest response has an invalid shape.");let count=0;
   Object.keys(digests).sort().forEach(userId=>{
@@ -357,7 +357,7 @@ async function refreshViewerDigests(){
   });
   root.replaceChildren(fragment);
   announceStatus("digest-status",count+" excerpt(s) across "+Object.keys(digests).length+" viewer(s).");
- }catch(e){announceStatus("digest-status",e.message+(hadPrevious?" The previous digest list remains displayed.":""))}
+ }catch(e){announceStatus("digest-status",e.message+(hadPrevious?" The previous digest list remains displayed.":""))}finally{root.setAttribute("aria-busy","false")}
 }
 async function updateDigestItem(userId,index,action,content){
  try{const payload={user_id:userId,index,action};if(content!==undefined)payload.content=content;await api("/api/v1/viewer-digests/item",{method:"POST",body:JSON.stringify(payload)});await refreshViewerDigests()}
@@ -387,8 +387,8 @@ async function loadViewerTimeline(){
 $("timeline-load").onclick=loadViewerTimeline;
 async function loadViewerFacts(){
  const userId=$("facts-user-id").value.trim();const query=$("facts-query").value.trim();
- const root=$("facts-list"),fragment=document.createDocumentFragment(),hadPrevious=Boolean(root.childElementCount);announceStatus("facts-status","Loading…");
- if(!/^[0-9]{1,32}$/.test(userId)){announceStatus("facts-status","Enter a numeric Twitch user ID.");return}
+ const root=$("facts-list"),fragment=document.createDocumentFragment(),hadPrevious=Boolean(root.childElementCount);root.setAttribute("aria-busy","true");announceStatus("facts-status","Loading…");
+ if(!/^[0-9]{1,32}$/.test(userId)){announceStatus("facts-status","Enter a numeric Twitch user ID.");root.setAttribute("aria-busy","false");return}
  try{
   const params=new URLSearchParams({user_id:userId});if(query)params.set("q",query);
   const data=await api("/api/v1/viewer-facts?"+params.toString());
@@ -407,7 +407,7 @@ async function loadViewerFacts(){
   });
   if(!data.facts.length){const empty=document.createElement("p");empty.textContent="No provenance records match. Legacy facts may predate provenance tracking.";facts.appendChild(empty)}
   fragment.appendChild(facts);root.replaceChildren(fragment);announceStatus("facts-status","Inspected viewer "+userId+".");
- }catch(e){announceStatus("facts-status",e.message+(hadPrevious?" The previous facts remain displayed.":""))}
+ }catch(e){announceStatus("facts-status",e.message+(hadPrevious?" The previous facts remain displayed.":""))}finally{root.setAttribute("aria-busy","false")}
 }
 $("facts-load").onclick=loadViewerFacts;
 
