@@ -1,3 +1,6 @@
+- [x] Build workspace-level search text by traversing the panel while excluding descendants hidden by `hidden`, `.hidden` or `aria-hidden="true"`, so hidden subsection copy cannot cause a misleading workspace result.
+- [x] Add an unexecuted source contract for the visible-text traversal; browser and automated acceptance remain postponed.
+
 ### December 17, 2026 — Exclude unavailable controls from global search
 
 - [x] Skip controls hidden by their own state or a hidden/aria-hidden descendant section, without excluding controls merely because their workspace panel is inactive.
