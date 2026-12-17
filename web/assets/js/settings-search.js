@@ -24,7 +24,9 @@ window.LocalCastSettingsSearch={init:function({activateTab,activateWorkspacePane
    const wrapping=control.closest("label");if(wrapping)labels.push(wrapping.textContent||"");
    const explicit=control.id?Array.from(document.querySelectorAll("label[for]")).filter(label=>label.htmlFor===control.id).map(label=>label.textContent||""):[];
    labels.push(...explicit);
-   return labels.join(" ")||control.getAttribute("aria-label")||control.getAttribute("title")||control.getAttribute("placeholder")||control.textContent||control.name||control.id||control.tagName;
+   const labelledBy=(control.getAttribute("aria-labelledby")||"").split(/\\s+/).filter(Boolean).map(id=>document.getElementById(id)?.textContent||"");
+   labels.push(...labelledBy,control.getAttribute("aria-label")||"",control.getAttribute("title")||"",control.getAttribute("placeholder")||"");
+   return labels.join(" ")||control.textContent||control.name||control.id||control.tagName;
   };
   const results=[];
   const panels=Array.from(document.querySelectorAll("[data-workspace-panel]"));
