@@ -1551,3 +1551,10 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Align the dashboard preset fallback/handler with the current settings enum; the obsolete preset is no longer offered or submitted.
 - [x] Document the optional command client's preferred LocalCast environment variables and compatibility aliases.
 - [ ] Continue compatibility-reference audit. No tests, builds, browser checks or deployments were run.
+
+### December 17, 2026 — Compatibility cleanup follow-through
+
+- [x] Map the retired desktop personality preset to `Balanced companion` during one-time import rather than carrying the retired option into the current dashboard.
+- [x] Remove the no-op film-reference selection path and its transient state from the production headless runtime.
+- [x] Align the web server logger name with LocalCast AI and add unexecuted source contracts for these boundaries.
+- [ ] Continue compatibility-only module review and preserve upgrade-sensitive Docker identifiers until a safe data migration is designed. Automated and live validation remain postponed.
