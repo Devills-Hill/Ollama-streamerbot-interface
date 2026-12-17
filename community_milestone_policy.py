@@ -40,11 +40,13 @@ def parse_community_milestones(raw: str) -> list[dict[str, Any]]:
         clean_note = " ".join(note.split())
         if _SENSITIVE_NOTE.search(clean_note) or re.search(r"https?://|www\\.|[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}", clean_note, re.I):
             raise ValueError("Milestone notes cannot contain private or sensitive information.")
-        key = (event.casefold(), every)
+        source, event_name = event.split("/", 1)
+        normalized_event = f"{source.casefold()}/{event_name}"
+        key = (normalized_event.casefold(), every)
         if key in seen:
             continue
         seen.add(key)
-        result.append({"event": event.casefold(), "every": every, "note": clean_note})
+        result.append({"event": normalized_event, "every": every, "note": clean_note})
     return result
 
 
