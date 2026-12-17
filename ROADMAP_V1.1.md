@@ -1639,3 +1639,4 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Update migration documentation while preserving the one-time desktop data migration.
 - [ ] Docker identifier migration design and remaining CSS consolidation are still open. No tests, builds or browser checks were run.
 - [x] Add source contracts for the notice-only legacy entrypoint and accurate migration documentation.
+- [x] Guard the retirement boundary with a source contract that rejects production imports of `streamerbot_ai.py`.
