@@ -1,3 +1,9 @@
+### December 17, 2026 — Keep model search failures non-destructive
+
+- [x] Preserve the last successful repository inspection and selected GGUF files while a subsequent search is pending or returns an error.
+- [x] Replace the old inspection only after a successful search response; explain when the previous selection remains available.
+- [ ] Browser and model-workflow acceptance remains deferred. No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Keep model download controls locked consistently
 
 - [x] Preserve the active/cancelling download lock when the operator changes the selected GGUF file; selection changes can no longer re-enable a second download.
