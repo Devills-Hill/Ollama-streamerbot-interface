@@ -247,3 +247,8 @@ System → Backup centre owns automatic backup scheduling. The editor tracks the
 ### V1.2 configuration profile editor ownership and save/apply state
 
 System → Configuration profiles is the sole editor for named operating-configuration snapshots. “Save current settings as new” and “Update from current settings” capture the current application configuration; they do not persist edits made only in the import/export JSON text area. Import JSON is the explicit operation that creates a saved profile from JSON. The profile name/JSON editor tracks local unsaved drafts and confirms before refresh, reload, selection changes, duplicate/update/export or delete replaces those drafts. Applying a saved profile is a separate operation: preview shows the changes, explicit confirmation applies the saved snapshot to current settings and marks it active, and no service is restarted automatically. The configuration overview is read-only and reflects the resulting saved configuration after refresh. Functional validation remains deferred.
+
+
+### V1.2 global settings search coverage
+
+The header-level **Search settings and controls** is a cross-workspace discovery tool, not a separate settings editor. It indexes all workspace panels, including panels hidden because another workspace is currently selected, while excluding controls that are genuinely hidden or disabled inside their panel. Results route to the existing canonical panel and focus the selected control; advanced-only destinations reveal Advanced mode. It must not create duplicate setting controls or ownership. Search behaviour has only received static source review; keyboard, screen-reader and browser validation remain deferred.
