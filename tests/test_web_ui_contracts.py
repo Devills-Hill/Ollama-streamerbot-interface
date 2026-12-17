@@ -60,6 +60,11 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn("window.LocalCastEventGuidance", self.event_guidance)
         self.assertIn("role", self.ui_core)
         self.assertIn("--ui-color-page", self.tokens)
+    def test_event_guidance_handles_missing_or_non_string_event_names(self):
+        self.assertIn('const eventName=String(name||"Unknown event");', self.event_guidance)
+        self.assertIn('eventName.replace(/([a-z0-9])([A-Z])/g', self.event_guidance)
+        self.assertNotIn('const readable=name.replace(', self.event_guidance)
+
     def test_localcast_ai_product_brand_is_visible(self):
         self.assertIn("<title>LocalCast AI</title>", self.html)
         self.assertIn("<h1>LocalCast AI</h1>", self.html)
