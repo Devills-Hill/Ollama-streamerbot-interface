@@ -1009,9 +1009,13 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             if expected_generation is not None and expected_generation != self.session_generation:
                 return
             self.event_reaction_times = [stamp for stamp in self.event_reaction_times if now - stamp < 3600]
-            event_key = f"{source.casefold()}/{event_type.casefold()}"
+            event_key = event_reaction_cooldown_key(source, event_type)
+            # Streamer.bot can emit a pre-ad-break warning and a separate ad-start
+            # event for the same break. Treat both as one event family and retain
+            # the reservation long enough to span the five-minute warning window.
+            effective_cooldown = max(cooldown, 600) if event_key.endswith("/adbreak") else cooldown
             last_event_reaction = self.event_reaction_last_by_key.get(event_key, 0.0)
-            if cap == 0 or (last_event_reaction and now - last_event_reaction < cooldown):
+            if cap == 0 or (last_event_reaction and now - last_event_reaction < effective_cooldown):
                 return
             if len(self.event_reaction_times) >= cap:
                 return
