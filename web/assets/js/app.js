@@ -45,7 +45,7 @@ function activateWorkspacePanel(id){
  sessionStorage.setItem("nr5-active-workspace-panel-"+tab,target.id);
 }
 function activateTab(name){
- const allowed=["dashboard","personality","streamerbot","models","memory","system"];
+ const allowed=["dashboard","companion","stream","models","safety","system"];
  const active=allowed.includes(name)?name:"dashboard";
  document.querySelectorAll("[data-tab-section]").forEach(section=>{section.hidden=section.dataset.tabSection!==active});
  const dashboard=document.getElementById("dashboard");
@@ -56,7 +56,7 @@ function activateTab(name){
   button.setAttribute("aria-selected",String(selected));
   button.tabIndex=selected?0:-1;
  });
- const defaults={dashboard:"live-dashboard",personality:"personality-controls",streamerbot:"streamerbot-event-settings",models:"model-download-url",memory:"viewer-profile-editor",system:"system-configuration-overview"};
+ const defaults={dashboard:"live-dashboard",companion:"personality-controls",stream:"system-connection-settings",models:"model-download-url",safety:"system-central-permissions-and-outbound-controls",system:"system-configuration-overview"};
  const saved=sessionStorage.getItem("nr5-active-workspace-panel-"+active);
  const savedPanel=saved?document.getElementById(saved):null;
  const restored=savedPanel&&savedPanel.hasAttribute("data-workspace-panel")&&savedPanel.dataset.tabSection===active?saved:defaults[active];
