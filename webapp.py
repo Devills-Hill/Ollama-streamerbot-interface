@@ -1729,7 +1729,7 @@ class Handler(BaseHTTPRequestHandler):
             config = obs_connection_config(safe_settings(), DATA_DIR)
             self.send_json(200, {"host": config["host"], "port": config["port"],
                                  "password_configured": config["password_configured"],
-                                 "source": config["source"]})
+                                 "password_source": config["password_source"], "source": config["source"]})
         elif self.path == "/api/v1/events":
             self.send_response(200)
             self.send_header("Content-Type", "text/event-stream; charset=utf-8")
