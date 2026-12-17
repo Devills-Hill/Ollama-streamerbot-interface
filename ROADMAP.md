@@ -1,3 +1,10 @@
+### December 17, 2026 — Explicit event permission-gate regression coverage
+
+- [x] Add dispatcher tests proving the saved Streamer.bot On subscription independently blocks event reactions when React remains enabled.
+- [x] Add dispatcher tests proving the saved React allowlist independently blocks event reactions when On remains enabled.
+- [x] Assert denied events never start model generation and do not consume their configured cooldown.
+- [ ] Execute focused event-dispatch, runtime and webapp tests plus the full suite; browser and live Streamer.bot acceptance remain unverified. No GitHub Actions used.
+
 ### December 17, 2026 — Verify persisted event reaction controls
 
 - [x] Add an API-level regression that saves master event reactions, the Streamer.bot On subscription, the React selection and a 900-second per-event cooldown through the bulk settings endpoint.
