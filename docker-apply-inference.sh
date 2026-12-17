@@ -116,7 +116,7 @@ fi
 wait_for_llama_health() {
   local attempt status
   for attempt in $(seq 1 150); do
-    status="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' saint-nr5-llama 2>/dev/null || true)"
+    status="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' localcast-ai-llama 2>/dev/null || true)"
     [[ "$status" == "healthy" ]] && return 0
     [[ "$status" == "unhealthy" || "$status" == "exited" || "$status" == "dead" ]] && return 1
     sleep 2
