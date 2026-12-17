@@ -13,8 +13,8 @@
 <main>
 <section class="card" id="login">
 <h2>Dashboard access</h2><p class="muted">Private-network access connects automatically. A token is only required when token authentication has explicitly been enabled by the owner.</p>
-<label for="token">Access token (token-authentication mode only)</label><input id="token" type="password" autocomplete="current-password">
-<button id="unlock" type="button">Connect</button><div id="login-error" class="bad" role="status" aria-live="polite"></div>
+<label for="token" hidden>Access token (token-authentication mode only)</label><input id="token" type="password" autocomplete="current-password" hidden>
+<button id="unlock" type="button" hidden>Connect</button><div id="login-error" class="bad" role="status" aria-live="polite">The dashboard scripts have not finished loading. Refresh the page; if this message remains, the browser could not load the dashboard application files.</div>
 </section>
 <div id="dashboard" class="hidden">
 <section id="system-page-intro" class="system-intro" data-tab-section="system" hidden role="tabpanel" aria-labelledby="tab-system">
