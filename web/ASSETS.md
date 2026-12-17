@@ -31,3 +31,5 @@ Scripts are classic scripts and intentionally load in dependency order: shared h
 - Previously unnamed visible search/select/JSON/token controls now have explicit accessible names. Manual workspace result/status regions use polite atomic announcements; frequently refreshed service/telemetry values are not all live-announced to avoid noisy screen-reader output.
 - Viewer-memory deletion now requires explicit confirmation and explains that associated retained memory is permanently removed.
 - Events & reactions provides event/source search, source filtering, enabled-only filtering and source-scoped Listen to all / Stop all actions. Bulk actions are confirmed and modify only On (listening); they do not enable or disable React or alter reaction guidance.
+
+- Dashboard status rendering: ID-addressed status updates use the shared `LocalCastUI.announce` path through the controller helper; event-catalog filter/bulk-action and connection-state updates use the same path. Announcement updates set `role=status`, polite live-region behaviour and atomic output. Rapid model-download progress and GPU telemetry are intentionally not added to this announcement path.
