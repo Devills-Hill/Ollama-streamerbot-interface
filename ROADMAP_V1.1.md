@@ -1422,3 +1422,10 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Open results through the actual workspace navigation link, then scroll/focus the matched control; avoid relying on guessed tab/panel state transitions.
 - [x] Rebuild dropdown markup/styling with explicit hidden-state handling, ranked result rows, context labels, keyboard selection and live no-results feedback.
 - [ ] Browser verification against real workspace controls remains required. Automated tests/builds have not been run.
+
+
+### December 17, 2026 — Documentation and retirement follow-through
+
+- [x] Correct stale README navigation instructions to the current **Events & reactions** workspace name.
+- [x] Clarify that `streamerbot_ai.py` is temporary headless compatibility code, not an application entrypoint, and explain the safe one-time data migration boundary.
+- [ ] Finish migrating remaining callers and pure runtime helpers before deleting the compatibility module. Browser and automated validation remain deferred by operator instruction.
