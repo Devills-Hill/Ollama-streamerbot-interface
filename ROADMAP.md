@@ -1,3 +1,10 @@
+### December 17, 2026 — Final outbound settings interlock
+
+- [x] Serialize atomic settings replacement with outbound public delivery using the shared safety interlock.
+- [x] Recheck current chat-output, destination, offline mode, proactive permission, stream-memory permission and retained event On/React state under that lock before each message chunk.
+- [x] Recheck exact event On/React state for direct event reactions at the same delivery boundary; preserve emergency-stop serialization.
+- [x] Refresh dashboard assets to `20261217-44`. Runtime concurrency acceptance remains deferred.
+
 ### December 17, 2026 — Runtime controls and inventory refresh clarity
 
 - [x] Explain runtime start/stop availability to assistive technology and clarify that stopping the chatbot does not stop dependent services.
