@@ -42,6 +42,11 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn('input.dispatchEvent(new Event("change",{bubbles:true}))', self.app_js)
         self.assertIn("Search and filters affect only this view", self.app_js)
 
+    def test_personality_preset_choices_match_the_current_settings_schema(self):
+        source = (Path(__file__).resolve().parents[1] / "webapp.py").read_text(encoding="utf-8")
+        self.assertIn('"personality_preset": {"Balanced companion", "Quiet observer"}', source)
+        self.assertNotIn('"personality_preset": {"Balanced companion", "Balanced companion"', source)
+
     def test_dashboard_assets_have_safe_static_serving_route(self):
         source = (Path(__file__).resolve().parents[1] / "webapp.py").read_text(encoding="utf-8")
         self.assertIn('self.path.startswith("/assets/")', source)
