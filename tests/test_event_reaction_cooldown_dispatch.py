@@ -65,11 +65,11 @@ class EventReactionCooldownDispatchTests(unittest.TestCase):
             def start(self):
                 self.target()
 
-        with patch.object(runtime, "_generate_event_reaction", return_value="A quick break for the humans.") as generate, \\
-             patch.object(runtime, "_send_runtime_message", return_value=False), \\
-             patch("headless_runtime.threading.Thread", InlineThread):
-            runtime._maybe_react_to_event("Twitch", "UpcomingAd", runtime.session_generation, {})
-            runtime._maybe_react_to_event("Twitch", "UpcomingAd", runtime.session_generation, {})
+        with patch.object(runtime, "_generate_event_reaction", return_value="A quick break for the humans.") as generate:
+            with patch.object(runtime, "_send_runtime_message", return_value=False):
+                with patch("headless_runtime.threading.Thread", InlineThread):
+                    runtime._maybe_react_to_event("Twitch", "UpcomingAd", runtime.session_generation, {})
+                    runtime._maybe_react_to_event("Twitch", "UpcomingAd", runtime.session_generation, {})
 
         self.assertEqual(generate.call_count, 2, "a failed delivery must remain eligible for retry")
         self.assertEqual(runtime.event_reaction_last_by_key, {})
