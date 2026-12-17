@@ -35,6 +35,8 @@ from headless_stream_lifecycle import reset_stream_context as reset_headless_str
 from headless_connection_policy import evaluate_connection_status
 from headless_event_policy import classify_event_route as classify_headless_event_route
 from headless_chat_payload import parse_chat_payload as parse_headless_chat_payload
+from headless_chat_identity import normalize_bot_login, normalize_chat_identity
+from chat_trigger_policy import evaluate_chat_trigger
 
 
 class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
@@ -1448,9 +1450,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 return
             self.last_chat_activity = time.monotonic()
         self._remember_stream_context(text, expected_generation=generation)
-        bot_login = str(settings.get("bot_login") or "saint_prototype_nr5").strip().lstrip("@").casefold()
-        login = str(chatter.get("login") or chatter.get("userName") or data.get("username") or "").casefold()
-        display = str(chatter.get("name") or chatter.get("displayName") or chatter.get("display_name") or login or "Viewer")
+        bot_login = normalize_bot_login(settings.get("bot_login"))
+        login, display = normalize_chat_identity(chatter, data)
         if not bot_login or login == bot_login:
             return
         with self._lock:
@@ -1477,11 +1478,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             except (OSError, ValueError, TypeError) as exc:
                 self._log(f"Automatic viewer profile update was skipped: {type(exc).__name__}.")
         self._record_chat_message("user", display, login, text, generation, persist=not offline_mode)
-        mentioned = bool(re.search(
-            r"(?<![A-Za-z0-9_])@" + re.escape(bot_login) + r"(?![A-Za-z0-9_])",
-            text, re.IGNORECASE,
-        ))
-        if mentioned:
+        trigger = evaluate_chat_trigger(text, bot_login, reply)
+        if trigger["should_trigger"]:
             self._record_activity(f"{display} addressed the bot; queued a chat reply.", "chat")
             self._queue_reply(display, text, settings, generation, viewer_id)
         else:
