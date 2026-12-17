@@ -169,3 +169,11 @@
 
 - [x] Keep search, header, navigation and responsive source implementation changes tracked separately from browser acceptance.
 - [ ] Continue stylesheet consolidation and complete the source-level accessibility/status audit; visual/browser acceptance remains postponed.
+
+
+### December 17, 2026 — Search controller modularisation
+
+- [x] Move global settings/workspace search out of the monolithic dashboard controller into `web/assets/js/settings-search.js`.
+- [x] Keep navigation ownership in the dashboard controller and inject the existing workspace navigation callbacks into the search module.
+- [x] Load the search module explicitly before the dashboard controller and document the asset boundary.
+- [ ] Browser and automated validation remain postponed; do not mark search accepted until the operator resumes testing.
