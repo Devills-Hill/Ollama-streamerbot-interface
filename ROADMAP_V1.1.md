@@ -1,3 +1,9 @@
+### December 17, 2026 — Telemetry chart rendering
+
+- [x] Add chart-specific CSS for the CPU, DRAM and GPU line graphs, including explicit SVG sizing and visible polyline/grid styling.
+- [x] Increment frontend cache-busting version.
+- [ ] Runtime/browser acceptance remains outstanding; no tests, builds or browser checks were run.
+
 ### December 17, 2026 — Telemetry data integrity correction
 
 - [x] Fix invalid JSON output in the monitor's system telemetry update.
