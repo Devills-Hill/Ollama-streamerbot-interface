@@ -603,3 +603,10 @@
 - [x] Extend hardware configuration requests beyond the generic 15-second UI timeout and provide a clear distinction between GPU telemetry and inference configuration detection.
 - [x] Register the confirmed host-side inference apply endpoint in the backend mutation allowlist; keep the operation restricted to the fixed llama-only host helper.
 - [ ] Install the systemd socket service on the operator host, recreate the backend with the dedicated group/mount, and verify hardware detection and confirmed llama-only apply. Runtime/browser acceptance remains postponed; no tests, builds, deployments, GitHub Actions or main changes performed.
+
+
+### December 17, 2026 — Hardware apply installer build-context compatibility
+
+- [x] Exclude host `runtime/` state from Docker build contexts so the protected inference-apply socket cannot make backend image builds fail with a permission error.
+- [x] Keep the existing runtime bind mounts intact; host telemetry and the restricted apply socket remain runtime-only resources.
+- [ ] Operator rebuild and dashboard GPU-selector acceptance remain outstanding. No tests, builds or browser checks were run.
