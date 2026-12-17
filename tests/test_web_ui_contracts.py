@@ -374,6 +374,40 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn('try{await refreshConfigurationOverview()}catch(error){console.warn("Configuration overview could not be refreshed:",error)}', unlock)
 
 
+    def test_dashboard_controls_have_accessible_names_and_shared_confirmation(self):
+        for control in (
+            'id="character-profile-versions" aria-label="Select a previous character profile version"',
+            'id="action-select" style="min-width:260px;flex:1" aria-label="Select a Streamer.bot action"',
+            'id="hf-direct-url" placeholder=',
+            'id="model-search" aria-label="Search model repositories"',
+            'id="model-results" style="min-width:260px;flex:1" aria-label="Search results for model repositories"',
+            'id="model-library" style="min-width:260px;flex:1" aria-label="Downloaded GGUF model library"',
+            'id="advanced-settings-search" type="search" aria-label="Filter all supported settings"',
+            'id="config-transfer-json" rows="12" spellcheck="false" aria-label="Configuration export or import JSON"',
+            'id="dashboard-token-new" type="password" readonly aria-label="New dashboard access token"',
+        ):
+            self.assertIn(control, self.html)
+        self.assertIn('id="action-confirmation-dialog"', self.html)
+        self.assertIn('aria-describedby="action-confirmation-message"', self.html)
+        self.assertIn('function confirmAction(message,options={})', self.html)
+        self.assertIn('await window.LocalCastUI.confirmAction(', self.html)
+        self.assertNotIn('if(!window.confirm(', self.html)
+
+    def test_manual_workspace_statuses_use_polite_atomic_announcements(self):
+        for element_id in (
+            "event-subscription-status", "model-selection-status", "digest-status",
+            "facts-status", "continuity-status", "hardware-apply-status",
+            "offline-mode-status", "event-category-visibility-status",
+        ):
+            start = self.html.index('id="' + element_id + '"')
+            opening = self.html.rfind("<", 0, start)
+            closing = self.html.index(">", start)
+            tag = self.html[opening:closing]
+            self.assertIn('role="status"', tag)
+            self.assertIn('aria-live="polite"', tag)
+            self.assertIn('aria-atomic="true"', tag)
+
+
 if __name__ == "__main__":
     unittest.main()
 
