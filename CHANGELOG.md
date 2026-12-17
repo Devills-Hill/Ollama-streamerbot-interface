@@ -1,3 +1,8 @@
+## Unreleased — v1.1 live dashboard payload validation
+
+- Live dashboard refresh now validates nested runtime activity/log entries, llama model inventory and Streamer.bot reachability before rendering; malformed payloads retain the previous dashboard view.
+- Dashboard asset version: `20261217-55`.
+
 ## Unreleased — v1.1 frontend cache refresh
 
 - Dashboard asset version: `20261217-54`.
