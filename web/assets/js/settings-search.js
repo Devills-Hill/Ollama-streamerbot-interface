@@ -68,6 +68,7 @@ window.LocalCastSettingsSearch={init:function({activateTab,activateWorkspacePane
    if(seen.has(key))continue;seen.add(key);items.push(item);if(items.length>=25)break;
   }
   const openResult=item=>{
+   if(item.panel?.dataset.configAdvanced==="true")document.dispatchEvent(new CustomEvent("localcast:reveal-advanced-settings"));
    activateTab(item.tab);if(item.panel.id)activateWorkspacePanel(item.panel.id);
    close();
    window.requestAnimationFrame(()=>{
