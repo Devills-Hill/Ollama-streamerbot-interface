@@ -1,3 +1,9 @@
+### December 17, 2026 — Character consistency across event reactions
+
+- [x] Event-reaction generation now reads the active character profile and owner custom instructions, matching the character guidance used for chat replies.
+- [x] Apply the same six configured personality traits to event reactions while preserving event-specific reaction guidance.
+- [ ] Runtime acceptance of character-card consistency remains pending; no tests, builds or browser checks were run.
+
 ### December 17, 2026 — Allow first-time inference apply before an override exists
 
 - [x] Delay adding `runtime/inference.override.yml` to `COMPOSE_FILE` until after the helper has read backend settings and generated that file; initial backend reads now use the base Compose definition.
