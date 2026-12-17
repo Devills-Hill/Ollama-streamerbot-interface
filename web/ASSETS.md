@@ -8,7 +8,7 @@ The browser dashboard is served by the Python backend from `web/`. Static assets
 - `assets/css/tokens.css` — shared design tokens; load before component styles.
 - `assets/css/app.css` — dashboard shell, workspace components and responsive rules.
 - `assets/css/settings-search.css` — search-field dropdown, ranked result rows, focus states and explicit hidden-state handling.
-- `assets/js/ui-core.js` — shared status and assistive-technology announcement helpers.
+- `assets/js/ui-core.js` — shared status/assistive-technology announcements and the keyboard-operable confirmation dialog used for consequential actions.
 - `assets/js/event-guidance.js` — Streamer.bot event descriptions and default reaction suggestions.
 - `assets/js/settings-search.js` — global settings/workspace search, result ranking, keyboard navigation and direct workspace navigation.
 - `assets/js/app.js` — dashboard controller, API calls, workspace rendering and feature interactions.
@@ -26,5 +26,8 @@ Scripts are classic scripts and intentionally load in dependency order: shared h
 ## UI interaction conventions introduced
 
 - Shared workspace headings, introductory copy, action rows, secondary buttons and visible keyboard focus use common component rules in `app.css`.
-- `ui-core.js` exposes status/announcement helpers. Status changes use a polite live region rather than a floating notification bar.
+- `ui-core.js` exposes status/announcement helpers and a shared native `<dialog>` confirmation surface. It supports Escape/cancel, restores focus through native dialog behaviour, announces its title and consequence text, and gives destructive confirmations a distinct treatment.
+- Consequential actions that previously used `window.confirm()` now use the shared confirmation dialog. Typed confirmations remain for high-impact operations such as token rotation, backup restore, model removal and profile/migration changes.
+- Previously unnamed visible search/select/JSON/token controls now have explicit accessible names. Manual workspace result/status regions use polite atomic announcements; frequently refreshed service/telemetry values are not all live-announced to avoid noisy screen-reader output.
+- Viewer-memory deletion now requires explicit confirmation and explains that associated retained memory is permanently removed.
 - Events & reactions provides event/source search, source filtering, enabled-only filtering and source-scoped Listen to all / Stop all actions. Bulk actions are confirmed and modify only On (listening); they do not enable or disable React or alter reaction guidance.
