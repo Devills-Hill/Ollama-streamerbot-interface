@@ -88,8 +88,8 @@ def build_setup_overview(
         f"{cpu_info.get('model', 'CPU unknown')} · {cpu_info.get('logical_cores', 'unknown')} logical cores; "
         + (f"{gpu_info.get('name')} · {gpu_info.get('memory_mb')} MiB" if gpu_info.get("available") else "GPU details not exposed; review the System hardware panel.")
     )
-    bot_login_ready = bool(str(settings.get("bot_login", "saint_prototype_nr5")).strip())
-    character_ready = bool(settings.get("personality_preset", "Johnny 5-inspired") or settings.get("custom_instructions", ""))
+    bot_login_ready = bool(str(settings.get("bot_login", "")).strip())
+    character_ready = bool(settings.get("personality_preset", "Balanced companion") or settings.get("custom_instructions", ""))
     steps = [
         {"id": "hardware", "title": "Hardware and inference allocation",
          "state": "ready" if gpu_info.get("available") else "optional",
@@ -97,7 +97,7 @@ def build_setup_overview(
         {"id": "inference", "title": "Local inference and model", "state": "ready" if model_ready else "attention",
          "detail": "A model is loaded and ready." if model_ready else "Select a GGUF model and wait for llama.cpp readiness.",
          "tab": "models", "required": True},
-        {"id": "character", "title": "Number 5 character", "state": "ready" if character_ready else "attention",
+        {"id": "character", "title": "Companion identity", "state": "ready" if character_ready else "attention",
          "detail": "Character preset and owner guidance are available." if character_ready else "Review the Personality tab and character guidance.",
          "tab": "personality", "required": True},
         {"id": "twitch", "title": "Twitch bot identity", "state": "ready" if bot_login_ready else "attention",
