@@ -1,3 +1,10 @@
+### December 17, 2026 — Chat event payload extraction
+
+- [x] Move Streamer.bot chat message, chatter, login, display-name and reply-field extraction into `chat_event_payload.py`.
+- [x] Preserve the former fallback order, trimming/case normalization and invalid-shape errors; the compatibility handler delegates to the pure parser.
+- [x] Add focused parser contract coverage without executing it.
+- [ ] Continue separating stateful chat routing and queue orchestration from the compatibility runtime. No tests, builds, browser checks or deployments were run.
+
 ### December 17, 2026 — Incoming event routing extraction
 
 - [x] Add `event_dispatch_policy.py` to classify synthetic, stream lifecycle, chat and ordinary events without touching runtime state.
