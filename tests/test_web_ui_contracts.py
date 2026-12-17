@@ -394,6 +394,7 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn("function confirmAction(message,options={})", self.ui_core)
         self.assertIn("await window.LocalCastUI.confirmAction(", self.app_js)
         self.assertNotIn("window.confirm(", self.app_js)
+        self.assertIn("Permanently delete the saved viewer profile and associated retained memory", self.app_js)
 
     def test_manual_workspace_statuses_use_polite_atomic_announcements(self):
         for element_id in (
