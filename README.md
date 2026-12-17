@@ -80,7 +80,7 @@ GPU inference is configurable. LocalCast AI discovers host GPUs by UUID and lets
 
    Use the address that is reachable **from inside the backend container**. For a Windows VM on the libvirt default network, the example address is `192.168.122.17`; replace it if your VM has a different address. If Streamer.bot WebSocket authentication is enabled, set `STREAMERBOT_PASSWORD` in `.env`. Do not put this password in a public screenshot, issue or chat message.
 
-    To recover the current live/offline state when LocalCast AI connects after a stream is already underway, configure OBS WebSocket v5 in **System → All settings → OBS WebSocket connection**. Enter the OBS host/IP reachable from the backend container (for example, `host.docker.internal` when OBS runs on the Docker host), the OBS WebSocket port (default `4455`), and optionally the password. The password is stored in a separate owner-only file (`0600`) and is never returned by the API, included in configuration exports/backups, or written to audit logs. Use **Test connection** to verify authentication and read the current stream state without changing OBS. The `OBS_WEBSOCKET_HOST`, `OBS_WEBSOCKET_PORT` and `OBS_WEBSOCKET_PASSWORD` environment variables remain optional deployment-level fallbacks for existing installations; dashboard values take precedence. Enable OBS WebSocket in OBS and allow connections from the backend container's network. If OBS is not configured or unavailable, stream state remains explicitly unknown until a Streamer.bot lifecycle event arrives.
+    To recover the current live/offline state when LocalCast AI connects after a stream is already underway, configure OBS WebSocket v5 in **System → Connection settings**. Enter the OBS host/IP reachable from the backend container (for example, `host.docker.internal` when OBS runs on the Docker host), the OBS WebSocket port (default `4455`), and optionally the password. The password is stored in a separate owner-only file (`0600`) and is never returned by the API, included in configuration exports/backups, or written to audit logs. Use **Test connection** to verify authentication and read the current stream state without changing OBS. The `OBS_WEBSOCKET_HOST`, `OBS_WEBSOCKET_PORT` and `OBS_WEBSOCKET_PASSWORD` environment variables remain optional deployment-level fallbacks for existing installations; dashboard values take precedence. Enable OBS WebSocket in OBS and allow connections from the backend container's network. If OBS is not configured or unavailable, stream state remains explicitly unknown until a Streamer.bot lifecycle event arrives.
 
 5. Start the deployment:
 
@@ -99,7 +99,7 @@ GPU inference is configurable. LocalCast AI discovers host GPUs by UUID and lets
 7. In the dashboard:
    - Open **Model Management → Browse repositories** to find a GGUF model.
    - Download it, then select it under **Downloaded models**.
-   - Open **Streamer.bot → Events & reactions** and configure the connection and bot login.
+   - Open **System → Connection settings** to configure Streamer.bot and OBS; use **Streamer.bot → Events & reactions** to choose subscriptions and reactions.
    - Review **Configuration**, **Control & Safety** and **Monitoring & Maintenance** before enabling any optional behaviour.
 
 The selected model and application settings are stored in persistent Docker volumes. You do not need to put a model download URL or a changing model path into `.env` for normal model changes.
@@ -131,7 +131,7 @@ The dashboard is grouped into these workspaces:
 | **Streamer.bot** | Connection, event subscriptions, guarded actions, commands and triggers |
 | **Model Management** | Model downloads, repository browsing, downloaded models and inference overrides |
 | **Viewer Memory** | Viewer profiles, conversation history, facts, provenance and interests |
-| **Configuration** | Hardware and inference, settings, profiles, import and export |
+| **Configuration** | Hardware and inference settings, advanced settings, profiles, import and export |
 | **Control & Safety** | Permissions, emergency stop, security, event categories and offline test mode |
 | **Monitoring & Maintenance** | Updates, analytics, capabilities, diagnostics and backups |
 
@@ -139,9 +139,9 @@ Settings are saved explicitly. Install the restricted host-side inference apply 
 
 ### Hardware and inference settings
 
-Open **Configuration → Hardware & inference**.
+Open **System → Hardware & inference settings**.
 
-The live GPU panel refreshes every three seconds and reports GPU utilisation, VRAM use, temperature and power draw/limit where the driver exposes those values. A GPU is labelled as inference-selected or monitor-only. The monitor runs in a separate container with NVIDIA's `utility` driver capability only; it has no CUDA compute capability, no network access and no access to the backend's writable application data. The backend reads an atomically published telemetry JSON file through its existing read-only host-runtime mount. The inference apply socket is a separate, narrowly scoped bind mount; it accepts only the fixed apply action and is permissioned to a dedicated host group. If telemetry is unavailable or older than 15 seconds, the dashboard marks it stale instead of presenting old values as live.
+The live GPU panel refreshes approximately once per second and reports GPU utilisation, VRAM use, temperature and power draw/limit where the driver exposes those values. A GPU is labelled as inference-selected or monitor-only. The monitor runs in a separate container with NVIDIA's `utility` driver capability only; it has no CUDA compute capability, no network access and no access to the backend's writable application data. The backend reads an atomically published telemetry JSON file through its existing read-only host-runtime mount. The inference apply socket is a separate, narrowly scoped bind mount; it accepts only the fixed apply action and is permissioned to a dedicated host group. If telemetry is unavailable or older than 15 seconds, the dashboard marks it stale instead of presenting old values as live.
 
 
 The page detects the CPU visible to the backend, container memory limits and every host GPU. It also displays live telemetry for all GPUs, whether or not they are selected for inference. It provides:
