@@ -279,11 +279,11 @@ Removed the old Streamer.bot “Restore defaults” action because its single bu
 
 ### V1.2 Companion conversation and queue defaults
 
-Companion → Personality & response defaults is also the canonical editor for `context_messages` and `max_pending_replies`. Conversation context is bounded to 0–200 recent messages; pending reply capacity is bounded to 1–1000 queued replies. Both participate in the editor’s saved baseline, unsaved feedback and submitted-snapshot handling, and are saved with the Companion response defaults. Model selection and inference timeout remain under ownership review; do not infer their owner from the legacy control placement.
+Companion → Personality & response defaults is also the canonical editor for `context_messages` and `max_pending_replies`. Conversation context is bounded to 0–200 recent messages; pending reply capacity is bounded to 1–1000 queued replies. Both participate in the editor’s saved baseline, unsaved feedback and submitted-snapshot handling, and are saved with the Companion response defaults. The model identifier and inference timeout have since been moved to their canonical Models & hardware editors.
 
 
 ### V1.2 model identifier and global inference timeout ownership
 
 - `model` (optional llama-server model identifier) is now saved only in Models & hardware → Downloaded models. It is distinct from the selected GGUF file path; use Set as active model to change the GGUF that the server loads on its controlled update.
 - `inference_timeout` (5–120 seconds) is now saved only in Models & hardware → Hardware & inference settings. It governs backend request wait time and applies to subsequent inference requests; it does not alter llama.cpp hardware allocation or require a llama-server restart.
-- Both controls have dedicated save actions and independent dirty-state feedback. The Companion personality editor no longer visually groups these global model/service controls with personality and response-generation defaults. Prompt Laboratory can still use them as explicit preview overrides.
+- Both controls have dedicated save actions and independent dirty-state feedback. The Companion personality editor no longer visually groups these global model/service controls with personality and response-generation defaults. Prompt Laboratory no longer edits or persists these global controls; previews use the saved global model identifier and request timeout.
