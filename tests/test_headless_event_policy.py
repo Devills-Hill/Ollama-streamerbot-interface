@@ -5,6 +5,7 @@ from headless_event_policy import (
     event_category,
     event_context_from_data,
     scene_name_from_event,
+    stable_event_key,
 )
 
 
@@ -62,3 +63,21 @@ def test_scene_name_extraction_supports_nested_obs_shapes_and_bounds():
     assert scene_name_from_event({"eventData": {"sceneName": "  Just Chatting  "}}) == "Just Chatting"
     assert scene_name_from_event({"sceneName": "x" * 101}) == ""
     assert scene_name_from_event({}) == ""
+
+
+def test_stable_event_key_uses_explicit_ids_and_normalises_event_identity():
+    first = stable_event_key("Twitch", "ChatMessage", {"messageId": "abc-123"})
+    same = stable_event_key("twitch", "chatmessage", {"messageId": "abc-123"})
+    different = stable_event_key("Twitch", "ChatMessage", {"messageId": "abc-124"})
+    assert first
+    assert first == same
+    assert first != different
+
+
+def test_stable_event_key_supports_nested_ids_and_rejects_unstable_values():
+    assert stable_event_key("Twitch", "ChatMessage", {"message": {"id": 42}})
+    assert stable_event_key("Twitch", "ChatMessage", {"id": 0})
+    assert stable_event_key("Twitch", "ChatMessage", {"id": True}) is None
+    assert stable_event_key("Twitch", "ChatMessage", {"id": " "}) is None
+    assert stable_event_key("Twitch", "ChatMessage", {"id": "x" * 257}) is None
+    assert stable_event_key("Twitch", "ChatMessage", {"message": {"text": "hello"}}) is None
