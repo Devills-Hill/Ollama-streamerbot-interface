@@ -2892,3 +2892,10 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 
 - [x] Add an adjacent, visible explanation when React is unavailable because Listen is off for that event; keep it hidden once Listen is enabled.
 - [x] Add source-contract coverage for the dependency explanation and its state synchronisation. Tests and browser acceptance remain postponed.
+
+### December 17, 2026 — Historical source-audit retirement correction
+
+- [x] Correct the source-audit document's retirement banner: `streamerbot_ai.py` is notice-only, and the old compatibility-runtime/test migration is complete.
+- [x] Add a source contract preventing the audit banner from regressing to the obsolete compatibility-runtime description.
+- [x] Reconcile earlier unchecked compatibility-retirement items with the later completed runtime-retirement entry; keep the broader historical-documentation and upgrade-key audit open.
+- [ ] Historical findings inside the audit remain historical; finish the wider repository documentation and compatibility-key review. Tests, builds, browser checks and deployments remain postponed.
