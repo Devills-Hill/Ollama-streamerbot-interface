@@ -1816,3 +1816,13 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Correct connection-transition handling to consume the transition flags returned by the connection policy, rather than undefined local names.
 - [x] Increase bounded Waitress worker headroom for long-lived SSE clients while retaining warning/error logging.
 - [ ] Runtime/operator verification remains postponed. No tests, builds, browser checks, deployments or GitHub Actions were run; configure OBS WebSocket in the private .env file before expecting startup reconciliation.
+
+
+### December 17, 2026 — OBS WebSocket configuration moved into the dashboard
+
+- [x] Add OBS host and port to the validated supported settings inventory, with an OBS-specific settings panel in System → All settings.
+- [x] Add a separate owner-only OBS password file with atomic writes and `0600` permissions; password values are never returned by APIs or included in configuration exports, audit metadata or application backups.
+- [x] Add authenticated status, credential-save/clear and non-mutating Test connection endpoints; the test uses OBS WebSocket v5 `GetStreamStatus` and reports live/offline without changing OBS.
+- [x] Connect the supported runtime's initial stream-state reconciliation to dashboard-managed OBS settings; keep environment variables as optional compatibility fallbacks.
+- [x] Include the helper in the backend image and explicitly exclude the OBS secret from backup archives; update setup and settings documentation.
+- [ ] Runtime/operator acceptance, password/backup privacy checks, API integration checks and browser accessibility/responsive review remain postponed. No tests, builds, browser checks, deployments or GitHub Actions were run.
