@@ -88,7 +88,7 @@ function renderSubscriptions(){
   const responseHeading=document.createElement("span");responseHeading.textContent="React";responseHeading.title="Allow an AI response after this event is received. Requires On.";
   const eventHeading=document.createElement("span");eventHeading.textContent="Event";
   controls.append(subscribeHeading,responseHeading,eventHeading);card.appendChild(controls);
-  events.forEach(function(name){
+  events.forEach(function(name,eventIndex){
    const eventItem=document.createElement("div");eventItem.className="event-item";eventItem.dataset.eventSearch=(source+" "+name).toLowerCase();const label=document.createElement("label");label.className="event-option";
    const row=document.createElement("span");row.style.cssText="display:contents";
    const checkbox=document.createElement("input");checkbox.type="checkbox";checkbox.title="Subscribe to "+source+" / "+name;checkbox.style.cssText="width:auto;margin:4px 0 0";checkbox.dataset.control="subscription";checkbox.dataset.source=source;checkbox.dataset.eventName=name;
@@ -97,7 +97,7 @@ function renderSubscriptions(){
    responseCheckbox.checked=responding[source.toLowerCase()]?responding[source.toLowerCase()].has(name):false;responseCheckbox.setAttribute("aria-label","Allow an AI reaction to "+name+" from "+source+"; requires listening to be enabled");
    const textWrap=document.createElement("span");const title=document.createElement("strong");title.className="event-name";title.textContent=name;
    const description=document.createElement("small");description.className="event-description";description.textContent=window.LocalCastEventGuidance.describeStreamerBotEvent(name);
-   const dependencyHelp=document.createElement("small");dependencyHelp.className="event-dependency-help";dependencyHelp.id="event-react-dependency-"+eventItem.dataset.eventKey;dependencyHelp.textContent="Turn on Listen to enable React for this event.";dependencyHelp.hidden=checkbox.checked;responseCheckbox.setAttribute("aria-describedby",dependencyHelp.id);
+   const dependencyHelp=document.createElement("small");dependencyHelp.className="event-dependency-help";dependencyHelp.id="event-react-dependency-"+total+"-"+eventIndex;dependencyHelp.textContent="Turn on Listen to enable React for this event.";dependencyHelp.hidden=checkbox.checked;responseCheckbox.setAttribute("aria-describedby",dependencyHelp.id);
    const reactionTooltip=window.LocalCastEventGuidance.describeEventReaction(source,name);title.title=reactionTooltip;description.title=reactionTooltip;
    checkbox.title="Subscribe to "+source+" / "+name+". "+window.LocalCastEventGuidance.describeStreamerBotEvent(name);
    responseCheckbox.title="Allow the bot to react to "+source+" / "+name+". "+reactionTooltip;
