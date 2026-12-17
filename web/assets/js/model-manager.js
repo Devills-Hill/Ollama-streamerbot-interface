@@ -127,7 +127,7 @@ async function refreshModelFiles(){
   const select=$("model-library"),previous=select.value,fragment=document.createDocumentFragment(),fallback=document.createElement("option");fallback.value="";fallback.textContent="Use MODEL_FILE from .env";fragment.appendChild(fallback);
   result.models.forEach(model=>{const option=document.createElement("option");option.value=model.path;option.textContent=model.path+" · "+(model.size/1073741824).toFixed(2)+" GiB";fragment.appendChild(option)});
   select.replaceChildren(fragment);select.value=result.selection||((result.models.some(model=>model.path===previous))?previous:"");
-  announceStatus("model-selection-status",result.selection?"Selected for next startup: "+result.selection:"No dashboard selection. docker-up.sh will use MODEL_FILE from .env.");
+  announceStatus("model-selection-status",select.value?(result.selection===select.value?"Selected for next startup: "+select.value:"Unsaved selection in the model picker: "+select.value+". Click Set as active model to save it."):"No dashboard selection. docker-up.sh will use MODEL_FILE from .env.");
   if(result.selection&&!Array.from(select.options).some(option=>option.value===result.selection))$("model-selection-status").textContent+="\nThe saved selection is not currently present in the models volume; choose another file or clear the selection.";
  }catch(e){announceStatus("model-selection-status","Could not refresh downloaded models: "+e.message+" The previous model inventory and selection remain displayed.")}
 }
