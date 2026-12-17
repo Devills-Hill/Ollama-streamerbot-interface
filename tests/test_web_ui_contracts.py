@@ -88,6 +88,16 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn('input.setAttribute("aria-expanded"', self.app_js)
         self.assertIn('grid-template-columns:minmax(0,1fr)', self.css)
         self.assertIn('z-index:90', self.css)
+    def test_global_search_indexes_workspace_context_and_supports_result_keyboard_navigation(self):
+        self.assertIn('querySelectorAll("[data-workspace-panel]")', self.app_js)
+        self.assertIn('control.labels||[]', self.app_js)
+        self.assertIn('panelTitle,description,context', self.app_js)
+        self.assertIn('role="option"', self.app_js)
+        self.assertIn('event.key==="ArrowUp"', self.app_js)
+        self.assertIn('showMatch(item)', self.app_js)
+        self.assertIn('aria-controls="settings-search-results"', self.html)
+        self.assertIn('role="listbox"', self.html)
+        self.assertIn('z-index:120', self.css)
     def test_quiet_sidebar_first_application_shell(self):
         self.assertIn('<header class="app-topbar">', self.html)
         self.assertIn('<div class="sidebar-brand">', self.html)
