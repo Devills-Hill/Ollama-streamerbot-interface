@@ -75,7 +75,7 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn("justify-content:stretch;gap:16px", self.css)
         self.assertIn(".lan-access-warning{flex:1 1 0;min-width:0;max-width:none", self.css)
         self.assertIn(".header-search{position:relative;flex:0 1 440px", self.css)
-        self.assertIn("top:calc(100% + 8px);right:0;z-index:70;width:100%", self.css)
+        self.assertIn("top:calc(100% + 8px);right:0;z-index:120;width:100%", self.css)
         self.assertIn("#settings-search-results[hidden]{display:none!important}", self.css)
 
     def test_global_settings_search_indexes_accessible_controls_and_supports_keyboard_navigation(self):
@@ -97,6 +97,8 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn('showMatch(item)', self.app_js)
         self.assertIn('aria-controls="settings-search-results"', self.html)
         self.assertIn('role="listbox"', self.html)
+        self.assertIn(r'replace(/\s+/g," ")', self.app_js)
+        self.assertIn(r'split(/\s+/)', self.app_js)
         self.assertIn('z-index:120', self.css)
     def test_quiet_sidebar_first_application_shell(self):
         self.assertIn('<header class="app-topbar">', self.html)
