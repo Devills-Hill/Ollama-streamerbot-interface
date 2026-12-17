@@ -2451,3 +2451,12 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 - [x] Improve dropdown stacking, single-column result layout, long-label wrapping and keyboard navigation (Arrow Down / Escape).
 - [x] Add source-level UI contract coverage for the search index and keyboard behaviour.
 - [ ] Operator/browser acceptance: verify searches for visible labels, nested controls, buttons, settings descriptions and no-result queries at desktop/tablet/mobile widths. No tests, builds, deployment or GitHub Actions run.
+
+
+### December 17, 2026 — Headless runtime extraction (continued)
+
+- [x] Extract word-aware bounded chat-message chunking into `chat_message_utils.py`; keep a temporary compatibility wrapper while production callers are migrated.
+- [x] Move the pure, secret-conscious Streamer.bot capability dashboard formatter into `streamerbot_diagnostics.py`; keep a temporary compatibility wrapper for callers not yet migrated.
+- [x] Migrate the focused chunking and capability-formatting unit tests to import the headless modules directly, removing those tests' dependency on `streamerbot_ai.py`.
+- [ ] Continue inventorying and extracting pure protocol, prompt, event and viewer-domain helpers; migrate dependent tests behaviour-by-behaviour before removing the compatibility module.
+- [ ] Full regression suite and local runtime acceptance remain unrun; no builds, deployment, merge to `main` or GitHub Actions.
