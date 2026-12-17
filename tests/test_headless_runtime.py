@@ -170,6 +170,23 @@ class HeadlessRuntimeTests(unittest.TestCase):
             )
         self.assertEqual(generated, "")
 
+    def test_event_reaction_uses_the_active_character_card(self):
+        runtime = self.make_runtime()
+        settings = {
+            "personality_state": "auto", "personality_intensity": 75, "humour_level": 60,
+            "temperature": 0.7, "top_p": 0.9, "top_k": 40, "repeat_penalty": 1.1,
+            "num_predict": 180, "inference_timeout": 90,
+        }
+        with patch("headless_runtime.read_character_profile", return_value={"name": "Test Companion"}) as read_profile:
+            with patch("headless_runtime.build_character_guidance", return_value="ACTIVE CHARACTER CARD: curious, dry-witted test companion"):
+                with patch.object(runtime, "_llama_inference", return_value={"choices": [{"message": {"content": "A characterful reaction."}}]}) as inference:
+                    answer = runtime._generate_event_reaction(settings, "Twitch", "Follow", {"userName": "Viewer"})
+
+        self.assertEqual(answer, "A characterful reaction.")
+        read_profile.assert_called_once_with(runtime.data_dir)
+        system_prompt = inference.call_args.args[2][0]["content"]
+        self.assertIn("ACTIVE CHARACTER CARD: curious, dry-witted test companion", system_prompt)
+
     def test_event_reaction_prompt_includes_event_identity_and_context(self):
         runtime = self.make_runtime()
         answer = "A fresh, specific reaction."
