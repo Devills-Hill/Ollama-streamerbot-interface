@@ -133,6 +133,15 @@ def stable_event_key(source: str, event_type: str, data: dict) -> str | None:
     return hashlib.sha256(identity.encode("utf-8")).hexdigest()
 
 
+
+def event_reaction_cooldown_key(source: str, event_type: str) -> str:
+    """Group warning/start variants of one ad break under a shared cooldown key."""
+    name = re.sub(r"[^a-z0-9]", "", str(event_type or "").casefold())
+    if any(token in name for token in ("adbreak", "commercial", "adstarted")):
+        return f"{str(source or '').casefold()}/adbreak"
+    return f"{str(source or '').casefold()}/{str(event_type or '').casefold()}"
+
+
 def event_reaction_guidance(source: str, event_type: str) -> str:
     """Return a contextual instruction for every event supplied by GetEvents."""
     name = re.sub(r"[^a-z0-9]", "", str(event_type or "").casefold())
