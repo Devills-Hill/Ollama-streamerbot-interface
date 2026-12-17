@@ -1,5 +1,8 @@
 
 
+> December 18, 2026 V1.2 diagnostics issue guidance: consume the backend's structured `issues` records (severity, title, detail, and remediation) instead of relying on the narrower recent-error list. Validate the optional issue schema, show the reported severity and distinguish observed detail from the suggested next step. Include the same structured issue detail in the copyable sanitized report. This remains read-only; no automatic recovery or service action is introduced. Static source review only; runtime/browser validation remains deferred.
+
+
 ### December 17, 2026 — V1.2 actionable diagnostics guidance
 
 - Added a recovery-guidance area ahead of the technical diagnostics report. Non-healthy component states, sanitized recent errors, bottlenecks and warnings now produce concise issue cards with relevant owner-workspace links where the component can be identified.
