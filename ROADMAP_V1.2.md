@@ -1,3 +1,5 @@
+> December 18, 2026 V1.2 import reconciliation reporting: post-import refreshes now return explicit success/failure results. A confirmed import is never relabelled as failed merely because a later editor reload fails; the UI names the unreconciled editors and asks for targeted refresh. Global settings reload failure is reported separately from the already-confirmed import. Refreshed app/model-manager asset cache keys. Static source review only; runtime import/reconciliation validation remains deferred.
+
 
 
 > December 18, 2026 V1.2 configuration transfer clarity: import preview now validates the complete structured summary and explicitly reports character-profile and per-model inference-parameter replacement alongside setting/hardware changes. Apply confirmation includes those impacts and clarifies that no service restarts automatically, while later manual apply/restart requirements remain visible. Export and apply responses are shape-checked before the UI claims success. Static source review only; import/export runtime validation remains deferred.
