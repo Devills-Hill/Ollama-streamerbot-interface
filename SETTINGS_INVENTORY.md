@@ -6,53 +6,53 @@ This document is the review reference for the dashboard's supported configuratio
 
 | Setting key | Category | Type | Dashboard control / behaviour |
 |---|---|---:|---|
-| `bot_login` | Streamer.bot | text | System → Connection settings; reconnect required |
-| `obs_websocket_host` | OBS connection | text | System → Connection settings; blank disables OBS reconciliation unless an environment fallback is configured |
-| `obs_websocket_port` | OBS connection | integer | System → Connection settings; 1–65535, default 4455 |
-| `stream_url` | Streamer.bot | text | System → Connection settings; validated URL; reconnect required |
+| `bot_login` | Streamer.bot | text | Stream → Connections; reconnect required |
+| `obs_websocket_host` | OBS connection | text | Stream → Connections; blank disables OBS reconciliation unless an environment fallback is configured |
+| `obs_websocket_port` | OBS connection | integer | Stream → Connections; 1–65535, default 4455 |
+| `stream_url` | Streamer.bot | text | Stream → Connections; validated URL; reconnect required |
 | `stream_events_json` | Streamer.bot events | JSON string | Read-only in advanced inventory; managed by event subscription selectors |
 | `event_response_events_json` | Streamer.bot events | JSON string | Read-only in advanced inventory; managed by event reaction selectors |
-| `send_platform` | Chat output | enum | System → Connection settings; Twitch, YouTube or Kick |
+| `send_platform` | Chat output | enum | Stream → Connections; Twitch, YouTube or Kick |
 | `chat_output_enabled` | Permissions | boolean | Central permissions |
-| `inference_timeout` | Inference | number | Model/inference settings; 5–120 seconds |
-| `model` | Model | text | Model manager / selected llama.cpp model |
-| `custom_instructions` | Character | text | Companion/Personality workspace; owner instructions remain subordinate to protected identity and safety |
-| `personality_state` | Personality | enum | Personality tab |
-| `personality_preset` | Personality | enum | Personality tab |
-| `personality_intensity` | Personality | integer | Personality tab; 0–100 |
-| `trait_curiosity` | Personality | integer | Personality tab; 0–100 |
-| `trait_humour` | Personality | integer | Personality tab; 0–100 |
-| `trait_enthusiasm` | Personality | integer | Personality tab; 0–100 |
-| `trait_sarcasm` | Personality | integer | Personality tab; 0–100 |
-| `trait_friendliness` | Personality | integer | Personality tab; 0–100 |
-| `trait_eccentricity` | Personality | integer | Personality tab; 0–100 |
-| `response_length` | Personality | enum | Personality tab |
-| `humour_level` | Personality | integer | Personality tab; 0–100 |
-| `temperature` | Inference | number | Model/inference settings; 0–2 |
-| `top_p` | Inference | number | Model/inference settings; greater than 0 and at most 1 |
-| `top_k` | Inference | integer | Model/inference settings; 0–1000 |
-| `repeat_penalty` | Inference | number | Model/inference settings; 0.5–2 |
-| `num_ctx` | Model suitability | integer | Legacy global context target for model search/suitability and compatibility checks; actual llama.cpp context is configured under System → Hardware/Inference |
-| `num_predict` | Inference | integer | Model/inference settings; 1–8192 |
-| `context_messages` | Conversation context | integer | Advanced settings; 0–200 |
-| `max_pending_replies` | Queue | integer | Advanced settings; 1–1000 |
+| `inference_timeout` | Inference | number | Models & hardware → Hardware & inference settings; 5–120 seconds |
+| `model` | Model | text | Models & hardware → Downloaded models / selected llama.cpp model |
+| `custom_instructions` | Character | text | Companion/Companion; owner instructions remain subordinate to protected identity and safety |
+| `personality_state` | Personality | enum | Companion → Personality controls |
+| `personality_preset` | Personality | enum | Companion → Personality controls |
+| `personality_intensity` | Personality | integer | Companion → Personality controls; 0–100 |
+| `trait_curiosity` | Personality | integer | Companion → Personality controls; 0–100 |
+| `trait_humour` | Personality | integer | Companion → Personality controls; 0–100 |
+| `trait_enthusiasm` | Personality | integer | Companion → Personality controls; 0–100 |
+| `trait_sarcasm` | Personality | integer | Companion → Personality controls; 0–100 |
+| `trait_friendliness` | Personality | integer | Companion → Personality controls; 0–100 |
+| `trait_eccentricity` | Personality | integer | Companion → Personality controls; 0–100 |
+| `response_length` | Personality | enum | Companion → Personality controls |
+| `humour_level` | Personality | integer | Companion → Personality controls; 0–100 |
+| `temperature` | Inference | number | Models & hardware → Hardware & inference settings; 0–2 |
+| `top_p` | Inference | number | Models & hardware → Hardware & inference settings; greater than 0 and at most 1 |
+| `top_k` | Inference | integer | Models & hardware → Hardware & inference settings; 0–1000 |
+| `repeat_penalty` | Inference | number | Models & hardware → Hardware & inference settings; 0.5–2 |
+| `num_ctx` | Model suitability | integer | Legacy global context target for model search/suitability and compatibility checks; actual llama.cpp context is configured under Models & hardware → Hardware & inference |
+| `num_predict` | Inference | integer | Models & hardware → Hardware & inference settings; 1–8192 |
+| `context_messages` | Conversation context | integer | System → Advanced settings; 0–200 |
+| `max_pending_replies` | Queue | integer | System → Advanced settings; 1–1000 |
 | `deduplicate_events` | Streamer.bot events | boolean | Event controls |
-| `event_dedup_window_seconds` | Streamer.bot events | integer | Advanced settings; 1–3600 |
-| `stream_memory_enabled` | Stream memory | boolean | Memory tab |
-| `stream_memory_max_topics` | Stream memory | integer | Memory tab; 1–50 |
-| `event_reactions_enabled` | Event reactions | boolean | Streamer.bot / Central Permissions |
-| `offline_mode` | Offline testing | boolean | System tab; suppresses outbound chat/actions while retaining local preview |
-| `event_reaction_cooldown_seconds` | Event reactions | integer | Advanced settings; 1–86400 |
-| `event_reaction_max_per_hour` | Event reactions | integer | Advanced settings; 0–60 |
-| `proactive_quiet_period_seconds` | Proactive behaviour | integer | Advanced settings; 60–86400 |
-| `proactive_cooldown_seconds` | Proactive behaviour | integer | Advanced settings; 60–86400 |
-| `proactive_max_per_hour` | Proactive behaviour | integer | Advanced settings; 0–12 |
-| `viewer_memory_enabled` | Viewer memory | boolean | Memory tab |
-| `viewer_memory_retention_days` | Viewer memory | integer | Memory tab; 0–3650 |
+| `event_dedup_window_seconds` | Streamer.bot events | integer | System → Advanced settings; 1–3600 |
+| `stream_memory_enabled` | Stream memory | boolean | Companion → Viewer memory |
+| `stream_memory_max_topics` | Stream memory | integer | Companion → Viewer memory; 1–50 |
+| `event_reactions_enabled` | Event reactions | boolean | Central Permissions is the canonical master enable/disable control; Stream → Events & reactions configures individual event subscriptions |
+| `offline_mode` | Offline testing | boolean | Safety & permissions → Offline Test Mode; suppresses outbound chat/actions while retaining local preview |
+| `event_reaction_cooldown_seconds` | Event reactions | integer | System → Advanced settings; 1–86400 |
+| `event_reaction_max_per_hour` | Event reactions | integer | System → Advanced settings; 0–60 |
+| `proactive_quiet_period_seconds` | Proactive behaviour | integer | System → Advanced settings; 60–86400 |
+| `proactive_cooldown_seconds` | Proactive behaviour | integer | System → Advanced settings; 60–86400 |
+| `proactive_max_per_hour` | Proactive behaviour | integer | System → Advanced settings; 0–12 |
+| `viewer_memory_enabled` | Viewer memory | boolean | Companion → Viewer memory |
+| `viewer_memory_retention_days` | Viewer memory | integer | Companion → Viewer memory; 0–3650 |
 | `action_execution_enabled` | External actions | boolean | Central Permissions; disabled by default |
-| `action_allowlist_json` | External actions | JSON string | Read-only in advanced inventory; managed through discovered-action add/remove controls in Streamer.bot tab |
-| `action_cooldown_seconds` | External actions | integer | Advanced settings; 1–3600 |
-| `proactive_enabled` | Proactive behaviour | boolean | Central Permissions / Personality |
+| `action_allowlist_json` | External actions | JSON string | Read-only in advanced inventory; managed through discovered-action add/remove controls in Stream → Guarded actions |
+| `action_cooldown_seconds` | External actions | integer | System → Advanced settings; 1–3600 |
+| `proactive_enabled` | Proactive behaviour | boolean | Central Permissions is the canonical enable/disable control; Companion → Personality controls behaviour style only |
 | `usage_analytics_enabled` | Analytics/privacy | boolean | System analytics; opt-in and off by default |
 
 Types, effective defaults and supported enum values are served from the backend schema at runtime. The API validates values on write and again when persisted settings are loaded. The generic editor compares against the effective default, preserves unrelated settings, supports reset-to-runtime-default, and reports the exact apply timing (next inference/event/message/memory/action, model reload, llama-only apply or chatbot runtime restart). The event-subscription JSON fields are intentionally not raw-editable in the inventory.
@@ -82,7 +82,7 @@ The following deployment inputs were reconciled against `.env.example`, `docker-
 | Variable / input | Classification | Owner-facing treatment |
 |---|---|---|
 | `STREAMERBOT_PASSWORD` | Secret | Keep in the private deployment environment; never return it through the API or expose it in browser settings. |
-| `OBS_WEBSOCKET_HOST`, `OBS_WEBSOCKET_PORT`, `OBS_WEBSOCKET_PASSWORD` | Optional legacy/deployment fallback | Normal configuration belongs in System → Connection settings. Dashboard host/port values and the separately stored OBS password take precedence; environment values remain available for existing deployments and emergency operator overrides. |
+| `OBS_WEBSOCKET_HOST`, `OBS_WEBSOCKET_PORT`, `OBS_WEBSOCKET_PASSWORD` | Optional legacy/deployment fallback | Normal configuration belongs in Stream → Connections. Dashboard host/port values and the separately stored OBS password take precedence; environment values remain available for existing deployments and emergency operator overrides. |
 | `WEB_UI_TOKEN` | Secret | Environment-managed token is rotated at its deployment secret source; otherwise the dashboard manages its protected token file. |
 | `NVIDIA_GPU_UUID` | Host hardware binding | Required host-side GPU selection; startup preflight verifies the configured RTX 2070 SUPER. Not a dashboard-editable setting. |
 | `NVIDIA_GPU_NAME`, `NVIDIA_GPU_MEMORY_MB` | Derived/read-only | Populated by host preflight and consumed for hardware reporting/recommendations. |
@@ -160,3 +160,8 @@ The following names are historical implementation details with persisted-data or
 - `streamerbot_ai.py`: a notice-only retired entrypoint, not a compatibility runtime. `migrate-desktop.sh` is a one-time data importer only.
 
 Change any of these only with an explicit, versioned migration that preserves existing volumes, deployment recovery state, settings and browser preferences.
+
+
+## V1.2 workspace ownership note
+
+The sidebar uses six goal-oriented workspaces: Dashboard, Companion, Stream, Models & hardware, Safety & permissions, and System. The locations above use those names. Where a feature has both a master permission and detailed configuration, the master permission is the canonical enable/disable owner; the feature workspace contains only its detailed selectors or behaviour settings. This distinction does not create a second editor for the master switch.
