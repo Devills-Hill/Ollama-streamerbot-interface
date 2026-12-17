@@ -1,3 +1,10 @@
+### December 17, 2026 — Preserve unsaved hardware and template choices
+
+- [x] Hardware detection refresh now compares the visible controls with the last saved desired configuration and refuses to overwrite unsaved inference edits; successful Save explicitly reloads the canonical saved snapshot.
+- [x] Profile-template refresh preserves the currently selected template when it still exists.
+- [x] Refresh dashboard assets to `20261217-48`.
+- [ ] Browser/operator acceptance remains deferred. No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Reconcile final static UI contracts and stylesheet debt
 
 - [x] Re-audit current HTML/JS references: 394 unique static IDs, no duplicates, all 23 `aria-describedby` references resolve, all 289 distinct direct controller ID references resolve, and all five statically disabled controls have accessible descriptions.
