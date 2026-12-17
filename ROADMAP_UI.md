@@ -1,3 +1,10 @@
+### December 17, 2026 — Outbound permission changes are serialized
+
+- [x] Add state-aware profile reload help and ensure the reload action is disabled/explained when no profile is selected or the selected profile disappears.
+- [x] Backend settings writes now share the outbound-effect interlock with final delivery; the runtime re-reads current output, destination, proactive and event On/React permissions immediately before sending.
+- [x] Refresh assets to `20261217-44`.
+- [ ] Runtime concurrency and operator acceptance remains deferred; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Runtime control state explanations
 
 - [x] Give runtime start/stop controls dedicated accessible descriptions that explain why each control is unavailable and the exact scope of stopping the chatbot.
