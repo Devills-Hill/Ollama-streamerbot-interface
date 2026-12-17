@@ -192,3 +192,8 @@ The **Models & hardware → Model inference overrides** panel is the sole editor
 ### V1.2 permission editor save state
 
 Safety & permissions → Central permissions and outbound controls is the sole editor for the six master permission switches. Edits are local until saved; the panel identifies unsaved changes, prevents accidental refresh-discard without confirmation, retains edits after failed saves/reads, and confirms a successful save with a fresh read of effective permissions. Event-specific selectors, action allowlist details, Offline Test Mode and Emergency Stop remain owned by their dedicated panels.
+
+
+### V1.2 OBS connection editor state
+
+Stream → Connection settings → OBS WebSocket connection is the canonical editor for OBS host, port and dashboard-stored password. Host/port and password are saved through separate backend operations; the editor reports partial progress honestly if a later credential or reconciliation step fails. A blank password preserves the existing credential. Refresh confirms before discarding dirty host/port/password input and retains editor contents if loading fails. Test connection uses the current editor values without saving them. The OBS connection test is diagnostic only and does not change OBS or stream state.
