@@ -198,7 +198,7 @@ docker compose config --quiet
 
 LISTENERS="$(ss -H -ltnp "sport = :${WEB_PORT}" 2>/dev/null || true)"
 if [[ -n "$LISTENERS" ]]; then
-  PUBLISHED_BACKEND="$(docker ps --filter "publish=${WEB_PORT}" --format '{{.Names}}' | grep -E '^(localcast-ai-web|saint-nr5-web))"
+  PUBLISHED_BACKEND="$(docker ps --filter "publish=${WEB_PORT}" --format '{{.Names}}' | grep -E '^(localcast-ai-web|saint-nr5-web)"
   [[ -n "$PUBLISHED_BACKEND" ]] || {
     printf '%s\n' "$LISTENERS" >&2
     fail "Host port ${WEB_PORT} is occupied by a process outside this Compose backend. Nothing was stopped."
@@ -267,7 +267,7 @@ info "Verified pre-update checkpoint: ${CHECKPOINT}"
 info "Previous backend image retained for rollback: ${ROLLBACK_IMAGE}"
 info "The llama.cpp service was not pulled, stopped or recreated."
 info "Persistent nr5-data and nr5-models volumes were not removed or recreated."
- || true)"
+"
   [[ -n "$PUBLISHED_BACKEND" ]] || {
     printf '%s\n' "$LISTENERS" >&2
     fail "Host port ${WEB_PORT} is occupied by a process outside this Compose backend. Nothing was stopped."
@@ -275,16 +275,18 @@ info "Persistent nr5-data and nr5-models volumes were not removed or recreated."
 fi
 
 # Refuse to replace an unrelated container that happens to use our fixed name.
-docker inspect saint-nr5-web >/dev/null 2>&1 || fail "No existing backend container was found. Use docker-up.sh for a first installation."
-PREVIOUS_PROJECT="$(docker inspect --format '{{index .Config.Labels "com.docker.compose.project"}}' saint-nr5-web 2>/dev/null || true)"
-PREVIOUS_SERVICE="$(docker inspect --format '{{index .Config.Labels "com.docker.compose.service"}}' saint-nr5-web 2>/dev/null || true)"
-[[ "$PREVIOUS_PROJECT" == "$COMPOSE_PROJECT_NAME" && "$PREVIOUS_SERVICE" == "backend" ]] || fail "The saint-nr5-web container is not the expected Compose backend; refusing to replace it."
+PREVIOUS_BACKEND_CONTAINER="$BACKEND_CONTAINER"
+docker inspect "$PREVIOUS_BACKEND_CONTAINER" >/dev/null 2>&1 || PREVIOUS_BACKEND_CONTAINER="$LEGACY_BACKEND_CONTAINER"
+docker inspect "$PREVIOUS_BACKEND_CONTAINER" >/dev/null 2>&1 || fail "No existing backend container was found. Use docker-up.sh for a first installation."
+PREVIOUS_PROJECT="$(docker inspect --format '{{index .Config.Labels "com.docker.compose.project"}}' "$PREVIOUS_BACKEND_CONTAINER" 2>/dev/null || true)"
+PREVIOUS_SERVICE="$(docker inspect --format '{{index .Config.Labels "com.docker.compose.service"}}' "$PREVIOUS_BACKEND_CONTAINER" 2>/dev/null || true)"
+[[ "$PREVIOUS_PROJECT" == "$COMPOSE_PROJECT_NAME" && "$PREVIOUS_SERVICE" == "backend" ]] || fail "The existing backend container is not the expected Compose backend; refusing to replace it."
 
-PREVIOUS_IMAGE_ID="$(docker inspect --format '{{.Image}}' saint-nr5-web)"
+PREVIOUS_IMAGE_ID="$(docker inspect --format '{{.Image}}' "$PREVIOUS_BACKEND_CONTAINER")"
 [[ "$PREVIOUS_IMAGE_ID" =~ ^sha256:[a-f0-9]{64}$ ]] || fail "Could not identify the currently running backend image."
-PREVIOUS_APP_VERSION="$(docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' saint-nr5-web | sed -n 's/^APP_VERSION=//p' | tail -n 1)"
-PREVIOUS_APP_BRANCH="$(docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' saint-nr5-web | sed -n 's/^APP_BRANCH=//p' | tail -n 1)"
-PREVIOUS_APP_COMMIT="$(docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' saint-nr5-web | sed -n 's/^APP_COMMIT=//p' | tail -n 1)"
+PREVIOUS_APP_VERSION="$(docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$PREVIOUS_BACKEND_CONTAINER" | sed -n 's/^APP_VERSION=//p' | tail -n 1)"
+PREVIOUS_APP_BRANCH="$(docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$PREVIOUS_BACKEND_CONTAINER" | sed -n 's/^APP_BRANCH=//p' | tail -n 1)"
+PREVIOUS_APP_COMMIT="$(docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$PREVIOUS_BACKEND_CONTAINER" | sed -n 's/^APP_COMMIT=//p' | tail -n 1)"
 PREVIOUS_APP_VERSION="${PREVIOUS_APP_VERSION:-unknown}"
 PREVIOUS_APP_BRANCH="${PREVIOUS_APP_BRANCH:-unknown}"
 PREVIOUS_APP_COMMIT="${PREVIOUS_APP_COMMIT:-unknown}"
