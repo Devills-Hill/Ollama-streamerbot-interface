@@ -19,3 +19,13 @@ def normalize_chat_identity(chatter: dict[str, Any], data: dict[str, Any]) -> tu
         or chatter.get("display_name") or login or "Viewer"
     ).strip() or login or "Viewer"
     return login, display
+
+
+def reply_target_login(reply: Any) -> str:
+    """Return a normalized login from common Streamer.bot reply metadata."""
+    if not isinstance(reply, dict):
+        return ""
+    return str(
+        reply.get("userLogin") or reply.get("parentUserLogin")
+        or reply.get("parent_user_login") or ""
+    ).strip().casefold()
