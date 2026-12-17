@@ -1,3 +1,9 @@
+### December 17, 2026 — Transactional GGUF repository inspection
+
+- [x] Preserve the current inspected model and selected file while replacement metadata is being retrieved.
+- [x] Commit new repository metadata and file options only after successful retrieval and URL-file validation; report failures without destroying the prior selection.
+- [ ] Runtime/browser acceptance remains deferred; no tests, builds, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Non-destructive model repository search
 
 - [x] Keep the last successful model inspection and file selection available when a subsequent search is invalid or fails.
