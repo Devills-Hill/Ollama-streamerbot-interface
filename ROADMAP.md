@@ -2818,3 +2818,10 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 - [x] Suppress repeated unchanged connection-state announcements as well as unchanged ID-addressed status messages.
 - [x] Preserve status text, semantic role, tone class and atomic polite announcement when the state actually changes.
 - [x] Add an unexecuted source contract for unchanged connection-state suppression.
+
+
+### December 17, 2026 — Settings search stylesheet consolidation
+
+- [x] Consolidate the repeated search-results dropdown declarations into one authoritative header-scoped rule while preserving the generic fallback sizing, hidden-state handling, result-row styling and responsive cascade order.
+- [x] Remove the redundant duplicate hidden-state declaration; retain the distinct base and header-specific sizing rules because they serve different scopes.
+- [ ] Broader application stylesheet override consolidation and visual acceptance remain open. No tests, builds, browser checks or deployments were run.
