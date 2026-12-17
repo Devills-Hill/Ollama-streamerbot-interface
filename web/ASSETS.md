@@ -38,3 +38,5 @@ Scripts are classic scripts and intentionally load in dependency order: shared h
 
 - The announcement helper skips unchanged text to avoid repeating the same state on each dashboard poll. The rapidly refreshed GPU telemetry summary is not a live region; its detailed values remain visible in the Hardware workspace without announcing every polling update.
 - Hardware inference mode explains automatic-control locking and CUDA availability. CUDA starts disabled until host hardware detection confirms a supported GPU; disabled Streamer.bot actions identify their disabled state and source.
+
+- The connection-state helper also suppresses announcements when both the status text and tone are unchanged, avoiding repeated “Connected” announcements on the five-second health refresh.
