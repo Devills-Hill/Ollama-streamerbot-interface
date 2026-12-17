@@ -325,7 +325,7 @@ $("save-offline-mode").onclick=async()=>{try{const enabled=$("offline-mode").che
 $("runtime-start").onclick=async()=>{try{await api("/api/v1/runtime/start",{method:"POST"});await refreshRuntime()}catch(e){$("notice").textContent=e.message}};
 $("runtime-stop").onclick=async()=>{try{await api("/api/v1/runtime/stop",{method:"POST"});await refreshRuntime()}catch(e){$("notice").textContent=e.message}};
 $("clear-stream-context").onclick=async()=>{try{await api("/api/v1/runtime/stream-context/clear",{method:"POST",body:"{}"});$("notice").textContent="Temporary conversation and stream context cleared.";await refreshRuntime()}catch(e){$("notice").textContent=e.message}};
-async function refreshViewers(){try{const {viewers}=await api("/api/v1/viewers");$("viewer-list").textContent=JSON.stringify(viewers,null,2)}catch(e){$("viewer-list").textContent=e.message}}
+async function refreshViewers(){announceStatus("viewer-list-status","Loading viewer notes…");try{const {viewers}=await api("/api/v1/viewers");$("viewer-list").textContent=JSON.stringify(viewers,null,2);const count=Array.isArray(viewers)?viewers.length:Object.keys(viewers||{}).length;announceStatus("viewer-list-status","Loaded "+count+" viewer profile(s). The detailed owner-only records are shown below.")}catch(e){$("viewer-list").textContent="";announceStatus("viewer-list-status","Viewer notes unavailable: "+e.message)}}
 async function refreshViewerDigests(){
  const root=$("digest-list");root.replaceChildren();announceStatus("digest-status","Loading…");
  try{
@@ -354,8 +354,8 @@ async function updateDigestItem(userId,index,action,content){
 $("digest-refresh").onclick=refreshViewerDigests;
 async function loadViewerTimeline(){
  const userId=$("timeline-user-id").value.trim();const query=$("timeline-query").value.trim();
- const root=$("timeline-list");root.replaceChildren();$("timeline-preview").textContent="Loading…";
- if(!/^[0-9]{1,32}$/.test(userId)){$("timeline-preview").textContent="Enter a numeric Twitch user ID.";return}
+ const root=$("timeline-list");root.replaceChildren();root.setAttribute("aria-busy","true");$("timeline-preview").textContent="Loading…";announceStatus("timeline-status","Loading retained conversation turns and context preview…");
+ if(!/^[0-9]{1,32}$/.test(userId)){$("timeline-preview").textContent="Enter a numeric Twitch user ID.";announceStatus("timeline-status","Enter a numeric Twitch user ID.");root.setAttribute("aria-busy","false");return}
  try{
   const params=new URLSearchParams({user_id:userId});if(query)params.set("q",query);
   const data=await api("/api/v1/viewer-history?"+params.toString());
@@ -368,7 +368,8 @@ async function loadViewerTimeline(){
   });
   if(!data.messages.length)root.textContent="No retained recent conversation turns for this viewer.";
   else if(!visibleMessages.length)root.textContent="No timeline turns match that search text.";
- }catch(e){$("timeline-preview").textContent=e.message}
+  announceStatus("timeline-status","Loaded "+visibleMessages.length+" matching turn(s) from "+data.messages.length+" retained turn(s).");
+ }catch(e){$("timeline-preview").textContent="";announceStatus("timeline-status","Timeline unavailable: "+e.message)}finally{root.setAttribute("aria-busy","false")}
 }
 $("timeline-load").onclick=loadViewerTimeline;
 async function loadViewerFacts(){
