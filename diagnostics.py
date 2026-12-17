@@ -75,7 +75,7 @@ def _recent_audit_events(audit_file: Path, limit: int = 20, max_bytes: int = 256
             raw = handle.read(max_bytes)
         if start:
             # The first line may begin before the bounded tail; discard it.
-            newline = raw.find(b"\\n")
+            newline = raw.find(b"\n")
             if newline < 0:
                 return []
             raw = raw[newline + 1:]
