@@ -1,3 +1,9 @@
+### December 17, 2026 — Preserve inspected model state when search fails
+
+- [x] Keep the last successfully inspected repository and GGUF selection intact while a new repository search is pending or fails; invalid/failed searches no longer clear usable model state.
+- [x] Clear the prior inspection only after a new search succeeds, and provide explicit feedback when the previous inspection remains available.
+- [ ] Browser/API acceptance remains deferred. No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Prevent overlapping model downloads
 
 - [x] Keep the model-download lock authoritative across repository file selection changes; selecting another GGUF can no longer re-enable a second download while one is active or cancelling.
