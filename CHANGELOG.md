@@ -1,3 +1,9 @@
+## Unreleased — v1.1 serialized outbound permission checks
+
+- Durable settings changes now share the outbound-effect lock with public chat delivery. The runtime re-reads current chat-output, destination, Offline Test Mode, proactive and event On/React permissions immediately before each public message chunk.
+- Direct event reactions recheck the exact event's current On and React selections at the final delivery boundary; proactive messages recheck every retained event context. Emergency-stop changes remain serialized by the same interlock.
+- Dashboard asset version: `20261217-44`.
+
 ## Unreleased — v1.1 runtime control accessibility
 
 - Runtime Start/Stop controls now expose persistent, state-aware descriptions; the Stop explanation clarifies that only the chatbot runtime is stopped.
