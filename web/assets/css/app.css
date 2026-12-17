@@ -449,3 +449,15 @@ hr{border-color:#2b2b2b}
 /* Status feedback is inline; never reserve a floating/sticky notice bar. */
 #notice{position:static;inset:auto;z-index:auto;display:none;min-height:0;margin:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;backdrop-filter:none;color:#f5c46b}
 #notice:not(:empty){display:block;margin:10px 0;padding:0;color:#f5c46b}
+
+/* Shared, keyboard-operable confirmation surface for consequential changes. */
+.action-confirmation{width:min(480px,calc(100vw - 32px));max-width:calc(100vw - 32px);padding:0;border:1px solid var(--ui-color-border);border-radius:16px;background:#172234;color:var(--ui-color-text);box-shadow:0 24px 80px rgba(0,0,0,.58)}
+.action-confirmation::backdrop{background:rgba(3,8,16,.72);backdrop-filter:blur(4px)}
+.action-confirmation-content{padding:24px}
+.action-confirmation h2{margin:0 0 10px;font-size:1.08rem;color:var(--ui-color-text)}
+.action-confirmation p{margin:0;color:var(--ui-color-text-muted);white-space:pre-line;overflow-wrap:anywhere}
+.action-confirmation-actions{justify-content:flex-end;margin-top:22px}
+.action-confirmation-actions button{min-width:92px;min-height:42px}
+.action-confirmation-actions button.danger{background:#a83c4b;border:1px solid #d56a77;color:#fff}
+.action-confirmation button:focus-visible{outline:2px solid var(--ui-color-focus);outline-offset:3px}
+@media(max-width:520px){.action-confirmation-content{padding:18px}.action-confirmation-actions{flex-wrap:wrap}.action-confirmation-actions button{flex:1}}
