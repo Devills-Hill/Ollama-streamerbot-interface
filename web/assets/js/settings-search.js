@@ -28,10 +28,10 @@ window.LocalCastSettingsSearch={init:function({activateTab,activateWorkspacePane
    labels.push(...labelledBy,control.getAttribute("aria-label")||"",control.getAttribute("title")||"",control.getAttribute("placeholder")||"");
    return labels.join(" ")||control.textContent||control.name||control.id||control.tagName;
   };
-  const visiblePanelText=node=>{
-   if(node!==panel&&(node.hidden||node.classList.contains("hidden")||node.getAttribute("aria-hidden")==="true"))return "";
+  const visiblePanelText=(node,root=node)=>{
+   if(node!==root&&(node.hidden||node.classList.contains("hidden")||node.getAttribute("aria-hidden")==="true"))return "";
    if(node.nodeType===Node.TEXT_NODE)return node.nodeValue||"";
-   return Array.from(node.childNodes).map(visiblePanelText).join(" ");
+   return Array.from(node.childNodes).map(child=>visiblePanelText(child,root)).join(" ");
   };
   const results=[];
   const panels=Array.from(document.querySelectorAll("[data-workspace-panel]"));
