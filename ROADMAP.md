@@ -1,3 +1,11 @@
+### December 17, 2026 — Commit event cooldowns only after successful delivery
+
+- [x] Reserve each source/event pair while its reaction is in flight so simultaneous duplicate deliveries cannot start overlapping model generations.
+- [x] Start the configured per-event cooldown only after the reaction is successfully delivered or captured in offline test mode.
+- [x] Release the in-flight reservation for empty model output, changed permissions, delivery failure and generation exceptions; failed attempts remain eligible for retry.
+- [x] Add a dispatcher regression proving a failed delivery does not consume the 900-second cooldown and a later attempt can retry.
+- [ ] Execute focused event-dispatch/runtime/webapp tests and the complete suite; live Streamer.bot acceptance remains pending. No GitHub Actions used.
+
 ### December 17, 2026 — Explicit event permission-gate regression coverage
 
 - [x] Add dispatcher tests proving the saved Streamer.bot On subscription independently blocks event reactions when React remains enabled.
