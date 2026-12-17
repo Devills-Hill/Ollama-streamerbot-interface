@@ -1,3 +1,8 @@
+### December 17, 2026 — Atomic model search result handling
+
+- [x] Validate model search response shape and repository IDs before mutating visible results or clearing the active inspection.
+- [x] Commit search results only after successful validation; malformed responses retain the prior model inspection. Runtime acceptance remains deferred.
+
 ### December 17, 2026 — Transactional GGUF repository inspection
 
 - [x] Preserve the current inspected model and selected file while replacement metadata is being retrieved.
