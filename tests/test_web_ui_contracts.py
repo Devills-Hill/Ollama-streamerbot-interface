@@ -62,6 +62,11 @@ class WebUIContractTests(unittest.TestCase):
         self.assertNotIn("Saint Prototype NR5", self.html)
         self.assertNotIn("Saint Prototypr NR5", self.html)
         self.assertNotIn("saint_prototype_nr5", self.html)
+        self.assertNotIn("Number 5", self.html)
+        self.assertNotIn("Johnny 5-inspired", self.html)
+        self.assertNotIn("Number 5", self.app_js)
+        self.assertNotIn("Johnny 5-inspired", self.app_js)
+        self.assertNotIn("Number 5", self.event_guidance)
 
     def test_system_workspace_intro_tracks_selected_destination_and_lan_warning_is_in_header(self):
         self.assertIn('heading.textContent=title;', self.html)
