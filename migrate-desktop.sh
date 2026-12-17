@@ -78,7 +78,11 @@ except ValueError:
     settings["stream_url"] = "ws://host.docker.internal:8080/"
 if settings.get("personality_state") not in {"auto", "curious", "excited", "playful", "sarcastic", "thoughtful", "confused", "angry", "sad"}:
     settings.pop("personality_state", None)
-if settings.get("personality_preset") not in {"Johnny 5-inspired", "Balanced companion", "Quiet observer"}:
+# Retired presets are normalised during import so legacy character styling
+# cannot be reintroduced into a new LocalCast AI installation.
+if settings.get("personality_preset") == "Johnny 5-inspired":
+    settings["personality_preset"] = "Balanced companion"
+elif settings.get("personality_preset") not in {"Balanced companion", "Quiet observer"}:
     settings.pop("personality_preset", None)
 if settings.get("response_length") not in {"concise", "balanced", "detailed"}:
     settings.pop("response_length", None)
