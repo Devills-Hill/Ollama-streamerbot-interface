@@ -100,14 +100,15 @@
 - **Acceptance:** Users can quickly find and manage events; bulk operations are predictable, scoped and do not override reaction preferences unexpectedly.
 
 ### UI-06 — Accessibility and interaction audit
-- [ ] Audit all form controls for persistent visible labels and meaningful accessible names.
+- [x] Source-audit visible static and generated event/settings controls for persistent labels and accessible names; the remaining unlabeled JSON backing textareas are hidden implementation fields.
 - [x] Add explicit accessible names to the visible search, model-selection, JSON-transfer, token and character-version controls that previously lacked one.
 - [ ] Complete keyboard-only navigation and focus-order review for every workspace; visible focus styling and keyboard-operable event controls are implemented.
 - [x] Migrate all ID-addressed dynamic status renderers plus event-catalog and connection-state messages to the shared polite announcement helper; 209 direct status assignments were routed through it. High-frequency download progress and GPU telemetry are deliberately excluded.
 - [ ] Review remaining result, validation and loading renderers that are not ID-addressed status fields.
 - [x] Add polite atomic status semantics to the remaining manually updated workspace result regions; high-frequency telemetry/progress values are deliberately excluded to avoid noisy announcements.
 - [ ] Check text, control and focus contrast; do not rely on colour alone to convey state.
-- [ ] Audit all disabled controls for an adjacent/accessible explanation; the event React control now has an explicit accessible name explaining its On dependency.
+- [x] Add explicit explanations for disabled CUDA selection/automatic hardware tuning and Streamer.bot actions disabled at the source.
+- [ ] Audit all remaining disabled controls for adjacent/accessible explanations; the event React control already explains its On dependency.
 - [ ] Complete a full semantic heading/landmark/table/button/link review; navigation landmarks, group labels and current-page state are present.
 - **Acceptance:** All important workflows can be completed by keyboard; controls and changing states have usable accessible names/announcements; contrast issues are resolved or documented.
 
@@ -370,3 +371,10 @@
 - [x] Migrate the event-catalog renderer's local status node and connection-status renderer; only the high-frequency GPU telemetry status remains a direct status-node update.
 - [x] Source-inspect static controls: the only controls without explicit labels are four hidden JSON backing textareas, not visible user controls.
 - [ ] Disabled-control explanation audit, semantic/landmark review, contrast review and browser keyboard acceptance remain open. No tests or builds were run.
+
+### December 17, 2026 — Disabled-control explanation pass
+
+- [x] Explain why CUDA is unavailable when no supported GPU is detected, and explain why automatic tuning locks manual inference controls.
+- [x] Explain disabled Streamer.bot actions directly in the option label and title.
+- [x] Add unexecuted source contracts for both explanations.
+- [ ] Continue the remaining disabled-control explanation, contrast, semantic and keyboard review. No tests or browser checks were run.
