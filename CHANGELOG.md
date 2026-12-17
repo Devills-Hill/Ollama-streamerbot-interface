@@ -5,6 +5,7 @@
 - Refresh the shared dashboard asset version to `20261217-32`.
 
 ## Unreleased — v1.1 capability inventory feedback
+- Harden capability cards against partial discovery metadata: use safe title/state defaults, normalise dependency arrays, and fall back to the System workspace when a destination is missing.
 
 - Add a capability inspection busy state, prevent overlapping refresh and safe-check requests, and render the inventory atomically.
 - Preserve the last successful capability inventory and explain that it remains visible if refresh fails.
