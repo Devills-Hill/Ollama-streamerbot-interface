@@ -245,6 +245,11 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn('role="status"', self.html)
         self.assertIn('aria-live="polite"', self.html)
 
+    def test_dashboard_stylesheet_has_no_dangling_selector_before_shell_rules(self):
+        self.assertNotIn(".header-search \\nbody:has(", self.css)
+        self.assertIn("body:has(#dashboard:not(.hidden)) main{", self.css)
+        self.assertIn("/* Authoritative shell geometry:", self.css)
+
     def test_sidebar_workspace_links_resolve_to_unique_panels(self):
         nav_start = self.html.index('<nav class="tabs"')
         nav_end = self.html.index("</nav>", nav_start)
