@@ -299,3 +299,9 @@
 - [x] Move stream-topic privacy filtering into a dedicated runtime policy module; no dashboard/API behaviour was intentionally changed.
 - [x] Include the module in the backend image and add unexecuted policy contracts.
 - [ ] Browser and UI acceptance remain postponed; no UI validation was performed.
+
+### December 17, 2026 — Event guidance modularisation
+
+- [x] Move deterministic event reaction guidance into the event policy module; dashboard/API contracts remain unchanged.
+- [x] Add unexecuted contracts for event-specific and privacy-sensitive guidance.
+- [ ] UI/browser acceptance remains postponed; no UI validation was performed.
