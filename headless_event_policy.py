@@ -109,9 +109,13 @@ def scene_name_from_event(data: dict) -> str:
     return ""
 
 
-def stable_event_key(source: str, event_type: str, data: dict) -> str | None:
-    """Hash only explicit provider event/message IDs; never infer identity from text."""
+def stable_event_key(
+    source: str, event_type: str, data: dict, timestamp: object = None,
+) -> str | None:
+    """Build a bounded duplicate key from a provider ID or the exact event envelope identity."""
     import hashlib
+    import json
+    import math
 
     message = data.get("message")
     candidates = [
@@ -127,9 +131,30 @@ def stable_event_key(source: str, event_type: str, data: dict) -> str | None:
         if isinstance(value, (str, int)) and not isinstance(value, bool)
         and str(value).strip() and len(str(value).strip()) <= 256
     ), "")
-    if not stable_id:
-        return None
-    identity = f"{str(source or '').casefold()}|{str(event_type or '').casefold()}|{stable_id}"
+    identity_prefix = f"{str(source or '').casefold()}|{str(event_type or '').casefold()}|"
+    if stable_id:
+        identity = identity_prefix + "id:" + stable_id
+    else:
+        # Streamer.bot does not guarantee a unique ID on every event family.
+        # Its event envelope timestamp is the best fallback: combine it with a
+        # canonical payload fingerprint so distinct same-time events remain distinct.
+        if isinstance(timestamp, bool) or not isinstance(timestamp, (str, int, float)):
+            return None
+        timestamp_text = str(timestamp).strip()
+        if not timestamp_text or len(timestamp_text) > 128:
+            return None
+        if isinstance(timestamp, float) and not math.isfinite(timestamp):
+            return None
+        try:
+            payload = json.dumps(
+                data, sort_keys=True, separators=(",", ":"), ensure_ascii=True,
+                allow_nan=False,
+            )
+        except (TypeError, ValueError, OverflowError):
+            return None
+        if len(payload) > 65536:
+            return None
+        identity = identity_prefix + "envelope:" + timestamp_text + "|" + payload
     return hashlib.sha256(identity.encode("utf-8")).hexdigest()
 
 
