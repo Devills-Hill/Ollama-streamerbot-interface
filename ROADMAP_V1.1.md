@@ -1,3 +1,11 @@
+### December 17, 2026 — Preserve the previous model on inference rollback
+
+- [x] Capture the model path from the currently running llama.cpp container before applying a newly selected dashboard model.
+- [x] Restore the previous model path together with the last known-good inference settings when the new container fails health checks.
+- [x] Validate that the previous model still exists inside the models volume and has a GGUF signature before attempting rollback.
+- [x] Add a static regression for previous-container model discovery and rollback use.
+- [ ] Execute inference-apply script tests and perform a live failed-apply rollback against a disposable deployment; not verified in this session. No GitHub Actions used.
+
 ### December 17, 2026 — Bound host inference-apply output capture
 
 - [x] Change the host-side inference apply bridge to stream subprocess output into a temporary file instead of an unbounded in-memory pipe.
