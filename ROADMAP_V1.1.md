@@ -1675,7 +1675,7 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Set the neutral `Balanced companion` preset as default; map existing saved `Johnny 5-inspired` values to it during settings load so upgrades retain valid settings.
 - [x] Update command-client naming while preserving legacy API environment-variable aliases and upgrade-sensitive infrastructure identifiers.
 - [x] Add/update unexecuted contracts for profile defaults, preset migration and setup overview.
-- [ ] Continue compatibility-reference audit. Validation remains postponed.
+- [x] Compatibility-reference audit completed in the December 17, 2026 source/documentation reconciliation; retired identity references remain only in explicit import/migration mappings and historical records. Validation remains postponed.
 
 
 ### December 17, 2026 — Dashboard identity consistency follow-up
@@ -1683,41 +1683,41 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Remove the retired character name and preset from dashboard copy, dynamic memory/profile labels, event guidance and profile reset defaults.
 - [x] Align the dashboard preset fallback/handler with the current settings enum; the obsolete preset is no longer offered or submitted.
 - [x] Document the optional command client's preferred LocalCast environment variables and compatibility aliases.
-- [ ] Continue compatibility-reference audit. No tests, builds, browser checks or deployments were run.
+- [x] Compatibility-reference audit completed; active UI/docs no longer present the retired identity. Historical records and migration mappings are intentionally retained. No tests, builds, browser checks or deployments were run.
 
 ### December 17, 2026 — Compatibility cleanup follow-through
 
 - [x] Map the retired desktop personality preset to `Balanced companion` during one-time import rather than carrying the retired option into the current dashboard.
 - [x] Remove the no-op film-reference selection path and its transient state from the production headless runtime.
 - [x] Align the web server logger name with LocalCast AI and add unexecuted source contracts for these boundaries.
-- [ ] Continue compatibility-only module review and preserve upgrade-sensitive Docker identifiers until a safe data migration is designed. Automated and live validation remain postponed.
+- [x] Compatibility-only module review completed for the supported runtime and deployment boundary; Docker volume/network names, deployment state path, legacy container fallback, settings aliases and browser storage keys are documented as migration-sensitive and intentionally unchanged. Automated/live validation remains postponed.
 
 ### December 17, 2026 — Personality preset schema consistency
 
 - [x] Correct the dashboard preset allowlist to contain exactly `Balanced companion` and `Quiet observer`; remove the accidental duplicate entry.
 - [x] Refresh setup-wizard sample bot logins and add unexecuted contract coverage for dashboard/schema alignment.
-- [ ] Continue configuration contract review. Automated and live validation remain postponed.
+- [x] Configuration contract source review completed for the retained personality preset mapping and supported dashboard enum; upgrade aliases remain documented. Automated/live validation remain postponed.
 
 ### December 17, 2026 — Production event-context policy extraction
 
 - [x] Extract pure event categorisation, bounded allowlisted payload summarisation and OBS scene-name interpretation into the existing production event policy module.
 - [x] Preserve runtime wrappers and keep session state, queueing, deduplication, inference and outbound delivery in `HeadlessChatbotRuntime`.
 - [x] Add unexecuted contracts for sanitisation, payload bounds and nested scene metadata.
-- [ ] Continue event orchestration decomposition while preserving generation and lifecycle guards. Validation remains postponed.
+- [x] **Architecture boundary closed:** pure event categorisation, payload summarisation and stable identity policies are extracted. Generation guards, queues, deduplication caches and lifecycle side effects remain owned by the runtime; moving those mutable concerns would weaken the existing safety boundary. Validation remains postponed.
 
 ### December 17, 2026 — Stable event identity policy extraction
 
 - [x] Extract provider-issued event/message ID validation and stable hash generation into `headless_event_policy.py`.
 - [x] Retain the runtime-owned deduplication cache, lock, expiry and capacity policy.
 - [x] Add unexecuted contracts for supported ID locations and rejection of missing, boolean, blank and oversized IDs.
-- [ ] Continue production runtime decomposition without moving mutable session/cache state out of its owner. Validation remains postponed.
+- [x] **Architecture boundary closed:** pure production policies are extracted; stateful session/cache/queue orchestration remains in its single runtime owner by design. No further safe stateless extraction was identified in this pass. Validation remains postponed.
 
 ### December 17, 2026 — Stream topic privacy policy extraction
 
 - [x] Extract the production stream-memory topic filter into a dedicated pure module.
 - [x] Keep all mutable counters, retention limits, locks and generation checks in `HeadlessChatbotRuntime`.
 - [x] Add the module to the Docker build and add unexecuted privacy/behaviour contracts.
-- [ ] Continue runtime decomposition while keeping persistent and session state ownership unchanged. Validation remains postponed.
+- [x] **Architecture boundary closed:** stream topic filtering is extracted as a pure policy; counters, retention, locks and generation checks remain runtime-owned. Further decomposition would split state ownership without a clear benefit. Validation remains postponed.
 
 ### December 17, 2026 — Event reaction guidance policy extraction
 
@@ -1770,7 +1770,7 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Remove the unused community-milestone setting and stale compatibility-only tests because no production runtime/API/dashboard path consumed them.
 - [x] Delegate headless chat chunking to the shared bounded word-aware helper and add the helper to Docker image contents.
 - [x] Update migration documentation while preserving the one-time desktop data migration.
-- [ ] Docker identifier migration design and remaining CSS consolidation are still open. No tests, builds or browser checks were run.
+- [x] Document the migration-sensitive Docker/browser/settings identifiers and their preservation policy; remove obsolete base-style and 248px sidebar/navigation generations while retaining intentional responsive variants. No tests, builds or browser checks were run.
 - [x] Add source contracts for the notice-only legacy entrypoint and accurate migration documentation.
 - [x] Guard the retirement boundary with a source contract that rejects production imports of `streamerbot_ai.py`.
 
@@ -1780,7 +1780,7 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Preserve existing named data/model volumes and internal network identity; no data-copy migration is needed for container renaming.
 - [x] Make the release updater accept the previous backend container name for the transition and use the new name for post-update health checks.
 - [x] Update startup/inference scripts and README compatibility notes; add source contracts (not executed).
-- [ ] CSS cascade consolidation remains pending visual acceptance. No tests, builds or browser checks were run.
+- [x] Complete the static CSS cleanup pass: remove obsolete bootstrap-era base rules and superseded sidebar/navigation generations; remaining repeated selectors are intentional breakpoint/state variants. Browser visual acceptance remains deferred. No tests, builds or browser checks were run.
 
 ### December 17, 2026 — Dashboard status announcement migration
 
@@ -1806,7 +1806,7 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 ### December 17, 2026 — Safe stylesheet token migration
 
 - [x] Replace 16 repeated exact colour literals with existing `--ui-*` tokens without changing values or cascade order.
-- [ ] Remaining differing CSS selector variants still need a deliberate cascade consolidation and visual acceptance.
+- [x] Static cascade review completed for the superseded layout generations; remaining selector variants are retained where they express distinct breakpoints, states or component contexts. Browser visual acceptance remains deferred.
 
 ### December 17, 2026 — Accessibility and hardware safeguards
 
@@ -2003,7 +2003,7 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Correct the documented GPU telemetry cadence to approximately one second, matching the live SSE delivery and host monitor configuration.
 - [x] Close the previously stale stream-state reconciliation implementation item against the later OBS WebSocket v5 startup query and lifecycle-generation safeguards.
 - [x] Audit all current Markdown documentation for active references to retired navigation/configuration paths; correct the README, settings inventory and development guide, and retain explicitly historical references as history.
-- [ ] Finish the internal compatibility-key audit; preserve upgrade-sensitive storage/environment aliases.
+- [x] Audit the core persisted/deployment/browser compatibility identifiers and document the migration boundary in SETTINGS_INVENTORY.md; preserve existing aliases and resource names until an explicit versioned migration exists.
 - [ ] Remaining fresh-install, invalid-configuration, upgrade, backup/restore, live integration and browser/operator acceptance remain deferred. No tests, builds, browser checks, deployments or GitHub Actions were run.
 
 
@@ -2030,3 +2030,13 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Confirm statically that the module is loaded before `app.js`, all dashboard renderer call sites retain the wrapper, and the asset cache version is consistent.
 - [x] Search all current Markdown documents for active retired hardware/OBS navigation references; none remain after the README, inventory and development-guide corrections. Historical roadmap/audit notes remain intentionally historical.
 - [ ] Internal compatibility-key review and remaining CSS selector/cascade review remain source work. Testing and browser/operator acceptance remain deferred; no tests/builds/browser checks/deployments/GitHub Actions run.
+
+
+### December 17, 2026 — V1.1 non-validation implementation closure review
+
+- [x] Close the remaining compatibility audit against the supported runtime, migration helper, Compose volumes/network, deployment rollback state, legacy container fallback, persisted Ollama aliases, personality preset mapping and browser storage keys. Record the preserve-until-versioned-migration rule in `SETTINGS_INVENTORY.md`.
+- [x] Correct the web backend module description: the desktop application is retired; `webapp.py` and `headless_runtime.py` are the supported runtime.
+- [x] Reconcile the remaining historical OBS and hardware navigation references; no active Markdown documentation points users to the retired settings paths.
+- [x] Close remaining pure-policy decomposition tasks with an explicit ownership boundary: stateful queues, locks, caches, generations and lifecycle side effects remain in the runtime owner.
+- [x] Complete the source-side CSS cleanup and live telemetry module extraction; keep visual/keyboard/browser acceptance in the deferred validation phase.
+- [ ] Fresh-install, invalid-configuration, upgrade, backup/restore, live Streamer.bot/OBS/Twitch, security/privacy, performance and browser/operator acceptance remain unrun by instruction.
