@@ -46,6 +46,9 @@ from chat_rhythm import append_activity_timestamp, build_chat_rhythm_snapshot
 from streamerbot_request_policy import (classify_request_capability_failure,
                                          validate_request_envelope)
 from proactive_policy import proactive_eligible as evaluate_proactive_eligibility
+from event_policy import (increment_event_type_count as update_event_type_counts,
+                          parse_event_reaction_categories as parse_reaction_categories,
+                          stable_event_key as build_stable_event_key)
 from llama_runtime import (build_model_evaluation_command, llama_chat_completion,
                          llama_response_text, llama_smoke_test)
 
@@ -1310,21 +1313,7 @@ class Chatbot(PersonalityEngine, StreamerBotProtocol, ViewerMemory):
 
     @staticmethod
     def _stable_event_key(normalized: NormalizedEvent) -> str | None:
-        """Return a key only when Streamer.bot supplies an explicit stable event/message ID."""
-        data = normalized.data
-        message = data.get("message")
-        candidates = [
-            data.get("eventId"), data.get("event_id"), data.get("messageId"),
-            data.get("message_id"), data.get("id"),
-        ]
-        if isinstance(message, dict):
-            candidates.extend((message.get("id"), message.get("messageId"), message.get("message_id")))
-        stable_id = next((str(value).strip() for value in candidates
-                          if value is not None and str(value).strip()), "")
-        if not stable_id:
-            return None
-        identity = f"{normalized.source.lower()}|{normalized.event_type.lower()}|{stable_id}"
-        return hashlib.sha256(identity.encode("utf-8")).hexdigest()
+        return build_stable_event_key(normalized)
 
     def _is_duplicate_event(self, normalized: NormalizedEvent) -> bool:
         if not self.settings.deduplicate_events:
@@ -1354,14 +1343,7 @@ class Chatbot(PersonalityEngine, StreamerBotProtocol, ViewerMemory):
 
     @staticmethod
     def parse_event_reaction_categories(raw: str) -> list[str]:
-        try:
-            values = json.loads(raw)
-        except (json.JSONDecodeError, TypeError) as exc:
-            raise ValueError(f"Event reaction categories must be valid JSON: {exc}") from exc
-        allowed = {"community", "stream", "obs", "milestone"}
-        if not isinstance(values, list) or any(not isinstance(value, str) or value not in allowed for value in values):
-            raise ValueError("Event reaction categories must be a JSON list selected from community, stream, obs, milestone.")
-        return list(dict.fromkeys(values))
+        return parse_reaction_categories(raw)
 
     def _maybe_react_to_event(self, normalized: NormalizedEvent):
         """Optional generic event reactions, guarded by explicit opt-in and strict rate limits."""
@@ -1500,22 +1482,7 @@ class Chatbot(PersonalityEngine, StreamerBotProtocol, ViewerMemory):
     def increment_event_type_count(
         counts: dict[str, int], source: str, event_type: str, limit: int = 32,
     ) -> dict[str, int]:
-        """Return bounded counts keyed only by sanitized Streamer.bot source/event names."""
-        if not isinstance(limit, int) or isinstance(limit, bool) or limit < 1:
-            raise ValueError("Event type count limit must be a positive integer.")
-        source_text = re.sub(r"\\[nrt]", "", str(source or "unknown"))
-        event_text = re.sub(r"\\[nrt]", "", str(event_type or ""))
-        safe_source = re.sub(r"[^a-zA-Z0-9_-]", "", source_text)[:24].casefold()
-        safe_type = re.sub(r"[^a-zA-Z0-9_-]", "", event_text)[:48]
-        if not safe_type:
-            return dict(counts)
-        key = f"{safe_source or 'unknown'}/{safe_type}"
-        updated = dict(counts)
-        if key in updated:
-            updated[key] += 1
-        elif len(updated) < limit:
-            updated[key] = 1
-        return updated
+        return update_event_type_counts(counts, source, event_type, limit)
 
     def _remember_viewer_event(self, normalized: NormalizedEvent):
         """Keep a short-lived hint for eligible Twitch events keyed by stable user ID."""
