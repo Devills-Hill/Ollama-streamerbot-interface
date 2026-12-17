@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """Authenticated browser control plane and headless chatbot supervisor for Docker.
 
-The retired desktop entrypoint is kept only as a temporary compatibility layer
-for legacy helper imports; the supported product is the authenticated browser
-control plane and headless addressed-chat runtime.
+The former desktop application is retired. This browser control plane and the
+headless addressed-chat runtime are the only supported application runtime.
 """
 from __future__ import annotations
 
@@ -326,7 +325,7 @@ def setting_apply_info(key: str) -> dict:
     if key == "num_ctx":
         return {
             "mode": "model_suitability",
-            "description": "Used as the legacy global context target for model search/suitability and compatibility checks. The actual llama.cpp server context is controlled separately in System → Hardware/Inference.",
+            "description": "Used as the legacy global context target for model search/suitability and compatibility checks. The actual llama.cpp server context is controlled separately in System → Hardware & inference settings.",
         }
     if key in _SETTING_NEXT_INFERENCE:
         return {"mode": "next_inference", "description": "Takes effect on the next model inference request."}
