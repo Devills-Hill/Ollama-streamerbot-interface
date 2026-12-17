@@ -1,3 +1,9 @@
+### December 17, 2026 — Host CPU and DRAM charts
+
+- [x] Add one-second host CPU and DRAM sampling to the GPU telemetry monitor using read-only host `/proc` data.
+- [x] Display live CPU and DRAM usage with rolling 30-second line graphs and used/total memory figures on the dashboard.
+- [ ] Browser/runtime acceptance remains outstanding. No tests, builds or browser checks were run.
+
 ### December 17, 2026 — GPU utilisation history chart
 
 - [x] Add a compact live line graph per GPU showing the rolling last 30 seconds of utilisation, fed by the one-second telemetry event stream.
