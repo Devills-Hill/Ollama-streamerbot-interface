@@ -40,7 +40,6 @@ for uuid in "${SELECTED_GPU_UUIDS[@]}"; do
   grep -Fq "$uuid," <<< "$HOST_GPU_ROWS" || fail "Selected GPU $uuid is not available on the host. Refresh detection and save a new selection."
 done
 mkdir -p runtime
-export COMPOSE_FILE="docker-compose.yml:runtime/inference.override.yml"
 
 # Override the Compose command with fully explicit, validated values. This
 # avoids a stale .env/Compose interpolation value silently keeping llama.cpp
@@ -106,6 +105,10 @@ if isinstance(limit, int) and int(sys.argv[2]) > limit:
 ' "$MODEL_FILE" "$HARDWARE_CONTEXT" >/dev/null || fail "Selected model is missing, invalid or incompatible with the configured context; llama.cpp was not restarted."
 
 write_inference_override "$HARDWARE_MODE" "$HARDWARE_CONTEXT" "$HARDWARE_THREADS" "$HARDWARE_GPU_LAYERS" "$HARDWARE_PARALLEL" "$MODEL_FILE" "${SELECTED_GPU_UUIDS[@]}"
+
+# Only opt into the generated override after it exists. Earlier backend
+# reads intentionally use the base Compose file so a first-time apply works.
+export COMPOSE_FILE="docker-compose.yml:runtime/inference.override.yml"
 
 PREVIOUS_SETTINGS="$(docker compose exec -T backend python -c '
 from pathlib import Path
