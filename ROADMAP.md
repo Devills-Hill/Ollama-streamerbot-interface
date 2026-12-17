@@ -3709,3 +3709,6 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 
 
 > December 17, 2026 V1.2 telemetry API boundary: host CPU/DRAM readings and per-metric freshness metadata are now allowlisted and type/range checked by the backend before being returned to the dashboard. Unknown fields, malformed states, non-finite values and invalid percentages are discarded; absent metrics become explicitly unavailable. Added regression coverage; tests remain unexecuted during the development-only phase.
+
+
+> December 17, 2026 V1.2 dashboard telemetry history: CPU/DRAM history charts now append samples only when that individual metric is marked live. Retained stale readings remain visible with their stale age but are no longer plotted as if they were fresh samples. Static source review only; functional validation remains deferred.
