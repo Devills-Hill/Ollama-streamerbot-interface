@@ -64,6 +64,7 @@ class Settings:
     stream_password: str = ""
     stream_events_json: str = '{"Twitch": ["ChatMessage", "StreamOnline", "StreamOffline"]}'
     event_response_events_json: str = "{}"
+    event_reaction_cooldowns_json: str = "{}"
     deduplicate_events: bool = True
     event_awareness_enabled: bool = False
     event_reactions_enabled: bool = False
