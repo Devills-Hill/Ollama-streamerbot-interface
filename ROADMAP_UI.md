@@ -345,3 +345,4 @@
 
 - [x] No visual/UI behaviour changes in this pass; README now accurately distinguishes the retired desktop entrypoint from the supported web/headless runtime.
 - [ ] UI-02 CSS cascade consolidation and the complete accessibility, keyboard, contrast and responsive acceptance passes remain open. No tests or browser checks were run.
+- [x] No dashboard changes; the retirement source contract protects product documentation consistency only.
