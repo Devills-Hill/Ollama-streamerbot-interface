@@ -20,11 +20,11 @@ class CapabilityDashboardRequestStatusTests(unittest.TestCase):
         self.assertIn("TwitchGetUserGlobal: unauthorized", rendered)
 
     def test_dashboard_handles_empty_capability_cache(self):
-        rendered = Chatbot.format_capability_dashboard({"request_capabilities": {}})
+        rendered = format_capability_dashboard({"request_capabilities": {}})
         self.assertIn("No request support has been confirmed", rendered)
 
     def test_dashboard_ignores_invalid_request_names_and_states(self):
-        rendered = Chatbot.format_capability_dashboard({
+        rendered = format_capability_dashboard({
             "request_capabilities": {
                 "GetInfo\npassword=secret": "supported",
                 "GetGlobal": "arbitrary",
@@ -34,7 +34,7 @@ class CapabilityDashboardRequestStatusTests(unittest.TestCase):
         self.assertIn("GetGlobal: unknown", rendered)
 
     def test_dashboard_does_not_render_secrets_from_request_cache(self):
-        rendered = Chatbot.format_capability_dashboard({
+        rendered = format_capability_dashboard({
             "request_capabilities": {"GetInfo": "supported"},
             "last_request_error": "GetInfo: request rejected",
         })
