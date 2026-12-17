@@ -48,6 +48,7 @@ from headless_event_policy import (
     stable_event_key as build_headless_stable_event_key,
     event_reaction_guidance as build_headless_event_reaction_guidance,
     event_reaction_cooldown_key,
+    event_reaction_cooldown_seconds,
 )
 from headless_chat_payload import parse_chat_payload as parse_headless_chat_payload
 from headless_chat_identity import normalize_bot_login, normalize_chat_identity, reply_target_login as parse_reply_target_login
@@ -1065,25 +1066,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         category = self._event_category(event_type)
         now = time.monotonic()
         # Per-event cooldowns: zero means no delay. No global hourly cap.
-        cooldowns = settings.get("event_reaction_cooldowns_json", "{}")
-        try:
-            cooldown_map = json.loads(cooldowns) if isinstance(cooldowns, str) else cooldowns
-        except (TypeError, ValueError):
-            cooldown_map = {}
-        if not isinstance(cooldown_map, dict):
-            cooldown_map = {}
-        source_key = next((key for key in cooldown_map if isinstance(key, str) and key.casefold() == source.casefold()), None)
-        source_values = cooldown_map.get(source_key, {}) if source_key else {}
-        if not isinstance(source_values, dict):
-            source_values = {}
-        event_setting_key = next((key for key in source_values if isinstance(key, str) and key.casefold() == event_type.casefold()), None)
-        raw_cooldown = source_values.get(event_setting_key, 0) if event_setting_key else 0
-        try:
-            cooldown = int(raw_cooldown)
-        except (TypeError, ValueError, OverflowError):
-            cooldown = 0
-        if isinstance(raw_cooldown, bool) or not 0 <= cooldown <= 86400:
-            cooldown = 0
+        cooldown = event_reaction_cooldown_seconds(settings, source, event_type)
+        now = time.monotonic()
         with self._lock:
             if expected_generation is not None and expected_generation != self.session_generation:
                 return
