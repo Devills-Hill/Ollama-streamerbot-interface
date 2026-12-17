@@ -22,25 +22,74 @@ def _read_int(path: Path) -> int | None:
 
 
 def detect_host_gpus(inventory_path: Path | None = None) -> list[dict]:
-    """Read host-generated inventory; never probes or configures host devices."""
+    """Read host GPU inventory, falling back to fresh read-only GPU telemetry."""
     path = inventory_path or Path(os.environ.get("HOST_GPU_INVENTORY_FILE", "/host-runtime/gpu-inventory.json"))
-    try:
-        if path.is_symlink(): return []
-        payload = json.loads(path.read_text(encoding="utf-8"))
-        items = payload.get("gpus", []) if isinstance(payload, dict) else []
-    except (OSError, ValueError, TypeError): return []
-    result, seen = [], set()
-    for item in items:
-        if not isinstance(item, dict): continue
-        uuid, name = item.get("uuid"), item.get("name")
-        total, free = item.get("memory_total_mb"), item.get("memory_free_mb")
-        if not isinstance(uuid, str) or not re.fullmatch(r"GPU-[A-Za-z0-9-]+", uuid): continue
-        if uuid in seen or not isinstance(name, str) or not name.strip(): continue
-        if not isinstance(total, int) or total < 0 or not isinstance(free, int) or free < 0: continue
-        seen.add(uuid)
-        result.append({"uuid": uuid, "name": name[:120], "memory_mb": total, "memory_free_mb": free})
-    return result
 
+    def normalise(items: object) -> list[dict]:
+        result, seen = [], set()
+        if not isinstance(items, list):
+            return result
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            uuid, name = item.get("uuid"), item.get("name")
+            total, free = item.get("memory_total_mb"), item.get("memory_free_mb")
+            if not isinstance(uuid, str) or not re.fullmatch(r"GPU-[A-Za-z0-9-]+", uuid):
+                continue
+            if uuid in seen or not isinstance(name, str) or not name.strip():
+                continue
+            if isinstance(total, bool) or not isinstance(total, (int, float)) or not math.isfinite(total) or total < 0:
+                continue
+            if isinstance(free, bool) or not isinstance(free, (int, float)) or not math.isfinite(free) or free < 0:
+                continue
+            seen.add(uuid)
+            result.append({"uuid": uuid, "name": name[:120], "memory_mb": int(total), "memory_free_mb": int(free)})
+        return result
+
+    try:
+        if not path.is_symlink():
+            payload = json.loads(path.read_text(encoding="utf-8"))
+            result = normalise(payload.get("gpus", []) if isinstance(payload, dict) else [])
+            if result:
+                return result
+    except (OSError, ValueError, TypeError):
+        pass
+
+    # The GPU monitor already publishes UUID, name and VRAM every few seconds.
+    # Reuse only fresh, schema-valid samples so the selector works without a
+    # separate manual inventory-refresh command.
+    telemetry_path = Path(os.environ.get("HOST_GPU_TELEMETRY_FILE", "/host-runtime/gpu-telemetry.json"))
+    try:
+        if telemetry_path.is_symlink():
+            return []
+        telemetry = json.loads(telemetry_path.read_text(encoding="utf-8"))
+        if not isinstance(telemetry, dict) or telemetry.get("schema_version") != SCHEMA_VERSION or telemetry.get("status") != "live":
+            return []
+        captured = datetime.fromisoformat(str(telemetry.get("captured_at", "")).replace("Z", "+00:00"))
+        if captured.tzinfo is None:
+            return []
+        age = (datetime.now(timezone.utc) - captured.astimezone(timezone.utc)).total_seconds()
+        if age < -5 or age > 15:
+            return []
+        items = []
+        raw_gpus = telemetry.get("gpus", [])
+        if isinstance(raw_gpus, list):
+            for item in raw_gpus:
+                if not isinstance(item, dict):
+                    continue
+                total, used = item.get("memory_total_mb"), item.get("memory_used_mb")
+                if isinstance(total, bool) or not isinstance(total, (int, float)) or not math.isfinite(total) or total < 0:
+                    continue
+                if isinstance(used, bool) or not isinstance(used, (int, float)) or not math.isfinite(used) or used < 0:
+                    continue
+                items.append({
+                    "uuid": item.get("uuid"), "name": item.get("name"),
+                    "memory_total_mb": int(total),
+                    "memory_free_mb": max(0, int(total - used)),
+                })
+        return normalise(items)
+    except (OSError, ValueError, TypeError, OverflowError):
+        return []
 
 
 def read_host_gpu_telemetry(
