@@ -2004,3 +2004,10 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Close the previously stale stream-state reconciliation implementation item against the later OBS WebSocket v5 startup query and lifecycle-generation safeguards.
 - [ ] Repository-wide historical documentation/internal compatibility-key audit remains open; retain upgrade-sensitive storage/environment aliases.
 - [ ] Remaining fresh-install, invalid-configuration, upgrade, backup/restore, live integration and browser/operator acceptance remain deferred. No tests, builds, browser checks, deployments or GitHub Actions were run.
+
+
+### December 17, 2026 — Inference configuration guidance correction
+
+- [x] Replace the obsolete instruction to set llama-server context size in `.env` with the canonical System → Hardware & inference settings location; retain deployment variables only as startup fallbacks.
+- [x] Increment the dashboard asset cache version so browsers receive the corrected guidance.
+- [ ] Browser/operator acceptance remains deferred; no tests, builds, browser checks, deployments or GitHub Actions were run.
