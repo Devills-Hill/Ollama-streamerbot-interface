@@ -23,6 +23,19 @@ class DesktopRetirementTests(unittest.TestCase):
         self.assertNotIn("messagebox.", source)
         self.assertNotIn("install the operating-system Tk package", source)
 
+    def test_legacy_module_is_only_a_retired_entrypoint_notice(self):
+        source = (ROOT / "streamerbot_ai.py").read_text(encoding="utf-8")
+        self.assertIn("The supported LocalCast AI application runs through webapp.py", source)
+        self.assertNotIn("class Chatbot", source)
+        self.assertNotIn("class Settings", source)
+        self.assertNotIn("import websocket", source)
+        self.assertNotIn("import requests", source)
+
+    def test_readme_does_not_describe_the_legacy_module_as_a_runtime(self):
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertIn("small retired-entrypoint notice", readme)
+        self.assertNotIn("retained temporarily as a headless runtime compatibility module", readme)
+
     def test_production_image_uses_only_the_web_entrypoint(self):
         dockerfile = (ROOT / "Dockerfile").read_text(encoding="utf-8")
         self.assertIn('CMD ["python", "/app/webapp.py"]', dockerfile)
