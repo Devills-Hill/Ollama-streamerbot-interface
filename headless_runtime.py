@@ -854,9 +854,30 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         settings = self._model_inference_settings(settings)
         category = self._event_category(event_type)
         details = self._event_context_from_data(event_data)
+        # Event reactions must use the same active owner character profile and
+        # personality tuning as addressed chat replies; otherwise the companion
+        # changes identity whenever a stream event fires.
+        try:
+            profile_guidance = build_character_guidance(read_character_profile(self.data_dir))
+        except (OSError, ValueError, TypeError):
+            profile_guidance = ""
+            self._log("Character profile could not be loaded for event reaction; using the protected default identity.")
+        owner_guidance = "\n\n".join(
+            part for part in (str(settings.get("custom_instructions", "")), profile_guidance) if part
+        )
+        traits = {
+            "curiosity": int(settings.get("trait_curiosity", 85)),
+            "humour": int(settings.get("trait_humour", 65)),
+            "enthusiasm": int(settings.get("trait_enthusiasm", 80)),
+            "sarcasm": int(settings.get("trait_sarcasm", 30)),
+            "friendliness": int(settings.get("trait_friendliness", 90)),
+            "eccentricity": int(settings.get("trait_eccentricity", 60)),
+        }
         system = self.build_character_prompt(
+            custom_instructions=owner_guidance,
             configured_state=str(settings.get("personality_state", "auto")),
             viewer_message=f"React naturally to the {source} {event_type} event.",
+            traits=traits,
             intensity=int(settings.get("personality_intensity", 75)),
             response_length="concise",
             humour_level=int(settings.get("humour_level", 60)),
