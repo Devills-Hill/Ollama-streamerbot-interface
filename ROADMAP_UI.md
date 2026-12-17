@@ -499,3 +499,9 @@
 
 - [x] Keep the Enabled-only filter and live result count synchronised when an individual Listen preference changes; the filter remains a view-only control and does not alter saved preferences.
 - [x] Add source-contract coverage. Browser/keyboard acceptance remains postponed.
+
+### December 17, 2026 — Companion verification documentation alignment
+
+- [x] Replace obsolete bundled-character/film-memory steps in the development verification guide with checks for the owner-configured companion profile, supported personality presets and persistence boundaries.
+- [x] Update the active non-blocking model-quality roadmap wording to evaluate the configured companion profile rather than the retired prototype identity.
+- [x] Add an unexecuted documentation contract to prevent the retired verification recipe from returning. No tests, builds, browser checks or deployments were run.
