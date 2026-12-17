@@ -12,7 +12,7 @@ class SetupWizardTests(unittest.TestCase):
             root = Path(directory)
             settings = root / "settings.json"
             settings.write_text('{"temperature":0.7}', encoding="utf-8")
-            overview = build_setup_overview(root, {"bot_login": "nr5", "personality_preset": "Balanced companion"},
+            overview = build_setup_overview(root, {"bot_login": "localcastbot", "personality_preset": "Balanced companion"},
                 {"connected": True}, {"connected": True},
                 {"connected": True}, {"status": "ready", "capabilities": {}})
             self.assertTrue(overview["existing_installation"])
@@ -30,7 +30,7 @@ class SetupWizardTests(unittest.TestCase):
     def test_optional_steps_do_not_block_required_setup(self):
         with tempfile.TemporaryDirectory() as directory:
             overview = build_setup_overview(Path(directory),
-                {"bot_login": "nr5", "personality_preset": "Balanced companion"},
+                {"bot_login": "localcastbot", "personality_preset": "Balanced companion"},
                 {"connected": True}, {"connected": False},
                 {"connected": True}, {"status": "ready", "capabilities": {}})
             self.assertTrue(overview["required_ready"])
@@ -40,7 +40,7 @@ class SetupWizardTests(unittest.TestCase):
     def test_setup_overview_includes_safe_offline_event_preview(self):
         with tempfile.TemporaryDirectory() as directory:
             overview = build_setup_overview(
-                Path(directory), {"bot_login": "nr5", "personality_preset": "Balanced companion"},
+                Path(directory), {"bot_login": "localcastbot", "personality_preset": "Balanced companion"},
                 {"connected": True}, {"connected": False},
                 {"connected": False}, {"status": "disconnected", "capabilities": {}},
             )
