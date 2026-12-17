@@ -1,3 +1,10 @@
+### December 17, 2026 — GPU selector discovery and persistent dashboard login
+
+- [x] Allow the hardware selector to derive GPU UUID/name/VRAM inventory from the GPU monitor's fresh, schema-valid telemetry when the separate host inventory file is missing or empty; reject stale, malformed and symlinked telemetry.
+- [x] Persist a successfully authenticated dashboard token in this browser's local storage so browser restarts do not require repeated manual token entry; migrate the previous tab-session token and clear invalid credentials after authentication failure.
+- [x] Change the inference-apply supplementary-group fallback from root (GID 0) to the unprivileged nobody group (GID 65534); the installer-provided dedicated GID remains authoritative.
+- [ ] Operator acceptance remains outstanding: confirm both GPUs appear and can be selected, and confirm login survives a browser restart. No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Transcript diagnostics extraction
 
 - [x] Move privacy-preserving transcript file-size diagnostics into `headless_chat_history.py`; keep the runtime wrapper and snapshot contract unchanged.
