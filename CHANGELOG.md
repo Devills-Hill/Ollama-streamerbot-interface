@@ -1,3 +1,8 @@
+## Unreleased — v1.1 event permission enforcement
+
+- Prevent disabled Streamer.bot events from influencing later proactive chat. Previously the direct event-reaction path respected On/React, but the separate stream-memory/proactive path still retained every received event and could react to it later.
+- Require the master event-reaction permission plus the exact event's On and React selections before storing event context, and re-filter retained context against current settings before proactive generation.
+
 ## Unreleased — v1.1 backup inventory feedback
 
 - Add a busy state to backup inventory refresh, prevent overlapping requests, and render verified backup cards atomically.
