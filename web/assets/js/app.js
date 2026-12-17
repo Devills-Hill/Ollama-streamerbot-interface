@@ -218,7 +218,7 @@ $("dashboard-token-rotate").onclick=async()=>{
  if(confirmation!=="ROTATE DASHBOARD TOKEN")return;
  try{
   const result=await api("/api/v1/security/token/rotate",{method:"POST",body:JSON.stringify({confirmation})});
-  accessToken=result.token;sessionStorage.setItem("nr5-token",accessToken);$("token").value=accessToken;$("dashboard-token-new").value=accessToken;
+  accessToken=result.token;localStorage.setItem("nr5-token",accessToken);$("token").value=accessToken;$("dashboard-token-new").value=accessToken;
   announceStatus("dashboard-token-status","Token rotated. The previous token is invalid. Copy and store the new token securely.");
  }catch(error){announceStatus("dashboard-token-status","Token rotation failed: "+error.message)}
 };
@@ -414,7 +414,7 @@ async function unlockDashboard(){
  try{
   await loadSettings();
   $("login").classList.add("hidden");$("dashboard").classList.remove("hidden");
-  activateTab(sessionStorage.getItem("nr5-active-tab")||"dashboard");sessionStorage.setItem("nr5-token",accessToken);
+  activateTab(sessionStorage.getItem("nr5-active-tab")||"dashboard");localStorage.setItem("nr5-token",accessToken);
   $("login-error").textContent="";
   // Start the live dashboard independently: a slow or broken optional overview must not leave it in its initial Checking state.
   void refreshLiveDashboard();
@@ -425,7 +425,7 @@ async function unlockDashboard(){
   void refresh();void refreshViewers();void refreshStreamerBotCapabilities();void refreshAnalytics();void refreshUpdateStatus();void refreshNetworkAllowlist();void refreshModelFiles();void refreshModelParameters();void refreshEmergencyStop();void refreshDiagnostics();void refreshBackups();void refreshBackupSchedule();void refreshObsConfig();void refreshPermissions();void refreshProfiles();void refreshProfileTemplates();void refreshSetup();void refreshPromptDrafts();void refreshCharacterProfile();void refreshHardware().then(()=>refreshGpuTelemetry());void refreshAdvancedSettings();
  }catch(error){
   $("login-error").textContent=error.message||"Could not authenticate with the backend.";
-  accessToken="";sessionStorage.removeItem("nr5-token");
+  accessToken="";localStorage.removeItem("nr5-token");
  }finally{button.disabled=false;button.textContent="Connect"}
 }
 $("unlock").onclick=unlockDashboard;
@@ -1365,7 +1365,7 @@ async function initializeDashboard(){
    if(!$("dashboard").classList.contains("hidden"))$("lan-access-warning").hidden=false;
    return;
   }
-  const remembered=sessionStorage.getItem("nr5-token");
+  const remembered=localStorage.getItem("nr5-token");
   if(remembered){$("token").value=remembered;$("unlock").click()}
  }catch(error){$("login-error").textContent=error.message||"Could not initialize dashboard access."}
 }
