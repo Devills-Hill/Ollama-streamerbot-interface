@@ -2659,3 +2659,10 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 - [x] Keep the timed deduplication cache, expiry, capacity bound and lock inside the runtime; runtime delegates only the stable-key decision.
 - [x] Add unexecuted contracts for nested provider IDs, case-normalised identity, distinct IDs, invalid IDs and text-only events.
 - [ ] Continue separating pure interpretation from stateful event orchestration; preserve the current deduplication timing and generation guards. Testing remains postponed.
+
+### December 17, 2026 — Stream topic privacy policy extraction
+
+- [x] Move deterministic stream-topic extraction and sensitive-pattern rejection into `headless_stream_context.py`.
+- [x] Preserve existing token rules and keep topic counters, configured topic limits, locks and session-generation checks in the runtime.
+- [x] Include the new module in the backend Docker image and add unexecuted contracts for private-data rejection, proper-name filtering, uniqueness and output bounds.
+- [ ] Continue separating pure context interpretation from stateful stream-memory management. Testing and image builds remain postponed.
