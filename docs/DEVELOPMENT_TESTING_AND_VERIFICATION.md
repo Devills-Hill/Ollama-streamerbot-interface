@@ -2,16 +2,16 @@
 
 This guide is the operating procedure for making changes to **Ollama-streamerbot-interface** and proving that each change works. It covers the developer workflow, local tests, Docker deployment, model/inference checks, Streamer.bot checks, Windows-VM command bridge checks, data safety and recovery.
 
-The project is developed on the `develop` branch. The supported deployment is the Docker/browser dashboard with llama.cpp inference and Streamer.bot. The legacy desktop app still exists, so changes to shared modules may affect both paths.
+The project is developed on the `develop` branch. The only supported application interface and deployment is the Docker/browser dashboard with llama.cpp inference and Streamer.bot. The former Tkinter desktop launcher is disabled and its installer has been removed. `streamerbot_ai.py` remains temporarily as a compatibility module for existing regression tests; do not treat it as a supported application entrypoint.
 
 > **Project rules**
 >
-> - Work only in [fabianvdbussche-star/Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface).
+> - Work only in [Devills-Hill/Ollama-streamerbot-interface](https://github.com/Devills-Hill/Ollama-streamerbot-interface).
 > - Read `ROADMAP.md` before choosing work. Update it when work is completed, deferred or newly discovered.
 > - Never use GitHub Actions. Run checks manually in a developer checkout or on the target host.
 > - Never claim a test, deployment, Twitch delivery or GPU check passed unless it was actually run and its result inspected.
 > - Preserve the persistent Docker volumes. Never use `docker compose down -v` as a routine update or troubleshooting step.
-> - Keep the RTX 2070 SUPER assigned to inference. The Quadro P4000 is reserved for transcoding.
+> - Configure inference GPU selection explicitly in the dashboard; never assume a fixed GPU identity or change unrelated host GPU assignments.
 > - Keep secrets out of source, commits, screenshots and chat. Do not paste bearer tokens, Streamer.bot passwords or private backup contents into issue reports.
 
 ---
@@ -34,7 +34,7 @@ The project is developed on the `develop` branch. The supported deployment is th
 | Docker deployment | Build, startup, GPU selection, model recovery and persistent volumes | `Dockerfile`, `docker-compose.yml`, `docker-up.sh`, `docker-deploy.sh` |
 | Streamer.bot command bridge | Receives the existing Streamer.bot command arguments and calls the dashboard API | `ollama-example.py` |
 
-Read the relevant code and tests before editing. A change to a shared module may affect both the browser runtime and desktop application. A dashboard control is not complete just because its HTML exists: it must load the setting, validate it, save it, affect runtime behaviour, and survive a reload.
+Read the relevant code and tests before editing. The legacy compatibility module is not part of the Docker runtime; production changes must be validated against the browser/headless modules. A dashboard control is not complete just because its HTML exists: it must load the setting, validate it, save it, affect runtime behaviour, and survive a reload.
 
 ### Known runtime topology
 
@@ -248,8 +248,7 @@ bash -n docker-deploy.sh
 bash -n docker-up.sh
 bash -n backup.sh
 bash -n restore.sh
-bash -n migrate-desktop.sh
-bash -n install.sh
+bash -n migrate-desktop.sh  # one-time legacy data importer; not an application installer
 ```
 
 A successful `bash -n` means the shell parser accepted the script. It does not execute Docker commands or prove the script is safe on the target host.
