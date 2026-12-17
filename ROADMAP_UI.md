@@ -1,3 +1,10 @@
+### December 17, 2026 — Make long viewer digests easier to scan
+
+- [x] Collapse each viewer's long-term digest into a native `details`/`summary` disclosure with viewer ID and excerpt count, reducing the default vertical footprint.
+- [x] Preserve expanded viewer sections across successful refreshes; validate digest entries before replacing the list.
+- [x] Refresh dashboard assets to `20261217-46`.
+- [ ] Keyboard/screen-reader and visual acceptance remains deferred; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Separate runtime and connection status failures
 
 - [x] Keep runtime telemetry visible when the independent model-download status request fails; validate runtime and download envelopes separately.
