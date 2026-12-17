@@ -1,3 +1,8 @@
+## Unreleased — v1.1 runtime control accessibility
+
+- Runtime Start/Stop controls now expose persistent, state-aware descriptions; the Stop explanation clarifies that only the chatbot runtime is stopped.
+- Dashboard asset version: `20261217-43`.
+
 ## Unreleased — v1.1 resilient character, prompt and hardware refreshes
 
 - Character, prompt-draft and profile-template lists now validate and commit complete replacement options only after successful responses; active character fields are not partially overwritten by malformed data.
