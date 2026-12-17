@@ -697,12 +697,13 @@ async function refreshGpuTelemetry(){
  }
 }
 async function refreshHardware(){
+ const hadPrevious=Boolean(detectedHardware);
  try{
   const result=await api("/api/v1/hardware",{timeoutMs:60000});
-  const h=result.hardware;
-  if(!h||!h.cpu||!h.memory||!h.gpu||!h.recommendations||!result.desired){throw new Error("Hardware API returned an incomplete detection snapshot.");}
-  const gpuList=$("hardware-gpu-list");gpuList.replaceChildren();
-  (h.gpus||[]).forEach(gpu=>{
+  const h=result&&result.hardware,desired=result&&result.desired;
+  if(!h||!h.cpu||typeof h.cpu.model!=="string"||!Number.isFinite(h.cpu.logical_cores)||!h.memory||!h.gpu||!h.recommendations||!Array.isArray(h.gpus)||h.gpus.some(gpu=>!gpu||typeof gpu.uuid!=="string"||typeof gpu.name!=="string"||!Number.isFinite(gpu.memory_mb)||!Number.isFinite(gpu.memory_free_mb))||!desired||!Array.isArray(desired.inference_gpu_uuids)||typeof result.restart_required!=="boolean"||(result.warnings!==undefined&&(!Array.isArray(result.warnings)||result.warnings.some(item=>typeof item!=="string")))){throw new Error("Hardware API returned an incomplete or malformed detection snapshot.");}
+  const gpuList=$("hardware-gpu-list"),fragment=document.createDocumentFragment();
+  h.gpus.forEach(gpu=>{
    const label=document.createElement("label");label.className="hardware-gpu-option";
    const check=document.createElement("input");check.type="checkbox";check.value=gpu.uuid;check.checked=(result.desired.inference_gpu_uuids||[]).includes(gpu.uuid);
    const detail=document.createElement("span");detail.textContent=gpu.name+" · "+Math.round(gpu.memory_mb)+" MiB VRAM · "+Math.round(gpu.memory_free_mb)+" MiB free · "+gpu.uuid;
