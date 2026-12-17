@@ -1,3 +1,5 @@
+> December 17, 2026 UI-06 dynamic disabled-control follow-up: Start/Stop chatbot, Streamer.bot connection save, emergency-stop management and backup creation now reference their live status/explanation regions with `aria-describedby`. Hardware, model, setup and event controls retain their existing explanations. Browser/keyboard/screen-reader acceptance remains open.
+
 > December 17, 2026 UI-06 guarded-action safety follow-up: the Execute control now stays disabled until an enabled discovered action is selected, its exact ID is allowlisted, and the exact `RUN <id>` confirmation is typed. The adjacent explanation identifies the missing prerequisite; successful requests clear the confirmation. Backend safety checks remain authoritative. Browser/operator acceptance remains open.
 
 > December 17, 2026 guarded-action persistence correction: the save handler now submits the edited exact-ID allowlist alongside the cooldown instead of silently saving only the cooldown. The backend remains authoritative for unique-ID and schema validation. Runtime persistence/reload acceptance remains open.
