@@ -201,6 +201,11 @@
 - [x] Match all query terms across accessible names and setting metadata, and provide panel-level results for explanatory copy.
 - [ ] Verify searches against real settings and confirm navigation in browser.
 
+### Global settings search — keyboard focus handoff
+
+- [x] Keep focus on the selected control after navigating from a search result; for workspace-level results, focus the destination heading.
+- [x] Add an unexecuted source contract; actual keyboard/browser acceptance remains pending.
+
 ### Global settings search — accessible-name completeness
 
 - [x] Include `aria-labelledby` references and combine available label, accessible-name, title and placeholder text when indexing controls.
