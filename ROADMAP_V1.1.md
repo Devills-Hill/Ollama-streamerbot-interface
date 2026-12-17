@@ -1,3 +1,10 @@
+### December 17, 2026 — Retain the last valid Streamer.bot event catalog
+
+- [x] Update the event subscription UI only when the latest GetEvents discovery result is successful and contains a valid catalog.
+- [x] On partial/failed discovery, keep the last successfully discovered event names and controls visible and explain that a refresh is needed after reconnection; event names remain the exact names supplied by GetEvents.
+- [x] Refresh dashboard asset URLs to `20261217-37`.
+- [ ] Live reconnect and event-catalog acceptance remains deferred. No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Preserve viewer workspace data during refresh
 
 - [x] Viewer profile refresh now retains the last successful profile list on request or response-shape failure.
