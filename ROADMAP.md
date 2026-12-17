@@ -1,3 +1,9 @@
+### December 17, 2026 — Exercise restore transaction rollback
+
+- [x] Add a failure-injection regression that aborts snapshot installation after the current data has been staged.
+- [x] Assert the restore transaction returns the original settings and current-only files to their pre-restore state and leaves the source backup intact.
+- [ ] Execute backup-manager tests and full suite; verify backup/restore operationally against a disposable deployment. No GitHub Actions used.
+
 ### December 17, 2026 — Keep local security controls out of portable backups
 
 - [x] Exclude the dashboard token, OBS secret, emergency-stop state and network allowlist from application-data backup archives.
