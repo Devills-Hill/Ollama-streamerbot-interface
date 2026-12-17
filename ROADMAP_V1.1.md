@@ -1,3 +1,11 @@
+### December 17, 2026 — Explain direct model-download availability
+
+- [x] Give the direct Hugging Face GGUF download button an accessible description explaining URL requirements and why it becomes unavailable during another active download.
+- [x] Keep the direct-download description synchronised with active/cancelling download state.
+- [x] Announce direct URL download start and failure through the model workspace status region.
+- [x] Increment the shared frontend asset version to `20261217-16`.
+- [ ] Browser and assistive-technology acceptance remains deferred; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Reduce duplicated workspace explanations
 
 - [x] Remove unrelated viewer-memory retention and transcript implementation details from Events & reactions; keep the event subscription, reaction, connection, proactive-limit and credential ownership guidance that belongs there.
