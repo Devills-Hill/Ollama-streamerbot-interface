@@ -2460,3 +2460,12 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 - [x] Migrate the focused chunking and capability-formatting unit tests to import the headless modules directly, removing those tests' dependency on `streamerbot_ai.py`.
 - [ ] Continue inventorying and extracting pure protocol, prompt, event and viewer-domain helpers; migrate dependent tests behaviour-by-behaviour before removing the compatibility module.
 - [ ] Full regression suite and local runtime acceptance remain unrun; no builds, deployment, merge to `main` or GitHub Actions.
+
+
+### December 17, 2026 — Global search rebuilt around workspace context
+
+- [x] Replace label-only indexing with a workspace-aware index of setting controls, native associated labels, nested labels, panel headings and contextual descriptions.
+- [x] Navigate directly to the matching panel and focus the matching control; panel-only matches open the relevant workspace section.
+- [x] Add listbox/option semantics, outside-click dismissal, Escape-to-clear, Arrow Down/Up result navigation and explicit no-results feedback.
+- [x] Add source-level UI contract coverage. This corrects the earlier search expansion, which remained too dependent on control-only metadata.
+- [ ] Browser acceptance with real settings queries and navigation remains outstanding. No tests/build/browser checks run.
