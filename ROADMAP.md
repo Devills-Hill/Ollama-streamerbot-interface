@@ -3684,3 +3684,10 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 - [x] Report partial save progress accurately when host/port persistence succeeds but a subsequent password or OBS reconciliation step fails.
 - [x] Clarify that blank password preserves the saved credential and connection testing does not save settings or alter OBS state.
 - [ ] Continue the same save/apply/dirty-state audit across remaining canonical settings editors. Static source review only; tests/build/browser validation remain deferred.
+
+
+### December 17, 2026 — V1.2 character identity editor
+
+- [x] Track unsaved edits across the active character profile and protect them from accidental refresh or saved-character loading.
+- [x] Distinguish active-profile save success from a failed follow-up update to the optional named-character library copy.
+- [ ] Continue the save-state audit across remaining canonical editors. Static source review only; no tests/builds/browser validation performed.
