@@ -1,3 +1,8 @@
+### Implementation sequencing note — chat event parsing
+
+- [x] Separate chat event payload parsing from the compatibility runtime as part of ongoing backend maintainability work.
+- [ ] UI source cleanup and visual/accessibility acceptance remain outstanding and are not affected by this extraction.
+
 ### Implementation sequencing note — event dispatch decomposition
 
 - [x] Move pure event-routing classification out of the compatibility runtime while preserving existing UI/runtime contracts.
