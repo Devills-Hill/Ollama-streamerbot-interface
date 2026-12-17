@@ -3676,3 +3676,11 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 - [ ] Runtime reproduction and regression validation remain deferred; no tests, builds, browser checks, deployments or GitHub Actions were run. The earlier “unknown stream state should permit reactions” roadmap entry is superseded by the corrected OBS-Live diagnosis and restored explicit live-output gate.
 
 - [x] Correct the save confirmation so it no longer implies event permissions wait for a chatbot restart: local On/React enforcement is immediate, while the remote Streamer.bot subscription refresh still requires runtime reconnect/restart.
+
+
+### December 17, 2026 — V1.2 OBS connection editor clarity
+
+- [x] Protect unsaved OBS connection edits from accidental refresh-discard and retain form contents when saved settings cannot be loaded.
+- [x] Report partial save progress accurately when host/port persistence succeeds but a subsequent password or OBS reconciliation step fails.
+- [x] Clarify that blank password preserves the saved credential and connection testing does not save settings or alter OBS state.
+- [ ] Continue the same save/apply/dirty-state audit across remaining canonical settings editors. Static source review only; tests/build/browser validation remain deferred.
