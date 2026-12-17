@@ -1,3 +1,9 @@
+### December 17, 2026 — Visible live telemetry charts
+
+- [x] Style the telemetry chart SVGs with fixed display dimensions, contrasting grid lines and a visible line stroke; previously the chart elements had no chart-specific CSS and the SVG line had no visible stroke.
+- [x] Force stylesheet refresh through the frontend asset version.
+- [ ] Browser/runtime acceptance remains outstanding; no browser checks or tests were run.
+
 ### December 17, 2026 — Restore complete telemetry payload
 
 - [x] Correct the host monitor's JSON writer so its atomic CPU/DRAM update does not corrupt the GPU telemetry document.
