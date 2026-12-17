@@ -197,3 +197,8 @@ Safety & permissions → Central permissions and outbound controls is the sole e
 ### V1.2 OBS connection editor state
 
 Stream → Connection settings → OBS WebSocket connection is the canonical editor for OBS host, port and dashboard-stored password. Host/port and password are saved through separate backend operations; the editor reports partial progress honestly if a later credential or reconciliation step fails. A blank password preserves the existing credential. Refresh confirms before discarding dirty host/port/password input and retains editor contents if loading fails. Test connection uses the current editor values without saving them. The OBS connection test is diagnostic only and does not change OBS or stream state.
+
+
+### V1.2 active character editor save state
+
+Companion → Character identity editor is the canonical editor for the active model-independent character profile. The editor tracks changes across all profile fields, disables Save when clean, and confirms before refresh or loading a different saved character discards edits. Failed profile loads retain the existing editor contents. Saving the active profile and updating an optional selected library copy are separate operations; if the active save succeeds but the library update fails, the UI reports that partial success rather than claiming the active profile was not saved.
