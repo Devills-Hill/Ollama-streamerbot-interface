@@ -1,3 +1,9 @@
+### December 17, 2026 — Restore search results when returning to the search field
+
+- [x] Rebuild the ranked results and restore the expanded state when the search field regains focus after an outside click dismissed the dropdown; the query remains intact.
+- [x] Add an unexecuted source contract for the focus-to-refresh behaviour.
+- [ ] Browser and keyboard acceptance remain postponed; tests were not run.
+
 ### December 17, 2026 — Multi-ID accessible-name tokenisation fix
 
 - [x] Correct global settings search to split `aria-labelledby` ID references on actual whitespace, so controls labelled by multiple referenced nodes include every label in their searchable name.
