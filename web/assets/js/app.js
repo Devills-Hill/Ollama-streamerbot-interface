@@ -1165,6 +1165,7 @@ function pendingConfigurationEditorEdits(){
  add("Hardware and inference allocation",hasPendingHardwareEdits());
  add("Configuration profile draft",profileEditorDirty());
  add("Advanced settings",pendingAdvancedSettingChanges().length>0);
+ add("Per-model inference overrides",window.LocalCastModelManager.hasPendingEdits());
  add("Automatic backup schedule",backupScheduleDirty());
  add("An editor save is still in progress",modelIdentifierSaving||inferenceTimeoutSaving||personalitySaveBusy||streamEventSaveBusy||streamBehaviourSaveBusy||actionSettingsSaveBusy||profileOperationBusy||backupScheduleLoading||backupScheduleSaving||advancedSettingsSaving);
  return pending;
@@ -1219,7 +1220,12 @@ $("config-apply").onclick=async()=>{
    "\\nPer-model inference parameters: "+(result.summary.model_parameters_changed?"replaced":"unchanged")+
    "\\nManual apply/restart required: "+result.restart_required+
    "\\nSafety backup: "+result.safety_checkpoint;
-  await refreshHardware();await refreshPermissions();await refreshProfiles();await refreshCharacterProfile({discard:true});
+  await loadSettings();
+  await Promise.allSettled([
+   refreshHardware(),refreshPermissions(),refreshCharacterProfile({discard:true}),
+   refreshModelParameters({discard:true}),refreshAdvancedSettings({allowPending:true}),refreshConfigurationOverview()
+  ]);
+  announceStatus("config-transfer-status","Import completed and saved settings/editor baselines were reloaded. Review hardware, model overrides and diagnostics before applying any separately required restart.");
  }catch(error){announceStatus("config-transfer-status","Import failed or could not be confirmed: "+error.message)}
 };
 async function refreshGpuTelemetry(){
