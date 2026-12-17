@@ -340,3 +340,8 @@
 - [x] Add a source-level regression contract for the dashboard shell selector.
 - [ ] Continue careful CSS cascade consolidation; desktop/tablet/mobile visual acceptance, keyboard review, contrast review and browser checks remain postponed.
 - [x] No additional UI changes in this follow-up; the dashboard selector repair remains tracked above.
+
+### December 17, 2026 — Runtime retirement follow-up
+
+- [x] No visual/UI behaviour changes in this pass; README now accurately distinguishes the retired desktop entrypoint from the supported web/headless runtime.
+- [ ] UI-02 CSS cascade consolidation and the complete accessibility, keyboard, contrast and responsive acceptance passes remain open. No tests or browser checks were run.
