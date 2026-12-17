@@ -1,3 +1,5 @@
+> December 17, 2026 UI-06 contrast source correction: primary button foreground/background contrast was 3.96:1 at the original gradient's first stop. Darken both gradient stops so static sRGB contrast exceeds 4.5:1 in normal and hover states. This is a token/component source calculation, not a full rendered-page contrast audit; overlays, disabled opacity and other component colours remain to be checked.
+
 > December 17, 2026 UI-04/UI-06 setup result follow-up: local inference and offline event-reaction previews now announce progress/success/failure through concise status regions, separately from their potentially long generated output. The no-public-output/no-action guarantee remains visible. Browser/screen-reader acceptance remains open.
 
 > December 17, 2026 UI-04/UI-06 viewer-memory result follow-up: viewer profile loading now reports a concise count/error status without announcing full owner-only records; the timeline separately announces loading, invalid ID, matching/retained turn counts and failures, and marks its results busy during retrieval. Browser/privacy/screen-reader acceptance remains open.
