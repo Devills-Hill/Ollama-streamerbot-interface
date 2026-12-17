@@ -1,3 +1,9 @@
+### December 17, 2026 — Distinguish a script-loading failure from token authentication
+
+- [x] Keep the connection fallback visible while hiding token-only controls until the backend explicitly reports token mode. A broken/missing dashboard script no longer leaves a misleading token prompt in the default LAN deployment.
+- [x] Show an explicit dashboard-application loading failure message in the static HTML fallback; successful LAN access still connects automatically, and token mode reveals the token controls only after access mode is known.
+- [ ] Browser/runtime acceptance remains outstanding. No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Make dashboard access failure visible even when JavaScript does not start
 
 - [x] Stop hiding the login/connection panel in the initial HTML. Successful LAN initialisation still connects automatically and hides the panel; token mode still presents its token input. If JavaScript fails to load or parse, the operator now sees a real connection panel rather than only the brand/search header.
