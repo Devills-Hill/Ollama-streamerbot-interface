@@ -1,3 +1,9 @@
+### December 17, 2026 — Accept valid pre-start dashboard snapshots
+
+- [x] Keep the live dashboard refresh compatible with the backend's valid stopped-runtime payload, where recent activity is not yet present; validate the field when supplied.
+- [x] Refresh assets to `20261217-56`.
+- [ ] Browser/operator acceptance remains deferred; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Validate nested live dashboard payloads
 
 - [x] Require complete runtime activity/log, llama model and Streamer.bot reachability fields before committing the live dashboard refresh.
