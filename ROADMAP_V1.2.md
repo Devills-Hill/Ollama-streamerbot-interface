@@ -318,3 +318,10 @@
 - Removed the legacy Streamer.bot “Restore defaults” action. Its bulk payload reset Companion response defaults, inference timeout, conversation/queue limits and a Stream-owned topic limit together, crossing canonical editor boundaries and bypassing their dirty-state baselines.
 - Defaults are no longer presented as one combined operation; each setting must be reset through its canonical owner. The remaining ownership migration for model selection, inference timeout, conversation context and pending-reply queue controls stays open.
 - Updated the frontend asset cache version. Static source review only; no tests, builds, browser checks, runtime validation, deployments or GitHub Actions were run. Deferred validation remains open.
+
+
+### December 17, 2026 — V1.2 Companion conversation and queue save ownership
+
+- Added `context_messages` and `max_pending_replies` to the canonical Companion → Personality & response defaults editor. Both now participate in dirty-state tracking, no-op save disabling and the submitted-snapshot baseline, with integer/range validation (0–200 messages; 1–1000 pending replies).
+- Clarified the owner in the page introduction and settings inventory. Model selection and inference timeout remain open in the broader legacy ownership audit.
+- Static source review only; no tests, builds, browser checks, runtime validation, deployments or GitHub Actions were run. Deferred validation remains open.
