@@ -3700,3 +3700,6 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 
 
 > December 17, 2026 V1.2 retained viewer-history consistency: digest, timeline and fact-provenance requests now use latest-request-wins guards, so stale overlapping responses cannot overwrite newer results or clear the newer request's loading state. Failed refreshes preserve the last successful results. Static source review only; functional validation remains deferred.
+
+
+> December 17, 2026 V1.2 viewer deletion clarity: the owner-profile delete UI distinguishes the profile/memory record from separately retained conversation timeline and digest history, clears the deleted profile from local editor/selector state after API success, and prevents duplicate submission while the request is pending. Backend deletion scope and retention acceptance remain unverified.
