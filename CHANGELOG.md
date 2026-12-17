@@ -1,3 +1,8 @@
+## Unreleased — v1.1 resilient Streamer.bot event discovery
+
+- A failed or partial GetEvents refresh no longer clears the last successfully discovered event catalog and its controls; the UI now explains when the displayed catalog needs refreshing after reconnection.
+- Dashboard asset version: `20261217-37`.
+
 ## Unreleased — v1.1 non-destructive viewer-memory refresh
 
 - Viewer profiles, conversation digests, timelines and fact/provenance views now retain the last successful data during failed refreshes; replacement results are validated and rendered before the visible state is changed.
