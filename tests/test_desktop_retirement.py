@@ -34,6 +34,7 @@ class DesktopRetirementTests(unittest.TestCase):
             "headless_runtime_policy.py",
             "proactive_policy.py",
             "chat_routing.py",
+            "chat_message_utils.py",
         ):
             with self.subTest(module=module):
                 self.assertIn(module, dockerfile)
