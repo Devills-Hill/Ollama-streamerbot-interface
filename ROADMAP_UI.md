@@ -305,3 +305,9 @@
 - [x] Move deterministic event reaction guidance into the event policy module; dashboard/API contracts remain unchanged.
 - [x] Add unexecuted contracts for event-specific and privacy-sensitive guidance.
 - [ ] UI/browser acceptance remains postponed; no UI validation was performed.
+
+### December 17, 2026 — Runtime transcript policy modularisation
+
+- [x] Extract deterministic transcript policy/record shaping without changing dashboard or API behaviour.
+- [x] Repair the backend Docker source list to include the new helper and existing production runtime policy dependencies.
+- [x] Add unexecuted helper contracts; browser/UI acceptance remains postponed.
