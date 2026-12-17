@@ -424,8 +424,18 @@ async function unlockDashboard(){
   if(gpuTelemetryPoll===null)gpuTelemetryPoll=window.setInterval(()=>{if(hasDashboardSession())void refreshGpuTelemetry()},3000);
   void refresh();void refreshViewers();void refreshStreamerBotCapabilities();void refreshAnalytics();void refreshUpdateStatus();void refreshNetworkAllowlist();void refreshModelFiles();void refreshModelParameters();void refreshEmergencyStop();void refreshDiagnostics();void refreshBackups();void refreshBackupSchedule();void refreshObsConfig();void refreshPermissions();void refreshProfiles();void refreshProfileTemplates();void refreshSetup();void refreshPromptDrafts();void refreshCharacterProfile();void refreshHardware().then(()=>refreshGpuTelemetry());void refreshAdvancedSettings();
  }catch(error){
-  $("login-error").textContent=error.message||"Could not authenticate with the backend.";
-  accessToken="";localStorage.removeItem("nr5-token");
+  accessToken="";
+  localStorage.removeItem("nr5-token");
+  $("dashboard").classList.add("hidden");
+  $("login").classList.remove("hidden");
+  $("login").querySelector("h2").textContent=lanAccess?"Dashboard connection failed":"Dashboard access";
+  $("login").querySelector("p").textContent=lanAccess
+   ?"LAN access was detected, but the backend refused or could not complete the dashboard request. Check the backend logs and network allowlist; no token is required in LAN mode."
+   :"Enter the dashboard token to connect.";
+  $("token").hidden=lanAccess;
+  $("login").querySelector('label[for="token"]').hidden=lanAccess;
+  $("unlock").hidden=lanAccess;
+  $("login-error").textContent=error.message||"Could not connect to the dashboard backend.";
  }finally{button.disabled=false;button.textContent="Connect"}
 }
 $("unlock").onclick=unlockDashboard;
@@ -1348,10 +1358,11 @@ $("backup-create").onclick=async()=>{
  }catch(error){announceStatus("backup-status","Backup failed: "+error.message)}
  finally{button.disabled=false}
 };
-async function initializeDashboard(){
+async function initialiseDashboardAccess(){
+ const login=$("login");
  try{
-  const response=await fetch("/api/v1/access",{cache:"no-store"});
-  if(!response.ok)throw new Error("Could not read dashboard access mode (HTTP "+response.status+").");
+  const response=await fetch("/api/v1/access",{cache:"no-store",headers:{"Accept":"application/json"}});
+  if(!response.ok)throw new Error("Could not determine dashboard access mode (HTTP "+response.status+").");
   const access=await response.json();
   const securityStatus=$("security-access-status");
   if(securityStatus)securityStatus.textContent=access.mode==="lan"
@@ -1359,37 +1370,31 @@ async function initializeDashboard(){
    :"Current access mode: token — dashboard API requests require the bearer token. Change WEB_AUTH_MODE only in the private deployment environment.";
   if(access.mode==="lan"){
    lanAccess=true;
-   $("login").querySelector("h2").textContent="Opening dashboard…";
-   $("login").querySelector("p").textContent="LAN access is enabled. No token is required from a private home-network address.";
+   $("token").hidden=true;
+   login.querySelector('label[for="token"]').hidden=true;
+   $("unlock").hidden=true;
+   login.querySelector("h2").textContent="Connecting to LocalCast AI…";
+   login.querySelector("p").textContent="Connecting through private-network access. No token is required.";
    await unlockDashboard();
    if(!$("dashboard").classList.contains("hidden"))$("lan-access-warning").hidden=false;
    return;
   }
-  const remembered=localStorage.getItem("nr5-token")||sessionStorage.getItem("nr5-token");
-  if(remembered){localStorage.setItem("nr5-token",remembered);$("token").value=remembered;$("unlock").click()}
- }catch(error){$("login-error").textContent=error.message||"Could not initialize dashboard access."}
-}
-initializeDashboard();
-async function initialiseDashboardAccess(){
- try{
-  const response=await fetch("/api/v1/access",{cache:"no-store",headers:{"Accept":"application/json"}});
-  if(!response.ok)throw new Error("Could not determine dashboard access mode (HTTP "+response.status+").");
-  const access=await response.json();
-  if(access.mode==="lan"){
-   lanAccess=true;
-   $("login").classList.add("hidden");
-   await unlockDashboard();
-   return;
-  }
   if(access.mode==="token"){
+   login.querySelector("h2").textContent="Dashboard access";
+   login.querySelector("p").textContent="Enter the dashboard token to connect.";
+   $("token").hidden=false;
+   login.querySelector('label[for="token"]').hidden=false;
+   $("unlock").hidden=false;
    const remembered=localStorage.getItem("nr5-token")||"";
    if(remembered){$("token").value=remembered;await unlockDashboard();}
-   else $("login").classList.remove("hidden");
+   else login.classList.remove("hidden");
    return;
   }
   throw new Error("The backend returned an unsupported dashboard access mode.");
  }catch(error){
-  $("login").classList.remove("hidden");
+  $("dashboard").classList.add("hidden");
+  login.classList.remove("hidden");
+  login.querySelector("h2").textContent="Dashboard connection failed";
   $("login-error").textContent=error.message||"Could not initialise dashboard access.";
  }
 }
