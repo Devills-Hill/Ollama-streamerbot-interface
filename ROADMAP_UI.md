@@ -1,3 +1,10 @@
+### December 17, 2026 — Non-destructive model repository inspection
+
+- [x] Keep the last successful repository inspection and GGUF selection available during a new inspection request.
+- [x] Validate URL hints and build the replacement file list before committing UI state; failed inspection no longer blanks or disables the previous usable model selection.
+- [x] Announce that the previous inspection remains available after failure; increment dashboard assets to `20261217-34`.
+- [ ] Browser and assistive-technology acceptance remains deferred. No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Keep model search failures non-destructive
 
 - [x] Preserve the last successful repository inspection and selected GGUF files while a subsequent search is pending or returns an error.
