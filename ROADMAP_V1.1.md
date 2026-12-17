@@ -1640,3 +1640,11 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [ ] Docker identifier migration design and remaining CSS consolidation are still open. No tests, builds or browser checks were run.
 - [x] Add source contracts for the notice-only legacy entrypoint and accurate migration documentation.
 - [x] Guard the retirement boundary with a source contract that rejects production imports of `streamerbot_ai.py`.
+
+### December 17, 2026 — Docker identity transition
+
+- [x] Adopt LocalCast AI names for the backend and inference containers.
+- [x] Preserve existing named data/model volumes and internal network identity; no data-copy migration is needed for container renaming.
+- [x] Make the release updater accept the previous backend container name for the transition and use the new name for post-update health checks.
+- [x] Update startup/inference scripts and README compatibility notes; add source contracts (not executed).
+- [ ] CSS cascade consolidation remains pending visual acceptance. No tests, builds or browser checks were run.
