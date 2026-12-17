@@ -227,3 +227,8 @@ The Companion viewer delete control removes the owner-managed viewer profile and
 ## Host resource telemetry source and freshness
 
 Dashboard CPU utilisation and DRAM usage are collected by the isolated host GPU-monitor service from the host `/proc/stat` and `/proc/meminfo` mounts, not inferred from the backend container's cgroup usage. CPU and memory sampling are independent: a failure reading one source must not suppress the other metric. Each metric reports its own `live`, `stale`, `warming_up` or `unavailable` state; stale values retain their last sample timestamp and age rather than being presented as current. GPU telemetry snapshot freshness is not a substitute for per-metric freshness. These are derived/read-only host measurements, not dashboard-editable settings.
+
+
+### Host telemetry API contract
+
+The backend allowlists host CPU and DRAM percentage/size fields and only the `live`, `stale`, `warming_up` and `unavailable` metric states. It validates numeric ranges, finite values, sample ages and timestamps; unknown collector fields are not forwarded. Missing system metrics are returned as unavailable rather than omitted. The host collector remains the source of truth; backend validation does not infer or fabricate missing measurements.

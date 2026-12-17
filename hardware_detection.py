@@ -184,12 +184,55 @@ def read_host_gpu_telemetry(
         "GPU telemetry is stale." if status == "stale"
         else "GPU telemetry monitor reported unavailable data."
     )
+    raw_system = payload.get("system")
+    raw_system = raw_system if isinstance(raw_system, dict) else {}
+    raw_metrics = raw_system.get("metrics")
+    raw_metrics = raw_metrics if isinstance(raw_metrics, dict) else {}
+    system = {"source": "host /proc", "metrics": {}}
+    for key, value_key in (("cpu", "cpu_utilization_pct"), ("memory", "memory_utilization_pct")):
+        raw_metric = raw_metrics.get(key)
+        raw_metric = raw_metric if isinstance(raw_metric, dict) else {}
+        raw_status = raw_metric.get("status")
+        metric_status = raw_status if isinstance(raw_status, str) and raw_status in {"live", "stale", "warming_up", "unavailable"} else "unavailable"
+        value = raw_system.get(value_key)
+        valid_value = (
+            not isinstance(value, bool) and isinstance(value, (int, float))
+            and math.isfinite(value) and 0 <= value <= 100
+        )
+        if metric_status in {"live", "stale"} and not valid_value:
+            metric_status = "unavailable"
+        system[value_key] = float(value) if valid_value else None
+        metric = {"status": metric_status}
+        raw_age = raw_metric.get("age_seconds")
+        if (not isinstance(raw_age, bool) and isinstance(raw_age, (int, float))
+                and math.isfinite(raw_age) and raw_age >= 0):
+            metric["age_seconds"] = round(min(float(raw_age), 604800.0), 1)
+        else:
+            metric["age_seconds"] = None
+        raw_captured = raw_metric.get("captured_at")
+        if isinstance(raw_captured, str) and len(raw_captured) <= 64:
+            try:
+                parsed_metric_time = datetime.fromisoformat(raw_captured.replace("Z", "+00:00"))
+                if parsed_metric_time.tzinfo is not None:
+                    metric["captured_at"] = parsed_metric_time.isoformat()
+            except ValueError:
+                pass
+        system["metrics"][key] = metric
+
+    for value_key in ("memory_used_mb", "memory_total_mb"):
+        value = raw_system.get(value_key)
+        if (not isinstance(value, bool) and isinstance(value, (int, float))
+                and math.isfinite(value) and 0 <= value <= 2147483647):
+            system[value_key] = float(value)
+        else:
+            system[value_key] = None
+
     return {
         "status": status,
         "captured_at": captured.isoformat(),
         "age_seconds": round(age, 1),
         "gpus": metrics,
-        "system": payload.get("system", {}) if isinstance(payload.get("system"), dict) else {},
+        "system": system,
         "error": error,
     }
 

@@ -254,3 +254,6 @@
 
 
 > December 17, 2026 V1.2 host telemetry resilience: the host GPU-monitor now samples CPU and DRAM independently, preserves the last valid metric as explicitly stale during a temporary read failure, distinguishes first-sample warm-up from unavailable data, and publishes per-metric freshness metadata. The dashboard labels CPU/DRAM sample state instead of presenting stale values as live. Static source review only; functional validation remains deferred.
+
+
+> December 17, 2026 V1.2 telemetry API boundary: host CPU/DRAM readings and per-metric freshness metadata are now allowlisted and type/range checked by the backend before being returned to the dashboard. Unknown fields, malformed states, non-finite values and invalid percentages are discarded; absent metrics become explicitly unavailable. Added regression coverage; tests remain unexecuted during the development-only phase.

@@ -91,6 +91,76 @@ class HardwareDetectionTests(unittest.TestCase):
             self.assertEqual(second["telemetry_status"], "missing")
             self.assertIsNone(second["utilization_gpu_pct"])
 
+    def test_host_system_telemetry_is_allowlisted_and_validated(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "gpu-telemetry.json"
+            path.write_text(json.dumps({
+                "schema_version": 1, "status": "live",
+                "captured_at": datetime.now(timezone.utc).isoformat(),
+                "gpus": [],
+                "system": {
+                    "source": "attacker-controlled",
+                    "cpu_utilization_pct": 42.5,
+                    "memory_utilization_pct": 61,
+                    "memory_used_mb": 8192,
+                    "memory_total_mb": 16384,
+                    "unexpected_secret": "must not pass through",
+                    "metrics": {
+                        "cpu": {"status": "live", "age_seconds": 0.1},
+                        "memory": {"status": "stale", "age_seconds": 8.5},
+                        "unexpected": {"status": "live"},
+                    },
+                },
+            }), encoding="utf-8")
+            result = read_host_gpu_telemetry(path, [])
+            self.assertEqual(result["system"]["source"], "host /proc")
+            self.assertEqual(result["system"]["cpu_utilization_pct"], 42.5)
+            self.assertEqual(result["system"]["metrics"]["cpu"]["status"], "live")
+            self.assertEqual(result["system"]["metrics"]["memory"]["status"], "stale")
+            self.assertNotIn("unexpected_secret", result["system"])
+            self.assertNotIn("unexpected", result["system"]["metrics"])
+
+    def test_invalid_host_system_metrics_are_unavailable_not_fabricated(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "gpu-telemetry.json"
+            path.write_text(json.dumps({
+                "schema_version": 1, "status": "live",
+                "captured_at": datetime.now(timezone.utc).isoformat(),
+                "gpus": [],
+                "system": {
+                    "cpu_utilization_pct": True,
+                    "memory_utilization_pct": 140,
+                    "memory_used_mb": -1,
+                    "memory_total_mb": float("inf"),
+                    "metrics": {
+                        "cpu": {"status": ["live"]},
+                        "memory": {"status": "live", "age_seconds": -4},
+                    },
+                },
+            }), encoding="utf-8")
+            result = read_host_gpu_telemetry(path, [])
+            system = result["system"]
+            self.assertIsNone(system["cpu_utilization_pct"])
+            self.assertIsNone(system["memory_utilization_pct"])
+            self.assertIsNone(system["memory_used_mb"])
+            self.assertIsNone(system["memory_total_mb"])
+            self.assertEqual(system["metrics"]["cpu"]["status"], "unavailable")
+            self.assertEqual(system["metrics"]["memory"]["status"], "unavailable")
+            self.assertIsNone(system["metrics"]["memory"]["age_seconds"])
+
+    def test_missing_host_system_telemetry_returns_explicit_unavailable_states(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "gpu-telemetry.json"
+            path.write_text(json.dumps({
+                "schema_version": 1, "status": "live",
+                "captured_at": datetime.now(timezone.utc).isoformat(),
+                "gpus": [],
+            }), encoding="utf-8")
+            result = read_host_gpu_telemetry(path, [])
+            self.assertEqual(result["system"]["metrics"]["cpu"]["status"], "unavailable")
+            self.assertEqual(result["system"]["metrics"]["memory"]["status"], "unavailable")
+            self.assertIsNone(result["system"]["memory_used_mb"])
+
     def test_detect_hardware_returns_safe_recommendations(self):
         result = detect_hardware()
         self.assertGreaterEqual(result["cpu"]["logical_cores"], 1)
