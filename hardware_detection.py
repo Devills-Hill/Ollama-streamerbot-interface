@@ -189,6 +189,7 @@ def read_host_gpu_telemetry(
         "captured_at": captured.isoformat(),
         "age_seconds": round(age, 1),
         "gpus": metrics,
+        "system": payload.get("system", {}) if isinstance(payload.get("system"), dict) else {},
         "error": error,
     }
 
