@@ -1578,3 +1578,10 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Retain the runtime-owned deduplication cache, lock, expiry and capacity policy.
 - [x] Add unexecuted contracts for supported ID locations and rejection of missing, boolean, blank and oversized IDs.
 - [ ] Continue production runtime decomposition without moving mutable session/cache state out of its owner. Validation remains postponed.
+
+### December 17, 2026 — Stream topic privacy policy extraction
+
+- [x] Extract the production stream-memory topic filter into a dedicated pure module.
+- [x] Keep all mutable counters, retention limits, locks and generation checks in `HeadlessChatbotRuntime`.
+- [x] Add the module to the Docker build and add unexecuted privacy/behaviour contracts.
+- [ ] Continue runtime decomposition while keeping persistent and session state ownership unchanged. Validation remains postponed.
