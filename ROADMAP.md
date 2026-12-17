@@ -3721,3 +3721,6 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 
 
 > December 17, 2026 V1.2 dashboard attention area: added a concise, live-updated list for stopped companion runtime, disconnected/unreachable Streamer.bot, unavailable llama.cpp readiness, recent runtime errors, and stale/unavailable host CPU or memory telemetry. Each item provides a direct route to its canonical owning workspace; the dashboard remains summary-only and does not add duplicate configuration controls. Static source review only; functional validation remains deferred.
+
+
+> December 17, 2026 V1.2 per-model inference editor: added a saved baseline and explicit unsaved state, disabled no-op saves, confirmed before reloading over local edits, retained editor values on failed reads/saves, preserved edits made during an in-flight load/save, and made clear-overrides establish an empty saved baseline only after the API confirms the reset. Static source review only; tests/build/browser/runtime validation remain deferred.
