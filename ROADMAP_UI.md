@@ -77,6 +77,7 @@
 - [ ] Inspect login and every workspace at representative desktop, tablet and mobile viewport sizes (operator/browser acceptance required).
 - [x] Add responsive event-catalog toolbar and source action wrapping.
 - [ ] Inspect long labels, wide tables, nested cards and all remaining multi-column forms in browser.
+- [ ] Browser-check the dashboard header's flexible LAN warning, right-aligned search field and correctly anchored/hidden search-results dropdown at desktop/tablet/mobile widths.
 - [ ] Inspect empty, loading, success, warning, validation and error states.
 - [ ] Check text zoom/reflow, overflow, sticky/fixed elements and touch target sizing in browser.
 - [ ] Record and fix visual regressions found during the operator/browser pass.
@@ -99,6 +100,14 @@
 - Foundational tokens are defined in `web/assets/css/tokens.css` (`--ui-*`). Their initial values are sampled from existing declarations; no palette redesign is part of UI-01. Core typography, page background, content width, primary card geometry, control padding, compact preformatted surface radius and focus treatment now consume tokens. Workspace-specific declarations remain untouched pending later work.
 - Component baseline rules: workspace cards use layered surfaces and borders; controls use dark inset fields and a visible focus ring; primary actions use blue gradients while secondary actions use subdued slate surfaces; navigation uses a distinct active state; disabled controls reduce opacity and block interaction; responsive navigation changes form rather than disappearing.
 - Visual screenshots and live interaction checks have not been performed. The source-level baseline is not a substitute for browser acceptance; do not mark UI-01 complete until the remaining visual review is done.
+
+### December 17, 2026 — Dashboard header spacing and settings-search dropdown
+
+- [x] Fix the empty search-results panel appearing while the settings search is idle. The results container now explicitly honours its hidden state despite the shared grid display rule.
+- [x] Anchor the results dropdown to the search field itself and size it to that field rather than positioning it against the full viewport.
+- [x] Let the LAN access warning flex across the available header space while keeping the search field consistently aligned at the right.
+- [x] Add source-level UI contract coverage for the hidden dropdown and header flex/anchoring rules.
+- [ ] Browser-check the authenticated header at desktop, tablet and mobile widths, including focused search results and long LAN warning text. No tests, builds, deployment or GitHub Actions run.
 
 ## Coordinated UI implementation pass — 2026-12-17
 
