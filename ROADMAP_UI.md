@@ -589,3 +589,9 @@
 - [x] Retry a rejected chat completion once without optional reasoning/template extensions for compatibility with llama.cpp server builds that do not accept those fields.
 - [x] Preserve the server's bounded validation message in reply-worker diagnostics so remaining HTTP 400 errors identify the actual rejected request instead of only the endpoint URL.
 - [ ] Runtime inference acceptance and model-specific prompt/context validation remain postponed. No tests, builds, browser checks, deployments or GitHub Actions were run.
+
+### December 17, 2026 — Automatic hardware tuning feedback
+
+- [x] Refresh all automatic values, including parallel slots, when Automatic tuning is selected and whenever the explicit inference-GPU selection changes.
+- [x] Keep CPU-only automatic fallback visible when no inference GPU is selected, including zero GPU layers.
+- [ ] Browser acceptance of recommendation updates and the save/apply messaging remains postponed. Automatic container recreation is not exposed to the web backend because it would require granting the dashboard Docker-daemon control; the host-side apply helper remains an explicit operation.
