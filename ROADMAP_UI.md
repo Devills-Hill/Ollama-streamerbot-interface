@@ -1,3 +1,10 @@
+### December 17, 2026 — Automatic dashboard access in LAN mode
+
+- [x] Use the backend's public access-mode endpoint during page startup and automatically enter the dashboard for the default private-LAN mode.
+- [x] Keep the token login only for explicitly selected token mode, including remembered-token recovery; remove empty bearer headers from normal LAN API and event-stream requests.
+- [x] Explain the distinction in the access panel so ordinary users are not instructed to retrieve a first-run token.
+- [ ] Browser acceptance of direct LAN entry, explicit token-mode login and denied clients remains pending. No tests, builds, browser checks or deployments were run.
+
 ### December 17, 2026 — Login persistence and hardware selector recovery
 
 - [x] Keep token-mode login authenticated across browser restarts by remembering the token in browser local storage after successful authentication; migrate the existing session-only token and clear rejected tokens.
