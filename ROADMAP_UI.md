@@ -406,3 +406,9 @@
 - [x] Associate manual hardware controls with the automatic-tuning/CUDA availability explanation.
 - [x] Add source-contract coverage for disabled model/setup actions; tests remain unexecuted.
 - [ ] Remaining disabled-control audit for other dynamic states and full browser/keyboard acceptance remains open.
+
+### December 17, 2026 — GGUF disabled-action description wiring
+
+- [x] Add the actual visible explanation element referenced by the GGUF download button's aria-describedby attribute.
+- [x] Keep the explanation text synchronised with repository inspection, public-access eligibility, selected-file readiness and active-download state.
+- [x] Add source-contract coverage for the referenced element and its dynamic reason text; tests remain unexecuted.
