@@ -1,3 +1,10 @@
+### December 17, 2026 — Explain setup completion prerequisites
+
+- [x] Give Mark setup complete and Reopen wizard independent accessible descriptions rather than pointing both at a generic status message.
+- [x] Keep each explanation synchronised with preflight readiness, completion state and preflight failure.
+- [x] Refresh dashboard assets to `20261217-26` and record the source change in the changelog.
+- [ ] Browser and assistive-technology acceptance remains deferred; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Preserve hidden workspace navigation state
 
 - [x] Correct the desktop sidebar rule that forced `[hidden]` workspace sub-navigation to display.
