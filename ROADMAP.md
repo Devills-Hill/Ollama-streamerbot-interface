@@ -3191,3 +3191,11 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 - [x] Correct the earlier diagnosis: the operator dashboard showed OBS-confirmed Live state, so unknown stream state was not established as the cause of the missing raid reaction.
 - [x] Restore the explicit live-output gate and add actionable runtime log reasons for master permission, connection/live gate, per-event React selection, cooldown, hourly cap and generated-but-undelivered outcomes. This makes future event drops diagnosable instead of silently returning.
 - [ ] The historical raid cannot be attributed to a specific gate from the supplied dashboard activity excerpt alone; inspect the runtime logs/settings around that event after the operator provides them. No tests or runtime validation were run.
+
+
+### December 17, 2026 — Enforce event On/React permissions through final delivery
+
+- [x] Make the saved On subscription list an independent local runtime gate. This prevents an already-established Streamer.bot subscription from continuing to trigger reactions after an event is unchecked and saved, even before the WebSocket subscription is refreshed.
+- [x] Keep the React allowlist mandatory and re-read both lists plus the master permission immediately before public delivery. If an event is disabled while the model is generating, cancel the pending response instead of sending it late.
+- [x] Add explicit skip/cancel diagnostics for disabled On/React permissions and invalid saved event settings.
+- [ ] Runtime reproduction and regression validation remain deferred; no tests, builds, browser checks, deployments or GitHub Actions were run. The earlier “unknown stream state should permit reactions” roadmap entry is superseded by the corrected OBS-Live diagnosis and restored explicit live-output gate.
