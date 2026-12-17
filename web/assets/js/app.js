@@ -1365,8 +1365,8 @@ async function initializeDashboard(){
    if(!$("dashboard").classList.contains("hidden"))$("lan-access-warning").hidden=false;
    return;
   }
-  const remembered=localStorage.getItem("nr5-token");
-  if(remembered){$("token").value=remembered;$("unlock").click()}
+  const remembered=localStorage.getItem("nr5-token")||sessionStorage.getItem("nr5-token");
+  if(remembered){localStorage.setItem("nr5-token",remembered);$("token").value=remembered;$("unlock").click()}
  }catch(error){$("login-error").textContent=error.message||"Could not initialize dashboard access."}
 }
 initializeDashboard();
