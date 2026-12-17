@@ -1495,3 +1495,9 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Move global search dropdown and result-row styling into `web/assets/css/settings-search.css`, loaded after the shared application stylesheet.
 - [x] Remove the duplicate/overlapping search-results declarations from the main stylesheet and update asset documentation and source contracts.
 - [ ] CSS cascade consolidation outside the search component remains implementation work; visual acceptance remains postponed.
+
+### December 17, 2026 — Addressed-chat trigger policy extraction
+
+- [x] Extract pure mention/reply trigger decisions into `chat_trigger_policy.py`; queue insertion and runtime activity tracking remain in the compatibility handler.
+- [x] Preserve reply-to-bot versus reply-to-viewer distinction and exact mention matching; add unexecuted contract coverage.
+- [ ] Continue lifecycle/queue orchestration decomposition and compatibility import migration. Validation remains postponed.
