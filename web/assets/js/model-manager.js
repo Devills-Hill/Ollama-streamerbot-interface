@@ -109,8 +109,8 @@ function renderModelParameterEditState(message){
  const state=message||(modelParametersSaving?"Saving model overrides…":!modelParametersBaseline?"Load the active model's overrides before editing.":dirty?"Unsaved model override changes.":"Model overrides are saved.");
  announceStatus("model-parameters-status",state);
 }
-async function refreshModelParameters(){
- if(modelParametersDirty()&&!await window.LocalCastUI.confirmAction("Discard unsaved model-specific inference changes and reload the saved overrides?"))return;
+async function refreshModelParameters({discard=false}={}){
+ if(modelParametersDirty()&&!discard&&!await window.LocalCastUI.confirmAction("Discard unsaved model-specific inference changes and reload the saved overrides?"))return;
  const before=JSON.stringify(readModelParameterEditor());
  modelParametersLoading=true;renderModelParameterEditState("Loading saved model overrides…");
  try{
@@ -178,6 +178,6 @@ async function setActiveModel(){
  return Object.freeze({
   configure, renderDownload: renderModelDownload, searchModels, startDirectUrlDownload,
   inspectModel, showSelectedModel, beginModelDownload, cancelModelDownload,
-  refreshModelParameters, refreshModelFiles, setActiveModel
+  refreshModelParameters, hasPendingEdits:()=>modelParametersDirty()||modelParametersSaving||modelParametersLoading, refreshModelFiles, setActiveModel
  });
 })();
