@@ -46,11 +46,13 @@ window.LocalCastSettingsSearch={init:function({activateTab,activateWorkspacePane
   };
   const results=[];
   Array.from(document.querySelectorAll("[data-workspace-panel]")).forEach(panel=>{
-   const tab=panel.dataset.tabSection||"overview";
+   if(panel.hidden||panel.classList.contains("hidden")||panel.getAttribute("aria-hidden")==="true")return;
+   const tab=panel.dataset.tabSection||"dashboard";
    const nav=document.querySelector('[data-workspace-panel-link="'+CSS.escape(panel.id)+'"]');
    const title=(nav?.textContent||panel.querySelector(":scope > h2")?.textContent||panel.id).trim();
    const group=nav?.closest(".system-nav-group"),groupTitle=group?.querySelector("span")?.textContent||"";
-   const panelScore=score([title,groupTitle,visiblePanelText(panel)].join(" "));
+   const panelTerms=panel.dataset.searchTerms||panel.dataset.description||panel.dataset.help||"";
+   const panelScore=score([title,groupTitle,panelTerms,visiblePanelText(panel)].join(" "));
    panel.querySelectorAll("input,select,textarea,button,[role=button]").forEach(control=>{
     let ancestor=control,unavailable=false;
     while(ancestor&&ancestor!==panel){if(ancestor.hidden||ancestor.classList.contains("hidden")||ancestor.getAttribute("aria-hidden")==="true"){unavailable=true;break}ancestor=ancestor.parentElement}
@@ -59,7 +61,7 @@ window.LocalCastSettingsSearch={init:function({activateTab,activateWorkspacePane
     const ownScore=score([label,detail,control.name,control.id,control.value,control.getAttribute("data-description")].join(" "));
     if(ownScore)results.push({kind:"control",panel,tab,control,title,label:String(label).replace(/\s+/g," ").trim(),score:ownScore+score(title)*.2});
    });
-   if(panelScore)results.push({kind:"panel",panel,tab,control:null,title,label:title+" — "+groupTitle,score:panelScore});
+   if(panelScore)results.push({kind:"panel",panel,tab,control:null,title,label:title+" — "+groupTitle,owner:groupTitle,score:panelScore});
   });
   results.sort((a,b)=>b.score-a.score||a.title.localeCompare(b.title));
   const seen=new Set();
@@ -80,7 +82,7 @@ window.LocalCastSettingsSearch={init:function({activateTab,activateWorkspacePane
   items.forEach((item,index)=>{
    const option=document.createElement("div");option.className="settings-search-result";option.setAttribute("role","option");option.setAttribute("aria-selected","false");option.id="settings-search-result-"+index;
    const name=document.createElement("strong");name.textContent=item.label;
-   const context=document.createElement("small");context.textContent=item.title;
+   const context=document.createElement("small");context.textContent=[item.owner,item.title].filter(Boolean).join(" · ");
    option.append(name,context);option.addEventListener("pointerdown",event=>event.preventDefault());option.addEventListener("click",()=>openResult(item));root.appendChild(option);
   });
   if(!items.length){const empty=document.createElement("div");empty.className="settings-search-empty";empty.setAttribute("role","option");empty.setAttribute("aria-disabled","true");empty.textContent="No matching settings or controls found.";root.appendChild(empty)}
