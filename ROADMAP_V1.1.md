@@ -1,3 +1,12 @@
+### December 17, 2026 — Serialize permission changes with outbound delivery
+
+- [x] Use the shared outbound-effect interlock for every atomic durable settings save and the final public send boundary.
+- [x] Re-read current settings while holding the interlock immediately before each public message chunk; a saved chat-output, destination or Offline Test Mode change cannot slip between the final check and the send request.
+- [x] Recheck proactive master permission, temporary stream memory and every retained event's current On/React state at the final send boundary; direct event reactions recheck their exact source/event On+React selection there too.
+- [x] Preserve emergency-stop serialization through the same interlock; offline-mode changes route remaining chunks to local previews instead of public chat.
+- [x] Refresh dashboard assets to `20261217-44`.
+- [ ] Runtime concurrency/regression acceptance remains deferred. No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Runtime control accessibility and inventory preservation
 
 - [x] Add persistent accessible explanations for Start chatbot and Stop chatbot; the text updates with runtime state and clarifies that stopping the chatbot does not stop llama.cpp or Streamer.bot.
