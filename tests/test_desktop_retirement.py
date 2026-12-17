@@ -15,6 +15,12 @@ class DesktopRetirementTests(unittest.TestCase):
         source = (ROOT / "streamerbot_ai.py").read_text(encoding="utf-8")
         self.assertIn("The LocalCast AI desktop interface has been retired.", source)
         self.assertNotIn("App().mainloop()", source)
+        self.assertNotIn("import tkinter", source)
+        self.assertNotIn("from tkinter", source)
+        self.assertNotIn("class App(", source)
+        self.assertNotIn("class Tooltip(", source)
+        self.assertNotIn("ttk.", source)
+        self.assertNotIn("messagebox.", source)
         self.assertNotIn("install the operating-system Tk package", source)
 
     def test_production_image_uses_only_the_web_entrypoint(self):
