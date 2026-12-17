@@ -1,3 +1,4 @@
+- [x] Increment the frontend asset version so browsers load the updated live-stream handler.
 
 ### December 17, 2026 — Deliver telemetry through the live event stream
 
