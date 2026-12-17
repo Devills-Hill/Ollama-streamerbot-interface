@@ -57,3 +57,9 @@ Scripts are classic scripts and intentionally load in dependency order: shared U
 - The authenticated desktop header now has one authoritative fixed 68px top-bar rule, with the content offset matching its exact height so no empty band or overlap is introduced.
 - Compact layouts return the header to normal document flow, reveal the brand, and stack the LAN notice and search at full width rather than inheriting the desktop left offset.
 - Source changes only; browser, keyboard and responsive acceptance remain postponed.
+
+## December 17, 2026 — Current static cascade and DOM contract audit
+
+- Current `assets/css/app.css` contains 408 rule blocks. Static selector grouping finds 23 repeated selector families and zero exact duplicate selector/declaration rules.
+- The repeated families remain distinct because they represent the earlier base theme plus the final neutral theme, desktop/mobile navigation variants, System destination states, event selector states and responsive overrides. No further merge is source-safe without a rendered baseline; UI-02 remains open for operator visual review rather than mechanical rewriting.
+- Current `index.html` contains 394 unique IDs, no duplicate IDs, and all 23 static `aria-describedby` references resolve. All 289 distinct direct `$(id)` references in `app.js` resolve to a static HTML ID. All five statically disabled controls have an accessible description. This is a static contract review only; dynamically generated DOM, focus order, keyboard interaction, contrast and screen-reader acceptance remain outstanding.
