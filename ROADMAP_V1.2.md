@@ -311,3 +311,10 @@
 - Corrected the global settings search index so it searches controls across every workspace panel, not only the currently selected panel. Workspace panels are hidden by design until navigation selects them; that root visibility state must not exclude their controls from search.
 - Retained filtering for controls genuinely hidden inside a panel, disabled controls and hidden/aria-hidden nested sections. Search results still route to the canonical owning panel, reveal Advanced mode when required, and focus the selected control.
 - Static source review confirmed 33 navigation links and 33 corresponding workspace panels, with no duplicate targets, dangling links or unlinked panels. No tests, builds, browser checks, runtime validation, deployments or GitHub Actions were run; functional and accessibility validation remain deferred.
+
+
+### December 17, 2026 — V1.2 remove cross-workspace defaults reset
+
+- Removed the legacy Streamer.bot “Restore defaults” action. Its bulk payload reset Companion response defaults, inference timeout, conversation/queue limits and a Stream-owned topic limit together, crossing canonical editor boundaries and bypassing their dirty-state baselines.
+- Defaults are no longer presented as one combined operation; each setting must be reset through its canonical owner. The remaining ownership migration for model selection, inference timeout, conversation context and pending-reply queue controls stays open.
+- Updated the frontend asset cache version. Static source review only; no tests, builds, browser checks, runtime validation, deployments or GitHub Actions were run. Deferred validation remains open.
