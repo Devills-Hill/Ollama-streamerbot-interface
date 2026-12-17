@@ -1,3 +1,10 @@
+### December 17, 2026 — Bound long viewer-memory result regions
+
+- [x] Bound the viewer profile record, conversation timeline and fact/provenance result areas to a viewport-relative scroll region rather than extending the whole workspace indefinitely.
+- [x] Make each result region keyboard-focusable and expose a descriptive region name; retain a visible focus outline.
+- [x] Refresh dashboard assets to `20261217-47`.
+- [ ] Responsive, keyboard and screen-reader acceptance remains deferred. No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Reduce long viewer-memory scrolling
 
 - [x] Render per-viewer long-term digests as native accessible disclosure sections, collapsed by default with viewer ID and excerpt count visible.
