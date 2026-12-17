@@ -49,6 +49,7 @@ from proactive_policy import proactive_eligible as evaluate_proactive_eligibilit
 from event_policy import (increment_event_type_count as update_event_type_counts,
                           parse_event_reaction_categories as parse_reaction_categories,
                           stable_event_key as build_stable_event_key)
+from event_dispatch_policy import classify_incoming_event
 from llama_runtime import (build_model_evaluation_command, llama_chat_completion,
                          llama_response_text, llama_smoke_test)
 
@@ -1629,29 +1630,27 @@ class Chatbot(PersonalityEngine, StreamerBotProtocol, ViewerMemory):
     def _handle_event(self, event: dict[str, Any]):
         normalized = self.normalize_event(event)
         data = normalized.data
-        metadata = data.get("meta")
-        if (data.get("isTest") is True
-                or (isinstance(metadata, dict) and metadata.get("isTest") is True)):
-            # Filter synthetic events before deduplication too, so a test event
-            # cannot reserve a real event ID and suppress the later live event.
+        route = classify_incoming_event(normalized.source, normalized.event_type, data)
+        if route == "ignore":
+            # Filter synthetic events before deduplication so test events cannot
+            # reserve a stable ID and suppress a later live event.
             return
         if self._is_duplicate_event(normalized):
             return
-        event_name = f"{normalized.source}.{normalized.event_type}".lower()
-        if "chatmessage" in event_name and not self.is_eligible_chat_message(data):
+        if route == "chat" and not self.is_eligible_chat_message(data):
             return
-        if "streamoffline" in event_name or str(data.get("type", "")).lower() == "offline":
+        if route == "offline":
             self.reset_stream_session_state(False)
             self.clear_chat_rhythm()
             self.log("Stream ended — conversation and stream memory cleared")
             return
-        if "streamonline" in event_name:
+        if route == "online":
             self.reset_stream_session_state(True)
             self.clear_chat_rhythm()
             self._remember_stream_event(normalized)
             self.log("Stream started — fresh conversation and stream awareness context")
             return
-        if "chatmessage" not in event_name:
+        if route == "event":
             self._remember_viewer_event(normalized)
             self._remember_stream_event(normalized)
             self._maybe_react_to_event(normalized)
