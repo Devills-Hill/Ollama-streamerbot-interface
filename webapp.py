@@ -1832,7 +1832,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.request_host_is_local():
             self.send_json(421, {"error": "Request Host must be a local address"})
             return
-        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/remove", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/backups/schedule", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset", "/api/v1/settings/bulk", "/api/v1/analytics", "/api/v1/update/prepare", "/api/v1/character/profile", "/api/v1/character/profile/restore", "/api/v1/character/profiles", "/api/v1/security/token/rotate", "/api/v1/security/network-allowlist", "/api/v1/migrations/apply", "/api/v1/models/parameters", "/api/v1/obs/credentials", "/api/v1/obs/test"}:
+        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/remove", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/backups/schedule", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset", "/api/v1/settings/bulk", "/api/v1/analytics", "/api/v1/update/prepare", "/api/v1/character/profile", "/api/v1/character/profile/restore", "/api/v1/character/profiles", "/api/v1/security/token/rotate", "/api/v1/security/network-allowlist", "/api/v1/migrations/apply", "/api/v1/models/parameters", "/api/v1/obs/credentials", "/api/v1/obs/test", "/api/v1/obs/reconcile"}:
             self.send_json(404, {"error": "Unknown API endpoint"})
             return
         if not self.authorized():
@@ -1875,38 +1875,48 @@ class Handler(BaseHTTPRequestHandler):
             if length <= 0 or length > MAX_BODY:
                 raise ValueError("Request body is empty or too large")
             payload = json.loads(self.rfile.read(length))
-        if self.path == "/api/v1/obs/credentials":
-            try:
-                if not isinstance(payload, dict) or set(payload) - {"password", "clear"}:
-                    raise ValueError("OBS credential request contains unsupported fields.")
-                clear = payload.get("clear", False)
-                if not isinstance(clear, bool):
-                    raise ValueError("OBS credential clear flag must be boolean.")
-                password = payload.get("password")
-                if password is not None and not isinstance(password, str):
-                    raise ValueError("OBS password must be text.")
-                save_obs_password(DATA_DIR, password, clear=clear)
-                append_audit_event("obs_credentials_updated", {"cleared": clear, "password_changed": password is not None})
-                config = obs_connection_config(safe_settings(), DATA_DIR)
-                self.send_json(200, {"saved": True, "password_configured": config["password_configured"]})
-            except (OSError, ValueError) as exc:
-                self.send_json(400, {"error": str(exc)[:200]})
-            return
-        if self.path == "/api/v1/obs/test":
-            try:
-                if not isinstance(payload, dict) or set(payload) - {"host", "port", "password"}:
-                    raise ValueError("OBS test request contains unsupported fields.")
-                current = obs_connection_config(safe_settings(), DATA_DIR)
-                host, port = validate_obs_endpoint(payload.get("host", current["host"]), payload.get("port", current["port"]))
-                password = payload.get("password") if isinstance(payload.get("password"), str) else current["password"]
-                result = test_obs_connection(host, port, password)
-                self.send_json(200, result)
-            except (OSError, ValueError, RuntimeError, PermissionError, TimeoutError, ConnectionError) as exc:
-                self.send_json(400, {"error": str(exc)[:220]})
-            except Exception as exc:
-                LOG.warning("OBS connection test failed (%s).", type(exc).__name__)
-                self.send_json(400, {"error": "OBS connection test failed. Check host, port, password and OBS WebSocket availability."})
-            return
+            if self.path == "/api/v1/obs/reconcile":
+                with RUNTIME_LOCK:
+                    runtime = RUNTIME
+                    if runtime is not None and runtime.connected.is_set():
+                        runtime._schedule_obs_stream_reconciliation(runtime._connection_generation)
+                        scheduled = True
+                    else:
+                        scheduled = False
+                self.send_json(200, {"scheduled": scheduled, "detail": "OBS state reconciliation requested." if scheduled else "Runtime is disconnected; OBS state will be reconciled on the next Streamer.bot connection."})
+                return
+            if self.path == "/api/v1/obs/credentials":
+                try:
+                    if not isinstance(payload, dict) or set(payload) - {"password", "clear"}:
+                        raise ValueError("OBS credential request contains unsupported fields.")
+                    clear = payload.get("clear", False)
+                    if not isinstance(clear, bool):
+                        raise ValueError("OBS credential clear flag must be boolean.")
+                    password = payload.get("password")
+                    if password is not None and not isinstance(password, str):
+                        raise ValueError("OBS password must be text.")
+                    save_obs_password(DATA_DIR, password, clear=clear)
+                    append_audit_event("obs_credentials_updated", {"cleared": clear, "password_changed": password is not None})
+                    config = obs_connection_config(safe_settings(), DATA_DIR)
+                    self.send_json(200, {"saved": True, "password_configured": config["password_configured"]})
+                except (OSError, ValueError) as exc:
+                    self.send_json(400, {"error": str(exc)[:200]})
+                return
+            if self.path == "/api/v1/obs/test":
+                try:
+                    if not isinstance(payload, dict) or set(payload) - {"host", "port", "password"}:
+                        raise ValueError("OBS test request contains unsupported fields.")
+                    current = obs_connection_config(safe_settings(), DATA_DIR)
+                    host, port = validate_obs_endpoint(payload.get("host", current["host"]), payload.get("port", current["port"]))
+                    password = payload.get("password") if isinstance(payload.get("password"), str) else current["password"]
+                    result = test_obs_connection(host, port, password)
+                    self.send_json(200, result)
+                except (OSError, ValueError, RuntimeError, PermissionError, TimeoutError, ConnectionError) as exc:
+                    self.send_json(400, {"error": str(exc)[:220]})
+                except Exception as exc:
+                    LOG.warning("OBS connection test failed (%s).", type(exc).__name__)
+                    self.send_json(400, {"error": "OBS connection test failed. Check host, port, password and OBS WebSocket availability."})
+                return
             if self.path == "/api/v1/migrations/apply":
                 if not isinstance(payload, dict) or set(payload) != {"confirmation"}:
                     raise ValueError("Migration request requires explicit confirmation.")
