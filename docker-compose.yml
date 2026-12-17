@@ -4,7 +4,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: saint-nr5-web
+    container_name: localcast-ai-web
     restart: unless-stopped
     healthcheck:
       test:
@@ -83,7 +83,7 @@ services:
   llama:
     profiles: ["inference"]
     image: ghcr.io/ggml-org/llama.cpp:server-cuda
-    container_name: saint-nr5-llama
+    container_name: localcast-ai-llama
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/health"]
