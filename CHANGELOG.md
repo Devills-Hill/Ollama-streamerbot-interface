@@ -1,3 +1,8 @@
+## Unreleased — v1.1 non-destructive viewer-memory refresh
+
+- Viewer profiles, conversation digests, timelines and fact/provenance views now retain the last successful data during failed refreshes; replacement results are validated and rendered before the visible state is changed.
+- Dashboard asset version: `20261217-36`.
+
 ## Unreleased — v1.1 final proactive permission guard
 
 - Recheck current settings after proactive inference and before public delivery; disabled event context cannot pass the final On/React gate, and proactive/chat-output/stream-memory plus emergency-stop state are rechecked.
