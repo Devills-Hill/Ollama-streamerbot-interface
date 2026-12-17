@@ -1,3 +1,10 @@
+### December 17, 2026 — Restore visible dashboard startup failures
+
+- [x] Remove the duplicate legacy access initializer so dashboard startup runs through one authoritative access-mode flow.
+- [x] Keep the dashboard hidden only until settings load succeeds; if that request fails, reveal an actionable connection panel instead of leaving users with only the brand header and search bar.
+- [x] In LAN mode, explain that the backend refused or could not complete the request and do not misleadingly ask for a token; in token mode, retain the token entry flow.
+- [ ] Operator acceptance remains outstanding. No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Dashboard authentication should be transparent by default
 
 - [x] Correct the frontend startup flow to read the backend's existing access mode and automatically connect in default `lan` mode; no manual token entry or browser token storage is used for LAN access.
