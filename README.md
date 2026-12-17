@@ -195,6 +195,15 @@ Do not add `-v` if you want to keep application data and downloaded models.
 
 For Docker, use the host/VM address reachable from the backend container, not the container's own loopback address. Set `STREAMERBOT_HOST` and `STREAMERBOT_PORT` in `.env` as described above. A saved dashboard WebSocket URL takes precedence over the environment fallback.
 
+### Optional Streamer.bot command client
+
+The repository includes `ollama-example.py` for Streamer.bot commands that call the LocalCast AI chat API directly. Configure the environment inherited by the Streamer.bot process:
+
+- `LOCALCAST_API_URL`: API base URL (defaults to `http://127.0.0.1:8000`).
+- `LOCALCAST_API_TOKEN`: dashboard/API bearer token when token authentication is enabled.
+
+For older command setups, `SAINT_API_URL` and `SAINT_API_TOKEN` remain supported as fallback names; prefer the `LOCALCAST_*` names for new configuration. Keep the token private and ensure the URL is reachable from the machine running Streamer.bot. This command client is optional; the normal dashboard/runtime integration does not require it.
+
 After changing `.env`, recreate the services with:
 
 ```bash
