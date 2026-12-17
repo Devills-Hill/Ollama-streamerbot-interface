@@ -1,3 +1,8 @@
+### December 17, 2026 — Rolling GPU utilisation graph
+
+- [x] Add a small line chart to each dashboard GPU card, plotting up to 30 seconds of GPU utilisation samples as live telemetry arrives.
+- [ ] Operator visual acceptance remains outstanding; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — One-second GPU sensor sampling
 
 - [x] Change the host GPU monitor's configured sampling interval from three seconds to one second, matching the live SSE delivery and UI update cadence.
