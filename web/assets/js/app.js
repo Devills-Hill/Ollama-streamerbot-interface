@@ -897,17 +897,21 @@ $("prompt-delete").onclick=async()=>{
  catch(error){announceStatus("prompt-status","Could not delete prompt draft: "+error.message)}
 };
 async function refreshSetup(){
+ const panel=$("system-setup-wizard"),refreshButton=$("setup-refresh"),root=$("setup-steps"),hadPrevious=Boolean(root&&root.childElementCount);
+ panel?.setAttribute("aria-busy","true");if(refreshButton)refreshButton.disabled=true;
  announceStatus("setup-status","Checking setup…");
  try{
-  const result=await api("/api/v1/setup");setupOverview=result.setup;
-  const root=$("setup-steps");root.replaceChildren();
+  const result=await api("/api/v1/setup"),nextSetup=result&&result.setup;
+  if(!nextSetup||!Array.isArray(nextSetup.steps)||nextSetup.steps.some(step=>!step||typeof step.title!=="string"||typeof step.state!=="string"||typeof step.detail!=="string"||typeof step.tab!=="string")||!Array.isArray(nextSetup.warnings)||typeof nextSetup.required_ready!=="boolean"||typeof nextSetup.completed!=="boolean")throw new Error("The setup preflight response has an invalid shape.");
+  const fragment=document.createDocumentFragment();
   setupOverview.steps.forEach(step=>{
    const card=document.createElement("article");card.className="card";
    const title=document.createElement("strong");title.textContent=step.title+" · "+step.state.toUpperCase();card.appendChild(title);
    const detail=document.createElement("p");detail.className="muted";detail.textContent=step.detail;card.appendChild(detail);
    const open=document.createElement("button");open.className="secondary";open.textContent="Open section";open.onclick=()=>activateTab(step.tab);card.appendChild(open);
-   root.appendChild(card);
+   fragment.appendChild(card);
   });
+  setupOverview=nextSetup;
   $("setup-warnings").textContent=(setupOverview.existing_installation?"Existing installation detected. Current settings and data will not be overwritten.\n":"New installation detected.\n")+
    (setupOverview.completed?"Setup was marked complete "+(setupOverview.completed_at||"")+".\n":"Setup is not marked complete.\n")+
    (setupOverview.warnings.length?setupOverview.warnings.map(item=>"- "+item).join("\n"):"All required setup steps are ready.")+
@@ -916,8 +920,9 @@ async function refreshSetup(){
   $("setup-reopen").disabled=!setupOverview.completed;
   $("setup-complete-help").textContent=setupOverview.completed?"Setup is already marked complete. Reopen the wizard if you need to change its status.":setupOverview.required_ready?"All required steps are ready; optional steps may be skipped.":"Unavailable until every required setup step is ready. Review the checklist and warnings below.";
   $("setup-reopen-help").textContent=setupOverview.completed?"Available because setup is marked complete.":"Unavailable until setup has been marked complete.";
+  root.replaceChildren(fragment);
   announceStatus("setup-status",setupOverview.completed?"Setup complete":setupOverview.required_ready?"Required steps ready · optional steps may be skipped":"Some required steps need attention");
- }catch(error){$("setup-complete-help").textContent="Preflight unavailable; refresh checks before changing setup completion."; $("setup-reopen-help").textContent="Preflight unavailable; refresh checks to determine whether setup can be reopened.";announceStatus("setup-status","Setup preflight failed: "+error.message)}
+ }catch(error){announceStatus("setup-status","Setup preflight failed: "+error.message+(hadPrevious?" The previous setup checklist remains displayed.":""))}finally{panel?.setAttribute("aria-busy","false");if(refreshButton)refreshButton.disabled=false}
 }
 $("setup-refresh").onclick=refreshSetup;
 $("setup-inference-test").onclick=async()=>{
@@ -1014,8 +1019,8 @@ async function refreshCapabilities(){
  panel?.setAttribute("aria-busy","true");if(refreshButton)refreshButton.disabled=true;if(checkButton)checkButton.disabled=true;
  announceStatus("capabilities-status","Inspecting capabilities…");
  try{
-  const result=await api("/api/v1/capabilities");const fragment=document.createDocumentFragment();
-  (result.capabilities||[]).forEach(item=>{
+  const result=await api("/api/v1/capabilities");if(!result||!Array.isArray(result.capabilities)||result.capabilities.some(item=>!item||typeof item!=="object"||typeof (item.title||item.name)!=="string"||typeof item.state!=="string")||typeof result.discovery_status!=="string"||!Array.isArray(result.discovered_capability_names))throw new Error("The capability response has an invalid shape.");const fragment=document.createDocumentFragment();
+  result.capabilities.forEach(item=>{
    const card=document.createElement("article");card.className="card";
    const title=document.createElement("strong");title.textContent=(item.title||item.name||"Unnamed capability")+" · "+String(item.state||"unknown").toUpperCase()+" · v"+(item.capability_version||"unknown");card.appendChild(title);
    const detail=document.createElement("p");detail.className="muted";detail.textContent=item.description;card.appendChild(detail);
@@ -1032,7 +1037,7 @@ async function refreshCapabilities(){
   });
   $("capabilities-discovered").textContent="Streamer.bot discovery: "+result.discovery_status+"\nDiscovered capability names: "+(result.discovered_capability_names||[]).join(", ");
   root.replaceChildren(fragment);
-  announceStatus("capabilities-status",(result.capabilities||[]).length+" capabilities inspected.");
+  announceStatus("capabilities-status",result.capabilities.length+" capabilities inspected.");
  }catch(error){announceStatus("capabilities-status","Capability inspection failed: "+error.message+(hadPrevious?" The previous capability inventory remains displayed.":""))}
  finally{panel?.setAttribute("aria-busy","false");if(refreshButton)refreshButton.disabled=false;if(checkButton)checkButton.disabled=false}
 }
@@ -1113,6 +1118,7 @@ async function refreshDiagnostics(){
  announceStatus("diagnostics-status","Checking…");
  try{
   const report=await api("/api/v1/diagnostics");
+  if(!report||typeof report.overall!=="string"||!report.components||typeof report.components!=="object"||Array.isArray(report.components)||!Array.isArray(report.bottlenecks)||!Array.isArray(report.recent_errors)||!Array.isArray(report.recent_events)||!Array.isArray(report.warnings))throw new Error("The diagnostics response has an invalid shape.");
   const lines=[
    "Overall: "+report.overall,
    "",
@@ -1154,7 +1160,7 @@ async function refreshBackups(){
  announceStatus("backup-status","Loading verified backups…");
  try{
   const data=await api("/api/v1/backups");
-  if(!data||!Array.isArray(data.backups)||data.backups.some(item=>!item||typeof item.filename!=="string"||!item.filename))throw new Error("The verified-backup response has an invalid shape.");
+  if(!data||!Array.isArray(data.backups)||data.backups.some(item=>!item||typeof item.filename!=="string"||!item.filename||!Number.isFinite(item.file_count)||!Number.isFinite(item.size_bytes)))throw new Error("The verified-backup response has an invalid shape.");
   if(!data.backups.length){root.replaceChildren();announceStatus("backup-status","No verified backups yet.");return}
   data.backups.forEach(item=>{
    const card=document.createElement("article");card.className="card";
