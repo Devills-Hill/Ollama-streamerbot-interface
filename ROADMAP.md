@@ -1,3 +1,8 @@
+### December 17, 2026 — Non-destructive Streamer.bot event discovery
+
+- [x] Retain the last valid dynamically discovered event catalog when GetEvents is unavailable or malformed instead of replacing it with an empty list.
+- [x] Make the stale-catalog condition visible; refresh asset cache to `20261217-37`. Live reconnect acceptance remains deferred.
+
 ### December 17, 2026 — Non-destructive viewer-memory refresh
 
 - [x] Preserve existing viewer profiles, conversation digests, timeline and fact/provenance output while refreshing.
