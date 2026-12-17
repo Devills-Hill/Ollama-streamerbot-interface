@@ -1,3 +1,9 @@
+### December 17, 2026 — Preserve valid stopped-runtime dashboard snapshots
+
+- [x] Treat recent activity as optional when the chatbot has not been instantiated; the backend's valid stopped-runtime snapshot omits that field. Continue validating it when present.
+- [x] Refresh dashboard assets to `20261217-56`.
+- [ ] Browser and operator acceptance remains deferred. No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Validate nested live dashboard activity data
 
 - [x] Validate runtime state booleans, recent log strings, activity-entry messages, llama model inventory and Streamer.bot reachability before rendering dashboard cards.
