@@ -34,6 +34,7 @@ from model_parameters import apply_model_parameters
 from headless_stream_lifecycle import reset_stream_context as reset_headless_stream_context
 from headless_connection_policy import evaluate_connection_status
 from headless_event_policy import classify_event_route as classify_headless_event_route
+from headless_chat_payload import parse_chat_payload as parse_headless_chat_payload
 
 
 class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
@@ -1438,14 +1439,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         meta = data.get("meta")
         if isinstance(meta, dict) and ((meta.get("isTest") is True and not offline_mode) or meta.get("internal") is True):
             return
-        message = data.get("message") or {}
-        if isinstance(message, dict):
-            text = str(message.get("text") or message.get("message") or data.get("text") or "").strip()
-            reply = data.get("reply") or message.get("reply") or {}
-        else:
-            text = str(data.get("text") or message or "").strip()
-            reply = data.get("reply") or {}
-        chatter = data.get("user") or data.get("chatter") or {}
+        text, reply, chatter = parse_headless_chat_payload(data)
         if not isinstance(chatter, dict) or not text:
             return
         settings = self.settings_provider()
