@@ -53,3 +53,6 @@ This release is under development on `develop`. It is not a production release u
 - Completed the ID-addressed status renderer migration with statement-boundary-aware rewriting; event catalog and connection status now share atomic polite announcements.
 - Kept high-frequency download progress and GPU telemetry out of additional live announcements.
 - Source-inspected visible static controls; only hidden JSON backing textareas lack direct labels.
+
+- Added explicit Hardware workspace guidance for unavailable CUDA selection and automatic-tuning control locks.
+- Explained disabled Streamer.bot actions in their option labels and titles; added unexecuted source contracts.
