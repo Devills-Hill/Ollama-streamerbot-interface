@@ -1210,10 +1210,11 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Disable the old Tkinter application launch path with an explicit retirement message.
 - [x] Remove the obsolete Linux desktop installer and its Tkinter/local-venv setup flow.
 - [x] Keep Tkinter out of the production Docker image and Python runtime requirements.
-- [x] Review and retain the one-time, non-destructive desktop settings/model importer; remove its obsolete fixed-GPU instructions and former hard-coded login fallback.
+- [x] Review and retain the one-time, source-preserving desktop settings/model importer; it replaces the destination settings file, so existing Docker data must be backed up first. Remove obsolete fixed-GPU instructions and the former hard-coded login fallback.
 - [x] Document the supported Docker-only application and the retained one-time migration path.
 - [ ] Migrate tests/domain helpers off `streamerbot_ai.py`, then remove the compatibility module, Tkinter shim and all window/widget code.
-- [ ] Finish repository-wide stale-reference audit and add retirement regression coverage.
+- [x] Add source-level retirement regression coverage for the installer, launcher, Docker entrypoint and retained migration path; tests have not been run.
+- [ ] Finish the repository-wide stale-reference audit and migrate historical documentation where appropriate.
 - [x] Preserve persistent Docker volumes and original desktop settings/model files.
 
 **Status:** Desktop launch and installation paths are retired, but the Tkinter source is not yet fully removed. The compatibility module remains temporarily because regression tests still import its domain helpers. `migrate-desktop.sh` remains as a deliberate one-time data-compatibility path; it replaces destination settings and requires a backup of existing Docker data. No tests, builds, deployment or GitHub Actions were run.
