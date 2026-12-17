@@ -1,3 +1,10 @@
+### December 17, 2026 — Legacy runtime decomposition (implementation only)
+
+- [x] Move privacy-conscious stream context extraction/classification and chat routing/session rules into standalone modules, preserving compatibility wrappers.
+- [x] Move fixed owner-approved Streamer.bot action argument policy parsing and validation into `streamerbot_action_policy.py`; execution guards remain in the runtime.
+- [x] Correct the backend module description so it no longer claims the desktop application remains supported.
+- [ ] Continue the remaining compatibility-module retirement and import migration. Validation remains postponed; no tests, builds, browser checks or deployments were run.
+
 
 ### December 17, 2026 — Coordinated UI roadmap implementation pass
 
