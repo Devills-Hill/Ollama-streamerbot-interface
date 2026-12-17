@@ -1,3 +1,10 @@
+### December 17, 2026 — Clarify diagnostics refresh and retained report state
+
+- [x] Expose diagnostics retrieval with `aria-busy` and prevent duplicate self-check requests while one is running.
+- [x] Keep the previous report visible on failure and explicitly say that it remains displayed; clear the busy/disabled state in the finalisation path.
+- [x] Refresh dashboard assets to `20261217-30`.
+- [ ] Browser/API and assistive-technology acceptance remains deferred. No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 > December 17, 2026 analytics rendering refinement: construct metric cards and daily output off-DOM, then commit both together only after the complete report has been formatted. A malformed/partial response therefore cannot replace the last successful visible report or its CSV export source. This remains source-only; browser/API acceptance is deferred.
 
 ### December 17, 2026 — Make analytics refresh state explicit
