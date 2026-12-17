@@ -1,3 +1,11 @@
+### December 17, 2026 — V1.2 Basic/Advanced configuration presentation
+
+- [x] Add a persistent Basic/Advanced view switch; Basic is the default and hides only the fallback Advanced settings inventory.
+- [x] Keep dedicated feature workspaces, including Safety & permissions, available in Basic mode.
+- [x] Preserve form values and pending edits when switching presentation modes.
+- [x] Allow global settings search to reveal Advanced mode when opening an Advanced inventory result.
+- [ ] Complete Basic-mode control curation, per-setting technical classification and full search synonym/help coverage. See ROADMAP_V1.2.md. Static source review only; no tests/build/browser checks.
+
 ### December 17, 2026 — Align settings inventory with V1.2 navigation
 
 - [x] Update settings ownership documentation to use Dashboard, Companion, Stream, Models & hardware, Safety & permissions, and System.
