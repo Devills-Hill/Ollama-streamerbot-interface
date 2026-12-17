@@ -1,3 +1,9 @@
+### December 17, 2026 — Event reactions use the active character card
+
+- [x] Load the current owner-managed character profile for every generated event reaction, matching addressed-chat prompt composition.
+- [x] Include the same owner custom instructions and six personality trait settings in event-reaction prompts; retain event-specific social guidance as subordinate context.
+- [ ] Runtime/operator acceptance remains pending; confirm event reactions reflect edits to the active character card. No tests, builds, browser checks, deployments, GitHub Actions or `main` changes were performed.
+
 ### December 17, 2026 — Allow first-time inference apply before an override exists
 
 - [x] Delay adding `runtime/inference.override.yml` to `COMPOSE_FILE` until after the helper has read backend settings and generated that file; initial backend reads now use the base Compose definition.
