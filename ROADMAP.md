@@ -1,3 +1,10 @@
+### December 17, 2026 — Keep every event reaction cooldown independent
+
+- [x] Use the exact source/event pair as the cooldown identity, including separate ad-break warning and started events.
+- [x] Remove the superseded shared ad-break cooldown grouping; each visible event control now governs only its own event.
+- [x] Replace the old ad-break alias regression with an assertion that warning and started events have independent cooldown keys.
+- [ ] Execute focused policy/runtime tests and confirm separate UI values survive save/reload; live Streamer.bot acceptance remains pending.
+
 ### December 17, 2026 — Harden per-event reaction cooldown parsing
 
 - [x] Extract cooldown lookup into a pure policy helper shared by runtime and tests.
