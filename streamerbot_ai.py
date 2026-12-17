@@ -4813,10 +4813,7 @@ class App(tk.Tk):
 
 
 if __name__ == "__main__":
-    if not GUI_AVAILABLE:
-        raise SystemExit(
-            "Cannot launch the legacy desktop interface: Python Tkinter or its "
-            "system Tcl/Tk libraries are unavailable. Use the browser-based web "
-            "interface, or install the operating-system Tk package for desktop mode."
-        ) from _TK_IMPORT_ERROR
-    App().mainloop()
+    raise SystemExit(
+        "The LocalCast AI desktop interface has been retired. "
+        "Use the Docker/browser dashboard instead; see README.md."
+    )
