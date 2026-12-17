@@ -1,3 +1,10 @@
+### December 17, 2026 — Preserve capability inventory during refresh failures
+
+- [x] Expose capability inspection with `aria-busy` and prevent overlapping refresh/safe-check requests.
+- [x] Build capability cards off-DOM and replace the inventory only after a complete response is rendered.
+- [x] On refresh failure, retain the previous inventory and say so explicitly; refresh dashboard assets to `20261217-31`.
+- [ ] Browser/API and assistive-technology acceptance remains deferred. No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Clarify diagnostics refresh and retained report state
 
 - [x] Expose diagnostics retrieval with `aria-busy` and prevent duplicate self-check requests while one is running.
