@@ -1656,3 +1656,9 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Exclude high-frequency download progress and GPU telemetry from additional live announcements.
 - [x] Add an unexecuted source contract for the renderer boundary.
 - [ ] Remaining result/validation/loading review, CSS cascade consolidation and operator/browser acceptance are still open. No tests, builds or browser checks were run.
+
+### December 17, 2026 — Status renderer source review
+
+- [x] Complete the ID-addressed status renderer migration and event/connection feedback migration to the shared atomic announcement helper.
+- [x] Source-inspect visible static control labels; remaining unlabeled textareas are hidden JSON backing fields.
+- [ ] Disabled-control explanation and full semantic/contrast/browser acceptance remain open. No tests or builds were run.
