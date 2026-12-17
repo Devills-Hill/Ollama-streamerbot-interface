@@ -1648,3 +1648,11 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Make the release updater accept the previous backend container name for the transition and use the new name for post-update health checks.
 - [x] Update startup/inference scripts and README compatibility notes; add source contracts (not executed).
 - [ ] CSS cascade consolidation remains pending visual acceptance. No tests, builds or browser checks were run.
+
+### December 17, 2026 — Dashboard status announcement migration
+
+- [x] Route 209 ID-addressed dashboard status assignments through the shared announcement helper.
+- [x] Migrate event-catalog and connection-state status updates; announcements are atomic.
+- [x] Exclude high-frequency download progress and GPU telemetry from additional live announcements.
+- [x] Add an unexecuted source contract for the renderer boundary.
+- [ ] Remaining result/validation/loading review, CSS cascade consolidation and operator/browser acceptance are still open. No tests, builds or browser checks were run.
