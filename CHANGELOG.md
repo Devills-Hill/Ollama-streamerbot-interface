@@ -1,3 +1,9 @@
+## Unreleased — v1.1 disabled-state legibility
+
+- Replace the low-opacity disabled button treatment with a deliberate dark surface, readable muted foreground and visible border; apply the same legible disabled treatment to form controls.
+- Keep disabled event React checkboxes visible instead of reducing their opacity to 35%.
+- Refresh the shared dashboard asset version to `20261217-27`.
+
 ## Unreleased — v1.1 setup guidance
 
 - Give the setup completion and reopen controls separate, state-aware descriptions. Disabled states now explain the exact preflight prerequisite, and failed preflight checks no longer leave stale guidance.
