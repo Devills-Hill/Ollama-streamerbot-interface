@@ -416,6 +416,13 @@ class WebUIContractTests(unittest.TestCase):
             self.assertIn('aria-atomic="true"', tag)
 
 
+    def test_disabled_model_and_setup_actions_reference_status_explanations(self):
+        self.assertIn('aria-describedby="model-download-help"', self.index_html)
+        self.assertIn('id="model-download-help"', self.index_html)
+        self.assertIn('aria-describedby="setup-status"', self.index_html)
+        self.assertIn('This repository is not public. The dashboard downloader only downloads public GGUF repositories.', self.app_js)
+        self.assertIn('A download is already in progress. Wait for it to finish or cancel it before starting another.', self.app_js)
+
     def test_disabled_hardware_and_streamerbot_choices_explain_why(self):
         self.assertIn('id="hardware-mode-help"', self.index_html)
         self.assertIn('<option value="cuda" disabled>CUDA GPU offload (check hardware first)</option>', self.index_html)
