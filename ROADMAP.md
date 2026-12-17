@@ -2623,3 +2623,12 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 - [x] Keep upgrade-sensitive Docker/container/volume identifiers and the legacy `SAINT_API_URL` / `SAINT_API_TOKEN` environment variables as compatibility surfaces; the command client now prefers `LOCALCAST_API_URL` / `LOCALCAST_API_TOKEN`.
 - [x] Update profile, settings-migration and setup-wizard contract coverage without executing it.
 - [ ] Continue repository-wide legacy-reference review and compatibility cleanup. Tests, builds, browser checks and deployments remain postponed.
+
+
+### December 17, 2026 — Dashboard identity and command-client consistency
+
+- [x] Remove the retired character name and film-inspired preset from dashboard markup, tooltips, memory labels, profile examples/reset defaults, backup guidance and event-reaction suggestions.
+- [x] Correct the dashboard preset fallback to `Balanced companion`, matching the settings schema; remove the obsolete preset values from the UI handler so the dashboard cannot submit a retired option.
+- [x] Rename the exported analytics CSV to LocalCast AI branding while retaining browser storage keys and Docker/container/volume identifiers that are required for existing installations.
+- [x] Document the optional command client's preferred `LOCALCAST_API_URL` / `LOCALCAST_API_TOKEN` variables and legacy fallback names.
+- [ ] Continue auditing compatibility identifiers and remaining operator-facing surfaces. No tests, builds, browser checks or deployments were run.
