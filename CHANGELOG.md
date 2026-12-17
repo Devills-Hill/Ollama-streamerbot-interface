@@ -58,3 +58,6 @@ This release is under development on `develop`. It is not a production release u
 - Explained disabled Streamer.bot actions in their option labels and titles; added unexecuted source contracts.
 
 - Replaced 16 exact repeated surface/accent/status colour literals in the dashboard stylesheet with existing design tokens, preserving the original values and CSS cascade order.
+
+- Prevent repeated identical live announcements during periodic dashboard polling; keep high-frequency GPU telemetry visible without announcing every refresh.
+- Disable CUDA selection until hardware discovery confirms GPU availability and explain automatic hardware-control locking.
