@@ -1,3 +1,10 @@
+### December 17, 2026 — Keep local security controls out of portable backups
+
+- [x] Exclude the dashboard token, OBS secret, emergency-stop state and network allowlist from application-data backup archives.
+- [x] Add a regression asserting those local security controls are absent while ordinary settings remain backed up.
+- [x] Preserve the currently installed emergency-stop and network allowlist state during restore; backup restore must not silently roll back local access/security controls.
+- [ ] Execute backup-manager tests and full suite; verify backup/restore operationally against a disposable deployment. No GitHub Actions used.
+
 ### December 17, 2026 — Lock event reactions to the active character card
 
 - [x] Add a headless-runtime regression that verifies event generation loads the active persisted character profile and includes its guidance in the model's system prompt.
