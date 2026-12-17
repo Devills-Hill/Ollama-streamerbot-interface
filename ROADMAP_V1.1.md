@@ -1,3 +1,8 @@
+### December 17, 2026 — Refresh asset cache after accessibility source updates
+
+- [x] Increment the shared dashboard asset version after the latest HTML, CSS and JavaScript changes so clients request the updated files rather than reusing the previous cached URLs.
+- [ ] Browser cache-refresh acceptance remains deferred; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Expose the event React dependency to assistive technology
 
 - [x] Associate each disabled React checkbox with its visible explanation that Listen/On must be enabled first.
