@@ -3,6 +3,7 @@
 import json
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -17,16 +18,23 @@ def main():
     request = json.loads(raw.decode("utf-8"))
     if request != {"action": "apply"}:
         raise ValueError("Only the fixed inference apply action is supported.")
-    result = subprocess.run(
-        ["bash", str(ROOT / "docker-apply-inference.sh")],
-        cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT, text=True, timeout=900, check=False,
-        env=None,
-    )
+    # Capture to a temporary file rather than PIPE: truncating after
+    # subprocess.run would still allow unbounded child output in RAM.
+    with tempfile.TemporaryFile(mode="w+b") as output:
+        result = subprocess.run(
+            ["bash", str(ROOT / "docker-apply-inference.sh")],
+            cwd=ROOT, stdin=subprocess.DEVNULL, stdout=output,
+            stderr=subprocess.STDOUT, timeout=900, check=False,
+            env=None,
+        )
+        output.seek(0, 2)
+        output_size = output.tell()
+        output.seek(max(0, output_size - MAX_OUTPUT))
+        captured = output.read(MAX_OUTPUT).decode("utf-8", errors="replace")
     response = {
         "success": result.returncode == 0,
         "exit_code": result.returncode,
-        "output": (result.stdout or "")[-MAX_OUTPUT:],
+        "output": captured,
     }
     sys.stdout.write(json.dumps(response, ensure_ascii=False) + "\n")
     sys.stdout.flush()
