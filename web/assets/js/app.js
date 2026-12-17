@@ -636,17 +636,20 @@ $("advanced-settings-save").onclick=async()=>{
  }catch(error){announceStatus("advanced-settings-status","Settings were not saved: "+error.message)}
 };
 let savedObsConfig=null;
+const initialObsConfig={host:$("obs-websocket-host").value.trim(),port:$("obs-websocket-port").value};
 function currentObsConfig(){
  return {host:$("obs-websocket-host").value.trim(),port:$("obs-websocket-port").value,password:$("obs-websocket-password").value};
 }
 function updateObsConfigEditState(){
  const current=currentObsConfig(),saved=savedObsConfig;
- const dirty=!saved||current.host!==saved.host||current.port!==String(saved.port)||current.password!=="";
+ const baseline=saved||initialObsConfig;
+ const dirty=current.host!==baseline.host||current.port!==String(baseline.port)||current.password!=="";
  $("obs-config-save").disabled=!dirty;
  $("obs-config-refresh").textContent=dirty?"Discard edits & refresh":"Refresh saved settings";
  if(dirty)announceStatus("obs-config-status","Unsaved OBS connection edits. Saving host/port and any new password is separate from testing; refresh will ask before discarding these edits.");
  return dirty;
 }
+$("obs-config-save").disabled=true;
 ["obs-websocket-host","obs-websocket-port","obs-websocket-password"].forEach(id=>$(id).addEventListener("input",updateObsConfigEditState));
 async function refreshObsConfig({discard=false}={}){
  if(updateObsConfigEditState()&&!discard){
