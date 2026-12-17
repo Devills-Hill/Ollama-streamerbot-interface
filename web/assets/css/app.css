@@ -43,7 +43,6 @@ input::placeholder,textarea::placeholder{color:#657992}
 button{background:linear-gradient(120deg,#2d5fa8,#245d7d);padding:10px 16px;font-weight:750;box-shadow:0 4px 14px rgba(30,93,155,.16)}
 button:hover:not(:disabled){filter:brightness(1.12);transform:translateY(-1px);box-shadow:0 7px 20px rgba(30,93,155,.24)}
 button:active:not(:disabled){transform:translateY(0)}
-button:disabled{opacity:.42;cursor:not-allowed}
 button.secondary{background:rgba(47,64,88,.78);border:1px solid rgba(132,158,192,.2);box-shadow:none}
 label{color:#c4d2e5;font-weight:600}
 input[type=checkbox]{accent-color:#58c9c2;width:17px!important;height:17px;flex:0 0 17px;padding:0;border:0;box-shadow:none!important;cursor:pointer}
