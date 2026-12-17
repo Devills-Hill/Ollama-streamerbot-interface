@@ -1,3 +1,11 @@
+### December 17, 2026 — Persist guarded action allowlist edits
+
+- [x] Correct the guarded-action save handler to submit the edited `action_allowlist_json` together with the action cooldown; previously the handler submitted only the cooldown despite loading and editing the allowlist in the UI.
+- [x] Keep backend validation authoritative for JSON shape, unique exact action IDs and cooldown bounds; reject a non-array before submitting.
+- [x] Announce allowlist and cooldown save progress and the combined persisted result.
+- [x] Increment the shared frontend asset version to `20261217-19`.
+- [ ] Runtime/operator acceptance remains deferred; verify allowlist add/remove survives reload and that only discovered exact action IDs are accepted. No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Announce guarded action workflow outcomes
 
 - [x] Add a concise polite status region separate from the structured action-result output.
