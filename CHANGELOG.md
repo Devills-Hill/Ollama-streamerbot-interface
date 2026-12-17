@@ -1,3 +1,8 @@
+## Unreleased — v1.1 diagnostics refresh feedback
+
+- Expose diagnostics self-check loading state, prevent overlapping checks, and clarify when a failed refresh leaves the previous report visible.
+- Refresh the shared dashboard asset version to `20261217-30`.
+
 ## Unreleased — v1.1 analytics refresh feedback
 - Build analytics metric cards and daily output off-DOM and replace the visible report atomically only after successful formatting, preserving the last successful report and export source on malformed responses.
 
