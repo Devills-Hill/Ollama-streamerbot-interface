@@ -28,6 +28,16 @@ class DesktopRetirementTests(unittest.TestCase):
         self.assertIn('CMD ["python", "/app/webapp.py"]', dockerfile)
         self.assertNotIn("streamerbot_ai.py", dockerfile)
 
+    def test_headless_runtime_policy_dependencies_are_in_backend_image(self):
+        dockerfile = (ROOT / "Dockerfile").read_text(encoding="utf-8")
+        for module in (
+            "headless_runtime_policy.py",
+            "proactive_policy.py",
+            "chat_routing.py",
+        ):
+            with self.subTest(module=module):
+                self.assertIn(module, dockerfile)
+
     def test_runtime_requirements_do_not_install_tkinter(self):
         requirements = (ROOT / "requirements.txt").read_text(encoding="utf-8").casefold()
         self.assertNotIn("tkinter", requirements)
