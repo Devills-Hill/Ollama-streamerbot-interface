@@ -564,3 +564,11 @@
 - [x] Connect the supported runtime's initial stream-state reconciliation to dashboard-managed OBS settings; keep environment variables as optional compatibility fallbacks.
 - [x] Include the helper in the backend image and explicitly exclude the OBS secret from backup archives; update setup and settings documentation.
 - [ ] Runtime/operator acceptance, password/backup privacy checks, API integration checks and browser accessibility/responsive review remain postponed. No tests, builds, browser checks, deployments or GitHub Actions were run.
+
+
+### December 17, 2026 — Global search failure and top-banner geometry correction
+
+- [x] Fix the global search indexer crash caused by accessing element-only properties on text nodes; text nodes are now handled before element visibility checks.
+- [x] Establish one final desktop header rule: fixed top banner at 68px, with main content beginning immediately below it and no duplicate top margin.
+- [x] Restore normal in-flow header positioning on compact screens; show the brand and stack the LAN notice and search without the desktop sidebar offset.
+- [ ] Browser-check real search queries, result selection/navigation, empty results, fixed-header scrolling and desktop/tablet/mobile spacing. No tests, builds, browser checks, deployments or GitHub Actions were run.
