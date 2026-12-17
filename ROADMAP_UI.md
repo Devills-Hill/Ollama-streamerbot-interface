@@ -153,3 +153,13 @@
 - [x] Index controls regardless of whether they have an HTML id; include labelled controls, buttons and role=button actions.
 - [x] Match all query terms across accessible names and setting metadata, and provide panel-level results for explanatory copy.
 - [ ] Verify searches against real settings and confirm navigation in browser.
+
+
+### December 17, 2026 — Global search rebuilt end-to-end
+
+- [x] Replace the incremental search patchwork with a single ranked index over all workspace panels and their controls.
+- [x] Normalize Unicode and punctuation; require every query term and rank exact/leading/word-boundary matches above broad matches.
+- [x] Resolve labels through native label associations, explicit `for` labels, wrapping labels, accessible names, titles and placeholders.
+- [x] Open results through the actual workspace navigation link, then scroll/focus the matched control; avoid relying on guessed tab/panel state transitions.
+- [x] Rebuild dropdown markup/styling with explicit hidden-state handling, ranked result rows, context labels, keyboard selection and live no-results feedback.
+- [ ] Browser verification against real workspace controls remains required. Automated tests/builds have not been run.
