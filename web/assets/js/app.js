@@ -1147,11 +1147,20 @@ $("obs-config-test").onclick=async()=>{
 async function previewConfigImport(){
  const packageData=JSON.parse($("config-transfer-json").value);
  const preview=await api("/api/v1/config/import",{method:"POST",body:JSON.stringify({action:"preview",package:packageData})});
- $("config-transfer-summary").textContent="Changed settings: "+(preview.summary.changed_settings.join(", ")||"none")+"\nChanged hardware: "+(preview.summary.changed_hardware.join(", ")||"none")+"\nRestart required: "+(preview.summary.requires_runtime_restart?"YES":"No")+"\nRestart keys: "+(preview.summary.restart_required.join(", ")||"none")+"\nSecret fields excluded: "+preview.secret_fields_excluded;
- return {packageData,summary:preview.summary};
+ const summary=preview&&preview.summary;
+ if(!summary||!Array.isArray(summary.changed_settings)||!summary.changed_settings.every(value=>typeof value==="string")||!Array.isArray(summary.changed_hardware)||!summary.changed_hardware.every(value=>typeof value==="string")||!Array.isArray(summary.restart_required)||!summary.restart_required.every(value=>typeof value==="string")||typeof summary.requires_runtime_restart!=="boolean"||typeof summary.character_profile_changed!=="boolean"||typeof summary.model_parameters_changed!=="boolean"||preview.secret_fields_excluded!==true)throw new Error("The import preview response is incomplete or invalid.");
+ $("config-transfer-summary").textContent=
+  "Changed settings: "+(summary.changed_settings.join(", ")||"none")+
+  "\\nChanged hardware: "+(summary.changed_hardware.join(", ")||"none")+
+  "\\nCharacter profile: "+(summary.character_profile_changed?"will be replaced":"unchanged")+
+  "\\nPer-model inference parameters: "+(summary.model_parameters_changed?"will be replaced":"unchanged")+
+  "\\nRestart/apply required: "+(summary.requires_runtime_restart?"YES":"No")+
+  "\\nRestart keys: "+(summary.restart_required.join(", ")||"none")+
+  "\\nSecret fields excluded: yes";
+ return {packageData,summary};
 }
 $("config-export").onclick=async()=>{
- try{const result=await api("/api/v1/config/export");$("config-transfer-json").value=JSON.stringify(result,null,2);announceStatus("config-transfer-status","Secret-filtered configuration export ready.")}
+ try{const result=await api("/api/v1/config/export");if(!result||result.schema_version!==1||!result.settings||typeof result.settings!=="object"||!result.hardware||typeof result.hardware!=="object"||!result.character_profile||typeof result.character_profile!=="object"||!result.model_parameters||typeof result.model_parameters!=="object")throw new Error("The configuration export response is incomplete or invalid.");$("config-transfer-json").value=JSON.stringify(result,null,2);announceStatus("config-transfer-status","Secret-filtered configuration export ready.")}
  catch(error){announceStatus("config-transfer-status","Export failed: "+error.message)}
 };
 $("config-copy").onclick=async()=>{
@@ -1165,14 +1174,23 @@ $("config-preview").onclick=async()=>{
 $("config-apply").onclick=async()=>{
  try{
   const preview=await previewConfigImport();
-  if(!await window.LocalCastUI.confirmAction("Apply this configuration? Changed settings: "+preview.summary.changed_settings.length+"; hardware changes: "+preview.summary.changed_hardware.length+". A verified safety backup will be created first. No service will restart."))return;
+  const summary=preview.summary;
+  const impact="Apply this configuration? Changed settings: "+summary.changed_settings.length+"; hardware changes: "+summary.changed_hardware.length+"; character profile: "+(summary.character_profile_changed?"will be replaced":"unchanged")+"; per-model inference parameters: "+(summary.model_parameters_changed?"will be replaced":"unchanged")+". A verified safety backup will be created first. No service restarts automatically; the preview identifies any later apply/restart requirement.";
+  if(!await window.LocalCastUI.confirmAction(impact))return;
   const confirmation=window.prompt("Type IMPORT CONFIGURATION to confirm.");
   if(confirmation!=="IMPORT CONFIGURATION")return;
   const result=await api("/api/v1/config/import",{method:"POST",body:JSON.stringify({action:"apply",package:preview.packageData,confirmation})});
-  announceStatus("config-transfer-status","Configuration imported. Safety backup: "+result.safety_checkpoint);
-  $("config-transfer-summary").textContent=JSON.stringify(result.summary,null,2)+"\nRestart required: "+result.restart_required;
+  if(!result||result.imported!==true||typeof result.safety_checkpoint!=="string"||!result.safety_checkpoint||typeof result.restart_required!=="boolean"||!result.summary||!Array.isArray(result.summary.changed_settings)||!Array.isArray(result.summary.changed_hardware)||typeof result.summary.character_profile_changed!=="boolean"||typeof result.summary.model_parameters_changed!=="boolean")throw new Error("The server response did not confirm a complete configuration import. Refresh configuration state before retrying.");
+  announceStatus("config-transfer-status","Configuration imported. Safety backup: "+result.safety_checkpoint+". "+(result.restart_required?"Some changes require a separate manual apply/restart; no service was restarted automatically.":"No service restart is required."));
+  $("config-transfer-summary").textContent=
+   "Imported settings: "+(result.summary.changed_settings.join(", ")||"none")+
+   "\\nChanged hardware: "+(result.summary.changed_hardware.join(", ")||"none")+
+   "\\nCharacter profile: "+(result.summary.character_profile_changed?"replaced":"unchanged")+
+   "\\nPer-model inference parameters: "+(result.summary.model_parameters_changed?"replaced":"unchanged")+
+   "\\nManual apply/restart required: "+result.restart_required+
+   "\\nSafety backup: "+result.safety_checkpoint;
   await refreshHardware();await refreshPermissions();await refreshProfiles();await refreshCharacterProfile({discard:true});
- }catch(error){announceStatus("config-transfer-status","Import failed: "+error.message)}
+ }catch(error){announceStatus("config-transfer-status","Import failed or could not be confirmed: "+error.message)}
 };
 async function refreshGpuTelemetry(){
  if(!hasDashboardSession()||$("dashboard").classList.contains("hidden"))return;
