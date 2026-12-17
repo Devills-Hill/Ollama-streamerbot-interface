@@ -1,3 +1,9 @@
+### December 17, 2026 — Keyboard focus for disclosure controls
+
+- [x] Include native `summary` disclosure controls in the shared visible `:focus-visible` treatment so collapsed viewer digests can be operated and located by keyboard.
+- [x] Refresh dashboard assets to `20261217-50`.
+- [ ] Keyboard and screen-reader acceptance remains deferred. No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Complete additional workspace empty states
 
 - [x] Viewer digests show an explicit empty message when no long-term digest records exist.
