@@ -1,3 +1,9 @@
+### December 17, 2026 — Final proactive permission recheck
+
+- [x] Re-read current settings immediately before proactive public delivery and fail closed when retained event context is no longer permitted by both On and React.
+- [x] Recheck proactive/chat-output/stream-memory gates and emergency stop after model inference.
+- [ ] Runtime race acceptance remains deferred; no tests, builds, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Atomic model search result handling
 
 - [x] Validate model search response shape and repository IDs before mutating visible results or clearing the active inspection.
