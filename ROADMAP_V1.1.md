@@ -1834,3 +1834,9 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Resolve conflicting fixed/sticky header overrides with a single final fixed desktop banner rule and an exactly matching content offset; remove the unintended gap/overlap at the content boundary.
 - [x] Keep the compact/mobile header in normal document flow, with the LAN notice and search stacked and full width.
 - [ ] Search behaviour, navigation, responsive layout and browser accessibility acceptance remain unverified; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
+### December 17, 2026 — Dedicated connection settings page
+
+- [x] Add a dedicated System → Connection settings workspace containing both Streamer.bot WebSocket/chat identity settings and OBS WebSocket host, port, password and connection controls.
+- [x] Remove the duplicate/hidden-away connection configuration from Events & reactions and All settings; leave event subscriptions and the general settings inventory focused on their own tasks.
+- [ ] Browser, keyboard, responsive and live connection acceptance remain postponed. No tests, builds, browser checks, deployments or GitHub Actions were run.
