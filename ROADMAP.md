@@ -2310,7 +2310,8 @@ The supplied container traceback proves the running `/app/model_manager.py` is o
 - [x] Add a minimal access-mode discovery endpoint so the browser selects the correct flow before showing the dashboard.
 - [x] Make Docker Compose default to LAN mode for this home-network deployment while allowing token mode through `WEB_AUTH_MODE`.
 - [x] Add regression coverage for private, loopback, public and invalid client addresses, and token-mode enforcement.
-- [x] Fix malformed escaped newline characters in the dashboard script that caused a JavaScript parse error and prevented automatic LAN-mode initialization; remove all remaining `\\n$(` sequences.
+- [x] Fix malformed escaped newline characters in the dashboard script that caused a JavaScript parse error and prevented automatic LAN-mode initialization; remove all remaining `
+$(` sequences.
 > **Consolidated validation 6:** Rebuild and verify from a second LAN device; confirm public addresses remain denied and token mode still works on the target Docker host. Runtime verification pending; no GitHub Actions used.
 
 ### Live llama.cpp inference startup — December 2026
@@ -2483,7 +2484,8 @@ A dedicated `docker-deploy.sh` updates only the `develop` checkout using `git fe
 - [x] Bound viewer-memory file reads to 20 MiB (enough for the full 500-record validated schema) and use no-follow open plus descriptor validation, retaining a symlink precheck on platforms without `O_NOFOLLOW`; add oversized-file coverage.
 - [x] Route legacy desktop viewer-memory reads/writes through the shared bounded no-follow reader and atomic writer (mode 0600 on POSIX; current-user ACLs on Windows); preserve PP and relationship fields when editing other notes, with regression tests.
 - [x] Preserve `pp_measurements`, `relationship_context` and `shared_moments` when dashboard viewer-note updates omit those fields; add partial-update regression coverage.
-- [x] Repair literal `\\n` sequences that had been inserted between module-level statements in `webapp.py`; scan the other runtime modules and leave only intentional string-literal newline escapes.
+- [x] Repair literal `
+` sequences that had been inserted between module-level statements in `webapp.py`; scan the other runtime modules and leave only intentional string-literal newline escapes.
 - [x] Bind resumable GGUF partial-download state to the repository ID, file path and full immutable commit SHA. Direct `resolve/main` and tag URLs are resolved through the Hub API and catalogue to that SHA before download; mutable names never reach the downloader. Regression coverage proves same-filename downloads from different sources cannot reuse partial bytes.
 
 **Audit status:** Source changes and regression tests are committed; test execution, Docker build, GPU validation, live Hugging Face transfer and real Streamer.bot/Twitch verification remain pending. No GitHub Actions were used.
