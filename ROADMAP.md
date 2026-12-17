@@ -1,3 +1,10 @@
+### December 17, 2026 — Harden diagnostics audit reads and runtime counters
+
+- [x] The canonical V1.1 diagnostics now read a bounded 256 KiB audit-log tail through a no-follow regular-file descriptor and filter oversized/malformed records.
+- [x] Runtime counter values are type-checked and normalized rather than converted unsafely during dashboard diagnostics.
+- [x] Added regression coverage for bounded tails, symlinked audit paths and malformed counters.
+- [ ] Execute diagnostics and full regression suites; live dashboard acceptance remains pending. See ROADMAP_V1.1.md. No GitHub Actions used.
+
 ### December 17, 2026 — Preserve action cooldown semantics on permission revocation
 
 - [x] A permission denial before DoAction now releases its provisional cooldown reservation; ambiguous failures after request start still retain cooldown to prevent duplicate external actions.
