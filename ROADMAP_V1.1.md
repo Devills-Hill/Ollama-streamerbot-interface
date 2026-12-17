@@ -1627,3 +1627,4 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Repair the malformed dashboard shell selector and add a stylesheet source contract.
 - [x] Replace retired prototype identity and model/thread names in headless runtime contract fixtures.
 - [ ] Migrate compatibility event/lifecycle contracts before retiring the legacy module. Remaining CSS cascade consolidation and all validation/visual acceptance remain postponed.
+- [x] Add an unexecuted Docker source contract for headless runtime policy dependencies, including the shared proactive policy and chat routing.
