@@ -269,3 +269,9 @@
 - [x] Replace remaining legacy character labels in dashboard markup, tooltips, memory timelines, profile examples/reset flow, backup status and event guidance with neutral companion language.
 - [x] Remove the retired personality preset from the UI and align the initial selected value with the backend's current default.
 - [ ] Browser-inspect all affected Personality, Memory, Overview and Events workspaces after the testing phase resumes. No tests or browser checks were run.
+
+### December 17, 2026 — Dashboard/runtime identity follow-through
+
+- [x] Align the web application logger identity with LocalCast AI.
+- [x] Ensure the one-time desktop migration maps the retired personality preset to the current neutral preset instead of reintroducing a removed dashboard option.
+- [ ] Continue source-level UI/runtime identity consistency review. Browser, accessibility and visual acceptance remain postponed; no UI validation was performed.
