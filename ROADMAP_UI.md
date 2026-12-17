@@ -1,3 +1,9 @@
+### December 17, 2026 — Accessible-name reference parsing
+
+- [x] Correctly tokenize whitespace-separated `aria-labelledby` references so multiple accessible-name sources are all indexed by global settings search.
+- [x] Add an unexecuted source contract to prevent regression.
+- [ ] Keyboard and screen-reader acceptance remains open pending the postponed validation phase.
+
 ### December 17, 2026 — Settings search stylesheet ownership
 
 - [x] Consolidate dropdown container, hidden-state and result-button styling into the dedicated search stylesheet; remove redundant generic overrides while preserving the feature's current scoped presentation.
