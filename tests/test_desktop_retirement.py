@@ -43,6 +43,23 @@ class DesktopRetirementTests(unittest.TestCase):
                 continue
             source = path.read_text(encoding="utf-8")
             self.assertIsNone(re.search(r"^\s*(?:from\s+streamerbot_ai\s+import|import\s+streamerbot_ai)\b", source, re.MULTILINE), str(path))
+    def test_compose_uses_localcast_container_names_and_preserves_existing_volumes(self):
+        compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
+        self.assertIn("container_name: localcast-ai-web", compose)
+        self.assertIn("container_name: localcast-ai-llama", compose)
+        self.assertIn("nr5-data:/data", compose)
+        self.assertIn("nr5-models:/models", compose)
+        self.assertIn("nr5-internal:", compose)
+        self.assertNotIn("container_name: saint-nr5-web", compose)
+        self.assertNotIn("container_name: saint-nr5-llama", compose)
+
+    def test_release_updater_accepts_old_backend_name_during_transition(self):
+        deploy = (ROOT / "docker-deploy.sh").read_text(encoding="utf-8")
+        self.assertIn('BACKEND_CONTAINER="localcast-ai-web"', deploy)
+        self.assertIn('LEGACY_BACKEND_CONTAINER="saint-nr5-web"', deploy)
+        self.assertIn('PREVIOUS_BACKEND_CONTAINER="$LEGACY_BACKEND_CONTAINER"', deploy)
+        self.assertIn("localcast-ai-web|saint-nr5-web", deploy)
+
     def test_production_image_uses_only_the_web_entrypoint(self):
         dockerfile = (ROOT / "Dockerfile").read_text(encoding="utf-8")
         self.assertIn('CMD ["python", "/app/webapp.py"]', dockerfile)
