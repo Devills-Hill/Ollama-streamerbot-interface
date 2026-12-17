@@ -31,6 +31,7 @@ from usage_analytics import (record_action, record_chat_output, record_chat_rece
                              record_offline_preview, record_suppressed_output, record_delivery_failure)
 from character_profile import build_character_guidance, read_character_profile
 from model_parameters import apply_model_parameters
+from headless_stream_lifecycle import reset_stream_context as reset_headless_stream_context
 
 
 class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
@@ -694,18 +695,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
 
     def _reset_stream_context(self, *, clear_conversation: bool = False) -> None:
         """Reset stream-local signals; optionally clear the in-memory rolling prompt window."""
-        with self._lock:
-            if clear_conversation:
-                self.conversation_history.clear()
-            self.character_state = "thoughtful"
-            self.character_state_remaining = 0
-            self.recent_movie_reference_keys.clear()
-            self.stream_topic_counts.clear()
-            self.stream_event_context.clear()
-            self.stream_event_counts.clear()
-            self.last_chat_activity = 0.0
-            self.proactive_times.clear()
-            self.event_reaction_times.clear()
+        reset_headless_stream_context(self, clear_conversation=clear_conversation)
 
     @staticmethod
     def _extract_stream_topics(message: str) -> list[str]:
