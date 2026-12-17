@@ -1,3 +1,9 @@
+### December 17, 2026 — Stream GPU telemetry live
+
+- [x] Include the latest host GPU telemetry sample in the existing authenticated server-sent event stream, alongside runtime and download updates; the stream emits at one-second intervals.
+- [x] Update the live dashboard GPU cards directly from the event stream instead of waiting for the five-second dashboard snapshot refresh; increase the hardware telemetry refresh cadence to one second and label it accurately.
+- [ ] Runtime acceptance remains pending: confirm GPU utilisation, VRAM, temperature and power values update live and reconnect cleanly after a dropped event stream. No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Event reactions use the active character card
 
 - [x] Load the current owner-managed character profile for every generated event reaction, matching addressed-chat prompt composition.
