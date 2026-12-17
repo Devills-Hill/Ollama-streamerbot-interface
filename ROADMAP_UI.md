@@ -436,3 +436,10 @@
 - [x] Merge the duplicated header search-results dropdown rule into one declaration and remove a redundant repeated hidden-state rule without changing the responsive breakpoint order.
 - [x] Preserve the generic dropdown sizing fallback separately from the header-specific rule.
 - [ ] Remaining app-shell cascade consolidation, full accessibility audit and desktop/tablet/mobile visual acceptance remain open; no tests, builds or browser checks were run.
+
+
+### December 17, 2026 — Model download state explanation consistency
+
+- [x] Keep the disabled Download selected GGUF explanation synchronized with current download activity and repository/file selection, including clearing stale active-download guidance after completion or cancellation.
+- [x] Add source-contract coverage; automated validation remains postponed.
+- [ ] Continue the broader disabled-control and result/validation/loading audit; browser, keyboard, contrast and responsive acceptance remain open. No tests or browser checks were run.
