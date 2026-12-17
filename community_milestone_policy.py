@@ -8,9 +8,9 @@ from typing import Any
 
 
 _SENSITIVE_NOTE = re.compile(
-    r"\\b(password|passwd|phone number|street address|my address|medical|diagnosis|"
+    r"\b(password|passwd|phone number|street address|my address|medical|diagnosis|"
     r"medication|prescription|social security|credit card|bank account|date of birth|"
-    r"religion|political|email|phone)\\b",
+    r"religion|political|email|phone)\b",
     re.IGNORECASE,
 )
 
@@ -38,7 +38,7 @@ def parse_community_milestones(raw: str) -> list[dict[str, Any]]:
         if not isinstance(note, str) or not note.strip() or len(note.strip()) > 160:
             raise ValueError("Milestone note must contain 1–160 characters.")
         clean_note = " ".join(note.split())
-        if _SENSITIVE_NOTE.search(clean_note) or re.search(r"https?://|www\\.|[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}", clean_note, re.I):
+        if _SENSITIVE_NOTE.search(clean_note) or re.search(r"https?://|www\.|[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}", clean_note, re.I):
             raise ValueError("Milestone notes cannot contain private or sensitive information.")
         source, event_name = event.split("/", 1)
         normalized_event = f"{source.casefold()}/{event_name}"
