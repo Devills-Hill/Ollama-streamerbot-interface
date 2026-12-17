@@ -501,9 +501,10 @@ function pendingAdvancedSettingChanges(){
  return Array.from(changed).sort();
 }
 function renderConfigurationOverview(){
- const root=$("configuration-overview");
- if(!root)return;
- if(!configurationOverview){root.textContent="Refresh the overview to load your saved configuration.";return}
+ const container=$("configuration-overview");
+ if(!container)return;
+ if(!configurationOverview){container.textContent="Refresh the overview to load your saved configuration.";return}
+ const root=document.createDocumentFragment();
  const data=configurationOverview,hardware=data.hardware||{},desired=hardware.desired&&typeof hardware.desired==="object"?hardware.desired:null,applied=hardware.applied&&typeof hardware.applied==="object"?hardware.applied:null,unsaved=pendingAdvancedSettingChanges(),restartKeys=Array.isArray(data.restart_dependent_settings)?data.restart_dependent_settings:[],overrides=data.model_effective_overrides||{},model=data.selected_model||null;
  const el=(tag,cls,value)=>{const node=document.createElement(tag);if(cls)node.className=cls;if(value!==undefined)node.textContent=String(value);return node};
  const keyName=key=>String(key).replace(/_json$/,"").replace(/_/g," ").replace(/\b\w/g,c=>c.toUpperCase());
@@ -532,25 +533,29 @@ function renderConfigurationOverview(){
  const changes=card("CHANGES","Configuration changes","Browser edits are not saved until explicitly saved. Reload-dependent settings are listed separately.","system-complete-supported-settings-inventory"),unsavedBox=el("div","configuration-overview-subsection");unsavedBox.append(el("strong","","Unsaved edits in this browser"));metric(unsavedBox,"Pending edits",String(unsaved.length));list(unsavedBox,unsaved.map(keyName),"No unsaved edits detected.");changes.append(unsavedBox);
  const restartBox=el("div","configuration-overview-subsection");restartBox.append(el("strong","","Settings requiring a manual reload"));metric(restartBox,"Reload-dependent settings",String(restartKeys.length));list(restartBox,restartKeys.map(keyName),"No reload-dependent settings are currently saved.");changes.append(restartBox);grid.append(changes);
  const workspaces=card("WORKSPACES","Where to make changes","This overview is intentionally read-only. Edit settings, hardware, profiles and transfers in their own workspaces.","system-complete-supported-settings-inventory"),links=el("div","configuration-overview-workspace-links");
- [["All settings","system-complete-supported-settings-inventory"],["Hardware & inference","system-hardware-and-inference-settings"],["Profiles","system-configuration-profiles"],["Import & export","system-configuration-import-and-export"]].forEach(([label,target])=>{const button=el("button","configuration-overview-link",label);button.type="button";button.onclick=()=>activateWorkspacePanel(target);links.append(button)});workspaces.append(links);grid.append(workspaces);root.append(grid);
+ [["All settings","system-complete-supported-settings-inventory"],["Hardware & inference","system-hardware-and-inference-settings"],["Profiles","system-configuration-profiles"],["Import & export","system-configuration-import-and-export"]].forEach(([label,target])=>{const button=el("button","configuration-overview-link",label);button.type="button";button.onclick=()=>activateWorkspacePanel(target);links.append(button)});workspaces.append(links);grid.append(workspaces);root.append(grid);container.replaceChildren(root);
 }
 async function refreshConfigurationOverview(){
+ const panel=$("system-configuration-overview"),button=$("configuration-overview-refresh");
+ panel?.setAttribute("aria-busy","true");if(button)button.disabled=true;
  try{
   const result=await api("/api/v1/configuration/overview");
   if(!result||typeof result!=="object"||Array.isArray(result)||!result.hardware||typeof result.hardware!=="object"||!Array.isArray(result.restart_dependent_settings)||!result.model_effective_overrides||typeof result.model_effective_overrides!=="object")throw new Error("The configuration overview response has an invalid shape.");
   configurationOverview=result;
   renderConfigurationOverview();
   announceStatus("configuration-overview-status","Overview refreshed.");
- }catch(error){announceStatus("configuration-overview-status","Could not load configuration overview: "+error.message)}
+ }catch(error){announceStatus("configuration-overview-status","Could not load configuration overview: "+error.message+" The previous overview remains displayed.")}finally{panel?.setAttribute("aria-busy","false");if(button)button.disabled=false}
 }
 $("configuration-overview-refresh").onclick=refreshConfigurationOverview;
 async function refreshAdvancedSettings(){
+ const panel=$("system-complete-supported-settings-inventory"),button=$("advanced-settings-refresh");
+ panel?.setAttribute("aria-busy","true");if(button)button.disabled=true;
  try{
   const [result,compatibility]=await Promise.all([api("/api/v1/settings/inventory"),api("/api/v1/settings/compatibility")]);
   if(!result||!Array.isArray(result.settings)||result.settings.some(item=>!item||typeof item.key!=="string"||!item.key||typeof item.label!=="string")||!compatibility||!Array.isArray(compatibility.warnings))throw new Error("The settings inventory or compatibility response has an invalid shape.");
   const warnings=compatibility.warnings;if(warnings.some(item=>!item||typeof item.message!=="string"))throw new Error("The compatibility warning list is malformed.");
   advancedSettings=result.settings;pendingSettingResets.clear();renderAdvancedSettings();$("settings-compatibility").textContent=warnings.length?warnings.map(item=>(item.severity==="info"?"INFO: ":"CHECK: ")+item.message).join("\\n"):"No cross-setting compatibility warnings detected.";
- }catch(error){announceStatus("advanced-settings-status","Settings inventory unavailable: "+error.message+" The previous inventory and pending edits remain available.");$("settings-compatibility").textContent="Compatibility refresh failed: "+error.message+" The previous compatibility report remains displayed."}
+ }catch(error){announceStatus("advanced-settings-status","Settings inventory unavailable: "+error.message+" The previous inventory and pending edits remain available.");$("settings-compatibility").textContent="Compatibility refresh failed: "+error.message+" The previous compatibility report remains displayed."}finally{panel?.setAttribute("aria-busy","false");if(button)button.disabled=false}
 }
 $("advanced-settings-refresh").onclick=refreshAdvancedSettings;
 $("advanced-settings-search").oninput=renderAdvancedSettings;
