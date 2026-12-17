@@ -3005,3 +3005,11 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 - [x] Keep the displayed automatic CPU-thread, GPU-layer, context and parallel-slot recommendations synchronized when Automatic tuning is selected or the explicit inference-GPU selection changes.
 - [x] Force the automatic recommendation to CPU mode with zero GPU layers when no inference GPU is selected; selecting a GPU refreshes the recommendation without changing the saved configuration.
 - [ ] Runtime/browser acceptance remains postponed. Hardware settings are intentionally saved separately from applying them: the dashboard backend has no Docker-daemon control, and the host-side apply helper recreates only llama.cpp after explicit operator invocation.
+
+### December 17, 2026 — Hardware inference navigation and apply workflow
+
+- [x] Make Hardware & inference settings directly discoverable in the Model Management sidebar while retaining its Configuration destination.
+- [x] Replace the misleading generic restart note with clear save-then-confirm-apply guidance; remove the obsolete copy-command control from the hardware page.
+- [x] Extend hardware configuration requests beyond the generic 15-second UI timeout and provide a clear distinction between GPU telemetry and inference configuration detection.
+- [x] Register the confirmed host-side inference apply endpoint in the backend mutation allowlist; keep the operation restricted to the fixed llama-only host helper.
+- [ ] Install the systemd socket service on the operator host, recreate the backend with the dedicated group/mount, and verify hardware detection and confirmed llama-only apply. Runtime/browser acceptance remains postponed; no tests, builds, deployments, GitHub Actions or main changes performed.
