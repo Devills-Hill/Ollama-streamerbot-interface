@@ -1,3 +1,9 @@
+### December 17, 2026 — Preserve action cooldown semantics on permission revocation
+
+- [x] A permission denial before DoAction now releases its provisional cooldown reservation; ambiguous failures after request start still retain cooldown to prevent duplicate external actions.
+- [x] Added a regression assertion for the pre-send denial path.
+- [ ] Execute runtime tests and live Streamer.bot acceptance. See ROADMAP_V1.1.md. No GitHub Actions used.
+
 ### December 17, 2026 — Host inference bridge tests and CPU-only documentation
 
 - [x] Add the missing host inference bridge regression module for bounded output capture and fixed-action validation.
