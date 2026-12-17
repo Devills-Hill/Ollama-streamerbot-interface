@@ -1,3 +1,8 @@
+## Unreleased — v1.1 final result-state hardening
+
+- Update status, Streamer.bot capability/action discovery, emergency-stop status, character continuity and live dashboard refreshes now validate their response envelopes before changing visible state. Failed or malformed refreshes preserve the last successful report/options/safety state.
+- Dashboard asset version: `20261217-51`.
+
 ## Unreleased — v1.1 source-level UI audit reconciliation
 
 - Reconciled stale roadmap status for OBS stream-state recovery with the implemented optional OBS WebSocket v5 GetStreamStatus source.
