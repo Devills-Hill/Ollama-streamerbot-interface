@@ -2399,11 +2399,11 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 - [x] Retain `migrate-desktop.sh` as a one-time, source-preserving compatibility importer for legacy settings and optional GGUF files. It imports only validated preferences, does not transfer secrets/action permissions/desktop paths/GPU selections, and no longer injects the former hard-coded bot login or fixed GPU instructions.
 - [x] Document the supported migration path and clarify that the importer is not an installer or desktop launcher.
 - [x] Add source-level regression contracts for the removed GUI/imports, retired installer, Docker entrypoint boundary and retained migration path. Tests have not been run.
-- [ ] Migrate remaining regression tests and required domain helpers away from `streamerbot_ai.py`; then remove the headless compatibility module itself.
+- [x] Migrate regression tests and required domain helpers away from `streamerbot_ai.py`; the module is now a notice-only retired entrypoint. Superseded and completed by the December 17, 2026 runtime-retirement and policy/test-migration entry below.
 - [ ] Finish repository-wide stale-reference audit, migrate historical documentation where appropriate, and verify no unsupported desktop setup/launch instructions remain.
 - [x] Preserve Docker data/model volume names and the existing desktop settings/model source files; no data deletion or volume rename is part of retirement.
 
-**Status:** The desktop GUI, Tkinter imports and installer are removed. `streamerbot_ai.py` remains only as a temporary headless compatibility module because existing regression tests still import its domain helpers; its final removal requires migrating those tests and shared behaviours. The one-time data importer remains deliberately available; it replaces the destination settings file, so existing Docker data must be backed up first. New changes stay on `develop`; no tests, builds, deployment or GitHub Actions were run.
+**Status (updated December 17, 2026):** The desktop GUI, Tkinter imports, installer and separate compatibility runtime are retired. `streamerbot_ai.py` is a notice-only entrypoint; production runs through `webapp.py` and `headless_runtime.py`. Regression contracts and pure domain policies have been migrated. `migrate-desktop.sh` remains a one-time importer; it replaces destination settings, so back up existing Docker data first. Historical documentation/compatibility-key audit and all validation remain open.
 
 
 ### December 16, 2026 — Live read-only GPU monitoring
@@ -2570,7 +2570,7 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 - [x] Extract word-aware bounded chat-message chunking into `chat_message_utils.py`; keep a temporary compatibility wrapper while production callers are migrated.
 - [x] Move the pure, secret-conscious Streamer.bot capability dashboard formatter into `streamerbot_diagnostics.py`; keep a temporary compatibility wrapper for callers not yet migrated.
 - [x] Migrate the focused chunking and capability-formatting unit tests to import the headless modules directly, removing those tests' dependency on `streamerbot_ai.py`.
-- [ ] Continue inventorying and extracting pure protocol, prompt, event and viewer-domain helpers; migrate dependent tests behaviour-by-behaviour before removing the compatibility module.
+- [x] Complete the planned pure protocol, prompt, event and viewer-domain extraction and migrate dependent tests; the remaining separate compatibility runtime was retired in the December 17 runtime-retirement entry below.
 - [ ] Full regression suite and local runtime acceptance remain unrun; no builds, deployment, merge to `main` or GitHub Actions.
 
 
@@ -2605,7 +2605,7 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 
 - [x] Correct stale README navigation instructions to the current **Events & reactions** workspace name.
 - [x] Clarify that `streamerbot_ai.py` is temporary headless compatibility code, not an application entrypoint, and explain the safe one-time data migration boundary.
-- [ ] Finish migrating remaining callers and pure runtime helpers before deleting the compatibility module. Browser and automated validation remain deferred by operator instruction.
+- [x] Migrate remaining callers and pure runtime helpers; `streamerbot_ai.py` is now a notice-only retired entrypoint. Browser and automated validation remain deferred by operator instruction.
 
 
 ### December 17, 2026 — Search controller modularisation
@@ -2627,7 +2627,7 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 - [x] Move exact bot-mention and reply-target trigger decisions into `chat_trigger_policy.py`, separate from queue management and stateful runtime effects.
 - [x] Preserve exact mention-token matching, reply-target fallback, bot-reply triggering and viewer-reply activity classification; keep compatibility helpers available.
 - [x] Add focused trigger-policy contract coverage without executing it.
-- [ ] Continue separating the remaining stateful event lifecycle and reply-queue orchestration, then migrate production imports before retiring the compatibility module. No tests, builds, browser checks or deployments were run.
+- [x] Complete the planned deterministic event/lifecycle policy extraction and retire the separate compatibility runtime. Stateful event lifecycle and reply-queue ownership remain in `headless_runtime.py` by design; no further mechanical extraction is planned.
 
 ### December 17, 2026 — Stream-session lifecycle extraction
 
@@ -2757,7 +2757,7 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 ### December 17, 2026 — Legacy fixture identity cleanup
 
 - [x] Replace retired prototype login/name strings in the remaining compatibility event/lifecycle test fixtures with a neutral LocalCast bot login.
-- [ ] Keep the compatibility runtime retirement and historical Docker identifier migration as explicit work; do not remove upgrade-sensitive names without a safe migration path. No tests or deployments were run.
+- [x] Retire the separate compatibility runtime. Preserve historical Docker data/model volume identifiers and other upgrade-sensitive names until a separately designed, non-destructive migration is justified. No tests or deployments were run.
 
 ### December 17, 2026 — Headless policy reuse and stylesheet repair
 
@@ -2765,7 +2765,7 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 - [x] Include the shared proactive policy in the backend image source list.
 - [x] Repair a dangling `.header-search` selector that accidentally swallowed the following desktop main-layout selector; add a source contract to prevent regression.
 - [x] Remove remaining retired prototype identity/model/thread labels from the headless runtime contract fixtures.
-- [ ] Continue compatibility test migration before removing the legacy module; do not delete the compatibility class while existing tests still depend on its event/lifecycle behaviour. CSS cascade consolidation and all visual/automated acceptance remain postponed.
+- [x] Complete compatibility test/policy migration and retire the legacy class; the module is notice-only. CSS cascade consolidation and all visual/automated acceptance remain postponed.
 - [x] Add an unexecuted source contract that keeps the headless runtime's pure policy modules and transitive chat-routing dependency in the production Docker image.
 
 ### December 17, 2026 — Legacy runtime retirement and policy/test migration
