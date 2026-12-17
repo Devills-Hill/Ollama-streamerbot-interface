@@ -1,3 +1,9 @@
+### December 17, 2026 — Remove superseded disabled-button opacity styling
+
+- [x] Remove the legacy low-opacity disabled-button declaration that was already overridden by the authoritative final disabled-control rule; disabled text retains its explicit readable foreground, surface and border.
+- [x] Refresh dashboard asset URLs to `20261217-38`.
+- [ ] Rendered contrast and browser acceptance remain deferred. No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Retain the last valid Streamer.bot event catalog
 
 - [x] Update the event subscription UI only when the latest GetEvents discovery result is successful and contains a valid catalog.
