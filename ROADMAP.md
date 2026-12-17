@@ -1,3 +1,11 @@
+
+
+### December 17, 2026 — V1.2 actionable diagnostics guidance
+
+- Added a recovery-guidance area ahead of the technical diagnostics report. Non-healthy component states, sanitized recent errors, bottlenecks and warnings now produce concise issue cards with relevant owner-workspace links where the component can be identified.
+- Kept suggestions read-only: the dashboard does not automatically change settings, restart services, send chat or execute Streamer.bot actions. Unknown component names route to Diagnostics rather than guessing an owner. The technical report remains available in a collapsed troubleshooting section and can still be copied.
+- Added responsive guidance-card styling and refreshed the app.js cache key to 20261217-88. Static source review confirmed all generated navigation targets exist and there are no duplicate HTML IDs. No tests, builds, browser checks, runtime validation, deployments or GitHub Actions were run; functional and accessibility validation remains deferred.
+
 > December 17, 2026 V1.2 advanced settings save lifecycle: the fallback Advanced settings editor now locks its controls during bulk saves, verifies the response before claiming success, preserves drafts on failure/unverifiable responses, and isolates ancillary refresh failures from persistence status. Static source review only; validation remains deferred.
 
 > December 17, 2026 V1.2 prompt draft isolation: Prompt Laboratory drafts no longer load or save the global model identifier or inference timeout, preventing draft operations from silently dirtying separate model/hardware editors. Previews use saved global values. Static source review only; validation remains deferred.
