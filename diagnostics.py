@@ -143,10 +143,12 @@ def build_diagnostics(
     caps = capabilities.get("capabilities", {}) if isinstance(capabilities, dict) else {}
     if not isinstance(caps, dict):
         caps = {}
-    capability_states = {
-        str(name): str(value.get("status", "unknown"))
-        for name, value in caps.items() if isinstance(value, dict)
-    }
+    capability_states = {}
+    for name, value in caps.items():
+        if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_.-]{0,63}", name) or not isinstance(value, dict):
+            continue
+        status = value.get("status", "unknown")
+        capability_states[name] = status if isinstance(status, str) and status in {"ok", "ready", "supported", "unsupported", "unauthorized", "degraded", "failed", "unknown"} else "unknown"
     llama_ready = llama.get("connected") is True
     streamerbot_reachable = streamerbot.get("connected") is True
     runtime_running = runtime.get("running") is True
@@ -154,7 +156,9 @@ def build_diagnostics(
     components = {
         "backend": {"state": "healthy", "detail": "Dashboard API is responding."},
         "llama_cpp": {
-            "state": "ready" if llama_ready else str(llama.get("state", "unavailable")),
+            "state": "ready" if llama_ready else (
+                llama.get("state") if isinstance(llama.get("state"), str) and llama.get("state") in {"unavailable", "disconnected", "error", "starting", "loading", "stopped"} else "unavailable"
+            ),
             "reachable": llama.get("reachable") is True,
             "model_count": len(llama.get("models", [])) if isinstance(llama.get("models"), list) else 0,
         },
@@ -230,8 +234,11 @@ def build_diagnostics(
         return round(float(value), 2) if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value) and value >= 0 else None
     prompt_speed = speed_metric("prompt_tokens_per_second")
     completion_speed = speed_metric("completion_tokens_per_second")
+    period_days = analytics.get("period_days", 14) if isinstance(analytics, dict) else 14
+    if isinstance(period_days, bool) or not isinstance(period_days, int) or not 1 <= period_days <= 3650:
+        period_days = 14
     inference_metrics = {
-        "period_days": analytics.get("period_days", 14) if isinstance(analytics, dict) else 14,
+        "period_days": period_days,
         "requests": inference_requests,
         "successes": inference_successes,
         "failures": inference_failures,
@@ -302,7 +309,6 @@ def build_diagnostics(
         add_issue("Backend resources", "warning", "Container memory pressure",
                   "Backend container memory use is above 90% of its visible limit.",
                   "Review model/context settings and recent workload. Avoid increasing context or parallel inference until memory headroom is restored.")
-    states = [item["state"] for item in components.values()]
     overall = "healthy" if llama_ready and streamerbot_reachable and runtime_running and runtime_connected else "degraded"
     return {
         "generated_at": generated_at,
