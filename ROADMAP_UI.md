@@ -484,3 +484,8 @@
 - [x] Explain why a setting becomes disabled while a pending reset-to-default is queued, using an `aria-describedby` association that updates with the control state.
 - [x] Add source-contract coverage; no tests or browser checks were run.
 - [ ] Full keyboard, screen-reader, contrast and responsive acceptance remains open.
+
+### December 17, 2026 — Runtime documentation consistency
+
+- [x] Correct the development guide so it no longer describes the retired `streamerbot_ai.py` notice as an active compatibility runtime.
+- [ ] Remaining visual, keyboard, contrast and responsive acceptance remains open; no browser checks or tests were run.
