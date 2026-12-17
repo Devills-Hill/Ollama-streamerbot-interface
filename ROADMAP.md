@@ -1,3 +1,9 @@
+### December 17, 2026 — Align runtime event fixtures with current permission model
+
+- [x] Migrate legacy global cooldown/hourly-cap fixtures to `event_reaction_cooldowns_json`.
+- [x] Add the saved On subscription list to event-reaction fixtures so tests exercise the same mandatory On+React gate as production.
+- [ ] Execute the runtime test module and full suite; no tests/builds/deployments/GitHub Actions have been run in this session.
+
 ### December 17, 2026 — Event cooldown dispatch regression coverage
 
 - [x] Add a runtime-dispatch regression that delivers one configured `Twitch.UpcomingAd` event and verifies a repeated case-insensitive event is blocked by its saved 900-second per-event cooldown.
