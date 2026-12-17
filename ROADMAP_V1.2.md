@@ -1,3 +1,5 @@
+> December 17, 2026 V1.2 OBS connection editor: added dirty-state detection, confirmation before refresh discards unsaved host/port/password input, retention of editor contents on failed refresh, and save-state handling that distinguishes host/port persistence from a later credential/reconciliation failure. Blank password preserves the saved credential; Test connection remains non-persistent. Static source review only; validation remains deferred.
+
 > December 17, 2026 V1.2 permission editor state: added explicit dirty-state feedback for the six central permission switches, disabled save when unchanged, confirmation before discarding edits on refresh, retention of edits after failed saves/reads, and a post-save read-back. Static source review only; tests/build/browser validation remain deferred.
 
 > December 17, 2026 V1.2 per-model inference help: documented inheritance and canonical ownership for per-model sampling, context, output-token and timeout overrides. Added plain-language help and search synonyms to each control, and clarified that server-wide hardware allocation remains owned by Hardware & inference settings. Static source review only; tests/build/browser validation remain deferred.
@@ -93,6 +95,7 @@
 - [ ] Display a clear restart/recreation requirement and identify exactly which service needs it.
 - [ ] Make apply/restart behaviour predictable and automatic where safe; ask for confirmation only when an operation is disruptive or risks interrupting a live stream.
 - [ ] Provide consistent save success/failure feedback on every settings page.
+- [x] Add dirty-state protection and truthful partial-save reporting to the OBS connection editor; password preservation and test-without-save behaviour are explicit. Remaining editors still need the same audit.
 - [ ] Warn before navigating away from unsaved changes.
 - [ ] Prevent accidental overwrites when multiple settings areas are edited; preserve canonical setting ownership.
 - [ ] Provide per-setting reset-to-default and safe page/group reset where appropriate, with confirmation for destructive resets.
