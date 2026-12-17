@@ -1,6 +1,28 @@
 
 let accessToken="";let lanAccess=false;const hasDashboardSession=()=>Boolean(accessToken)||lanAccess;let configurationOverview=null;let lastAnalyticsReport=null;let runtimePoll=null;let gpuTelemetryPoll=null;let lastCapabilityStatus="";
 const $=id=>document.getElementById(id);
+const CONFIGURATION_MODE_KEY="localcast-config-mode";
+function applyConfigurationMode(mode,{persist=true}={}){
+ const selected=mode==="advanced"?"advanced":"basic";
+ if(persist){try{localStorage.setItem(CONFIGURATION_MODE_KEY,selected)}catch{}}
+ document.documentElement.dataset.configurationMode=selected;
+ const advanced=selected==="advanced";
+ const basicButton=$("configuration-mode-basic"),advancedButton=$("configuration-mode-advanced");
+ if(basicButton)basicButton.setAttribute("aria-pressed",String(!advanced));
+ if(advancedButton)advancedButton.setAttribute("aria-pressed",String(advanced));
+ document.querySelectorAll('[data-config-advanced="true"]').forEach(node=>{node.hidden=!advanced});
+ const activePanel=document.querySelector('[data-workspace-panel]:not([hidden])');
+ if(!advanced&&activePanel?.dataset.configAdvanced==="true")activateWorkspacePanel("system-configuration-overview");
+}
+function initialiseConfigurationMode(){
+ let mode="basic";
+ try{mode=localStorage.getItem(CONFIGURATION_MODE_KEY)==="advanced"?"advanced":"basic"}catch{}
+ applyConfigurationMode(mode,{persist:false});
+ $("configuration-mode-basic")?.addEventListener("click",()=>applyConfigurationMode("basic"));
+ $("configuration-mode-advanced")?.addEventListener("click",()=>applyConfigurationMode("advanced"));
+ document.addEventListener("localcast:reveal-advanced-settings",()=>applyConfigurationMode("advanced"));
+}
+
 async function api(path,options={}){
  const {timeoutMs=15000,...requestOptions}=options;const controller=new AbortController();const timeout=window.setTimeout(()=>controller.abort(),timeoutMs);
  try{
@@ -1360,4 +1382,5 @@ async function initialiseDashboardAccess(){
   $("login-error").textContent=error.message||"Could not initialise dashboard access.";
  }
 }
+initialiseConfigurationMode();
 void initialiseDashboardAccess();
