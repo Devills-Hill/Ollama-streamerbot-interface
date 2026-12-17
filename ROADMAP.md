@@ -1,3 +1,9 @@
+### December 17, 2026 — V1.2 legacy Overview routing correction
+
+- [x] Move Setup & recovery into the System workspace consistently in panel metadata and accessibility labelling.
+- [x] Remove the obsolete `overview` tab from routing and use Dashboard as the safe fallback for unknown/legacy tab values.
+- [ ] Complete the broader user-goal grouping and canonical-setting ownership audit. See ROADMAP_V1.2.md. Static source review only; no tests/build/browser checks.
+
 ### December 17, 2026 — V1.2 information-architecture audit started
 
 - [x] Inventory current workspace navigation and verify sidebar links against workspace panels: 33 links, 33 panels, no dangling targets.
