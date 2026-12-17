@@ -50,6 +50,7 @@ from event_policy import (increment_event_type_count as update_event_type_counts
                           parse_event_reaction_categories as parse_reaction_categories,
                           stable_event_key as build_stable_event_key)
 from event_dispatch_policy import classify_incoming_event
+from chat_event_payload import parse_chat_event_payload
 from llama_runtime import (build_model_evaluation_command, llama_chat_completion,
                          llama_response_text, llama_smoke_test)
 
@@ -1656,21 +1657,7 @@ class Chatbot(PersonalityEngine, StreamerBotProtocol, ViewerMemory):
             self._maybe_react_to_event(normalized)
             return
 
-        message = data.get("message") or {}
-        if isinstance(message, str):
-            message_text = message
-            reply = data.get("reply") or {}
-        elif isinstance(message, dict):
-            message_text = message.get("text") or message.get("message") or ""
-            reply = data.get("reply") or message.get("reply") or {}
-        else:
-            raise TypeError("chat message field must be text or an object")
-        text = str(data.get("text") or message_text or "").strip()
-        chatter = data.get("user") or data.get("chatter") or {}
-        if not isinstance(chatter, dict):
-            raise TypeError("chat user field must be an object")
-        login = str(chatter.get("login") or chatter.get("userName") or data.get("username") or "").lower()
-        display = str(chatter.get("name") or chatter.get("displayName") or chatter.get("display_name") or login or "Viewer")
+        text, chatter, login, display, reply = parse_chat_event_payload(data)
         bot_login = self.settings.bot_login.strip().lstrip("@").lower()
         if not text or not bot_login or login == bot_login:
             return
