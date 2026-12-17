@@ -143,7 +143,7 @@ async function refreshAnalytics(){
  panel?.setAttribute("aria-busy","true");if(periodControl)periodControl.disabled=true;if(refreshButton)refreshButton.disabled=true;
  announceStatus("analytics-status","Loading aggregate analytics…");
  try{
-  const period=Number(periodControl?.value||14);const result=await api("/api/v1/analytics?days="+period);$("analytics-enabled").checked=result.enabled===true;const t=result.totals;const root=$("analytics-totals"),fragment=document.createDocumentFragment();
+  const period=Number(periodControl?.value||14);const result=await api("/api/v1/analytics?days="+period);if(!result||!result.totals||typeof result.totals!=="object"||Array.isArray(result.totals)||!Array.isArray(result.daily)||result.daily.some(day=>!day||typeof day!=="object"||typeof day.date!=="string"))throw new Error("The analytics response has an invalid shape.");const t=result.totals;const root=$("analytics-totals"),fragment=document.createDocumentFragment();
   const metrics=[
    ["Inference requests",t.inference_requests],["Generated responses",t.generated_responses],["Delivered messages",t.delivered_messages],["Suppressed messages",t.suppressed_messages],["Delivery failures",t.delivery_failures],["Inference failures",t.inference_failures],
    ["Tokens",t.token_count],["Prompt throughput",t.prompt_tokens_per_second===null?"Not reported":t.prompt_tokens_per_second+" tokens/s"],["Generation throughput",t.completion_tokens_per_second===null?"Not reported":t.completion_tokens_per_second+" tokens/s"],["Average latency",t.inference_ms_average+" ms"],["Maximum latency",t.inference_ms_max+" ms"],["System load average",t.load_average_1m_average===null?"Not reported":t.load_average_1m_average],["Container memory (max)",t.container_memory_percent_max===null?"Not reported":t.container_memory_percent_max+"%"],
@@ -152,7 +152,7 @@ async function refreshAnalytics(){
   ];
   metrics.forEach(([name,value])=>{const card=document.createElement("article");card.className="card";const title=document.createElement("strong");title.textContent=String(value);card.appendChild(title);const label=document.createElement("p");label.className="muted";label.textContent=name;card.appendChild(label);fragment.appendChild(card)});
   const dailyText=(result.daily||[]).map(day=>day.date+" · "+day.generated_responses+" generated · "+day.delivered_messages+" delivered · "+day.suppressed_messages+" suppressed · "+day.delivery_failures+" delivery failures · "+day.inference_failures+" inference failures · "+(day.load_average_1m_reports?((day.load_average_1m_milli_total/day.load_average_1m_reports/1000).toFixed(2)+" load avg"):"load unavailable")+" · "+(day.container_memory_percent_reports?((day.container_memory_percent_milli_max/1000).toFixed(1)+"% max memory"):"memory utilisation unavailable")+" · "+(day.prompt_tokens+day.completion_tokens)+" tokens · "+(day.inference_requests?Math.round(day.inference_ms_total/day.inference_requests):0)+" ms avg · "+day.chat_messages_sent+" chat messages").join("\n")||"No usage data recorded yet.";
-  root.replaceChildren(fragment);$("analytics-daily").textContent=dailyText||"No usage data recorded yet.";
+  root.replaceChildren(fragment);$("analytics-daily").textContent=dailyText||"No usage data recorded yet.";$("analytics-enabled").checked=result.enabled===true;
   lastAnalyticsReport=result;
   announceStatus("analytics-status","Loaded "+result.period_days+"-day aggregate report · "+result.retention_days+"-day retention.");
  }catch(error){
@@ -536,15 +536,21 @@ function renderConfigurationOverview(){
 }
 async function refreshConfigurationOverview(){
  try{
-  configurationOverview=await api("/api/v1/configuration/overview");
+  const result=await api("/api/v1/configuration/overview");
+  if(!result||typeof result!=="object"||Array.isArray(result)||!result.hardware||typeof result.hardware!=="object"||!Array.isArray(result.restart_dependent_settings)||!result.model_effective_overrides||typeof result.model_effective_overrides!=="object")throw new Error("The configuration overview response has an invalid shape.");
+  configurationOverview=result;
   renderConfigurationOverview();
   announceStatus("configuration-overview-status","Overview refreshed.");
  }catch(error){announceStatus("configuration-overview-status","Could not load configuration overview: "+error.message)}
 }
 $("configuration-overview-refresh").onclick=refreshConfigurationOverview;
 async function refreshAdvancedSettings(){
- try{const [result,compatibility]=await Promise.all([api("/api/v1/settings/inventory"),api("/api/v1/settings/compatibility")]);advancedSettings=result.settings||[];pendingSettingResets.clear();renderAdvancedSettings();const warnings=compatibility.warnings||[];$("settings-compatibility").textContent=warnings.length?warnings.map(item=>(item.severity==="info"?"INFO: ":"CHECK: ")+item.message).join("\\n"):"No cross-setting compatibility warnings detected."}
- catch(error){announceStatus("advanced-settings-status","Settings inventory unavailable: "+error.message);$("settings-compatibility").textContent="Compatibility checks unavailable: "+error.message}
+ try{
+  const [result,compatibility]=await Promise.all([api("/api/v1/settings/inventory"),api("/api/v1/settings/compatibility")]);
+  if(!result||!Array.isArray(result.settings)||result.settings.some(item=>!item||typeof item.key!=="string"||!item.key||typeof item.label!=="string")||!compatibility||!Array.isArray(compatibility.warnings))throw new Error("The settings inventory or compatibility response has an invalid shape.");
+  const warnings=compatibility.warnings;if(warnings.some(item=>!item||typeof item.message!=="string"))throw new Error("The compatibility warning list is malformed.");
+  advancedSettings=result.settings;pendingSettingResets.clear();renderAdvancedSettings();$("settings-compatibility").textContent=warnings.length?warnings.map(item=>(item.severity==="info"?"INFO: ":"CHECK: ")+item.message).join("\\n"):"No cross-setting compatibility warnings detected.";
+ }catch(error){announceStatus("advanced-settings-status","Settings inventory unavailable: "+error.message+" The previous inventory and pending edits remain available.");$("settings-compatibility").textContent="Compatibility refresh failed: "+error.message+" The previous compatibility report remains displayed."}
 }
 $("advanced-settings-refresh").onclick=refreshAdvancedSettings;
 $("advanced-settings-search").oninput=renderAdvancedSettings;
@@ -938,13 +944,13 @@ $("setup-reopen").onclick=async()=>{
 };
 async function refreshProfiles(){
  try{
-  const result=await api("/api/v1/profiles");const select=$("profile-select");const previous=select.value;
-  select.replaceChildren();const empty=document.createElement("option");empty.value="";empty.textContent="Choose a profile";select.appendChild(empty);
-  (result.profiles||[]).forEach(item=>{const option=document.createElement("option");option.value=item.id;option.textContent=item.name+(item.active?" · active":"");select.appendChild(option)});
-  if((result.profiles||[]).some(item=>item.id===previous))select.value=previous;
-  announceStatus("profiles-status",(result.profiles||[]).length+" profile(s) available.");
+  const result=await api("/api/v1/profiles");if(!result||!Array.isArray(result.profiles)||result.profiles.some(item=>!item||typeof item.id!=="string"||!item.id||typeof item.name!=="string"))throw new Error("The profile response has an invalid shape.");
+  const select=$("profile-select"),previous=select.value,fragment=document.createDocumentFragment(),empty=document.createElement("option");empty.value="";empty.textContent="Choose a profile";fragment.appendChild(empty);
+  result.profiles.forEach(item=>{const option=document.createElement("option");option.value=item.id;option.textContent=item.name+(item.active?" · active":"");fragment.appendChild(option)});
+  select.replaceChildren(fragment);if(result.profiles.some(item=>item.id===previous))select.value=previous;
+  announceStatus("profiles-status",result.profiles.length+" profile(s) available.");
   if(select.value)await loadSelectedProfile();
- }catch(error){announceStatus("profiles-status","Could not load profiles: "+error.message)}
+ }catch(error){announceStatus("profiles-status","Could not refresh profiles: "+error.message+" The previous profile list and selection remain available.")}
 }
 async function loadSelectedProfile(){
  const id=$("profile-select").value;if(!id)return;
@@ -1033,7 +1039,8 @@ $("capabilities-check").onclick=async()=>{
 };
 async function refreshPermissions(){
  try{
-  const result=await api("/api/v1/permissions");const p=result.permissions;
+  const result=await api("/api/v1/permissions");const p=result&&result.permissions,sections=["chat_output","event_reactions","streamerbot_actions","proactive_messages","viewer_memory_writes","stream_memory","offline_test_mode","emergency_stop"];
+  if(!p||sections.some(key=>!p[key]||typeof p[key]!=="object"||typeof p[key].enabled!=="boolean"))throw new Error("The permissions response has an invalid shape.");
   $("permission-chat-output").checked=p.chat_output.enabled!==false;
   $("permission-event-reactions").checked=p.event_reactions.enabled===true;
   $("permission-actions").checked=p.streamerbot_actions.enabled===true;
@@ -1051,7 +1058,7 @@ async function refreshPermissions(){
    "Emergency stop: "+(p.emergency_stop.enabled?"ACTIVE":"inactive")
   ].join("\n");
   announceStatus("permissions-status","Permissions loaded.");
- }catch(error){announceStatus("permissions-status","Could not load permissions: "+error.message)}
+ }catch(error){announceStatus("permissions-status","Could not refresh permissions: "+error.message+" The previous permission selections and summary remain displayed.")}
 }
 $("permissions-refresh").onclick=refreshPermissions;
 $("permissions-save").onclick=async()=>{
@@ -1142,6 +1149,7 @@ async function refreshBackups(){
  announceStatus("backup-status","Loading verified backups…");
  try{
   const data=await api("/api/v1/backups");
+  if(!data||!Array.isArray(data.backups)||data.backups.some(item=>!item||typeof item.filename!=="string"||!item.filename))throw new Error("The verified-backup response has an invalid shape.");
   if(!data.backups.length){root.replaceChildren();announceStatus("backup-status","No verified backups yet.");return}
   data.backups.forEach(item=>{
    const card=document.createElement("article");card.className="card";
@@ -1178,7 +1186,7 @@ async function refreshBackups(){
 }
 async function refreshBackupSchedule(){
  try{
-  const result=await api("/api/v1/backups/schedule");const s=result.schedule;
+  const result=await api("/api/v1/backups/schedule");const s=result&&result.schedule;if(!s||typeof s.enabled!=="boolean"||!Number.isFinite(s.interval_hours)||!Number.isFinite(s.retention_count))throw new Error("The backup-schedule response has an invalid shape.");
   $("backup-schedule-enabled").checked=s.enabled===true;
   $("backup-schedule-interval").value=String(s.interval_hours);
   $("backup-schedule-retention").value=String(s.retention_count);
