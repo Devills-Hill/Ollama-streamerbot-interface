@@ -1,3 +1,5 @@
+> December 17, 2026 V1.2 viewer profile editor: added a saved-profile selector that loads owner notes into the canonical editor, unsaved-change tracking, confirmation before profile switching/refresh, numeric Twitch ID validation and clearer save/delete outcomes. Static source review only; functional validation remains deferred.
+
 > December 17, 2026 V1.2 persistent curiosity editor: added dirty-state tracking, clean-state save disabling, discard confirmation before reload/reset, retained editor contents on failed reads, and response validation so malformed save/reset responses are not presented as confirmed success. Static source review only; functional validation remains deferred.
 
 > December 17, 2026 V1.2 Prompt laboratory: added dirty-state tracking across draft name, sample message, both candidates and prompt/inference override controls. Loading a draft and restoring a saved version now confirm before replacing unsaved edits; successful saves establish a clean baseline and update availability reflects editor state. Static source review only; functional validation remains deferred.
