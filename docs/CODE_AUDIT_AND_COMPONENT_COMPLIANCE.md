@@ -1,5 +1,7 @@
 # Source Code Audit and Component Compliance
 
+> **Retirement update — 2026-12-17:** This document contains historical findings from when the Tkinter desktop application was supported. The desktop launcher is now disabled, the obsolete guided installer has been removed, and Docker remains the only supported application. `streamerbot_ai.py` is retained temporarily as a compatibility module because older regression tests still import its domain helpers; its GUI code and Tkinter import shim are not included in the Docker image. The one-time `migrate-desktop.sh` importer is intentionally retained to preserve safe migration of existing settings/models. Remaining work is to migrate the tests and shared behaviours off the compatibility module, then remove its GUI code and Tkinter references.
+
 **Audit branch:** `develop`  
 **Audit date:** 2026-12-08  
 **Scope:** Production Python modules, desktop application, dashboard/API, Streamer.bot WebSocket integration, llama.cpp client and container, Hugging Face Model Manager, Docker deployment/backup scripts, and regression-test coverage.
