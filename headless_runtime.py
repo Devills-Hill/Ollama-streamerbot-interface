@@ -986,25 +986,34 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         offline_mode = settings.get("offline_mode") is True
         if emergency_stop_active(self.data_dir) and not offline_mode:
             return
-        # Streamer.bot does not replay StreamOnline when the bot connects mid-stream.
-        # Unknown therefore means "not yet reconciled", not "offline". Explicitly
-        # enabled events (such as raids) are themselves evidence of live activity;
-        # suppress them only after a confirmed offline lifecycle state.
-        if (settings.get("event_reactions_enabled") is not True
-                or not self.connected.is_set()
-                or (self.stream_state == "offline" and not is_stream_offline and not offline_mode)):
+        if settings.get("event_reactions_enabled") is not True:
+            self._log(f"Event reaction skipped for {source}.{event_type}: master event-reactions permission is disabled.")
+            return
+        if not self.connected.is_set():
+            self._log(f"Event reaction skipped for {source}.{event_type}: Streamer.bot is disconnected.")
+            return
+        if not self.stream_live.is_set() and not is_stream_offline and not offline_mode:
+            self._log(
+                f"Event reaction skipped for {source}.{event_type}: runtime live-output gate is closed "
+                f"(stream state: {self.stream_state}, confirmed by {self.stream_state_source})."
+            )
             return
         try:
             response_events = json.loads(settings.get("event_response_events_json", "{}"))
         except (TypeError, ValueError):
             return
         if not isinstance(response_events, dict):
+            self._log(f"Event reaction skipped for {source}.{event_type}: per-event reaction settings are not a valid object.")
             return
         enabled_events = next((events for source_name, events in response_events.items()
                                if str(source_name).casefold() == source.casefold()), [])
         if not isinstance(enabled_events, list) or not any(
                 isinstance(name, str) and name.casefold() == event_type.casefold()
                 for name in enabled_events):
+            self._log(
+                f"Event reaction skipped for {source}.{event_type}: this event is not enabled under React "
+                f"(enabled for source: {', '.join(str(name) for name in enabled_events) or 'none'})."
+            )
             return
         category = self._event_category(event_type)
         now = time.monotonic()
@@ -1020,9 +1029,18 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             # the reservation long enough to span the five-minute warning window.
             effective_cooldown = max(cooldown, 600) if event_key.endswith("/adbreak") else cooldown
             last_event_reaction = self.event_reaction_last_by_key.get(event_key, 0.0)
-            if cap == 0 or (last_event_reaction and now - last_event_reaction < effective_cooldown):
+            if cap == 0:
+                self._log(f"Event reaction skipped for {source}.{event_type}: hourly reaction limit is set to zero.")
+                return
+            if last_event_reaction and now - last_event_reaction < effective_cooldown:
+                remaining = max(1, int(effective_cooldown - (now - last_event_reaction)))
+                self._log(f"Event reaction skipped for {source}.{event_type}: event cooldown has {remaining}s remaining.")
                 return
             if len(self.event_reaction_times) >= cap:
+                self._log(
+                    f"Event reaction skipped for {source}.{event_type}: hourly limit reached "
+                    f"({len(self.event_reaction_times)}/{cap})."
+                )
                 return
             self.event_reaction_times.append(now)
             self.event_reaction_last_by_key[event_key] = now
@@ -1056,6 +1074,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                         f"Optional {category} event reaction captured in Offline test mode."
                         if offline_mode or self.settings_provider().get("offline_mode") is True
                         else f"Optional {category} event reaction sent."
+                    )
+                else:
+                    self._log(
+                        f"Optional {category} event reaction was generated but not delivered; "
+                        "see outbound permission, connection and stream-state diagnostics."
                     )
             except Exception as exc:
                 detail = ""
