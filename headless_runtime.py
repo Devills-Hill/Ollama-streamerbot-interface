@@ -85,6 +85,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self.stream_state_checked_at = ""
         self.stream_state_detail = "Waiting for a lifecycle event or configured OBS status provider."
         self._stream_state_revision = 0
+        self._obs_reconcile_revision = 0
         self.obs_reconcile_thread: threading.Thread | None = None
         self.session_generation = 0
         self.event_queue: queue.Queue[tuple[dict[str, Any], int]] = queue.Queue(maxsize=64)
@@ -481,8 +482,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     self.stream_state_detail = "OBS status is not configured; waiting for Streamer.bot StreamOnline/StreamOffline."
             return
         with self._lock:
-            if self.obs_reconcile_thread and self.obs_reconcile_thread.is_alive():
-                return
+            self._obs_reconcile_revision += 1
+            obs_revision = self._obs_reconcile_revision
             revision = self._stream_state_revision
 
             def reconcile() -> None:
@@ -502,7 +503,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 with self._lock:
                     if (connection_generation != self._connection_generation
                             or not self.connected.is_set()
-                            or revision != self._stream_state_revision):
+                            or revision != self._stream_state_revision
+                            or obs_revision != self._obs_reconcile_revision):
                         return
                     if state in {"live", "offline"}:
                         self.stream_state = state
