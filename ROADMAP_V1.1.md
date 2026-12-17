@@ -1,3 +1,9 @@
+### December 17, 2026 — Reconcile final static UI contracts and stylesheet debt
+
+- [x] Re-audit current HTML/JS references: 394 unique static IDs, no duplicates, all 23 `aria-describedby` references resolve, all 289 distinct direct controller ID references resolve, and all five statically disabled controls have accessible descriptions.
+- [x] Re-audit current stylesheet: 408 rule blocks, 23 repeated selector families, zero exact duplicate selector/declaration rules. Record the result and why remaining variants are intentionally retained in `web/ASSETS.md`.
+- [ ] Rendered contrast, focus order, responsive cascade, generated controls, keyboard and screen-reader acceptance remain outstanding; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Bound long viewer-memory result regions
 
 - [x] Bound the viewer profile record, conversation timeline and fact/provenance result areas to a viewport-relative scroll region rather than extending the whole workspace indefinitely.
