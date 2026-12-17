@@ -1,3 +1,9 @@
+### December 17, 2026 — Restore GPU selection in automatic inference tuning
+
+- [x] Make the hardware workspace's automatic preview switch to CUDA when at least one GPU checkbox is selected; keep CPU-only mode when the selection is empty.
+- [x] Keep the GPU layer preview consistent with backend automatic-save behaviour, including full-offload fallback when model-aware metadata is unavailable.
+- [ ] Browser acceptance remains outstanding. No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Distinguish a script-loading failure from token authentication
 
 - [x] Keep the connection fallback visible while hiding token-only controls until the backend explicitly reports token mode. A broken/missing dashboard script no longer leaves a misleading token prompt in the default LAN deployment.
