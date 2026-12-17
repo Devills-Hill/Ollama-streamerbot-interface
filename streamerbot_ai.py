@@ -38,6 +38,8 @@ from stream_context import (classify_stream_event, event_context_summary, extrac
                             is_question_like, summarize_question_threads, summarize_stream_threads)
 from streamerbot_action_policy import (parse_action_allowlist, parse_action_argument_defaults,
                                        parse_action_argument_schemas, validate_action_argument_values)
+from chat_routing import (is_eligible_chat_message, message_mentions_bot,
+                          reply_session_is_current, reply_target_login)
 from llama_runtime import (build_model_evaluation_command, llama_chat_completion,
                          llama_response_text, llama_smoke_test)
 
@@ -1690,20 +1692,11 @@ class Chatbot(PersonalityEngine, StreamerBotProtocol, ViewerMemory):
     @staticmethod
     def reply_session_is_current(session_generation: int, current_generation: int,
                                  connected: bool, stream_is_live: bool) -> bool:
-        # Addressed chat is valid whenever the transport and session generation
-        # are current. Stream-live state gates proactive/event reactions only.
-        return bool(connected and session_generation == current_generation)
+        return reply_session_is_current(session_generation, current_generation, connected, stream_is_live)
 
     @staticmethod
     def message_mentions_bot(text: str, bot_login: str) -> bool:
-        """Match the exact @login token, not a longer username sharing its prefix."""
-        login = str(bot_login or "").strip().lstrip("@")
-        if not login:
-            return False
-        return bool(re.search(
-            r"(?<![A-Za-z0-9_])@" + re.escape(login) + r"(?![A-Za-z0-9_])",
-            str(text or ""), re.IGNORECASE,
-        ))
+        return message_mentions_bot(text, bot_login)
 
     def reset_stream_session_state(self, is_live: bool) -> None:
         """Reset all ephemeral conversation, stream, event and personality state at a lifecycle boundary."""
@@ -1724,28 +1717,11 @@ class Chatbot(PersonalityEngine, StreamerBotProtocol, ViewerMemory):
 
     @staticmethod
     def is_eligible_chat_message(data: Any) -> bool:
-        """Ignore synthetic/test and Streamer.bot-internal chat events."""
-        if not isinstance(data, dict):
-            return False
-        metadata = data.get("meta")
-        if isinstance(metadata, dict) and (
-            metadata.get("isTest") is True or metadata.get("internal") is True
-        ):
-            return False
-        return data.get("isTest") is not True
+        return is_eligible_chat_message(data)
 
     @staticmethod
     def reply_target_login(reply: Any) -> str:
-        """Return the direct reply target, falling back to the thread root."""
-        if not isinstance(reply, dict):
-            return ""
-        # A direct target must win: a nested reply to the bot can have a
-        # different thread root. The root is useful only when no direct target
-        # metadata was supplied by Streamer.bot.
-        return str(
-            reply.get("userLogin") or reply.get("parentUserLogin")
-            or reply.get("parent_user_login") or reply.get("threadUserLogin") or ""
-        ).strip().casefold()
+        return reply_target_login(reply)
 
     def _handle_event(self, event: dict[str, Any]):
         normalized = self.normalize_event(event)
