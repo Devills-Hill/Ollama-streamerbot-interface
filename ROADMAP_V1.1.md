@@ -1,3 +1,12 @@
+### December 17, 2026 — Close completed source-level UI audit items
+
+- [x] Record zero exact duplicate CSS rules and the 23 intentionally retained repeated selector families; no further consolidation is source-safe without a rendered baseline.
+- [x] Static semantic review confirms one page H1, H2/H3 hierarchy, named header/main/navigation landmarks, all 146 static buttons and the skip link named, and no table markup requiring header associations.
+- [x] Static disabled-control audit confirms all five disabled HTML controls have valid accessible descriptions; dynamic disabled states have contextual help or busy/status feedback for the audited runtime, event, action, hardware, setup and profile controls.
+- [x] Close the stale UI roadmap item for stream-state reconciliation: OBS WebSocket v5 GetStreamStatus is implemented, lifecycle events remain authoritative, and unknown is preserved when OBS cannot reconcile.
+- [x] Document the remaining visual, generated-DOM, keyboard and screen-reader exceptions in web/ASSETS.md and ROADMAP_UI.md.
+- [ ] Rendered contrast, focus order, responsive cascade, generated controls, keyboard and screen-reader acceptance remain outstanding; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Keyboard focus for disclosure controls
 
 - [x] Include native `summary` disclosure controls in the shared visible `:focus-visible` treatment so collapsed viewer digests can be operated and located by keyboard.
