@@ -1,3 +1,6 @@
+- [x] Build workspace-level search text by traversing the panel while excluding descendants hidden by `hidden`, `.hidden` or `aria-hidden="true"`, so hidden subsection copy cannot cause a misleading workspace result.
+- [x] Add an unexecuted source contract for the visible-text traversal; browser and automated acceptance remain postponed.
+
 - [x] Skip valid-JSON transcript records and reject malformed entry-builder role values unless `role` is a string, preventing unhashable list/object roles from raising.
 - [x] Add regression contract cases for both unhashable role shapes; tests remain unexecuted as requested.
 - [ ] Runtime recovery and automated validation remain postponed.
