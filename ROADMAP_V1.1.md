@@ -1,3 +1,11 @@
+### December 17, 2026 — Isolate runtime and service status refreshes
+
+- [x] Runtime status refresh validates the runtime envelope and retains the previous runtime snapshot on failure; a separate model-download status failure can no longer overwrite runtime details.
+- [x] Network allowlist refresh validates its list and client address before changing the editor; malformed responses retain the previous contents.
+- [x] OBS connection refresh validates host, port and credential-source metadata before changing controls; malformed responses retain the previous settings display.
+- [x] Refresh dashboard assets to `20261217-45`.
+- [ ] Browser/API/operator acceptance remains deferred. No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Serialize permission changes with outbound delivery
 
 - [x] Use the shared outbound-effect interlock for every atomic durable settings save and the final public send boundary.
