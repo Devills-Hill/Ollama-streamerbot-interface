@@ -1,3 +1,11 @@
+### December 17, 2026 — Legacy runtime decomposition (implementation only)
+
+- [x] Extract privacy-conscious stream event classification, safe event summaries, topic tokenisation and bounded stream/question thread summaries into `stream_context.py`; retain compatibility wrappers in the retired desktop module.
+- [x] Extract fixed owner-configured Streamer.bot action allowlist/default/schema parsing and value validation into `streamerbot_action_policy.py`; model-generated action arguments remain unsupported.
+- [x] Extract chat message eligibility, exact bot-mention matching, reply-target selection and session-generation checks into `chat_routing.py`.
+- [x] Correct the browser backend module description: the desktop UI is retired and the compatibility module remains only temporarily for legacy imports.
+- [ ] Continue moving the remaining legacy chatbot domain/runtime methods behind standalone modules, then migrate remaining imports so `streamerbot_ai.py` can be removed. No tests, builds, browser checks or deployments were run.
+
 
 ### December 17, 2026 — Coordinated UI roadmap implementation pass
 
