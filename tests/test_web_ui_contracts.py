@@ -380,6 +380,16 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn('$("capabilities-refresh").onclick=refreshCapabilities;', self.html)
 
 
+    def test_settings_search_exposes_combobox_and_listbox_relationship(self):
+        start = self.index_html.index('id="settings-search"')
+        end = self.index_html.index(">", start)
+        search_input = self.index_html[start:end]
+        self.assertIn('role="combobox"', search_input)
+        self.assertIn('aria-haspopup="listbox"', search_input)
+        self.assertIn('aria-controls="settings-search-results"', search_input)
+        self.assertIn('role="listbox"', self.index_html)
+        self.assertIn('aria-label="Settings search results"', self.index_html)
+
     def test_settings_search_keeps_focus_on_the_selected_destination(self):
         start = self.settings_search_js.index("const openResult=item=>{")
         end = self.settings_search_js.index("unique.forEach", start)
