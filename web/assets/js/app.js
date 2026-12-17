@@ -1890,7 +1890,7 @@ function diagnosticsOwner(component){
  if(/gpu|hardware|cpu|memory|resource/.test(name))return {label:"Open hardware and inference",target:"system-hardware-and-inference-settings",reason:"Review detected hardware, resource availability and inference allocation."};
  if(/runtime|chatbot|companion/.test(name))return {label:"Open runtime controls",target:"system-connection-settings",reason:"Review companion runtime state and its service dependencies."};
  if(/storage|database|backup|disk/.test(name))return {label:"Open backup centre",target:"system-backup-centre",reason:"Review application-data storage and verified backups before attempting recovery."};
- if(/permission|security|auth/.test(name))return {label:"Open safety and permissions",target:"system-permissions-and-outbound",reason:"Review access policy and the relevant permission switches."};
+ if(/permission|security|auth/.test(name))return {label:"Open safety and permissions",target:"system-central-permissions-and-outbound-controls",reason:"Review access policy and the relevant permission switches."};
  return {label:"Open diagnostics",target:"system-diagnostics-and-troubleshooting",reason:"Review the technical report and recent sanitized errors."};
 }
 function renderDiagnosticsGuidance(report){
