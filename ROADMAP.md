@@ -1,3 +1,8 @@
+### December 17, 2026 — Complete legacy panel-key migration
+
+- [x] Migrate all Personality and Streamer.bot panels to the new Companion and Stream workspace keys so every panel is reachable through the new router.
+- [ ] Continue canonical setting ownership audit and defer responsive/browser validation until explicitly resumed. See ROADMAP_V1.2.md.
+
 ### December 17, 2026 — V1.2 goal-oriented workspace navigation
 
 - [x] Consolidate personality and viewer memory under Companion.
