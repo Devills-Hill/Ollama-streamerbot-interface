@@ -50,5 +50,50 @@ class EventReactionCooldownDispatchTests(unittest.TestCase):
         self.assertEqual(event_reaction_cooldown_seconds(settings, "Twitch", "UpcomingAd"), 900)
 
 
+    def test_saved_on_permission_blocks_dispatch_even_if_react_is_enabled(self):
+        settings = {
+            "event_reactions_enabled": True,
+            "stream_events_json": '{"Twitch":[]}',
+            "event_response_events_json": '{"Twitch":["UpcomingAd"]}',
+            "event_reaction_cooldowns_json": '{"Twitch":{"UpcomingAd":900}}',
+            "offline_mode": False,
+        }
+        runtime = HeadlessChatbotRuntime(
+            settings_provider=lambda: settings,
+            llama_url="http://llama:8080/v1",
+            data_dir=Path(tempfile.mkdtemp(prefix="localcast-event-on-gate-")),
+        )
+        runtime.connection = Mock()
+        runtime.connected.set()
+        runtime.stream_live.set()
+        with patch.object(runtime, "_generate_event_reaction") as generate:
+            runtime._maybe_react_to_event("Twitch", "UpcomingAd", runtime.session_generation, {})
+        generate.assert_not_called()
+        self.assertEqual(runtime.event_reaction_last_by_key, {})
+        self.assertTrue(any("listening is disabled under On" in line for line in runtime.snapshot()["recent_logs"]))
+
+    def test_saved_react_permission_blocks_dispatch_even_if_on_is_enabled(self):
+        settings = {
+            "event_reactions_enabled": True,
+            "stream_events_json": '{"Twitch":["UpcomingAd"]}',
+            "event_response_events_json": '{"Twitch":[]}',
+            "event_reaction_cooldowns_json": '{"Twitch":{"UpcomingAd":900}}',
+            "offline_mode": False,
+        }
+        runtime = HeadlessChatbotRuntime(
+            settings_provider=lambda: settings,
+            llama_url="http://llama:8080/v1",
+            data_dir=Path(tempfile.mkdtemp(prefix="localcast-event-react-gate-")),
+        )
+        runtime.connection = Mock()
+        runtime.connected.set()
+        runtime.stream_live.set()
+        with patch.object(runtime, "_generate_event_reaction") as generate:
+            runtime._maybe_react_to_event("Twitch", "UpcomingAd", runtime.session_generation, {})
+        generate.assert_not_called()
+        self.assertEqual(runtime.event_reaction_last_by_key, {})
+        self.assertTrue(any("not enabled under React" in line for line in runtime.snapshot()["recent_logs"]))
+
+
 if __name__ == "__main__":
     unittest.main()
