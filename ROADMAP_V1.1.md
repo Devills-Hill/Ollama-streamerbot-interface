@@ -1,3 +1,9 @@
+### December 17, 2026 — Live GPU telemetry delivery
+
+- [x] Add GPU samples to the existing authenticated SSE stream and render dashboard GPU cards as samples arrive (one-second delivery cadence).
+- [x] Set the hardware workspace's telemetry polling cadence to one second and make its status label match.
+- [ ] Operator acceptance remains outstanding: verify live values and reconnection after a network interruption. No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Event-reaction character-card parity
 
 - [x] Inject the active saved character profile and owner custom instructions into event-reaction prompts, as already done for addressed chat replies.
