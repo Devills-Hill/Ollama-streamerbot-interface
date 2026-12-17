@@ -1,3 +1,4 @@
+- [x] Consolidate duplicate navigation and setting editors: Hardware & inference has one navigation entry; central permissions own feature-enable toggles; advanced inventory marks dedicated-workspace settings read-only and links to their canonical editor; model-specific overrides are labelled distinctly from global defaults. Runtime acceptance remains pending.
 - [x] Increment the frontend asset version so browsers load the updated live-stream handler.
 
 ### December 17, 2026 — Deliver telemetry through the live event stream
