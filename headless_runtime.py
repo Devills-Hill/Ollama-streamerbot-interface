@@ -998,12 +998,27 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 f"(stream state: {self.stream_state}, confirmed by {self.stream_state_source})."
             )
             return
+        # Enforce both saved controls at dispatch time. Streamer.bot may continue
+        # delivering an event from an already-open subscription until reconnect;
+        # the saved On list must therefore also act as a local deny gate.
         try:
+            subscriptions = json.loads(settings.get("stream_events_json", "{}"))
             response_events = json.loads(settings.get("event_response_events_json", "{}"))
         except (TypeError, ValueError):
+            self._log(f"Event reaction skipped for {source}.{event_type}: saved event settings are invalid JSON.")
             return
-        if not isinstance(response_events, dict):
-            self._log(f"Event reaction skipped for {source}.{event_type}: per-event reaction settings are not a valid object.")
+        if not isinstance(subscriptions, dict) or not isinstance(response_events, dict):
+            self._log(f"Event reaction skipped for {source}.{event_type}: saved event settings are not valid objects.")
+            return
+        subscribed_events = next((events for source_name, events in subscriptions.items()
+                                  if str(source_name).casefold() == source.casefold()), [])
+        if not isinstance(subscribed_events, list) or not any(
+                isinstance(name, str) and name.casefold() == event_type.casefold()
+                for name in subscribed_events):
+            self._log(
+                f"Event reaction skipped for {source}.{event_type}: listening is disabled under On "
+                "(the saved subscription list does not include this event)."
+            )
             return
         enabled_events = next((events for source_name, events in response_events.items()
                                if str(source_name).casefold() == source.casefold()), [])
@@ -1060,6 +1075,35 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                             self._generation_active = False
                 if not answer:
                     self._log(f"Optional {category} event reaction skipped; the model had nothing useful to add.")
+                    return
+                # Settings can change while inference is running. Re-read the
+                # durable controls immediately before any public delivery so an
+                # event disabled during generation cannot leak a late reaction.
+                latest = self.settings_provider()
+                try:
+                    latest_on = json.loads(latest.get("stream_events_json", "{}"))
+                    latest_react = json.loads(latest.get("event_response_events_json", "{}"))
+                except (TypeError, ValueError):
+                    latest_on, latest_react = {}, {}
+                on_events = next((events for key, events in latest_on.items()
+                                  if isinstance(latest_on, dict) and str(key).casefold() == source.casefold()), []) if isinstance(latest_on, dict) else []
+                react_events = next((events for key, events in latest_react.items()
+                                     if isinstance(latest_react, dict) and str(key).casefold() == source.casefold()), []) if isinstance(latest_react, dict) else []
+                still_listening = isinstance(on_events, list) and any(
+                    isinstance(name, str) and name.casefold() == event_type.casefold() for name in on_events
+                )
+                still_allowed = (
+                    latest.get("event_reactions_enabled") is True
+                    and isinstance(react_events, list)
+                    and any(isinstance(name, str) and name.casefold() == event_type.casefold() for name in react_events)
+                    and still_listening
+                    and not emergency_stop_active(self.data_dir)
+                )
+                if not still_allowed:
+                    self._log(
+                        f"Event reaction cancelled before delivery for {source}.{event_type}: "
+                        "On/React permission or emergency-stop state changed during generation."
+                    )
                     return
                 if self._send_runtime_message(
                     answer, generation, allow_offline=is_stream_offline,
