@@ -72,16 +72,11 @@ PY
 
 
 SELECTED_MODEL="$(docker compose exec -T backend python -c '
-import json
-from pathlib import Path
+from webapp import current_model_selection
 from model_manager import validate_repo_path
-path = Path("/data/model-selection.json")
-try:
-    value = json.loads(path.read_text(encoding="utf-8")).get("path", "")
-except FileNotFoundError:
-    value = ""
-print(validate_repo_path(value) if isinstance(value, str) and value else "")
-' 2>/dev/null)" || fail "Could not read the dashboard model selection."
+value = current_model_selection()
+print(validate_repo_path(value) if value else "")
+')" || fail "Could not read the dashboard model selection; see the backend Python error above."
 MODEL_FILE="$SELECTED_MODEL"
 if [[ -z "$MODEL_FILE" ]]; then
   MODEL_FILE="$(read_env MODEL_FILE)"
