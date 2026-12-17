@@ -1,3 +1,13 @@
+### December 17, 2026 — Character, prompt and hardware inventory refreshes
+
+- [x] Saved character library, active character/version history, profile templates and prompt-draft lists validate response shapes and construct replacement options off-DOM before committing.
+- [x] Invalid character-profile responses no longer partially overwrite the character editor; failed library/draft refreshes retain their previous options.
+- [x] GPU telemetry validates its snapshot and builds cards off-DOM, retaining the previous sample if a malformed refresh arrives.
+- [x] Hardware detection validates the inventory before replacing GPU selector controls and retains the last successful hardware report on failure.
+- [x] Corrected profile create/template/duplicate flows to select the newly created profile only after refreshed options exist.
+- [x] Refresh dashboard assets to `20261217-42`.
+- [ ] Browser, operator and accessibility acceptance remains deferred. No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Protect unsaved configuration edits
 
 - [x] Advanced-settings refresh now refuses to overwrite unsaved field edits or pending reset selections; the successful save flow explicitly permits its own post-save refresh.
