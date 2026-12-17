@@ -29,7 +29,7 @@ def decode_chat_history_tail(tail: bytes, limit: int = 200) -> list[dict[str, st
             continue
         role = item.get("role") if isinstance(item, dict) else None
         content = item.get("content") if isinstance(item, dict) else None
-        if role in {"user", "assistant"} and isinstance(content, str) and content:
+        if isinstance(role, str) and role in {"user", "assistant"} and isinstance(content, str) and content:
             history.append({"role": role, "content": content[:1000]})
     return history[-max(0, int(limit)):]
 
