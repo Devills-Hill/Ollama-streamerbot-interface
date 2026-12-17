@@ -1,3 +1,9 @@
+### December 17, 2026 — Align settings inventory with V1.2 navigation
+
+- [x] Update settings ownership documentation to use Dashboard, Companion, Stream, Models & hardware, Safety & permissions, and System.
+- [x] Clarify master permission switches versus feature-specific configuration so the documented owner is unambiguous.
+- [ ] Complete control-by-control canonical editor audit and deferred browser validation. See ROADMAP_V1.2.md.
+
 ### December 17, 2026 — Centralise cross-workspace panel routing
 
 - [x] Make direct panel links switch the active workspace before showing the target panel.
