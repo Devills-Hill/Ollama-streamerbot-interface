@@ -1,3 +1,8 @@
+## Unreleased — v1.1 transactional model inspection
+
+- Keep the previous successful repository inspection and GGUF selection intact until replacement metadata and any URL-selected GGUF path have been validated.
+- Commit new model details and file options atomically; failed inspection preserves the previous usable selection. Dashboard asset version: `20261217-34`.
+
 ## Unreleased — v1.1 non-destructive model search
 
 - Preserve the last successful repository inspection and GGUF selection when a later search is invalid or fails; replace the inspection only after a successful response.
