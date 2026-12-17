@@ -4,6 +4,7 @@ from headless_chat_history import (
     build_chat_history_entry,
     chat_history_policy,
     decode_chat_history_tail,
+    chat_history_file_sizes,
 )
 
 
@@ -71,3 +72,15 @@ def test_chat_history_entry_bounds_identity_and_content():
     assert build_chat_history_entry("system", "", "", "hidden", 14.0) is None
     assert build_chat_history_entry([], "", "", "malformed role", 14.0) is None
     assert build_chat_history_entry("user", "", "", "   ", 14.0) is None
+
+
+def test_transcript_file_sizes_ignore_symlinks_and_bound_reported_size(tmp_path):
+    active = tmp_path / "chat_history.jsonl"
+    backup = tmp_path / "chat_history.jsonl.1"
+    active.write_bytes(b"active")
+    backup.write_bytes(b"backup")
+    assert chat_history_file_sizes(active, backup) == (6, 6)
+
+    link = tmp_path / "linked-history.jsonl"
+    link.symlink_to(active)
+    assert chat_history_file_sizes(link, tmp_path / "missing.jsonl") == (0, 0)
