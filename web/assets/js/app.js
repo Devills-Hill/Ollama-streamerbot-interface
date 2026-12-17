@@ -70,9 +70,8 @@ function refreshSettingsSearch(){
   if(unique.length>=25)break;
  }
  const openResult=item=>{
-  const link=document.querySelector('[data-workspace-panel-link="'+CSS.escape(item.panel.id)+'"]');
-  if(link)link.click();
-  else{activateTab(item.tab);if(item.panel.id)activateWorkspacePanel(item.panel.id)}
+  activateTab(item.tab);
+  if(item.panel.id)activateWorkspacePanel(item.panel.id);
   window.requestAnimationFrame(()=>{
    const target=item.control||item.panel;
    target.scrollIntoView({behavior:"smooth",block:"center"});
