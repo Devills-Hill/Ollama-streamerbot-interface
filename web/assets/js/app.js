@@ -658,25 +658,26 @@ async function refreshGpuTelemetry(){
  const root=$("hardware-gpu-telemetry");
  try{
   const result=await api("/api/v1/hardware/telemetry");
-  root.replaceChildren();
-  const selected=new Set((detectedHardware&&detectedHardware.desired&&detectedHardware.desired.inference_gpu_uuids)||[]);
-  const gpus=Array.isArray(result.gpus)?result.gpus:[];
+  const metricKeys=["utilization_gpu_pct","memory_used_mb","memory_total_mb","temperature_c","power_draw_w","power_limit_w"];
+  if(!result||!Array.isArray(result.gpus)||result.gpus.some(gpu=>!gpu||typeof gpu.uuid!=="string"||!gpu.uuid||metricKeys.some(key=>gpu[key]!==null&&gpu[key]!==undefined&&!Number.isFinite(gpu[key]))))throw new Error("The GPU telemetry response has an invalid shape.");
+  const fragment=document.createDocumentFragment(),selected=new Set((detectedHardware&&detectedHardware.desired&&Array.isArray(detectedHardware.desired.inference_gpu_uuids)?detectedHardware.desired.inference_gpu_uuids:[]));
+  const gpus=result.gpus;
   if(!gpus.length){
    const empty=document.createElement("p");empty.className="muted";
    empty.textContent="No NVIDIA GPUs are present in the host inventory. Refresh host GPU discovery if this is unexpected.";
-   root.appendChild(empty);
+   fragment.appendChild(empty);
   }
   gpus.forEach(gpu=>{
    const card=document.createElement("article");card.className="card";
    const title=document.createElement("strong");title.textContent=gpu.name||gpu.uuid;card.appendChild(title);
    const usage=document.createElement("p");usage.className="muted";
-   usage.textContent="GPU utilisation: "+(gpu.utilization_gpu_pct===null?"N/A":gpu.utilization_gpu_pct.toFixed(0)+"%")+
-    " · VRAM: "+(gpu.memory_used_mb===null?"N/A":gpu.memory_used_mb.toFixed(0)+" / "+(gpu.memory_total_mb===null?"N/A":gpu.memory_total_mb.toFixed(0))+" MiB");
+   usage.textContent="GPU utilisation: "+(gpu.utilization_gpu_pct==null?"N/A":gpu.utilization_gpu_pct.toFixed(0)+"%")+
+    " · VRAM: "+(gpu.memory_used_mb==null?"N/A":gpu.memory_used_mb.toFixed(0)+" / "+(gpu.memory_total_mb==null?"N/A":gpu.memory_total_mb.toFixed(0))+" MiB");
    card.appendChild(usage);
    const thermal=document.createElement("p");thermal.className="muted";
-   thermal.textContent="Temperature: "+(gpu.temperature_c===null?"N/A":gpu.temperature_c.toFixed(0)+" °C")+
-    " · Power: "+(gpu.power_draw_w===null?"N/A":gpu.power_draw_w.toFixed(1)+" W")+
-    (gpu.power_limit_w===null?"":" / "+gpu.power_limit_w.toFixed(1)+" W");
+   thermal.textContent="Temperature: "+(gpu.temperature_c==null?"N/A":gpu.temperature_c.toFixed(0)+" °C")+
+    " · Power: "+(gpu.power_draw_w==null?"N/A":gpu.power_draw_w.toFixed(1)+" W")+
+    (gpu.power_limit_w==null?"":" / "+gpu.power_limit_w.toFixed(1)+" W");
    card.appendChild(thermal);
    const status=document.createElement("p");status.className="muted";
    status.textContent="Telemetry: "+(gpu.telemetry_status||result.status||"unavailable");
@@ -685,13 +686,14 @@ async function refreshGpuTelemetry(){
    allocation.textContent=selected.has(gpu.uuid)?"Selected for llama.cpp inference":"Not selected for inference · monitor only";
    card.appendChild(allocation);
    const uuid=document.createElement("p");uuid.className="muted";uuid.textContent=gpu.uuid;card.appendChild(uuid);
-   root.appendChild(card);
+   fragment.appendChild(card);
   });
+  root.replaceChildren(fragment);
   announceStatus("hardware-gpu-telemetry-status","Telemetry "+(result.status||"unavailable")+
    (result.age_seconds===null||result.age_seconds===undefined?"":" · sample "+result.age_seconds+"s ago")+
    " · polling every 1s"+(result.error?" · "+result.error:""));
  }catch(error){
-  announceStatus("hardware-gpu-telemetry-status","GPU telemetry unavailable: "+error.message);
+  announceStatus("hardware-gpu-telemetry-status","GPU telemetry unavailable: "+error.message+(root.childElementCount?" The previous telemetry snapshot remains displayed.":""));
  }
 }
 async function refreshHardware(){
