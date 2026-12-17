@@ -725,7 +725,7 @@ async function refreshObsConfig(){
   $("obs-websocket-host").value=result.host||"";
   $("obs-websocket-port").value=String(result.port||4455);
   $("obs-websocket-password").value="";
-  announceStatus("obs-config-status","Saved OBS settings loaded · "+(result.password_configured?"password stored securely":"no password stored")+". Source: "+result.source+".");
+  announceStatus("obs-config-status","Saved OBS settings loaded · "+(result.password_source==="dashboard"?"dashboard password stored securely":result.password_source==="environment"?"environment password fallback configured":"no password stored")+". Source: "+result.source+".");
  }catch(error){announceStatus("obs-config-status","OBS settings unavailable: "+error.message)}
 }
 $("obs-config-refresh").onclick=refreshObsConfig;
