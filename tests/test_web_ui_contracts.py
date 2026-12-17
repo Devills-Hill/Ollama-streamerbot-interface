@@ -423,6 +423,11 @@ class WebUIContractTests(unittest.TestCase):
         for excluded in ("model-download-status", "hardware-gpu-telemetry-status", "dashboard-gpu-status"):
             self.assertIn('"' + excluded + '"', self.app_js)
         self.assertIn('node.setAttribute("aria-atomic","true")', self.ui_core)
+        self.assertIn("function announceStatusNode(node,message)", self.app_js)
+        self.assertIn("announceStatus(id,label)", self.app_js)
+        start = self.app_js.index("function renderEventSubscriptions(){")
+        end = self.app_js.index("\\nfunction refreshNetworkAllowlist", start)
+        self.assertNotRegex(self.app_js[start:end], r"\\bstatus\\.textContent\\s*=")
 
 if __name__ == "__main__":
     unittest.main()
