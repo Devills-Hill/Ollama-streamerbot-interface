@@ -1,3 +1,5 @@
+> December 17, 2026 analytics rendering refinement: construct metric cards and daily output off-DOM, then commit both together only after the complete report has been formatted. A malformed/partial response therefore cannot replace the last successful visible report or its CSV export source. This remains source-only; browser/API acceptance is deferred.
+
 ### December 17, 2026 — Make analytics refresh state explicit
 
 - [x] Mark the analytics workspace busy during retrieval and prevent overlapping refreshes or period changes while a request is active.
