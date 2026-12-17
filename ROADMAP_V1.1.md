@@ -1405,3 +1405,10 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Rebuild search indexing around workspace panels, labels, descriptions, headings and controls; route matches directly to the matching control/panel.
 - [x] Add listbox semantics, keyboard result traversal, Escape clearing and outside-click dismissal.
 - [x] Add source-level UI contract coverage; browser verification remains outstanding.
+
+
+### December 17, 2026 — Search index completeness
+
+- [x] Include controls without HTML IDs, and match multi-word queries token-by-token across labels, accessible names, descriptions and panel headings.
+- [x] Add a workspace-level fallback for matching explanatory text; keep direct navigation to control or panel.
+- [ ] Browser acceptance and automated regression execution remain outstanding.
