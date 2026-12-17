@@ -2733,3 +2733,11 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 - [x] Preserve `nr5-data` and `nr5-models` named volumes and the `nr5-internal` network key to avoid creating empty storage or copying large model files during upgrade.
 - [x] Document the storage compatibility boundary and add unexecuted source contracts for container/volume naming and updater fallback.
 - [ ] CSS cascade consolidation remains open until the cascade can be reviewed in the actual desktop/tablet/mobile layouts; testing and browser acceptance remain postponed by instruction.
+
+### December 17, 2026 — Dashboard announcement consistency
+
+- [x] Route all 209 ID-addressed dashboard status text assignments through the shared accessible announcement helper.
+- [x] Move event-catalog filter/bulk-action and connection-state feedback onto the same announcement path.
+- [x] Add atomic polite announcements while excluding rapidly changing download progress and GPU telemetry from additional announcements.
+- [x] Add source-contract coverage for the shared status-rendering boundary; tests remain unexecuted.
+- [ ] Continue remaining non-ID-addressed result/validation renderer review. CSS cascade consolidation and all visual/keyboard acceptance remain open; no tests, builds or browser checks were run.
