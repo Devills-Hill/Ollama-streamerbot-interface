@@ -18,61 +18,58 @@ async function api(path,options={}){
 window.LocalCastModelManager.configure({api,getElement:$,announceStatus});
 window.LocalCastEventSubscriptions.configure({getElement:$,announceStatus,announceStatusNode});
 
+function showWorkspacePanel(target){
+  if(!target||!target.hasAttribute("data-workspace-panel"))return;
+  const tab=target.dataset.tabSection;
+  document.querySelectorAll('[data-tab-section="'+tab+'"][data-workspace-panel]').forEach(panel=>{panel.hidden=panel!==target});
+  document.querySelectorAll("[data-workspace-panel-link]").forEach(button=>{
+   const selected=button.dataset.workspacePanelLink===target.id;
+   button.classList.toggle("active",selected);
+   button.setAttribute("aria-current",selected?"page":"false");
+  });
+  if(tab==="system"){
+   const intro=document.getElementById("system-page-intro");
+   const eyebrow=intro&&intro.querySelector(".system-eyebrow");
+   const heading=intro&&intro.querySelector("h2");
+   const description=intro&&intro.querySelector("p");
+   const link=document.querySelector('[data-workspace-panel-link="'+target.id+'"]');
+   const group=link&&link.closest(".system-nav-group");
+   const category=group&&group.querySelector("span");
+   const title=link?link.textContent.trim():(target.querySelector(":scope > h2")?.textContent.trim()||"System");
+   const detail=target.querySelector(":scope > p.muted");
+   if(eyebrow)eyebrow.textContent="SYSTEM / "+(category?category.textContent.trim():"WORKSPACE");
+   if(heading)heading.textContent=title;
+   if(description)description.textContent=detail?detail.textContent.trim():"Manage this LocalCast AI workspace.";
+  }
+  sessionStorage.setItem("nr5-active-workspace-panel-"+tab,target.id);
+}
 function activateWorkspacePanel(id){
- const target=document.getElementById(id);
- if(!target||!target.hasAttribute("data-workspace-panel"))return;
- const tab=target.dataset.tabSection;
- document.querySelectorAll('[data-tab-section="'+tab+'"][data-workspace-panel]').forEach(panel=>{panel.hidden=panel!==target});
- document.querySelectorAll("[data-workspace-panel-link]").forEach(button=>{
-  const selected=button.dataset.workspacePanelLink===target.id;
-  button.classList.toggle("active",selected);
-  button.setAttribute("aria-current",selected?"page":"false");
- });
- if(tab==="system"){
-  const intro=document.getElementById("system-page-intro");
-  const eyebrow=intro&&intro.querySelector(".system-eyebrow");
-  const heading=intro&&intro.querySelector("h2");
-  const description=intro&&intro.querySelector("p");
-  const link=document.querySelector('[data-workspace-panel-link="'+target.id+'"]');
-  const group=link&&link.closest(".system-nav-group");
-  const category=group&&group.querySelector("span");
-  const title=link?link.textContent.trim():(target.querySelector(":scope > h2")?.textContent.trim()||"System");
-  const detail=target.querySelector(":scope > p.muted");
-  if(eyebrow)eyebrow.textContent="SYSTEM / "+(category?category.textContent.trim():"WORKSPACE");
-  if(heading)heading.textContent=title;
-  if(description)description.textContent=detail?detail.textContent.trim():"Manage this LocalCast AI workspace.";
- }
- sessionStorage.setItem("nr5-active-workspace-panel-"+tab,target.id);
+  const target=document.getElementById(id);
+  if(!target||!target.hasAttribute("data-workspace-panel"))return;
+  activateTab(target.dataset.tabSection,id);
 }
-function activateTab(name){
- const allowed=["dashboard","companion","stream","models","safety","system"];
- const active=allowed.includes(name)?name:"dashboard";
- document.querySelectorAll("[data-tab-section]").forEach(section=>{section.hidden=section.dataset.tabSection!==active});
- const dashboard=document.getElementById("dashboard");
- if(dashboard)dashboard.classList.toggle("system-nav-active",active==="system");
- document.querySelectorAll("[data-tab-button]").forEach(button=>{
-  const selected=button.dataset.tabButton===active;
-  button.classList.toggle("active",selected);
-  button.setAttribute("aria-selected",String(selected));
-  button.tabIndex=selected?0:-1;
- });
- const defaults={dashboard:"live-dashboard",companion:"personality-controls",stream:"system-connection-settings",models:"model-download-url",safety:"system-central-permissions-and-outbound-controls",system:"system-configuration-overview"};
- const saved=sessionStorage.getItem("nr5-active-workspace-panel-"+active);
- const savedPanel=saved?document.getElementById(saved):null;
- const restored=savedPanel&&savedPanel.hasAttribute("data-workspace-panel")&&savedPanel.dataset.tabSection===active?saved:defaults[active];
- activateWorkspacePanel(restored);
- sessionStorage.setItem("nr5-active-tab",active);
+function activateTab(name,targetId){
+  const aliases={personality:"companion",memory:"companion",streamerbot:"stream"};
+  const requested=aliases[name]||name;
+  const allowed=["dashboard","companion","stream","models","safety","system"];
+  const active=allowed.includes(requested)?requested:"dashboard";
+  document.querySelectorAll("[data-tab-section]").forEach(section=>{section.hidden=section.dataset.tabSection!==active});
+  const dashboard=document.getElementById("dashboard");
+  if(dashboard)dashboard.classList.toggle("system-nav-active",active==="system");
+  document.querySelectorAll("[data-tab-button]").forEach(button=>{
+   const selected=button.dataset.tabButton===active;
+   button.classList.toggle("active",selected);
+   button.setAttribute("aria-selected",String(selected));
+   button.tabIndex=selected?0:-1;
+  });
+  const defaults={dashboard:"live-dashboard",companion:"personality-controls",stream:"system-connection-settings",models:"model-download-url",safety:"system-central-permissions-and-outbound-controls",system:"system-configuration-overview"};
+  const requestedPanel=targetId?document.getElementById(targetId):null;
+  const saved=sessionStorage.getItem("nr5-active-workspace-panel-"+active);
+  const savedPanel=saved?document.getElementById(saved):null;
+  const restored=requestedPanel&&requestedPanel.hasAttribute("data-workspace-panel")&&requestedPanel.dataset.tabSection===active?targetId:(savedPanel&&savedPanel.hasAttribute("data-workspace-panel")&&savedPanel.dataset.tabSection===active?saved:defaults[active]);
+  showWorkspacePanel(document.getElementById(restored));
+  sessionStorage.setItem("nr5-active-tab",active);
 }
-document.querySelectorAll("[data-workspace-panel-link]").forEach(button=>{
- button.addEventListener("click",()=>{
-  const id=button.dataset.workspacePanelLink;
-  const panel=document.getElementById(id);
-  if(!panel)return;
-  activateTab(panel.dataset.tabSection);
-  activateWorkspacePanel(id);
-  window.scrollTo({top:0,behavior:"smooth"});
- });
-});
 window.LocalCastSettingsSearch.init({activateTab,activateWorkspacePanel});
 
 function status(id,connected){window.LocalCastUI.setStatus(id,connected?"Connected":"Unavailable",connected?"ok":"bad")}
@@ -1016,7 +1013,7 @@ $("setup-inference-test").onclick=async()=>{
  try{const result=await api("/api/v1/personality/preview",{method:"POST",body:JSON.stringify({message:"For the setup check, introduce yourself in one short, friendly sentence."})});$("setup-inference-result").textContent=result.preview+"\n\nModel: "+result.model;announceStatus("setup-inference-status","Local inference preview completed. Nothing was sent to chat.")}
  catch(error){$("setup-inference-result").textContent="Local inference preview failed: "+error.message;announceStatus("setup-inference-status","Local inference preview failed: "+error.message)}
 };
-$("setup-offline-test").onclick=()=>activateTab("system");
+$("setup-offline-test").onclick=()=>activateTab("safety");
 $("setup-event-preview").onclick=async()=>{
  $("setup-event-preview-result").textContent="Generating a synthetic OBS scene-change reaction locally; no event will be sent to Streamer.bot…";announceStatus("setup-event-preview-status","Generating an offline event-reaction preview…");
  try{
@@ -1123,7 +1120,7 @@ async function refreshCapabilities(){
    const compatibility=document.createElement("p");compatibility.className="muted";compatibility.textContent="Compatible app versions: "+((item.compatibility&&item.compatibility.minimum_app_version)||"unknown")+" – "+((item.compatibility&&item.compatibility.maximum_app_version)||"unknown");card.appendChild(compatibility);
    const health=document.createElement("p");health.className="muted";health.textContent="Health: "+(item.health||"unknown")+" · "+(item.configured?"configured":"not configured");card.appendChild(health);
    if(item.last_successful_operation){const last=document.createElement("p");last.className="muted";last.textContent="Last successful operation: "+item.last_successful_operation;card.appendChild(last)}
-   const control=item.control||"System";const action=document.createElement("button");action.className="secondary";action.textContent="Open "+control;action.onclick=()=>activateTab(control==="Models"?"models":control==="Streamer.bot"?"streamerbot":"system");card.appendChild(action);
+   const control=item.control||"System";const action=document.createElement("button");action.className="secondary";action.textContent="Open "+control;action.onclick=()=>activateTab(control==="Models"?"models":control==="Streamer.bot"?"stream":"system");card.appendChild(action);
    fragment.appendChild(card);
   });
   $("capabilities-discovered").textContent="Streamer.bot discovery: "+result.discovery_status+"\nDiscovered capability names: "+(result.discovered_capability_names||[]).join(", ");
@@ -1188,7 +1185,7 @@ async function refreshEmergencyStop(){
  }catch(error){announceStatus("emergency-stop-status","Status unavailable: "+error.message+" The previous emergency-stop state remains displayed.")}
 }
 $("emergency-stop-refresh").onclick=refreshEmergencyStop;
-$("emergency-stop-open").onclick=()=>activateTab("system");
+$("emergency-stop-open").onclick=()=>activateTab("safety");
 $("emergency-stop-toggle").onclick=async()=>{
  const enabled=!emergencyStopEnabled;
  const phrase=enabled?"ENABLE EMERGENCY STOP":"CLEAR EMERGENCY STOP";
