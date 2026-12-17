@@ -1,3 +1,9 @@
+## Unreleased — v1.1 System workspace result-state hardening
+
+- System workspace refreshes now validate analytics, backups, profiles, permissions, backup schedules, diagnostics and capability responses before changing visible state.
+- Configuration overview, setup checklist and advanced-settings inventory refreshes preserve the last successful display (and pending settings edits) when requests fail or return malformed data; loading state is exposed to assistive technology.
+- Dashboard asset version: `20261217-40`.
+
 ## Unreleased — v1.1 viewer-memory refresh accessibility
 
 - Viewer profile, digest and fact/provenance result regions now expose `aria-busy` throughout refresh requests and clear it on success, failure and invalid input, while retaining the last successful data.
