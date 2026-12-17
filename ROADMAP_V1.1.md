@@ -1508,3 +1508,10 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Extract the Docker runtime's transient stream-context reset into `headless_stream_lifecycle.py`; conversation history is cleared only when the existing explicit flag requests it.
 - [x] Add unexecuted lifecycle contracts for both layers.
 - [ ] Continue the production runtime's connection-state and queue/event orchestration decomposition. Validation remains postponed.
+
+### December 17, 2026 — Headless connection transition policy
+
+- [x] Move pure connection-status classification to `headless_connection_policy.py`; state mutation and lifecycle side effects remain in `HeadlessChatbotRuntime`.
+- [x] Preserve reconnect invalidation semantics when Streamer.bot has already cleared its transport connected flag.
+- [x] Add unexecuted connection transition contracts.
+- [ ] Continue production event-consumer and queue decomposition. Validation remains postponed.
