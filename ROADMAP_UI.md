@@ -1,3 +1,15 @@
+### December 17, 2026 — System and setup result-state hardening
+
+- [x] Validate analytics envelopes before updating totals/daily output or settings; retain the last successful report on malformed/failed refresh.
+- [x] Validate backup inventory entries before committing a replacement list.
+- [x] Render configuration overview into a detached fragment and commit only after a valid response; preserve the last successful overview and expose `aria-busy`.
+- [x] Validate settings inventory and compatibility warnings together before replacing settings; preserve pending edits on failure and expose `aria-busy`.
+- [x] Validate profiles, central permissions and backup-schedule responses before changing visible controls; construct profile options off-DOM.
+- [x] Validate diagnostics and capability response contracts before committing output; preserve prior results on failures.
+- [x] Make setup preflight transactional, validate step/warning fields, preserve the previous checklist on failure, and announce busy state on the actual wizard panel.
+- [x] Refresh dashboard assets to `20261217-40`.
+- [ ] UI-04's complete cross-workspace state audit, UI-06's full semantic/keyboard/contrast audit and UI-07's long-page information-hierarchy cleanup remain in progress. Browser/assistive-technology acceptance remains deferred; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Viewer-memory busy-state semantics
 
 - [x] Expose and clear `aria-busy` for viewer profiles, conversation digests and fact/provenance refreshes, including failure and invalid-input paths.
