@@ -2724,3 +2724,12 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 - [ ] Complete the non-destructive Docker container/volume naming migration design and careful CSS cascade consolidation. All automated validation, builds, browser acceptance and deployment remain postponed.
 - [x] Add source contracts ensuring the retired module stays a notice-only entrypoint and README migration guidance does not resurrect it as a runtime.
 - [x] Add a repository-wide source contract preventing Python production modules from importing the retired desktop runtime.
+
+### December 17, 2026 — Docker identity transition
+
+- [x] Rename the Compose backend and inference containers to `localcast-ai-web` and `localcast-ai-llama`.
+- [x] Update startup and inference health checks to use the new container names.
+- [x] Update the release updater to recognise either the new backend name or the legacy backend name before replacement, while health-checking the new service after Compose recreation.
+- [x] Preserve `nr5-data` and `nr5-models` named volumes and the `nr5-internal` network key to avoid creating empty storage or copying large model files during upgrade.
+- [x] Document the storage compatibility boundary and add unexecuted source contracts for container/volume naming and updater fallback.
+- [ ] CSS cascade consolidation remains open until the cascade can be reviewed in the actual desktop/tablet/mobile layouts; testing and browser acceptance remain postponed by instruction.
