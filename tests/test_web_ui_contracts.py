@@ -435,6 +435,13 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn('This repository is not public. The dashboard downloader only downloads public GGUF repositories.', self.app_js)
         self.assertIn('A download is already in progress. Wait for it to finish or cancel it before starting another.', self.app_js)
 
+    def test_advanced_settings_explain_read_only_and_pending_reset_controls(self):
+        self.assertIn('const updateControlHelp=()=>{const resetPending=pendingSettingResets.has(item.key)', self.app_js)
+        self.assertIn('Read-only here. Manage this setting in the Streamer.bot tab.', self.app_js)
+        self.assertIn('This setting will use its runtime default when the pending changes are saved.', self.app_js)
+        self.assertIn('control.setAttribute("aria-describedby",controlHelp.id)', self.app_js)
+        self.assertIn("updateControlHelp();renderConfigurationOverview()", self.app_js)
+
     def test_model_download_help_tracks_the_current_download_state(self):
         self.assertIn("const downloadHelp=active?", self.app_js)
         self.assertIn('!selectedModelDetails?"Inspect a public repository and select a GGUF file to enable downloading."', self.app_js)
