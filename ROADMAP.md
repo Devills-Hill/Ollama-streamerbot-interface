@@ -2568,3 +2568,10 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 - [x] Move global search dropdown and result-row styling into `web/assets/css/settings-search.css`, loaded after the shared application stylesheet.
 - [x] Remove the duplicate/overlapping search-results declarations from the main stylesheet and update asset documentation and source contracts.
 - [ ] CSS cascade consolidation outside the search component remains implementation work; visual acceptance remains postponed.
+
+### December 17, 2026 — Addressed-chat trigger policy extraction
+
+- [x] Move exact bot-mention and reply-target trigger decisions into `chat_trigger_policy.py`, separate from queue management and stateful runtime effects.
+- [x] Preserve exact mention-token matching, reply-target fallback, bot-reply triggering and viewer-reply activity classification; keep compatibility helpers available.
+- [x] Add focused trigger-policy contract coverage without executing it.
+- [ ] Continue separating the remaining stateful event lifecycle and reply-queue orchestration, then migrate production imports before retiring the compatibility module. No tests, builds, browser checks or deployments were run.
