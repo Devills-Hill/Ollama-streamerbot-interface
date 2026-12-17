@@ -1,3 +1,8 @@
+## Unreleased — v1.1 stopped-runtime dashboard compatibility
+
+- Live dashboard validation now accepts the valid pre-start backend snapshot where recent activity is omitted, while validating activity entries whenever supplied.
+- Dashboard asset version: `20261217-56`.
+
 ## Unreleased — v1.1 live dashboard payload validation
 
 - Live dashboard refresh now validates nested runtime activity/log entries, llama model inventory and Streamer.bot reachability before rendering; malformed payloads retain the previous dashboard view.
