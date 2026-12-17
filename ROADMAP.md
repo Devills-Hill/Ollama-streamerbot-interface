@@ -1,3 +1,9 @@
+### December 17, 2026 — Consolidated roadmap ownership
+
+- [x] Merged every distinct section from `ROADMAP.md` into `ROADMAP_V1.1.md`; existing V1.1 sections were retained and duplicate headings were not re-added.
+- [x] `ROADMAP_V1.1.md` is the canonical combined development roadmap going forward; this file remains the historical source roadmap.
+- [ ] Continue tracking implementation and acceptance in the consolidated V1.1 roadmap. No GitHub Actions used.
+
 ### December 17, 2026 — Exercise restore transaction rollback
 
 - [x] Add a failure-injection regression that aborts snapshot installation after the current data has been staged.
