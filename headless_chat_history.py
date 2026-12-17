@@ -1,4 +1,4 @@
-"""Pure transcript policy and record-shaping helpers for the headless runtime."""
+"""Transcript policy, record-shaping, and bounded file-diagnostic helpers."""
 
 import json
 import os
