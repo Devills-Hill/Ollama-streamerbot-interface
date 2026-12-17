@@ -1439,7 +1439,7 @@ $("profile-select").onchange=async()=>{
  }
  profileEditorSelectedId=nextId;
  if(nextId)await loadSelectedProfile({discard:true});
- else{profileLoadRequest++;$("profile-name").value="";$("profile-json").value="";profileEditorBaseline=null;renderProfileEditorState()}
+ else{profileLoadRequest++;$("profile-name").value="";$("profile-json").value="";profileEditorBaseline=profileEditorValue();profileEditorHasLoaded=false;renderProfileEditorState()}
 };
 let profileEditorSelectedId="";
 $("profile-load").onclick=()=>loadSelectedProfile();
@@ -1458,6 +1458,7 @@ $("profile-create").onclick=async()=>{
 };
 $("profile-update").onclick=async()=>{
  const id=$("profile-select").value;if(!id){announceStatus("profiles-status","Select a profile first.");return}
+ if(profileEditorDirty()&&!await confirmProfileEditorDiscard("Update the selected saved profile from current settings"))return;
  setProfileOperationBusy(true);
  try{
   const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"update",profile_id:id,name:$("profile-name").value})});
@@ -1471,6 +1472,7 @@ $("profile-update").onclick=async()=>{
 };
 $("profile-duplicate").onclick=async()=>{
  const id=$("profile-select").value;if(!id){announceStatus("profiles-status","Select a profile first.");return}
+ if(profileEditorDirty()&&!await confirmProfileEditorDiscard("Duplicate the selected saved profile"))return;
  setProfileOperationBusy(true);
  try{
   const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"duplicate",profile_id:id,name:$("profile-name").value})});
@@ -1508,7 +1510,7 @@ $("profile-delete").onclick=async()=>{
  if(confirmation!=="DELETE PROFILE "+id){announceStatus("profiles-status","Profile deletion cancelled.");return}
  setProfileOperationBusy(true);
  try{
-  const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"delete",profile_id:id,confirmation}));
+  const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"delete",profile_id:id,confirmation})});
   if(result?.deleted!==true||result.profile_id!==id)throw new Error("The server did not confirm deletion of the selected profile.");
   profileEditorSelectedId="";$("profile-select").value="";$("profile-name").value="";$("profile-json").value="";profileEditorBaseline=profileEditorValue();profileEditorHasLoaded=false;
   await refreshProfiles({discard:true});announceStatus("profiles-status","Selected saved profile deleted. No current settings were changed.");
@@ -1517,9 +1519,10 @@ $("profile-delete").onclick=async()=>{
 };
 $("profile-export").onclick=async()=>{
  const id=$("profile-select").value;if(!id){announceStatus("profiles-status","Select a profile first.");return}
+ if(profileEditorDirty()&&!await confirmProfileEditorDiscard("Export the selected saved profile into the JSON editor"))return;
  setProfileOperationBusy(true);
  try{
-  const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"export",profile_id:id}));
+  const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"export",profile_id:id})});
   if(!result?.profile)throw new Error("The server returned no profile to export.");
   $("profile-json").value=JSON.stringify(result.profile,null,2);acceptProfileEditorState();
   announceStatus("profiles-status","Secret-free export loaded into the JSON editor. Copy it or edit/import it; export does not modify the saved profile.");
