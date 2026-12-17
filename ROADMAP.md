@@ -1,3 +1,8 @@
+### December 17, 2026 — Final System and dashboard refresh hardening
+
+- [x] Validate update, capability discovery, emergency-stop, character continuity and live dashboard response contracts before committing visible state.
+- [x] Retain previous successful reports, action options and safety state when a refresh fails or is malformed; refresh assets to `20261217-51`.
+
 ### December 17, 2026 — Source-level UI audit reconciliation
 
 - [x] Documented intentional remaining CSS selector variants and confirmed no exact duplicate rules remain.
