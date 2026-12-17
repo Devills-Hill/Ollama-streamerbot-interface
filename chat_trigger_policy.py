@@ -10,7 +10,7 @@ def evaluate_chat_trigger(
     text: str, bot_login: str, reply: Any,
 ) -> dict[str, Any]:
     """Describe mention/reply routing without touching runtime state or queues."""
-    bot = str(bot_login or "").strip().lstrip("@").casefold()
+    bot = str(bot_login or "").strip().lstrip("@").lower()
     reply_data = reply if isinstance(reply, dict) else {}
     target = reply_target_login(reply_data)
     mentioned = message_mentions_bot(text, bot)
