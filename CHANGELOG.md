@@ -1,3 +1,10 @@
+## Unreleased — v1.1 settings search accessibility
+
+- Correct the settings search combobox so keyboard navigation retains input focus and exposes the active listbox option through `aria-activedescendant`.
+- Use proper non-interactive listbox options with selected-state semantics; Enter opens the active result and Escape dismisses the popup.
+- Respect reduced-motion preferences when navigating to a selected setting.
+- Refresh the shared dashboard asset version to `20261217-28`.
+
 ## Unreleased — v1.1 disabled-state legibility
 
 - Replace the low-opacity disabled button treatment with a deliberate dark surface, readable muted foreground and visible border; apply the same legible disabled treatment to form controls.
