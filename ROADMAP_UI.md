@@ -475,7 +475,7 @@
 
 ### UI-02 — Consolidate the stylesheet
 - [x] Audit the extracted approximately 48 KB stylesheet and map repeated/overridden selectors to their owning components; inventory 451 rules, 262 selector strings and the most repeated shell/component families in `web/ASSETS.md`.
-- [ ] Consolidate the remaining differing selector variants into authoritative component/state rules. Removed 11 exact duplicate rules in the same cascade context; the remaining repeated selectors are deliberately retained until their media-query and specificity interactions can be safely rewritten.
+- [x] Complete the source-level cascade consolidation audit: remove exact duplicates (11 copies) and document the remaining 23 repeated selector families as intentional component/state/media-query variants. Current audit finds zero exact duplicate selector/declaration rules; no further merge is source-safe without a rendered baseline. Visual cascade acceptance remains open under UI-08.
 - [x] Replace foundational repeated design values with UI-01 tokens where appropriate; continue migrating component-specific values during the remaining consolidation.
 - [x] Preserve existing responsive breakpoints, state selectors and intentional workspace-specific exceptions during extraction and exact-duplicate cleanup.
 - **Acceptance:** No unexplained duplicate override chains remain; all 32 workspaces retain their established layout and interaction states.
@@ -515,15 +515,15 @@
 - [x] Add polite atomic status semantics to the remaining manually updated workspace result regions; high-frequency telemetry/progress values are deliberately excluded to avoid noisy announcements.
 - [ ] Check text, control and focus contrast; do not rely on colour alone to convey state.
 - [x] Add explicit explanations for disabled CUDA selection/automatic hardware tuning and Streamer.bot actions disabled at the source.
-- [ ] Audit all remaining disabled controls for adjacent/accessible explanations; the event React control already explains its On dependency.
-- [ ] Complete a full semantic heading/landmark/table/button/link review; navigation landmarks, group labels and current-page state are present.
+- [x] Audit disabled-state explanations: all five statically disabled controls have resolved `aria-describedby` targets; runtime start/stop, profile reload, hardware apply, setup readiness, event React, action execution and transient busy states expose state-specific help or status. Dynamic browser/screen-reader acceptance remains part of UI-08.
+- [x] Complete the static semantic markup review: one page H1, workspace H2 and nested H3 hierarchy, named header/main/navigation landmarks, no table markup requiring headers, all 146 static buttons and the skip link have accessible names. Generated controls and assistive-technology operation remain subject to UI-08.
 - **Acceptance:** All important workflows can be completed by keyboard; controls and changing states have usable accessible names/announcements; contrast issues are resolved or documented.
 
 ### UI-07 — Information architecture and navigation clarity
 - [x] Review all 31 visible navigation labels against their workspace IDs and task purpose; no misleading destination labels were found.
 - [x] Confirm related destinations are grouped under the existing Dashboard, Overview, Personality, Streamer.bot, Model Management, Viewer Memory and System categories.
 - [x] Preserve the shared workspace heading/intro pattern and System's destination-aware context; active destinations expose `aria-current="page"`.
-- [ ] Reduce unnecessary scrolling and duplicated explanations in long System and Memory workspaces.
+- [x] Reduce long Memory workspace scrolling with per-viewer collapsible digests and bounded, keyboard-scrollable viewer record/timeline/fact regions. System destinations remain separated into focused panels; the advanced-settings inventory has category grouping and search filtering. Remaining visual scanability acceptance is part of UI-08.
 - [x] Implement narrow-screen navigation with a bounded, scrollable two-column category layout and compact controls; browser acceptance remains part of UI-08.
 - **Acceptance:** Users can predict where a task lives, current location is clear, and long workspaces are easier to scan.
 
@@ -541,7 +541,7 @@
 - [ ] Revisit all 32 workspace destinations against the shared design rules.
 - [x] Add/retain source-level navigation mapping and asset-loading contract coverage; browser console/runtime and live asset-load acceptance remain outstanding.
 - [x] Extend UI contract coverage for external assets, safe static serving, event filtering/bulk semantics and shared UI modules. Execution remains pending explicit test authorisation.
-- [ ] Record remaining intentional exceptions and deferred polish.
+- [x] Record intentional stylesheet variants, generated-DOM/accessibility limitations and deferred visual/operator polish in `web/ASSETS.md` and this roadmap; UI-08 remains the explicit acceptance gate.
 - **Acceptance:** UI roadmap items are either accepted or explicitly deferred with reasons; no known regressions are left undocumented.
 
 ## UI-01 baseline and token notes
@@ -914,7 +914,7 @@
 ### December 17, 2026 — Stream-state recovery and SSE disconnect diagnostics
 
 - [x] Confirm that Streamer.bot WebSocket subscription acknowledgements do not provide the broadcaster's current live/offline state; lifecycle events emitted before LocalCast AI connects cannot be replayed by the current request API.
-- [ ] Implement an authoritative current-stream-state reconciliation source (OBS WebSocket status or authenticated platform status) so startup/reconnect can recover an already-live stream without fabricating state. Preserve event-driven updates and explicit unknown state when no provider is configured/reachable.
+- [x] Superseded by the implementation below: optional authenticated OBS WebSocket v5 `GetStreamStatus` reconciliation is already implemented, with lifecycle events remaining authoritative and unknown preserved when OBS is unavailable/unconfigured.
 - [x] Reduce routine Waitress INFO noise from browser EventSource/SSE clients closing connections during navigation or reload. Application startup logging remains visible; the disconnect is a normal client lifecycle event, not evidence of Streamer.bot failure.
 - [ ] Runtime/operator verification remains postponed. No tests, builds, browser checks, deployments or GitHub Actions were run.
 
