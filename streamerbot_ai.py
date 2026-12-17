@@ -51,6 +51,7 @@ from event_policy import (increment_event_type_count as update_event_type_counts
                           stable_event_key as build_stable_event_key)
 from event_dispatch_policy import classify_incoming_event
 from chat_event_payload import parse_chat_event_payload
+from chat_trigger_policy import evaluate_chat_trigger
 from llama_runtime import (build_model_evaluation_command, llama_chat_completion,
                          llama_response_text, llama_smoke_test)
 
@@ -1663,15 +1664,11 @@ class Chatbot(PersonalityEngine, StreamerBotProtocol, ViewerMemory):
             return
         self.record_chat_activity()
 
-        mentioned = self.message_mentions_bot(text, bot_login)
-        if not isinstance(reply, dict):
-            reply = {}
-        reply_login = self.reply_target_login(reply)
-        is_reply_to_bot = reply_login == bot_login
-        is_reply_to_viewer = bool(reply_login and reply_login != bot_login)
+        trigger = evaluate_chat_trigger(text, bot_login, reply, login)
+        is_reply_to_viewer = trigger["is_reply_to_viewer"]
         if is_reply_to_viewer:
             self.record_viewer_reply()
-        if mentioned or is_reply_to_bot:
+        if trigger["should_trigger"]:
             self._remember_stream_topics(text)
             self._remember_stream_thread(text)
             self._remember_stream_question(text)
