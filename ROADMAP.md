@@ -1,3 +1,5 @@
+> **V1.1 release readiness:** README connection/hardware navigation and telemetry cadence were reconciled with the current dashboard on December 17, 2026. See [ROADMAP_V1.1.md](ROADMAP_V1.1.md) for remaining implementation and deferred acceptance gates.
+
 > **Version 1.2 UI/UX scope:** The consolidated usability, navigation, setup, accessibility and dashboard improvement plan is tracked in [ROADMAP_V1.2.md](ROADMAP_V1.2.md). Keep this roadmap aligned with that scope; implementation and acceptance status must be reflected in the v1.2 document.
 
 - [x] Remove stale event-settings save/load references to controls now owned by Central Permissions and Guarded Actions; those pages are the sole editors.
