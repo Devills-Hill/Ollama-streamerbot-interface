@@ -188,7 +188,7 @@
 - [x] Extract CSS and JavaScript into ordered static assets; add safe backend asset serving and document the asset structure.
 - [x] Implement shared workspace styling/focus/status hooks and Events & reactions search, filtering and confirmed source-scoped listen controls. Bulk changes preserve React preferences and guidance.
 - [x] Remove exact duplicate stylesheet rules and add static UI contract coverage for the new asset and event behaviour.
-- [ ] Remaining: finish differing CSS override consolidation, full accessibility/status audit, and operator/browser visual acceptance across all workspaces and viewport sizes. No tests, builds, browser checks, deployments or GitHub Actions were run.
+- [x] Source-side CSS consolidation and accessibility/status inventory were completed in the later whole-dashboard review below: obsolete layout generations removed, remaining variants mapped to their owning contexts, and all visible controls have accessible names. Operator/browser visual acceptance remains deferred; no tests, builds, browser checks, deployments or GitHub Actions were run.
 - Detailed status: [`ROADMAP_UI.md`](ROADMAP_UI.md).
 
 
@@ -1406,7 +1406,7 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Document the supported Docker-only application and the retained one-time migration path.
 - [x] Migrate tests/domain helpers off `streamerbot_ai.py` and retire the legacy module to a notice-only entrypoint; `headless_runtime.py` remains the supported production runtime.
 - [x] Add source-level retirement regression coverage for the installer, launcher, Docker entrypoint and retained migration path; tests have not been run.
-- [ ] Finish the repository-wide stale-reference audit across historical documentation and internal compatibility keys; preserve upgrade-sensitive storage/environment aliases where required.
+- [x] Repository-wide active documentation and compatibility-key audit completed in the December 17 source closure entries below. Historical references remain labelled as history; upgrade-sensitive storage/environment aliases are documented and preserved. Clean-install/operator acceptance remains deferred.
 - [x] Preserve persistent Docker volumes and original desktop settings/model files.
 
 **Status (superseded by the December 17 runtime-retirement entry below):** The desktop GUI, Tkinter imports and installation paths are removed. `streamerbot_ai.py` is now a notice-only retired entrypoint; the supported production runtime is `webapp.py` plus `headless_runtime.py`. `migrate-desktop.sh` remains as a deliberate one-time data-compatibility path; it replaces destination settings and requires a backup of existing Docker data. No tests, builds, deployment or GitHub Actions were run.
@@ -1627,7 +1627,7 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 
 - [x] Move global search dropdown and result-row styling into `web/assets/css/settings-search.css`, loaded after the shared application stylesheet.
 - [x] Remove the duplicate/overlapping search-results declarations from the main stylesheet and update asset documentation and source contracts.
-- [ ] CSS cascade consolidation outside the search component remains implementation work; visual acceptance remains postponed.
+- [x] Superseded base, sidebar and navigation CSS generations were removed in the later stylesheet consolidation. Remaining variants are intentional responsive/state/component overrides; browser visual acceptance remains postponed.
 
 ### December 17, 2026 — Addressed-chat trigger policy extraction
 
@@ -1788,20 +1788,20 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Migrate event-catalog and connection-state status updates; announcements are atomic.
 - [x] Exclude high-frequency download progress and GPU telemetry from additional live announcements.
 - [x] Add an unexecuted source contract for the renderer boundary.
-- [ ] Remaining result/validation/loading review, CSS cascade consolidation and operator/browser acceptance are still open. No tests, builds or browser checks were run.
+- [x] Source-level result/loading/status and CSS ownership review completed in the subsequent dashboard source audit. Remaining visual, keyboard and runtime acceptance is validation-only; no tests, builds or browser checks were run.
 
 ### December 17, 2026 — Status renderer source review
 
 - [x] Complete the ID-addressed status renderer migration and event/connection feedback migration to the shared atomic announcement helper.
 - [x] Source-inspect visible static control labels; remaining unlabeled textareas are hidden JSON backing fields.
-- [ ] Disabled-control explanation and full semantic/contrast/browser acceptance remain open. No tests or builds were run.
+- [x] Disabled-control explanations were added in the subsequent hardware, Streamer.bot and model/setup follow-ups. Remaining semantic, contrast and browser acceptance is validation-only; no tests or builds were run.
 
 ### December 17, 2026 — Disabled-control guidance
 
 - [x] Explain CUDA unavailability and automatic hardware-control locking in the Hardware workspace.
 - [x] Explain why Streamer.bot actions marked disabled cannot be selected.
 - [x] Add source-contract coverage; execution remains postponed.
-- [ ] Remaining disabled-control, semantic, contrast and operator/browser acceptance remain open.
+- [x] Source-level disabled-control guidance is complete in the subsequent model/setup follow-up. Semantic, contrast and operator/browser acceptance remain deferred validation.
 
 ### December 17, 2026 — Safe stylesheet token migration
 
@@ -1834,7 +1834,7 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Link setup completion/reopen actions to the current setup status.
 - [x] Link manual hardware controls to the automatic-tuning/CUDA availability explanation.
 - [x] Add source-contract coverage; no tests or browser checks were run.
-- [ ] Remaining disabled-state, semantic, contrast and keyboard/browser acceptance remains open.
+- [x] Source-level disabled-state guidance is complete in the subsequent model/setup follow-up. Semantic, contrast and keyboard/browser acceptance remain deferred validation.
 
 ### December 17, 2026 — Docker naming contract coverage
 
@@ -1862,7 +1862,7 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 ### December 17, 2026 — Runtime retirement documentation reconciliation
 
 - [x] Align the development guide with the notice-only `streamerbot_ai.py` retirement and the supported `webapp.py` / `headless_runtime.py` runtime.
-- [ ] Complete the broader historical-reference audit and preserve upgrade-sensitive Docker identifiers. Validation and operator acceptance remain postponed.
+- [x] Broader historical-reference and compatibility-key audit completed in the later December 17 source closure; migration-sensitive Docker identifiers are documented and preserved. Validation and operator acceptance remain postponed.
 
 ### December 17, 2026 — Event reaction dependency guidance
 
@@ -1873,7 +1873,7 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 
 - [x] Correct the source-audit banner to identify `streamerbot_ai.py` as notice-only and the old runtime/test migration as complete.
 - [x] Add source-contract coverage and reconcile superseded compatibility-retirement checklist entries.
-- [ ] Complete the broader historical-documentation and internal compatibility-key audit. Validation remains postponed.
+- [x] Broader historical-documentation and internal compatibility-key audit completed in the later December 17 source closure; upgrade-sensitive aliases and resource identifiers are documented and preserved. Validation remains postponed.
 
 ### December 17, 2026 — Event catalogue filter state synchronisation
 
@@ -2021,7 +2021,7 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Extract the bounded CPU, DRAM and GPU telemetry renderer/history from the monolithic dashboard controller into `web/assets/js/dashboard-live.js`; keep data fetching, API/authentication and navigation ownership in `app.js`.
 - [x] Load the live-dashboard module before the main controller and refresh the asset cache version.
 - [x] Reconcile active README, settings inventory and development-guide hardware navigation references with System → Hardware & inference settings; document the new JS asset boundary.
-- [ ] Remaining CSS selector variants require deliberate review; browser visual acceptance remains deferred. No tests, builds, browser checks, deployments or GitHub Actions were run.
+- [x] Static review of remaining selector variants completed: they are distinct breakpoint, state or component-context overrides, not obsolete layout generations. Browser visual acceptance remains deferred. No tests, builds, browser checks, deployments or GitHub Actions were run.
 
 
 ### December 17, 2026 — Live telemetry extraction correction and source audit
@@ -2029,7 +2029,7 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Correct the extracted telemetry module so its renderer executes directly rather than remaining nested inside an uncalled inner function; the dashboard controller delegates to the exported renderer.
 - [x] Confirm statically that the module is loaded before `app.js`, all dashboard renderer call sites retain the wrapper, and the asset cache version is consistent.
 - [x] Search all current Markdown documents for active retired hardware/OBS navigation references; none remain after the README, inventory and development-guide corrections. Historical roadmap/audit notes remain intentionally historical.
-- [ ] Internal compatibility-key review and remaining CSS selector/cascade review remain source work. Testing and browser/operator acceptance remain deferred; no tests/builds/browser checks/deployments/GitHub Actions run.
+- [x] Internal compatibility-key review and static CSS cascade review completed in the subsequent source closure entries. Testing and browser/operator acceptance remain deferred; no tests/builds/browser checks/deployments/GitHub Actions run.
 
 
 ### December 17, 2026 — V1.1 non-validation implementation closure review
@@ -2058,3 +2058,12 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Group Streamer.bot ad-break warning and ad-start event variants under one source-scoped cooldown identity, so the five-minute warning and actual commercial start cannot both trigger a generated chat reaction.
 - [x] Give the ad-break family a ten-minute minimum cooldown to cover the five-minute warning-to-start interval; retain the configured cooldown and independent keys for all unrelated event types.
 - [x] Add source-policy regression cases for warning/start aliases and independent event identities. Tests remain unexecuted under the current testing pause.
+
+
+### December 17, 2026 — Roadmap status reconciliation after final source review
+
+- [x] Reconcile the earlier UI-02 and CSS work items with the later whole-dashboard audit: the bootstrap-era base palette and superseded sidebar/navigation generations are removed; the remaining repeated selectors are intentional breakpoint, state or component-context variants. Their ownership and the reason not to flatten them without a visual baseline are documented in `web/ASSETS.md`.
+- [x] Reconcile the earlier accessibility/status backlog with the later static inventory: all 120 visible HTML controls have a visible/wrapping label or explicit accessible name; dynamic event controls set accessible names; shared status and focus patterns are implemented.
+- [x] Reconcile the module-load documentation with the actual script order: `ui-core`, `event-guidance`, `settings-search`, `dashboard-live`, `model-manager`, `event-subscriptions`, `app`.
+- [x] Mark superseded source-only checklist items complete where later entries already implemented the work; retain browser, keyboard/screen-reader, contrast, runtime, fresh-install, upgrade, backup/restore, live integration and operator acceptance as explicitly deferred validation.
+- [ ] No tests, builds, browser checks, deployments or GitHub Actions were run. Do not mark v1.1 production-ready until the deferred acceptance gate is completed.
