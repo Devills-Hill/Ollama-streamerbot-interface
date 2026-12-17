@@ -1,3 +1,10 @@
+### December 17, 2026 — Transactional System workspace refreshes
+
+- [x] Validate analytics, backup, profile, permissions, backup-schedule, diagnostics, capabilities and setup response shapes before committing visible state.
+- [x] Preserve last successful results on malformed/failed refreshes; build configuration overview and setup checklist off-DOM before replacement.
+- [x] Preserve pending advanced-setting edits when inventory/compatibility refresh fails and expose busy state for longer refresh workflows.
+- [x] Refresh dashboard asset cache to `20261217-40`. Runtime/browser/assistive-technology acceptance remains deferred.
+
 ### December 17, 2026 — Viewer-memory refresh announcements
 
 - [x] Expose `aria-busy` while viewer profiles, digests and fact/provenance are loading and clear it for all outcomes; keep prior results until successful replacement.
