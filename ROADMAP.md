@@ -3101,7 +3101,7 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 - [x] Add optional OBS_WEBSOCKET_HOST, OBS_WEBSOCKET_PORT and OBS_WEBSOCKET_PASSWORD container configuration and operator setup guidance.
 - [x] Correct connection-transition handling to consume the transition flags returned by the connection policy, rather than undefined local names.
 - [x] Increase bounded Waitress worker headroom for long-lived SSE clients while retaining warning/error logging.
-- [ ] Runtime/operator verification remains postponed. No tests, builds, browser checks, deployments or GitHub Actions were run; configure OBS WebSocket in the private .env file before expecting startup reconciliation.
+- [ ] Runtime/operator verification remains postponed. No tests, builds, browser checks, deployments or GitHub Actions were run; configure OBS WebSocket in System → Connection settings before expecting startup reconciliation; deployment environment values remain compatibility fallbacks.
 
 
 ### December 17, 2026 — OBS WebSocket configuration moved into the dashboard
@@ -3158,3 +3158,6 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 - [x] Exclude `runtime/` from Docker build contexts so the live, permission-restricted inference-apply Unix socket and generated host telemetry are never read by the Docker builder.
 - [x] Preserve runtime bind mounts in Compose; `.dockerignore` affects build-context transfer only and does not prevent the backend from connecting to the host socket or reading telemetry.
 - [ ] Rebuild/recreate the backend and confirm socket access, GPU inventory loading and explicit llama.cpp apply after the operator retries. Runtime acceptance remains outstanding; no tests/builds/browser checks were run here.
+
+
+> December 17, 2026: v1.1 cleanup removed the obsolete base-style and 248px navigation generations, and extracted live hardware telemetry rendering into `dashboard-live.js`. Remaining CSS visual acceptance is tracked in [ROADMAP_V1.1.md](ROADMAP_V1.1.md).
