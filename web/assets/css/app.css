@@ -480,3 +480,10 @@ button:disabled{transform:none}
 .diagnostics-technical-details{margin-top:12px;border-top:1px solid var(--ui-border,#343434);padding-top:12px}
 .diagnostics-technical-details>summary{cursor:pointer;font-weight:700}
 .diagnostics-technical-details pre{max-height:60vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+
+
+/* Setup preflight cards communicate state in text as well as a restrained border cue. */
+.setup-step-card{min-width:0;border-left:3px solid #555}
+.setup-step-card:has(strong:first-child){border-left-color:#555}
+.setup-step-card strong{display:block;line-height:1.45;overflow-wrap:anywhere}
+.setup-step-card p{line-height:1.5}
