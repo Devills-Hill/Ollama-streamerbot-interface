@@ -45,3 +45,7 @@ This release is under development on `develop`. It is not a production release u
 - Updated startup, inference and release-updater scripts for the new container names, including a one-time legacy backend-name fallback.
 - Preserved the existing `nr5-data` and `nr5-models` named volumes and `nr5-internal` network key to avoid disrupting existing installations.
 - Documented the container/storage compatibility transition and added unexecuted source contracts.
+
+- Routed 209 ID-addressed dashboard status updates plus event-catalog and connection-state feedback through the shared accessible announcement helper.
+- Made shared status announcements atomic and kept rapidly changing download progress/GPU telemetry out of additional live announcements.
+- Added a source contract for the dashboard status-renderer boundary; tests remain unexecuted.
