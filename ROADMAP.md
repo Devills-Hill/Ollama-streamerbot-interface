@@ -1,3 +1,9 @@
+### December 17, 2026 — Multi-ID accessible-name tokenisation fix
+
+- [x] Correct global settings search to split `aria-labelledby` ID references on actual whitespace, so controls labelled by multiple referenced nodes include every label in their searchable name.
+- [x] Add source-contract coverage for the exact tokenisation expression; tests remain unexecuted as requested.
+- [ ] Browser and automated validation remain postponed.
+
 ### December 17, 2026 — Settings search stylesheet ownership
 
 - [x] Remove duplicate generic dropdown and button rules; keep the dropdown, hidden state and button presentation together under the `.header-search` feature scope.
