@@ -1,3 +1,10 @@
+### December 17, 2026 — Make analytics refresh state explicit
+
+- [x] Mark the analytics workspace busy during retrieval and prevent overlapping refreshes or period changes while a request is active.
+- [x] Announce loading separately from the report; on failure, explicitly state when the last successful report remains displayed rather than implying stale values are current.
+- [x] Only replace the export source after a report has rendered successfully; refresh dashboard assets to `20261217-29`.
+- [ ] Browser/API and assistive-technology acceptance remains deferred. No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Correct settings search combobox semantics and keyboard navigation
 
 - [x] Keep DOM focus on the search input while moving the active result with Arrow Up/Down through `aria-activedescendant`, matching the combobox/listbox interaction pattern.
