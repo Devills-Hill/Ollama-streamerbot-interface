@@ -147,6 +147,23 @@ class BackupManagerTests(unittest.TestCase):
             self.assertNotIn("web-ui-token", names)
             self.assertNotIn("runtime.log", names)
 
+    def test_backup_excludes_local_security_controls(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "settings.json").write_text("{}", encoding="utf-8")
+            (root / "web-ui-token").write_text("dashboard-secret", encoding="utf-8")
+            (root / "emergency-stop.json").write_text('{"active":true}', encoding="utf-8")
+            (root / "allowed-networks.json").write_text('{"cidrs":["192.0.2.0/24"]}', encoding="utf-8")
+            (root / "obs-websocket-secret").write_text("obs-secret", encoding="utf-8")
+            result = create_backup(root)
+            with tarfile.open(root / "backups" / result["filename"], "r:gz") as archive:
+                names = set(archive.getnames())
+            self.assertIn("settings.json", names)
+            self.assertNotIn("web-ui-token", names)
+            self.assertNotIn("emergency-stop.json", names)
+            self.assertNotIn("allowed-networks.json", names)
+            self.assertNotIn("obs-websocket-secret", names)
+
     def test_restore_preserves_current_token_and_emergency_stop_state(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
