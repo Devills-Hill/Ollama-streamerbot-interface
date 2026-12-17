@@ -2638,3 +2638,10 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 - [x] Rename the web application logger to `localcast-ai-web`.
 - [x] Add source-contract coverage for migration normalisation, removal of the production film-reference path and logger identity. Tests remain unexecuted.
 - [ ] Continue reviewing compatibility-only modules and infrastructure identifiers; retain identifiers required for existing Docker volumes/containers until a deliberate migration path exists. Testing, builds and browser checks remain postponed.
+
+### December 17, 2026 — Personality settings consistency correction
+
+- [x] Remove a duplicated `Balanced companion` value from the dashboard's personality-preset allowlist so the UI schema has exactly the two supported choices.
+- [x] Replace retired `nr5` sample bot logins in setup-wizard contract fixtures with a neutral LocalCast example.
+- [x] Add an unexecuted UI contract that keeps dashboard preset choices aligned with the current settings schema.
+- [ ] Continue source-level schema and compatibility review. Testing remains postponed.
