@@ -34,6 +34,8 @@ def test_milestones_activate_only_at_reached_intervals():
     '[{"event":"twitch/Follow","every":0,"note":"hello"}]',
     '[{"event":"twitch/Follow","every":10.5,"note":"hello"}]',
     '[{"event":"twitch/Follow","every":10,"note":"my password is secret"}]',
+    '[{"event":"twitch/Follow","every":10,"note":"contact me at viewer@example.com"}]',
+    '[{"event":"twitch/Follow","every":10,"note":"visit https://example.com"}]',
     '[{"event":"twitch/Follow","every":10,"note":"hello","extra":true}]',
 ])
 def test_invalid_or_sensitive_rules_are_rejected(raw):
