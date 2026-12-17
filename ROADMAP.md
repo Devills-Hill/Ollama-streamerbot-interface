@@ -3697,3 +3697,6 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 - [x] Track unsaved edits across the active character profile and protect them from accidental refresh or saved-character loading.
 - [x] Distinguish active-profile save success from a failed follow-up update to the optional named-character library copy.
 - [ ] Continue the save-state audit across remaining canonical editors. Static source review only; no tests/builds/browser validation performed.
+
+
+> December 17, 2026 V1.2 retained viewer-history consistency: digest, timeline and fact-provenance requests now use latest-request-wins guards, so stale overlapping responses cannot overwrite newer results or clear the newer request's loading state. Failed refreshes preserve the last successful results. Static source review only; functional validation remains deferred.
