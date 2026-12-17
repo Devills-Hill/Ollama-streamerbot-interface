@@ -994,7 +994,7 @@ async function refreshProfiles(){
   select.replaceChildren(fragment);
   const selectionStillExists=result.profiles.some(item=>item.id===previous);
   if(selectionStillExists)select.value=previous;
-  else if(previous){$("profile-name").value="";$("profile-json").value="";announceStatus("profiles-status","The previously selected profile no longer exists. Choose another profile; the stale editor contents were cleared.");return}
+  else if(previous){$("profile-name").value="";$("profile-json").value="";$("profile-load").disabled=true;$("profile-load-help").textContent="Choose a saved profile to enable this reload action." ;announceStatus("profiles-status","The previously selected profile no longer exists. Choose another profile; the stale editor contents were cleared.");return}
   $("profile-load").disabled=!select.value;$("profile-load-help").textContent=select.value?"Reloads saved data and discards unsaved edits in the profile name/JSON editor.":"Choose a saved profile to enable this reload action.";
   announceStatus("profiles-status",result.profiles.length+" profile(s) available."+(selectionStillExists?" The current editor contents were preserved; use Reload selected profile to discard them and load saved data.":""));
  }catch(error){announceStatus("profiles-status","Could not refresh profiles: "+error.message+" The previous profile list and selection remain available.")}
