@@ -113,8 +113,9 @@ async function refreshModelParameters(){
  try{
   const result=await api("/api/v1/models/parameters");
   if(!result||!result.parameters||typeof result.parameters!=="object"||Array.isArray(result.parameters)||Object.values(result.parameters).some(value=>value!==null&&!Number.isFinite(value))||(result.model!==null&&result.model!==undefined&&typeof result.model!=="string"))throw new Error("The model-parameter response has an invalid shape.");
-  if(before!==JSON.stringify(readModelParameterEditor())){announceStatus("model-parameters-status","Saved overrides loaded, but newer edits were kept. Load again only after deciding whether to discard them.");return}
   const parameters={};Object.entries(result.parameters).forEach(([key,value])=>{if(Object.hasOwn(MODEL_PARAMETER_FIELDS,key)&&value!==null)parameters[key]=value});
+  modelParametersBaseline=parameters;
+  if(before!==JSON.stringify(readModelParameterEditor())){renderModelParameterEditState("Saved overrides loaded; edits made while loading were preserved and remain unsaved.");return}
   Object.entries(MODEL_PARAMETER_FIELDS).forEach(([key,id])=>{const input=$(id);input.value=parameters[key]??""});
   const globals={temperature:"temperature",top_p:"top-p",top_k:"top-k",repeat_penalty:"repeat-penalty",num_ctx:"num-ctx",num_predict:"num-predict",inference_timeout:"inference-timeout"};
   Object.entries(MODEL_PARAMETER_FIELDS).forEach(([key,id])=>{$(id).placeholder="Global: "+($(globals[key]).value||"default")});
@@ -123,6 +124,7 @@ async function refreshModelParameters(){
   renderModelParameterEditState("Loaded "+Object.keys(parameters).length+" saved model-specific override(s). Blank fields inherit global settings.");
  }catch(error){announceStatus("model-parameters-status","Model parameters unavailable: "+error.message+" The current editor contents were retained.")}
 }
+$("model-parameters-save").disabled=true;
 $("model-parameters-refresh").onclick=refreshModelParameters;
 Object.values(MODEL_PARAMETER_FIELDS).forEach(id=>$(id).addEventListener("input",()=>renderModelParameterEditState()));
 $("model-parameters-save").onclick=async()=>{
