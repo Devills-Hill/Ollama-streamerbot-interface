@@ -1,3 +1,10 @@
+## Unreleased — v1.1 resilient character, prompt and hardware refreshes
+
+- Character, prompt-draft and profile-template lists now validate and commit complete replacement options only after successful responses; active character fields are not partially overwritten by malformed data.
+- GPU telemetry and hardware detection retain the last successful display when refresh data is invalid; GPU selection options are committed only after complete rendering.
+- Profile creation, template and duplication flows now select the newly created profile after the option list refresh.
+- Dashboard asset version: `20261217-42`.
+
 ## Unreleased — v1.1 non-destructive configuration editing
 
 - Advanced-settings refresh no longer discards unsaved edits or pending resets; post-save refresh explicitly reloads canonical values.
