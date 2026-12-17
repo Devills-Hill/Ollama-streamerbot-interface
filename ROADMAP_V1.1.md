@@ -1925,7 +1925,7 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 ### December 17, 2026 — Stream-state recovery and SSE disconnect diagnostics
 
 - [x] Confirm that Streamer.bot WebSocket subscription acknowledgements do not provide the broadcaster's current live/offline state; lifecycle events emitted before LocalCast AI connects cannot be replayed by the current request API.
-- [ ] Implement an authoritative current-stream-state reconciliation source (OBS WebSocket status or authenticated platform status) so startup/reconnect can recover an already-live stream without fabricating state. Preserve event-driven updates and explicit unknown state when no provider is configured/reachable.
+- [x] **Superseded/closed:** the subsequent OBS WebSocket v5 `GetStreamStatus` implementation provides authoritative startup/reconnect reconciliation when configured; Streamer.bot lifecycle events remain authoritative ongoing updates, and state remains explicitly unknown when OBS is unavailable and no lifecycle event has arrived.
 - [x] Reduce routine Waitress INFO noise from browser EventSource/SSE clients closing connections during navigation or reload. Application startup logging remains visible; the disconnect is a normal client lifecycle event, not evidence of Streamer.bot failure.
 - [ ] Runtime/operator verification remains postponed. No tests, builds, browser checks, deployments or GitHub Actions were run.
 
@@ -1995,3 +1995,12 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Ignore host-generated `runtime/` files in Docker build contexts, preventing Docker from attempting to read the permission-restricted systemd Unix socket.
 - [x] Retain Compose runtime mounts for telemetry and the restricted apply socket; build exclusion does not disable runtime access.
 - [ ] Operator must recreate the backend and confirm GPU inventory selection and explicit inference apply. Runtime acceptance remains pending; no tests/builds were run.
+
+
+### December 17, 2026 — V1.1 documentation and release-readiness reconciliation
+
+- [x] Align the README with the current dashboard ownership: Streamer.bot and OBS connection details live in System → Connection settings; event subscriptions/reactions remain in the Streamer.bot workspace; hardware settings are in System → Hardware & inference settings.
+- [x] Correct the documented GPU telemetry cadence to approximately one second, matching the live SSE delivery and host monitor configuration.
+- [x] Close the previously stale stream-state reconciliation implementation item against the later OBS WebSocket v5 startup query and lifecycle-generation safeguards.
+- [ ] Repository-wide historical documentation/internal compatibility-key audit remains open; retain upgrade-sensitive storage/environment aliases.
+- [ ] Remaining fresh-install, invalid-configuration, upgrade, backup/restore, live integration and browser/operator acceptance remain deferred. No tests, builds, browser checks, deployments or GitHub Actions were run.
