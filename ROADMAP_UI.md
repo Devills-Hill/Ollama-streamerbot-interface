@@ -384,3 +384,10 @@
 - [x] Replace 16 remaining exact occurrences of existing shared surface, accent and status colour literals with their identical `--ui-*` token references.
 - [x] Preserve every selector, declaration order, media query, specificity and original colour value.
 - [ ] Differing selector override chains remain open for a deliberate cascade rewrite after visual acceptance; no CSS rules were merged or reordered. No browser checks were run.
+
+### December 17, 2026 — Announcement noise and hardware control safeguards
+
+- [x] Skip unchanged announcement text so periodic dashboard polling does not repeatedly announce an identical state.
+- [x] Remove live-region semantics from the rapidly refreshed GPU telemetry summary while retaining visible telemetry.
+- [x] Disable CUDA selection until hardware discovery has confirmed GPU availability; explain the initial, unavailable and automatic-tuning states.
+- [x] Add source contracts for the initial CUDA guard and quiet telemetry region; tests remain unexecuted.
