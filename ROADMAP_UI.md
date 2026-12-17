@@ -1,3 +1,9 @@
+### December 17, 2026 — Proactive event permission delivery guard
+
+- [x] Re-read current outbound/proactive settings after inference rather than trusting the initial worker snapshot.
+- [x] Block delivery when retained event context no longer passes both On and React, or when chat/proactive/memory settings or emergency stop prohibit output.
+- [ ] Runtime acceptance remains deferred; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Make model search replacement atomic
 
 - [x] Validate the response shape and usable repository identifiers before replacing the result list or clearing the inspected GGUF selection.
