@@ -288,6 +288,14 @@ def validate_hardware_settings(payload: object, hardware: dict | None = None) ->
         if not payload["inference_gpu_uuids"]:
             recommendations["backend_mode"] = "cpu"
             recommendations["gpu_layers"] = 0
+        else:
+            # An explicit GPU assignment must never silently remain CPU-only.
+            # Model-aware recommendations may already estimate a safe layer
+            # count; without model metadata, use llama.cpp's conventional
+            # full-offload value and let the operator choose Manual for tuning.
+            recommendations["backend_mode"] = "cuda"
+            if not isinstance(recommendations.get("gpu_layers"), int) or recommendations["gpu_layers"] <= 0:
+                recommendations["gpu_layers"] = 99
         return {
             "tuning_mode": "automatic",
             **{key: recommendations[key] for key in ("backend_mode", "cpu_threads", "gpu_layers", "context_size", "parallel")},
