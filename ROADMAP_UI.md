@@ -688,7 +688,7 @@
 - [x] Add optional OBS_WEBSOCKET_HOST, OBS_WEBSOCKET_PORT and OBS_WEBSOCKET_PASSWORD container configuration and operator setup guidance.
 - [x] Correct connection-transition handling to consume the transition flags returned by the connection policy, rather than undefined local names.
 - [x] Increase bounded Waitress worker headroom for long-lived SSE clients while retaining warning/error logging.
-- [ ] Runtime/operator verification remains postponed. No tests, builds, browser checks, deployments or GitHub Actions were run; configure OBS WebSocket in the private .env file before expecting startup reconciliation.
+- [ ] Runtime/operator verification remains postponed. No tests, builds, browser checks, deployments or GitHub Actions were run; configure OBS WebSocket in System → Connection settings before expecting startup reconciliation; deployment environment values remain compatibility fallbacks.
 
 
 ### December 17, 2026 — OBS WebSocket configuration moved into the dashboard
@@ -745,3 +745,6 @@
 - [x] Exclude host `runtime/` state from Docker build contexts so the protected inference-apply socket cannot make backend image builds fail with a permission error.
 - [x] Keep the existing runtime bind mounts intact; host telemetry and the restricted apply socket remain runtime-only resources.
 - [ ] Operator rebuild and dashboard GPU-selector acceptance remain outstanding. No tests, builds or browser checks were run.
+
+
+> December 17, 2026: v1.1 cleanup removed the obsolete base-style and 248px navigation generations, and extracted live hardware telemetry rendering into `dashboard-live.js`. Remaining CSS visual acceptance is tracked in [ROADMAP_V1.1.md](ROADMAP_V1.1.md).
