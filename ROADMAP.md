@@ -2582,3 +2582,11 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 - [x] Move the Docker production runtime's transient stream-context reset into `headless_stream_lifecycle.py`; preserve its existing lock and optional conversation-clear behaviour.
 - [x] Add focused lifecycle contract coverage for both runtime layers without executing it.
 - [ ] Continue separating connection-state transitions, queue orchestration and event dispatch in the Docker runtime. Keep generation checks, queue drains and connection-generation guards intact. No tests, builds, browser checks or deployments were run.
+
+### December 17, 2026 — Headless connection transition policy
+
+- [x] Extract the pure connection-status decision from `HeadlessChatbotRuntime._connection_status` into `headless_connection_policy.py`.
+- [x] Preserve exact Connected handling, ordinary disconnect detection, and reconnecting invalidation even when the transport has already cleared its connected flag.
+- [x] Keep generation guards, lock ownership, capability invalidation, queue drains, context reset, refresh and status callbacks in the runtime.
+- [x] Add focused transition contract coverage without executing it.
+- [ ] Continue decomposing event-consumer and queue orchestration while keeping lifecycle side effects in the runtime. No tests, builds, browser checks or deployments were run.
