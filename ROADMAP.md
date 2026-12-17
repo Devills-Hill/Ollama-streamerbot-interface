@@ -1,3 +1,9 @@
+### December 17, 2026 — V1.2 sidebar navigation and version visibility
+
+- [x] Display the installed application version beneath the LocalCast AI brand in the sidebar, sourced from the existing update-status response.
+- [x] Remove the redundant Overview navigation category and move Setup & recovery into Monitoring & maintenance.
+- [ ] Verify navigation, responsive sidebar layout and version display in the browser when validation is resumed. See ROADMAP_V1.2.md. No GitHub Actions used.
+
 ### December 17, 2026 — Validate diagnostics inputs and read bounds
 
 - [x] Clamp audit-tail arguments and cap reads at 1 MiB; validate capability/status and inference-period metadata before returning it.
