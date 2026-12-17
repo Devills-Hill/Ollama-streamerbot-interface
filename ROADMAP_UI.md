@@ -1,3 +1,9 @@
+### December 17, 2026 — Make model search replacement atomic
+
+- [x] Validate the response shape and usable repository identifiers before replacing the result list or clearing the inspected GGUF selection.
+- [x] Construct result options off-DOM and preserve the previous model inspection on malformed responses or request failures; refresh assets to `20261217-35`.
+- [ ] Browser and assistive-technology acceptance remains deferred. No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Non-destructive model repository inspection
 
 - [x] Keep the last successful repository inspection and GGUF selection available during a new inspection request.
