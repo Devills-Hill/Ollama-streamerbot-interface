@@ -478,6 +478,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         host = str(obs_config.get("host") or "").strip()
         if not host:
             with self._lock:
+                self._obs_reconcile_revision += 1
                 if self.stream_state == "unknown":
                     self.stream_state_detail = "OBS status is not configured; waiting for Streamer.bot StreamOnline/StreamOffline."
             return
