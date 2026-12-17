@@ -4,12 +4,12 @@ import threading
 import unittest
 from unittest.mock import Mock, patch
 
-from streamerbot_ai import Chatbot
+from chat_message_utils import split_chat_message
 
 
 class ChatMessageChunkingTests(unittest.TestCase):
     def test_short_reply_remains_one_message(self):
-        self.assertEqual(Chatbot.split_chat_message("  Hello chat!  "), ["Hello chat!"])
+        self.assertEqual(split_chat_message("  Hello chat!  "), ["Hello chat!"])
 
     def test_long_reply_splits_at_word_boundaries_under_450_characters(self):
         message = " ".join(f"word{i}" for i in range(180))
