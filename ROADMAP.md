@@ -1,3 +1,8 @@
+### December 17, 2026 — Viewer digest information hierarchy
+
+- [x] Make per-viewer digest history collapsible with a native accessible disclosure; preserve open sections across refreshes and keep viewer counts visible.
+- [x] Refresh asset cache to `20261217-46`. Browser/keyboard/screen-reader acceptance remains deferred.
+
 ### December 17, 2026 — Independent status refresh failure handling
 
 - [x] Isolate runtime status from model-download status errors and preserve the last successful runtime snapshot.
