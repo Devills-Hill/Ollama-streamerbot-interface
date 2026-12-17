@@ -22,7 +22,7 @@ function refreshSettingsSearch(){
  input.setAttribute("aria-expanded",String(Boolean(query)));
  if(!query)return;
  const matches=[],seen=new Set();
- const normalise=value=>String(value||"").replace(/\\s+/g," ").trim();
+ const normalise=value=>String(value||"").replace(/\s+/g," ").trim();
  const panels=Array.from(document.querySelectorAll("[data-workspace-panel]"));
  panels.forEach(panel=>{
   const tab=panel.dataset.tabSection||"overview";
@@ -35,7 +35,7 @@ function refreshSettingsSearch(){
    const labels=Array.from(control.labels||[]).map(label=>normalise(label.textContent));
    const wrapping=control.closest("label");
    if(wrapping&&!labels.includes(normalise(wrapping.textContent)))labels.push(normalise(wrapping.textContent));
-   const described=(control.getAttribute("aria-describedby")||"").split(/\\s+/).map(ref=>normalise($(ref)?.textContent)).join(" ");
+   const described=(control.getAttribute("aria-describedby")||"").split(/\s+/).map(ref=>normalise($(ref)?.textContent)).join(" ");
    const label=labels.filter(Boolean).join(" ")||normalise(control.getAttribute("aria-label"))||normalise(control.textContent)||normalise(control.getAttribute("placeholder"))||normalise(id.replace(/[-_]+/g," "));
    const context=normalise(control.parentElement?.textContent);
    const haystack=normalise([label,control.getAttribute("title"),control.getAttribute("placeholder"),described,panelTitle,description,context,id.replace(/[-_]+/g," "),tab].join(" ")).toLocaleLowerCase();
