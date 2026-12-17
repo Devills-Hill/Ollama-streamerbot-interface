@@ -1,3 +1,9 @@
+### December 17, 2026 — Settings search accessibility semantics
+
+- [x] Add the missing combobox role and explicit listbox popup semantics to the global settings search input; the existing results container already provides the labelled listbox.
+- [x] Add source-contract coverage for the input-to-listbox relationship; tests and screen-reader/browser acceptance remain postponed.
+- [ ] Verify announcements, arrow-key navigation and focus behaviour with assistive technology after testing resumes.
+
 - [x] Build workspace-level search text by traversing the panel while excluding descendants hidden by `hidden`, `.hidden` or `aria-hidden="true"`, so hidden subsection copy cannot cause a misleading workspace result.
 - [x] Add an unexecuted source contract for the visible-text traversal; browser and automated acceptance remain postponed.
 
