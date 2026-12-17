@@ -1,3 +1,5 @@
+> December 17, 2026 V1.2 per-model inference help: documented inheritance and canonical ownership for per-model sampling, context, output-token and timeout overrides. Added plain-language help and search synonyms to each control, and clarified that server-wide hardware allocation remains owned by Hardware & inference settings. Static source review only; tests/build/browser validation remain deferred.
+
 > December 17, 2026 V1.2 inference-setting help: added plain-language, control-specific explanations and search synonyms for tuning policy, backend mode, CPU threads, GPU layers, context size and parallel slots. Clarified GPU assignment versus backend mode, automatic versus manual tuning, resource trade-offs, and llama.cpp apply timing. Updated the settings inventory; no new editors introduced. Static source review only; tests/build/browser validation remain deferred.
 
 > December 17, 2026 V1.2 installed-version correction: fixed the update-status response validator to accept `automatic_deployment` as the boolean the backend actually returns; previously this guaranteed a false validation failure and left the sidebar at Version unavailable. Updated the source VERSION to `1.2-dev` and the Compose fallback so direct branch builds report `1.2-dev` even when APP_VERSION is not explicitly exported. Deployment scripts that explicitly inject build metadata continue to take precedence. Static source review only; no tests/build/browser checks.
@@ -66,11 +68,12 @@
 - [x] Advanced mode exposes the full existing fallback settings inventory; switching modes does not change saved settings or capabilities.
 - [x] Make the current mode visible; switching modes changes presentation only and does not touch form values or pending edits.
 - [x] Keep the Advanced inventory searchable and categorised; mark its navigation destination as Advanced. (Per-setting technical classification remains open.)
-- [ ] Explain when model-specific settings override global defaults and when blank values inherit them.
+- [x] Explain when model-specific settings override global defaults and when blank values inherit them in the per-model editor; full coverage across all other setting groups remains open.
 
 ## 3. Setting descriptions and contextual help
 
-- [x] Add contextual explanations and search synonyms to the canonical hardware/inference controls (tuning policy, backend mode, CPU threads, GPU layers, context size and parallel slots). Remaining settings still need coverage.
+- [x] Add contextual explanations and search synonyms to the canonical hardware/inference controls (tuning policy, backend mode, CPU threads, GPU layers, context size and parallel slots).
+- [x] Add contextual explanations and search synonyms to all per-model inference override controls, including explicit blank/inherit and next-inference behaviour. Remaining settings still need coverage.
 - [ ] Standardise help text for every user-facing setting:
   - [ ] What the setting does, in plain language.
   - [ ] When or why a user would change it, with a practical example where useful.
