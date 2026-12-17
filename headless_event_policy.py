@@ -167,6 +167,42 @@ def event_reaction_cooldown_key(source: str, event_type: str) -> str:
     return f"{str(source or '').casefold()}/{str(event_type or '').casefold()}"
 
 
+def event_reaction_cooldown_seconds(
+    settings: dict, source: str, event_type: str,
+) -> int:
+    """Read one event's configured cooldown; malformed values safely mean zero."""
+    import json
+
+    configured = settings.get("event_reaction_cooldowns_json", "{}")
+    try:
+        cooldowns = json.loads(configured) if isinstance(configured, str) else configured
+    except (TypeError, ValueError):
+        return 0
+    if not isinstance(cooldowns, dict):
+        return 0
+    source_key = next((
+        key for key in cooldowns
+        if isinstance(key, str) and key.casefold() == str(source or "").casefold()
+    ), None)
+    source_values = cooldowns.get(source_key, {}) if source_key else {}
+    if not isinstance(source_values, dict):
+        return 0
+    event_key = next((
+        key for key in source_values
+        if isinstance(key, str) and key.casefold() == str(event_type or "").casefold()
+    ), None)
+    raw = source_values.get(event_key, 0) if event_key else 0
+    if isinstance(raw, bool):
+        return 0
+    if isinstance(raw, int):
+        value = raw
+    elif isinstance(raw, str) and raw.strip().isdigit():
+        value = int(raw.strip())
+    else:
+        return 0
+    return value if 0 <= value <= 86400 else 0
+
+
 def event_reaction_guidance(source: str, event_type: str) -> str:
     """Return a contextual instruction for every event supplied by GetEvents."""
     name = re.sub(r"[^a-z0-9]", "", str(event_type or "").casefold())
