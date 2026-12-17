@@ -18,6 +18,9 @@ This release is under development on `develop`. It is not a production release u
 - Repaired the backend Docker source-copy dependency list for the production runtime, including its transitive chat-routing dependency.
 - Standardised consequential dashboard confirmations with an accessible shared dialog, added explicit viewer-memory deletion confirmation, and improved accessible names/status announcements across workspaces.
 - Clarified that companion identity is owner-defined in the setup wizard and character editor.
+- Reused the shared proactive-message eligibility policy in the production headless runtime and included the dependency in the backend image.
+- Repaired a malformed dashboard shell selector and added an unexecuted source contract to guard it.
+- Replaced remaining retired prototype identity/model/thread labels in headless runtime contract fixtures.
 
 ### Compatibility and upgrade notes
 
