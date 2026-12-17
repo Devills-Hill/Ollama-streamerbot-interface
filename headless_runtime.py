@@ -727,8 +727,25 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self._log(f"Owner requested allowlisted action {action_name} ({hashlib.sha256(action_id.encode()).hexdigest()[:12]}).")
         try:
             with OUTBOUND_EFFECT_LOCK:
+                # The owner may revoke action execution or remove this action
+                # from the allowlist while this request waits for the outbound
+                # interlock. Re-read the authoritative settings at the effect
+                # boundary, not only before acquiring the lock.
+                current_settings = self.settings_provider()
+                if current_settings.get("offline_mode") is True:
+                    raise PermissionError("Streamer.bot actions are blocked while Offline test mode is enabled.")
+                if current_settings.get("action_execution_enabled") is not True:
+                    raise PermissionError("Action execution was disabled before the action could be sent.")
+                try:
+                    current_allowlist = json.loads(current_settings.get("action_allowlist_json", "[]"))
+                except (TypeError, ValueError) as exc:
+                    raise PermissionError("The action allowlist became invalid before execution.") from exc
+                if not isinstance(current_allowlist, list) or action_id not in current_allowlist:
+                    raise PermissionError("The action was removed from the owner-managed allowlist before execution.")
                 if emergency_stop_active(self.data_dir):
                     raise PermissionError("The global emergency stop is active; external actions are blocked.")
+                if connection is not self.connection or not connection.connected.is_set():
+                    raise ConnectionError("Streamer.bot disconnected before the action could be sent.")
                 response = connection.request("DoAction", timeout=15, action={"id": action_id}, args={})
         except Exception:
             # A timeout/disconnect is ambiguous: Streamer.bot may have executed
