@@ -6,6 +6,7 @@ from headless_event_policy import (
     event_context_from_data,
     scene_name_from_event,
     stable_event_key,
+    event_reaction_guidance,
 )
 
 
@@ -81,3 +82,27 @@ def test_stable_event_key_supports_nested_ids_and_rejects_unstable_values():
     assert stable_event_key("Twitch", "ChatMessage", {"id": " "}) is None
     assert stable_event_key("Twitch", "ChatMessage", {"id": "x" * 257}) is None
     assert stable_event_key("Twitch", "ChatMessage", {"message": {"text": "hello"}}) is None
+
+
+def test_event_reaction_guidance_is_source_and_event_specific():
+    follow = event_reaction_guidance("Twitch", "ChannelFollow")
+    assert "Twitch follow event" in follow
+    assert "welcome the follower" in follow
+
+    raid = event_reaction_guidance("Streamer.bot", "Raid")
+    assert "welcome the incoming community" in raid
+    assert "supplied viewer count" in raid
+
+
+def test_event_reaction_guidance_protects_private_and_moderation_events():
+    private = event_reaction_guidance("Twitch", "DirectMessage")
+    assert "never repeat private content in public chat" in private
+
+    moderation = event_reaction_guidance("Twitch", "UserBanned")
+    assert "remain neutral" in moderation
+    assert "do not shame or speculate" in moderation
+
+
+def test_unknown_event_guidance_avoids_invented_details():
+    guidance = event_reaction_guidance("CustomSource", "MysteryEvent")
+    assert "never invent a person, amount, action, result, or visual detail" in guidance
