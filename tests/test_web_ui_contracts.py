@@ -90,8 +90,12 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn('z-index:120', self.css)
     def test_global_search_indexes_workspace_context_and_supports_result_keyboard_navigation(self):
         self.assertIn('querySelectorAll("[data-workspace-panel]")', self.app_js)
+        self.assertIn('querySelectorAll("input,select,textarea,button,[role=button]")', self.app_js)
+        self.assertIn('matchesAll(searchable)', self.app_js)
+        self.assertIn('target:control', self.app_js)
+        self.assertIn('tokens.every(token=>haystack.includes(token))', self.app_js)
         self.assertIn('control.labels||[]', self.app_js)
-        self.assertIn('panelTitle,description,context', self.app_js)
+        self.assertIn('panel.textContent', self.app_js)
         self.assertIn('role="option"', self.app_js)
         self.assertIn('event.key==="ArrowUp"', self.app_js)
         self.assertIn('showMatch(item)', self.app_js)
