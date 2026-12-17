@@ -1,3 +1,10 @@
+### December 17, 2026 — Preserve verified backup inventory during refresh
+
+- [x] Expose backup-list retrieval with `aria-busy` and prevent overlapping list refreshes.
+- [x] Build backup cards off-DOM and replace the visible list only after the full response is rendered; show an explicit empty state for a successful empty response.
+- [x] On failure, retain the previous verified list and say so explicitly; refresh dashboard assets to `20261217-32`.
+- [ ] Browser/API and backup/restore operator acceptance remains deferred. No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Preserve capability inventory during refresh failures
 
 - [x] Expose capability inspection with `aria-busy` and prevent overlapping refresh/safe-check requests.
