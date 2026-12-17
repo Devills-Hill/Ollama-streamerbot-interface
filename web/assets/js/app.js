@@ -968,12 +968,28 @@ $("character-library-import").onclick=()=> $("character-library-import-file").cl
 $("character-library-import-file").onchange=async event=>{const file=event.target.files&&event.target.files[0];if(!file)return;try{if(file.size>262144)throw new Error("Character import files must be 256 KB or smaller.");const importedDocument=JSON.parse(await file.text());const result=await api("/api/v1/character/profiles",{method:"POST",body:JSON.stringify({action:"import",document:importedDocument})});await refreshNamedCharacters(result.id);announceStatus("character-library-status","Imported "+(importedDocument.profile&&importedDocument.profile.name||"character")+" as a new saved character. The active character was not changed.")}catch(error){announceStatus("character-library-status","Could not import character: "+error.message)}finally{event.target.value=""}};
 $("character-profile-reset").onclick=async()=>{if(!await window.LocalCastUI.confirmAction("Restore the default companion character profile? The current profile will be saved as a previous version."))return;const profile={name:"Companion",short_description:"",description:"",backstory:"",voice_style:"",vocabulary:"",catchphrases:[],avoid_phrases:[],likes:[],dislikes:[],interests:[],boundaries:[],examples:[]};try{await api("/api/v1/character/profile",{method:"POST",body:JSON.stringify(profile)});await refreshCharacterProfile({discard:true});announceStatus("character-profile-status","Default character profile restored; previous version retained.")}catch(error){announceStatus("character-profile-status","Could not restore defaults: "+error.message)}};
 $("character-profile-restore").onclick=async()=>{const id=$("character-profile-versions").value;if(!id){announceStatus("character-profile-status","Select a previous version first.");return}const confirmation=window.prompt("Type RESTORE CHARACTER VERSION "+id+" to restore this version.");if(confirmation!=="RESTORE CHARACTER VERSION "+id)return;try{await api("/api/v1/character/profile/restore",{method:"POST",body:JSON.stringify({version_id:id,confirmation})});await refreshCharacterProfile({discard:true});announceStatus("character-profile-status","Previous character profile restored.")}catch(error){announceStatus("character-profile-status","Restore failed: "+error.message)}};
+const promptLabFieldIds=["prompt-draft-name","prompt-lab-message","prompt-a","prompt-b","state","preset","intensity","humour","trait_curiosity","trait_humour","trait_enthusiasm","trait_sarcasm","trait_friendliness","trait_eccentricity","response-length","temperature","top-p","top-k","repeat-penalty","num-predict","context-messages","inference-timeout","model-id"];
+let savedPromptLabState=null;
+function currentPromptLabState(){return JSON.stringify(promptLabFieldIds.map(id=>$(id)?.value??""))}
+function updatePromptLabEditState(){
+ const dirty=savedPromptLabState!==null&&currentPromptLabState()!==savedPromptLabState;
+ const status=$("prompt-edit-state");
+ if(status)status.textContent=dirty?"Unsaved laboratory edits — loading a draft will ask before replacing them.":"Laboratory edits saved or loaded.";
+ $("prompt-update").disabled=!dirty||!$("prompt-draft-select").value;
+ $("prompt-save").disabled=!dirty&&!$("prompt-draft-name").value.trim();
+ return dirty;
+}
+function acceptPromptLabState(){savedPromptLabState=currentPromptLabState();updatePromptLabEditState()}
+promptLabFieldIds.forEach(id=>$(id)?.addEventListener("input",updatePromptLabEditState));
+$("prompt-draft-select").addEventListener("change",updatePromptLabEditState);
+acceptPromptLabState();
 async function refreshPromptDrafts(){
  try{
   const result=await api("/api/v1/prompt-drafts");if(!result||!Array.isArray(result.drafts)||result.drafts.some(item=>!item||typeof item.id!=="string"||!item.id||typeof item.name!=="string"))throw new Error("The prompt-draft response has an invalid shape.");
   const select=$("prompt-draft-select"),previous=select.value,fragment=document.createDocumentFragment(),empty=document.createElement("option");empty.value="";empty.textContent="Choose a draft";fragment.appendChild(empty);
   result.drafts.forEach(item=>{const option=document.createElement("option");option.value=item.id;option.textContent=item.name+" · v"+(item.version||1);fragment.appendChild(option)});
   select.replaceChildren(fragment);if(result.drafts.some(item=>item.id===previous))select.value=previous;
+  updatePromptLabEditState();
   announceStatus("prompt-status",result.drafts.length+" saved prompt draft(s).");
  }catch(error){announceStatus("prompt-status","Could not refresh prompt drafts: "+error.message+" The previous draft list and selection remain displayed.")}
 }
@@ -1015,12 +1031,14 @@ $("prompt-compare").onclick=async()=>{
  catch(error){announceStatus("prompt-status","Prompt comparison failed: "+error.message)}
 };
 $("prompt-save").onclick=async()=>{
- try{const overrides=promptLabOverrides($("prompt-a").value);const result=await api("/api/v1/prompt-drafts",{method:"POST",body:JSON.stringify({action:"create",name:$("prompt-draft-name").value,overrides})});$("prompt-draft-select").value=result.draft.id;announceStatus("prompt-status","Prompt draft saved.");await refreshPromptDrafts()}
+ try{const overrides=promptLabOverrides($("prompt-a").value);const result=await api("/api/v1/prompt-drafts",{method:"POST",body:JSON.stringify({action:"create",name:$("prompt-draft-name").value,overrides})});$("prompt-draft-select").value=result.draft.id;acceptPromptLabState();announceStatus("prompt-status","Prompt draft saved.");await refreshPromptDrafts()}
  catch(error){announceStatus("prompt-status","Could not save prompt draft: "+error.message)}
 };
-$("prompt-load").onclick=async()=>{
+$("prompt-load").onclick=async({discard=false}={})=>{
  const id=$("prompt-draft-select").value;if(!id){announceStatus("prompt-status","Select a prompt draft first.");return}
+ if(updatePromptLabEditState()&&!discard&&!await window.LocalCastUI.confirmAction("Load this saved draft and replace the current unsaved laboratory edits?"))return;
  try{const result=await api("/api/v1/prompt-drafts/"+encodeURIComponent(id));const d=result.draft;$("prompt-draft-name").value=d.name;$("prompt-a").value=d.overrides.custom_instructions||"";const versions=$("prompt-version-select");versions.replaceChildren();(d.history||[]).slice().reverse().forEach(item=>{const option=document.createElement("option");option.value=String(item.version);option.textContent="Version "+item.version+" · "+new Date(item.updated_at).toLocaleString();versions.appendChild(option)});if(!(d.history||[]).length){const option=document.createElement("option");option.value="";option.textContent="No previous versions";versions.appendChild(option)}for(const [key,value] of Object.entries(d.overrides)){const target={personality_state:"state",personality_preset:"preset",personality_intensity:"intensity",humour_level:"humour",trait_curiosity:"trait_curiosity",trait_humour:"trait_humour",trait_enthusiasm:"trait_enthusiasm",trait_sarcasm:"trait_sarcasm",trait_friendliness:"trait_friendliness",trait_eccentricity:"trait_eccentricity",response_length:"response-length",temperature:"temperature",top_p:"top-p",top_k:"top-k",repeat_penalty:"repeat-penalty",num_predict:"num-predict",context_messages:"context-messages",inference_timeout:"inference-timeout",model:"model-id"}[key];if(target&&$(target))$(target).value=value}
+ acceptPromptLabState();
  announceStatus("prompt-status","Draft loaded into the laboratory controls; it has not been applied to live settings.")}
  catch(error){announceStatus("prompt-status","Could not load prompt draft: "+error.message)}
 };
@@ -1030,19 +1048,21 @@ $("prompt-update").onclick=async()=>{
  try{
   const overrides=promptLabOverrides($("prompt-a").value);
   const result=await api("/api/v1/prompt-drafts",{method:"POST",body:JSON.stringify({action:"update",draft_id:id,name:$("prompt-draft-name").value,overrides})});
+  acceptPromptLabState();
   announceStatus("prompt-status","Draft updated to version "+result.draft.version+"; previous version retained.");
-  await refreshPromptDrafts();await $("prompt-load").onclick();
+  await refreshPromptDrafts();await $("prompt-load").onclick({discard:true});
  }catch(error){announceStatus("prompt-status","Could not update prompt draft: "+error.message)}
 };
 $("prompt-restore-version").onclick=async()=>{
  const id=$("prompt-draft-select").value;const version=Number($("prompt-version-select").value);
  if(!id||!version){announceStatus("prompt-status","Select a draft and one of its previous versions first.");return}
+ if(updatePromptLabEditState()&&!await window.LocalCastUI.confirmAction("Restore this saved version? The current unsaved laboratory edits will be replaced when the restored draft is loaded."))return;
  const confirmation=window.prompt("Type RESTORE PROMPT "+id+" VERSION "+version+" to restore this version as a new current version.");
  if(confirmation!=="RESTORE PROMPT "+id+" VERSION "+version)return;
  try{
   const result=await api("/api/v1/prompt-drafts",{method:"POST",body:JSON.stringify({action:"restore",draft_id:id,version,confirmation})});
   announceStatus("prompt-status","Restored draft content as version "+result.draft.version+".");
-  await refreshPromptDrafts();await $("prompt-load").onclick();
+  await refreshPromptDrafts();await $("prompt-load").onclick({discard:true});
  }catch(error){announceStatus("prompt-status","Could not restore prompt version: "+error.message)}
 };
 $("prompt-delete").onclick=async()=>{
