@@ -1,3 +1,5 @@
+> December 17, 2026 v1.1 workspace hierarchy refinement: shorten the Events & reactions introduction by removing viewer-memory implementation details already owned by Memory, and make the direct model URL workspace description accurately describe its task. Browser/scroll acceptance remains open; see [ROADMAP_UI.md](ROADMAP_UI.md).
+
 > December 17, 2026 v1.1 model workflow refinement: make repository search/inspection outcomes explicit, isolate download-status failures from repository inspection, explain the disabled cancel action and remove a duplicate nested download heading. Browser/API acceptance remains deferred; see [ROADMAP_UI.md](ROADMAP_UI.md).
 
 > December 17, 2026 frontend cache follow-up: increment the shared dashboard asset version after the latest accessibility HTML/CSS/JavaScript edits so all updated assets receive fresh URLs. Browser cache behaviour remains unverified.
