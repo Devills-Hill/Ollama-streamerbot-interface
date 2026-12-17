@@ -1,3 +1,8 @@
+### December 17, 2026 — Telemetry Compose mount correction
+
+- [x] Fix the malformed GPU monitor volume declaration that prevented Compose from parsing the telemetry service configuration.
+- [ ] Compose/runtime acceptance remains outstanding; no validation or build was run.
+
 ### December 17, 2026 — Host CPU and DRAM charts
 
 - [x] Add one-second host CPU and DRAM sampling to the GPU telemetry monitor using read-only host `/proc` data.
