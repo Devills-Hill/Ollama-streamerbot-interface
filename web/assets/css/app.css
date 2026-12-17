@@ -487,3 +487,25 @@ button:disabled{transform:none}
 .setup-step-card:has(strong:first-child){border-left-color:#555}
 .setup-step-card strong{display:block;line-height:1.45;overflow-wrap:anywhere}
 .setup-step-card p{line-height:1.5}
+
+
+/* V1.2 accessibility baseline: visible focus, comfortable targets and user motion preferences. */
+:where(a,button,input,select,textarea,summary,[tabindex]:not([tabindex="-1"]),[role="button"],[role="option"]):focus-visible{outline:2px solid var(--ui-color-focus);outline-offset:3px;box-shadow:0 0 0 3px rgba(141,180,255,.18)}
+:where(button,[role="button"]){min-height:40px}
+:where(input,select,textarea){scroll-margin-block:1rem}
+:where(button,a,summary){touch-action:manipulation}
+:where(button,a,summary,[role="button"]){overflow-wrap:anywhere}
+:where(.status,.badge,[role="status"],[aria-live]){overflow-wrap:anywhere}
+@media(hover:none) and (pointer:coarse){
+ :where(button,[role="button"],.system-nav-group>button){min-height:44px}
+ :where(input,select){min-height:44px}
+}
+@media(prefers-reduced-motion:reduce){
+ html{scroll-behavior:auto!important}
+ *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;transition-delay:0ms!important}
+}
+@media(forced-colors:active){
+ :where(button,input,select,textarea,.card,.configuration-overview-card,.diagnostics-guidance-item){border:1px solid CanvasText}
+ :where(a,button,input,select,textarea,summary,[tabindex]:not([tabindex="-1"]),[role="button"]):focus-visible{outline:2px solid Highlight;outline-offset:3px;box-shadow:none}
+ .ok,.bad,.loading{color:CanvasText}
+}
