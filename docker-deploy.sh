@@ -198,7 +198,7 @@ docker compose config --quiet
 
 LISTENERS="$(ss -H -ltnp "sport = :${WEB_PORT}" 2>/dev/null || true)"
 if [[ -n "$LISTENERS" ]]; then
-  PUBLISHED_BACKEND="$(docker ps --filter "publish=${WEB_PORT}" --format '{{.Names}}' | grep -E '^(localcast-ai-web|saint-nr5-web)
+  PUBLISHED_BACKEND="$(docker ps --filter "publish=${WEB_PORT}" --format '{{.Names}}' | grep -E '^(localcast-ai-web|saint-nr5-web)$' || true)"
   [[ -n "$PUBLISHED_BACKEND" ]] || {
     printf '%s\n' "$LISTENERS" >&2
     fail "Host port ${WEB_PORT} is occupied by a process outside this Compose backend. Nothing was stopped."
