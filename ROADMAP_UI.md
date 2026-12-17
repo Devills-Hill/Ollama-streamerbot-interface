@@ -281,3 +281,9 @@
 - [x] Correct the dashboard's personality-preset allowlist so it exposes only the two unique backend-supported options.
 - [x] Add a source contract to guard against future UI/backend preset drift.
 - [ ] Browser inspection and runtime acceptance remain postponed; no UI validation was performed.
+
+### December 17, 2026 — Production event context modularisation
+
+- [x] Move pure event-context and scene metadata interpretation out of the production runtime without changing dashboard/API contracts.
+- [x] Keep runtime call signatures stable through delegating wrappers; add unexecuted source-level policy contracts.
+- [ ] UI/browser acceptance remains postponed; no UI validation was performed.
