@@ -1290,13 +1290,33 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     finally:
                         with self._lock:
                             self._generation_active = False
+                # Re-read durable settings after inference and immediately before
+                # public delivery. Event permissions may have changed while the model
+                # was generating; fail closed if any retained event context is now disabled.
+                latest_settings = self.settings_provider()
                 with self._lock:
                     still_quiet = (generation == self.session_generation
                                    and activity == self.last_chat_activity
                                    and not self._generation_active
                                    and self.event_queue.empty() and self.reply_queue.empty())
-                if (answer and still_quiet and self.connected.is_set() and self.stream_live.is_set()
-                        and settings.get("proactive_enabled") is True
+                    latest_event_context = list(self.stream_event_context[-12:])
+                event_context_still_allowed = all(
+                    bool(separator) and self._event_reaction_is_enabled(
+                        latest_settings, source, event_type
+                    )
+                    for source, separator, event_type in (
+                        (item.partition("/")) for item in latest_event_context
+                    )
+                )
+                delivery_still_enabled = (
+                    latest_settings.get("proactive_enabled") is True
+                    and latest_settings.get("chat_output_enabled", True) is True
+                    and latest_settings.get("stream_memory_enabled") is True
+                )
+                if (answer and still_quiet and event_context_still_allowed
+                        and delivery_still_enabled and self.connected.is_set()
+                        and self.stream_live.is_set()
+                        and not emergency_stop_active(self.data_dir)
                         and self._send_runtime_message(
                             answer, generation, expected_activity=activity,
                             output_kind="proactive",
