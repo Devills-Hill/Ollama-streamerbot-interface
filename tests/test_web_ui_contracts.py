@@ -104,6 +104,16 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn(r'replace(/\s+/g," ")', self.app_js)
         self.assertIn(r'split(/\s+/)', self.app_js)
         self.assertIn('z-index:120', self.css)
+    def test_global_search_uses_workspace_navigation_and_ranked_labelled_results(self):
+        self.assertIn('normalize("NFKC")', self.app_js)
+        self.assertIn('querySelectorAll("[data-workspace-panel]")', self.app_js)
+        self.assertIn('label[for]', self.app_js)
+        self.assertIn('data-workspace-panel-link', self.app_js)
+        self.assertIn('link.click()', self.app_js)
+        self.assertIn('settings-search-result', self.app_js)
+        self.assertIn('aria-live="polite"', self.html)
+        self.assertIn('.settings-search-result', self.css)
+        self.assertIn('#settings-search-results[hidden]{display:none!important}', self.css)
     def test_quiet_sidebar_first_application_shell(self):
         self.assertIn('<header class="app-topbar">', self.html)
         self.assertIn('<div class="sidebar-brand">', self.html)
