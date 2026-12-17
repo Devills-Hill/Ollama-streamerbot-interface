@@ -1,3 +1,8 @@
+### December 17, 2026 — One-second GPU sensor sampling
+
+- [x] Change the host GPU monitor's configured sampling interval from three seconds to one second, matching the live SSE delivery and UI update cadence.
+- [ ] Operator acceptance remains outstanding after the GPU monitor image is rebuilt and recreated. No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Live GPU telemetry delivery
 
 - [x] Add GPU samples to the existing authenticated SSE stream and render dashboard GPU cards as samples arrive (one-second delivery cadence).
