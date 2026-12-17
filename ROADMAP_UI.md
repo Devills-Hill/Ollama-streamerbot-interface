@@ -489,3 +489,8 @@
 
 - [x] Correct the development guide so it no longer describes the retired `streamerbot_ai.py` notice as an active compatibility runtime.
 - [ ] Remaining visual, keyboard, contrast and responsive acceptance remains open; no browser checks or tests were run.
+
+### December 17, 2026 — Event reaction dependency guidance
+
+- [x] Explain directly beside the event description that Listen must be enabled before React can be selected; remove the explanation when the dependency is satisfied.
+- [x] Add source-contract coverage. Keyboard, screen-reader and responsive visual acceptance remain open; no tests or browser checks were run.
