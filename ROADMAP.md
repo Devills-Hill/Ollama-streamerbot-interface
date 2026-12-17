@@ -2794,3 +2794,8 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 
 - [x] Add source contracts for Compose container names, startup/inference health-check references, release-updater legacy fallback and preserved persistent volume keys.
 - [x] Keep contract execution postponed with the rest of the test suite.
+
+### December 17, 2026 — GGUF disabled-action description wiring
+
+- [x] Add the visible element referenced by the GGUF download button and keep its reason text current as repository/file/download state changes.
+- [x] Add source-contract coverage; test execution remains postponed.
