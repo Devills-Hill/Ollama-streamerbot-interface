@@ -528,3 +528,10 @@
 - [x] Remove the obsolete `recent_movie_reference_keys` reset from `headless_stream_lifecycle.py`; the retired movie-reference subsystem no longer exists in `HeadlessChatbotRuntime`.
 - [x] Add an unexecuted runtime regression contract covering stream-local reset state and the removed attribute.
 - [ ] Rebuild/restart and verify automatic chatbot startup only after the operator resumes runtime validation. No tests, builds, browser checks or deployments were run for this source correction.
+
+
+### December 17, 2026 — Retired personality preset settings migration
+
+- [x] Normalize the explicitly retired `Johnny 5-inspired` persisted preset to `Balanced companion` when the dashboard loads safe settings, matching the existing runtime-settings migration and preventing repeated invalid-setting warnings.
+- [x] Add an unexecuted regression contract for the persisted-settings migration.
+- [ ] Confirm warning-free startup and effective personality settings during the postponed runtime validation phase.
