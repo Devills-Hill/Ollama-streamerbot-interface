@@ -378,3 +378,9 @@
 - [x] Explain disabled Streamer.bot actions directly in the option label and title.
 - [x] Add unexecuted source contracts for both explanations.
 - [ ] Continue the remaining disabled-control explanation, contrast, semantic and keyboard review. No tests or browser checks were run.
+
+### December 17, 2026 — Safe CSS token consolidation
+
+- [x] Replace 16 remaining exact occurrences of existing shared surface, accent and status colour literals with their identical `--ui-*` token references.
+- [x] Preserve every selector, declaration order, media query, specificity and original colour value.
+- [ ] Differing selector override chains remain open for a deliberate cascade rewrite after visual acceptance; no CSS rules were merged or reordered. No browser checks were run.
