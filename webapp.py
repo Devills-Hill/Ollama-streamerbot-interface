@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Authenticated browser control plane and headless chatbot supervisor for Docker.
 
-The desktop application remains available while capabilities are migrated.
-The web service exposes validated settings, dependency diagnostics and
-explicit Start/Stop controls for the headless addressed-chat runtime.
+The retired desktop entrypoint is kept only as a temporary compatibility layer
+for legacy helper imports; the supported product is the authenticated browser
+control plane and headless addressed-chat runtime.
 """
 from __future__ import annotations
 
