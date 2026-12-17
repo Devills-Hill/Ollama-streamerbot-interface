@@ -183,6 +183,14 @@ Do not add `-v` if you want to keep application data and downloaded models.
 
 ---
 
+## Docker identity and data compatibility
+
+The Compose services now use the container names `localcast-ai-web` and `localcast-ai-llama`. The deployment updater accepts the previous backend container name during the transition and replaces the service through Compose.
+
+The existing `nr5-data` and `nr5-models` named volumes are intentionally retained. They contain application settings, credentials, viewer memory, backups and potentially multi-gigabyte model files. Keeping these Compose volume keys avoids creating empty replacement volumes or copying large model files during an ordinary update. The internal Compose network key is also retained because it is an implementation detail and does not expose the retired product identity.
+
+Do not remove or rename these volumes manually. A future storage migration must explicitly verify the source and destination volumes, preserve ownership and permissions, and provide a rollback path before any old volume is retired.
+
 ## Connect Streamer.bot
 
 1. Open Streamer.bot and enable its **WebSocket Server**.
