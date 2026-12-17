@@ -1,3 +1,10 @@
+### December 17, 2026 — Remove canned reactions from the compatibility path
+
+- [x] Replace the legacy compatibility runtime's fixed event-reaction templates with fresh model-generated responses grounded in the privacy-reduced event summary.
+- [x] Keep explicit category opt-in, live connection/session checks, cooldown and hourly limits; generation remains off the WebSocket dispatch thread.
+- [x] Require the model to avoid invented details and return no reaction when a public response is inappropriate.
+- [ ] Continue retiring the compatibility path in favour of the headless runtime's event-specific guidance and lifecycle handling. No tests, builds, browser checks or deployments were run.
+
 ### December 17, 2026 — Streamer.bot event policy extraction
 
 - [x] Extract reaction-category validation, bounded/sanitized event-type aggregation and stable event-ID hashing into `event_policy.py`.
