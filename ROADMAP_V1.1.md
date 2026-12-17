@@ -1,3 +1,9 @@
+### December 17, 2026 — Telemetry data integrity correction
+
+- [x] Fix invalid JSON output in the monitor's system telemetry update.
+- [x] Pass CPU and DRAM metrics through the backend telemetry reader to the live dashboard.
+- [ ] Runtime acceptance remains outstanding; no tests, builds or browser checks were run.
+
 ### December 17, 2026 — Dashboard application loading fix
 
 - [x] Remove the unintended literal `\\n` from the dashboard script declaration, restoring valid JavaScript syntax.
