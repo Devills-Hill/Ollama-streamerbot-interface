@@ -837,7 +837,7 @@ async function refreshGpuTelemetry(){
 }
 async function refreshHardware(){
  try{
-  const result=await api("/api/v1/hardware");
+  const result=await api("/api/v1/hardware",{timeoutMs:60000});
   const h=result.hardware;
   if(!h||!h.cpu||!h.memory||!h.gpu||!h.recommendations||!result.desired){throw new Error("Hardware API returned an incomplete detection snapshot.");}
   const gpuList=$("hardware-gpu-list");gpuList.replaceChildren();
@@ -905,7 +905,7 @@ $("hardware-mode").onchange=()=>{
 };
 $("hardware-save").onclick=async()=>{
  const payload={tuning_mode:$("hardware-tuning").value,backend_mode:$("hardware-mode").value,inference_gpu_uuids:[...$("hardware-gpu-list").querySelectorAll("input[type=checkbox]:checked")].map(item=>item.value),cpu_threads:Number($("hardware-threads").value),gpu_layers:Number($("hardware-gpu-layers").value),context_size:Number($("hardware-context").value),parallel:Number($("hardware-parallel").value)};
- try{const result=await api("/api/v1/hardware",{method:"POST",body:JSON.stringify(payload)});announceStatus("hardware-status","Saved. No service was restarted.");announceStatus("hardware-apply-status","Desired: "+JSON.stringify(result.desired)+"\nApplied: "+JSON.stringify(result.applied)+"\nRestart required: "+(result.restart_required?"YES":"No")+"\n"+(result.restart_required?"Apply with the button below.":"No apply is needed."));$("hardware-apply-now").disabled=!result.restart_required;await refreshConfigurationOverview()}
+ try{const result=await api("/api/v1/hardware",{method:"POST",body:JSON.stringify(payload)});announceStatus("hardware-status","Settings saved. Use Apply inference settings to restart llama.cpp with confirmation.");window.hardwareApplyPending=result.restart_required===true;announceStatus("hardware-apply-status","Desired: "+JSON.stringify(result.desired)+"\nApplied: "+JSON.stringify(result.applied)+"\nRestart required: "+(result.restart_required?"YES":"No")+"\n"+(result.restart_required?"Apply with the button below.":"No apply is needed."));$("hardware-apply-now").disabled=!window.hardwareApplyPending;await refreshConfigurationOverview()}
  catch(error){announceStatus("hardware-status","Could not save hardware settings: "+error.message)}
 };
 $("hardware-apply-now").onclick=async()=>{
