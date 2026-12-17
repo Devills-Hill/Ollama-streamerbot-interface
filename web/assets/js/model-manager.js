@@ -74,7 +74,7 @@ async function inspectModel(){
   else {const selected=modelResults[Number($("model-results").value)];repoReference=selected&&selected.id||""}
   if(!repoReference)throw new Error("Paste a Hugging Face model URL or choose a search result.");
   const result=await api("/api/v1/models/details",{method:"POST",body:JSON.stringify({repo_id:repoReference})});
-  const nextDetails=result.details;const nextFiles=Array.isArray(result.files)?result.files:[];
+  const nextDetails=result&&result.details,nextFiles=result&&result.files;if(!nextDetails||typeof nextDetails!=="object"||typeof nextDetails.id!=="string"||!nextDetails.id||typeof nextDetails.access!=="string"||!Array.isArray(nextFiles)||nextFiles.some(file=>!file||typeof file.path!=="string"||!file.path||typeof file.revision!=="string"||(file.size!==null&&file.size!==undefined&&(!Number.isFinite(file.size)||file.size<0))||!file.suitability||typeof file.suitability!=="object"))throw new Error("The repository inspection returned malformed metadata or GGUF files. The previous inspection has been kept.");
   let selectedIndex=0;
   if(fileHint){selectedIndex=nextFiles.findIndex(file=>file.path===fileHint);if(selectedIndex<0)throw new Error("That GGUF path was not found in the repository's current file listing. The previous inspection has been kept; choose a listed file or inspect the repository page instead.");}
   const fileOptions=document.createDocumentFragment();
