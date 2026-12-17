@@ -1,3 +1,8 @@
+### December 17, 2026 — Restore GPU selection in automatic inference tuning
+
+- [x] Restore automatic CUDA selection when explicit inference GPU UUIDs are checked; the backend and browser preview now agree on CUDA mode and GPU-layer fallback.
+- [ ] Operator/browser acceptance remains outstanding. No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Distinguish a script-loading failure from token authentication
 
 - [x] Keep the connection fallback visible while hiding token-only controls until the backend explicitly reports token mode. A broken/missing dashboard script no longer leaves a misleading token prompt in the default LAN deployment.
