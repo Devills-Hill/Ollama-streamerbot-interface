@@ -169,3 +169,16 @@ The sidebar uses six goal-oriented workspaces: Dashboard, Companion, Stream, Mod
 ## Settings search metadata
 
 Global settings search indexes each control's visible label, technical key/ID, current value, associated `aria-describedby` / `aria-description` text, and optional `data-description`, `data-help`, and `data-search-terms` metadata. Use the latter attributes to add plain-language synonyms and concise help terms without creating another settings editor. Search results identify the owning workspace and destination panel. Hidden workspaces/controls and controls inside disabled fieldsets are excluded. This describes the search engine's supported inputs; per-control metadata coverage is still being populated.
+
+## Hardware and inference contextual help
+
+The Models & hardware → Hardware and inference settings page is the canonical editor for host inference tuning. Its controls now explain:
+
+- **Tuning policy:** Automatic populates hardware/model-aware values; Manual is for operator-managed tuning.
+- **Inference mode:** chooses automatic backend selection or CPU-only; GPU assignment remains a separate control.
+- **CPU threads:** CPU worker concurrency; higher values are not universally faster.
+- **GPU layers:** model layers offloaded to selected GPUs, bounded by available VRAM; zero means no layer offload.
+- **Context size:** token window, with increased memory cost and possible model-specific limits.
+- **Parallel slots:** simultaneous inference capacity, trading concurrency against shared resources; default 1.
+
+These controls are saved as desired settings and take effect only after the inference apply operation recreates llama.cpp. The selected GPU list remains separately responsible for device visibility. Model-specific inference overrides remain owned by Models & hardware → Model inference overrides; this help does not introduce duplicate editors.
