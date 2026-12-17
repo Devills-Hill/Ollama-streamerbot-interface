@@ -1369,3 +1369,5 @@ The README now documents only the supported Docker dashboard. The legacy desktop
 ### December 17, 2026 — Dedicated UI roadmap
 
 - [x] Create [`ROADMAP_UI.md`](ROADMAP_UI.md) as the dedicated ordered plan for the dashboard-wide UI improvements identified in the source review. Work will be implemented and accepted one item at a time; the new roadmap's individual work items remain open.
+
+- [x] Keep static UI contract coverage aligned with the extracted frontend assets; no test execution performed. See [`ROADMAP_UI.md`](ROADMAP_UI.md).
