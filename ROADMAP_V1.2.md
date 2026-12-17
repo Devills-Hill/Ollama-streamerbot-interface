@@ -1,3 +1,5 @@
+> December 17, 2026 V1.2 configuration modes: added a persistent Basic/Advanced presentation preference. Basic is the default and hides only the fallback Advanced settings inventory; dedicated Companion, Stream, Models & hardware and Safety controls remain available. Advanced restores the inventory without changing stored settings. Global search can open an Advanced result and switch the view automatically. This is a UI preference stored in the browser, not a backend setting. Static source review only; no tests/build/browser checks.
+
 > December 17, 2026 V1.2 settings inventory alignment: updated `SETTINGS_INVENTORY.md` to use the six new workspace names and clarify master permission ownership versus feature-specific configuration. The broader control-by-control ownership audit remains open; this documentation pass does not claim that every control has been independently verified in-browser. No tests/build/browser checks.
 
 > December 17, 2026 V1.2 routing hardening: centralised panel activation so every sidebar, settings-search and dashboard shortcut switches the active workspace before showing its target panel. Added legacy workspace aliases for saved `personality`, `memory` and `streamerbot` session values, and redirected offline-mode/emergency-stop shortcuts to Safety and Streamer.bot shortcuts to Stream. This avoids panels appearing alongside stale workspace content when opened from cross-workspace links. Static source review only; no tests/build/browser checks.
@@ -51,11 +53,11 @@
 
 ## 2. Basic and Advanced configuration modes
 
-- [ ] Introduce a clear Basic/Advanced configuration distinction.
-- [ ] Basic mode should present the common streamer-facing controls with safe, understandable defaults.
-- [ ] Advanced mode should expose the full existing configuration surface without removing or silently changing capabilities.
-- [ ] Make the current mode visible and switching modes must not discard unsaved changes.
-- [ ] Keep advanced settings searchable and categorised; clearly mark technical/advanced controls.
+- [x] Introduce a clear Basic/Advanced configuration distinction (persistent browser presentation preference; Basic is default).
+- [ ] Complete the Basic-mode curation of common streamer-facing controls and safe defaults; this first pass preserves dedicated feature workspaces and hides only the fallback inventory.
+- [x] Advanced mode exposes the full existing fallback settings inventory; switching modes does not change saved settings or capabilities.
+- [x] Make the current mode visible; switching modes changes presentation only and does not touch form values or pending edits.
+- [x] Keep the Advanced inventory searchable and categorised; mark its navigation destination as Advanced. (Per-setting technical classification remains open.)
 - [ ] Explain when model-specific settings override global defaults and when blank values inherit them.
 
 ## 3. Setting descriptions and contextual help
@@ -100,7 +102,7 @@
 
 ## 6. Search and settings discovery
 
-- [ ] Provide one reliable global settings search across all canonical settings.
+- [x] Retain the global settings search across dedicated workspace controls and the fallback inventory; selecting an Advanced result reveals Advanced mode. (Full synonym/help-text coverage remains open.)
 - [ ] Search by human-readable label, technical key, synonyms and help text.
 - [ ] Show the owning page/category for every result.
 - [ ] Route search results directly to the canonical editor and focus the relevant control where practical.
