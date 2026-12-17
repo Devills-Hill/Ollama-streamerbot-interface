@@ -1,3 +1,9 @@
+### December 17, 2026 — Recheck action permissions immediately before execution
+
+- [x] V1.1 revalidates Offline mode, the action execution master switch, exact allowlist membership and active Streamer.bot transport under the outbound-effect lock immediately before DoAction.
+- [x] Added a regression for revoking the global action switch between initial validation and the send boundary.
+- [ ] Execute runtime/full tests and live concurrent revocation acceptance. See ROADMAP_V1.1.md. No GitHub Actions used.
+
 ### December 17, 2026 — CPU inference apply no longer requires NVIDIA tooling
 
 - [x] The V1.1 apply helper now gates nvidia-smi discovery and UUID validation behind CUDA mode; CPU mode can apply without NVIDIA drivers.
