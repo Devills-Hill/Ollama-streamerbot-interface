@@ -38,6 +38,7 @@ services:
       APP_BRANCH: ${APP_BRANCH:-unknown}
       APP_COMMIT: ${APP_COMMIT:-unknown}
       HOST_GPU_TELEMETRY_FILE: /host-runtime/gpu-telemetry/gpu-telemetry.json
+      INFERENCE_APPLY_SOCKET: /run/inference-apply.sock
     ports:
       - "0.0.0.0:${WEB_PORT:-8000}:8000"
     extra_hosts:
@@ -46,6 +47,9 @@ services:
       - nr5-data:/data
       - nr5-models:/models
       - ./runtime:/host-runtime:ro
+      - ./runtime/inference-apply.sock:/run/inference-apply.sock
+    group_add:
+      - "${INFERENCE_APPLY_GID:-0}"
     networks:
       - nr5-internal
 
