@@ -2785,5 +2785,9 @@ if __name__ == "__main__":
     start_runtime_on_server_boot()
     start_backup_scheduler(DATA_DIR)
     from waitress import serve
+    # EventSource clients routinely close their stream when navigating/reloading.
+    # Waitress reports that normal SSE lifecycle as INFO; keep genuine application
+    # and access errors visible without filling runtime logs with expected disconnects.
+    logging.getLogger("waitress").setLevel(logging.WARNING)
     LOG.info("Starting Waitress WSGI server on %s:%s", HOST, PORT)
     serve(application, host=HOST, port=PORT, threads=16, channel_timeout=120)
