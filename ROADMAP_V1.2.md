@@ -243,3 +243,11 @@
 - [x] Preserve the last successful result set and avoid stale requests clearing the active loading state after a newer request starts.
 - [x] Clarify refresh and failure behaviour in the three Companion history panels and document their read-only/history ownership boundary.
 - [ ] Verify overlapping requests, failures and empty states in functional/browser validation when validation is explicitly resumed. Static source review only; no tests/builds/browser checks.
+
+
+### December 17, 2026 — V1.2 viewer deletion clarity
+
+- [x] Clarify that the delete action targets the owner-managed viewer profile and associated viewer-memory record, not necessarily separate conversation timeline or digest history.
+- [x] After the DELETE request succeeds, remove the ID from the local profile cache and selector and clear the active editor when it displays that ID.
+- [x] Prevent repeat submission while deletion is in progress and restore the control on all outcomes.
+- [ ] Verify backend deletion scope, retention interactions, failed requests and multi-viewer isolation during functional validation. Do not mark privacy acceptance complete before that evidence exists.
