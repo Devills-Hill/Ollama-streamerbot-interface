@@ -139,3 +139,10 @@
 - **2026-12-17:** Coordinated UI-01–UI-09 implementation pass started/completed at source level where marked. External assets, event catalog controls, shared styling/accessibility hooks and source contracts are implemented. Remaining tasks are explicitly left open for cascade cleanup and operator/browser acceptance; no tests/builds/browser checks were run.
 
 - **2026-12-17:** Updated the UI contract fixture to read the extracted CSS/JavaScript assets and aligned the event-guidance assertions with the new module boundary. Tests remain unrun.
+
+
+### Global settings search — follow-up correction
+
+- [x] Search all workspace panels using control labels, contextual text, headings and descriptions rather than relying only on explicit label associations.
+- [x] Navigate directly to matching controls and panels; add result keyboard traversal, listbox semantics and outside-click dismissal.
+- [ ] Verify actual query results and navigation in the browser after the owner updates the installation.
