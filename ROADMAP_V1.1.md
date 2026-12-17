@@ -1,3 +1,10 @@
+### December 17, 2026 — Keep every event reaction cooldown independent
+
+- [x] Use the exact source/event pair as the cooldown identity, including separate ad-break warning and started events.
+- [x] Remove the superseded shared ad-break cooldown grouping; each visible event control now governs only its own event.
+- [x] Replace the old ad-break alias regression with an assertion that warning and started events have independent cooldown keys.
+- [ ] Execute focused policy/runtime tests and confirm separate UI values survive save/reload; live Streamer.bot acceptance remains pending.
+
 ### December 17, 2026 — Harden per-event reaction cooldown parsing
 
 - [x] Extract cooldown lookup into a pure policy helper shared by runtime and tests.
@@ -2478,11 +2485,10 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [ ] Browser, keyboard/screen-reader, contrast, runtime and end-to-end acceptance remain deferred. No tests, builds, browser checks, deployments or GitHub Actions were run.
 
 
-### December 17, 2026 — Ad-break event-family deduplication
+### December 17, 2026 — Ad-break event-family deduplication (superseded)
 
-- [x] Group Streamer.bot ad-break warning and ad-start event variants under one source-scoped cooldown identity, so the five-minute warning and actual commercial start cannot both trigger a generated chat reaction.
-- [x] Give the ad-break family a ten-minute minimum cooldown to cover the five-minute warning-to-start interval; retain the configured cooldown and independent keys for all unrelated event types.
-- [x] Add source-policy regression cases for warning/start aliases and independent event identities. Tests remain unexecuted under the current testing pause.
+- [x] Historical implementation grouped ad-break warning and start variants and imposed a hidden ten-minute minimum.
+- [x] Superseded by per-event cooldown controls: each exact source/event pair now has its own cooldown, with a default of zero and no hidden minimum. Duplicate-delivery protection is handled separately by event identity deduplication.
 
 
 ### December 17, 2026 — Roadmap status reconciliation after final source review
@@ -2500,14 +2506,14 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 ### December 17, 2026 — Event reactions when connecting mid-stream
 
 - [x] Correct the event-reaction live-state gate: Streamer.bot does not replay StreamOnline to a client that connects after the broadcast has started, so an explicitly enabled raid/follow/subscription event must not be discarded solely because stream state is still unknown.
-- [x] Keep confirmed-offline suppression intact; unknown is treated as unreconciled, not offline. The incoming selected event is the trigger, and the master opt-in, per-event selection, connection, emergency-stop, cooldown and hourly cap protections remain in force.
+- [x] Keep confirmed-offline suppression intact; unknown is treated as unreconciled, not offline. The incoming selected event is the trigger, and the master opt-in, per-event selection, connection, emergency-stop and per-event cooldown protections remain in force; the former hourly event-reaction cap was removed in the December 17, 2026 per-event cooldown change.
 - [x] Add regression coverage for a raid arriving with unknown stream state and for suppression after a confirmed offline event. Tests remain unexecuted under the testing pause.
 
 
 ### December 17, 2026 — Raid non-response diagnosis correction
 
 - [x] Correct the earlier diagnosis: the operator dashboard showed OBS-confirmed Live state, so unknown stream state was not established as the cause of the missing raid reaction.
-- [x] Restore the explicit live-output gate and add actionable runtime log reasons for master permission, connection/live gate, per-event React selection, cooldown, hourly cap and generated-but-undelivered outcomes. This makes future event drops diagnosable instead of silently returning.
+- [x] Restore the explicit live-output gate and add actionable runtime log reasons for master permission, connection/live gate, per-event React selection, per-event cooldown and generated-but-undelivered outcomes. The former hourly event-reaction cap was removed in the December 17, 2026 per-event cooldown change.
 - [ ] The historical raid cannot be attributed to a specific gate from the supplied dashboard activity excerpt alone; inspect the runtime logs/settings around that event after the operator provides them. No tests or runtime validation were run.
 
 
