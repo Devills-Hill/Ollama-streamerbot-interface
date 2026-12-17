@@ -735,35 +735,6 @@ $("viewer-delete").onclick=async()=>{
  finally{button.disabled=false}
 };
 
-$("reset-streamerbot-defaults").onclick=async()=>{
- if(!await window.LocalCastUI.confirmAction("Restore ONLY these 10 inference settings to defaults? No connection, personality, memory, event, proactive, or action settings will be changed."))return;
- const defaults={
-  inference_timeout:90,
-  temperature:0.75,
-  top_p:0.9,
-  top_k:40,
-  repeat_penalty:1.1,
-  num_ctx:4096,
-  num_predict:180,
-  context_messages:20,
-  max_pending_replies:25,
-  stream_memory_max_topics:12
- };
- try{
-  await api("/api/v1/settings",{method:"POST",body:JSON.stringify(defaults)});
-  $("inference-timeout").value=defaults.inference_timeout;
-  $("temperature").value=defaults.temperature;
-  $("top-p").value=defaults.top_p;
-  $("top-k").value=defaults.top_k;
-  $("repeat-penalty").value=defaults.repeat_penalty;
-  $("num-ctx").value=defaults.num_ctx;
-  $("num-predict").value=defaults.num_predict;
-  $("context-messages").value=defaults.context_messages;
-  $("max-pending-replies").value=defaults.max_pending_replies;
-  $("stream-memory-max-topics").value=defaults.stream_memory_max_topics;
-  $("notice").textContent="Only the 10 selected inference settings were restored. Every other setting was left unchanged.";
- }catch(e){$("notice").textContent="Could not restore selected defaults: "+e.message}
-};
 const streamEventSettingIds=["stream-events-json","event-response-events-json","event-reaction-guidance-json","event-reaction-cooldowns-json"];
 let savedStreamEventSettings=null;
 let savedStreamBehaviourSettings=null;
