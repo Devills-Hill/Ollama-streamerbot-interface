@@ -56,7 +56,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self.viewer_memory_file = self.data_dir / "viewer_memory.json"
         self.chat_history_file = self.data_dir / "chat_history.jsonl"
         self.on_status = on_status or (lambda value: None)
-        self.on_log = on_log or logging.getLogger("nr5-runtime").info
+        self.on_log = on_log or logging.getLogger("localcast-ai-runtime").info
         self.stop_event = threading.Event()
         self.connected = threading.Event()
         self.stream_live = threading.Event()
@@ -237,7 +237,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 try:
                     _, retention_days = self._chat_history_policy()
                     append_channel_message(
-                        self.data_dir, role, str(username or ("Number 5" if role == "assistant" else "Viewer")),
+                        self.data_dir, role, str(username or ("LocalCast AI" if role == "assistant" else "Viewer")),
                         (message if role == "user" else entry["content"]), retention_days,
                     )
                 except (OSError, ValueError, TypeError) as exc:
@@ -395,7 +395,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             on_status=lambda status: self._connection_status(status, connection_generation),
             on_log=self._log,
         )
-        self.worker = threading.Thread(target=self._consume_events, name="nr5-headless-chat", daemon=True)
+        self.worker = threading.Thread(target=self._consume_events, name="localcast-headless-chat", daemon=True)
         self.worker.start()
         self._reset_stream_context()
         self._ensure_background_workers()
@@ -464,7 +464,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         """Start only the worker that handles explicitly addressed chat replies."""
         if self.reply_worker is None or not self.reply_worker.is_alive():
             self.reply_worker = threading.Thread(
-                target=self._reply_worker_loop, name="nr5-reply-worker", daemon=True,
+                target=self._reply_worker_loop, name="localcast-reply-worker", daemon=True,
             )
             self.reply_worker.start()
 
@@ -571,7 +571,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 return
             self.capability_status = "refreshing"
             self.capability_thread = threading.Thread(
-                target=discover, name="nr5-capability-discovery", daemon=True
+                target=discover, name="localcast-capability-discovery", daemon=True
             )
             self.capability_thread.start()
 
@@ -1088,7 +1088,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     body = " ".join(str(exc.response.text or "").split())[:240]
                     detail = f" (HTTP {exc.response.status_code}: {body})" if body else f" (HTTP {exc.response.status_code})"
                 self._log(f"Optional event reaction failed: {type(exc).__name__}{detail}")
-        threading.Thread(target=send, name="nr5-event-reaction", daemon=True).start()
+        threading.Thread(target=send, name="localcast-event-reaction", daemon=True).start()
 
     def _send_runtime_message(
         self, answer: str, generation: int, expected_activity: float | None = None,
@@ -1570,12 +1570,12 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     or not 1 <= command_context["measurement"] <= 30):
                 raise ValueError("Unsupported or invalid structured command context.")
         if not self.connected.is_set():
-            raise ConnectionError("Number 5 runtime is not connected to Streamer.bot.")
+            raise ConnectionError("LocalCast AI runtime is not connected to Streamer.bot.")
         settings = self._model_inference_settings(self.settings_provider())
         with self._inference_lock:
             with self._lock:
                 if not self.connected.is_set():
-                    raise ConnectionError("Number 5 runtime disconnected before generation.")
+                    raise ConnectionError("LocalCast AI runtime disconnected before generation.")
                 self._generation_active = True
                 self._current_viewer = str(display)[:40]
                 generation = self.session_generation
@@ -1586,7 +1586,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     command_context=command_context,
                 )
                 if not reply:
-                    raise RuntimeError("Number 5 did not generate a reply.")
+                    raise RuntimeError("LocalCast AI did not generate a reply.")
                 return reply
             finally:
                 with self._lock:
@@ -1864,19 +1864,19 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         # Offline output is transient and must not enter persistent channel or
         # per-viewer histories. Keep it only in this runtime's in-memory context.
         self._record_chat_message(
-            "assistant", "Number 5", "saint_prototype_nr5", answer, generation,
+            "assistant", "LocalCast AI", "", answer, generation,
             persist=not offline_mode,
         )
         if viewer_id and send_to_chat and not offline_mode and settings.get("viewer_memory_enabled") is True:
             try:
-                append_viewer_message(self.data_dir / "viewer_conversations", viewer_id, "assistant", "Number 5", answer, self._bounded_int_setting(settings, "viewer_memory_retention_days", 0, 0, 3650))
+                append_viewer_message(self.data_dir / "viewer_conversations", viewer_id, "assistant", "LocalCast AI", answer, self._bounded_int_setting(settings, "viewer_memory_retention_days", 0, 0, 3650))
             except (OSError, ValueError) as exc:
                 self._log(f"Could not update private viewer conversation memory: {type(exc).__name__}.")
         if send_to_chat and not offline_mode:
             self._record_activity(f"Replied to {display} in chat ({len(chunks)} message chunk(s)).", "chat")
-            self._log(f"Number 5 sent a reply in {len(chunks)} chat message chunk(s).")
+            self._log(f"LocalCast AI sent a reply in {len(chunks)} chat message chunk(s).")
         elif send_to_chat:
             self._log("Offline test reply generated; nothing was sent to chat.")
         else:
-            self._log("Number 5 generated a command reply for Streamer.bot.")
+            self._log("LocalCast AI generated a command reply for Streamer.bot.")
         return answer
