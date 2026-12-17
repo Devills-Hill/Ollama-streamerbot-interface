@@ -84,3 +84,11 @@ body:has(#dashboard:not(.hidden)) .header-search{position:relative;flex:0 1 440p
  body:has(#dashboard:not(.hidden)) .header-search{order:1;flex:1 1 auto;width:100%;min-width:0;max-width:none;margin:0}
  body:has(#dashboard:not(.hidden)) main{box-sizing:border-box;width:auto;max-width:none;margin:0;padding:18px 14px 40px}
 }
+
+/* Basic/Advanced configuration presentation preference. */
+.configuration-mode{display:flex;align-items:center;gap:4px;flex:0 0 auto;padding:4px;border:1px solid #303030;border-radius:9px;background:#191919}
+.configuration-mode>span{padding:0 6px;color:#888;font-size:.72rem}
+.configuration-mode>button{min-height:29px;padding:5px 9px;border:1px solid transparent;border-radius:6px;background:transparent;color:#aaa;font-size:.75rem}
+.configuration-mode>button[aria-pressed="true"]{border-color:#444;background:#292929;color:#fff}
+.configuration-mode>button:focus-visible{outline:2px solid #aaa;outline-offset:2px}
+@media(max-width:860px){body:has(#dashboard:not(.hidden)) .configuration-mode{order:2;align-self:stretch;justify-content:center}.configuration-mode>button{flex:1}}
