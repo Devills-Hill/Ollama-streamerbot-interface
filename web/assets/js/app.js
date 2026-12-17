@@ -1086,6 +1086,9 @@ $("emergency-stop-toggle").onclick=async()=>{
  finally{button.disabled=false}
 };
 async function refreshDiagnostics(){
+ const panel=$("system-diagnostics-and-troubleshooting"),refreshButton=$("diagnostics-refresh"),output=$("diagnostics-output");
+ const hadPrevious=Boolean(output&&output.textContent&&output.textContent!=="No diagnostic report loaded.");
+ panel?.setAttribute("aria-busy","true");if(refreshButton)refreshButton.disabled=true;
  announceStatus("diagnostics-status","Checking…");
  try{
   const report=await api("/api/v1/diagnostics");
@@ -1115,7 +1118,8 @@ async function refreshDiagnostics(){
   ];
   $("diagnostics-output").textContent=lines.join("\n");
   announceStatus("diagnostics-status","Updated "+new Date(report.generated_at).toLocaleTimeString()+" · "+report.overall);
- }catch(error){announceStatus("diagnostics-status","Diagnostic check failed: "+error.message)}
+ }catch(error){announceStatus("diagnostics-status","Diagnostic check failed: "+error.message+(hadPrevious?" The previous report remains displayed.":""))}
+ finally{panel?.setAttribute("aria-busy","false");if(refreshButton)refreshButton.disabled=false}
 }
 $("diagnostics-refresh").onclick=refreshDiagnostics;
 $("diagnostics-copy").onclick=async()=>{
