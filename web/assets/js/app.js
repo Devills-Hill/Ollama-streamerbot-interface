@@ -356,9 +356,9 @@ $("model-id-save").onclick=async()=>{
  try{
   await api("/api/v1/settings",{method:"POST",body:JSON.stringify({model:submitted})});
   savedModelIdentifier=submitted;
-  updateModelIdentifierState("Saved model identifier. The selected GGUF remains managed above.");
+  updateModelIdentifierState($("model-id").value.trim()===submitted?"Saved model identifier. The selected GGUF remains managed above.":"Saved the submitted identifier; newer edits remain unsaved.");
  }catch(error){updateModelIdentifierState("Could not confirm model identifier save: "+error.message+" Your edit was retained.")}
- finally{modelIdentifierSaving=false;updateModelIdentifierState($("model-id-status").textContent)}
+ finally{modelIdentifierSaving=false;updateModelIdentifierState()}
 };
 $("inference-timeout").addEventListener("input",()=>updateInferenceTimeoutState());
 $("inference-timeout-save").onclick=async()=>{
@@ -368,9 +368,9 @@ $("inference-timeout-save").onclick=async()=>{
  try{
   await api("/api/v1/settings",{method:"POST",body:JSON.stringify({inference_timeout:submitted})});
   savedInferenceTimeout=submitted;
-  updateInferenceTimeoutState("Saved. The new timeout applies to subsequent inference requests; no service restart is required.");
+  updateInferenceTimeoutState(Number($("inference-timeout").value)===submitted?"Saved. The new timeout applies to subsequent inference requests; no service restart is required.":"Saved the submitted timeout; newer edits remain unsaved.");
  }catch(error){updateInferenceTimeoutState("Could not confirm inference timeout save: "+error.message+" Your edit was retained.")}
- finally{inferenceTimeoutSaving=false;updateInferenceTimeoutState($("inference-timeout-status").textContent)}
+ finally{inferenceTimeoutSaving=false;updateInferenceTimeoutState()}
 };
 
 let savedCharacterGuidance=null;
