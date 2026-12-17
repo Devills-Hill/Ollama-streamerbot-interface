@@ -3465,14 +3465,14 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 ### December 17, 2026 — Event reactions when connecting mid-stream
 
 - [x] Correct the event-reaction live-state gate: Streamer.bot does not replay StreamOnline to a client that connects after the broadcast has started, so an explicitly enabled raid/follow/subscription event must not be discarded solely because stream state is still unknown.
-- [x] Keep confirmed-offline suppression intact; unknown is treated as unreconciled, not offline. The incoming selected event is the trigger, and the master opt-in, per-event selection, connection, emergency-stop, cooldown and hourly cap protections remain in force.
+- [x] Keep confirmed-offline suppression intact; unknown is treated as unreconciled, not offline. The incoming selected event is the trigger, and the master opt-in, per-event selection, connection, emergency-stop and per-event cooldown protections remain in force; the former hourly event-reaction cap was removed in the December 17, 2026 per-event cooldown change.
 - [x] Add regression coverage for a raid arriving with unknown stream state and for suppression after a confirmed offline event. Tests remain unexecuted under the testing pause.
 
 
 ### December 17, 2026 — Raid non-response diagnosis correction
 
 - [x] Correct the earlier diagnosis: the operator dashboard showed OBS-confirmed Live state, so unknown stream state was not established as the cause of the missing raid reaction.
-- [x] Restore the explicit live-output gate and add actionable runtime log reasons for master permission, connection/live gate, per-event React selection, cooldown, hourly cap and generated-but-undelivered outcomes. This makes future event drops diagnosable instead of silently returning.
+- [x] Restore the explicit live-output gate and add actionable runtime log reasons for master permission, connection/live gate, per-event React selection, per-event cooldown and generated-but-undelivered outcomes. The former hourly event-reaction cap was removed in the December 17, 2026 per-event cooldown change.
 - [ ] The historical raid cannot be attributed to a specific gate from the supplied dashboard activity excerpt alone; inspect the runtime logs/settings around that event after the operator provides them. No tests or runtime validation were run.
 
 
