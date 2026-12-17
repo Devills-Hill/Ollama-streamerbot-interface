@@ -1515,3 +1515,10 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Preserve reconnect invalidation semantics when Streamer.bot has already cleared its transport connected flag.
 - [x] Add unexecuted connection transition contracts.
 - [ ] Continue production event-consumer and queue decomposition. Validation remains postponed.
+
+### December 17, 2026 — Production event-route policy
+
+- [x] Extract pure production event-route classification into `headless_event_policy.py`; retain lifecycle and dispatch side effects in `HeadlessChatbotRuntime`.
+- [x] Preserve offline test mode and stream lifecycle precedence.
+- [x] Add unexecuted event-route contracts.
+- [ ] Continue production event processing decomposition. Validation remains postponed.
