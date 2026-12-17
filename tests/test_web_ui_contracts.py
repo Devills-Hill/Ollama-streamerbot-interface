@@ -41,6 +41,7 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn('responseCheckbox.setAttribute("aria-label"', self.app_js)
         self.assertIn('input.dispatchEvent(new Event("change",{bubbles:true}))', self.app_js)
         self.assertIn("Search and filters affect only this view", self.app_js)
+        self.assertIn('$("stream-events-json").value=JSON.stringify(next);applyFilters();', self.app_js)
 
     def test_personality_preset_choices_match_the_current_settings_schema(self):
         source = (Path(__file__).resolve().parents[1] / "webapp.py").read_text(encoding="utf-8")
