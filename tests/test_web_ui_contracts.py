@@ -87,7 +87,7 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn('event.key==="ArrowDown"', self.app_js)
         self.assertIn('input.setAttribute("aria-expanded"', self.app_js)
         self.assertIn('grid-template-columns:minmax(0,1fr)', self.css)
-        self.assertIn('z-index:90', self.css)
+        self.assertIn('z-index:120', self.css)
     def test_global_search_indexes_workspace_context_and_supports_result_keyboard_navigation(self):
         self.assertIn('querySelectorAll("[data-workspace-panel]")', self.app_js)
         self.assertIn('control.labels||[]', self.app_js)
