@@ -1,3 +1,10 @@
+### December 17, 2026 — Settings search accessible-name indexing
+
+- [x] Include text referenced by `aria-labelledby` when indexing controls, alongside native labels, explicit labels, `aria-label`, titles and placeholders.
+- [x] Combine available accessible-name sources instead of allowing a fallback label to hide useful contextual terms; retain the existing all-query-terms matching and ranking behaviour.
+- [x] Add an unexecuted source contract for the accessible-name indexing path.
+- [ ] Browser verification against real workspace controls remains part of UI acceptance. No tests, builds, browser checks or deployments were run.
+
 ### December 17, 2026 — Chat event payload extraction
 
 - [x] Move Streamer.bot chat message, chatter, login, display-name and reply-field extraction into `chat_event_payload.py`.
