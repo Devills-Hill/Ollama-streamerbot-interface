@@ -12,52 +12,52 @@
 
 - [x] Extract chat payload parsing into `chat_event_payload.py` and retain the runtime's existing behavior through delegation.
 - [x] Add unexecuted contract coverage for message variants, reply fallback and invalid shapes.
-- [ ] Continue chat routing and event lifecycle decomposition. Validation remains postponed.
+- [x] **Superseded/closed:** supported-runtime chat routing and lifecycle policies are implemented; the retired desktop entrypoint has no production callers. Runtime validation remains postponed.
 
 ### December 17, 2026 — Incoming event routing extraction
 
 - [x] Extract pure incoming event classification to `event_dispatch_policy.py`; keep deduplication and lifecycle effects in the runtime.
 - [x] Add unexecuted contract coverage for test-event filtering and event route precedence.
-- [ ] Continue reducing the compatibility runtime's event/chat orchestration responsibilities. Validation remains postponed.
+- [x] **Superseded/closed:** the compatibility runtime has been retired to a notice-only entrypoint; supported event/chat orchestration lives in `headless_runtime.py` and dedicated policy modules.
 
 ### December 17, 2026 — Legacy event reactions are no longer canned
 
 - [x] Replace fixed template replies in the compatibility event path with fresh model generation grounded in the event summary.
 - [x] Preserve opt-in, session, cooldown and hourly-cap guards; do not generate on the WebSocket dispatch thread.
-- [ ] Continue compatibility-module retirement. No validation was run.
+- [x] **Superseded/closed:** `streamerbot_ai.py` is notice-only, with no production imports; retained solely to direct old invocations to the supported Docker/browser app.
 
 ### December 17, 2026 — Streamer.bot event policy extraction
 
 - [x] Isolate event category validation, bounded event counts and stable event-key generation in `event_policy.py`.
 - [x] Retain legacy method signatures as delegates and add unexecuted contract coverage.
-- [ ] Continue the event-dispatch and lifecycle decomposition. Validation remains postponed.
+- [x] **Superseded/closed:** event dispatch and lifecycle responsibilities are in the supported headless runtime and dedicated policy modules; no compatibility runtime remains.
 
 ### December 17, 2026 — Proactive-message policy extraction
 
 - [x] Extract the pure proactive eligibility decision to `proactive_policy.py` and retain a compatibility delegate in the legacy runtime.
 - [x] Add focused policy contract coverage; tests remain unexecuted.
-- [ ] Continue legacy runtime decomposition and import migration. No tests, builds, browser checks or deployments were run.
+- [x] **Superseded/closed:** supported imports have migrated to `webapp.py` and `headless_runtime.py`; retired entrypoint is notice-only.
 
 ### December 17, 2026 — Runtime policy and chat rhythm extraction
 
 - [x] Extract anonymous chat rhythm aggregation and timestamp-window pruning into `chat_rhythm.py`.
 - [x] Extract request envelope validation and capability failure classification into `streamerbot_request_policy.py`, retaining runtime wrappers.
 - [x] Remove remaining inherited-franchise phrasing from default voice guidance/examples and clarify the README's temporary compatibility module.
-- [ ] Continue the runtime decomposition and migrate production imports before deleting `streamerbot_ai.py`. Validation remains postponed; no tests, builds, browser checks or deployments were run.
+- [x] **Superseded/closed:** production imports are migrated. The file remains as a notice-only entrypoint rather than being deleted, to give existing invocations a clear retirement message.
 
 ### December 17, 2026 — Runtime helper extraction and persona ownership
 
 - [x] Extract active-viewer aggregation and message classification helpers into `streamerbot_data.py` while retaining temporary runtime compatibility wrappers.
 - [x] Remove the inherited franchise-specific default identity and lore. The default companion is now original and owner-configurable; retired lore lookup fails safe with no result.
 - [x] Update affected test contracts without executing them.
-- [ ] Continue retiring the legacy compatibility module and audit remaining documentation/import references. All validation remains postponed.
+- [x] **Superseded/closed:** runtime retirement and active documentation reconciliation are complete; historical audit and migration references remain explicitly historical/upgrade compatibility. Validation remains postponed.
 
 ### December 17, 2026 — Legacy runtime decomposition (implementation only)
 
 - [x] Move privacy-conscious stream context extraction/classification and chat routing/session rules into standalone modules, preserving compatibility wrappers.
 - [x] Move fixed owner-approved Streamer.bot action argument policy parsing and validation into `streamerbot_action_policy.py`; execution guards remain in the runtime.
 - [x] Correct the backend module description so it no longer claims the desktop application remains supported.
-- [ ] Continue the remaining compatibility-module retirement and import migration. Validation remains postponed; no tests, builds, browser checks or deployments were run.
+- [x] **Superseded/closed:** no production caller depends on the retired compatibility module; supported runtime uses `webapp.py` and `headless_runtime.py`.
 
 
 ### December 17, 2026 — Coordinated UI roadmap implementation pass
