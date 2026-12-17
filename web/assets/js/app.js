@@ -922,6 +922,7 @@ $("save").onclick=async()=>{
 $("preview").onclick=async()=>{try{await api("/api/v1/settings",{method:"POST",body:JSON.stringify({personality_preset:$("preset").value,personality_state:$("state").value,personality_intensity:Number($("intensity").value),humour_level:Number($("humour").value),response_length:$("response-length").value,trait_curiosity:Number($("trait_curiosity").value),trait_humour:Number($("trait_humour").value),trait_enthusiasm:Number($("trait_enthusiasm").value),trait_sarcasm:Number($("trait_sarcasm").value),trait_friendliness:Number($("trait_friendliness").value),trait_eccentricity:Number($("trait_eccentricity").value)})});const result=await api("/api/v1/personality/preview",{method:"POST",body:JSON.stringify({message:$("preview-message").value})});$("preview-output").textContent=result.preview+"\n\nModel: "+result.model}catch(e){$("preview-output").textContent=e.message}};
 let detectedHardware=null;
 let advancedSettings=[];
+let advancedSettingsSaving=false;
 const pendingSettingResets=new Set();
 function renderAdvancedSettings(){
  const query=$("advanced-settings-search").value.trim().toLowerCase();
@@ -946,10 +947,10 @@ function renderAdvancedSettings(){
    else if(item.key.endsWith("_json")||item.key==="custom_instructions"){control=document.createElement("textarea");control.rows=4;control.value=item.is_set?String(item.value):""}
    else if(item.type==="int"||item.type==="float"||item.type==="number"){control=document.createElement("input");control.type="number";control.step=item.type==="int"?"1":"0.01";if(item.minimum!==null)control.min=item.minimum;if(item.maximum!==null)control.max=item.maximum;control.value=item.is_set?String(item.value):""}
    else{control=document.createElement("input");control.type="text";control.value=item.is_set?String(item.value):""}
-   control.id="advanced-setting-"+item.key;control.dataset.key=item.key;control.dataset.type=item.type;control.dataset.isSet=String(item.is_set);control.disabled=!!item.read_only;control.addEventListener("input",renderConfigurationOverview);control.addEventListener("change",renderConfigurationOverview);card.appendChild(control);
+   control.id="advanced-setting-"+item.key;control.dataset.key=item.key;control.dataset.type=item.type;control.dataset.isSet=String(item.is_set);control.disabled=!!item.read_only||advancedSettingsSaving;control.addEventListener("input",renderConfigurationOverview);control.addEventListener("change",renderConfigurationOverview);card.appendChild(control);
    const controlHelp=document.createElement("small");controlHelp.className="muted";controlHelp.id="advanced-setting-help-"+item.key;const updateControlHelp=()=>{const resetPending=pendingSettingResets.has(item.key);control.disabled=!!item.read_only||resetPending;controlHelp.hidden=!item.read_only&&!resetPending;controlHelp.textContent=item.read_only?"Read-only here. Manage this setting in "+(item.dedicated_label||"its dedicated workspace")+".":resetPending?"This setting will use its runtime default when the pending changes are saved.":"";if(controlHelp.hidden)control.removeAttribute("aria-describedby");else control.setAttribute("aria-describedby",controlHelp.id)};updateControlHelp();card.appendChild(controlHelp);
    if(item.read_only){const open=document.createElement("button");open.type="button";open.className="secondary";open.textContent="Manage in "+(item.dedicated_label||"dedicated workspace");open.onclick=()=>item.dedicated_tab?activateWorkspacePanel(item.dedicated_tab):activateTab("system");card.appendChild(open)}
-   const reset=document.createElement("button");reset.type="button";reset.className="secondary";reset.disabled=!!item.read_only;reset.textContent=pendingSettingResets.has(item.key)?"Will use runtime default":"Use runtime default";reset.onclick=()=>{if(pendingSettingResets.has(item.key))pendingSettingResets.delete(item.key);else pendingSettingResets.add(item.key);reset.textContent=pendingSettingResets.has(item.key)?"Will use runtime default":"Use runtime default";updateControlHelp();renderConfigurationOverview()};
+   const reset=document.createElement("button");reset.type="button";reset.className="secondary";reset.disabled=!!item.read_only||advancedSettingsSaving;reset.textContent=pendingSettingResets.has(item.key)?"Will use runtime default":"Use runtime default";reset.onclick=()=>{if(pendingSettingResets.has(item.key))pendingSettingResets.delete(item.key);else pendingSettingResets.add(item.key);reset.textContent=pendingSettingResets.has(item.key)?"Will use runtime default":"Use runtime default";updateControlHelp();renderConfigurationOverview()};
    card.appendChild(reset);grid.appendChild(card);
   });
  });
@@ -1029,7 +1030,16 @@ async function refreshAdvancedSettings({allowPending=false}={}){
 }
 $("advanced-settings-refresh").onclick=refreshAdvancedSettings;
 $("advanced-settings-search").oninput=renderAdvancedSettings;
+function setAdvancedSettingsSaving(saving){
+ advancedSettingsSaving=saving;
+ const save=$("advanced-settings-save"),refresh=$("advanced-settings-refresh"),search=$("advanced-settings-search");
+ if(save)save.disabled=saving;
+ if(refresh)refresh.disabled=saving;
+ if(search)search.disabled=saving;
+ $("advanced-settings-list").querySelectorAll("input,select,textarea,button").forEach(control=>{control.disabled=saving||control.dataset.originalDisabled==="true"});
+}
 $("advanced-settings-save").onclick=async()=>{
+ if(advancedSettingsSaving)return;
  const changes={};
  for(const item of advancedSettings){
   if(pendingSettingResets.has(item.key)||item.read_only)continue;
@@ -1042,11 +1052,20 @@ $("advanced-settings-save").onclick=async()=>{
  }
  const reset_keys=Array.from(pendingSettingResets);
  if(!Object.keys(changes).length&&!reset_keys.length){announceStatus("advanced-settings-status","No changes to save.");return}
+ setAdvancedSettingsSaving(true);
+ announceStatus("advanced-settings-status","Saving settings… Editing is paused until the save is confirmed.");
  try{
   const result=await api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes,reset_keys})});
+  if(!result||!Array.isArray(result.changed_keys)||!Array.isArray(result.reset_keys)||!Array.isArray(result.restart_required))throw new Error("The save response could not be verified. Some changes may have been stored; refresh the inventory before retrying.");
   announceStatus("advanced-settings-status","Saved "+result.changed_keys.length+" setting(s), reset "+result.reset_keys.length+". Restart required: "+(result.restart_required.join(", ")||"none")+". Apply timing is listed beside each setting.");
-  await refreshAdvancedSettings({allowPending:true});await refreshPermissions();await refreshProfiles();await refreshHardware();await refreshConfigurationOverview();
- }catch(error){announceStatus("advanced-settings-status","Settings were not saved: "+error.message)}
+  await refreshAdvancedSettings({allowPending:true});
+  await Promise.allSettled([refreshPermissions(),refreshProfiles(),refreshHardware(),refreshConfigurationOverview()]);
+ }catch(error){
+  announceStatus("advanced-settings-status","Could not confirm the settings save: "+error.message+" Your editor values have been retained. Refresh the inventory before retrying.");
+ }finally{
+  setAdvancedSettingsSaving(false);
+  renderAdvancedSettings();
+ }
 };
 let savedObsConfig=null;
 const initialObsConfig={host:$("obs-websocket-host").value.trim(),port:$("obs-websocket-port").value};
