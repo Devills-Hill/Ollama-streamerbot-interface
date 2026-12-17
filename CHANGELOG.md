@@ -1,3 +1,9 @@
+## Unreleased — v1.1 backup inventory feedback
+
+- Add a busy state to backup inventory refresh, prevent overlapping requests, and render verified backup cards atomically.
+- Preserve the last successful backup list and explain when it remains visible after a failed refresh.
+- Refresh the shared dashboard asset version to `20261217-32`.
+
 ## Unreleased — v1.1 capability inventory feedback
 
 - Add a capability inspection busy state, prevent overlapping refresh and safe-check requests, and render the inventory atomically.
