@@ -1,3 +1,15 @@
+### December 17, 2026 — Restore missing host inference bridge regression module
+
+- [x] Add the host bridge test module to the repository (the roadmap previously described these checks, but the file was absent from the current branch tree).
+- [x] Cover bounded temporary-file output capture, retained output tail, process exit status and rejection of unsupported actions without launching a subprocess.
+- [ ] Execute the host bridge tests and complete suite; not run in this session. No GitHub Actions used.
+
+### December 17, 2026 — Clarify CPU-only installation requirements
+
+- [x] Correct README requirements: NVIDIA driver/toolkit are optional for CPU-only inference and required only for GPU inference/telemetry.
+- [x] Explain that GPU inventory detection writes an empty inventory and continues when nvidia-smi is unavailable.
+- [ ] Verify first-run CPU-only installation on a host without NVIDIA tooling; operational acceptance remains pending. No GitHub Actions used.
+
 ### December 17, 2026 — Revalidate Streamer.bot action permissions at the send boundary
 
 - [x] Re-read Offline test mode and the global action-execution switch while holding the same outbound-effect interlock used by settings writes.
