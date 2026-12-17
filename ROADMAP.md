@@ -75,6 +75,14 @@
 - [x] Add static UI contract coverage for the login and responsive shell rules.
 - [ ] Browser-check login, unlock transition, category navigation, long labels and all responsive breakpoints on real desktop/tablet/mobile viewports. No tests, builds, deployment, GitHub Actions or main changes performed.
 
+### December 17, 2026 — Dashboard header spacing and settings-search dropdown
+
+- [x] Fix the empty search-results panel appearing while the settings search is idle. The results container now explicitly honours its hidden state despite the shared grid display rule.
+- [x] Anchor the results dropdown to the search field itself and size it to that field rather than positioning it against the full viewport.
+- [x] Let the LAN access warning flex across the available header space while keeping the search field consistently aligned at the right.
+- [x] Add source-level UI contract coverage for the hidden dropdown and header flex/anchoring rules.
+- [ ] Browser-check the authenticated header at desktop, tablet and mobile widths, including focused search results and long LAN warning text. No tests, builds, deployment or GitHub Actions run.
+
 ### December 17, 2026 — Sidebar-first interface reorganisation
 
 - [x] Rework the dashboard shell around a persistent, compact left navigation rail with LocalCast AI identity in the sidebar and a restrained top bar for global settings search and the LAN access warning.
