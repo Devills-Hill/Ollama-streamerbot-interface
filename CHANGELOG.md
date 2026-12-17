@@ -1,3 +1,9 @@
+## Unreleased — v1.1 non-destructive configuration editing
+
+- Advanced-settings refresh no longer discards unsaved edits or pending resets; post-save refresh explicitly reloads canonical values.
+- Profile-list refresh preserves the editor, adds an explicit Reload selected profile control, clears stale content when the selected profile disappears, and loads newly duplicated profiles.
+- Dashboard asset version: `20261217-41`.
+
 ## Unreleased — v1.1 System workspace result-state hardening
 
 - System workspace refreshes now validate analytics, backups, profiles, permissions, backup schedules, diagnostics and capability responses before changing visible state.
