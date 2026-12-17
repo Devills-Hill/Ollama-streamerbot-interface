@@ -1,3 +1,9 @@
+### Implementation work while acceptance is postponed
+
+- [x] Rebuild global settings search as a dedicated `settings-search.js` module and isolate its dropdown styling in `settings-search.css`; navigation callbacks remain owned by the dashboard controller.
+- [x] Continue source-level asset modularisation and document the new search asset boundary.
+- [ ] Continue safe stylesheet cascade consolidation and accessibility/status renderer migration. Do not mark visual, browser or automated acceptance complete while testing is postponed.
+
 # LocalCast AI — UI Roadmap
 
 **Branch:** `develop`  
