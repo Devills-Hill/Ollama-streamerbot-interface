@@ -1,3 +1,10 @@
+### December 17, 2026 — Runtime control accessibility and inventory preservation
+
+- [x] Add persistent accessible explanations for Start chatbot and Stop chatbot; the text updates with runtime state and clarifies that stopping the chatbot does not stop llama.cpp or Streamer.bot.
+- [x] Ensure telemetry/hardware, character and prompt-library refreshes preserve previous successful results on malformed responses; GPU and hardware replacement controls are built off-DOM.
+- [x] Refresh dashboard assets to `20261217-43`.
+- [ ] Remaining cross-workspace source audit and all browser, keyboard, screen-reader and operator acceptance remain open. No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Character, prompt and hardware inventory refreshes
 
 - [x] Saved character library, active character/version history, profile templates and prompt-draft lists validate response shapes and construct replacement options off-DOM before committing.
