@@ -1,3 +1,10 @@
+### December 17, 2026 — Preserve hidden workspace navigation state
+
+- [x] Correct the desktop sidebar rule that forced `[hidden]` workspace sub-navigation to display.
+- [x] Separate compact-layout grid styling from the hidden-state selector so responsive rules cannot re-show collapsed navigation groups.
+- [x] Refresh all dashboard asset URLs to `20261217-25` and record the correction in the changelog.
+- [ ] Browser/responsive navigation acceptance remains deferred; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Re-audit static dashboard ID and description contracts
 
 - [x] Re-scan the updated dashboard markup: 388 static IDs are unique, with no duplicate IDs.
