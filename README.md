@@ -298,7 +298,7 @@ Never use `docker compose down -v` as a routine stop/update command. The `-v` op
 - Confirm each selected UUID is present in `nvidia-smi --query-gpu=uuid,name,memory.total --format=csv`.
 - Confirm NVIDIA Container Toolkit is installed and configured for Docker when CUDA inference is selected.
 - Confirm NVIDIA Container Toolkit is installed and configured for Docker.
-- Refresh detection in **Configuration → Hardware & inference** after the backend is healthy.
+- Refresh detection in **System → Hardware & inference settings** after the backend is healthy.
 - Review `docker compose logs --tail=150 backend` for the underlying error.
 
 ### No model is available
