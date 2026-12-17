@@ -2094,3 +2094,5 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Keep the React allowlist mandatory and re-read both lists plus the master permission immediately before public delivery. If an event is disabled while the model is generating, cancel the pending response instead of sending it late.
 - [x] Add explicit skip/cancel diagnostics for disabled On/React permissions and invalid saved event settings.
 - [ ] Runtime reproduction and regression validation remain deferred; no tests, builds, browser checks, deployments or GitHub Actions were run. The earlier “unknown stream state should permit reactions” roadmap entry is superseded by the corrected OBS-Live diagnosis and restored explicit live-output gate.
+
+- [x] Correct the save confirmation so it no longer implies event permissions wait for a chatbot restart: local On/React enforcement is immediate, while the remote Streamer.bot subscription refresh still requires runtime reconnect/restart.
