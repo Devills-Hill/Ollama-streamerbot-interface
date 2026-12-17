@@ -1600,3 +1600,12 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Add unexecuted transcript-policy contracts.
 - [x] Ensure the Docker image copies the new module and the production policy modules imported by the headless runtime.
 - [ ] Continue runtime decomposition without moving persistence safety or lifecycle state into policy helpers. Validation and image builds remain postponed.
+
+### December 17, 2026 — Runtime policy and dashboard interaction completion pass
+
+- [x] Extract bounded runtime setting validation, reply-target identity normalization and stream-event label sanitization into pure production policy helpers.
+- [x] Add the new runtime policy module to the backend image source list and add unexecuted helper contracts.
+- [x] Standardise simple consequential-action confirmations through an accessible dialog; keep typed confirmation for high-impact changes and add confirmation before viewer-memory deletion.
+- [x] Improve accessible names and polite status semantics for manually updated workspace controls/results; clarify owner-controlled companion identity in onboarding and character editing.
+- [x] Remove the retired prototype login/temp-directory values from the production runtime test fixture.
+- [ ] Compatibility retirement, stylesheet cascade consolidation and the remaining broader runtime extraction still require implementation review; all validation and operator acceptance remain postponed.
