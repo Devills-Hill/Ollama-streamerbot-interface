@@ -35,3 +35,6 @@ Scripts are classic scripts and intentionally load in dependency order: shared h
 - Dashboard status rendering: ID-addressed status updates use the shared `LocalCastUI.announce` path through the controller helper; event-catalog filter/bulk-action and connection-state updates use the same path. Announcement updates set `role=status`, polite live-region behaviour and atomic output. Rapid model-download progress and GPU telemetry are intentionally not added to this announcement path.
 
 - Follow-up token pass: replace 16 remaining occurrences of existing shared accent, status and surface colour literals with their identical `--ui-*` token references. This preserves the original colour values and all rule order/specificity; differing selector override blocks remain unchanged.
+
+- The announcement helper skips unchanged text to avoid repeating the same state on each dashboard poll. The rapidly refreshed GPU telemetry summary is not a live region; its detailed values remain visible in the Hardware workspace without announcing every polling update.
+- Hardware inference mode explains automatic-control locking and CUDA availability. CUDA starts disabled until host hardware detection confirms a supported GPU; disabled Streamer.bot actions identify their disabled state and source.
