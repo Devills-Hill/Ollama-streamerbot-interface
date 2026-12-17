@@ -1,3 +1,9 @@
+### December 17, 2026 — Login persistence and hardware selector recovery
+
+- [x] Keep token-mode login authenticated across browser restarts by remembering the token in browser local storage after successful authentication; migrate the existing session-only token and clear rejected tokens.
+- [x] Keep the hardware GPU selector populated from fresh host GPU telemetry when the separate inventory-refresh file has not been generated, with freshness/schema/symlink safeguards.
+- [ ] Browser acceptance remains open: verify remembered login, invalid-token recovery, GPU checkbox interaction and responsive presentation. No tests, builds or browser checks were run.
+
 ### December 17, 2026 — Settings search accessibility semantics
 
 - [x] Add the missing combobox role and explicit listbox popup semantics to the global settings search input; the existing results container already provides the labelled listbox.
