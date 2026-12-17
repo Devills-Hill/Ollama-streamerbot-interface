@@ -29,6 +29,25 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(chunks, ["alpha beta", "gamma", "delta"])
         self.assertTrue(all(len(chunk) <= 10 for chunk in chunks))
 
+    def test_stream_context_reset_only_clears_current_runtime_state(self):
+        runtime = self.make_runtime()
+        runtime.character_state = "excited"
+        runtime.character_state_remaining = 3
+        runtime.stream_topic_counts["topic"] = 2
+        runtime.stream_event_context.append("event")
+        runtime.stream_event_counts["twitch/follow"] = 1
+        runtime.proactive_times.append(1.0)
+        runtime.event_reaction_times.append(2.0)
+        runtime._reset_stream_context()
+        self.assertEqual(runtime.character_state, "thoughtful")
+        self.assertEqual(runtime.character_state_remaining, 0)
+        self.assertEqual(runtime.stream_topic_counts, {})
+        self.assertEqual(runtime.stream_event_context, [])
+        self.assertEqual(runtime.stream_event_counts, {})
+        self.assertEqual(runtime.proactive_times, [])
+        self.assertEqual(runtime.event_reaction_times, [])
+        self.assertFalse(hasattr(runtime, "recent_movie_reference_keys"))
+
     def test_stream_state_starts_unknown_until_a_lifecycle_event_arrives(self):
         runtime = self.make_runtime()
         self.assertEqual(runtime.snapshot()["stream_state"], "unknown")
