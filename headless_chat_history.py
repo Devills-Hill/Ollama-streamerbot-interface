@@ -1,0 +1,50 @@
+"""Pure transcript policy and record-shaping helpers for the headless runtime."""
+
+import json
+import os
+from collections.abc import Mapping
+
+
+def chat_history_policy(environ: Mapping[str, str] | None = None) -> tuple[int, int]:
+    """Return bounded transcript rotation size and inactivity retention days."""
+    values = os.environ if environ is None else environ
+    try:
+        max_bytes = int(values.get("CHAT_HISTORY_MAX_BYTES", str(10 * 1024 * 1024)))
+    except (TypeError, ValueError):
+        max_bytes = 10 * 1024 * 1024
+    try:
+        retention_days = int(values.get("CHAT_HISTORY_RETENTION_DAYS", "0"))
+    except (TypeError, ValueError):
+        retention_days = 0
+    return min(max(max_bytes, 1024 * 1024), 100 * 1024 * 1024), min(max(retention_days, 0), 3650)
+
+
+def decode_chat_history_tail(tail: bytes, limit: int = 200) -> list[dict[str, str]]:
+    """Decode bounded prompt context from a transcript byte tail."""
+    history: list[dict[str, str]] = []
+    for line in tail.decode("utf-8", errors="replace").splitlines():
+        try:
+            item = json.loads(line)
+        except (TypeError, ValueError):
+            continue
+        role = item.get("role") if isinstance(item, dict) else None
+        content = item.get("content") if isinstance(item, dict) else None
+        if role in {"user", "assistant"} and isinstance(content, str) and content:
+            history.append({"role": role, "content": content[:1000]})
+    return history[-max(0, int(limit)):]
+
+
+def build_chat_history_entry(
+    role: str, username: str, login: str, message: str, timestamp: float,
+) -> dict[str, object] | None:
+    """Shape one bounded public chat transcript record."""
+    if role not in {"user", "assistant"} or not isinstance(message, str) or not message.strip():
+        return None
+    safe_username = str(username or "")[:100]
+    return {
+        "timestamp": timestamp,
+        "role": role,
+        "username": safe_username,
+        "login": str(login or "")[:100],
+        "content": (f"{username}: {message}" if role == "user" else message)[:1000],
+    }
