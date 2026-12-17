@@ -251,3 +251,8 @@
 
 - [x] Extract pure chat payload parsing without changing dashboard/API contracts.
 - [ ] Remaining stylesheet, accessibility and operator/browser acceptance work remains unchanged. No UI validation was performed.
+
+### Runtime implementation note — production chat identity and triggers
+
+- [x] Extract chat identity normalization and connect the existing addressed-chat policy to the production runtime; no dashboard/API contract changes.
+- [ ] Remaining stylesheet, accessibility and operator/browser acceptance work remains unchanged. No UI validation was performed.
