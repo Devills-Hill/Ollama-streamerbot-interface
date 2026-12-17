@@ -2899,3 +2899,8 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 - [x] Add a source contract preventing the audit banner from regressing to the obsolete compatibility-runtime description.
 - [x] Reconcile earlier unchecked compatibility-retirement items with the later completed runtime-retirement entry; keep the broader historical-documentation and upgrade-key audit open.
 - [ ] Historical findings inside the audit remain historical; finish the wider repository documentation and compatibility-key review. Tests, builds, browser checks and deployments remain postponed.
+
+### December 17, 2026 — Event catalogue filter state synchronisation
+
+- [x] Reapply the event catalogue filters when an individual Listen checkbox changes, so the Enabled-only view and its live result count do not become stale after a user toggles an event.
+- [x] Add a source-contract assertion for the refresh path. Automated and browser validation remain postponed.
