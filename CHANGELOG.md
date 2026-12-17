@@ -1,3 +1,9 @@
+## Unreleased — v1.1 capability inventory feedback
+
+- Add a capability inspection busy state, prevent overlapping refresh and safe-check requests, and render the inventory atomically.
+- Preserve the last successful capability inventory and explain that it remains visible if refresh fails.
+- Refresh the shared dashboard asset version to `20261217-31`.
+
 ## Unreleased — v1.1 diagnostics refresh feedback
 
 - Expose diagnostics self-check loading state, prevent overlapping checks, and clarify when a failed refresh leaves the previous report visible.
