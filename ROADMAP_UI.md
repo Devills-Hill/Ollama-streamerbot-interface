@@ -1,3 +1,11 @@
+
+
+### December 17, 2026 — Inference configuration guidance correction
+
+- [x] Replace the obsolete instruction to set llama-server context size in `.env` with the canonical System → Hardware & inference settings location; retain deployment variables only as startup fallbacks.
+- [x] Increment the dashboard asset cache version so browsers receive the corrected guidance.
+- [ ] Browser/operator acceptance remains deferred; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 > **V1.1 release readiness:** README connection/hardware navigation and telemetry cadence were reconciled with the current dashboard on December 17, 2026. See [ROADMAP_V1.1.md](ROADMAP_V1.1.md) for remaining implementation and deferred acceptance gates.
 
 > **Version 1.2 UI/UX scope:** The consolidated usability, navigation, setup, accessibility and dashboard improvement plan is tracked in [ROADMAP_V1.2.md](ROADMAP_V1.2.md). Keep this roadmap aligned with that scope; implementation and acceptance status must be reflected in the v1.2 document.
