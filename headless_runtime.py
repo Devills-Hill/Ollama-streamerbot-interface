@@ -33,6 +33,7 @@ from character_profile import build_character_guidance, read_character_profile
 from model_parameters import apply_model_parameters
 from headless_stream_lifecycle import reset_stream_context as reset_headless_stream_context
 from headless_connection_policy import evaluate_connection_status
+from headless_event_policy import classify_event_route as classify_headless_event_route
 
 
 class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
@@ -1379,7 +1380,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             # Test events are ignored in normal operation. Offline test mode is
             # the explicit opt-in that allows them through the ordinary pipeline.
             return
-        event_name = (source + "." + event_type).casefold()
+        route = classify_headless_event_route(source, event_type, data, offline_mode)
+        if route == "ignore":
+            return
         with self._lock:
             # The consumer's queue check can race a disconnect/reconnect. Recheck
             # here so an event from the previous transport generation cannot
@@ -1392,16 +1395,16 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             if generation != self.session_generation:
                 return
             self._handled_events += 1
-        if "chatmessage" not in event_name:
+        if route != "chat":
             self._record_activity(f"Received {source}.{event_type} event.", "event")
-        if offline_mode and ("streamonline" in event_name or "streamoffline" in event_name):
+        if route == "offline_lifecycle":
             # Lifecycle test events may exercise reaction templates, but never
             # mutate real stream state or clear persistent conversation data.
             self._remember_stream_context("", source, event_type, generation)
             self._maybe_react_to_event(source, event_type, generation, data)
             self._log(f"Offline test lifecycle event processed: {source}.{event_type}.")
             return
-        if "streamonline" in event_name:
+        if route == "online":
             with self._lock:
                 if generation != self.session_generation:
                     return
@@ -1413,7 +1416,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             self._maybe_react_to_event(source, event_type, generation, data)
             self._log("Stream is live; addressed-chat replies are enabled.")
             return
-        if "streamoffline" in event_name or str(data.get("type", "")).casefold() == "offline":
+        if route == "offline":
             with self._lock:
                 if generation != self.session_generation:
                     return
