@@ -1,3 +1,9 @@
+### December 17, 2026 — Keep model download controls locked consistently
+
+- [x] Preserve the active/cancelling download lock when the operator changes the selected GGUF file; selection changes can no longer re-enable a second download.
+- [x] Apply the same guard to repository and direct-URL download actions, and remove the duplicate direct-download disabled-state assignment.
+- [ ] Browser, keyboard and download workflow acceptance remains deferred. No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Stop disabled events leaking into proactive chat
 
 - [x] Root cause identified: unchecked On/React events were blocked by the direct event-reaction dispatcher, but `_remember_stream_context` still stored every received event. The separate proactive worker later consumed that event history and could generate a public line that looked like a direct ad reaction.
