@@ -418,6 +418,8 @@ class WebUIContractTests(unittest.TestCase):
 
     def test_disabled_hardware_and_streamerbot_choices_explain_why(self):
         self.assertIn('id="hardware-mode-help"', self.index_html)
+        self.assertIn('<option value="cuda" disabled>CUDA GPU offload (check hardware first)</option>', self.index_html)
+        self.assertNotIn('id="hardware-gpu-telemetry-status" class="muted" role="status"', self.index_html)
         self.assertIn('aria-describedby="hardware-mode-help"', self.index_html)
         self.assertIn('CUDA GPU offload (no supported GPU detected)', self.app_js)
         self.assertIn('Choose Manual to edit these settings.', self.app_js)
