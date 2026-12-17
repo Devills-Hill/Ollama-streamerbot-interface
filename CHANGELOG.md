@@ -56,3 +56,5 @@ This release is under development on `develop`. It is not a production release u
 
 - Added explicit Hardware workspace guidance for unavailable CUDA selection and automatic-tuning control locks.
 - Explained disabled Streamer.bot actions in their option labels and titles; added unexecuted source contracts.
+
+- Replaced 16 exact repeated surface/accent/status colour literals in the dashboard stylesheet with existing design tokens, preserving the original values and CSS cascade order.
