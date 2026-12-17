@@ -34,6 +34,8 @@ def test_transcript_decoder_accepts_only_public_chat_roles_and_bounded_content()
         json.dumps({"role": "assistant", "content": "x" * 1200}).encode(),
         b"not-json",
         json.dumps({"role": "user", "content": ""}).encode(),
+        json.dumps({"role": ["user"], "content": "malformed role"}).encode(),
+        json.dumps({"role": {"kind": "user"}, "content": "malformed role"}).encode(),
     ])
     decoded = decode_chat_history_tail(tail)
     assert decoded == [
