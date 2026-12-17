@@ -2,7 +2,7 @@
 
 This guide is the operating procedure for making changes to **Ollama-streamerbot-interface** and proving that each change works. It covers the developer workflow, local tests, Docker deployment, model/inference checks, Streamer.bot checks, Windows-VM command bridge checks, data safety and recovery.
 
-The project is developed on the `develop` branch. The only supported application interface and deployment is the Docker/browser dashboard with llama.cpp inference and Streamer.bot. The former Tkinter desktop launcher is disabled and its installer has been removed. `streamerbot_ai.py` remains temporarily as a compatibility module for existing regression tests; do not treat it as a supported application entrypoint.
+The project is developed on the `develop` branch. The only supported application interface and deployment is the Docker/browser dashboard with llama.cpp inference and Streamer.bot. The former Tkinter desktop interface and installer have been removed. `streamerbot_ai.py` remains temporarily as a headless compatibility module for existing regression tests; it contains no GUI code or Tkinter import and is not an application entrypoint.
 
 > **Project rules**
 >
@@ -34,7 +34,7 @@ The project is developed on the `develop` branch. The only supported application
 | Docker deployment | Build, startup, GPU selection, model recovery and persistent volumes | `Dockerfile`, `docker-compose.yml`, `docker-up.sh`, `docker-deploy.sh` |
 | Streamer.bot command bridge | Receives the existing Streamer.bot command arguments and calls the dashboard API | `ollama-example.py` |
 
-Read the relevant code and tests before editing. The legacy compatibility module is not part of the Docker runtime; production changes must be validated against the browser/headless modules. A dashboard control is not complete just because its HTML exists: it must load the setting, validate it, save it, affect runtime behaviour, and survive a reload.
+Read the relevant code and tests before editing. The legacy compatibility module is not part of the Docker runtime; it now contains no Tkinter or GUI code. Production changes must be validated against the browser/headless modules. A dashboard control is not complete just because its HTML exists: it must load the setting, validate it, save it, affect runtime behaviour, and survive a reload.
 
 ### Known runtime topology
 
