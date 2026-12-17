@@ -2,7 +2,7 @@
 "use strict";
 window.LocalCastSettingsSearch={init:function({activateTab,activateWorkspacePanel}){
  function refreshSettingsSearch(){
-  const input=$("settings-search"),root=$("settings-search-results");
+  const input=document.getElementById("settings-search"),root=document.getElementById("settings-search-results");
   if(!input||!root)return;
   const query=input.value.trim();
   root.replaceChildren();
@@ -83,15 +83,15 @@ window.LocalCastSettingsSearch={init:function({activateTab,activateWorkspacePane
   });
   if(!unique.length){const empty=document.createElement("p");empty.className="muted";empty.setAttribute("role","status");empty.textContent="No matching settings or controls found.";root.appendChild(empty)}
  }
- $("settings-search").addEventListener("input",refreshSettingsSearch);
- $("settings-search").setAttribute("aria-controls","settings-search-results");
- $("settings-search").setAttribute("aria-autocomplete","list");
- $("settings-search").addEventListener("keydown",event=>{
-  if(event.key==="Escape"){$("settings-search").value="";refreshSettingsSearch()}
-  else if(event.key==="ArrowDown"){const first=$("settings-search-results").querySelector("button");if(first){first.focus();event.preventDefault()}}
+ document.getElementById("settings-search").addEventListener("input",refreshSettingsSearch);
+ document.getElementById("settings-search").setAttribute("aria-controls","settings-search-results");
+ document.getElementById("settings-search").setAttribute("aria-autocomplete","list");
+ document.getElementById("settings-search").addEventListener("keydown",event=>{
+  if(event.key==="Escape"){document.getElementById("settings-search").value="";refreshSettingsSearch()}
+  else if(event.key==="ArrowDown"){const first=document.getElementById("settings-search-results").querySelector("button");if(first){first.focus();event.preventDefault()}}
  });
  document.addEventListener("click",event=>{
-  if(!event.target.closest(".header-search")){$("settings-search-results").hidden=true;$("settings-search").setAttribute("aria-expanded","false")}
+  if(!event.target.closest(".header-search")){document.getElementById("settings-search-results").hidden=true;document.getElementById("settings-search").setAttribute("aria-expanded","false")}
  });
 }};
 })();
