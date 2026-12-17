@@ -986,9 +986,13 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         offline_mode = settings.get("offline_mode") is True
         if emergency_stop_active(self.data_dir) and not offline_mode:
             return
+        # Streamer.bot does not replay StreamOnline when the bot connects mid-stream.
+        # Unknown therefore means "not yet reconciled", not "offline". Explicitly
+        # enabled events (such as raids) are themselves evidence of live activity;
+        # suppress them only after a confirmed offline lifecycle state.
         if (settings.get("event_reactions_enabled") is not True
                 or not self.connected.is_set()
-                or (not self.stream_live.is_set() and not is_stream_offline and not offline_mode)):
+                or (self.stream_state == "offline" and not is_stream_offline and not offline_mode)):
             return
         try:
             response_events = json.loads(settings.get("event_response_events_json", "{}"))
