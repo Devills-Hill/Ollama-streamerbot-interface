@@ -416,6 +416,14 @@ class WebUIContractTests(unittest.TestCase):
             self.assertIn('aria-atomic="true"', tag)
 
 
+    def test_disabled_hardware_and_streamerbot_choices_explain_why(self):
+        self.assertIn('id="hardware-mode-help"', self.index_html)
+        self.assertIn('aria-describedby="hardware-mode-help"', self.index_html)
+        self.assertIn('CUDA GPU offload (no supported GPU detected)', self.app_js)
+        self.assertIn('Choose Manual to edit these settings.', self.app_js)
+        self.assertIn('(disabled in Streamer.bot)', self.app_js)
+        self.assertIn('This action is disabled in Streamer.bot. Enable it there before using it.', self.app_js)
+
     def test_dashboard_status_renderers_use_shared_announcement_helper(self):
         self.assertIn("function announceStatus(id,message)", self.app_js)
         self.assertIn("window.LocalCastUI.announce(node,message)", self.app_js)
