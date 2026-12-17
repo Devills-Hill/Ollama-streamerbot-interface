@@ -3013,3 +3013,10 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 - [x] Extend hardware configuration requests beyond the generic 15-second UI timeout and provide a clear distinction between GPU telemetry and inference configuration detection.
 - [x] Register the confirmed host-side inference apply endpoint in the backend mutation allowlist; keep the operation restricted to the fixed llama-only host helper.
 - [ ] Install the systemd socket service on the operator host, recreate the backend with the dedicated group/mount, and verify hardware detection and confirmed llama-only apply. Runtime/browser acceptance remains postponed; no tests, builds, deployments, GitHub Actions or main changes performed.
+
+
+### December 17, 2026 — Exclude host runtime sockets from Docker build context
+
+- [x] Exclude `runtime/` from Docker build contexts so the live, permission-restricted inference-apply Unix socket and generated host telemetry are never read by the Docker builder.
+- [x] Preserve runtime bind mounts in Compose; `.dockerignore` affects build-context transfer only and does not prevent the backend from connecting to the host socket or reading telemetry.
+- [ ] Rebuild/recreate the backend and confirm socket access, GPU inventory loading and explicit llama.cpp apply after the operator retries. Runtime acceptance remains outstanding; no tests/builds/browser checks were run here.
