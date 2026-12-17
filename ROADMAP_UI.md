@@ -1,3 +1,10 @@
+### December 17, 2026 — Runtime control state explanations
+
+- [x] Give runtime start/stop controls dedicated accessible descriptions that explain why each control is unavailable and the exact scope of stopping the chatbot.
+- [x] Complete another source-level pass over hardware, character and prompt inventory refreshes; malformed data no longer destroys the last successful display.
+- [x] Refresh assets to `20261217-43`.
+- [ ] Full keyboard/focus/contrast and browser acceptance remain deferred; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Transactional character, prompt and hardware lists
 
 - [x] Validate and atomically replace saved-character, character-version, profile-template and prompt-draft options; preserve previous options on failed or malformed responses.
