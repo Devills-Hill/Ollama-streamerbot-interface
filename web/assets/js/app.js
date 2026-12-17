@@ -1133,10 +1133,13 @@ $("diagnostics-copy").onclick=async()=>{
  catch(error){announceStatus("diagnostics-status","Clipboard unavailable; select and copy the report manually.")}
 };
 async function refreshBackups(){
- const root=$("backup-list");root.replaceChildren();announceStatus("backup-status","Loading…");
+ const root=$("backup-list"),panel=$("system-backup-centre"),refreshButton=$("backup-refresh");
+ const hadPrevious=Boolean(root&&root.childElementCount),fragment=document.createDocumentFragment();
+ panel?.setAttribute("aria-busy","true");if(refreshButton)refreshButton.disabled=true;
+ announceStatus("backup-status","Loading verified backups…");
  try{
   const data=await api("/api/v1/backups");
-  if(!data.backups.length){announceStatus("backup-status","No backups yet.");return}
+  if(!data.backups.length){root.replaceChildren();announceStatus("backup-status","No verified backups yet.");return}
   data.backups.forEach(item=>{
    const card=document.createElement("article");card.className="card";
    const title=document.createElement("strong");title.textContent=item.filename;card.appendChild(title);
@@ -1163,10 +1166,12 @@ async function refreshBackups(){
     }catch(error){announceStatus("backup-status","Restore failed: "+error.message)}
     finally{restore.disabled=false}
    };
-   actions.append(inspect,restore);card.appendChild(actions);root.appendChild(card);
+   actions.append(inspect,restore);card.appendChild(actions);fragment.appendChild(card);
   });
+  root.replaceChildren(fragment);
   announceStatus("backup-status",data.backups.length+" verified backup(s).");
- }catch(error){announceStatus("backup-status",error.message)}
+ }catch(error){announceStatus("backup-status",error.message+(hadPrevious?" The previous verified backup list remains displayed.":""))}
+ finally{panel?.setAttribute("aria-busy","false");if(refreshButton)refreshButton.disabled=false}
 }
 async function refreshBackupSchedule(){
  try{
