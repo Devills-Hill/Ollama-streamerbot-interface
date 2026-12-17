@@ -55,11 +55,12 @@ window.LocalCastSettingsSearch={init:function({activateTab,activateWorkspacePane
    const panelScore=score([title,groupTitle,panelTerms,visiblePanelText(panel)].join(" "));
    panel.querySelectorAll("input,select,textarea,button,[role=button]").forEach(control=>{
     let ancestor=control,unavailable=false;
-    while(ancestor&&ancestor!==panel){if(ancestor.hidden||ancestor.classList.contains("hidden")||ancestor.getAttribute("aria-hidden")==="true"){unavailable=true;break}ancestor=ancestor.parentElement}
+    while(ancestor){if(ancestor.hidden||ancestor.classList.contains("hidden")||ancestor.getAttribute("aria-hidden")==="true"||(ancestor.tagName==="FIELDSET"&&ancestor.disabled)){unavailable=true;break}if(ancestor===panel)break;ancestor=ancestor.parentElement}
     if(control.type==="hidden"||control.disabled||unavailable)return;
-    const label=getLabel(control),detail=(control.getAttribute("aria-describedby")||"").split(/\s+/).map(id=>document.getElementById(id)?.textContent||"").join(" ");
-    const ownScore=score([label,detail,control.name,control.id,control.value,control.getAttribute("data-description")].join(" "));
-    if(ownScore)results.push({kind:"control",panel,tab,control,title,label:String(label).replace(/\s+/g," ").trim(),score:ownScore+score(title)*.2});
+    const label=getLabel(control),described=(control.getAttribute("aria-describedby")||"").split(/\s+/).map(id=>document.getElementById(id)?.textContent||"").join(" ");
+    const detail=[described,control.getAttribute("aria-description"),control.getAttribute("data-description"),control.getAttribute("data-help"),control.getAttribute("data-search-terms")].filter(Boolean).join(" ");
+    const ownScore=score([label,detail,control.name,control.id,control.value].join(" "));
+    if(ownScore)results.push({kind:"control",panel,tab,control,title,label:String(label).replace(/\s+/g," ").trim(),owner:groupTitle,score:ownScore+score(title)*.2});
    });
    if(panelScore)results.push({kind:"panel",panel,tab,control:null,title,label:title+" — "+groupTitle,owner:groupTitle,score:panelScore});
   });
