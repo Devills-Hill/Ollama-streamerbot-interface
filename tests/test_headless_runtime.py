@@ -17,11 +17,11 @@ class HeadlessRuntimeTests(unittest.TestCase):
     def make_runtime(self):
         return HeadlessChatbotRuntime(
             settings_provider=lambda: {
-                "bot_login": "saint_prototype_nr5",
+                "bot_login": "localcastbot",
                 "stream_url": "ws://host.docker.internal:8080/",
             },
             llama_url="http://llama:8080/v1",
-            data_dir=Path(tempfile.mkdtemp(prefix="nr5-headless-runtime-test-")),
+            data_dir=Path(tempfile.mkdtemp(prefix="localcast-headless-runtime-test-")),
         )
 
     def test_stream_state_starts_unknown_until_a_lifecycle_event_arrives(self):
