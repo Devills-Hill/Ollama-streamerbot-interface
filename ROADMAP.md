@@ -2781,3 +2781,11 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 - [x] Route llama readiness text through the shared helper without adding a live region to its periodically refreshed value.
 - [x] Keep aggregate GPU telemetry out of live announcements while retaining visible per-device values.
 - [x] Record the existing narrow-screen category navigation as source-complete; responsive browser acceptance remains pending.
+
+### December 17, 2026 — Disabled model/setup action guidance
+
+- [x] Link the disabled GGUF download button to its explanation, including private-repository restrictions and active-download state.
+- [x] Link setup completion/reopen actions to the current setup status.
+- [x] Link manual hardware controls to the automatic-tuning/CUDA availability explanation.
+- [x] Add source-contract coverage; no tests or browser checks were run.
+- [ ] Remaining disabled-state, semantic, contrast and keyboard/browser acceptance remains open.
