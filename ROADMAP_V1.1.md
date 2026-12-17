@@ -1735,3 +1735,8 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Provide a live, associated explanation for read-only settings and pending reset-to-runtime-default states.
 - [x] Keep the control's disabled state and explanatory text synchronised as reset intent changes; add source-contract coverage.
 - [ ] Validation, browser accessibility and operator acceptance remain postponed.
+
+### December 17, 2026 — Runtime retirement documentation reconciliation
+
+- [x] Align the development guide with the notice-only `streamerbot_ai.py` retirement and the supported `webapp.py` / `headless_runtime.py` runtime.
+- [ ] Complete the broader historical-reference audit and preserve upgrade-sensitive Docker identifiers. Validation and operator acceptance remain postponed.
