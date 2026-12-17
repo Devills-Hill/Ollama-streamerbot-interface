@@ -65,3 +65,5 @@ This release is under development on `develop`. It is not a production release u
 - Routed llama readiness state through the shared status helper without announcing each periodic refresh; retained visible GPU telemetry outside live announcements.
 
 - Added accessible explanations for disabled GGUF download and setup actions, and connected manual hardware controls to their automatic/CUDA guidance.
+
+- Extended source contracts to cover the startup/inference container names, release-updater fallback and preserved storage identities.
