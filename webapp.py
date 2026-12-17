@@ -1816,13 +1816,13 @@ class Handler(BaseHTTPRequestHandler):
                     # Push only changed state. Keep the connection alive with an
                     # inexpensive SSE comment rather than repeating full snapshots.
                     if current != last_payload:
-                        frame = "event: snapshot\\ndata: " + current + "\\n\\n"
+                        frame = "event: snapshot\ndata: " + current + "\n\n"
                         self.wfile.write(frame.encode("utf-8"))
                         self.wfile.flush()
                         last_payload = current
                         last_heartbeat = time.monotonic()
                     elif time.monotonic() - last_heartbeat >= 15:
-                        self.wfile.write(b": keepalive\\n\\n")
+                        self.wfile.write(b": keepalive\n\n")
                         self.wfile.flush()
                         last_heartbeat = time.monotonic()
                     time.sleep(0.1)
