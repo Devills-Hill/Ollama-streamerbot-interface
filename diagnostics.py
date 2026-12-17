@@ -76,6 +76,14 @@ def _resource_snapshot(data_dir: Path, model_dir: Path) -> dict:
 
 def _recent_audit_events(audit_file: Path, limit: int = 20, max_bytes: int = 256 * 1024) -> list[dict]:
     """Read only a bounded tail of the audit log; diagnostics must stay cheap on long-lived installs."""
+    if isinstance(limit, bool) or not isinstance(limit, int):
+        limit = 20
+    if isinstance(max_bytes, bool) or not isinstance(max_bytes, int):
+        max_bytes = 256 * 1024
+    limit = min(max(limit, 0), 100)
+    max_bytes = min(max(max_bytes, 1), 1024 * 1024)
+    if limit == 0:
+        return []
     events = deque(maxlen=limit)
     flags = os.O_RDONLY | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NOFOLLOW", 0)
     descriptor = None
