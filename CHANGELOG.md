@@ -1,3 +1,7 @@
+## Unreleased — v1.1 final proactive permission guard
+
+- Recheck current settings after proactive inference and before public delivery; disabled event context cannot pass the final On/React gate, and proactive/chat-output/stream-memory plus emergency-stop state are rechecked.
+
 ## Unreleased — v1.1 validated model search results
 
 - Validate model search responses and repository IDs before replacing results or clearing the current GGUF inspection; malformed responses preserve the last working selection.
