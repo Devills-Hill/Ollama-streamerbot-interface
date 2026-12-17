@@ -204,3 +204,8 @@ Stream → Connection settings → OBS WebSocket connection is the canonical edi
 ### V1.2 active character editor save state
 
 Companion → Character identity editor is the canonical editor for the active model-independent character profile. The editor tracks changes across all profile fields, disables Save when clean, and confirms before refresh or loading a different saved character discards edits. Failed profile loads retain the existing editor contents. Saving the active profile and updating an optional selected library copy are separate operations; if the active save succeeds but the library update fails, the UI reports that partial success rather than claiming the active profile was not saved.
+
+
+### V1.2 persistent curiosity editor state
+
+Companion → Persistent curiosity & open interests is the sole editor for owner-curated continuity cards. Edits remain local until saved; the panel disables Save when unchanged, confirms before reload/reset discards unsaved work, retains the current editor contents on failed reads, and validates save/reset responses before presenting a clean state.
