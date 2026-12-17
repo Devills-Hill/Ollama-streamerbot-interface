@@ -13,23 +13,23 @@ class ChatMessageChunkingTests(unittest.TestCase):
 
     def test_long_reply_splits_at_word_boundaries_under_450_characters(self):
         message = " ".join(f"word{i}" for i in range(180))
-        chunks = Chatbot.split_chat_message(message)
+        chunks = split_chat_message(message)
         self.assertGreater(len(chunks), 1)
         self.assertTrue(all(0 < len(chunk) <= 450 for chunk in chunks))
         self.assertEqual(" ".join(chunks), message)
 
     def test_single_unbroken_token_is_hard_split_without_loss(self):
         message = "x" * 1001
-        chunks = Chatbot.split_chat_message(message)
+        chunks = split_chat_message(message)
         self.assertEqual([len(chunk) for chunk in chunks], [450, 450, 101])
         self.assertEqual("".join(chunks), message)
 
     def test_blank_message_and_invalid_chunk_limits(self):
-        self.assertEqual(Chatbot.split_chat_message("   "), [])
+        self.assertEqual(split_chat_message("   "), [])
         for limit in (0, 501, True, 1.5):
             with self.subTest(limit=limit):
                 with self.assertRaises(ValueError):
-                    Chatbot.split_chat_message("hello", limit)
+                    split_chat_message("hello", limit)
 
     def _connected_bot(self):
         bot = Chatbot.__new__(Chatbot)
