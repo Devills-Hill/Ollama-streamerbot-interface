@@ -1,3 +1,8 @@
+### December 17, 2026 — Model and telemetry result-state hardening
+
+- [x] Validate model parameters, local GGUF inventory, download status and repository inspection before updating visible state.
+- [x] Render live GPU telemetry atomically and retain the previous card set on malformed snapshots; refresh assets to `20261217-52`.
+
 ### December 17, 2026 — Final System and dashboard refresh hardening
 
 - [x] Validate update, capability discovery, emergency-stop, character continuity and live dashboard response contracts before committing visible state.
