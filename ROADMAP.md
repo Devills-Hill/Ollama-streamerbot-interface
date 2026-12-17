@@ -1,4 +1,4 @@
-### December 17, 2026 — V1.2 sidebar version loading fallback
+> December 17, 2026 V1.2 settings discovery hardening: global search now excludes hidden workspaces and hidden controls (including disabled fieldsets), indexes explicit help/synonym metadata when controls provide it, and shows the owning navigation group alongside the destination. This is a search-engine capability pass; per-setting synonym/help annotations and full ownership verification remain open. Static source review only; no tests/build/browser checks.\n\n### December 17, 2026 — V1.2 sidebar version loading fallback
 
 - [x] Replace the indefinite “Version loading…” label with “Version unavailable” when the update-status request fails validation or cannot reach the backend.
 - [x] Preserve the failure reason in the label tooltip and the existing update-status diagnostic.
