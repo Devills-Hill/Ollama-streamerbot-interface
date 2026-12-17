@@ -1,7 +1,7 @@
 /* Model discovery, GGUF downloads, active selection and per-model inference overrides. */
 window.LocalCastModelManager = (() => {
  let api = null;
- let $ = null;
+ let $ = id => document.getElementById(id);
  let announceStatus = null;
  let modelResults = [];
  let modelFiles = [];
