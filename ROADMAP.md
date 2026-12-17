@@ -1,3 +1,11 @@
+### December 17, 2026 — Per-event reaction cooldowns replace hourly cap
+
+- [x] Add a persisted cooldown in seconds for each Streamer.bot source/event pair, shown beside that event's reaction prompt and visible only when both On and React are enabled.
+- [x] Default every event cooldown to 0 seconds (no delay); remove the shared hourly event-reaction limit and its runtime enforcement.
+- [x] Remove the implicit 10-minute ad-break cooldown override; configured event cooldowns now govern the selected event family without hidden minimums.
+- [x] Preserve existing event subscriptions and reaction guidance; old global cooldown/hourly-cap settings are no longer used for dispatch.
+- [ ] Regression tests, browser interaction/save/reload checks and live Streamer.bot event acceptance remain pending. No tests, builds, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Stopped-runtime dashboard compatibility
 
 - [x] Accept valid snapshots before the chatbot runtime has been instantiated while continuing to validate optional recent activity; refresh assets to `20261217-56`.
