@@ -1,3 +1,10 @@
+### December 17, 2026 — Keep CPU inference apply independent of NVIDIA tooling
+
+- [x] Require nvidia-smi and enumerate/validate selected GPU UUIDs only when CUDA mode is selected.
+- [x] Keep CPU-mode inference apply usable on hosts without NVIDIA drivers or GPUs.
+- [x] Add a static regression for the CPU/CUDA precondition boundary.
+- [ ] Execute inference-apply tests and verify CPU-only and CUDA apply on representative hosts; not run in this session. No GitHub Actions used.
+
 ### December 17, 2026 — Preserve the previous model on inference rollback
 
 - [x] Capture the model path from the currently running llama.cpp container before applying a newly selected dashboard model.
