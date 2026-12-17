@@ -1,3 +1,9 @@
+## Unreleased — v1.1 model and live telemetry resilience
+
+- Model parameter, downloaded-model, download-status and repository-inspection refreshes validate complete response contracts before changing controls; failed/malformed refreshes retain the last successful state.
+- Live dashboard host/GPU telemetry validates the snapshot and commits cards only after complete rendering.
+- Dashboard asset version: `20261217-52`.
+
 ## Unreleased — v1.1 final result-state hardening
 
 - Update status, Streamer.bot capability/action discovery, emergency-stop status, character continuity and live dashboard refreshes now validate their response envelopes before changing visible state. Failed or malformed refreshes preserve the last successful report/options/safety state.
