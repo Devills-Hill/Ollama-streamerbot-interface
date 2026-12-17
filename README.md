@@ -97,14 +97,14 @@ GPU inference is configurable. LocalCast AI discovers host GPUs by UUID and lets
 7. In the dashboard:
    - Open **Model Management → Browse repositories** to find a GGUF model.
    - Download it, then select it under **Downloaded models**.
-   - Open **Streamer.bot → Bot connection & events** and configure the connection and bot login.
+   - Open **Streamer.bot → Events & reactions** and configure the connection and bot login.
    - Review **Configuration**, **Control & Safety** and **Monitoring & Maintenance** before enabling any optional behaviour.
 
 The selected model and application settings are stored in persistent Docker volumes. You do not need to put a model download URL or a changing model path into `.env` for normal model changes.
 
 ### Migrating an older desktop installation
 
-The former Tkinter desktop interface and guided installer have been removed. The remaining `streamerbot_ai.py` module contains headless legacy runtime compatibility code only; it has no GUI or Tkinter dependency and is not an application entrypoint. Existing desktop settings and an optional GGUF model can still be imported once into the Docker application with the compatibility migration helper.
+The former Tkinter desktop interface and guided installer have been removed. `streamerbot_ai.py` is retained temporarily as a headless compatibility module while its remaining runtime helpers and callers are migrated into the dedicated modules. It has no GUI or Tkinter dependency and is not an application entrypoint. Existing desktop settings and an optional GGUF model can still be imported once into the Docker application with the compatibility migration helper.
 
 1. Check out the stable `main` deployment branch and create/configure `.env` as described above.
 2. Run the helper with the old settings file and, optionally, the existing model file:
@@ -115,7 +115,7 @@ The former Tkinter desktop interface and guided installer have been removed. The
 
    Omit the second argument if you do not want to import a model. The helper starts the Docker deployment and imports only validated, supported preferences. It deliberately does not import passwords, action permissions, local desktop paths or GPU selections; configure those in the dashboard. It leaves the original desktop settings/model files untouched, but replaces the destination `/data/settings.json`. Back up existing Docker application data first and use this migration path only when you intend to replace the target settings.
 
-The migration helper is a one-time compatibility path, not an alternative installer or a way to launch the old desktop application.
+The migration helper is a one-time data-compatibility path, not an alternative installer or a way to launch the old desktop application. It imports only supported, non-secret preferences; configure credentials, permissions, network access and hardware allocation in the dashboard.
 
 ### Open the dashboard
 
@@ -188,7 +188,7 @@ Do not add `-v` if you want to keep application data and downloaded models.
 1. Open Streamer.bot and enable its **WebSocket Server**.
 2. Note the WebSocket host and port. The usual local endpoint is `ws://127.0.0.1:8080/`.
 3. Configure a WebSocket password in Streamer.bot if authentication is enabled.
-4. In LocalCast AI, open **Streamer.bot → Bot connection & events**.
+4. In LocalCast AI, open **Streamer.bot → Events & reactions**.
 5. Enter the WebSocket endpoint, password (where required) and the Twitch login for the bot account.
 6. Save the connection settings, connect and refresh capabilities.
 7. Review the discovered events and subscriptions. Enable only the event sources you intend to use.
