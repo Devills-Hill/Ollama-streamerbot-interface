@@ -1,3 +1,9 @@
+### December 17, 2026 — Incoming event routing extraction
+
+- [x] Extract pure incoming event classification to `event_dispatch_policy.py`; keep deduplication and lifecycle effects in the runtime.
+- [x] Add unexecuted contract coverage for test-event filtering and event route precedence.
+- [ ] Continue reducing the compatibility runtime's event/chat orchestration responsibilities. Validation remains postponed.
+
 ### December 17, 2026 — Legacy event reactions are no longer canned
 
 - [x] Replace fixed template replies in the compatibility event path with fresh model generation grounded in the event summary.
