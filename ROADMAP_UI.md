@@ -333,3 +333,9 @@
 
 - [x] No dashboard behaviour changes; the related compatibility fixtures now use the LocalCast identity.
 - [ ] UI cascade, accessibility and responsive acceptance remain open as recorded above.
+
+### December 17, 2026 — Dashboard shell selector repair
+
+- [x] Repair the dangling `.header-search` selector that prevented the following desktop main-layout rule from being parsed as intended.
+- [x] Add a source-level regression contract for the dashboard shell selector.
+- [ ] Continue careful CSS cascade consolidation; desktop/tablet/mobile visual acceptance, keyboard review, contrast review and browser checks remain postponed.
