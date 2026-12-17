@@ -435,6 +435,13 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn('This repository is not public. The dashboard downloader only downloads public GGUF repositories.', self.app_js)
         self.assertIn('A download is already in progress. Wait for it to finish or cancel it before starting another.', self.app_js)
 
+    def test_model_download_help_tracks_the_current_download_state(self):
+        self.assertIn("const downloadHelp=active?", self.app_js)
+        self.assertIn('!selectedModelDetails?"Inspect a public repository and select a GGUF file to enable downloading."', self.app_js)
+        self.assertIn('selectedModelDetails.access!=="public"?"This repository is not public.', self.app_js)
+        self.assertIn('!modelFiles.length?"Choose a GGUF file from this public repository before downloading."', self.app_js)
+        self.assertIn('$("model-download-help").textContent=downloadHelp', self.app_js)
+
     def test_disabled_hardware_and_streamerbot_choices_explain_why(self):
         self.assertIn('id="hardware-mode-help"', self.index_html)
         self.assertIn('<option value="cuda" disabled>CUDA GPU offload (check hardware first)</option>', self.index_html)
