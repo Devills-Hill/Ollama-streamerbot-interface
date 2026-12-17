@@ -2925,3 +2925,9 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 
 - [x] Reconcile the code audit with the already-implemented production Waitress WSGI listener, bounded worker configuration and pinned dependency; remove the obsolete claim that replacing `http.server` is still an implementation task.
 - [x] Add an unexecuted documentation contract. WSGI regression coverage exists but remains unrun; target-host deployment and network-boundary verification remain open. No tests, builds, browser checks or deployments were run.
+
+### December 17, 2026 — Backlog reconciliation against current implementation
+
+- [x] Close duplicated legacy-runtime decomposition follow-ups that were superseded by the completed retirement: `streamerbot_ai.py` is notice-only, and the supported `webapp.py` / `headless_runtime.py` path has no imports of it. The entrypoint is intentionally retained to explain the retirement to old invocations.
+- [x] Close the event-catalogue implementation item: source/event search, source filtering, enabled-only filtering, source-grouped cards and confirmed source-scoped Listen to all / Stop all controls are already implemented; bulk actions preserve React choices and guidance.
+- [ ] Automated, browser, keyboard/screen-reader and operator acceptance remain postponed. No tests, builds, browser checks, deployments or GitHub Actions were run.
