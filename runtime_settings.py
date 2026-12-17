@@ -69,8 +69,6 @@ class Settings:
     event_awareness_enabled: bool = False
     event_reactions_enabled: bool = False
     event_reaction_categories_json: str = '["community"]'
-    event_reaction_cooldown_seconds: int = 10
-    event_reaction_max_per_hour: int = 20
     proactive_enabled: bool = False
     proactive_quiet_period_seconds: int = 300
     proactive_cooldown_seconds: int = 900
@@ -174,8 +172,6 @@ class Settings:
                 "temperature": (0.0, 2.0), "top_p": (0.0, 1.0),
                 "top_k": (0, 1000), "repeat_penalty": (0.5, 2.0),
                 "num_ctx": (256, 131072), "num_predict": (1, 8192),
-                "event_reaction_cooldown_seconds": (0, 86400),
-                "event_reaction_max_per_hour": (0, 100),
                 "proactive_quiet_period_seconds": (1, 86400),
                 "proactive_cooldown_seconds": (1, 86400),
                 "proactive_max_per_hour": (0, 100),
