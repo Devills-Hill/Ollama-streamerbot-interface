@@ -34,7 +34,7 @@ function renderCategoryVisibility(){
 
 function renderSubscriptions(){
  const root=$("event-subscription-list");if(!root)return;
- const status=$("event-subscription-status");status.setAttribute("role","status");status.setAttribute("aria-live","polite");root.innerHTML="";
+ const status=$("event-subscription-status");status.setAttribute("role","status");status.setAttribute("aria-live","polite");const fragment=document.createDocumentFragment();
  let saved={},responseSaved={},guidanceSaved={};
  try{saved=JSON.parse($("stream-events-json").value||"{}")}catch(e){saved={}}
  try{responseSaved=JSON.parse($("event-response-events-json").value||"{}")}catch(e){responseSaved={}}
@@ -45,7 +45,7 @@ function renderSubscriptions(){
  Object.keys(saved).forEach(function(k){selected[k.toLowerCase()]=new Set(Array.isArray(saved[k])?saved[k]:[])});
  Object.keys(responseSaved).forEach(function(k){responding[k.toLowerCase()]=new Set(Array.isArray(responseSaved[k])?responseSaved[k]:[])});
  const hiddenCategories=getHiddenEventCategories();const categories=Object.entries(streamerBotEventCatalog||{}).filter(function(entry){return Array.isArray(entry[1])&&!hiddenCategories.has(entry[0])}).sort(function(a,b){return a[0].localeCompare(b[0])});
- if(!categories.length){announceStatusNode(status,"No event catalog available yet. Connect Streamer.bot and use Refresh capabilities.");return}
+ if(!categories.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="No event catalog available yet. Connect Streamer.bot and use Refresh capabilities.";fragment.appendChild(empty);root.replaceChildren(fragment);announceStatusNode(status,"No event catalog available yet. Connect Streamer.bot and use Refresh capabilities.");return}
  const toolbar=document.createElement("div");toolbar.className="event-catalog-toolbar";toolbar.setAttribute("role","search");toolbar.setAttribute("aria-label","Search and filter Streamer.bot events");
  const searchLabel=document.createElement("label");searchLabel.className="event-catalog-search";searchLabel.textContent="Search events or sources";
  const searchInput=document.createElement("input");searchInput.type="search";searchInput.id="event-catalog-search";searchInput.placeholder="Search event or source name";searchInput.setAttribute("aria-label","Search event names and source names");searchLabel.appendChild(searchInput);
@@ -54,7 +54,7 @@ function renderSubscriptions(){
  const allSources=document.createElement("option");allSources.value="";allSources.textContent="All sources";sourceSelect.appendChild(allSources);
  categories.forEach(function(entry){const option=document.createElement("option");option.value=entry[0];option.textContent=entry[0];sourceSelect.appendChild(option)});sourceLabel.appendChild(sourceSelect);
  const enabledLabel=document.createElement("label");enabledLabel.className="event-catalog-enabled";const enabledOnly=document.createElement("input");enabledOnly.type="checkbox";enabledOnly.id="event-catalog-enabled-only";enabledOnly.setAttribute("aria-label","Show only events currently enabled under On");const enabledText=document.createElement("span");enabledText.textContent="Enabled only";enabledLabel.append(enabledOnly,enabledText);
- toolbar.append(searchLabel,sourceLabel,enabledLabel);root.appendChild(toolbar);
+ toolbar.append(searchLabel,sourceLabel,enabledLabel);fragment.appendChild(toolbar);
  const applyFilters=function(){
   const query=searchInput.value.trim().toLowerCase(),sourceFilter=sourceSelect.value,onlyEnabled=enabledOnly.checked;
   let visibleSources=0,visibleEvents=0;
@@ -124,8 +124,9 @@ function renderSubscriptions(){
     Object.keys(next).forEach(function(key){if(key.toLowerCase()===source.toLowerCase())delete next[key]});if(checked.length)next[source]=checked;
     $("event-response-events-json").value=JSON.stringify(next);
    });
-  });root.appendChild(card);
+  });fragment.appendChild(card);
  });
+ root.replaceChildren(fragment);
  announceStatusNode(status,total+" events available across "+categories.length+" event sources. On subscribes to an event; React allows an AI response and is available only while On is enabled. Source-level bulk actions change On only; existing React choices and guidance are preserved. Save connection and runtime settings to apply changes.");applyFilters();
 }
  return Object.freeze({configure,setCatalog,renderCategoryVisibility,renderSubscriptions});
