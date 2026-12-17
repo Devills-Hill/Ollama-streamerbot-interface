@@ -2271,16 +2271,19 @@ Fixed the Hardware & inference dashboard response parsing. The `/api/v1/hardware
 Rewrote README.md into a readable public-facing guide with a contents list, clear Docker-first setup, separated legacy desktop path, concise workspace map, hardware/inference instructions, Streamer.bot connection, character and viewer-memory behaviour, security/network guidance, backup/restore, troubleshooting and developer test instructions. Removed stale product identity and mixed navigation references; retained compatibility-sensitive storage identifiers where they explain existing installations. V1.1 is clearly identified as development work, not a stable release. Command/UI verification and operator acceptance remain outstanding; no tests, deployment, main merge or GitHub Actions.
 
 
-### December 16, 2026 — Legacy desktop/Tkinter retirement
+### December 17, 2026 — Legacy desktop/Tkinter retirement
 
-- [ ] Remove the original Tkinter desktop interface and its installer/setup flow; LocalCast AI is the browser-based Docker application only.
-- [ ] Remove the desktop-to-Docker migration helper and its tests once any required data compatibility has been reviewed and retained in supported web migration paths.
-- [ ] Remove Tkinter-only dependencies, launch instructions, window/UI code and desktop-only packaging references without removing shared runtime functionality used by the web backend.
-- [ ] Audit the repository for Tkinter imports, GUI widgets, desktop launch paths, installer messaging and stale documentation; add regression coverage that prevents the desktop interface from returning.
-- [ ] Preserve existing Docker application data and model volumes. Do not delete or rename upgrade-sensitive data paths as part of this cleanup.
+- [x] Disable the old Tkinter application launch path; invoking `streamerbot_ai.py` now exits with a clear retirement message and directs users to the browser dashboard.
+- [x] Remove the obsolete interactive Linux desktop installer (`install.sh`), including its Tk/Tkinter, local virtual-environment and desktop-launch setup flow.
+- [x] Confirm the production Docker image and `requirements.txt` do not package or declare Tkinter; keep the browser/headless runtime as the only supported application path.
+- [x] Retain `migrate-desktop.sh` as a one-time, non-destructive compatibility importer for legacy settings and optional GGUF files. It imports only validated preferences, does not transfer secrets/action permissions/desktop paths/GPU selections, and no longer injects the former hard-coded bot login or fixed GPU instructions.
+- [x] Document the supported migration path and clarify that the importer is not an installer or desktop launcher.
+- [x] Add source-level regression contracts for the retired installer/launcher, Docker entrypoint boundary and retained migration path. Tests have not been run.
+- [ ] Migrate remaining regression tests and required domain helpers away from `streamerbot_ai.py`; then remove the compatibility module, its Tkinter import shim and all window/widget code.
+- [ ] Finish repository-wide stale-reference audit, migrate historical documentation where appropriate, and verify no unsupported desktop setup/launch instructions remain.
+- [x] Preserve Docker data/model volume names and the existing desktop settings/model source files; no data deletion or volume rename is part of retirement.
 
-The README now documents only the supported Docker dashboard. The legacy desktop implementation is still present. Tkinter retirement remains outstanding implementation work. New changes remain on `develop` pending operator testing and explicit release approval.
-
+**Status:** The user-facing desktop launch/install paths are retired, but full source retirement is intentionally not claimed. `streamerbot_ai.py` remains a temporary compatibility surface because existing tests still import its domain helpers; deleting it before migrating those tests would remove regression coverage and risk shared behaviour. The one-time data importer remains deliberately available. New changes stay on `develop`; no tests, builds, deployment or GitHub Actions were run.
 
 
 ### December 16, 2026 — Live read-only GPU monitoring
