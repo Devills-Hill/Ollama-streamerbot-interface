@@ -1,3 +1,12 @@
+### December 17, 2026 — Finish additional result and safety status renderers
+
+- [x] Validate update-status payloads and construct the complete report before replacing the visible update details.
+- [x] Preserve capability/action discovery results on failed or malformed refreshes; commit action options only after a valid discovery response and keep the last valid event catalog.
+- [x] Validate emergency-stop state before updating the safety banner/toggle; malformed responses retain the last known state instead of appearing inactive.
+- [x] Validate character continuity and live dashboard snapshots before replacing visible controls/cards.
+- [x] Refresh dashboard assets to `20261217-51`.
+- [ ] Full cross-workspace result-state, browser and assistive-technology acceptance remains deferred; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Visible focus for native disclosures
 
 - [x] Extend the shared focus-visible outline to native `summary` elements used by collapsible viewer digests.
