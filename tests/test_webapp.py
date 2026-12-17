@@ -364,6 +364,13 @@ class WebSettingsTests(unittest.TestCase):
             "action_allowlist_json": "[]",
         })
 
+    def test_safe_settings_migrates_retired_personality_preset(self):
+        webapp.SETTINGS_FILE.write_text(
+            '{"personality_preset":"Johnny 5-inspired","bot_login":"saint_prototype_nr5"}',
+            encoding="utf-8",
+        )
+        self.assertEqual(webapp.safe_settings()["personality_preset"], "Balanced companion")
+
     def test_valid_personality_settings_are_merged(self):
         merged = webapp.validate_settings({"personality_state": "angry", "personality_intensity": 88})
         self.assertEqual(merged["bot_login"], "saint_prototype_nr5")
