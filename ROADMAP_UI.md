@@ -535,3 +535,11 @@
 - [x] Normalize the explicitly retired `Johnny 5-inspired` persisted preset to `Balanced companion` when the dashboard loads safe settings, matching the existing runtime-settings migration and preventing repeated invalid-setting warnings.
 - [x] Add an unexecuted regression contract for the persisted-settings migration.
 - [ ] Confirm warning-free startup and effective personality settings during the postponed runtime validation phase.
+
+
+### December 17, 2026 — Stream-state recovery and SSE disconnect diagnostics
+
+- [x] Confirm that Streamer.bot WebSocket subscription acknowledgements do not provide the broadcaster's current live/offline state; lifecycle events emitted before LocalCast AI connects cannot be replayed by the current request API.
+- [ ] Implement an authoritative current-stream-state reconciliation source (OBS WebSocket status or authenticated platform status) so startup/reconnect can recover an already-live stream without fabricating state. Preserve event-driven updates and explicit unknown state when no provider is configured/reachable.
+- [x] Reduce routine Waitress INFO noise from browser EventSource/SSE clients closing connections during navigation or reload. Application startup logging remains visible; the disconnect is a normal client lifecycle event, not evidence of Streamer.bot failure.
+- [ ] Runtime/operator verification remains postponed. No tests, builds, browser checks, deployments or GitHub Actions were run.
