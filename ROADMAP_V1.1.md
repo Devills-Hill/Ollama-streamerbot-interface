@@ -1,3 +1,13 @@
+### December 17, 2026 — Make model discovery states explicit and isolate failures
+
+- [x] Add an announced search status for model discovery, including empty queries, active search, result counts and API errors.
+- [x] Report repository inspection progress, available GGUF file counts and inspection failures separately from the detailed metadata output.
+- [x] Keep a successful repository inspection usable when the separate current-download-status request fails; report that secondary failure without incorrectly invalidating the inspected repository.
+- [x] Explain when the Cancel download control is unavailable, active or already cancelling; retain safe partial-download/resume messaging.
+- [x] Remove the duplicate nested download heading and correct duplicated wording in the model and Streamer.bot help copy.
+- [x] Increment the shared frontend asset version to `20261217-14`.
+- [ ] Browser/API acceptance remains deferred; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Refresh asset cache after accessibility source updates
 
 - [x] Increment the shared dashboard asset version after the latest HTML, CSS and JavaScript changes so clients request the updated files rather than reusing the previous cached URLs.
