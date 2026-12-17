@@ -36,6 +36,13 @@ class DesktopRetirementTests(unittest.TestCase):
         self.assertIn("small retired-entrypoint notice", readme)
         self.assertNotIn("retained temporarily as a headless runtime compatibility module", readme)
 
+    def test_production_python_sources_do_not_import_retired_module(self):
+        import re
+        for path in ROOT.rglob("*.py"):
+            if path.name in {"streamerbot_ai.py", "test_desktop_retirement.py"}:
+                continue
+            source = path.read_text(encoding="utf-8")
+            self.assertIsNone(re.search(r"^\\s*(?:from\\s+streamerbot_ai\\s+import|import\\s+streamerbot_ai)\\b", source, re.MULTILINE), str(path))
     def test_production_image_uses_only_the_web_entrypoint(self):
         dockerfile = (ROOT / "Dockerfile").read_text(encoding="utf-8")
         self.assertIn('CMD ["python", "/app/webapp.py"]', dockerfile)
