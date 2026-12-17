@@ -1,6 +1,11 @@
 """Contracts for production headless event-route classification."""
 
-from headless_event_policy import classify_event_route
+from headless_event_policy import (
+    classify_event_route,
+    event_category,
+    event_context_from_data,
+    scene_name_from_event,
+)
 
 
 def test_offline_mode_lifecycle_events_do_not_change_real_stream_state():
@@ -22,3 +27,38 @@ def test_chat_and_other_events_are_distinguished():
 def test_route_matching_is_case_insensitive():
     assert classify_event_route("tWiTcH", "sTrEaMoNlInE", {}, False) == "online"
     assert classify_event_route("tWiTcH", "cHaTmEsSaGe", {}, False) == "chat"
+
+
+def test_event_categories_group_known_event_families():
+    assert event_category("ChannelFollow") == "community"
+    assert event_category("HypeTrainLevelUp") == "milestone"
+    assert event_category("SceneChanged") == "obs"
+    assert event_category("StreamOnline") == "stream"
+    assert event_category("UnknownCustomEvent") == "other"
+
+
+def test_event_context_uses_only_allowlisted_fields_and_sanitises_identifiers():
+    result = event_context_from_data({
+        "userName": "ViewerOne",
+        "message": "Thanks! https://example.com and viewer@example.com",
+        "privateNote": "do not disclose",
+        "nested": {"bits": 250},
+    })
+    assert "userName=ViewerOne" in result
+    assert "bits=250" in result
+    assert "[link]" in result
+    assert "[email]" in result
+    assert "privateNote" not in result
+    assert "do not disclose" not in result
+
+
+def test_event_context_is_bounded_and_handles_invalid_payloads():
+    assert event_context_from_data(None) == "No additional event details were supplied."
+    result = event_context_from_data({"message": "x" * 1000})
+    assert len(result) <= 700
+
+
+def test_scene_name_extraction_supports_nested_obs_shapes_and_bounds():
+    assert scene_name_from_event({"eventData": {"sceneName": "  Just Chatting  "}}) == "Just Chatting"
+    assert scene_name_from_event({"sceneName": "x" * 101}) == ""
+    assert scene_name_from_event({}) == ""
