@@ -1519,13 +1519,30 @@ async function refreshSetup(){
  announceStatus("setup-status","Checking setup…");
  try{
   const result=await api("/api/v1/setup"),nextSetup=result&&result.setup;
-  if(!nextSetup||!Array.isArray(nextSetup.steps)||nextSetup.steps.some(step=>!step||typeof step.title!=="string"||typeof step.state!=="string"||typeof step.detail!=="string"||typeof step.tab!=="string")||!Array.isArray(nextSetup.warnings)||nextSetup.warnings.some(item=>typeof item!=="string")||typeof nextSetup.note!=="string"||typeof nextSetup.required_ready!=="boolean"||typeof nextSetup.completed!=="boolean")throw new Error("The setup preflight response has an invalid shape.");
+  if(!nextSetup||!Array.isArray(nextSetup.steps)||nextSetup.steps.some(step=>!step||typeof step.id!=="string"||typeof step.title!=="string"||typeof step.state!=="string"||typeof step.detail!=="string"||typeof step.tab!=="string")||!Array.isArray(nextSetup.warnings)||nextSetup.warnings.some(item=>typeof item!=="string")||typeof nextSetup.note!=="string"||typeof nextSetup.required_ready!=="boolean"||typeof nextSetup.completed!=="boolean")throw new Error("The setup preflight response has an invalid shape.");
   const fragment=document.createDocumentFragment();
+  const setupOwners={
+   hardware:"system-hardware-and-inference-settings",
+   inference:"model-library-workspace",
+   character:"character-identity",
+   twitch:"system-connection-settings",
+   streamerbot:"system-connection-settings",
+   events:"streamerbot-event-settings",
+   memory:"viewer-profile-editor",
+   event_preview:"setup-wizard",
+   offline:"system-offline-test-mode"
+  };
   nextSetup.steps.forEach(step=>{
-   const card=document.createElement("article");card.className="card";
-   const title=document.createElement("strong");title.textContent=step.title+" · "+step.state.toUpperCase();card.appendChild(title);
+   const card=document.createElement("article");card.className="card setup-step-card";
+   const state=String(step.state).toLowerCase();
+   const stateLabels={ready:"Ready",attention:"Needs attention",optional:"Optional"};
+   const title=document.createElement("strong");title.textContent=step.title+" · "+(stateLabels[state]||"Status: "+state);card.appendChild(title);
    const detail=document.createElement("p");detail.className="muted";detail.textContent=step.detail;card.appendChild(detail);
-   const open=document.createElement("button");open.className="secondary";open.textContent="Open section";open.onclick=()=>activateTab(step.tab);card.appendChild(open);
+   const targetId=setupOwners[step.id];
+   const target=targetId?document.getElementById(targetId):null;
+   const open=document.createElement("button");open.className="secondary";open.textContent=target?"Open relevant settings":"Open workspace";
+   open.onclick=()=>target&&target.hasAttribute("data-workspace-panel")?activateWorkspacePanel(targetId):activateTab(step.tab);
+   card.appendChild(open);
    fragment.appendChild(card);
   });
   setupOverview=nextSetup;
@@ -1552,7 +1569,7 @@ $("setup-event-preview").onclick=async()=>{
  $("setup-event-preview-result").textContent="Generating a synthetic OBS scene-change reaction locally; no event will be sent to Streamer.bot…";announceStatus("setup-event-preview-status","Generating an offline event-reaction preview…");
  try{
   const result=await api("/api/v1/setup",{method:"POST",body:JSON.stringify({action:"offline_event_preview"})});
-  $("setup-event-preview-result").textContent=result.preview+"\\n\\nEvent: "+result.event_type+" · Scene: "+result.scene_name+"\\nNo public output, Streamer.bot action, viewer-history write or live stream-state change occurred.";announceStatus("setup-event-preview-status","Offline event-reaction preview completed. No public output or Streamer.bot action occurred.");
+  $("setup-event-preview-result").textContent=result.preview+"\n\nEvent: "+result.event_type+" · Scene: "+result.scene_name+"\nNo public output, Streamer.bot action, viewer-history write or live stream-state change occurred.";announceStatus("setup-event-preview-status","Offline event-reaction preview completed. No public output or Streamer.bot action occurred.");
  }catch(error){$("setup-event-preview-result").textContent="Offline event-reaction preview failed: "+error.message;announceStatus("setup-event-preview-status","Offline event-reaction preview failed: "+error.message)}
 };
 
