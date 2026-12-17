@@ -1938,7 +1938,7 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Add optional OBS_WEBSOCKET_HOST, OBS_WEBSOCKET_PORT and OBS_WEBSOCKET_PASSWORD container configuration and operator setup guidance.
 - [x] Correct connection-transition handling to consume the transition flags returned by the connection policy, rather than undefined local names.
 - [x] Increase bounded Waitress worker headroom for long-lived SSE clients while retaining warning/error logging.
-- [ ] Runtime/operator verification remains postponed. No tests, builds, browser checks, deployments or GitHub Actions were run; configure OBS WebSocket in the private .env file before expecting startup reconciliation.
+- [ ] Runtime/operator verification remains postponed. No tests, builds, browser checks, deployments or GitHub Actions were run; configure OBS WebSocket in System → Connection settings before expecting startup reconciliation; deployment environment values remain compatibility fallbacks.
 
 
 ### December 17, 2026 — OBS WebSocket configuration moved into the dashboard
@@ -2011,3 +2011,13 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Replace the obsolete instruction to set llama-server context size in `.env` with the canonical System → Hardware & inference settings location; retain deployment variables only as startup fallbacks.
 - [x] Increment the dashboard asset cache version so browsers receive the corrected guidance.
 - [ ] Browser/operator acceptance remains deferred; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
+
+### December 17, 2026 — Stylesheet and live-dashboard module consolidation
+
+- [x] Remove the obsolete bootstrap-era base style block that duplicated the token-driven component styles; retain only reset, structural utility and status classes.
+- [x] Remove the superseded 248px sidebar shell and earlier category-navigation generation; retain the current 256px shell and its responsive layout rules.
+- [x] Extract the bounded CPU, DRAM and GPU telemetry renderer/history from the monolithic dashboard controller into `web/assets/js/dashboard-live.js`; keep data fetching, API/authentication and navigation ownership in `app.js`.
+- [x] Load the live-dashboard module before the main controller and refresh the asset cache version.
+- [x] Reconcile active README, settings inventory and development-guide hardware navigation references with System → Hardware & inference settings; document the new JS asset boundary.
+- [ ] Remaining CSS selector variants require deliberate review; browser visual acceptance remains deferred. No tests, builds, browser checks, deployments or GitHub Actions were run.
