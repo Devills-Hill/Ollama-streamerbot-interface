@@ -1608,31 +1608,59 @@ async function refreshBackups(){
  }catch(error){announceStatus("backup-status",error.message+(hadPrevious?" The previous verified backup list remains displayed.":""))}
  finally{panel?.setAttribute("aria-busy","false");if(refreshButton)refreshButton.disabled=false}
 }
-async function refreshBackupSchedule(){
- try{
-  const result=await api("/api/v1/backups/schedule");const s=result&&result.schedule;if(!s||typeof s.enabled!=="boolean"||!Number.isFinite(s.interval_hours)||!Number.isFinite(s.retention_count))throw new Error("The backup-schedule response has an invalid shape.");
-  $("backup-schedule-enabled").checked=s.enabled===true;
-  $("backup-schedule-interval").value=String(s.interval_hours);
-  $("backup-schedule-retention").value=String(s.retention_count);
-  announceStatus("backup-schedule-status",s.enabled
-   ?"Enabled · every "+s.interval_hours+" hours · last run: "+(s.last_run_at?new Date(s.last_run_at).toLocaleString():"not yet")
-   :"Disabled · no automatic backups will run");
- }catch(error){announceStatus("backup-schedule-status","Schedule unavailable: "+error.message)}
+const BACKUP_SCHEDULE_FIELDS={enabled:"backup-schedule-enabled",interval_hours:"backup-schedule-interval",retention_count:"backup-schedule-retention"};
+let backupScheduleBaseline=null,backupScheduleLoading=false,backupScheduleSaving=false;
+function readBackupScheduleEditor(){return {enabled:$("backup-schedule-enabled").checked,interval_hours:Number($("backup-schedule-interval").value),retention_count:Number($("backup-schedule-retention").value)}}
+function backupScheduleDirty(){return Boolean(backupScheduleBaseline)&&JSON.stringify(readBackupScheduleEditor())!==JSON.stringify(backupScheduleBaseline)}
+function renderBackupScheduleState(message){
+ const dirty=backupScheduleDirty();
+ $("backup-schedule-save").disabled=backupScheduleLoading||backupScheduleSaving||!backupScheduleBaseline||!dirty;
+ $("backup-schedule-refresh").disabled=backupScheduleLoading||backupScheduleSaving;
+ Object.values(BACKUP_SCHEDULE_FIELDS).forEach(id=>{$(id).disabled=backupScheduleLoading||backupScheduleSaving});
+ const state=message||(backupScheduleLoading?"Loading saved backup schedule…":backupScheduleSaving?"Saving backup schedule…":!backupScheduleBaseline?"Load the saved schedule before editing.":dirty?"Unsaved backup schedule changes.":"Backup schedule is saved.");
+ announceStatus("backup-schedule-status",state);
 }
+function backupScheduleSummary(schedule){
+ return schedule.enabled
+  ?"Enabled · every "+schedule.interval_hours+" hours · last run: "+(schedule.last_run_at?new Date(schedule.last_run_at).toLocaleString():"not yet")
+  :"Disabled · no automatic backups will run"+(schedule.last_run_at?" · last run: "+new Date(schedule.last_run_at).toLocaleString():"");
+}
+async function refreshBackupSchedule(){
+ if(backupScheduleLoading||backupScheduleSaving)return;
+ if(backupScheduleDirty()&&!await window.LocalCastUI.confirmAction("Discard unsaved automatic-backup schedule changes and reload the saved schedule?"))return;
+ const before=JSON.stringify(readBackupScheduleEditor());
+ backupScheduleLoading=true;renderBackupScheduleState();
+ try{
+  const result=await api("/api/v1/backups/schedule"),schedule=result&&result.schedule;
+  if(!schedule||typeof schedule.enabled!=="boolean"||!Number.isInteger(schedule.interval_hours)||![6,12,24,48,168].includes(schedule.interval_hours)||!Number.isInteger(schedule.retention_count)||![3,7,14,30,60].includes(schedule.retention_count)||(schedule.last_run_at!==null&&schedule.last_run_at!==undefined&&typeof schedule.last_run_at!=="string"))throw new Error("The backup-schedule response has an invalid shape.");
+  const baseline={enabled:schedule.enabled,interval_hours:schedule.interval_hours,retention_count:schedule.retention_count};
+  backupScheduleBaseline=baseline;
+  if(before!==JSON.stringify(readBackupScheduleEditor())){renderBackupScheduleState("Saved schedule loaded. Edits made while loading were preserved and remain unsaved.");return}
+  $("backup-schedule-enabled").checked=baseline.enabled;
+  $("backup-schedule-interval").value=String(baseline.interval_hours);
+  $("backup-schedule-retention").value=String(baseline.retention_count);
+  renderBackupScheduleState(backupScheduleSummary(schedule));
+ }catch(error){renderBackupScheduleState("Schedule unavailable: "+error.message+" The current editor contents were retained.")}
+ finally{backupScheduleLoading=false;const current=$("backup-schedule-status").textContent;renderBackupScheduleState(current)}
+}
+$("backup-schedule-save").disabled=true;
 $("backup-schedule-refresh").onclick=refreshBackupSchedule;
+Object.values(BACKUP_SCHEDULE_FIELDS).forEach(id=>$(id).addEventListener("change",()=>renderBackupScheduleState()));
 $("backup-schedule-save").onclick=async()=>{
- const payload={
-  enabled:$("backup-schedule-enabled").checked,
-  interval_hours:Number($("backup-schedule-interval").value),
-  retention_count:Number($("backup-schedule-retention").value)
- };
+ const payload=readBackupScheduleEditor(),submitted=JSON.stringify(payload);
+ if(!backupScheduleBaseline){renderBackupScheduleState("Load the saved backup schedule before saving.");return}
+ if(backupScheduleLoading||backupScheduleSaving)return;
+ backupScheduleSaving=true;renderBackupScheduleState();
  try{
   const result=await api("/api/v1/backups/schedule",{method:"POST",body:JSON.stringify(payload)});
-  announceStatus("backup-schedule-status",result.schedule.enabled
-   ?"Saved · first automatic backup in "+result.schedule.interval_hours+" hours"
-   :"Saved · automatic backups disabled");
-  await refreshBackups();
- }catch(error){announceStatus("backup-schedule-status","Could not save schedule: "+error.message)}
+  const schedule=result&&result.schedule;
+  if(result?.saved!==true||!schedule||schedule.enabled!==payload.enabled||schedule.interval_hours!==payload.interval_hours||schedule.retention_count!==payload.retention_count)throw new Error("The server did not confirm the requested schedule values. Reload to reconcile before retrying.");
+  backupScheduleBaseline={enabled:schedule.enabled,interval_hours:schedule.interval_hours,retention_count:schedule.retention_count};
+  if(submitted!==JSON.stringify(readBackupScheduleEditor())){renderBackupScheduleState("Schedule saved. Newer edits made during the save remain unsaved.");return}
+  renderBackupScheduleState(schedule.enabled?"Saved · first automatic backup in "+schedule.interval_hours+" hours":"Saved · automatic backups disabled");
+  refreshBackups().catch(()=>{});
+ }catch(error){renderBackupScheduleState("Could not confirm backup schedule save: "+error.message+" Your editor contents were retained.")}
+ finally{backupScheduleSaving=false;const current=$("backup-schedule-status").textContent;renderBackupScheduleState(current)}
 };
 $("backup-refresh").onclick=refreshBackups;
 $("backup-create").onclick=async()=>{
