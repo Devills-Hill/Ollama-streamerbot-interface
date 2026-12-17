@@ -122,8 +122,6 @@ SAFE_SETTINGS = {
     "stream_memory_max_topics": int,
     "event_reactions_enabled": bool,
     "offline_mode": bool,
-    "event_reaction_cooldown_seconds": int,
-    "event_reaction_max_per_hour": int,
     "proactive_quiet_period_seconds": int,
     "proactive_cooldown_seconds": int,
     "proactive_max_per_hour": int,
