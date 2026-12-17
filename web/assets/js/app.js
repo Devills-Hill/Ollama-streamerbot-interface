@@ -750,7 +750,7 @@ $("obs-config-save").onclick=async()=>{
 };
 $("obs-config-clear").onclick=async()=>{
  if(!await window.LocalCastUI.confirmAction("Clear the saved OBS WebSocket password? OBS authentication may then fail if a password is required."))return;
- try{await api("/api/v1/obs/credentials",{method:"POST",body:JSON.stringify({clear:true})});$("obs-websocket-password").value="";announceStatus("obs-config-status","Saved OBS password cleared. The deployment environment password, if configured, may still be used as fallback.");await refreshObsConfig()}
+ try{await api("/api/v1/obs/credentials",{method:"POST",body:JSON.stringify({clear:true})});await api("/api/v1/obs/reconcile",{method:"POST",body:JSON.stringify({})});$("obs-websocket-password").value="";announceStatus("obs-config-status","Saved OBS password cleared. The deployment environment password, if configured, may still be used as fallback.");await refreshObsConfig()}
  catch(error){announceStatus("obs-config-status","Could not clear OBS password: "+error.message)}
 };
 $("obs-config-test").onclick=async()=>{
