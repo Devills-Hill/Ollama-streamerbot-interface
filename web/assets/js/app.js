@@ -265,6 +265,49 @@ function dashboardEventLabel(event){const labels={runtime_started:"Bot runtime s
 function renderDashboardGpuTelemetry(telemetry,selectedUuids=[]){
  window.LocalCastDashboardLive.renderGpuTelemetry(telemetry,selectedUuids,$,announceStatus);
 }
+function renderDashboardAttention(runtime,llama,streamerbot,telemetry){
+ const items=[];
+ const add=(level,title,detail,target,label)=>{
+  items.push({level,title,detail,target,label});
+ };
+ if(runtime.running!==true){
+  add("info","Companion runtime is stopped","The web interface is available, but chat and event reactions are not being processed.","system-connection-settings","Open Stream connections");
+ }else if(runtime.connected!==true){
+  add("warning","Streamer.bot is not connected",streamerbot.connected===true?"The endpoint is reachable, but the companion WebSocket is disconnected.":"The configured Streamer.bot endpoint is not reachable.", "system-connection-settings","Check Streamer.bot connection");
+ }
+ if(llama.state!=="ready"){
+  add("warning","Inference service is not ready",llama.detail||"The model service is not reporting ready; replies may not be generated.","model-library-workspace","Open model library");
+ }
+ if(typeof runtime.last_error==="string"&&runtime.last_error.trim()){
+  add("warning","Recent runtime error",runtime.last_error.trim().slice(0,320),"system-connection-settings","Inspect runtime");
+ }
+ const metrics=telemetry&&telemetry.system&&telemetry.system.metrics;
+ for(const [key,label] of [["cpu","Host CPU"],["memory","Host memory"]]){
+  const metric=metrics&&metrics[key];
+  if(metric&&["stale","unavailable"].includes(metric.status)){
+   add(metric.status==="stale"?"warning":"info",label+" telemetry "+metric.status,
+    metric.status==="stale"?"The last valid reading is being retained; check host telemetry freshness.":"No valid host reading is currently available.",
+    "system-hardware-and-inference-settings","Open hardware settings");
+  }
+ }
+ const root=$("dashboard-attention-list"),count=$("dashboard-attention-count");
+ if(!root||!count)return;
+ count.textContent=items.length?items.length+" item"+(items.length===1?"":"s"):"All clear";
+ root.replaceChildren();
+ if(!items.length){
+  const empty=document.createElement("p");empty.className="configuration-overview-muted";empty.textContent="No current service or telemetry issues detected.";root.appendChild(empty);return;
+ }
+ items.forEach(item=>{
+  const row=document.createElement("div");row.className="live-dashboard-attention-item is-"+item.level;
+  const copy=document.createElement("div");
+  const title=document.createElement("strong");title.textContent=item.title;
+  const detail=document.createElement("p");detail.className="configuration-overview-muted";detail.textContent=item.detail;
+  copy.append(title,detail);
+  const action=document.createElement("button");action.type="button";action.className="secondary";action.textContent=item.label;
+  action.addEventListener("click",()=>activateWorkspacePanel(item.target));
+  row.append(copy,action);root.appendChild(row);
+ });
+}
 function renderDashboardActivity(data){
  const runtime=data.runtime||{};const llama=data.llama||{};const streamerbot=data.streamerbot||{};window.dashboardInferenceGpuUuids=data.inference_gpu_uuids||[];
  const running=runtime.running===true;dashboardStatus("dashboard-app-status",running,running?"Running":"Stopped");
@@ -273,6 +316,7 @@ function renderDashboardActivity(data){
  const sbConnected=runtime.connected===true;const sbReachable=streamerbot.connected===true;dashboardStatus("dashboard-streamerbot-status",sbConnected,sbConnected?"WebSocket connected":sbReachable?"Reachable · runtime disconnected":"Unavailable");$("dashboard-streamerbot-detail").textContent=(streamerbot.target||"Configured Streamer.bot endpoint")+(sbReachable&&!sbConnected?" · TCP reachable":"");
  const streamLive=runtime.stream_live===true;const streamState=runtime.stream_state||"unknown";dashboardStatus("dashboard-stream-status",streamLive,streamLive?"Live":streamState==="offline"?"Offline":running?(runtime.stream_state_detail||"Waiting for stream status"):"Not running");const streamSource=runtime.stream_state_source==="obs_websocket"?"OBS WebSocket":runtime.stream_state_source==="streamerbot_event"?"Streamer.bot event":"";$("dashboard-stream-detail").textContent=[streamSource,runtime.stream_state_checked_at?"Checked "+runtime.stream_state_checked_at:""].filter(Boolean).join(" · ")||"Configure OBS WebSocket to reconcile the current stream state on startup; otherwise the next Streamer.bot lifecycle event will establish it.";
  renderDashboardGpuTelemetry(data.gpu_telemetry,data.inference_gpu_uuids||[]);
+ renderDashboardAttention(runtime,llama,streamerbot,data.gpu_telemetry);
  const logs=Array.isArray(runtime.recent_logs)?runtime.recent_logs:[];$("dashboard-runtime-log").textContent=logs.slice(-60).join("\n")||"No runtime activity recorded yet.";
  const activityRoot=$("dashboard-bot-activity");activityRoot.replaceChildren();const activity=Array.isArray(runtime.recent_activity)?runtime.recent_activity:[];
  activity.slice(-80).reverse().forEach(item=>{const row=document.createElement("div");row.className="live-dashboard-audit-item";const label=document.createElement("strong");label.textContent=String(item.message||"Bot activity") ;const time=document.createElement("time");const parsed=Date.parse(item.timestamp||"");time.textContent=Number.isFinite(parsed)?new Date(parsed).toLocaleString():"Time unavailable";row.append(label,time);activityRoot.appendChild(row)});

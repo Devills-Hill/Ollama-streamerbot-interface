@@ -266,3 +266,6 @@
 
 
 > Dashboard streaming asset refresh: bumped the frontend cache key to `20261217-71` for the updated live-stream telemetry status copy.
+
+
+> December 17, 2026 V1.2 dashboard attention area: added a concise, live-updated list for stopped companion runtime, disconnected/unreachable Streamer.bot, unavailable llama.cpp readiness, recent runtime errors, and stale/unavailable host CPU or memory telemetry. Each item provides a direct route to its canonical owning workspace; the dashboard remains summary-only and does not add duplicate configuration controls. Static source review only; functional validation remains deferred.
