@@ -985,7 +985,7 @@ $("profile-update").onclick=async()=>{
 };
 $("profile-duplicate").onclick=async()=>{
  const id=$("profile-select").value;if(!id){announceStatus("profiles-status","Select a profile first.");return}
- try{const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"duplicate",profile_id:id,name:$("profile-name").value})});$("profile-select").value=result.profile.id;announceStatus("profiles-status","Profile duplicated.");await refreshProfiles()}
+ try{const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"duplicate",profile_id:id,name:$("profile-name").value})});$("profile-select").value=result.profile.id;announceStatus("profiles-status","Profile duplicated.");await refreshProfiles();await loadSelectedProfile()}
  catch(error){announceStatus("profiles-status","Could not duplicate profile: "+error.message)}
 };
 $("profile-apply").onclick=async()=>{
