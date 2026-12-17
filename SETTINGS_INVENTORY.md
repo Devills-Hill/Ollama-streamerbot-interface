@@ -6,17 +6,17 @@ This document is the review reference for the dashboard's supported configuratio
 
 | Setting key | Category | Type | Dashboard control / behaviour |
 |---|---|---:|---|
-| `bot_login` | Streamer.bot | text | Streamer.bot tab; reconnect required |
-| `obs_websocket_host` | OBS connection | text | System → All settings → OBS WebSocket connection; blank disables OBS reconciliation unless an environment fallback is configured |
-| `obs_websocket_port` | OBS connection | integer | System → All settings → OBS WebSocket connection; 1–65535, default 4455 |
+| `bot_login` | Streamer.bot | text | System → Connection settings; reconnect required |
+| `obs_websocket_host` | OBS connection | text | System → Connection settings; blank disables OBS reconciliation unless an environment fallback is configured |
+| `obs_websocket_port` | OBS connection | integer | System → Connection settings; 1–65535, default 4455 |
 | `stream_url` | Streamer.bot | text | Streamer.bot tab; validated URL; reconnect required |
 | `stream_events_json` | Streamer.bot events | JSON string | Read-only in advanced inventory; managed by event subscription selectors |
 | `event_response_events_json` | Streamer.bot events | JSON string | Read-only in advanced inventory; managed by event reaction selectors |
-| `send_platform` | Chat output | enum | Streamer.bot tab; Twitch, YouTube or Kick |
+| `send_platform` | Chat output | enum | System → Connection settings; Twitch, YouTube or Kick |
 | `chat_output_enabled` | Permissions | boolean | Central permissions |
 | `inference_timeout` | Inference | number | Model/inference settings; 5–120 seconds |
 | `model` | Model | text | Model manager / selected llama.cpp model |
-| `custom_instructions` | Character | text | Personality tab; owner instructions remain subordinate to protected identity and safety |
+| `custom_instructions` | Character | text | Companion/Personality workspace; owner instructions remain subordinate to protected identity and safety |
 | `personality_state` | Personality | enum | Personality tab |
 | `personality_preset` | Personality | enum | Personality tab |
 | `personality_intensity` | Personality | integer | Personality tab; 0–100 |
@@ -82,7 +82,7 @@ The following deployment inputs were reconciled against `.env.example`, `docker-
 | Variable / input | Classification | Owner-facing treatment |
 |---|---|---|
 | `STREAMERBOT_PASSWORD` | Secret | Keep in the private deployment environment; never return it through the API or expose it in browser settings. |
-| `OBS_WEBSOCKET_HOST`, `OBS_WEBSOCKET_PORT`, `OBS_WEBSOCKET_PASSWORD` | Optional legacy/deployment fallback | Normal configuration belongs in System → All settings. Dashboard host/port values and the separately stored OBS password take precedence; environment values remain available for existing deployments and emergency operator overrides. |
+| `OBS_WEBSOCKET_HOST`, `OBS_WEBSOCKET_PORT`, `OBS_WEBSOCKET_PASSWORD` | Optional legacy/deployment fallback | Normal configuration belongs in System → Connection settings. Dashboard host/port values and the separately stored OBS password take precedence; environment values remain available for existing deployments and emergency operator overrides. |
 | `WEB_UI_TOKEN` | Secret | Environment-managed token is rotated at its deployment secret source; otherwise the dashboard manages its protected token file. |
 | `NVIDIA_GPU_UUID` | Host hardware binding | Required host-side GPU selection; startup preflight verifies the configured RTX 2070 SUPER. Not a dashboard-editable setting. |
 | `NVIDIA_GPU_NAME`, `NVIDIA_GPU_MEMORY_MB` | Derived/read-only | Populated by host preflight and consumed for hardware reporting/recommendations. |
