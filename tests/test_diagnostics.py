@@ -132,5 +132,33 @@ class DiagnosticsTests(unittest.TestCase):
             self.assertEqual(_recent_audit_events(link), [])
 
 
+    def test_malformed_runtime_counters_do_not_break_diagnostics(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            result = build_diagnostics(
+                runtime={
+                    "running": True, "connected": True,
+                    "handled_events": "not-a-number", "replies_sent": True,
+                    "dropped_events": -4, "conversation_context_messages": None,
+                    "conversation_context_characters": 12.5,
+                    "stream_memory_topics": {"unexpected": "object"},
+                    "transcript_bytes": 2048,
+                },
+                llama={"connected": True, "reachable": True, "state": "ready", "models": []},
+                streamerbot={"connected": True, "target": "host:8080"},
+                capabilities={"status": "ready", "capabilities": {}},
+                data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
+            )
+            runtime = result["components"]["chatbot_runtime"]
+            self.assertEqual(runtime["handled_events"], 0)
+            self.assertEqual(runtime["replies_sent"], 0)
+            self.assertEqual(runtime["dropped_events"], 0)
+            self.assertEqual(runtime["context_messages"], 0)
+            self.assertEqual(runtime["context_characters"], 0)
+            self.assertEqual(runtime["stream_memory_topics"], 0)
+            self.assertEqual(runtime["transcript_bytes"], 2048)
+
+
+
 if __name__ == "__main__":
     unittest.main()
