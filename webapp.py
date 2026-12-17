@@ -134,7 +134,7 @@ SAFE_SETTINGS = {
 }
 ENUMS = {
     "personality_state": {"auto", "curious", "excited", "playful", "sarcastic", "thoughtful", "confused", "angry", "sad"},
-    "personality_preset": {"Balanced companion", "Balanced companion", "Quiet observer"},
+    "personality_preset": {"Balanced companion", "Quiet observer"},
     "response_length": {"concise", "balanced", "detailed"},
     "send_platform": {"twitch", "youtube", "kick"},
 }
