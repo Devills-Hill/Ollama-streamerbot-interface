@@ -2652,3 +2652,10 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 - [x] Keep runtime compatibility wrappers so existing call sites and orchestration remain unchanged while the production runtime delegates the decisions.
 - [x] Add contract coverage for category mapping, allowlist boundaries, URL/email sanitisation, output bounds and nested OBS scene fields. Tests remain unexecuted.
 - [ ] Continue separating pure event interpretation from stateful event orchestration without moving queue, lock, generation or send side effects out of the runtime.
+
+### December 17, 2026 — Stable event identity policy extraction
+
+- [x] Move stable provider event/message ID selection and SHA-256 identity construction into the pure production event policy module.
+- [x] Keep the timed deduplication cache, expiry, capacity bound and lock inside the runtime; runtime delegates only the stable-key decision.
+- [x] Add unexecuted contracts for nested provider IDs, case-normalised identity, distinct IDs, invalid IDs and text-only events.
+- [ ] Continue separating pure interpretation from stateful event orchestration; preserve the current deduplication timing and generation guards. Testing remains postponed.
