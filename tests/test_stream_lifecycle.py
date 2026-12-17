@@ -4,6 +4,7 @@ import unittest
 from collections import deque
 from unittest.mock import Mock, patch
 
+from chat_routing import message_mentions_bot, reply_session_is_current, reply_target_login
 from runtime_settings import Settings
 
 from streamerbot_ai import Chatbot
@@ -69,7 +70,7 @@ class StreamLifecycleTests(unittest.TestCase):
         self.assertFalse(bot.stream_is_live)
 
     def test_reply_from_prior_session_is_not_current_after_boundary(self):
-        self.assertFalse(Chatbot.reply_session_is_current(4, 5, True, True))
+        self.assertFalse(reply_session_is_current(4, 5, True, True))
         self.assertTrue(Chatbot.reply_session_is_current(5, 5, True, False))
         self.assertFalse(Chatbot.reply_session_is_current(5, 5, False, True))
         self.assertTrue(Chatbot.reply_session_is_current(5, 5, True, True))
@@ -182,7 +183,7 @@ class StreamLifecycleTests(unittest.TestCase):
 
     def test_direct_reply_target_does_not_confuse_thread_root(self):
         self.assertEqual(
-            Chatbot.reply_target_login({"userLogin": "viewer", "threadUserLogin": "bot"}),
+            reply_target_login({"userLogin": "viewer", "threadUserLogin": "bot"}),
             "viewer",
         )
         self.assertEqual(
@@ -191,7 +192,7 @@ class StreamLifecycleTests(unittest.TestCase):
         )
 
     def test_bot_mention_requires_an_exact_login_boundary(self):
-        self.assertTrue(Chatbot.message_mentions_bot("hello @localcastbot!", "localcastbot"))
+        self.assertTrue(message_mentions_bot("hello @localcastbot!", "localcastbot"))
         self.assertFalse(Chatbot.message_mentions_bot("hello @localcastbot0!", "localcastbot"))
         self.assertFalse(Chatbot.message_mentions_bot("hello @my_localcastbot!", "localcastbot"))
 
