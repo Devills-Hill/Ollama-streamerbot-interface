@@ -1,4 +1,4 @@
-"""UI-independent persisted settings and validation for the NR5 runtime."""
+"""UI-independent persisted settings and validation for LocalCast AI."""
 from __future__ import annotations
 
 import json
@@ -96,7 +96,7 @@ class Settings:
     emote_context_enabled: bool = False
     pronoun_context_enabled: bool = False
     personality_state: str = "auto"
-    personality_preset: str = "Johnny 5-inspired"
+    personality_preset: str = "Balanced companion"
     personality_intensity: int = 75
     trait_curiosity: int = 85
     trait_humour: int = 65
@@ -156,9 +156,11 @@ class Settings:
             enum_fields = {
                 "personality_state": {"auto", "curious", "excited", "playful", "sarcastic",
                                       "thoughtful", "confused", "angry", "sad"},
-                "personality_preset": {"Johnny 5-inspired", "Balanced companion", "Quiet observer"},
+                "personality_preset": {"Balanced companion", "Quiet observer"},
                 "response_length": {"concise", "balanced", "detailed"},
             }
+            if candidate.personality_preset == "Johnny 5-inspired":
+                candidate.personality_preset = "Balanced companion"
             for field, choices in enum_fields.items():
                 if getattr(candidate, field) not in choices:
                     setattr(candidate, field, getattr(defaults, field))
