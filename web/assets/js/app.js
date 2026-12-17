@@ -1166,6 +1166,7 @@ function pendingConfigurationEditorEdits(){
  add("Configuration profile draft",profileEditorDirty());
  add("Advanced settings",pendingAdvancedSettingChanges().length>0);
  add("Automatic backup schedule",backupScheduleDirty());
+ add("An editor save is still in progress",modelIdentifierSaving||inferenceTimeoutSaving||personalitySaveBusy||streamEventSaveBusy||streamBehaviourSaveBusy||actionSettingsSaveBusy||profileOperationBusy||backupScheduleLoading||backupScheduleSaving||advancedSettingsSaving);
  return pending;
 }
 async function previewConfigImport(){
@@ -1199,9 +1200,7 @@ $("config-apply").onclick=async()=>{
  try{
   const pending=pendingConfigurationEditorEdits();
   if(pending.length){
-   const names=pending.join(", ");
-   announceStatus("config-transfer-status","Import paused: save or discard these unsaved editors first: "+names+". No configuration was changed.");
-   if(!await window.LocalCastUI.confirmAction("Configuration import replaces saved settings and may replace profiles, character data and model parameters. First save or discard the following unsaved editor work: "+names+". Import has been cancelled; no changes were made."))return;
+   announceStatus("config-transfer-status","Import blocked: save or discard these unsaved editors first: "+pending.join(", ")+". No configuration was changed.");
    return;
   }
   const preview=await previewConfigImport();
