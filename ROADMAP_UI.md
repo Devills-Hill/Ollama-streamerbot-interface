@@ -1,3 +1,9 @@
+### December 17, 2026 — Restore search results when returning to the search field
+
+- [x] Rebuild the ranked results and restore the expanded state when the search field regains focus after an outside click dismissed the dropdown; the query remains intact.
+- [x] Add an unexecuted source contract for the focus-to-refresh behaviour.
+- [ ] Browser and keyboard acceptance remain postponed; tests were not run.
+
 ### December 17, 2026 — Accessible-name reference parsing
 
 - [x] Correctly tokenize whitespace-separated `aria-labelledby` references so multiple accessible-name sources are all indexed by global settings search.
