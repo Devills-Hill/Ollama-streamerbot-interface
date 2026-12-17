@@ -263,3 +263,6 @@
 
 
 > December 17, 2026 V1.2 live dashboard streaming: `/api/v1/events` now holds a persistent SSE connection, sends an initial snapshot and subsequent snapshots only when runtime/model-download/GPU telemetry content changes, and emits a lightweight 15-second keepalive comment rather than resending identical JSON every second. The GPU monitor default cadence is now 500ms (configurable from 250ms to 30s using supported values). The hardware telemetry status label no longer describes the stream as polling. The SSE handler checks for changes at 100ms intervals; this is server-side change detection, not a browser request poll. Runtime/operator verification remains deferred.
+
+
+> Dashboard streaming asset refresh: bumped the frontend cache key to `20261217-71` for the updated live-stream telemetry status copy.
