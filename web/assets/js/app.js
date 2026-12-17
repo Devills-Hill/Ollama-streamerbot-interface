@@ -869,7 +869,7 @@ async function refreshHardware(){
   $("hardware-context").value=result.desired.context_size;$("hardware-parallel").value=result.desired.parallel;
   const cudaOption=$("hardware-mode").querySelector('option[value="cuda"]');cudaOption.disabled=!h.gpu.available;cudaOption.textContent=h.gpu.available?"CUDA GPU offload":"CUDA GPU offload (no supported GPU detected)";
   applyHardwareTuningMode();
-  announceStatus("hardware-apply-status","Desired: "+JSON.stringify(result.desired)+"\nApplied: "+JSON.stringify(result.applied)+"\nRestart required: "+(result.restart_required?"YES":"No")+(result.restart_required?"\nWhen ready, run: "+result.apply_command:""));
+  announceStatus("hardware-apply-status","Desired: "+JSON.stringify(result.desired)+"\nApplied: "+JSON.stringify(result.applied)+"\nRestart required: "+(result.restart_required?"YES":"No")+(result.restart_required?"\nApply with the button below.":""));$("hardware-apply-now").disabled=!result.restart_required;
   announceStatus("hardware-status","Hardware profile loaded.");
  }catch(error){announceStatus("hardware-status","Hardware detection failed: "+error.message)}
 }
@@ -905,7 +905,7 @@ $("hardware-mode").onchange=()=>{
 };
 $("hardware-save").onclick=async()=>{
  const payload={tuning_mode:$("hardware-tuning").value,backend_mode:$("hardware-mode").value,inference_gpu_uuids:[...$("hardware-gpu-list").querySelectorAll("input[type=checkbox]:checked")].map(item=>item.value),cpu_threads:Number($("hardware-threads").value),gpu_layers:Number($("hardware-gpu-layers").value),context_size:Number($("hardware-context").value),parallel:Number($("hardware-parallel").value)};
- try{const result=await api("/api/v1/hardware",{method:"POST",body:JSON.stringify(payload)});announceStatus("hardware-status","Saved. No service was restarted.");announceStatus("hardware-apply-status","Desired: "+JSON.stringify(result.desired)+"\nApplied: "+JSON.stringify(result.applied)+"\nRestart required: "+(result.restart_required?"YES":"No")+"\nWhen ready, run: "+result.apply_command);await refreshConfigurationOverview()}
+ try{const result=await api("/api/v1/hardware",{method:"POST",body:JSON.stringify(payload)});announceStatus("hardware-status","Saved. No service was restarted.");announceStatus("hardware-apply-status","Desired: "+JSON.stringify(result.desired)+"\nApplied: "+JSON.stringify(result.applied)+"\nRestart required: "+(result.restart_required?"YES":"No")+"\n"+(result.restart_required?"Apply with the button below.":"No apply is needed."));$("hardware-apply-now").disabled=!result.restart_required;await refreshConfigurationOverview()}
  catch(error){announceStatus("hardware-status","Could not save hardware settings: "+error.message)}
 };
 $("hardware-apply-command").onclick=async()=>{
