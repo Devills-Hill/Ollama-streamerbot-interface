@@ -1,3 +1,11 @@
+### December 17, 2026 — Finish model and live telemetry result states
+
+- [x] Validate model parameter maps, downloaded-model inventories and download status snapshots before updating controls/progress; retain previous values on malformed responses.
+- [x] Require complete repository details and GGUF suitability data before committing a new inspection; previous inspection remains available on failure.
+- [x] Validate live GPU telemetry and render the complete host/GPU card set in a detached fragment before replacing the visible dashboard cards.
+- [x] Refresh assets to `20261217-52`.
+- [ ] Browser, SSE, keyboard and screen-reader acceptance remains deferred; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Finish additional result and safety status renderers
 
 - [x] Validate update-status payloads and construct the complete report before replacing the visible update details.
