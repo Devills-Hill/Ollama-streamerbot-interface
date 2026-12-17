@@ -1,3 +1,8 @@
+### December 17, 2026 — GPU utilisation history chart
+
+- [x] Add a compact live line graph per GPU showing the rolling last 30 seconds of utilisation, fed by the one-second telemetry event stream.
+- [ ] Visual/browser acceptance remains pending. No tests, builds or browser checks were run.
+
 ### December 17, 2026 — One-second host GPU sampling
 
 - [x] Configure the GPU monitor container and its script to sample host GPU metrics every second, matching the one-second event-stream delivery and dashboard rendering cadence.
