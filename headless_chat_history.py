@@ -38,7 +38,7 @@ def build_chat_history_entry(
     role: str, username: str, login: str, message: str, timestamp: float,
 ) -> dict[str, object] | None:
     """Shape one bounded public chat transcript record."""
-    if role not in {"user", "assistant"} or not isinstance(message, str) or not message.strip():
+    if not isinstance(role, str) or role not in {"user", "assistant"} or not isinstance(message, str) or not message.strip():
         return None
     safe_username = str(username or "")[:100]
     return {
