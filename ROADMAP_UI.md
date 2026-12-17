@@ -1,3 +1,12 @@
+### December 17, 2026 — Transactional character, prompt and hardware lists
+
+- [x] Validate and atomically replace saved-character, character-version, profile-template and prompt-draft options; preserve previous options on failed or malformed responses.
+- [x] Validate active character data before updating editor fields or version history.
+- [x] Build GPU telemetry cards off-DOM and retain the previous snapshot on failure; validate hardware discovery before replacing GPU selection controls.
+- [x] Fix profile create/template/duplicate selection ordering so newly created profiles are selected after their options have been loaded.
+- [x] Refresh dashboard assets to `20261217-42`.
+- [ ] UI-04's remaining result-state audit, UI-06 semantic/keyboard/contrast audit and UI-07 long-page hierarchy review remain in progress. Browser acceptance remains deferred; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Prevent destructive configuration refreshes
 
 - [x] Do not refresh the advanced settings inventory over unsaved field changes or pending resets; allow the explicit post-save refresh to reload canonical server values.
