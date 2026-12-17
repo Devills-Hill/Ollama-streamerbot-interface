@@ -43,7 +43,7 @@ from streamerbot_protocol import StreamerBotProtocol
 from backup_manager import create_backup, inspect_backup, list_backups, restore_backup
 from backup_scheduler import (BACKUP_SCHEDULE_LOCK, read_backup_schedule, save_backup_schedule, start_backup_scheduler)
 from diagnostics import build_diagnostics
-from safety_controls import emergency_stop_active, set_emergency_stop
+from safety_controls import OUTBOUND_EFFECT_LOCK, emergency_stop_active, set_emergency_stop
 from setup_wizard import build_setup_overview, mark_setup_complete, reopen_setup
 from prompt_lab import (PROMPT_DRAFT_STORE_LOCK, PROMPT_FIELDS, create_prompt_draft, delete_prompt_draft, list_prompt_drafts,
                         read_prompt_draft, restore_prompt_draft_version, update_prompt_draft)
@@ -739,18 +739,23 @@ def validate_settings(payload: object, *, current_settings: dict | None = None) 
 
 
 def atomic_save_settings(settings: dict) -> None:
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
-    temporary = None
-    try:
-        with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=DATA_DIR, prefix=".settings-", suffix=".tmp", delete=False) as handle:
-            temporary = Path(handle.name)
-            handle.write(json.dumps(settings, indent=2) + "\n")
-        temporary.chmod(0o600)
-        os.replace(temporary, SETTINGS_FILE)
+    # Serialize every durable settings change with public outbound delivery.
+    # The runtime performs its final permission read while holding this same
+    # interlock, so a newly saved Off/React/proactive/output setting cannot race
+    # past the final send boundary.
+    with OUTBOUND_EFFECT_LOCK:
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
         temporary = None
-    finally:
-        if temporary:
-            temporary.unlink(missing_ok=True)
+        try:
+            with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=DATA_DIR, prefix=".settings-", suffix=".tmp", delete=False) as handle:
+                temporary = Path(handle.name)
+                handle.write(json.dumps(settings, indent=2) + "\n")
+            temporary.chmod(0o600)
+            os.replace(temporary, SETTINGS_FILE)
+            temporary = None
+        finally:
+            if temporary:
+                temporary.unlink(missing_ok=True)
 
 
 MODEL_DOWNLOAD_LOCK = threading.RLock()
