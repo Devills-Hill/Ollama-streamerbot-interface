@@ -1,3 +1,9 @@
+### December 17, 2026 — Non-destructive profile/settings refresh
+
+- [x] Preserve unsaved advanced-setting edits and reset selections when inventory refresh is requested; only the successful save path bypasses this guard.
+- [x] Preserve profile editor contents during list refresh and provide an explicit reload action; duplicated profiles open in the editor.
+- [x] Refresh dashboard asset cache to `20261217-41`. Browser/operator acceptance remains deferred.
+
 ### December 17, 2026 — Transactional System workspace refreshes
 
 - [x] Validate analytics, backup, profile, permissions, backup-schedule, diagnostics, capabilities and setup response shapes before committing visible state.
