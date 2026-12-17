@@ -1,3 +1,10 @@
+### December 17, 2026 — GPU inventory fallback and dashboard authentication persistence
+
+- [x] Use the existing GPU monitor telemetry as a safe fallback source for hardware selection when the standalone GPU inventory file is absent/empty; only accept fresh schema-versioned samples and derive available VRAM from total minus used memory.
+- [x] Persist dashboard bearer-token authentication across browser restarts, migrate the previous sessionStorage value, and remove rejected credentials.
+- [x] Ensure a missing inference-apply GID never adds the backend to the root group; retain the dedicated installer-managed group when configured.
+- [ ] Validate GPU discovery/selection, inference apply permissions and remembered token behaviour during the deferred operator test phase. No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Transcript diagnostics extraction
 
 - [x] Move privacy-preserving transcript file-size diagnostics into `headless_chat_history.py`; keep the runtime wrapper and snapshot contract unchanged.
