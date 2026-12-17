@@ -1,3 +1,10 @@
+### December 17, 2026 — Prevent destructive hardware refreshes
+
+- [x] Preserve unsaved inference mode, GPU UUID, CPU thread, GPU layer, context and parallel-slot edits when hardware detection is refreshed; successful save explicitly reloads the saved desired values.
+- [x] Preserve the selected profile template across successful template-list refreshes.
+- [x] Refresh assets to `20261217-48`.
+- [ ] Hardware workflow and browser acceptance remain deferred; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Static UI contract and cascade re-audit
 
 - [x] Current source has 394 unique static IDs, zero duplicates, all 23 `aria-describedby` references resolved, all 289 distinct direct app-controller ID references resolved, and all five static disabled controls described.
