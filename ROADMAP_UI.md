@@ -246,3 +246,8 @@
 
 - [x] Extract pure event-route classification from the Docker runtime without changing dashboard/API contracts.
 - [ ] Remaining stylesheet, accessibility and operator/browser acceptance work remains unchanged. No UI validation was performed.
+
+### Runtime implementation note — production chat payload
+
+- [x] Extract pure chat payload parsing without changing dashboard/API contracts.
+- [ ] Remaining stylesheet, accessibility and operator/browser acceptance work remains unchanged. No UI validation was performed.
