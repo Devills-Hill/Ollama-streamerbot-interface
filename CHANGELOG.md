@@ -1,3 +1,8 @@
+## Unreleased — v1.1 collapsible viewer digests
+
+- Long-term viewer digests are now grouped in native collapsible sections per viewer, showing each viewer ID and excerpt count while keeping long histories out of the default scroll flow. Expanded sections remain expanded after a successful refresh.
+- Dashboard asset version: `20261217-46`.
+
 ## Unreleased — v1.1 independent status refreshes
 
 - Runtime status and model-download status now refresh independently; a model-download endpoint failure no longer overwrites a successful runtime snapshot.
