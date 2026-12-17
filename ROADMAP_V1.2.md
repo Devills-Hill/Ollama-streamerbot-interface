@@ -251,3 +251,6 @@
 - [x] After the DELETE request succeeds, remove the ID from the local profile cache and selector and clear the active editor when it displays that ID.
 - [x] Prevent repeat submission while deletion is in progress and restore the control on all outcomes.
 - [ ] Verify backend deletion scope, retention interactions, failed requests and multi-viewer isolation during functional validation. Do not mark privacy acceptance complete before that evidence exists.
+
+
+> December 17, 2026 V1.2 host telemetry resilience: the host GPU-monitor now samples CPU and DRAM independently, preserves the last valid metric as explicitly stale during a temporary read failure, distinguishes first-sample warm-up from unavailable data, and publishes per-metric freshness metadata. The dashboard labels CPU/DRAM sample state instead of presenting stale values as live. Static source review only; functional validation remains deferred.

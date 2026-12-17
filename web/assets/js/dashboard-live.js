@@ -32,7 +32,7 @@ window.LocalCastDashboardLive = (() => {
    const wrap=document.createElement("div");wrap.className="live-dashboard-gpu-chart";
    const head=document.createElement("div");head.className="live-dashboard-gpu-chart-title";
    const name=document.createElement("span");name.textContent=label+" · last 30 seconds";
-   const current=document.createElement("strong");current.textContent=Number.isFinite(value)?value.toFixed(0)+suffix:"N/A";
+   const current=document.createElement("strong");current.textContent=Number.isFinite(value)?value.toFixed(0)+suffix:(metricStates[key]?.status==="warming_up"?"Sampling…":"N/A");
    head.append(name,current);wrap.appendChild(head);
    const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("viewBox","0 0 300 76");svg.setAttribute("preserveAspectRatio","none");svg.setAttribute("role","img");svg.setAttribute("aria-label",label+" over the last 30 seconds");
    [10,38,66].forEach(y=>{const grid=document.createElementNS(svg.namespaceURI,"line");grid.setAttribute("x1","0");grid.setAttribute("x2","300");grid.setAttribute("y1",String(y));grid.setAttribute("y2",String(y));grid.setAttribute("class","live-dashboard-gpu-chart-grid");svg.appendChild(grid)});
@@ -40,9 +40,13 @@ window.LocalCastDashboardLive = (() => {
    if(coords.length){const poly=document.createElementNS(svg.namespaceURI,"polyline");poly.setAttribute("points",coords.join(" "));poly.setAttribute("class","live-dashboard-gpu-chart-line");svg.appendChild(poly)}
    wrap.appendChild(svg);const axis=document.createElement("div");axis.className="live-dashboard-gpu-chart-axis";axis.textContent="30s ago · 0%–100%";const now=document.createElement("span");now.textContent="Now";axis.appendChild(now);wrap.appendChild(axis);systemCard.appendChild(wrap);
   }
+  const metricStates=system.metrics&&typeof system.metrics==="object"?system.metrics:{};
+  const metricLabel=key=>{const state=metricStates[key]&&metricStates[key].status;if(state==="warming_up")return "Sampling";if(state==="stale")return "Stale"+(Number.isFinite(metricStates[key].age_seconds)?" · "+metricStates[key].age_seconds+"s old":"");if(state==="unavailable")return "Unavailable";return state==="live"?"Live":""};
   addSystemGraph("cpu","CPU utilisation",system.cpu_utilization_pct,"%");
   addSystemGraph("memory","DRAM usage",system.memory_utilization_pct,"%");
+  const cpuState=document.createElement("p");cpuState.textContent="CPU sample: "+(metricLabel("cpu")||"Status unknown");systemCard.appendChild(cpuState);
   const memoryDetail=document.createElement("p");memoryDetail.textContent="DRAM: "+(Number.isFinite(system.memory_used_mb)?system.memory_used_mb.toFixed(0):"N/A")+" / "+(Number.isFinite(system.memory_total_mb)?system.memory_total_mb.toFixed(0):"N/A")+" MiB";systemCard.appendChild(memoryDetail);
+  const memoryState=document.createElement("p");memoryState.textContent="DRAM sample: "+(metricLabel("memory")||"Status unknown");systemCard.appendChild(memoryState);
   fragment.appendChild(systemCard);
   (Array.isArray(telemetry.gpus)?telemetry.gpus:[]).forEach(gpu=>{
    const card=document.createElement("article");card.className="live-dashboard-gpu";

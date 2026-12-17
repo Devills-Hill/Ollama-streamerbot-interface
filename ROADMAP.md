@@ -3703,3 +3703,6 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 
 
 > December 17, 2026 V1.2 viewer deletion clarity: the owner-profile delete UI distinguishes the profile/memory record from separately retained conversation timeline and digest history, clears the deleted profile from local editor/selector state after API success, and prevents duplicate submission while the request is pending. Backend deletion scope and retention acceptance remain unverified.
+
+
+> December 17, 2026 V1.2 host telemetry resilience: the host GPU-monitor now samples CPU and DRAM independently, preserves the last valid metric as explicitly stale during a temporary read failure, distinguishes first-sample warm-up from unavailable data, and publishes per-metric freshness metadata. The dashboard labels CPU/DRAM sample state instead of presenting stale values as live. Static source review only; functional validation remains deferred.

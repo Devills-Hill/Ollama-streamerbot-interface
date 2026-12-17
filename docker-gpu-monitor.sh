@@ -50,35 +50,103 @@ fd,tmp=tempfile.mkstemp(prefix=".gpu-telemetry-",suffix=".tmp",dir="/host-runtim
 with os.fdopen(fd,"w",encoding="utf-8") as f: json.dump(payload,f);f.write("\n")
 os.chmod(tmp,0o644);os.replace(tmp,"/host-runtime/gpu-telemetry.json")'
   fi
-  python3 -c 'import datetime,json,os,tempfile
-def read_cpu():
- with open("/host-proc/stat",encoding="ascii") as f: fields=f.readline().split()[1:]
- values=[int(x) for x in fields]
- return sum(values),values[3]+(values[4] if len(values)>4 else 0)
-total,idle=read_cpu()
-state_path="/tmp/system-telemetry-state.json"
+  python3 - <<'PY' || true
+import datetime, json, os, tempfile, time
+state_path = "/tmp/system-telemetry-state.json"
 try:
- with open(state_path,encoding="utf-8") as f: previous=json.load(f)
- delta_total=total-previous["total"];delta_idle=idle-previous["idle"]
- cpu=max(0,min(100,100*(delta_total-delta_idle)/delta_total)) if delta_total>0 else None
-except (OSError,ValueError,KeyError,TypeError): cpu=None
-with open(state_path,"w",encoding="utf-8") as f: json.dump({"total":total,"idle":idle},f)
-memory={}
-with open("/host-proc/meminfo",encoding="ascii") as f:
- for line in f:
-  key,raw=line.split(":",1)
-  if key in {"MemTotal","MemAvailable"}: memory[key]=int(raw.strip().split()[0])
-total_mb=memory.get("MemTotal",0)/1024
-available_mb=memory.get("MemAvailable",0)/1024
-system={"cpu_utilization_pct":cpu,"memory_used_mb":max(0,total_mb-available_mb),"memory_total_mb":total_mb,"memory_utilization_pct":(100*(total_mb-available_mb)/total_mb if total_mb else None)}
-path="/host-runtime/gpu-telemetry.json"
+    with open(state_path, encoding="utf-8") as handle:
+        state = json.load(handle)
+    if not isinstance(state, dict): state = {}
+except (OSError, ValueError, TypeError):
+    state = {}
+now = time.time()
+system = {"source": "host /proc", "metrics": {}}
+
+# CPU and memory are collected independently so one broken /proc read cannot
+# suppress both dashboard metrics.
 try:
- with open(path,encoding="utf-8") as f: payload=json.load(f)
-except (OSError,ValueError): payload={"schema_version":1,"gpus":[],"status":"unavailable"}
-payload["system"]=system
-payload["captured_at"]=datetime.datetime.now(datetime.timezone.utc).isoformat()
-fd,tmp=tempfile.mkstemp(prefix=".system-telemetry-",suffix=".tmp",dir="/host-runtime")
-with os.fdopen(fd,"w",encoding="utf-8") as f: json.dump(payload,f,separators=(",",":"));f.write("\n")
-os.chmod(tmp,0o644);os.replace(tmp,path)' || true
+    with open("/host-proc/stat", encoding="ascii") as handle:
+        fields = handle.readline().split()
+    if not fields or fields[0] != "cpu" or len(fields) < 5:
+        raise ValueError("Host CPU counters unavailable")
+    counters = [int(value) for value in fields[1:]]
+    total, idle = sum(counters), counters[3] + (counters[4] if len(counters) > 4 else 0)
+    previous_total, previous_idle = state.get("cpu_total"), state.get("cpu_idle")
+    state["cpu_total"], state["cpu_idle"] = total, idle
+    if isinstance(previous_total, int) and isinstance(previous_idle, int):
+        delta_total, delta_idle = total - previous_total, idle - previous_idle
+        if delta_total > 0 and 0 <= delta_idle <= delta_total:
+            value = round(max(0.0, min(100.0, 100.0 * (delta_total - delta_idle) / delta_total)), 1)
+            system["cpu_utilization_pct"] = value
+            state["last_cpu_pct"], state["last_cpu_at"] = value, now
+            system["metrics"]["cpu"] = {"status": "live", "captured_at": datetime.datetime.fromtimestamp(now, datetime.timezone.utc).isoformat()}
+        else:
+            raise ValueError("Host CPU counters did not advance")
+    else:
+        system["cpu_utilization_pct"] = None
+        system["metrics"]["cpu"] = {"status": "warming_up", "age_seconds": None}
+except (OSError, ValueError, TypeError, IndexError, OverflowError):
+    last, last_at = state.get("last_cpu_pct"), state.get("last_cpu_at")
+    if isinstance(last, (int, float)) and isinstance(last_at, (int, float)):
+        system["cpu_utilization_pct"] = last
+        system["metrics"]["cpu"] = {"status": "stale", "age_seconds": round(max(0, now-last_at), 1),
+                                    "captured_at": datetime.datetime.fromtimestamp(last_at, datetime.timezone.utc).isoformat()}
+    else:
+        system["cpu_utilization_pct"] = None
+        system["metrics"]["cpu"] = {"status": "unavailable", "age_seconds": None}
+
+try:
+    memory = {}
+    with open("/host-proc/meminfo", encoding="ascii") as handle:
+        for line in handle:
+            key, separator, raw = line.partition(":")
+            if separator and key in {"MemTotal", "MemAvailable"}:
+                memory[key] = int(raw.strip().split()[0])
+    total_kib, available_kib = memory["MemTotal"], memory["MemAvailable"]
+    if total_kib <= 0 or available_kib < 0:
+        raise ValueError("Host memory counters invalid")
+    used_mb, total_mb = max(0.0, (total_kib-available_kib)/1024.0), total_kib/1024.0
+    values = {"memory_used_mb": round(used_mb, 1), "memory_total_mb": round(total_mb, 1),
+              "memory_utilization_pct": round(min(100.0, 100.0*used_mb/total_mb), 1)}
+    system.update(values)
+    state["last_memory"] = {**values, "captured_at": now}
+    system["metrics"]["memory"] = {"status": "live", "captured_at": datetime.datetime.fromtimestamp(now, datetime.timezone.utc).isoformat()}
+except (OSError, ValueError, TypeError, KeyError, IndexError, OverflowError):
+    previous = state.get("last_memory")
+    if isinstance(previous, dict) and isinstance(previous.get("captured_at"), (int, float)):
+        system.update({key: previous.get(key) for key in ("memory_used_mb", "memory_total_mb", "memory_utilization_pct")})
+        system["metrics"]["memory"] = {"status": "stale", "age_seconds": round(max(0, now-previous["captured_at"]), 1),
+                                       "captured_at": datetime.datetime.fromtimestamp(previous["captured_at"], datetime.timezone.utc).isoformat()}
+    else:
+        system.update({"memory_used_mb": None, "memory_total_mb": None, "memory_utilization_pct": None})
+        system["metrics"]["memory"] = {"status": "unavailable", "age_seconds": None}
+
+try:
+    fd, tmp_state = tempfile.mkstemp(prefix=".system-state-", dir="/tmp")
+    with os.fdopen(fd, "w", encoding="utf-8") as handle:
+        json.dump(state, handle, separators=(",", ":"))
+    os.replace(tmp_state, state_path)
+except OSError:
+    pass
+
+path = "/host-runtime/gpu-telemetry.json"
+try:
+    with open(path, encoding="utf-8") as handle:
+        payload = json.load(handle)
+    if not isinstance(payload, dict): payload = {"schema_version": 1, "status": "unavailable", "gpus": []}
+except (OSError, ValueError, TypeError):
+    payload = {"schema_version": 1, "status": "unavailable", "gpus": []}
+payload["system"] = system
+payload["captured_at"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
+fd, tmp = tempfile.mkstemp(prefix=".system-telemetry-", suffix=".tmp", dir="/host-runtime")
+try:
+    with os.fdopen(fd, "w", encoding="utf-8") as handle:
+        json.dump(payload, handle, separators=(",", ":"))
+        handle.write(chr(10))
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, path)
+finally:
+    if os.path.exists(tmp): os.unlink(tmp)
+PY
   sleep "$INTERVAL_SECONDS"
 done

@@ -222,3 +222,8 @@ Companion → Long-term conversation digests, Viewer conversation timeline and V
 ### V1.2 viewer deletion scope
 
 The Companion viewer delete control removes the owner-managed viewer profile and associated viewer-memory record through the viewer-record DELETE endpoint. The UI distinguishes that record from separately retained conversation timeline and long-term digest history; do not imply deleting the profile also erases those separate history stores. After confirmed API success, remove the deleted ID from the local saved-profile cache/selector and clear the active editor when it targets that ID. Server-side deletion scope and retention behaviour still require functional verification.
+
+
+## Host resource telemetry source and freshness
+
+Dashboard CPU utilisation and DRAM usage are collected by the isolated host GPU-monitor service from the host `/proc/stat` and `/proc/meminfo` mounts, not inferred from the backend container's cgroup usage. CPU and memory sampling are independent: a failure reading one source must not suppress the other metric. Each metric reports its own `live`, `stale`, `warming_up` or `unavailable` state; stale values retain their last sample timestamp and age rather than being presented as current. GPU telemetry snapshot freshness is not a substitute for per-metric freshness. These are derived/read-only host measurements, not dashboard-editable settings.
