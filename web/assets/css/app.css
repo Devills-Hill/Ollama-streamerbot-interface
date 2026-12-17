@@ -456,3 +456,7 @@ button:disabled{transform:none}
 /* Viewer digests: keep long per-viewer histories collapsed until requested. */
 .viewer-digest-card>summary{cursor:pointer;color:#e5e5e5;font-weight:750;line-height:1.45;list-style-position:inside}
 .viewer-digest-card[open]>summary{margin-bottom:10px;padding-bottom:9px;border-bottom:1px solid #303030}
+
+/* Bound long viewer-memory result regions so history does not dominate page scroll. */
+#viewer-list,#timeline-list,#facts-list{max-height:min(65vh,640px);overflow:auto;overscroll-behavior:contain;padding-right:8px}
+#viewer-list:focus-visible,#timeline-list:focus-visible,#facts-list:focus-visible{outline:2px solid var(--ui-color-focus);outline-offset:3px}
