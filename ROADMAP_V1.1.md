@@ -1740,3 +1740,8 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 
 - [x] Align the development guide with the notice-only `streamerbot_ai.py` retirement and the supported `webapp.py` / `headless_runtime.py` runtime.
 - [ ] Complete the broader historical-reference audit and preserve upgrade-sensitive Docker identifiers. Validation and operator acceptance remain postponed.
+
+### December 17, 2026 — Event reaction dependency guidance
+
+- [x] Make the Listen → React dependency visible next to each event while Listen is off, and synchronise the explanation when Listen changes.
+- [x] Add an unexecuted dashboard source contract; browser and automated validation remain postponed.
