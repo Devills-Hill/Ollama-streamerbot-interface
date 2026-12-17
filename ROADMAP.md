@@ -2832,3 +2832,10 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 - [x] Recompute the disabled-download explanation on every download-state refresh so a completed/cancelled download cannot leave the stale “already in progress” instruction behind.
 - [x] Keep distinct guidance for active downloads, missing repository/file selection, private repositories and a ready public GGUF selection; add an unexecuted source contract.
 - [ ] Remaining disabled-state, result/validation/loading, accessibility and visual acceptance reviews remain open. No tests, builds, browser checks or deployments were run.
+
+
+### December 17, 2026 — Advanced settings disabled-state explanations
+
+- [x] Add an adjacent, programmatically associated explanation when a supported setting is read-only and direct the operator to its Streamer.bot workspace.
+- [x] Explain when a setting is temporarily disabled because a pending reset will restore its runtime default on save; keep the explanation and disabled state synchronised when toggled.
+- [x] Add source-contract coverage. Tests, builds, browser checks and deployments remain postponed.
