@@ -24,6 +24,11 @@ class HeadlessRuntimeTests(unittest.TestCase):
             data_dir=Path(tempfile.mkdtemp(prefix="localcast-headless-runtime-test-")),
         )
 
+    def test_chat_chunks_delegate_to_shared_word_aware_policy(self):
+        chunks = HeadlessChatbotRuntime._chat_chunks("alpha beta gamma delta", limit=10)
+        self.assertEqual(chunks, ["alpha beta", "gamma", "delta"])
+        self.assertTrue(all(len(chunk) <= 10 for chunk in chunks))
+
     def test_stream_state_starts_unknown_until_a_lifecycle_event_arrives(self):
         runtime = self.make_runtime()
         self.assertEqual(runtime.snapshot()["stream_state"], "unknown")
