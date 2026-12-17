@@ -67,11 +67,16 @@ def obs_connection_config(settings: dict, data_dir: Path) -> dict:
     except (TypeError, ValueError):
         port = DEFAULT_PORT
     password = read_obs_password(data_dir)
+    secret_path = _secret_path(data_dir)
+    if secret_path.is_symlink():
+        raise ValueError("OBS credential storage must not be a symbolic link.")
+    password_source = "dashboard" if secret_path.exists() else ("environment" if password else "none")
     return {
         "host": host,
         "port": port,
         "password": password,
         "password_configured": bool(password),
+        "password_source": password_source,
         "source": "dashboard" if settings.get("obs_websocket_host") or settings.get("obs_websocket_port") else "environment/default",
     }
 
