@@ -1674,3 +1674,10 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 
 - [x] Replace 16 repeated exact colour literals with existing `--ui-*` tokens without changing values or cascade order.
 - [ ] Remaining differing CSS selector variants still need a deliberate cascade consolidation and visual acceptance.
+
+### December 17, 2026 — Accessibility and hardware safeguards
+
+- [x] Suppress duplicate unchanged live announcements during periodic status refresh.
+- [x] Keep GPU telemetry visible but outside live announcements.
+- [x] Disable CUDA mode until supported GPU discovery and explain disabled/automatic states.
+- [x] Add source contracts; execution and browser acceptance remain pending.
