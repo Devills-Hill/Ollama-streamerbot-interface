@@ -1,3 +1,5 @@
+> December 17, 2026 V1.2 Prompt laboratory: added dirty-state tracking across draft name, sample message, both candidates and prompt/inference override controls. Loading a draft and restoring a saved version now confirm before replacing unsaved edits; successful saves establish a clean baseline and update availability reflects editor state. Static source review only; functional validation remains deferred.
+
 > December 17, 2026 V1.2 permission editor state: added explicit dirty-state feedback for the six central permission switches, disabled save when unchanged, confirmation before discarding edits on refresh, retention of edits after failed saves/reads, and a post-save read-back. Static source review only; tests/build/browser validation remain deferred.
 
 > December 17, 2026 V1.2 per-model inference help: documented inheritance and canonical ownership for per-model sampling, context, output-token and timeout overrides. Added plain-language help and search synonyms to each control, and clarified that server-wide hardware allocation remains owned by Hardware & inference settings. Static source review only; tests/build/browser validation remain deferred.
