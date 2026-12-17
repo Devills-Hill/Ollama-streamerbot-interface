@@ -1,3 +1,9 @@
+### December 17, 2026 — Streamer.bot event policy extraction
+
+- [x] Isolate event category validation, bounded event counts and stable event-key generation in `event_policy.py`.
+- [x] Retain legacy method signatures as delegates and add unexecuted contract coverage.
+- [ ] Continue the event-dispatch and lifecycle decomposition. Validation remains postponed.
+
 ### December 17, 2026 — Proactive-message policy extraction
 
 - [x] Extract the pure proactive eligibility decision to `proactive_policy.py` and retain a compatibility delegate in the legacy runtime.
