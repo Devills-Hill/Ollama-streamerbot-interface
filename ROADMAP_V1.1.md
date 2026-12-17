@@ -1,3 +1,10 @@
+### December 17, 2026 — Reduce duplicated workspace explanations
+
+- [x] Remove unrelated viewer-memory retention and transcript implementation details from Events & reactions; keep the event subscription, reaction, connection, proactive-limit and credential ownership guidance that belongs there.
+- [x] Correct the Download from URL introduction so it describes direct URL downloads rather than repository search/inspection.
+- [x] Increment the shared frontend asset version to `20261217-15`.
+- [ ] Browser review of workspace scanability and long-page scrolling remains deferred; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Make model discovery states explicit and isolate failures
 
 - [x] Add an announced search status for model discovery, including empty queries, active search, result counts and API errors.
