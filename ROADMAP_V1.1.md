@@ -1528,3 +1528,10 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Extract pure chat payload interpretation into `headless_chat_payload.py` while retaining validation and side effects in `HeadlessChatbotRuntime`.
 - [x] Preserve message/reply/chatter fallback precedence and add unexecuted contracts.
 - [ ] Continue production chat-processing decomposition. Validation remains postponed.
+
+### December 17, 2026 — Production chat identity and addressed replies
+
+- [x] Extract optional bot-login and chatter identity normalization into a pure helper.
+- [x] Enable production replies to explicit replies-to-bot as well as exact @mentions, reusing the existing trigger policy.
+- [x] Preserve runtime ownership of privacy, session, transcript and queue side effects; add unexecuted identity contracts.
+- [ ] Continue production runtime decomposition and legacy identity cleanup. Validation remains postponed.
