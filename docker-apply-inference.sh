@@ -80,6 +80,28 @@ MODEL_FILE="$SELECTED_MODEL"
 if [[ -z "$MODEL_FILE" ]]; then
   MODEL_FILE="$(read_env MODEL_FILE)"
 fi
+
+# Remember the model actually running before applying the newly selected one.
+# The dashboard selection may already have changed while the old container is
+# still serving traffic; rollback must restore that old model, not the new pick.
+PREVIOUS_MODEL_FILE=""
+PREVIOUS_CONTAINER_CMD="$(docker inspect --format '{{json .Config.Cmd}}' localcast-ai-llama 2>/dev/null || true)"
+if [[ -n "$PREVIOUS_CONTAINER_CMD" ]]; then
+  PREVIOUS_MODEL_FILE="$(python3 -c '
+import json, sys
+try:
+    command = json.loads(sys.argv[1])
+    index = command.index("--model")
+    value = command[index + 1]
+    prefix = "/models/"
+    print(value[len(prefix):] if value.startswith(prefix) else "")
+except (ValueError, IndexError, TypeError, json.JSONDecodeError):
+    print("")
+' "$PREVIOUS_CONTAINER_CMD")"
+fi
+if [[ -z "$PREVIOUS_MODEL_FILE" ]]; then
+  PREVIOUS_MODEL_FILE="$(read_env MODEL_FILE)"
+fi
 if [[ -z "$MODEL_FILE" ]]; then
   LEGACY="$(read_env LLAMA_MODEL)"
   [[ "$LEGACY" == *.gguf && "$LEGACY" != */* && "$LEGACY" != *".."* ]] && MODEL_FILE="$LEGACY"
@@ -146,7 +168,23 @@ rollback_inference() {
   export LLAMA_THREADS="$PREVIOUS_THREADS" LLAMA_GPU_LAYERS="$PREVIOUS_GPU_LAYERS" LLAMA_CONTEXT_SIZE="$PREVIOUS_CONTEXT" LLAMA_PARALLEL="$PREVIOUS_PARALLEL"
   RESTORE_GPU_UUIDS=()
   if [[ -n "${PREVIOUS_GPU_UUIDS:-}" ]]; then IFS=',' read -r -a RESTORE_GPU_UUIDS <<< "$PREVIOUS_GPU_UUIDS"; fi
-  write_inference_override "$PREVIOUS_MODE" "$PREVIOUS_CONTEXT" "$PREVIOUS_THREADS" "$PREVIOUS_GPU_LAYERS" "$PREVIOUS_PARALLEL" "$MODEL_FILE" "${RESTORE_GPU_UUIDS[@]}"
+  if [[ -z "$PREVIOUS_MODEL_FILE" ]]; then
+    fail "Cannot safely roll back because the previous llama.cpp model could not be identified. The new applied-settings marker was not committed."
+  fi
+  docker compose exec -T backend python -c '
+import sys
+from pathlib import Path
+from model_manager import validate_repo_path
+relative = validate_repo_path(sys.argv[1])
+root = Path("/models").resolve()
+path = (root / relative).resolve(strict=True)
+if not path.is_relative_to(root) or not path.is_file():
+    raise SystemExit("Previous model is no longer available in the models volume.")
+with path.open("rb") as model:
+    if model.read(4) != b"GGUF":
+        raise SystemExit("Previous model is not a valid GGUF file.")
+' "$PREVIOUS_MODEL_FILE" >/dev/null || fail "Cannot safely restore the previous model; the previous llama.cpp model is missing or invalid."
+  write_inference_override "$PREVIOUS_MODE" "$PREVIOUS_CONTEXT" "$PREVIOUS_THREADS" "$PREVIOUS_GPU_LAYERS" "$PREVIOUS_PARALLEL" "$PREVIOUS_MODEL_FILE" "${RESTORE_GPU_UUIDS[@]}"
   if ! docker compose exec -T backend python -c '
 import sys
 from pathlib import Path
