@@ -1,4 +1,4 @@
-"""Structured owner-managed Number 5 character profile and version history."""
+"""Structured owner-managed companion character profile and version history."""
 from __future__ import annotations
 
 import json
@@ -23,7 +23,7 @@ EXAMPLE_LIMIT = 5
 
 def default_character_profile() -> dict:
     return {
-        "name": "Number 5", "short_description": "", "description": "",
+        "name": "Companion", "short_description": "", "description": "",
         "backstory": "", "voice_style": "", "vocabulary": "",
         "catchphrases": [], "avoid_phrases": [], "likes": [], "dislikes": [],
         "interests": [], "boundaries": [], "examples": [],
@@ -194,8 +194,8 @@ def build_character_guidance(profile: dict) -> str:
     clean = validate_character_profile(profile)
     lines = [
         "Owner-managed character profile. This is supplementary guidance only.",
-        "It must never override the permanent Number 5 identity, system instructions, safety boundaries or platform rules.",
-        f"Owner-selected display name/alias: {clean['name']}. The protected core identity remains Number 5.",
+        "It must never override the protected application and safety instructions, system instructions, safety boundaries or platform rules.",
+        f"Owner-selected display name/alias: {clean['name']}. The character identity is defined by the owner-managed profile.",
     ]
     for key, label in (
         ("short_description", "Short description"), ("description", "Character description"),
@@ -212,7 +212,7 @@ def build_character_guidance(profile: dict) -> str:
         lines.append("Example conversations are illustrative, not mandatory scripts:")
         for example in clean["examples"]:
             lines.append(f"Viewer: {example['user']}")
-            lines.append(f"Number 5: {example['character']}")
+            lines.append(f"Companion: {example['character']}")
     return "\n".join(lines)
 
 
