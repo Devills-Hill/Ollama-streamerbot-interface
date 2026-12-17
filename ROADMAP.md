@@ -1,3 +1,8 @@
+### December 17, 2026 — Settings search combobox semantics
+
+- [x] Expose the global settings search input as a combobox with an explicit listbox popup relationship; retain the existing labelled listbox results container and keyboard focus model.
+- [x] Add an unexecuted source contract for the combobox/listbox relationship. Automated and browser accessibility acceptance remain postponed.
+
 - [x] Build workspace-level search text by traversing the panel while excluding descendants hidden by `hidden`, `.hidden` or `aria-hidden="true"`, so hidden subsection copy cannot cause a misleading workspace result.
 - [x] Add an unexecuted source contract for the visible-text traversal; browser and automated acceptance remain postponed.
 
