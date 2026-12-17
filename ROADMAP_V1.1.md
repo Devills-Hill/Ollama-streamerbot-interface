@@ -1620,3 +1620,10 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 
 - [x] Remove retired prototype identity strings from the remaining compatibility event/lifecycle fixtures.
 - [ ] Preserve the compatibility runtime and existing Docker container/volume identifiers until their consumers and migration path are fully addressed. Validation remains postponed.
+
+### December 17, 2026 — Headless policy reuse and stylesheet repair
+
+- [x] Reuse the shared proactive eligibility policy in the production headless runtime and add the policy to Docker image contents.
+- [x] Repair the malformed dashboard shell selector and add a stylesheet source contract.
+- [x] Replace retired prototype identity and model/thread names in headless runtime contract fixtures.
+- [ ] Migrate compatibility event/lifecycle contracts before retiring the legacy module. Remaining CSS cascade consolidation and all validation/visual acceptance remain postponed.
