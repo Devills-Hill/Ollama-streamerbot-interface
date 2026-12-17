@@ -2614,3 +2614,12 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 - [x] Keep self-message filtering, viewer-memory privacy gates, session checks, activity recording and bounded reply queueing in the runtime.
 - [x] Add identity normalization contracts; existing chat-trigger contracts cover reply-to-bot and reply-to-viewer distinctions. Tests remain unexecuted.
 - [ ] Continue decomposing production chat-event orchestration and audit remaining legacy identity labels/defaults. Testing remains postponed.
+
+### December 17, 2026 — Legacy identity and persona cleanup
+
+- [x] Replace the default structured character identity with an owner-defined `Companion` profile; remove the fixed Number 5 identity claims from profile guidance and production transcript labels.
+- [x] Remove legacy Number 5 wording from production and compatibility runtime prompts/logs, setup overview, API health identity, command-client output and README troubleshooting.
+- [x] Make `Balanced companion` the neutral default personality preset and remove the old film-inspired preset from current choices; migrate existing saved `Johnny 5-inspired` settings to `Balanced companion` when loaded.
+- [x] Keep upgrade-sensitive Docker/container/volume identifiers and the legacy `SAINT_API_URL` / `SAINT_API_TOKEN` environment variables as compatibility surfaces; the command client now prefers `LOCALCAST_API_URL` / `LOCALCAST_API_TOKEN`.
+- [x] Update profile, settings-migration and setup-wizard contract coverage without executing it.
+- [ ] Continue repository-wide legacy-reference review and compatibility cleanup. Tests, builds, browser checks and deployments remain postponed.
