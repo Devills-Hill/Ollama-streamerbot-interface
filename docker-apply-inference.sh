@@ -40,12 +40,27 @@ for uuid in "${SELECTED_GPU_UUIDS[@]}"; do
   grep -Fq "$uuid," <<< "$HOST_GPU_ROWS" || fail "Selected GPU $uuid is not available on the host. Refresh detection and save a new selection."
 done
 mkdir -p runtime
-python3 - "${HARDWARE_MODE}" "${SELECTED_GPU_UUIDS[@]}" <<'PY'
+export COMPOSE_FILE="docker-compose.yml:runtime/inference.override.yml"
+
+# Override the Compose command with fully explicit, validated values. This
+# avoids a stale .env/Compose interpolation value silently keeping llama.cpp
+# at its default 4096-token context after the dashboard reports Apply success.
+write_inference_override() {
+  python3 - "$@" <<'PY'
 import json, pathlib, sys
-mode, *uuids = sys.argv[1:]
-lines = ["services:", "  llama:", "    environment:",
-         "      NVIDIA_VISIBLE_DEVICES: " + (",".join(uuids) if mode == "cuda" else "void"),
-         "      NVIDIA_DRIVER_CAPABILITIES: compute,utility"]
+mode, context, threads, layers, parallel, model, *uuids = sys.argv[1:]
+lines = [
+    "services:", "  llama:", "    environment:",
+    "      NVIDIA_VISIBLE_DEVICES: " + json.dumps(",".join(uuids) if mode == "cuda" else "void"),
+    "      NVIDIA_DRIVER_CAPABILITIES: " + json.dumps("compute,utility"),
+    "    command:",
+]
+command = [
+    "--jinja", "--model", "/models/" + model, "--host", "0.0.0.0",
+    "--port", "8080", "--ctx-size", context, "--threads", threads,
+    "--parallel", parallel, "--n-gpu-layers", layers,
+]
+lines += ["      - " + json.dumps(value) for value in command]
 if mode == "cuda":
     lines += ["    deploy:", "      resources:", "        reservations:", "          devices:",
               "            - driver: nvidia", "              device_ids:"]
@@ -53,7 +68,7 @@ if mode == "cuda":
     lines += ["              capabilities: [gpu]"]
 pathlib.Path("runtime/inference.override.yml").write_text("\n".join(lines) + "\n", encoding="utf-8")
 PY
-export COMPOSE_FILE="docker-compose.yml:runtime/inference.override.yml"
+}
 
 
 SELECTED_MODEL="$(docker compose exec -T backend python -c '
@@ -95,6 +110,8 @@ if isinstance(limit, int) and int(sys.argv[2]) > limit:
     raise SystemExit(f"Configured context {sys.argv[2]} exceeds model limit {limit}.")
 ' "$MODEL_FILE" "$HARDWARE_CONTEXT" >/dev/null || fail "Selected model is missing, invalid or incompatible with the configured context; llama.cpp was not restarted."
 
+write_inference_override "$HARDWARE_MODE" "$HARDWARE_CONTEXT" "$HARDWARE_THREADS" "$HARDWARE_GPU_LAYERS" "$HARDWARE_PARALLEL" "$MODEL_FILE" "${SELECTED_GPU_UUIDS[@]}"
+
 PREVIOUS_SETTINGS="$(docker compose exec -T backend python -c '
 from pathlib import Path
 from hardware_detection import read_applied_hardware_settings
@@ -131,19 +148,7 @@ rollback_inference() {
   export LLAMA_THREADS="$PREVIOUS_THREADS" LLAMA_GPU_LAYERS="$PREVIOUS_GPU_LAYERS" LLAMA_CONTEXT_SIZE="$PREVIOUS_CONTEXT" LLAMA_PARALLEL="$PREVIOUS_PARALLEL"
   RESTORE_GPU_UUIDS=()
   if [[ -n "${PREVIOUS_GPU_UUIDS:-}" ]]; then IFS=',' read -r -a RESTORE_GPU_UUIDS <<< "$PREVIOUS_GPU_UUIDS"; fi
-  python3 - "${PREVIOUS_MODE}" "${RESTORE_GPU_UUIDS[@]}" <<'PY'
-import json, pathlib, sys
-mode, *uuids = sys.argv[1:]
-lines = ["services:", "  llama:", "    environment:",
-         "      NVIDIA_VISIBLE_DEVICES: " + (",".join(uuids) if mode == "cuda" else "void"),
-         "      NVIDIA_DRIVER_CAPABILITIES: compute,utility"]
-if mode == "cuda":
-    lines += ["    deploy:", "      resources:", "        reservations:", "          devices:",
-              "            - driver: nvidia", "              device_ids:"]
-    lines += ["                - " + json.dumps(uuid) for uuid in uuids]
-    lines += ["              capabilities: [gpu]"]
-pathlib.Path("runtime/inference.override.yml").write_text("\n".join(lines) + "\n", encoding="utf-8")
-PY
+  write_inference_override "$PREVIOUS_MODE" "$PREVIOUS_CONTEXT" "$PREVIOUS_THREADS" "$PREVIOUS_GPU_LAYERS" "$PREVIOUS_PARALLEL" "$MODEL_FILE" "${RESTORE_GPU_UUIDS[@]}"
   if ! docker compose exec -T backend python -c '
 import sys
 from pathlib import Path
