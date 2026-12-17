@@ -70,7 +70,9 @@ class DiagnosticsTests(unittest.TestCase):
             self.assertEqual(result["components"]["chatbot_runtime"]["context_messages"], 8)
             encoded = json.dumps(result)
             self.assertNotIn("secret-model-name", encoded)
-            self.assertNotIn("private-gpu-uuid", encoded)\n            self.assertNotIn("private-desired-gpu-uuid", encoded)\n            self.assertNotIn("private-applied-gpu-uuid", encoded)
+            self.assertNotIn("private-gpu-uuid", encoded)
+            self.assertNotIn("private-desired-gpu-uuid", encoded)
+            self.assertNotIn("private-applied-gpu-uuid", encoded)
 
     def test_diagnostics_include_aggregate_inference_metrics_without_private_data(self):
         with tempfile.TemporaryDirectory() as directory:
