@@ -157,6 +157,12 @@ class WaitressWSGIAdapterTests(unittest.TestCase):
         self.assertIn("serve(application, host=HOST, port=PORT", source)
         self.assertNotIn("ThreadingHTTPServer((HOST, PORT)", source)
 
+    def test_http_server_audit_records_waitress_migration_as_complete(self):
+        audit = (Path(__file__).resolve().parents[1] / "docs" / "CODE_AUDIT_AND_COMPONENT_COMPLIANCE.md").read_text(encoding="utf-8")
+        self.assertIn("**Replace the standard-library HTTP server before broader exposure.** Completed:", audit)
+        self.assertIn("production startup imports and runs Waitress", audit)
+        self.assertNotIn("- [ ] **Replace the standard-library HTTP server before broader exposure.**", audit)
+
     def test_server_sent_events_are_streamed_as_separate_wsgi_chunks(self):
         from io import BytesIO
         from wsgiref.util import setup_testing_defaults
