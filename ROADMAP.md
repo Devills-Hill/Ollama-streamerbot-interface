@@ -2775,3 +2775,9 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 - [x] Retire the separate legacy compatibility runtime and migrate its remaining policy contracts to the supported headless runtime/policy modules.
 - [x] Keep session generations, mutable caches, locks, bounded queues, secure filesystem operations, network requests, inference orchestration and outbound delivery inside headless_runtime.py; these are stateful ownership boundaries, not candidates for mechanical extraction.
 - [x] Close further runtime splitting as an implementation task unless a new deterministic policy with a clear contract is identified. No tests, builds or live checks were run.
+
+### December 17, 2026 — Status renderer and narrow navigation follow-up
+
+- [x] Route llama readiness text through the shared helper without adding a live region to its periodically refreshed value.
+- [x] Keep aggregate GPU telemetry out of live announcements while retaining visible per-device values.
+- [x] Record the existing narrow-screen category navigation as source-complete; responsive browser acceptance remains pending.
