@@ -1,3 +1,9 @@
+
+### December 17, 2026 — Deliver telemetry through the live event stream
+
+- [x] Include the latest host GPU/CPU/DRAM telemetry and selected inference GPU UUIDs in every one-second SSE update; the frontend now consumes the selected-device state from the same event.
+- [x] Keep the five-second dashboard activity snapshot separate from the one-second hardware telemetry stream, so activity refresh cadence does not throttle live hardware readings.
+- [ ] Runtime acceptance remains pending: confirm the dashboard telemetry timestamp and values advance about once per second and recover after an SSE reconnect. No tests, builds, browser checks, deployments or GitHub Actions were run.
 ### December 17, 2026 — Visible live telemetry charts
 
 - [x] Style the telemetry chart SVGs with fixed display dimensions, contrasting grid lines and a visible line stroke; previously the chart elements had no chart-specific CSS and the SVG line had no visible stroke.
