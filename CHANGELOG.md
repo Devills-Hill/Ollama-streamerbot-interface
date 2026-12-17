@@ -1,3 +1,8 @@
+## Unreleased — v1.1 non-destructive hardware refresh
+
+- Hardware detection refresh no longer overwrites unsaved inference controls; after saving, the dashboard reloads the canonical desired configuration. Profile-template refresh preserves the current selection.
+- Dashboard asset version: `20261217-48`.
+
 ## Unreleased — v1.1 static UI contract audit
 
 - Reconciled the current static DOM/controller references and stylesheet cascade inventory in `web/ASSETS.md`; no duplicate IDs, unresolved static descriptions, missing direct controller IDs or exact duplicate CSS rules remain. Responsive, generated-DOM, keyboard, contrast and screen-reader acceptance remains deferred.
