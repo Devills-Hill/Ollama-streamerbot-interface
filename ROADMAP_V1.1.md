@@ -1564,3 +1564,10 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Correct the dashboard preset allowlist to contain exactly `Balanced companion` and `Quiet observer`; remove the accidental duplicate entry.
 - [x] Refresh setup-wizard sample bot logins and add unexecuted contract coverage for dashboard/schema alignment.
 - [ ] Continue configuration contract review. Automated and live validation remain postponed.
+
+### December 17, 2026 — Production event-context policy extraction
+
+- [x] Extract pure event categorisation, bounded allowlisted payload summarisation and OBS scene-name interpretation into the existing production event policy module.
+- [x] Preserve runtime wrappers and keep session state, queueing, deduplication, inference and outbound delivery in `HeadlessChatbotRuntime`.
+- [x] Add unexecuted contracts for sanitisation, payload bounds and nested scene metadata.
+- [ ] Continue event orchestration decomposition while preserving generation and lifecycle guards. Validation remains postponed.
