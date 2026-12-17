@@ -7,11 +7,11 @@ function applyConfigurationMode(mode,{persist=true}={}){
  if(persist){try{localStorage.setItem(CONFIGURATION_MODE_KEY,selected)}catch{}}
  document.documentElement.dataset.configurationMode=selected;
  const advanced=selected==="advanced";
+ const activePanel=document.querySelector('[data-workspace-panel]:not([hidden])');
  const basicButton=$("configuration-mode-basic"),advancedButton=$("configuration-mode-advanced");
  if(basicButton)basicButton.setAttribute("aria-pressed",String(!advanced));
  if(advancedButton)advancedButton.setAttribute("aria-pressed",String(advanced));
  document.querySelectorAll('[data-config-advanced="true"]').forEach(node=>{node.hidden=!advanced});
- const activePanel=document.querySelector('[data-workspace-panel]:not([hidden])');
  if(!advanced&&activePanel?.dataset.configAdvanced==="true")activateWorkspacePanel("system-configuration-overview");
 }
 function initialiseConfigurationMode(){
