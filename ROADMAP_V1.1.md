@@ -1,3 +1,12 @@
+### December 17, 2026 — Associate dynamic controls with their current status
+
+- [x] Associate Start/Stop chatbot controls with the current runtime status so disabled state is explained by the live runtime state.
+- [x] Associate Streamer.bot connection save with its saving/result status.
+- [x] Associate emergency-stop management with its current status and explanatory text.
+- [x] Associate application backup creation with its backup progress/result status.
+- [x] Increment the shared frontend asset version to `20261217-21`.
+- [ ] Browser, keyboard and screen-reader acceptance remains deferred; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Gate guarded action execution in the dashboard
 
 - [x] Keep Execute disabled until an enabled action from the latest capability list is selected, its exact ID is present in the allowlist, and the owner types `RUN ` followed by that exact ID.
