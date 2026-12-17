@@ -1,3 +1,10 @@
+### December 17, 2026 — Improve primary button text contrast
+
+- [x] Correct the primary button gradient: the previous first stop produced only 3.96:1 contrast with the normal dashboard text colour, below the 4.5:1 normal-text target.
+- [x] Darken both gradient stops so the normal and brightness-hover states remain above 4.5:1 against the button text (static sRGB calculation); preserve the existing button shape, spacing and interaction treatment.
+- [x] Increment the shared frontend asset version to `20261217-24`.
+- [ ] Full component/overlay/focus contrast and visual acceptance remain deferred; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Announce setup preview outcomes separately from generated text
 
 - [x] Add concise status regions for the local inference preview and offline event-reaction preview.
