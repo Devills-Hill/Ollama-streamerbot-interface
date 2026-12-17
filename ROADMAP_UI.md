@@ -1,3 +1,11 @@
+### December 17, 2026 — Prevent destructive configuration refreshes
+
+- [x] Do not refresh the advanced settings inventory over unsaved field changes or pending resets; allow the explicit post-save refresh to reload canonical server values.
+- [x] Preserve profile editor contents when refreshing the profile list; clearly handle a selected profile that has disappeared.
+- [x] Add an explicit accessible Reload selected profile action; after duplication, load the new profile into the editor.
+- [x] Refresh assets to `20261217-41`.
+- [ ] UI-07's broader long-page hierarchy and UI-08 browser acceptance remain open. No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — System and setup result-state hardening
 
 - [x] Validate analytics envelopes before updating totals/daily output or settings; retain the last successful report on malformed/failed refresh.
