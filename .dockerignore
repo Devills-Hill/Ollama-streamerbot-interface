@@ -12,3 +12,6 @@ data
 tests
 *.gguf
 backups
+
+# Host runtime state includes live Unix sockets and generated telemetry; bind-mounted at runtime, never part of a build context.
+runtime/
