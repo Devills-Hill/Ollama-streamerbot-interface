@@ -294,8 +294,8 @@ _SETTING_NEXT_INFERENCE = {
     "response_length", "humour_level",
 }
 _SETTING_NEXT_EVENT = {
-    "event_reactions_enabled", "event_response_events_json", "event_reaction_guidance_json", "event_reaction_cooldown_seconds",
-    "event_reaction_max_per_hour", "deduplicate_events", "event_dedup_window_seconds",
+    "event_reactions_enabled", "event_response_events_json", "event_reaction_guidance_json",
+    "event_reaction_cooldowns_json", "deduplicate_events", "event_dedup_window_seconds",
     "max_pending_replies", "stream_memory_enabled", "stream_memory_max_topics",
 }
 _SETTING_NEXT_MESSAGE = {"send_platform", "chat_output_enabled", "offline_mode"}
