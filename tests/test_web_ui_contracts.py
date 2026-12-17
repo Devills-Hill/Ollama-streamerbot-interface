@@ -375,23 +375,25 @@ class WebUIContractTests(unittest.TestCase):
 
 
     def test_dashboard_controls_have_accessible_names_and_shared_confirmation(self):
-        for control in (
-            'id="character-profile-versions" aria-label="Select a previous character profile version"',
-            'id="action-select" style="min-width:260px;flex:1" aria-label="Select a Streamer.bot action"',
-            'id="hf-direct-url" placeholder=',
-            'id="model-search" aria-label="Search model repositories"',
-            'id="model-results" style="min-width:260px;flex:1" aria-label="Search results for model repositories"',
-            'id="model-library" style="min-width:260px;flex:1" aria-label="Downloaded GGUF model library"',
-            'id="advanced-settings-search" type="search" aria-label="Filter all supported settings"',
-            'id="config-transfer-json" rows="12" spellcheck="false" aria-label="Configuration export or import JSON"',
-            'id="dashboard-token-new" type="password" readonly aria-label="New dashboard access token"',
+        for control_id in (
+            "character-profile-versions", "action-select", "hf-direct-url", "model-search",
+            "model-results", "model-library", "advanced-settings-search",
+            "config-transfer-json", "dashboard-token-new",
         ):
-            self.assertIn(control, self.html)
-        self.assertIn('id="action-confirmation-dialog"', self.html)
-        self.assertIn('aria-describedby="action-confirmation-message"', self.html)
-        self.assertIn('function confirmAction(message,options={})', self.html)
-        self.assertIn('await window.LocalCastUI.confirmAction(', self.html)
-        self.assertNotIn('if(!window.confirm(', self.html)
+            self.assertIn('id="' + control_id + '"', self.index_html)
+        for accessible_name in (
+            "Select a previous character profile version", "Select a Streamer.bot action",
+            "Direct Hugging Face GGUF download URL", "Search model repositories",
+            "Search results for model repositories", "Downloaded GGUF model library",
+            "Filter all supported settings", "Configuration export or import JSON",
+            "New dashboard access token",
+        ):
+            self.assertIn('aria-label="' + accessible_name + '"', self.index_html)
+        self.assertIn('id="action-confirmation-dialog"', self.index_html)
+        self.assertIn('aria-describedby="action-confirmation-message"', self.index_html)
+        self.assertIn("function confirmAction(message,options={})", self.ui_core)
+        self.assertIn("await window.LocalCastUI.confirmAction(", self.app_js)
+        self.assertNotIn("window.confirm(", self.app_js)
 
     def test_manual_workspace_statuses_use_polite_atomic_announcements(self):
         for element_id in (
