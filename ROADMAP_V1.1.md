@@ -1,3 +1,10 @@
+### December 17, 2026 — Validate model search responses before replacing state
+
+- [x] Require a well-formed model result array and discard malformed entries before changing the current repository/file selection.
+- [x] Build search options off-DOM and commit the new results and clear the previous inspection only after a valid response; malformed/error responses preserve the prior working inspection.
+- [x] Refresh dashboard assets to `20261217-35`.
+- [ ] Browser/API acceptance remains deferred. No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Make repository inspection transactional
 
 - [x] Keep the previous successful repository details and GGUF selection visible while a replacement inspection is pending.
