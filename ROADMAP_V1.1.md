@@ -1412,3 +1412,13 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Include controls without HTML IDs, and match multi-word queries token-by-token across labels, accessible names, descriptions and panel headings.
 - [x] Add a workspace-level fallback for matching explanatory text; keep direct navigation to control or panel.
 - [ ] Browser acceptance and automated regression execution remain outstanding.
+
+
+### December 17, 2026 — Global search rebuilt end-to-end
+
+- [x] Replace the incremental search patchwork with a single ranked index over all workspace panels and their controls.
+- [x] Normalize Unicode and punctuation; require every query term and rank exact/leading/word-boundary matches above broad matches.
+- [x] Resolve labels through native label associations, explicit `for` labels, wrapping labels, accessible names, titles and placeholders.
+- [x] Open results through the actual workspace navigation link, then scroll/focus the matched control; avoid relying on guessed tab/panel state transitions.
+- [x] Rebuild dropdown markup/styling with explicit hidden-state handling, ranked result rows, context labels, keyboard selection and live no-results feedback.
+- [ ] Browser verification against real workspace controls remains required. Automated tests/builds have not been run.
