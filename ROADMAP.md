@@ -1,3 +1,9 @@
+### December 17, 2026 — Search result focus handoff
+
+- [x] Keep keyboard focus on the selected destination after global search navigation instead of returning focus to the search field.
+- [x] Focus the matched control, or the destination panel heading when the result represents a workspace panel.
+- [x] Add an unexecuted source contract for the focus handoff; browser and automated validation remain postponed.
+
 ### December 17, 2026 — Settings search accessible-name indexing
 
 - [x] Include text referenced by `aria-labelledby` when indexing controls, alongside native labels, explicit labels, `aria-label`, titles and placeholders.
