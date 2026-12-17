@@ -1,3 +1,8 @@
+### December 17, 2026 — Refresh feature-module assets
+
+- [x] Increment all dashboard asset URLs to `20261217-54` after the latest model-manager, event-subscription and live telemetry renderer changes.
+- [ ] Browser cache and operator acceptance remains deferred. No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Close the source-level 33-workspace UI review
 
 - [x] Reconcile the dashboard inventory: 33 workspace panels and 33 unique navigation targets (the earlier roadmap count of 32 was stale); every panel has a workspace H2.
