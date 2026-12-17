@@ -1,5 +1,8 @@
 
 
+> December 18, 2026 V1.2 configuration transfer clarity: import preview now validates the complete structured summary and explicitly reports character-profile and per-model inference-parameter replacement alongside setting/hardware changes. Apply confirmation includes those impacts and clarifies that no service restarts automatically, while later manual apply/restart requirements remain visible. Export and apply responses are shape-checked before the UI claims success. Static source review only; import/export runtime validation remains deferred.
+
+
 > December 18, 2026 V1.2 accessibility baseline: added consistent keyboard-visible focus indicators, minimum control heights, larger touch targets on coarse pointers, reduced-motion handling, forced-colors support and safer wrapping for long labels/status content. Updated the app stylesheet cache key. This is a source-level accessibility improvement, not a claim of WCAG conformance; assistive-technology, contrast and responsive acceptance checks remain deferred.
 
 
