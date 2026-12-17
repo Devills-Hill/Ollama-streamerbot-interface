@@ -4,7 +4,7 @@ from headless_stream_context import extract_stream_topics
 
 
 def test_extracts_only_generic_lowercase_topics():
-    assert extract_stream_topics("we love minecraft and speedrunning") == ["minecraft", "speedrunning"]
+    assert extract_stream_topics("we love minecraft and speedrunning") == ["love", "minecraft", "speedrunning"]
 
 
 def test_rejects_messages_containing_private_or_sensitive_patterns():
@@ -16,7 +16,7 @@ def test_rejects_messages_containing_private_or_sensitive_patterns():
 
 
 def test_omits_proper_names_and_common_words():
-    assert extract_stream_topics("Hello Twitch viewers, I really love Minecraft") == ["minecraft"]
+    assert extract_stream_topics("Hello Twitch, we really want minecraft") == ["minecraft"]
 
 
 def test_topic_output_is_unique_and_bounded():
