@@ -70,6 +70,8 @@ Types, effective defaults and supported enum values are served from the backend 
 | Capabilities | Read-only versioned capability catalogue, dependencies, health and permission scope |
 | Diagnostics | Read-only health, resource and sanitized recent-error report |
 | Prompt laboratory | Saved drafts, bounded version history, effective prompt, local inference preview and sequential A/B comparison |
+
+Prompt laboratory editing state: draft loading and version restore protect unsaved edits with confirmation; saving/updating records a new version, and preview output/sample messages remain transient.
 | Permissions | Chat, event reactions, actions, proactive output, memory writes, Offline Test Mode and persistent emergency stop |
 | Security | Dashboard token rotation (unless environment-managed), optional IPv4/IPv6 CIDR allowlist with current-client lockout prevention, and host-firewall guidance |
 | Updates/migrations | Installed build metadata, versioned additive data migration status, verified pre-update checkpoint; remote release checks remain disabled until a private-repository release source is authenticated |
