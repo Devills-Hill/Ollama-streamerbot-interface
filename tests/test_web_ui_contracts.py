@@ -14,9 +14,10 @@ class WebUIContractTests(unittest.TestCase):
         cls.ui_core = (root / "assets" / "js" / "ui-core.js").read_text(encoding="utf-8")
         cls.event_guidance = (root / "assets" / "js" / "event-guidance.js").read_text(encoding="utf-8")
         cls.app_js = (root / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        cls.settings_search_js = (root / "assets" / "js" / "settings-search.js").read_text(encoding="utf-8")
         # Preserve combined-source assertions while checking external production assets separately.
         nl = chr(10)
-        cls.html = cls.index_html + nl + "<style>" + nl + cls.tokens + cls.css + nl + "</style>" + nl + "<script>" + nl + cls.ui_core + cls.event_guidance + cls.app_js + nl + "</script>"
+        cls.html = cls.index_html + nl + "<style>" + nl + cls.tokens + cls.css + nl + "</style>" + nl + "<script>" + nl + cls.ui_core + cls.event_guidance + cls.settings_search_js + cls.app_js + nl + "</script>"
 
     def test_dashboard_assets_are_external_and_loaded_in_dependency_order(self):
         for asset in (
@@ -24,6 +25,7 @@ class WebUIContractTests(unittest.TestCase):
             'href="/assets/css/app.css"',
             'src="/assets/js/ui-core.js"',
             'src="/assets/js/event-guidance.js"',
+            'src="/assets/js/settings-search.js"',
             'src="/assets/js/app.js"',
         ):
             self.assertIn(asset, self.index_html)
