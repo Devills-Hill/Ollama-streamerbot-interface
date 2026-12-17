@@ -363,3 +363,10 @@
 - [x] Keep rapidly changing download progress and GPU telemetry out of additional live announcements to avoid excessive screen-reader output.
 - [x] Add an unexecuted source contract preventing ID-addressed status updates from bypassing the helper.
 - [ ] Finish the wider result/validation/loading audit and visual/keyboard acceptance. CSS cascade consolidation remains open because the remaining repeated rules have different specificity and media-query behaviour.
+
+### December 17, 2026 — Status migration source review
+
+- [x] Correct the announcement helper boundary so all 209 ID-addressed status assignments close their helper calls at the actual JavaScript statement boundary, including expressions containing semicolons in text.
+- [x] Migrate the event-catalog renderer's local status node and connection-status renderer; only the high-frequency GPU telemetry status remains a direct status-node update.
+- [x] Source-inspect static controls: the only controls without explicit labels are four hidden JSON backing textareas, not visible user controls.
+- [ ] Disabled-control explanation audit, semantic/landmark review, contrast review and browser keyboard acceptance remain open. No tests or builds were run.
