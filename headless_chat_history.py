@@ -48,3 +48,19 @@ def build_chat_history_entry(
         "login": str(login or "")[:100],
         "content": (f"{username}: {message}" if role == "user" else message)[:1000],
     }
+
+def chat_history_file_sizes(active_path, backup_path) -> tuple[int, int]:
+    """Return bounded regular-file sizes without following transcript symlinks."""
+    import stat
+
+    sizes = []
+    for path in (active_path, backup_path):
+        try:
+            info = path.lstat()
+            if stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode):
+                sizes.append(0)
+            else:
+                sizes.append(min(info.st_size, 100 * 1024 * 1024))
+        except OSError:
+            sizes.append(0)
+    return sizes[0], sizes[1]
