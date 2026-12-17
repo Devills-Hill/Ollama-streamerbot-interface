@@ -4,7 +4,8 @@ import math
 import unittest
 from datetime import datetime, timezone
 
-from streamerbot_ai import Chatbot, NormalizedEvent
+from stream_context import classify_stream_event, event_context_summary
+from streamerbot_protocol import NormalizedEvent
 
 
 def event(source, event_type, data=None):
@@ -35,7 +36,7 @@ class StreamEventClassificationTests(unittest.TestCase):
         )
         for source, event_type, expected in cases:
             with self.subTest(source=source, event_type=event_type):
-                self.assertEqual(Chatbot.classify_stream_event(event(source, event_type)), expected)
+                self.assertEqual(classify_stream_event(event(source, event_type)), expected)
 
 
     def test_classifies_platform_prefixed_youtube_and_kick_events(self):
@@ -69,7 +70,7 @@ class StreamEventClassificationTests(unittest.TestCase):
                 self.assertEqual(Chatbot.classify_stream_event(event(source, event_type)), expected)
 
     def test_application_event_summary_excludes_names_and_payload_content(self):
-        summary = Chatbot._event_context_summary(event("Streamer.bot", "ActionUpdated", {
+        summary = event_context_summary(event("Streamer.bot", "ActionUpdated", {
             "actionName": "Private automation",
             "commandName": "!secret",
             "userName": "private-viewer",
