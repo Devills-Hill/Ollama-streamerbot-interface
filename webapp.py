@@ -134,7 +134,7 @@ SAFE_SETTINGS = {
 }
 ENUMS = {
     "personality_state": {"auto", "curious", "excited", "playful", "sarcastic", "thoughtful", "confused", "angry", "sad"},
-    "personality_preset": {"Johnny 5-inspired", "Balanced companion", "Quiet observer"},
+    "personality_preset": {"Balanced companion", "Balanced companion", "Quiet observer"},
     "response_length": {"concise", "balanced", "detailed"},
     "send_platform": {"twitch", "youtube", "kick"},
 }
@@ -368,7 +368,7 @@ def settings_compatibility_warnings(
         add("output_exceeds_context", "Maximum response tokens exceed the configured context window. Actual output can be shorter because the prompt and conversation also consume context.")
 
     if current.get("context_messages", RuntimeSettings().context_messages) == 0:
-        add("no_recent_chat_context", "Recent channel messages are excluded from the prompt; Number 5 will rely on the current addressed message and other enabled context.")
+        add("no_recent_chat_context", "Recent channel messages are excluded from the prompt; the companion will rely on the current addressed message and other enabled context.")
 
     if current.get("event_reactions_enabled") is True:
         try:
@@ -377,7 +377,7 @@ def settings_compatibility_warnings(
             selected = {}
         selected_count = sum(len(items) for items in selected.values() if isinstance(items, list)) if isinstance(selected, dict) else 0
         if selected_count == 0:
-            add("event_reactions_without_selection", "Event reactions are enabled, but no event types are selected for Number 5 to respond to.")
+            add("event_reactions_without_selection", "Event reactions are enabled, but no event types are selected for the companion to respond to.")
 
         try:
             subscriptions = StreamerBotProtocol.parse_subscriptions(current.get("stream_events_json", "{}"))
@@ -438,16 +438,16 @@ def settings_inventory() -> list[dict]:
         "chat_output_enabled": "Master permission for public chat replies and proactive/event messages.",
         "inference_timeout": "Maximum time allowed for one local model inference request, in seconds.",
         "model": "Preferred loaded llama.cpp model identifier; leave empty to use the first loaded model.",
-        "custom_instructions": "Owner-written character guidance appended to the protected Number 5 identity prompt.",
+        "custom_instructions": "Owner-written character guidance appended to the protected the companion identity prompt.",
         "personality_state": "Current high-level character mood/state preset.",
         "personality_preset": "Base personality style used when composing the character prompt.",
         "personality_intensity": "Strength of the selected personality style, from subtle to pronounced.",
-        "trait_curiosity": "How strongly Number 5 expresses curiosity.",
-        "trait_humour": "How strongly Number 5 uses humour.",
-        "trait_enthusiasm": "How energetic and excited Number 5 sounds.",
-        "trait_sarcasm": "How frequently Number 5 uses playful sarcasm.",
-        "trait_friendliness": "How warm and welcoming Number 5 sounds.",
-        "trait_eccentricity": "How unusual and quirky Number 5's responses may be.",
+        "trait_curiosity": "How strongly the companion expresses curiosity.",
+        "trait_humour": "How strongly the companion uses humour.",
+        "trait_enthusiasm": "How energetic and excited the companion sounds.",
+        "trait_sarcasm": "How frequently the companion uses playful sarcasm.",
+        "trait_friendliness": "How warm and welcoming the companion sounds.",
+        "trait_eccentricity": "How unusual and quirky the companion's responses may be.",
         "response_length": "Preferred response length; platform and safety limits still apply.",
         "humour_level": "Overall humour level applied to generated replies.",
         "temperature": "Sampling temperature. Higher values increase variation; lower values are more consistent.",
@@ -960,7 +960,7 @@ def start_model_download(payload: object) -> None:
                 MODEL_DOWNLOAD["status"] = "failed"
                 MODEL_DOWNLOAD["error"] = f"{type(exc).__name__}: {exc}"[:300]
 
-    MODEL_DOWNLOAD_THREAD = threading.Thread(target=worker, name="nr5-gguf-download", daemon=True)
+    MODEL_DOWNLOAD_THREAD = threading.Thread(target=worker, name="localcast-gguf-download", daemon=True)
     MODEL_DOWNLOAD_THREAD.start()
 
 
@@ -1031,7 +1031,7 @@ def start_model_download_url(payload: object) -> None:
         except Exception as exc:
             with MODEL_DOWNLOAD_LOCK:
                 MODEL_DOWNLOAD.update({"status":"failed","error":f"{type(exc).__name__}: {exc}"[:300]})
-    MODEL_DOWNLOAD_THREAD = threading.Thread(target=worker, name="nr5-gguf-direct-download", daemon=True)
+    MODEL_DOWNLOAD_THREAD = threading.Thread(target=worker, name="localcast-gguf-direct-download", daemon=True)
     MODEL_DOWNLOAD_THREAD.start()
 
 
@@ -1384,7 +1384,7 @@ def llama_check() -> dict:
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "SaintNR5Web/0.1"
+    server_version = "LocalCastAI/1.0"
 
     def log_message(self, fmt, *args):
         LOG.info("%s - %s", self.address_string(), fmt % args)
@@ -1696,7 +1696,7 @@ class Handler(BaseHTTPRequestHandler):
             llama = llama_check()
             streamerbot = tcp_check(STREAMERBOT_HOST, STREAMERBOT_PORT)
             self.send_json(200, {
-                "application": "Saint Prototype NR5",
+                "application": "LocalCast AI",
                 "status": "ok",
                 "llama": llama,
                 "streamerbot": streamerbot,
@@ -2333,7 +2333,7 @@ class Handler(BaseHTTPRequestHandler):
                 with RUNTIME_LOCK:
                     runtime = RUNTIME
                     if runtime and runtime.snapshot().get("running"):
-                        self.send_json(409, {"error": "Stop the Number 5 runtime before restoring application data."})
+                        self.send_json(409, {"error": "Stop the the companion runtime before restoring application data."})
                         return
                     # Coordinate the multi-file restore with all dashboard
                     # configuration transactions (settings, profiles, hardware,
@@ -2411,7 +2411,7 @@ class Handler(BaseHTTPRequestHandler):
                 with RUNTIME_LOCK:
                     runtime = RUNTIME
                 if runtime is None or not runtime.snapshot().get("running"):
-                    self.send_json(503, {"error": "Number 5 runtime is not running. Start the chatbot first."})
+                    self.send_json(503, {"error": "the companion runtime is not running. Start the chatbot first."})
                     return
                 offline_mode = runtime.snapshot().get("offline_mode") is True
                 viewer_id = payload.get("viewer_id")
@@ -2453,7 +2453,7 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json(503, {"error": str(exc)[:240]})
                     return
                 except (RuntimeError, requests.RequestException, ValueError) as exc:
-                    self.send_json(502, {"error": f"Number 5 generation failed: {type(exc).__name__}: {exc}"[:240]})
+                    self.send_json(502, {"error": f"the companion generation failed: {type(exc).__name__}: {exc}"[:240]})
                     return
                 self.send_json(200, {
                     "reply": reply,
