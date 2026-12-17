@@ -1,3 +1,11 @@
+### December 17, 2026 — Complete feature-module result rendering pass
+
+- [x] Event subscription and category visibility renderers now build off-DOM, commit only after a complete render, and provide explicit no-catalog/empty states.
+- [x] Model manager and live telemetry renderers validate complete API/SSE snapshots and retain previous visible state when malformed data arrives.
+- [x] Remove the duplicate OBS WebSocket introduction paragraph; keep one concise description under the connection section.
+- [x] Refresh dashboard assets to `20261217-53`.
+- [ ] Browser, SSE, keyboard and screen-reader acceptance remains deferred. No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Harden model and live telemetry renderers
 
 - [x] Model-parameter refresh validates the complete override map before changing fields or model identity; malformed responses retain the prior editor state.
