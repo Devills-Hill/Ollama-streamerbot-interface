@@ -57,16 +57,20 @@ class DiagnosticsTests(unittest.TestCase):
                     "memory": {"total_bytes": 16000000000, "container_limit_bytes": 8000000000},
                     "gpu": {"available": True, "name": "Example GPU", "memory_mb": 8192,
                             "uuid": "private-gpu-uuid", "source": "host preflight"},
-                }, "desired": {"backend_mode": "cuda", "gpu_layers": 20},
-                    "applied": {"backend_mode": "cuda", "gpu_layers": 10},
+                }, "desired": {"backend_mode": "cuda", "gpu_layers": 20,
+                    "inference_gpu_uuids": ["private-desired-gpu-uuid"]},
+                    "applied": {"backend_mode": "cuda", "gpu_layers": 10,
+                    "inference_gpu_uuids": ["private-applied-gpu-uuid"]},
                     "restart_required": True},
             )
             self.assertEqual(result["hardware"]["gpu_memory_mb"], 8192)
+            self.assertEqual(result["hardware"]["desired_inference"]["gpu_layers"], 20)
+            self.assertEqual(result["hardware"]["applied_inference"]["gpu_layers"], 10)
             self.assertTrue(result["hardware"]["restart_required"])
             self.assertEqual(result["components"]["chatbot_runtime"]["context_messages"], 8)
             encoded = json.dumps(result)
             self.assertNotIn("secret-model-name", encoded)
-            self.assertNotIn("private-gpu-uuid", encoded)
+            self.assertNotIn("private-gpu-uuid", encoded)\n            self.assertNotIn("private-desired-gpu-uuid", encoded)\n            self.assertNotIn("private-applied-gpu-uuid", encoded)
 
     def test_diagnostics_include_aggregate_inference_metrics_without_private_data(self):
         with tempfile.TemporaryDirectory() as directory:
