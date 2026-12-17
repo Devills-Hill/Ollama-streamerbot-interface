@@ -1,3 +1,9 @@
+### December 17, 2026 — Event-reaction character-card parity
+
+- [x] Inject the active saved character profile and owner custom instructions into event-reaction prompts, as already done for addressed chat replies.
+- [x] Apply the same configured curiosity, humour, enthusiasm, sarcasm, friendliness and eccentricity traits to event reactions.
+- [ ] Operator acceptance remains pending: edit the active character card, trigger an enabled event and confirm the reaction uses the updated character voice. No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Allow first-time inference apply before an override exists
 
 - [x] Delay adding `runtime/inference.override.yml` to `COMPOSE_FILE` until after the helper has read backend settings and generated that file; initial backend reads now use the base Compose definition.
