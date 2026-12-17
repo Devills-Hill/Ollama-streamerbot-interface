@@ -1,3 +1,8 @@
+## Unreleased — v1.1 viewer-memory refresh accessibility
+
+- Viewer profile, digest and fact/provenance result regions now expose `aria-busy` throughout refresh requests and clear it on success, failure and invalid input, while retaining the last successful data.
+- Dashboard asset version: `20261217-39`.
+
 ## Unreleased — v1.1 disabled-control cascade cleanup
 
 - Removed the obsolete low-opacity disabled-button declaration; the final shared disabled-control treatment remains responsible for readable disabled text, surface and border.
