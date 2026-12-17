@@ -1,3 +1,9 @@
+### December 17, 2026 — Dashboard script loading correction
+
+- [x] Fix the literal escaped newline accidentally introduced between dashboard telemetry declarations; this caused a JavaScript parse error and prevented the dashboard application from initializing.
+- [x] Increment the dashboard asset cache version so browsers request the corrected script rather than reusing a cached copy.
+- [ ] Runtime/browser acceptance remains pending; no tests, builds or browser checks were run.
+
 ### December 17, 2026 — GPU monitor Compose mount correction
 
 - [x] Correct the GPU monitor volume declaration so the host `/proc` read-only mount is a separate Compose volume entry, not a literal escaped newline in the bind specification.
