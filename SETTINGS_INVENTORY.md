@@ -213,3 +213,7 @@ Companion → Persistent curiosity & open interests is the sole editor for owner
 ### V1.2 viewer profile editor ownership and save state
 
 Companion → Viewer profile editor is the canonical editor for owner-authored viewer notes keyed by numeric Twitch user ID. Saved records can be selected and loaded into the editor; edits remain local until saved. The editor tracks dirty state, confirms before refreshing or switching profiles over unsaved changes, validates numeric IDs and distinguishes confirmed save/delete operations from failures. Retained conversation digests, timeline and fact provenance remain separate read-only/history workflows, not duplicate editors for the same notes.
+
+### V1.2 retained viewer-history request consistency
+
+Companion → Long-term conversation digests, Viewer conversation timeline and Viewer profile facts & source provenance remain inspection/history surfaces, not competing editors. Each view uses latest-request-wins handling so an older overlapping response cannot replace newer results; failed refreshes preserve the last displayed data. Functional race-condition validation remains deferred.
