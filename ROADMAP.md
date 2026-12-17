@@ -3727,3 +3727,12 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 
 
 > December 17, 2026 V1.2 automatic backup schedule editor: added a saved baseline, unsaved-state feedback, disabled no-op saves, confirmation before discarding changes on refresh, protection for edits made during an in-flight load/save, and explicit server-response validation before reporting a schedule save as successful. Backup inventory refresh is separated from schedule persistence feedback. Static source review only; tests/build/browser/runtime validation remain deferred.
+
+
+### December 17, 2026 — V1.2 configuration profile editor save/apply clarity
+
+- Added a saved baseline and explicit unsaved-draft state for the profile name and import/export JSON editor, including new-profile drafts.
+- Refreshing the profile list, switching/reloading a saved profile, deleting, duplicating, updating or exporting now protects local edits with a discard confirmation where the action replaces the editor. Failed profile reads preserve the previous editor contents; stale overlapping profile loads cannot replace the current selection.
+- Clarified that Save current as new and Update selected capture the current live configuration; editing the JSON text alone does not mutate a stored profile. Import JSON is the explicit path for creating a saved profile from edited JSON.
+- Distinguished saved-profile creation/update from applying a saved profile to current settings. Apply validates its preview and server acknowledgement, refreshes the read-only configuration overview independently, and does not claim that services were restarted. Local name/JSON drafts remain separate from apply.
+- Static source review only. No tests, builds, browser checks, runtime validation, deployments or GitHub Actions were run; V1.2 acceptance remains open.
