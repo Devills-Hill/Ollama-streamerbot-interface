@@ -21,7 +21,8 @@ import uuid
 from datetime import datetime, timezone
 # Tkinter is optional for importing the legacy compatibility module. The
 # production web runtime and headless tests must not require a system Tcl/Tk
-# installation. Keep GUI construction fail-closed when Tk is unavailable.
+# installation. The desktop launcher is retired; these classes remain only
+# until legacy regression tests have been migrated to the headless modules.
 try:
     import tkinter as tk
     from tkinter import filedialog, messagebox, ttk
@@ -34,9 +35,8 @@ except (ImportError, OSError) as exc:
     class _TkUnavailable:
         def __init__(self, *args, **kwargs):
             raise RuntimeError(
-                "The legacy desktop interface requires Python Tkinter and the "
-                "system Tcl/Tk libraries. Use the browser-based web interface "
-                "or install the operating-system Tk package to launch desktop mode."
+                "The LocalCast AI desktop interface has been retired. "
+                "Use the Docker/browser dashboard instead; see README.md."
             ) from _TK_IMPORT_ERROR
 
     class _TkNamespace:
