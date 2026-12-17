@@ -1628,3 +1628,13 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Replace retired prototype identity and model/thread names in headless runtime contract fixtures.
 - [ ] Migrate compatibility event/lifecycle contracts before retiring the legacy module. Remaining CSS cascade consolidation and all validation/visual acceptance remain postponed.
 - [x] Add an unexecuted Docker source contract for headless runtime policy dependencies, including the shared proactive policy and chat routing.
+
+### December 17, 2026 — Legacy runtime retirement and policy/test migration
+
+- [x] Replace the unused compatibility chatbot module with a retired-entrypoint notice; production remains the web/headless runtime.
+- [x] Remove obsolete lifecycle tests tied only to the retired runtime; production headless lifecycle, stale-generation and queue contracts remain in the headless suite.
+- [x] Move event classification/summary, chat eligibility/reply-target and event-count contracts onto extracted policy modules.
+- [x] Extract pure owner-defined community milestone parsing and activation, with unexecuted contracts.
+- [x] Delegate headless chat chunking to the shared bounded word-aware helper and add the helper to Docker image contents.
+- [x] Update migration documentation while preserving the one-time desktop data migration.
+- [ ] Docker identifier migration design and remaining CSS consolidation are still open. No tests, builds or browser checks were run.
