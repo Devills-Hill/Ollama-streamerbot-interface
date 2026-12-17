@@ -15,6 +15,8 @@ async function api(path,options={}){
  }finally{window.clearTimeout(timeout)}
 }
 
+window.LocalCastModelManager.configure({api,getElement:$,announceStatus});
+
 function activateWorkspacePanel(id){
  const target=document.getElementById(id);
  if(!target||!target.hasAttribute("data-workspace-panel"))return;
