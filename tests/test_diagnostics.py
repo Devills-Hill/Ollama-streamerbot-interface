@@ -152,8 +152,13 @@ class DiagnosticsTests(unittest.TestCase):
                 },
                 llama={"connected": True, "reachable": True, "state": "ready", "models": []},
                 streamerbot={"connected": True, "target": "host:8080"},
-                capabilities={"status": "ready", "capabilities": {}},
+                capabilities={"status": "ready", "capabilities": {
+                    "GetInfo": {"status": "ok"},
+                    "private name with spaces": {"status": "secret-status"},
+                    "BadName": {"status": {"unexpected": "object"}},
+                }},
                 data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
+                analytics={"period_days": {"unexpected": "object"}, "totals": {}},
             )
             runtime = result["components"]["chatbot_runtime"]
             self.assertEqual(runtime["handled_events"], 0)
@@ -163,6 +168,8 @@ class DiagnosticsTests(unittest.TestCase):
             self.assertEqual(runtime["context_characters"], 0)
             self.assertEqual(runtime["stream_memory_topics"], 0)
             self.assertEqual(runtime["transcript_bytes"], 2048)
+            self.assertEqual(result["inference_metrics"]["period_days"], 14)
+            self.assertEqual(result["components"]["streamerbot_capabilities"]["endpoints"], {"GetInfo": "ok"})
 
 
 
