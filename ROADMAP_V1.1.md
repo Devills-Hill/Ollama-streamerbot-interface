@@ -1,3 +1,9 @@
+### December 17, 2026 — Recheck proactive permissions at the delivery boundary
+
+- [x] Re-read durable settings after proactive inference and immediately before public delivery; do not rely on the pre-inference settings snapshot.
+- [x] Require proactive output, chat output and stream memory to remain enabled, and fail closed if any retained event context is no longer enabled under both On and React; also recheck emergency stop.
+- [ ] Runtime race/regression acceptance remains deferred. No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Validate model search responses before replacing state
 
 - [x] Require a well-formed model result array and discard malformed entries before changing the current repository/file selection.
