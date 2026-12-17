@@ -1,3 +1,10 @@
+### December 17, 2026 — Verify persisted event reaction controls
+
+- [x] Add an API-level regression that saves master event reactions, the Streamer.bot On subscription, the React selection and a 900-second per-event cooldown through the bulk settings endpoint.
+- [x] Re-read the persisted file through the production safe-settings loader and assert all four controls survive unchanged.
+- [x] Assert the cooldown setting inventory reports the next-event apply contract.
+- [ ] Execute focused event/runtime/webapp tests and the complete suite; run browser and live Streamer.bot acceptance. These remain unverified and are not represented as complete.
+
 ### December 17, 2026 — Align runtime event fixtures with current permission model
 
 - [x] Migrate legacy global cooldown/hourly-cap fixtures to `event_reaction_cooldowns_json`.
