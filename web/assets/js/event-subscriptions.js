@@ -97,7 +97,7 @@ function renderSubscriptions(){
    responseCheckbox.checked=responding[source.toLowerCase()]?responding[source.toLowerCase()].has(name):false;responseCheckbox.setAttribute("aria-label","Allow an AI reaction to "+name+" from "+source+"; requires listening to be enabled");
    const textWrap=document.createElement("span");const title=document.createElement("strong");title.className="event-name";title.textContent=name;
    const description=document.createElement("small");description.className="event-description";description.textContent=window.LocalCastEventGuidance.describeStreamerBotEvent(name);
-   const dependencyHelp=document.createElement("small");dependencyHelp.className="event-dependency-help";dependencyHelp.textContent="Turn on Listen to enable React for this event.";dependencyHelp.hidden=checkbox.checked;
+   const dependencyHelp=document.createElement("small");dependencyHelp.className="event-dependency-help";dependencyHelp.id="event-react-dependency-"+eventItem.dataset.eventKey;dependencyHelp.textContent="Turn on Listen to enable React for this event.";dependencyHelp.hidden=checkbox.checked;responseCheckbox.setAttribute("aria-describedby",dependencyHelp.id);
    const reactionTooltip=window.LocalCastEventGuidance.describeEventReaction(source,name);title.title=reactionTooltip;description.title=reactionTooltip;
    checkbox.title="Subscribe to "+source+" / "+name+". "+window.LocalCastEventGuidance.describeStreamerBotEvent(name);
    responseCheckbox.title="Allow the bot to react to "+source+" / "+name+". "+reactionTooltip;
