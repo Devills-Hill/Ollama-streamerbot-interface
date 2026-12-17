@@ -15,6 +15,7 @@ class DesktopRetirementTests(unittest.TestCase):
         source = (ROOT / "streamerbot_ai.py").read_text(encoding="utf-8")
         self.assertIn("The LocalCast AI desktop interface has been retired.", source)
         self.assertNotIn("App().mainloop()", source)
+        self.assertNotIn("install the operating-system Tk package", source)
 
     def test_production_image_uses_only_the_web_entrypoint(self):
         dockerfile = (ROOT / "Dockerfile").read_text(encoding="utf-8")
