@@ -439,10 +439,12 @@ async function refreshViewers({discard=false}={}){
  finally{output.setAttribute("aria-busy","false");$("viewer-refresh").disabled=false}
 }
 
+let viewerDigestLoadRequest=0;
 async function refreshViewerDigests(){
+ const requestId=++viewerDigestLoadRequest;
  const root=$("digest-list"),fragment=document.createDocumentFragment(),hadPrevious=Boolean(root.childElementCount),openViewers=new Set(Array.from(root.querySelectorAll("details[data-viewer-id][open]"),item=>item.dataset.viewerId));root.setAttribute("aria-busy","true");announceStatus("digest-status","Loading…");
  try{
-  const result=await api("/api/v1/viewer-digests");const digests=result&&result.digests;if(!digests||typeof digests!=="object"||Array.isArray(digests)||Object.values(digests).some(items=>!Array.isArray(items))||Object.values(digests).some(items=>items.some(item=>!item||typeof item.content!=="string")))throw new Error("The viewer-digest response has an invalid shape.");let count=0;
+  const result=await api("/api/v1/viewer-digests");if(requestId!==viewerDigestLoadRequest)return;const digests=result&&result.digests;if(!digests||typeof digests!=="object"||Array.isArray(digests)||Object.values(digests).some(items=>!Array.isArray(items))||Object.values(digests).some(items=>items.some(item=>!item||typeof item.content!=="string")))throw new Error("The viewer-digest response has an invalid shape.");let count=0;
   const viewerIds=Object.keys(digests).sort();
   if(!viewerIds.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="No long-term conversation digests have been created yet.";fragment.appendChild(empty)}
   viewerIds.forEach(userId=>{
@@ -461,20 +463,22 @@ async function refreshViewerDigests(){
   });
   root.replaceChildren(fragment);
   announceStatus("digest-status",count+" excerpt(s) across "+Object.keys(digests).length+" viewer(s).");
- }catch(e){announceStatus("digest-status",e.message+(hadPrevious?" The previous digest list remains displayed.":""))}finally{root.setAttribute("aria-busy","false")}
+ }catch(e){if(requestId===viewerDigestLoadRequest)announceStatus("digest-status",e.message+(hadPrevious?" The previous digest list remains displayed.":""))}finally{if(requestId===viewerDigestLoadRequest)root.setAttribute("aria-busy","false")}
 }
 async function updateDigestItem(userId,index,action,content){
  try{const payload={user_id:userId,index,action};if(content!==undefined)payload.content=content;await api("/api/v1/viewer-digests/item",{method:"POST",body:JSON.stringify(payload)});await refreshViewerDigests()}
  catch(e){announceStatus("digest-status",e.message)}
 }
 $("digest-refresh").onclick=refreshViewerDigests;
+let viewerTimelineLoadRequest=0;
 async function loadViewerTimeline(){
+ const requestId=++viewerTimelineLoadRequest;
  const userId=$("timeline-user-id").value.trim();const query=$("timeline-query").value.trim();
  const root=$("timeline-list"),fragment=document.createDocumentFragment(),hadPrevious=Boolean(root.childElementCount);root.setAttribute("aria-busy","true");announceStatus("timeline-status","Loading retained conversation turns and context preview…");
  if(!/^[0-9]{1,32}$/.test(userId)){announceStatus("timeline-status","Enter a numeric Twitch user ID.");root.setAttribute("aria-busy","false");return}
  try{
   const params=new URLSearchParams({user_id:userId});if(query)params.set("q",query);
-  const data=await api("/api/v1/viewer-history?"+params.toString());
+  const data=await api("/api/v1/viewer-history?"+params.toString());if(requestId!==viewerTimelineLoadRequest)return;
   if(!data||!Array.isArray(data.messages)||data.messages.some(item=>!item||typeof item.content!=="string"))throw new Error("The conversation timeline response has an invalid shape.");
   const visibleMessages=data.messages.filter(item=>!query||item.content.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
   visibleMessages.forEach(item=>{
@@ -486,16 +490,18 @@ async function loadViewerTimeline(){
   else if(!visibleMessages.length){const empty=document.createElement("p");empty.textContent="No timeline turns match that search text.";fragment.appendChild(empty)}
   root.replaceChildren(fragment);$("timeline-preview").textContent=data.context_preview||"No matching older context was selected for this query.";
   announceStatus("timeline-status","Loaded "+visibleMessages.length+" matching turn(s) from "+data.messages.length+" retained turn(s).");
- }catch(e){announceStatus("timeline-status","Timeline unavailable: "+e.message+(hadPrevious?" The previous timeline remains displayed.":""))}finally{root.setAttribute("aria-busy","false")}
+ }catch(e){if(requestId===viewerTimelineLoadRequest)announceStatus("timeline-status","Timeline unavailable: "+e.message+(hadPrevious?" The previous timeline remains displayed.":""))}finally{if(requestId===viewerTimelineLoadRequest)root.setAttribute("aria-busy","false")}
 }
 $("timeline-load").onclick=loadViewerTimeline;
+let viewerFactsLoadRequest=0;
 async function loadViewerFacts(){
+ const requestId=++viewerFactsLoadRequest;
  const userId=$("facts-user-id").value.trim();const query=$("facts-query").value.trim();
  const root=$("facts-list"),fragment=document.createDocumentFragment(),hadPrevious=Boolean(root.childElementCount);root.setAttribute("aria-busy","true");announceStatus("facts-status","Loading…");
  if(!/^[0-9]{1,32}$/.test(userId)){announceStatus("facts-status","Enter a numeric Twitch user ID.");root.setAttribute("aria-busy","false");return}
  try{
   const params=new URLSearchParams({user_id:userId});if(query)params.set("q",query);
-  const data=await api("/api/v1/viewer-facts?"+params.toString());
+  const data=await api("/api/v1/viewer-facts?"+params.toString());if(requestId!==viewerFactsLoadRequest)return;
   if(!data||!Array.isArray(data.facts)||!data.profile||typeof data.profile!=="object")throw new Error("The viewer-facts response has an invalid shape.");
   const profile=document.createElement("section");profile.className="card";
   const heading=document.createElement("h3");heading.textContent="Current profile values";profile.appendChild(heading);
@@ -511,7 +517,7 @@ async function loadViewerFacts(){
   });
   if(!data.facts.length){const empty=document.createElement("p");empty.textContent="No provenance records match. Legacy facts may predate provenance tracking.";facts.appendChild(empty)}
   fragment.appendChild(facts);root.replaceChildren(fragment);announceStatus("facts-status","Inspected viewer "+userId+".");
- }catch(e){announceStatus("facts-status",e.message+(hadPrevious?" The previous facts remain displayed.":""))}finally{root.setAttribute("aria-busy","false")}
+ }catch(e){if(requestId===viewerFactsLoadRequest)announceStatus("facts-status",e.message+(hadPrevious?" The previous facts remain displayed.":""))}finally{if(requestId===viewerFactsLoadRequest)root.setAttribute("aria-busy","false")}
 }
 $("facts-load").onclick=loadViewerFacts;
 
