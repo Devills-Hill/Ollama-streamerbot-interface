@@ -2,7 +2,6 @@
 
 import re
 
-@staticmethod
 def split_chat_message(message: str, max_chars: int = 450) -> list[str]:
     """Split chat output into conservative, word-aware platform-sized messages."""
     if isinstance(max_chars, bool) or not isinstance(max_chars, int) or not 1 <= max_chars <= 500:
