@@ -1,3 +1,9 @@
+### December 17, 2026 — Static UI contract and cascade re-audit
+
+- [x] Current source has 394 unique static IDs, zero duplicates, all 23 `aria-describedby` references resolved, all 289 distinct direct app-controller ID references resolved, and all five static disabled controls described.
+- [x] Current stylesheet has 408 rule blocks, 23 repeated selector families and zero exact duplicate selector/declaration rules. Remaining repeated families are context/media/state variants; merging them without a rendered baseline risks changing the cascade. Details are in `web/ASSETS.md`.
+- [ ] UI-02 rendered cascade acceptance and UI-06 dynamic DOM/focus/keyboard/contrast/screen-reader acceptance remain open; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Reduce long Memory workspace scrolling
 
 - [x] Bound viewer records, timeline and fact/provenance output in viewport-relative scroll regions.
