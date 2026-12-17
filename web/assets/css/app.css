@@ -470,3 +470,13 @@ button:disabled{transform:none}
 
 /* Installed version label in the sidebar brand. */
 .sidebar-brand-copy{display:flex;min-width:0;flex-direction:column;gap:3px}.sidebar-brand-copy>strong{line-height:1.2}.sidebar-brand-copy>small{line-height:1.3}.sidebar-brand-copy .sidebar-app-version{color:#8f8f8f;font-size:.66rem;font-weight:650;letter-spacing:.035em}
+
+
+/* Diagnostics: present recovery guidance before optional technical detail. */
+#diagnostics-guidance{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px;margin:16px 0}
+.diagnostics-guidance-item{min-width:0;padding:14px;border:1px solid var(--ui-border,#343434);border-radius:12px;background:var(--ui-surface-raised,#202020)}
+.diagnostics-guidance-item h3{margin:0 0 7px;font-size:1rem}
+.diagnostics-guidance-item p{margin:0 0 12px;line-height:1.5}
+.diagnostics-technical-details{margin-top:12px;border-top:1px solid var(--ui-border,#343434);padding-top:12px}
+.diagnostics-technical-details>summary{cursor:pointer;font-weight:700}
+.diagnostics-technical-details pre{max-height:60vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
