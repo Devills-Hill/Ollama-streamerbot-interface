@@ -1,3 +1,9 @@
+### December 17, 2026 — Resilient character, prompt and hardware refreshes
+
+- [x] Validate character library/profile/version, profile-template and prompt-draft responses before changing visible controls.
+- [x] Preserve previous GPU telemetry and hardware selection/report when refreshes fail or return malformed data.
+- [x] Correctly select newly created profiles after list refresh; refresh assets to `20261217-42`. Browser/operator acceptance remains deferred.
+
 ### December 17, 2026 — Non-destructive profile/settings refresh
 
 - [x] Preserve unsaved advanced-setting edits and reset selections when inventory refresh is requested; only the successful save path bypasses this guard.
