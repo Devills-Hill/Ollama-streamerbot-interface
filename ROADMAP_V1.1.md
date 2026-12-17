@@ -1271,12 +1271,12 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Keep Tkinter out of the production Docker image and Python runtime requirements.
 - [x] Review and retain the one-time, source-preserving desktop settings/model importer; it replaces the destination settings file, so existing Docker data must be backed up first. Remove obsolete fixed-GPU instructions and the former hard-coded login fallback.
 - [x] Document the supported Docker-only application and the retained one-time migration path.
-- [ ] Migrate tests/domain helpers off `streamerbot_ai.py`, then remove the remaining headless compatibility module.
+- [x] Migrate tests/domain helpers off `streamerbot_ai.py` and retire the legacy module to a notice-only entrypoint; `headless_runtime.py` remains the supported production runtime.
 - [x] Add source-level retirement regression coverage for the installer, launcher, Docker entrypoint and retained migration path; tests have not been run.
-- [ ] Finish the repository-wide stale-reference audit and migrate historical documentation where appropriate.
+- [ ] Finish the repository-wide stale-reference audit across historical documentation and internal compatibility keys; preserve upgrade-sensitive storage/environment aliases where required.
 - [x] Preserve persistent Docker volumes and original desktop settings/model files.
 
-**Status:** The desktop GUI, Tkinter imports and installation paths are removed. The compatibility module remains temporarily as headless code because regression tests still import its domain helpers. `migrate-desktop.sh` remains as a deliberate one-time data-compatibility path; it replaces destination settings and requires a backup of existing Docker data. No tests, builds, deployment or GitHub Actions were run.
+**Status (superseded by the December 17 runtime-retirement entry below):** The desktop GUI, Tkinter imports and installation paths are removed. `streamerbot_ai.py` is now a notice-only retired entrypoint; the supported production runtime is `webapp.py` plus `headless_runtime.py`. `migrate-desktop.sh` remains as a deliberate one-time data-compatibility path; it replaces destination settings and requires a backup of existing Docker data. No tests, builds, deployment or GitHub Actions were run.
 
 ### December 16, 2026 — README documentation overhaul
 
