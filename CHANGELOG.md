@@ -63,3 +63,5 @@ This release is under development on `develop`. It is not a production release u
 - Disable CUDA selection until hardware discovery confirms GPU availability and explain automatic hardware-control locking.
 
 - Routed llama readiness state through the shared status helper without announcing each periodic refresh; retained visible GPU telemetry outside live announcements.
+
+- Added accessible explanations for disabled GGUF download and setup actions, and connected manual hardware controls to their automatic/CUDA guidance.
