@@ -1,3 +1,9 @@
+### December 17, 2026 — Allow first-time inference apply before an override exists
+
+- [x] Delay adding `runtime/inference.override.yml` to `COMPOSE_FILE` until after the helper has read backend settings and generated that file; initial backend reads now use the base Compose definition.
+- [x] Preserve the generated explicit llama.cpp command for the requested configuration and rollback path.
+- [ ] Operator acceptance remains outstanding: rerun apply and confirm model lookup, override generation and the requested context on the running llama.cpp container. No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Read model selection through the dashboard's storage contract
 
 - [x] Make the host inference-apply helper call the backend's canonical `current_model_selection()` function instead of assuming the selection file lives at a hard-coded `/data/model-selection.json` path.
