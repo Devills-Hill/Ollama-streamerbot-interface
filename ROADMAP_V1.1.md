@@ -1,3 +1,15 @@
+### December 17, 2026 — System workspace response contracts and transactional refreshes
+
+- [x] Analytics now validates the report envelope before changing displayed totals, daily output or the enabled setting; failed/malformed refreshes retain the last successful report.
+- [x] Backup inventory validates each entry before replacing the list; malformed data cannot clear a working inventory.
+- [x] Configuration overview validates its response and renders into a detached fragment before committing; failed refreshes preserve the previous overview and expose `aria-busy` while loading.
+- [x] Advanced settings inventory and compatibility warnings are validated together before replacing the inventory; pending edits are not discarded on failed refresh, and the workspace exposes `aria-busy`.
+- [x] Profiles, permissions and backup schedule refreshes now validate response shapes before changing controls; profile lists are assembled off-DOM and failed refreshes preserve prior selections.
+- [x] Diagnostics, capability inventory and setup preflight validate response structure before replacing visible results. Setup checklist is built off-DOM, keeps the previous checklist on failure and announces loading state.
+- [x] Corrected setup loading-state target to the actual `setup-wizard` workspace panel.
+- [x] Dashboard asset cache refreshed to `20261217-40`.
+- [ ] Remaining source-level UI audit and all runtime/browser/keyboard/screen-reader acceptance remain open. No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Announce viewer-memory refresh activity
 
 - [x] Expose `aria-busy` on viewer profile, digest and fact/provenance results while their requests are active; clear it in every success, failure and invalid-input path.
