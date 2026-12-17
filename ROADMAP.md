@@ -2761,3 +2761,10 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 - [x] Replace 16 exact repeated surface/accent/status colour literals with their identical existing design-token references.
 - [x] Preserve CSS rule order, specificity, media queries and computed colour values.
 - [ ] Differing selector override chains remain open for visual acceptance; no broad cascade rewrite was attempted without browser review.
+
+### December 17, 2026 — Announcement and hardware control refinements
+
+- [x] Avoid repeated identical screen-reader announcements during periodic dashboard refreshes.
+- [x] Keep rapidly refreshed GPU telemetry visible without treating its summary as a live announcement.
+- [x] Keep CUDA unavailable until hardware discovery confirms a supported GPU and explain why controls are locked.
+- [x] Add source-contract coverage; no tests or browser checks were run.
