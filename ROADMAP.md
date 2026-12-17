@@ -1,3 +1,5 @@
+> December 17, 2026 V1.2 model and timeout ownership: moved the optional llama-server model identifier to Downloaded models and global inference request timeout to Hardware & inference settings, each with a dedicated save action and dirty-state feedback. The Companion editor no longer groups them with personality defaults. Static source review only; validation remains deferred.
+
 > December 17, 2026 V1.2 Companion conversation ownership: the Personality & response defaults editor now saves conversation context and pending-reply queue limits with range validation and the same dirty-state protection as personality/global response defaults. Model selection and inference timeout remain under audit. Static source review only; validation remains deferred.
 
 > December 17, 2026 V1.2 legacy reset ownership correction: removed the old combined Streamer.bot defaults reset because it wrote Companion, inference and Stream-owned settings together, bypassing their canonical editors and saved-state tracking. Remaining legacy ownership migration is tracked in ROADMAP_V1.2.md. Static source review only; functional validation remains deferred.
