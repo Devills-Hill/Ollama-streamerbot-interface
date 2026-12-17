@@ -53,6 +53,14 @@ class DesktopRetirementTests(unittest.TestCase):
         self.assertNotIn("container_name: saint-nr5-web", compose)
         self.assertNotIn("container_name: saint-nr5-llama", compose)
 
+    def test_startup_and_inference_scripts_use_localcast_container_names(self):
+        startup = (ROOT / "docker-up.sh").read_text(encoding="utf-8")
+        inference = (ROOT / "docker-apply-inference.sh").read_text(encoding="utf-8")
+        self.assertIn("localcast-ai-llama", startup)
+        self.assertIn("localcast-ai-llama", inference)
+        self.assertNotIn("saint-nr5-llama", startup)
+        self.assertNotIn("saint-nr5-llama", inference)
+
     def test_release_updater_accepts_old_backend_name_during_transition(self):
         deploy = (ROOT / "docker-deploy.sh").read_text(encoding="utf-8")
         self.assertIn('BACKEND_CONTAINER="localcast-ai-web"', deploy)
