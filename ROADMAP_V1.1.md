@@ -1,3 +1,10 @@
+### December 17, 2026 — Strengthen duplicate Streamer.bot event suppression
+
+- [x] Keep explicit provider event/message IDs as the preferred deduplication identity.
+- [x] When an event family has no provider ID, use Streamer.bot's original envelope timestamp plus a canonical payload fingerprint; do not guess identity from message text or payload alone.
+- [x] Preserve distinct events sharing a timestamp when their payloads differ, bound fingerprint input size, and log suppressed duplicates.
+- [ ] Unit/runtime regression tests and live Streamer.bot replay/reconnect acceptance remain pending. No tests, builds, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Per-event reaction cooldowns replace hourly cap
 
 - [x] Add a persisted cooldown in seconds for each Streamer.bot source/event pair, shown beside that event's reaction prompt and visible only when both On and React are enabled.
