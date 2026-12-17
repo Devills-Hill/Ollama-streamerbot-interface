@@ -1501,3 +1501,10 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Extract pure mention/reply trigger decisions into `chat_trigger_policy.py`; queue insertion and runtime activity tracking remain in the compatibility handler.
 - [x] Preserve reply-to-bot versus reply-to-viewer distinction and exact mention matching; add unexecuted contract coverage.
 - [ ] Continue lifecycle/queue orchestration decomposition and compatibility import migration. Validation remains postponed.
+
+### December 17, 2026 — Stream-session lifecycle extraction
+
+- [x] Extract compatibility stream-session reset/disconnect coordination while retaining queue ownership and generation invalidation in the runtime.
+- [x] Extract the Docker runtime's transient stream-context reset into `headless_stream_lifecycle.py`; conversation history is cleared only when the existing explicit flag requests it.
+- [x] Add unexecuted lifecycle contracts for both layers.
+- [ ] Continue the production runtime's connection-state and queue/event orchestration decomposition. Validation remains postponed.
