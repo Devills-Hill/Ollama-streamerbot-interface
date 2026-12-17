@@ -1,3 +1,9 @@
+## Unreleased — v1.1 analytics refresh feedback
+
+- Expose the analytics workspace's loading state, prevent overlapping refresh requests, and preserve the last successful report with explicit stale-data messaging if a refresh fails.
+- Keep CSV export tied to the last successfully rendered report.
+- Refresh the shared dashboard asset version to `20261217-29`.
+
 ## Unreleased — v1.1 settings search accessibility
 
 - Correct the settings search combobox so keyboard navigation retains input focus and exposes the active listbox option through `aria-activedescendant`.
