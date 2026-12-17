@@ -1,3 +1,9 @@
+### December 17, 2026 — Announce viewer-memory refresh activity
+
+- [x] Expose `aria-busy` on viewer profile, digest and fact/provenance results while their requests are active; clear it in every success, failure and invalid-input path.
+- [x] Keep the prior successful data visible while refreshes run or fail; refresh dashboard assets to `20261217-39`.
+- [ ] Browser and assistive-technology acceptance remains deferred. No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Remove superseded disabled-button opacity styling
 
 - [x] Remove the legacy low-opacity disabled-button declaration that was already overridden by the authoritative final disabled-control rule; disabled text retains its explicit readable foreground, surface and border.
