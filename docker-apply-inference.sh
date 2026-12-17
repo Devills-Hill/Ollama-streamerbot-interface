@@ -21,8 +21,6 @@ read_env() {
   printf '%s' "$value"
 }
 
-command -v nvidia-smi >/dev/null 2>&1 || fail "nvidia-smi is unavailable; no inference container was changed."
-
 HARDWARE_SETTINGS="$(docker compose exec -T backend python -c '
 from pathlib import Path
 from hardware_detection import read_hardware_settings
@@ -33,12 +31,15 @@ IFS='|' read -r HARDWARE_TUNING HARDWARE_MODE HARDWARE_THREADS HARDWARE_GPU_LAYE
 [[ "$HARDWARE_THREADS" =~ ^[0-9]+$ && "$HARDWARE_GPU_LAYERS" =~ ^[0-9]+$ && "$HARDWARE_CONTEXT" =~ ^[0-9]+$ && "$HARDWARE_PARALLEL" =~ ^[1-4]$ ]] || fail "Saved hardware settings are invalid."
 SELECTED_GPU_UUIDS=()
 if [[ -n "${HARDWARE_GPU_UUIDS:-}" ]]; then IFS=',' read -r -a SELECTED_GPU_UUIDS <<< "$HARDWARE_GPU_UUIDS"; fi
-if [[ "$HARDWARE_MODE" == "cuda" && "${#SELECTED_GPU_UUIDS[@]}" -eq 0 ]]; then fail "CUDA mode requires at least one selected GPU."; fi
-HOST_GPU_ROWS="$(nvidia-smi --query-gpu=uuid,name,memory.total --format=csv,noheader,nounits)" || fail "Could not enumerate host GPUs."
-for uuid in "${SELECTED_GPU_UUIDS[@]}"; do
-  [[ "$uuid" =~ ^GPU-[A-Za-z0-9-]+$ ]] || fail "Invalid selected GPU UUID."
-  grep -Fq "$uuid," <<< "$HOST_GPU_ROWS" || fail "Selected GPU $uuid is not available on the host. Refresh detection and save a new selection."
-done
+if [[ "$HARDWARE_MODE" == "cuda" ]]; then
+  [[ "${#SELECTED_GPU_UUIDS[@]}" -gt 0 ]] || fail "CUDA mode requires at least one selected GPU."
+  command -v nvidia-smi >/dev/null 2>&1 || fail "nvidia-smi is unavailable; no inference container was changed."
+  HOST_GPU_ROWS="$(nvidia-smi --query-gpu=uuid,name,memory.total --format=csv,noheader,nounits)" || fail "Could not enumerate host GPUs."
+  for uuid in "${SELECTED_GPU_UUIDS[@]}"; do
+    [[ "$uuid" =~ ^GPU-[A-Za-z0-9-]+$ ]] || fail "Invalid selected GPU UUID."
+    grep -Fq "$uuid," <<< "$HOST_GPU_ROWS" || fail "Selected GPU $uuid is not available on the host. Refresh detection and save a new selection."
+  done
+fi
 mkdir -p runtime
 
 # Override the Compose command with fully explicit, validated values. This
