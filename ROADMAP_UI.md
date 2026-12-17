@@ -85,7 +85,8 @@
 - [x] Standardise top-level workspace heading, introductory copy and content spacing through shared panel rules while retaining System's contextual intro.
 - [x] Apply shared heading, card, action-row and responsive event-catalog layout rules; workspace-specific grids remain intact.
 - [x] Reinforce the existing primary/secondary button hierarchy and consistent secondary action treatment.
-- [ ] Finish a full pass over empty/loading/success/warning/error states across all workspaces; shared polite status handling is now available, but not every legacy status renderer has been migrated.
+- [x] Route ID-addressed status renderers and event-catalog/connection feedback through the shared polite announcement helper; preserve non-announced high-frequency telemetry/download progress.
+- [ ] Finish a full pass over empty/loading/success/warning/error states across all workspaces; result and validation renderers still need review.
 - [x] Standardise consequential-action confirmation with one accessible dialog; explain consequences, style destructive confirmation distinctly, and retain typed confirmation for high-impact operations.
 - **Acceptance:** Shared patterns look and behave consistently across all workspaces without flattening genuinely different workflows.
 
@@ -102,7 +103,8 @@
 - [ ] Audit all form controls for persistent visible labels and meaningful accessible names.
 - [x] Add explicit accessible names to the visible search, model-selection, JSON-transfer, token and character-version controls that previously lacked one.
 - [ ] Complete keyboard-only navigation and focus-order review for every workspace; visible focus styling and keyboard-operable event controls are implemented.
-- [ ] Migrate every dynamic status/validation/loading/result renderer to the shared polite announcement helper; event catalog and connection status now expose live announcements.
+- [x] Migrate all ID-addressed dynamic status renderers plus event-catalog and connection-state messages to the shared polite announcement helper; 209 direct status assignments were routed through it. High-frequency download progress and GPU telemetry are deliberately excluded.
+- [ ] Review remaining result, validation and loading renderers that are not ID-addressed status fields.
 - [x] Add polite atomic status semantics to the remaining manually updated workspace result regions; high-frequency telemetry/progress values are deliberately excluded to avoid noisy announcements.
 - [ ] Check text, control and focus contrast; do not rely on colour alone to convey state.
 - [ ] Audit all disabled controls for an adjacent/accessible explanation; the event React control now has an explicit accessible name explaining its On dependency.
@@ -352,3 +354,12 @@
 
 - [x] Container naming now reflects LocalCast AI; this does not change dashboard presentation.
 - [ ] UI-02 cascade consolidation remains open. The stylesheet contains ordered legacy and final shell overrides; reordering/removing them without desktop/tablet/mobile visual acceptance could regress the layout. No browser checks were run.
+
+### December 17, 2026 — Shared dashboard status announcements
+
+- [x] Route all 209 ID-addressed status text assignments in app.js through the shared announcement helper.
+- [x] Migrate event-catalog filtering/bulk-action feedback and connection-state status rendering to the same helper.
+- [x] Make shared announcements atomic for assistive technology.
+- [x] Keep rapidly changing download progress and GPU telemetry out of additional live announcements to avoid excessive screen-reader output.
+- [x] Add an unexecuted source contract preventing ID-addressed status updates from bypassing the helper.
+- [ ] Finish the wider result/validation/loading audit and visual/keyboard acceptance. CSS cascade consolidation remains open because the remaining repeated rules have different specificity and media-query behaviour.
