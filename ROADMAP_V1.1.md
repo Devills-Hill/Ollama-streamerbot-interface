@@ -1,3 +1,11 @@
+### December 17, 2026 — Complete additional workspace empty states
+
+- [x] Viewer digests show an explicit empty message when no long-term digest records exist.
+- [x] Capability manager shows an actionable empty state when the manifest contains no capabilities.
+- [x] Advanced settings distinguishes an empty inventory from a filter with no matching settings.
+- [x] Refresh dashboard assets to `20261217-49`.
+- [ ] Browser and assistive-technology acceptance remains deferred. No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Preserve unsaved hardware and template choices
 
 - [x] Hardware detection refresh now compares the visible controls with the last saved desired configuration and refuses to overwrite unsaved inference edits; successful Save explicitly reloads the canonical saved snapshot.
