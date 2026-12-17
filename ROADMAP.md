@@ -2575,3 +2575,10 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 - [x] Preserve exact mention-token matching, reply-target fallback, bot-reply triggering and viewer-reply activity classification; keep compatibility helpers available.
 - [x] Add focused trigger-policy contract coverage without executing it.
 - [ ] Continue separating the remaining stateful event lifecycle and reply-queue orchestration, then migrate production imports before retiring the compatibility module. No tests, builds, browser checks or deployments were run.
+
+### December 17, 2026 — Stream-session lifecycle extraction
+
+- [x] Move the compatibility runtime's stream-session reset and transport-disconnect coordination into `stream_session_lifecycle.py`; keep queue invalidation owned by the runtime.
+- [x] Move the Docker production runtime's transient stream-context reset into `headless_stream_lifecycle.py`; preserve its existing lock and optional conversation-clear behaviour.
+- [x] Add focused lifecycle contract coverage for both runtime layers without executing it.
+- [ ] Continue separating connection-state transitions, queue orchestration and event dispatch in the Docker runtime. Keep generation checks, queue drains and connection-generation guards intact. No tests, builds, browser checks or deployments were run.
