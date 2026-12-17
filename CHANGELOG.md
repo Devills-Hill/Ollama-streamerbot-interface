@@ -49,3 +49,7 @@ This release is under development on `develop`. It is not a production release u
 - Routed 209 ID-addressed dashboard status updates plus event-catalog and connection-state feedback through the shared accessible announcement helper.
 - Made shared status announcements atomic and kept rapidly changing download progress/GPU telemetry out of additional live announcements.
 - Added a source contract for the dashboard status-renderer boundary; tests remain unexecuted.
+
+- Completed the ID-addressed status renderer migration with statement-boundary-aware rewriting; event catalog and connection status now share atomic polite announcements.
+- Kept high-frequency download progress and GPU telemetry out of additional live announcements.
+- Source-inspected visible static controls; only hidden JSON backing textareas lack direct labels.
