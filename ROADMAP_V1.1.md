@@ -1429,3 +1429,11 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Correct stale README navigation instructions to the current **Events & reactions** workspace name.
 - [x] Clarify that `streamerbot_ai.py` is temporary headless compatibility code, not an application entrypoint, and explain the safe one-time data migration boundary.
 - [ ] Finish migrating remaining callers and pure runtime helpers before deleting the compatibility module. Browser and automated validation remain deferred by operator instruction.
+
+
+### December 17, 2026 — Search controller modularisation
+
+- [x] Move global settings/workspace search out of the monolithic dashboard controller into `web/assets/js/settings-search.js`.
+- [x] Keep navigation ownership in the dashboard controller and inject the existing workspace navigation callbacks into the search module.
+- [x] Load the search module explicitly before the dashboard controller and document the asset boundary.
+- [ ] Browser and automated validation remain postponed; do not mark search accepted until the operator resumes testing.
