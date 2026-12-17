@@ -1,3 +1,6 @@
+
+
+> V1.1 carry-over: the inference-context helper copy was corrected in the v1.1 dashboard; see [ROADMAP_V1.1.md](ROADMAP_V1.1.md).
 # LocalCast AI — Version 1.2 Roadmap
 
 **Scope:** A complete usability, navigation and interface-clarity improvement pass. This roadmap captures the UI improvements agreed on December 17, 2026. It is a planning document, not a claim that the features are implemented.
