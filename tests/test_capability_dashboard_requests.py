@@ -2,12 +2,12 @@
 
 import unittest
 
-from streamerbot_ai import Chatbot
+from streamerbot_diagnostics import format_capability_dashboard
 
 
 class CapabilityDashboardRequestStatusTests(unittest.TestCase):
     def test_dashboard_shows_known_request_states(self):
-        rendered = Chatbot.format_capability_dashboard({
+        rendered = format_capability_dashboard({
             "connection": "connected",
             "request_capabilities": {
                 "GetInfo": "supported",
