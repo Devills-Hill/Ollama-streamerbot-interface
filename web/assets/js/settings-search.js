@@ -91,6 +91,7 @@ window.LocalCastSettingsSearch={init:function({activateTab,activateWorkspacePane
   if(!unique.length){const empty=document.createElement("p");empty.className="muted";empty.setAttribute("role","status");empty.textContent="No matching settings or controls found.";root.appendChild(empty)}
  }
  document.getElementById("settings-search").addEventListener("input",refreshSettingsSearch);
+ document.getElementById("settings-search").addEventListener("focus",refreshSettingsSearch);
  document.getElementById("settings-search").setAttribute("aria-controls","settings-search-results");
  document.getElementById("settings-search").setAttribute("aria-autocomplete","list");
  document.getElementById("settings-search").addEventListener("keydown",event=>{
