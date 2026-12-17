@@ -1,3 +1,8 @@
+### December 17, 2026 — Viewer-memory refresh announcements
+
+- [x] Expose `aria-busy` while viewer profiles, digests and fact/provenance are loading and clear it for all outcomes; keep prior results until successful replacement.
+- [x] Refresh dashboard asset cache to `20261217-39`. Browser and assistive-technology acceptance remains deferred.
+
 ### December 17, 2026 — Disabled-control cascade cleanup
 
 - [x] Remove the superseded low-opacity disabled-button declaration; retain the final explicit disabled state with readable text, surface and border.
