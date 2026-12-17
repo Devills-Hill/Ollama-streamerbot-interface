@@ -416,6 +416,14 @@ class WebUIContractTests(unittest.TestCase):
             self.assertIn('aria-atomic="true"', tag)
 
 
+    def test_dashboard_status_renderers_use_shared_announcement_helper(self):
+        self.assertIn("function announceStatus(id,message)", self.app_js)
+        self.assertIn("window.LocalCastUI.announce(node,message)", self.app_js)
+        self.assertNotRegex(self.app_js, r'\\$\\("[a-z0-9-]*status"\\)\\.textContent\\s*=')
+        for excluded in ("model-download-status", "hardware-gpu-telemetry-status", "dashboard-gpu-status"):
+            self.assertIn('"' + excluded + '"', self.app_js)
+        self.assertIn('node.setAttribute("aria-atomic","true")', self.ui_core)
+
 if __name__ == "__main__":
     unittest.main()
 
