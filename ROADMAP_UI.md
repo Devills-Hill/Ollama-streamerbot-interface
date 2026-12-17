@@ -32,7 +32,7 @@
 
 - [x] Replace the legacy hard-coded fictional persona with an original owner-configurable LocalCast AI companion default; character configuration remains the source of truth.
 - [x] Retire the built-in franchise memory-card lookup so unrelated film lore cannot appear in default prompts.
-- [ ] Review the character editor and onboarding copy to ensure they explain owner-controlled identity without implying a fixed default character. No browser or automated validation performed.
+- [x] Update character editor and setup-wizard copy to state that the owner defines the companion identity and that the starting profile is neutral and editable.
 
 ### Implementation work while acceptance is postponed
 
@@ -86,7 +86,7 @@
 - [x] Apply shared heading, card, action-row and responsive event-catalog layout rules; workspace-specific grids remain intact.
 - [x] Reinforce the existing primary/secondary button hierarchy and consistent secondary action treatment.
 - [ ] Finish a full pass over empty/loading/success/warning/error states across all workspaces; shared polite status handling is now available, but not every legacy status renderer has been migrated.
-- [ ] Standardise destructive-action confirmation and explain consequences before execution.
+- [x] Standardise consequential-action confirmation with one accessible dialog; explain consequences, style destructive confirmation distinctly, and retain typed confirmation for high-impact operations.
 - **Acceptance:** Shared patterns look and behave consistently across all workspaces without flattening genuinely different workflows.
 
 ### UI-05 — Improve Events & reactions catalog navigation
@@ -100,8 +100,10 @@
 
 ### UI-06 — Accessibility and interaction audit
 - [ ] Audit all form controls for persistent visible labels and meaningful accessible names.
+- [x] Add explicit accessible names to the visible search, model-selection, JSON-transfer, token and character-version controls that previously lacked one.
 - [ ] Complete keyboard-only navigation and focus-order review for every workspace; visible focus styling and keyboard-operable event controls are implemented.
 - [ ] Migrate every dynamic status/validation/loading/result renderer to the shared polite announcement helper; event catalog and connection status now expose live announcements.
+- [x] Add polite atomic status semantics to the remaining manually updated workspace result regions; high-frequency telemetry/progress values are deliberately excluded to avoid noisy announcements.
 - [ ] Check text, control and focus contrast; do not rely on colour alone to convey state.
 - [ ] Audit all disabled controls for an adjacent/accessible explanation; the event React control now has an explicit accessible name explaining its On dependency.
 - [ ] Complete a full semantic heading/landmark/table/button/link review; navigation landmarks, group labels and current-page state are present.
@@ -311,3 +313,12 @@
 - [x] Extract deterministic transcript policy/record shaping without changing dashboard or API behaviour.
 - [x] Repair the backend Docker source list to include the new helper and existing production runtime policy dependencies.
 - [x] Add unexecuted helper contracts; browser/UI acceptance remains postponed.
+
+### December 17, 2026 — Accessible confirmations and workspace feedback
+
+- [x] Add one reusable native-dialog confirmation surface with accessible title/description, Escape cancellation, focus handling and a distinct destructive-action treatment.
+- [x] Replace all simple `window.confirm()` uses in the dashboard controller; preserve typed confirmations for high-impact operations.
+- [x] Add an explicit confirmation before deleting viewer memory, including the permanent data consequence.
+- [x] Add accessible names to previously unnamed visible model/search/configuration controls and polite atomic status semantics to manually updated workspace result regions.
+- [x] Clarify in the character editor and setup wizard that companion identity is owner-defined and the starting profile is editable.
+- [ ] UI-02 cascade consolidation, the remaining full accessibility audit and all desktop/tablet/mobile visual/browser acceptance remain open. No tests, builds or browser checks were run.
