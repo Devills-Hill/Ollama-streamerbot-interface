@@ -1,3 +1,10 @@
+### December 17, 2026 — Streamer.bot event policy extraction
+
+- [x] Extract reaction-category validation, bounded/sanitized event-type aggregation and stable event-ID hashing into `event_policy.py`.
+- [x] Keep the compatibility methods in `streamerbot_ai.py` as delegates so existing callers retain their interface.
+- [x] Add focused event-policy contract coverage without running it.
+- [ ] Continue moving event dispatch and lifecycle orchestration out of the compatibility module. No tests, builds, browser checks or deployments were run.
+
 ### December 17, 2026 — Proactive-message policy extraction
 
 - [x] Move the pure proactive-message eligibility decision into `proactive_policy.py`; keep the legacy runtime method as a compatibility delegate.
