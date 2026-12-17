@@ -7,7 +7,7 @@ The browser dashboard is served by the Python backend from `web/`. Static assets
 - `index.html` — dashboard structure, navigation and workspace markup.
 - `assets/css/tokens.css` — shared design tokens; load before component styles.
 - `assets/css/app.css` — dashboard shell, workspace components and responsive rules.
-- `assets/css/settings-search.css` — sole owner of the search-field dropdown, ranked result rows, button/hover styling, focus states and explicit hidden-state handling; the dropdown is nested in `.header-search`.
+- `assets/css/settings-search.css` — sole owner of the search-field dropdown, ranked result rows, button/hover styling, focus states, explicit hidden-state handling and final responsive top-banner geometry; the dropdown is nested in `.header-search`.
 - `assets/js/ui-core.js` — shared status/assistive-technology announcements and the keyboard-operable confirmation dialog used for consequential actions.
 - `assets/js/event-guidance.js` — Streamer.bot event descriptions and default reaction suggestions.
 - `assets/js/settings-search.js` — global settings/workspace search, result ranking, keyboard navigation and direct workspace navigation.
@@ -46,3 +46,11 @@ Scripts are classic scripts and intentionally load in dependency order: shared h
 
 - Removed the redundant generic dropdown fallback and duplicate unscoped dropdown/button rules. The search feature stylesheet now owns the complete dropdown presentation and hidden state under `.header-search`; ranked result row and focus styling remain in the same feature boundary.
 - This is a source-level ownership cleanup only. Responsive/browser appearance and keyboard acceptance remain unverified while testing is postponed.
+
+
+### December 17, 2026 — Search indexing and top-banner layout correction
+
+- Search text traversal now handles text nodes before reading element-only properties, preventing a runtime exception while indexing workspace copy.
+- The authenticated desktop header now has one authoritative fixed 68px top-bar rule, with the content offset matching its exact height so no empty band or overlap is introduced.
+- Compact layouts return the header to normal document flow, reveal the brand, and stack the LAN notice and search at full width rather than inheriting the desktop left offset.
+- Source changes only; browser, keyboard and responsive acceptance remain postponed.
