@@ -1883,6 +1883,47 @@ $("emergency-stop-toggle").onclick=async()=>{
  }catch(error){$("emergency-stop-help").textContent="Could not change emergency stop: "+error.message}
  finally{button.disabled=false}
 };
+function diagnosticsOwner(component){
+ const name=String(component||"").toLowerCase();
+ if(/streamer.?bot|obs|connection|websocket/.test(name))return {label:"Open connection settings",target:"system-connection-settings",reason:"Check the endpoint, credentials and connection status in the owning connection editor."};
+ if(/llama|model|inference|engine/.test(name))return {label:"Open model and inference settings",target:"model-library-workspace",reason:"Check model availability and server readiness. Hardware allocation is managed separately under Hardware & inference."};
+ if(/gpu|hardware|cpu|memory|resource/.test(name))return {label:"Open hardware and inference",target:"system-hardware-and-inference-settings",reason:"Review detected hardware, resource availability and inference allocation."};
+ if(/runtime|chatbot|companion/.test(name))return {label:"Open runtime controls",target:"system-connection-settings",reason:"Review companion runtime state and its service dependencies."};
+ if(/storage|database|backup|disk/.test(name))return {label:"Open backup centre",target:"system-backup-centre",reason:"Review application-data storage and verified backups before attempting recovery."};
+ if(/permission|security|auth/.test(name))return {label:"Open safety and permissions",target:"system-permissions-and-outbound",reason:"Review access policy and the relevant permission switches."};
+ return {label:"Open diagnostics",target:"system-diagnostics-and-troubleshooting",reason:"Review the technical report and recent sanitized errors."};
+}
+function renderDiagnosticsGuidance(report){
+ const root=$("diagnostics-guidance");if(!root)return;
+ const fragment=document.createDocumentFragment(),items=[];
+ const healthy=new Set(["ok","healthy","ready","connected","running","available","success","passed","enabled"]);
+ Object.entries(report.components||{}).forEach(([name,component])=>{
+  const state=String(component.state||"unknown"),normalized=state.toLowerCase();
+  if(healthy.has(normalized))return;
+  const owner=diagnosticsOwner(name);
+  items.push({title:name+" · "+state,detail:component.last_error_type?"Last error type: "+String(component.last_error_type):owner.reason,...owner});
+ });
+ (report.recent_errors||[]).slice(0,8).forEach(error=>{
+  const owner=diagnosticsOwner(error.component);
+  const title=[error.component,error.error_type].filter(Boolean).join(" · ")||"Recent error";
+  const detail=typeof error.remediation==="string"&&error.remediation.trim()?error.remediation:owner.reason;
+  items.push({title,detail,...owner});
+ });
+ (report.bottlenecks||[]).forEach(value=>items.push({title:"Potential bottleneck",detail:String(value),label:"Review diagnostics",target:"system-diagnostics-and-troubleshooting"}));
+ (report.warnings||[]).forEach(value=>items.push({title:"Warning",detail:String(value),label:"Review diagnostics",target:"system-diagnostics-and-troubleshooting"}));
+ const seen=new Set();
+ items.forEach(item=>{
+  const key=item.title+"|"+item.detail+"|"+item.target;if(seen.has(key))return;seen.add(key);
+  const card=document.createElement("article");card.className="diagnostics-guidance-item";
+  const heading=document.createElement("h3");heading.textContent=item.title;
+  const detail=document.createElement("p");detail.className="muted";detail.textContent=item.detail;
+  const button=document.createElement("button");button.type="button";button.className="secondary";button.textContent=item.label;
+  button.addEventListener("click",()=>activateWorkspacePanel(item.target));
+  card.append(heading,detail,button);fragment.appendChild(card);
+ });
+ if(!items.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="No actionable issues were reported by this self-check. This does not guarantee every external integration is functioning.";fragment.appendChild(empty)}
+ root.replaceChildren(fragment);
+}
 async function refreshDiagnostics(){
  const panel=$("system-diagnostics-and-troubleshooting"),refreshButton=$("diagnostics-refresh"),output=$("diagnostics-output");
  const hadPrevious=Boolean(output&&output.textContent&&output.textContent!=="No diagnostic report loaded.");
@@ -1890,7 +1931,7 @@ async function refreshDiagnostics(){
  announceStatus("diagnostics-status","Checking…");
  try{
   const report=await api("/api/v1/diagnostics");
-  if(!report||typeof report.overall!=="string"||!report.components||typeof report.components!=="object"||Array.isArray(report.components)||Object.values(report.components).some(item=>!item||typeof item.state!=="string")||!Array.isArray(report.bottlenecks)||report.bottlenecks.some(item=>typeof item!=="string")||!Array.isArray(report.recent_errors)||report.recent_errors.some(item=>!item||typeof item!=="object")||!Array.isArray(report.recent_events)||report.recent_events.some(item=>!item||typeof item.event!=="string")||!Array.isArray(report.warnings)||report.warnings.some(item=>typeof item!=="string"))throw new Error("The diagnostics response has an invalid shape.");
+  if(!report||typeof report.overall!=="string"||!report.components||typeof report.components!=="object"||Array.isArray(report.components)||Object.values(report.components).some(item=>!item||typeof item.state!=="string")||!Array.isArray(report.bottlenecks)||report.bottlenecks.some(item=>typeof item!=="string")||!Array.isArray(report.recent_errors)||report.recent_errors.some(item=>!item||typeof item!=="object"||Array.isArray(item))||!Array.isArray(report.recent_events)||report.recent_events.some(item=>!item||typeof item.event!=="string")||!Array.isArray(report.warnings)||report.warnings.some(item=>typeof item!=="string"))throw new Error("The diagnostics response has an invalid shape.");
   const lines=[
    "Overall: "+report.overall,
    "",
@@ -1915,8 +1956,9 @@ async function refreshDiagnostics(){
    "Warnings:",
    ...(report.warnings||[]).map(item=>"- "+item),
   ];
-  $("diagnostics-output").textContent=lines.join("\n");
-  announceStatus("diagnostics-status","Updated "+new Date(report.generated_at).toLocaleTimeString()+" · "+report.overall);
+  renderDiagnosticsGuidance(report);
+  output.textContent=lines.join("\\n");
+  announceStatus("diagnostics-status","Updated "+(report.generated_at&&Number.isFinite(Date.parse(report.generated_at))?new Date(report.generated_at).toLocaleTimeString():"time unavailable")+" · "+report.overall);
  }catch(error){announceStatus("diagnostics-status","Diagnostic check failed: "+error.message+(hadPrevious?" The previous report remains displayed.":""))}
  finally{panel?.setAttribute("aria-busy","false");if(refreshButton)refreshButton.disabled=false}
 }
