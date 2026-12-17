@@ -1,3 +1,9 @@
+### December 17, 2026 — Validate nested live dashboard activity data
+
+- [x] Validate runtime state booleans, recent log strings, activity-entry messages, llama model inventory and Streamer.bot reachability before rendering dashboard cards.
+- [x] Keep the previous live dashboard snapshot visible if any nested result data is malformed; refresh assets to `20261217-55`.
+- [ ] Browser/SSE/operator acceptance remains deferred. No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Refresh feature-module assets
 
 - [x] Increment all dashboard asset URLs to `20261217-54` after the latest model-manager, event-subscription and live telemetry renderer changes.
