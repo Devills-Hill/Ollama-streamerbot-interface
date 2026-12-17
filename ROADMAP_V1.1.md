@@ -2051,3 +2051,10 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Update the developer verification guide to inspect the current `localcast-ai-web` container while documenting the old container name as a rollback compatibility fallback.
 - [x] Perform a static accessibility-label inventory of the current HTML: 120 visible form controls, zero missing explicit/wrapping labels or accessible names. Dynamic event controls set explicit accessible labels.
 - [ ] Browser, keyboard/screen-reader, contrast, runtime and end-to-end acceptance remain deferred. No tests, builds, browser checks, deployments or GitHub Actions were run.
+
+
+### December 17, 2026 — Ad-break event-family deduplication
+
+- [x] Group Streamer.bot ad-break warning and ad-start event variants under one source-scoped cooldown identity, so the five-minute warning and actual commercial start cannot both trigger a generated chat reaction.
+- [x] Give the ad-break family a ten-minute minimum cooldown to cover the five-minute warning-to-start interval; retain the configured cooldown and independent keys for all unrelated event types.
+- [x] Add source-policy regression cases for warning/start aliases and independent event identities. Tests remain unexecuted under the current testing pause.
