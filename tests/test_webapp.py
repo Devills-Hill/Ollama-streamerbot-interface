@@ -1726,6 +1726,40 @@ class WebBackupCentreTests(unittest.TestCase):
                 self.assertEqual(result["reset_keys"], ["top_p"])
 
 
+    def test_event_on_react_and_per_event_cooldowns_survive_settings_api_save_reload(self):
+        base = self._server()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            settings_path = root / "settings.json"
+            settings_path.write_text("{}", encoding="utf-8")
+            payload = {
+                "stream_events_json": '{"Twitch":["UpcomingAd"]}',
+                "event_response_events_json": '{"Twitch":["UpcomingAd"]}',
+                "event_reaction_cooldowns_json": '{"Twitch":{"UpcomingAd":900}}',
+                "event_reactions_enabled": True,
+            }
+            with patch.object(webapp, "DATA_DIR", root), \
+                 patch.object(webapp, "SETTINGS_FILE", settings_path), \
+                 patch.object(webapp, "append_audit_event"):
+                update = urllib.request.Request(
+                    base + "/api/v1/settings/bulk",
+                    data=json.dumps({"changes": payload}).encode(),
+                    method="POST",
+                    headers={"Authorization": "Bearer " + webapp.TOKEN, "Content-Type": "application/json"},
+                )
+                with urllib.request.urlopen(update, timeout=3) as response:
+                    result = json.loads(response.read())
+                self.assertEqual(set(result["changed_keys"]), set(payload))
+                saved = json.loads(settings_path.read_text(encoding="utf-8"))
+                self.assertEqual({key: saved[key] for key in payload}, payload)
+                with patch.object(webapp, "DATA_DIR", root), patch.object(webapp, "SETTINGS_FILE", settings_path):
+                    reloaded = webapp.safe_settings()
+                self.assertEqual({key: reloaded[key] for key in payload}, payload)
+                cooldown_info = webapp.settings_inventory()
+                cooldown_item = next(item for item in cooldown_info if item["key"] == "event_reaction_cooldowns_json")
+                self.assertEqual(cooldown_item["apply_mode"], "next_event")
+
+
     def test_settings_inventory_explains_apply_timing_for_each_setting(self):
         inventory = {item["key"]: item for item in webapp.settings_inventory()}
         self.assertEqual(set(inventory), set(webapp.SAFE_SETTINGS))
