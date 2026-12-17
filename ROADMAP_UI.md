@@ -256,3 +256,9 @@
 
 - [x] Extract chat identity normalization and connect the existing addressed-chat policy to the production runtime; no dashboard/API contract changes.
 - [ ] Remaining stylesheet, accessibility and operator/browser acceptance work remains unchanged. No UI validation was performed.
+
+### Runtime and setup identity consistency — December 17, 2026
+
+- [x] Remove legacy character identity wording from setup overview, settings explanations, API health identity and operator-facing runtime messages.
+- [x] Use the neutral companion preset and owner-managed character profile as the source of character identity.
+- [ ] Remaining stylesheet, accessibility and operator/browser acceptance work remains unchanged. No UI validation was performed.
