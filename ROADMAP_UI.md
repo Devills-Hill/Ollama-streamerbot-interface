@@ -1,3 +1,5 @@
+> December 17, 2026 UI-06 guarded-action safety follow-up: the Execute control now stays disabled until an enabled discovered action is selected, its exact ID is allowlisted, and the exact `RUN <id>` confirmation is typed. The adjacent explanation identifies the missing prerequisite; successful requests clear the confirmation. Backend safety checks remain authoritative. Browser/operator acceptance remains open.
+
 > December 17, 2026 guarded-action persistence correction: the save handler now submits the edited exact-ID allowlist alongside the cooldown instead of silently saving only the cooldown. The backend remains authoritative for unique-ID and schema validation. Runtime persistence/reload acceptance remains open.
 
 > December 17, 2026 UI-04/UI-06 guarded-action result follow-up: add a concise polite status channel separate from the detailed result output. Allowlist edits, save progress/outcomes and explicitly confirmed action-request progress/outcomes are now announced without forcing assistive technology to read the full result payload. Browser/screen-reader acceptance remains open.
