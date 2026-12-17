@@ -811,6 +811,35 @@ def inspect_local_model(relative_path: str) -> dict:
     return inspect_gguf_file(resolved)
 
 
+
+def request_host_inference_apply() -> dict:
+    """Ask the fixed host-side helper to apply saved inference settings."""
+    socket_path = os.environ.get("INFERENCE_APPLY_SOCKET", "/run/inference-apply.sock")
+    client = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    client.settimeout(930)
+    try:
+        client.connect(socket_path)
+        client.sendall(b'{"action":"apply"}\\n')
+        client.shutdown(socket.SHUT_WR)
+        chunks = []
+        total = 0
+        while True:
+            chunk = client.recv(4096)
+            if not chunk:
+                break
+            total += len(chunk)
+            if total > 16000:
+                raise RuntimeError("Host apply service returned an oversized response.")
+            chunks.append(chunk)
+        response = json.loads(b"".join(chunks).decode("utf-8").strip())
+        if not isinstance(response, dict) or response.get("success") is not True:
+            detail = response.get("output") or response.get("error") or "Host apply operation failed."
+            raise RuntimeError(str(detail)[-1200:])
+        return response
+    finally:
+        client.close()
+
+
 def hardware_dashboard_snapshot() -> dict:
     hardware = detect_hardware()
     selected = current_model_selection() or os.environ.get("MODEL_FILE", "")
