@@ -61,12 +61,17 @@ window.LocalCastSettingsSearch={init:function({activateTab,activateWorkspacePane
   const openResult=item=>{
    activateTab(item.tab);
    if(item.panel.id)activateWorkspacePanel(item.panel.id);
+   root.hidden=true;input.setAttribute("aria-expanded","false");
    window.requestAnimationFrame(()=>{
     const target=item.control||item.panel;
     target.scrollIntoView({behavior:"smooth",block:"center"});
     if(item.control&&typeof item.control.focus==="function")item.control.focus({preventScroll:true});
+    else{
+     const heading=item.panel.querySelector(":scope > h2")||item.panel;
+     if(!heading.hasAttribute("tabindex"))heading.setAttribute("tabindex","-1");
+     if(typeof heading.focus==="function")heading.focus({preventScroll:true});
+    }
    });
-   root.hidden=true;input.setAttribute("aria-expanded","false");input.focus();
   };
   unique.forEach((item,index)=>{
    const button=document.createElement("button");
