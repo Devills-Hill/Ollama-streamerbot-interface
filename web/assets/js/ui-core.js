@@ -7,7 +7,7 @@ window.LocalCastUI = (() => {
  }
  function announce(nodeOrId,message){
   const node=typeof nodeOrId==="string"?document.getElementById(nodeOrId):nodeOrId;if(!node)return;
-  node.textContent=message;node.setAttribute("role","status");node.setAttribute("aria-live","polite");node.setAttribute("aria-atomic","true");node.setAttribute("aria-atomic","true");
+  node.textContent=message;node.setAttribute("role","status");node.setAttribute("aria-live","polite");node.setAttribute("aria-atomic","true");
  }
  function confirmAction(message,options={}){
   const dialog=document.getElementById("action-confirmation-dialog");
