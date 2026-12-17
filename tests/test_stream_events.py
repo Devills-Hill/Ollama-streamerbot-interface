@@ -4,6 +4,7 @@ import unittest
 from datetime import datetime, timezone
 
 from chat_routing import is_eligible_chat_message, reply_target_login
+from community_milestone_policy import active_community_milestones, parse_community_milestones
 from event_policy import increment_event_type_count, parse_event_reaction_categories
 from runtime_settings import Settings
 from stream_context import classify_stream_event, event_context_summary
@@ -138,7 +139,7 @@ class StreamEventContinuityTests(unittest.TestCase):
 class CommunityMilestoneTests(unittest.TestCase):
     def test_milestone_rules_validate_and_deduplicate(self):
         raw = '[{"event":"twitch/Follow","every":10,"note":"Celebrate our community!"},{"event":"Twitch/Follow","every":10,"note":"duplicate"}]'
-        rules = Chatbot.parse_community_milestones(raw)
+        rules = parse_community_milestones(raw)
         self.assertEqual(len(rules), 1)
         self.assertEqual(rules[0]["event"], "twitch/Follow")
 
@@ -146,7 +147,7 @@ class CommunityMilestoneTests(unittest.TestCase):
         rules = Chatbot.parse_community_milestones(
             '[{"event":"twitch/Follow","every":10,"note":"A little community celebration!"}]'
         )
-        self.assertEqual(Chatbot.active_community_milestones(rules, {"twitch/Follow": 9}), [])
+        self.assertEqual(active_community_milestones(rules, {"twitch/Follow": 9}), [])
         first = Chatbot.active_community_milestones(rules, {"twitch/Follow": 10})
         self.assertEqual(len(first), 1)
         self.assertIn("first configured milestone", first[0])
