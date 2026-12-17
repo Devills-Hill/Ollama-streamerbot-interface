@@ -1,3 +1,8 @@
+## Unreleased — v1.1 explicit workspace empty states
+
+- Added clear empty-state guidance for viewer digests, capability discovery and the advanced-settings inventory/filter.
+- Dashboard asset version: `20261217-49`.
+
 ## Unreleased — v1.1 non-destructive hardware refresh
 
 - Hardware detection refresh no longer overwrites unsaved inference controls; after saving, the dashboard reloads the canonical desired configuration. Profile-template refresh preserves the current selection.
