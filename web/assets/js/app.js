@@ -930,10 +930,9 @@ $("hardware-apply-now").onclick=async()=>{
  }catch(error){announceStatus("hardware-status","Inference apply failed: "+error.message);await refreshHardware()}
  finally{button.textContent="Apply inference settings…";button.disabled=!window.hardwareApplyPending}
 };
-$("hardware-apply-command").onclick=async()=>{
- try{await navigator.clipboard.writeText("bash docker-apply-inference.sh");announceStatus("hardware-status","Copied: bash docker-apply-inference.sh")}
- catch(error){announceStatus("hardware-status","Clipboard unavailable. Command: bash docker-apply-inference.sh")}
-};
+// The former copy-host-command control was removed when inference apply became
+// an in-dashboard, confirmed operation. Do not bind a handler to that retired ID.
+
 async function refreshProfileTemplates(){
  try{const result=await api("/api/v1/profiles/templates");const select=$("profile-template");select.replaceChildren();const empty=document.createElement("option");empty.value="";empty.textContent="Choose a starting profile";select.appendChild(empty);(result.templates||[]).forEach(item=>{const option=document.createElement("option");option.value=item.name;option.textContent=item.name+" — "+item.description;select.appendChild(option)})}
  catch(error){announceStatus("profiles-status","Could not load profile templates: "+error.message)}
