@@ -1,3 +1,10 @@
+### December 17, 2026 — Prevent dashboard startup from aborting on a retired control
+
+- [x] Remove the stale JavaScript click-handler registration for the retired `hardware-apply-command` element; its missing DOM node raised a top-level TypeError and prevented all subsequent dashboard startup code from running.
+- [x] Correct a literal escaped newline left in the Model Management navigation markup.
+- [x] Cross-check every static `$(id)` reference in the dashboard controller against the current HTML IDs; the retired hardware command was the only missing direct reference.
+- [ ] Browser/runtime acceptance remains outstanding. No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Restore visible dashboard startup failures
 
 - [x] Remove the duplicate legacy access initializer so dashboard startup runs through one authoritative access-mode flow.
