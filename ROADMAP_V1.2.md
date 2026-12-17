@@ -187,3 +187,6 @@
 - [ ] No tests, builds, browser checks, deployments or GitHub Actions are part of the current development-only phase.
 - [ ] Keep implementation and static source review moving while validation is postponed.
 - [ ] Do not mark any item complete based solely on planning or source edits; completion requires implementation evidence, and acceptance criteria require the deferred validation phase.
+
+
+> December 17, 2026 documentation follow-through: `CHANGELOG.md` now records the dashboard module boundaries and stylesheet cleanup and points to the canonical System → Hardware & inference settings workspace. This remains a development changelog, not release approval.
