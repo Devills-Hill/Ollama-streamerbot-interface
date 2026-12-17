@@ -1458,7 +1458,7 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 
 - [x] Extract chat-message chunking into `chat_message_utils.py` and migrate its pure unit tests off the legacy compatibility module.
 - [x] Extract the secret-conscious Streamer.bot capability formatter into `streamerbot_diagnostics.py` and migrate its tests off the legacy module.
-- [ ] Continue migrating the remaining legacy test and shared-domain dependencies before deleting `streamerbot_ai.py`. No tests or deployment run.
+- [x] Migrate the remaining legacy test and shared-domain dependencies and retire `streamerbot_ai.py` to a notice-only entrypoint; see the later runtime-retirement entry. No tests or deployment run.
 
 
 ### December 17, 2026 — Global settings search reliability follow-up
@@ -1489,7 +1489,7 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 
 - [x] Correct stale README navigation instructions to the current **Events & reactions** workspace name.
 - [x] Clarify that `streamerbot_ai.py` is temporary headless compatibility code, not an application entrypoint, and explain the safe one-time data migration boundary.
-- [ ] Finish migrating remaining callers and pure runtime helpers before deleting the compatibility module. Browser and automated validation remain deferred by operator instruction.
+- [x] Migrate remaining callers and pure runtime helpers; `streamerbot_ai.py` is now a notice-only retired entrypoint. Browser and automated validation remain deferred by operator instruction.
 
 
 ### December 17, 2026 — Search controller modularisation
@@ -1624,19 +1624,19 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 
 - [x] Extract bounded runtime setting policy, reply-target identity normalization and safe stream-event label normalization into pure modules.
 - [x] Add unexecuted helper contracts and include the new runtime policy plus `chat_routing.py` transitive dependency in the backend image.
-- [ ] Compatibility retirement, broader domain extraction and remaining stylesheet cleanup are still implementation work; all tests, builds and operator/browser acceptance remain postponed.
+- [x] Compatibility-runtime retirement and planned pure-domain extraction are complete. Remaining stylesheet cleanup is still implementation work; all tests, builds and operator/browser acceptance remain postponed.
 
 ### December 17, 2026 — Legacy fixture identity cleanup
 
 - [x] Remove retired prototype identity strings from the remaining compatibility event/lifecycle fixtures.
-- [ ] Preserve the compatibility runtime and existing Docker container/volume identifiers until their consumers and migration path are fully addressed. Validation remains postponed.
+- [x] Retire the separate compatibility runtime after migrating its consumers; preserve existing Docker container/volume identifiers until a safe, non-destructive migration path is designed. Validation remains postponed.
 
 ### December 17, 2026 — Headless policy reuse and stylesheet repair
 
 - [x] Reuse the shared proactive eligibility policy in the production headless runtime and add the policy to Docker image contents.
 - [x] Repair the malformed dashboard shell selector and add a stylesheet source contract.
 - [x] Replace retired prototype identity and model/thread names in headless runtime contract fixtures.
-- [ ] Migrate compatibility event/lifecycle contracts before retiring the legacy module. Remaining CSS cascade consolidation and all validation/visual acceptance remain postponed.
+- [x] Migrate compatibility event/lifecycle contracts and retire the legacy module to a notice-only entrypoint. Remaining CSS cascade consolidation and all validation/visual acceptance remain postponed.
 - [x] Add an unexecuted Docker source contract for headless runtime policy dependencies, including the shared proactive policy and chat routing.
 
 ### December 17, 2026 — Legacy runtime retirement and policy/test migration
