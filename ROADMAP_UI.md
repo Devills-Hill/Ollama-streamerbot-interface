@@ -1,3 +1,9 @@
+### December 17, 2026 — Visible focus for native disclosures
+
+- [x] Extend the shared focus-visible outline to native `summary` elements used by collapsible viewer digests.
+- [x] Refresh assets to `20261217-50`.
+- [ ] Keyboard/screen-reader acceptance remains deferred; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Clarify empty workspace states
 
 - [x] Add explicit empty states for no viewer digests, no discovered capabilities and no supported settings/no filter matches.
