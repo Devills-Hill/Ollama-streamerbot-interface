@@ -1,3 +1,8 @@
+## Unreleased — v1.1 setup guidance
+
+- Give the setup completion and reopen controls separate, state-aware descriptions. Disabled states now explain the exact preflight prerequisite, and failed preflight checks no longer leave stale guidance.
+- Refresh the shared dashboard asset version to `20261217-26`.
+
 ## Unreleased — v1.1 source corrections
 
 - Fix the responsive sidebar cascade so workspace sub-navigation marked hidden remains hidden on desktop and compact layouts; later grid rules no longer override the semantic hidden state.
