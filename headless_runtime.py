@@ -65,8 +65,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         data_dir: Path,
         on_status: Callable[[str], None] | None = None,
         on_log: Callable[[str], None] | None = None,
+        obs_config_provider: Callable[[], dict[str, Any]] | None = None,
     ) -> None:
         self.settings_provider = settings_provider
+        self.obs_config_provider = obs_config_provider
         self.llama_url = validate_local_llama_url(llama_url, allowed_hosts={"llama"}).rstrip("/")
         self.data_dir = Path(data_dir)
         self.viewer_memory_file = self.data_dir / "viewer_memory.json"
@@ -463,7 +465,16 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
 
     def _schedule_obs_stream_reconciliation(self, connection_generation: int | None) -> None:
         """Query OBS once after each Streamer.bot connection without blocking its transport."""
-        host = os.environ.get("OBS_WEBSOCKET_HOST", "").strip()
+        try:
+            obs_config = self.obs_config_provider() if self.obs_config_provider else {
+                "host": os.environ.get("OBS_WEBSOCKET_HOST", "").strip(),
+                "port": int(os.environ.get("OBS_WEBSOCKET_PORT", "4455")),
+                "password": os.environ.get("OBS_WEBSOCKET_PASSWORD", ""),
+            }
+        except Exception as exc:
+            self._log(f"OBS connection settings are unavailable ({type(exc).__name__}).")
+            obs_config = {}
+        host = str(obs_config.get("host") or "").strip()
         if not host:
             with self._lock:
                 if self.stream_state == "unknown":
@@ -479,8 +490,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     from obs_stream_status import query_obs_stream_status
                     state = query_obs_stream_status(
                         host=host,
-                        port=int(os.environ.get("OBS_WEBSOCKET_PORT", "4455")),
-                        password=os.environ.get("OBS_WEBSOCKET_PASSWORD", ""),
+                        port=int(obs_config.get("port", 4455)),
+                        password=str(obs_config.get("password") or ""),
                     )
                     detail = "Confirmed by OBS WebSocket GetStreamStatus."
                     source = "obs_websocket"
