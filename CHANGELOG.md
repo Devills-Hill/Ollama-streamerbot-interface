@@ -1,3 +1,8 @@
+## Unreleased — v1.1 non-destructive model search
+
+- Preserve the last successful repository inspection and GGUF selection when a later search is invalid or fails; replace the inspection only after a successful response.
+- Explain when the previous inspected model remains available after a failed search.
+
 ## Unreleased — v1.1 model download concurrency
 
 - Keep repository-based and direct-URL download controls locked while a model download is active or cancelling, including after changing the selected GGUF file.
