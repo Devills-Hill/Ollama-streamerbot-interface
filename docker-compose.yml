@@ -34,7 +34,7 @@ services:
       LLAMA_MODEL: ${LLAMA_MODEL:-}
       MODEL_DIR: /models
       WEB_AUTH_MODE: ${WEB_AUTH_MODE:-lan}
-      APP_VERSION: ${APP_VERSION:-unknown}
+      APP_VERSION: ${APP_VERSION:-1.2-dev}
       APP_BRANCH: ${APP_BRANCH:-unknown}
       APP_COMMIT: ${APP_COMMIT:-unknown}
       HOST_GPU_TELEMETRY_FILE: /host-runtime/gpu-telemetry/gpu-telemetry.json
