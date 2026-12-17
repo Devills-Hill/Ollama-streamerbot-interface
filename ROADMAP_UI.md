@@ -1,3 +1,8 @@
+### December 17, 2026 — One-second host GPU sampling
+
+- [x] Configure the GPU monitor container and its script to sample host GPU metrics every second, matching the one-second event-stream delivery and dashboard rendering cadence.
+- [ ] Runtime acceptance remains pending after the operator recreates the GPU monitor; no tests, builds or browser checks were run.
+
 ### December 17, 2026 — Live GPU telemetry updates
 
 - [x] Push GPU telemetry through the authenticated one-second event stream so the live dashboard updates without waiting for its slower status snapshot.
