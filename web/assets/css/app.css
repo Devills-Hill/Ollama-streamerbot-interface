@@ -74,7 +74,7 @@ hr{border:0;border-top:1px solid rgba(126,153,186,.18);margin:24px 0}
 [data-workspace-panel] button.secondary{background:rgba(47,64,88,.78);border:1px solid rgba(132,158,192,.25);color:#d8e5f7;box-shadow:none}
 [data-workspace-panel] button.secondary:hover:not(:disabled){background:rgba(62,83,112,.9);border-color:rgba(132,174,216,.38)}
 [role="status"]{overflow-wrap:anywhere}
-button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--ui-color-focus);outline-offset:2px}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--ui-color-focus);outline-offset:2px}
 .event-catalog-toolbar{display:grid;grid-template-columns:minmax(220px,2fr) minmax(180px,1fr) auto;gap:12px;align-items:end;margin:0 0 16px;padding:14px;border:1px solid rgba(126,160,205,.17);border-radius:13px;background:rgba(7,14,24,.55)}
 .event-catalog-toolbar label{display:grid;gap:6px;min-width:0;font-size:.78rem}
 .event-catalog-toolbar input[type="search"],.event-catalog-toolbar select{width:100%;min-width:0;margin:0}
