@@ -65,6 +65,7 @@ from model_manager import (DownloadCancelled, download_gguf, estimate_model_suit
 from network_access import client_allowed, read_allowed_networks, save_allowed_networks
 from model_parameters import (apply_model_parameters, export_all_model_parameters, read_model_parameters, replace_all_model_parameters, save_model_parameters, selected_model_path, validate_model_parameter_bundle)
 from migration_manager import apply_migrations, migration_status
+from obs_connection_config import (obs_connection_config, save_obs_password, test_obs_connection, validate_obs_endpoint)
 
 LOG = logging.getLogger("localcast-ai-web")
 DATA_DIR = Path(os.environ.get("APP_DATA_DIR", "/data"))
@@ -85,6 +86,8 @@ MAX_BODY = 64 * 1024
 
 SAFE_SETTINGS = {
     "bot_login": str,
+    "obs_websocket_host": str,
+    "obs_websocket_port": int,
     "stream_url": str,
     "stream_events_json": str,
     "event_response_events_json": str,
@@ -276,6 +279,7 @@ SETTING_BOUNDS = {
     "proactive_quiet_period_seconds": (60, 86400), "proactive_cooldown_seconds": (60, 86400),
     "proactive_max_per_hour": (0, 12), "viewer_memory_retention_days": (0, 3650),
     "action_cooldown_seconds": (1, 3600),
+    "obs_websocket_port": (1, 65535),
     "personality_intensity": (0, 100), "trait_curiosity": (0, 100),
     "trait_humour": (0, 100), "trait_enthusiasm": (0, 100),
     "trait_sarcasm": (0, 100), "trait_friendliness": (0, 100),
@@ -490,6 +494,7 @@ def settings_inventory() -> list[dict]:
             value = default_value
             is_set = False
         category = (
+            "OBS connection" if key.startswith("obs_websocket") else
             "Analytics and privacy" if "analytics" in key else
             "Memory" if "memory" in key or "continuity" in key else
             "Streamer.bot and events" if any(word in key for word in ("stream", "event", "action", "bot_login")) else
@@ -591,6 +596,12 @@ def validate_settings(payload: object, *, current_settings: dict | None = None) 
                     or any(not isinstance(item, str) or not item or len(item) > 128 for item in action_ids)
                     or len(set(action_ids)) != len(action_ids)):
                 raise ValueError("action_allowlist_json must be a unique array of exact action IDs")
+        if key == "obs_websocket_host":
+            value = value.strip()
+            if len(value) > 253 or any(char.isspace() for char in value) or any(char in value for char in "/\\\\@"):
+                raise ValueError("obs_websocket_host must be a hostname or IP address without a URL scheme")
+        if key == "obs_websocket_port" and not 1 <= value <= 65535:
+            raise ValueError("obs_websocket_port must be between 1 and 65535")
         if key == "action_cooldown_seconds" and not 1 <= value <= 3600:
             raise ValueError("action_cooldown_seconds must be between 1 and 3600")
         if key == "stream_events_json":
@@ -735,6 +746,7 @@ def get_runtime():
                 llama_url=LLAMA_URL,
                 data_dir=DATA_DIR,
                 on_log=lambda message: LOG.info("runtime: %s", message),
+                obs_config_provider=lambda: obs_connection_config(safe_settings(), DATA_DIR),
             )
         return RUNTIME
 
@@ -1707,6 +1719,11 @@ class Handler(BaseHTTPRequestHandler):
             })
         elif self.path in {"/api/settings", "/api/v1/settings"}:
             self.send_json(200, {"settings": safe_settings()})
+        elif self.path == "/api/v1/obs/status":
+            config = obs_connection_config(safe_settings(), DATA_DIR)
+            self.send_json(200, {"host": config["host"], "port": config["port"],
+                                 "password_configured": config["password_configured"],
+                                 "source": config["source"]})
         elif self.path == "/api/v1/events":
             self.send_response(200)
             self.send_header("Content-Type", "text/event-stream; charset=utf-8")
@@ -1811,7 +1828,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.request_host_is_local():
             self.send_json(421, {"error": "Request Host must be a local address"})
             return
-        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/remove", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/backups/schedule", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset", "/api/v1/settings/bulk", "/api/v1/analytics", "/api/v1/update/prepare", "/api/v1/character/profile", "/api/v1/character/profile/restore", "/api/v1/character/profiles", "/api/v1/security/token/rotate", "/api/v1/security/network-allowlist", "/api/v1/migrations/apply", "/api/v1/models/parameters"}:
+        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/remove", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/backups/schedule", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset", "/api/v1/settings/bulk", "/api/v1/analytics", "/api/v1/update/prepare", "/api/v1/character/profile", "/api/v1/character/profile/restore", "/api/v1/character/profiles", "/api/v1/security/token/rotate", "/api/v1/security/network-allowlist", "/api/v1/migrations/apply", "/api/v1/models/parameters", "/api/v1/obs/credentials", "/api/v1/obs/test"}:
             self.send_json(404, {"error": "Unknown API endpoint"})
             return
         if not self.authorized():
@@ -1825,6 +1842,38 @@ class Handler(BaseHTTPRequestHandler):
             if content_type != "application/json":
                 self.send_json(415, {"error": "Content-Type must be application/json"})
                 return
+        if self.path == "/api/v1/obs/credentials":
+            try:
+                if not isinstance(payload, dict) or set(payload) - {"password", "clear"}:
+                    raise ValueError("OBS credential request contains unsupported fields.")
+                clear = payload.get("clear", False)
+                if not isinstance(clear, bool):
+                    raise ValueError("OBS credential clear flag must be boolean.")
+                password = payload.get("password")
+                if password is not None and not isinstance(password, str):
+                    raise ValueError("OBS password must be text.")
+                save_obs_password(DATA_DIR, password, clear=clear)
+                append_audit_event("obs_credentials_updated", {"cleared": clear, "password_changed": password is not None})
+                config = obs_connection_config(safe_settings(), DATA_DIR)
+                self.send_json(200, {"saved": True, "password_configured": config["password_configured"]})
+            except (OSError, ValueError) as exc:
+                self.send_json(400, {"error": str(exc)[:200]})
+            return
+        if self.path == "/api/v1/obs/test":
+            try:
+                if not isinstance(payload, dict) or set(payload) - {"host", "port", "password"}:
+                    raise ValueError("OBS test request contains unsupported fields.")
+                current = obs_connection_config(safe_settings(), DATA_DIR)
+                host, port = validate_obs_endpoint(payload.get("host", current["host"]), payload.get("port", current["port"]))
+                password = payload.get("password") if isinstance(payload.get("password"), str) else current["password"]
+                result = test_obs_connection(host, port, password)
+                self.send_json(200, result)
+            except (OSError, ValueError, RuntimeError, PermissionError, TimeoutError, ConnectionError) as exc:
+                self.send_json(400, {"error": str(exc)[:220]})
+            except Exception as exc:
+                LOG.warning("OBS connection test failed (%s).", type(exc).__name__)
+                self.send_json(400, {"error": "OBS connection test failed. Check host, port, password and OBS WebSocket availability."})
+            return
         if self.path == "/api/v1/runtime/start":
             try:
                 # Serialize lifecycle transitions with backup restore so the
