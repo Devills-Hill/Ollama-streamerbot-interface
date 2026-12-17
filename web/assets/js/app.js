@@ -383,7 +383,62 @@ $("save-offline-mode").onclick=async()=>{try{const enabled=$("offline-mode").che
 $("runtime-start").onclick=async()=>{try{await api("/api/v1/runtime/start",{method:"POST"});await refreshRuntime()}catch(e){$("notice").textContent=e.message}};
 $("runtime-stop").onclick=async()=>{try{await api("/api/v1/runtime/stop",{method:"POST"});await refreshRuntime()}catch(e){$("notice").textContent=e.message}};
 $("clear-stream-context").onclick=async()=>{try{await api("/api/v1/runtime/stream-context/clear",{method:"POST",body:"{}"});$("notice").textContent="Temporary conversation and stream context cleared.";await refreshRuntime()}catch(e){$("notice").textContent=e.message}};
-async function refreshViewers(){const output=$("viewer-list"),previous=Boolean(output.textContent.trim());output.setAttribute("aria-busy","true");announceStatus("viewer-list-status","Loading viewer notes…");try{const result=await api("/api/v1/viewers");if(!result||(!Array.isArray(result.viewers)&&(!result.viewers||typeof result.viewers!=="object")))throw new Error("The viewer-profile response has an invalid shape.");const viewers=result.viewers;output.textContent=JSON.stringify(viewers,null,2);const count=Array.isArray(viewers)?viewers.length:Object.keys(viewers).length;announceStatus("viewer-list-status","Loaded "+count+" viewer profile(s). The detailed owner-only records are shown below.")}catch(e){announceStatus("viewer-list-status","Viewer notes unavailable: "+e.message+(previous?" The previous viewer list remains displayed.":""))}finally{output.setAttribute("aria-busy","false")}}
+const viewerFieldIds=["viewer-id","viewer-name","viewer-interests","viewer-jokes","viewer-preferences","viewer-relationship","viewer-moments"];
+let savedViewerEditorState=JSON.stringify(viewerFieldIds.map(id=>$(id).value));
+let savedViewerRecords={};
+function currentViewerEditorState(){return JSON.stringify(viewerFieldIds.map(id=>$(id).value))}
+function updateViewerEditorState(){
+ const dirty=currentViewerEditorState()!==savedViewerEditorState;
+ $("viewer-save").disabled=!dirty;
+ $("viewer-refresh").textContent=dirty?"Discard changes & refresh":"Refresh notes";
+ $("viewer-edit-state").textContent=dirty?"Unsaved viewer-note changes. Loading another profile or refreshing asks before replacing them.":"Viewer-note editor is saved.";
+ return dirty;
+}
+function acceptViewerEditorState(){savedViewerEditorState=currentViewerEditorState();updateViewerEditorState()}
+function clearViewerEditor(){
+ viewerFieldIds.forEach(id=>$(id).value="");
+ acceptViewerEditorState();
+}
+function loadViewerRecord(userId){
+ const record=savedViewerRecords[userId];
+ if(!record)return false;
+ $("viewer-id").value=userId;
+ $("viewer-name").value=record.preferred_name||"";
+ $("viewer-interests").value=Array.isArray(record.interests)?record.interests.join(", "):"";
+ $("viewer-jokes").value=Array.isArray(record.community_jokes)?record.community_jokes.join(", "):"";
+ $("viewer-preferences").value=Array.isArray(record.preferences)?record.preferences.join(", "):"";
+ $("viewer-relationship").value=Array.isArray(record.relationship_context)?record.relationship_context.join(", "):"";
+ $("viewer-moments").value=Array.isArray(record.shared_moments)?record.shared_moments.join(", "):"";
+ acceptViewerEditorState();
+ announceStatus("viewer-editor-status","Loaded saved notes for Twitch user "+userId+". Changes are local until saved.");
+ return true;
+}
+viewerFieldIds.forEach(id=>$(id).addEventListener("input",updateViewerEditorState));
+$("viewer-record-select").addEventListener("change",async()=>{
+ const id=$("viewer-record-select").value;if(!id)return;
+ if(updateViewerEditorState()&&!await window.LocalCastUI.confirmAction("Load another viewer profile and discard the unsaved edits?")){$("viewer-record-select").value=$("viewer-id").value;return}
+ loadViewerRecord(id);
+});
+async function refreshViewers({discard=false}={}){
+ const output=$("viewer-list"),previous=Boolean(output.textContent.trim());
+ if(updateViewerEditorState()&&!discard&&!await window.LocalCastUI.confirmAction("Refresh the saved viewer list and discard unsaved edits in the viewer editor?"))return false;
+ output.setAttribute("aria-busy","true");$("viewer-refresh").disabled=true;announceStatus("viewer-list-status","Loading viewer notes…");
+ try{
+  const result=await api("/api/v1/viewers");
+  if(!result||(!Array.isArray(result.viewers)&&(!result.viewers||typeof result.viewers!=="object")))throw new Error("The viewer-profile response has an invalid shape.");
+  const viewers=result.viewers;
+  savedViewerRecords=Array.isArray(viewers)?Object.fromEntries(viewers.filter(v=>v&&v.user_id!==undefined).map(v=>[String(v.user_id),v])):viewers;
+  const ids=Object.keys(savedViewerRecords).sort();
+  const select=$("viewer-record-select");select.replaceChildren(new Option("Choose a saved viewer profile", ""));
+  ids.forEach(id=>select.add(new Option((savedViewerRecords[id].preferred_name||"Viewer")+" · "+id,id)));
+  output.textContent=JSON.stringify(viewers,null,2);
+  if($("viewer-id").value&&savedViewerRecords[$("viewer-id").value])loadViewerRecord($("viewer-id").value);
+  else if(discard)clearViewerEditor();
+  const count=ids.length;announceStatus("viewer-list-status","Loaded "+count+" viewer profile(s). Select a record to edit its owner-only notes.");return true;
+ }catch(e){announceStatus("viewer-list-status","Viewer notes unavailable: "+e.message+(previous?" The previous viewer list remains displayed.":""));return false}
+ finally{output.setAttribute("aria-busy","false");$("viewer-refresh").disabled=false}
+}
+
 async function refreshViewerDigests(){
  const root=$("digest-list"),fragment=document.createDocumentFragment(),hadPrevious=Boolean(root.childElementCount),openViewers=new Set(Array.from(root.querySelectorAll("details[data-viewer-id][open]"),item=>item.dataset.viewerId));root.setAttribute("aria-busy","true");announceStatus("digest-status","Loading…");
  try{
@@ -506,8 +561,32 @@ $("continuity-reset").onclick=async()=>{
 };
 
 $("viewer-refresh").onclick=refreshViewers;
-$("viewer-save").onclick=async()=>{try{const id=$("viewer-id").value.trim();const record={preferred_name:$("viewer-name").value.trim(),interests:$("viewer-interests").value.split(",").map(x=>x.trim()).filter(Boolean),community_jokes:$("viewer-jokes").value.split(",").map(x=>x.trim()).filter(Boolean),preferences:$("viewer-preferences").value.split(",").map(x=>x.trim()).filter(Boolean),relationship_context:$("viewer-relationship").value.split(",").map(x=>x.trim()).filter(Boolean),shared_moments:$("viewer-moments").value.split(",").map(x=>x.trim()).filter(Boolean)};await api("/api/v1/viewers",{method:"POST",body:JSON.stringify({user_id:id,record})});$("notice").textContent="Viewer notes saved.";await refreshViewers()}catch(e){$("notice").textContent=e.message}};
-$("viewer-delete").onclick=async()=>{const id=$("viewer-delete-id").value.trim();if(!id){$("notice").textContent="Enter a Twitch user ID before deleting a viewer record.";return}if(!await window.LocalCastUI.confirmAction("Permanently delete the saved viewer profile and associated retained memory for Twitch user "+id+"? This cannot be undone.",{title:"Delete viewer memory",confirmText:"Delete viewer record",danger:true}))return;try{await api("/api/v1/viewers/"+encodeURIComponent(id),{method:"DELETE"});$("notice").textContent="Viewer record deleted.";await refreshViewers()}catch(e){$("notice").textContent=e.message}};
+$("viewer-save").onclick=async()=>{
+ const id=$("viewer-id").value.trim();
+ if(!/^[0-9]{1,32}$/.test(id)){announceStatus("viewer-editor-status","Enter a numeric Twitch user ID (1–32 digits).");return}
+ const split=id=>$(id).value.split(",").map(x=>x.trim()).filter(Boolean);
+ const record={preferred_name:$("viewer-name").value.trim(),interests:split("viewer-interests"),community_jokes:split("viewer-jokes"),preferences:split("viewer-preferences"),relationship_context:split("viewer-relationship"),shared_moments:split("viewer-moments")};
+ $("viewer-save").disabled=true;
+ try{
+  const result=await api("/api/v1/viewers",{method:"POST",body:JSON.stringify({user_id:id,record})});
+  if(!result||result.success===false)throw new Error("The server did not confirm the viewer-note save.");
+  savedViewerRecords[id]=record;$("viewer-id").value=id;acceptViewerEditorState();
+  announceStatus("viewer-editor-status","Saved owner notes for Twitch user "+id+".");
+  await refreshViewers();
+ }catch(error){updateViewerEditorState();announceStatus("viewer-editor-status","Viewer-note save failed or could not be confirmed: "+error.message)}
+};
+$("viewer-delete").onclick=async()=>{
+ const id=$("viewer-delete-id").value.trim();
+ if(!/^[0-9]{1,32}$/.test(id)){announceStatus("viewer-list-status","Enter a numeric Twitch user ID before deleting a viewer record.");return}
+ if(!await window.LocalCastUI.confirmAction("Permanently delete the saved viewer profile and associated retained memory for Twitch user "+id+"? This cannot be undone.",{title:"Delete viewer memory",confirmText:"Delete viewer record",danger:true}))return;
+ try{
+  await api("/api/v1/viewers/"+encodeURIComponent(id),{method:"DELETE"});
+  if($("viewer-id").value===id)clearViewerEditor();
+  $("viewer-delete-id").value="";
+  announceStatus("viewer-list-status","Deleted viewer profile and associated retained memory for Twitch user "+id+".");
+  await refreshViewers({discard:true});
+ }catch(error){announceStatus("viewer-list-status","Viewer record was not confirmed deleted: "+error.message)}
+};
 $("reset-streamerbot-defaults").onclick=async()=>{
  if(!await window.LocalCastUI.confirmAction("Restore ONLY these 10 inference settings to defaults? No connection, personality, memory, event, proactive, or action settings will be changed."))return;
  const defaults={
