@@ -1,3 +1,7 @@
+- [x] Skip valid-JSON transcript records whose `role` is not a string, so malformed list/object roles cannot raise during startup recovery.
+- [x] Add regression contract cases for both unhashable role shapes; tests remain unexecuted as requested.
+- [ ] Runtime recovery and automated validation remain postponed.
+
 ### December 17, 2026 — Chat event payload extraction
 
 - [x] Extract chat payload parsing into `chat_event_payload.py` and retain the runtime's existing behavior through delegation.
