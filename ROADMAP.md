@@ -1,3 +1,8 @@
+### December 17, 2026 — Increase the actual GPU sampling rate
+
+- [x] Set the GPU monitor's `nvidia-smi` sampling loop to one second by default and configure the Compose service to use a one-second interval; the dashboard event stream now delivers each fresh sample without waiting for a separate poll.
+- [ ] Operator acceptance remains pending: rebuild/recreate the GPU monitor and confirm the sample timestamp advances approximately once per second. No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Stream GPU telemetry live
 
 - [x] Include the latest host GPU telemetry sample in the existing authenticated server-sent event stream, alongside runtime and download updates; the stream emits at one-second intervals.
