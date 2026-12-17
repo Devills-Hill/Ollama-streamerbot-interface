@@ -1571,3 +1571,10 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Preserve runtime wrappers and keep session state, queueing, deduplication, inference and outbound delivery in `HeadlessChatbotRuntime`.
 - [x] Add unexecuted contracts for sanitisation, payload bounds and nested scene metadata.
 - [ ] Continue event orchestration decomposition while preserving generation and lifecycle guards. Validation remains postponed.
+
+### December 17, 2026 — Stable event identity policy extraction
+
+- [x] Extract provider-issued event/message ID validation and stable hash generation into `headless_event_policy.py`.
+- [x] Retain the runtime-owned deduplication cache, lock, expiry and capacity policy.
+- [x] Add unexecuted contracts for supported ID locations and rejection of missing, boolean, blank and oversized IDs.
+- [ ] Continue production runtime decomposition without moving mutable session/cache state out of its owner. Validation remains postponed.
