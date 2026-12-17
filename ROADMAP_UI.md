@@ -177,3 +177,10 @@
 - [x] Keep navigation ownership in the dashboard controller and inject the existing workspace navigation callbacks into the search module.
 - [x] Load the search module explicitly before the dashboard controller and document the asset boundary.
 - [ ] Browser and automated validation remain postponed; do not mark search accepted until the operator resumes testing.
+
+
+### December 17, 2026 — Search presentation isolated
+
+- [x] Move global search dropdown and result-row styling into `web/assets/css/settings-search.css`, loaded after the shared application stylesheet.
+- [x] Remove the duplicate/overlapping search-results declarations from the main stylesheet and update asset documentation and source contracts.
+- [ ] CSS cascade consolidation outside the search component remains implementation work; visual acceptance remains postponed.
