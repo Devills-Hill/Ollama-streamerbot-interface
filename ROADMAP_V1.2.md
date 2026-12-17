@@ -333,3 +333,9 @@
 - Moved the global inference request timeout into Models & hardware → Hardware & inference settings. It has a dedicated save action, validates whole seconds from 5–120, and clearly states that it applies to subsequent requests without restarting llama.cpp.
 - Removed these controls from the Companion personality/response-defaults panel. Prompt Laboratory retains the ability to submit explicit per-preview overrides. Updated the settings inventory and frontend cache version.
 - Static source review only; no tests, builds, browser checks, runtime validation, deployments or GitHub Actions were run. Deferred validation remains open.
+
+
+### December 17, 2026 — V1.2 isolate prompt drafts from global model controls
+
+- Removed the global model identifier and request timeout from Prompt Laboratory draft fields and preview override payloads. Loading a saved prompt draft can no longer modify the separate Model Manager or Hardware & inference editors, and prompt previews use the saved global model/service settings.
+- Refreshed the frontend asset cache and updated the settings inventory. Static source review only; functional validation remains deferred.
