@@ -37,7 +37,43 @@ class EventReactionCooldownDispatchTests(unittest.TestCase):
             runtime._maybe_react_to_event("twitch", "upcomingad", runtime.session_generation, {})
 
         generate.assert_called_once_with(settings, "Twitch", "UpcomingAd", {})
+        self.assertGreater(runtime.event_reaction_last_by_key["twitch/upcomingad"], 0)
+        self.assertEqual(runtime.event_reaction_in_flight, set())
         self.assertTrue(any("event cooldown has" in line for line in runtime.snapshot()["recent_logs"]))
+
+    def test_failed_delivery_does_not_consume_cooldown_or_block_retry(self):
+        settings = {
+            "event_reactions_enabled": True,
+            "stream_events_json": '{"Twitch":["UpcomingAd"]}',
+            "event_response_events_json": '{"Twitch":["UpcomingAd"]}',
+            "event_reaction_cooldowns_json": '{"Twitch":{"UpcomingAd":900}}',
+            "offline_mode": False,
+        }
+        runtime = HeadlessChatbotRuntime(
+            settings_provider=lambda: settings,
+            llama_url="http://llama:8080/v1",
+            data_dir=Path(tempfile.mkdtemp(prefix="localcast-event-failed-delivery-")),
+        )
+        runtime.connection = Mock()
+        runtime.connected.set()
+        runtime.stream_live.set()
+
+        class InlineThread:
+            def __init__(self, target, **kwargs):
+                self.target = target
+
+            def start(self):
+                self.target()
+
+        with patch.object(runtime, "_generate_event_reaction", return_value="A quick break for the humans.") as generate, \\
+             patch.object(runtime, "_send_runtime_message", return_value=False), \\
+             patch("headless_runtime.threading.Thread", InlineThread):
+            runtime._maybe_react_to_event("Twitch", "UpcomingAd", runtime.session_generation, {})
+            runtime._maybe_react_to_event("Twitch", "UpcomingAd", runtime.session_generation, {})
+
+        self.assertEqual(generate.call_count, 2, "a failed delivery must remain eligible for retry")
+        self.assertEqual(runtime.event_reaction_last_by_key, {})
+        self.assertEqual(runtime.event_reaction_in_flight, set())
 
     def test_saved_cooldown_is_read_again_for_each_new_event(self):
         settings = {
