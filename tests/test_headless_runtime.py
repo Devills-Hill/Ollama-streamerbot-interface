@@ -1331,6 +1331,43 @@ class HeadlessRuntimeTests(unittest.TestCase):
                 time.sleep(0.01)
             send.assert_called_once()
 
+    def test_explicitly_enabled_event_reacts_when_runtime_connects_mid_stream(self):
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        self.assertEqual(runtime.stream_state, "unknown")
+        self.assertFalse(runtime.stream_live.is_set())
+        runtime.settings_provider = lambda: {
+            "event_reactions_enabled": True,
+            "event_response_events_json": '{"Twitch":["Raid"]}',
+            "event_reaction_cooldown_seconds": 1,
+            "event_reaction_max_per_hour": 5,
+        }
+        sent = threading.Event()
+        with patch.object(runtime, "_generate_event_reaction", return_value="Welcome, AutonomousDonk and the crew!"), \
+             patch.object(runtime, "_send_runtime_message", side_effect=lambda *args, **kwargs: sent.set() or True) as send:
+            runtime._maybe_react_to_event("Twitch", "Raid", runtime.session_generation, {
+                "userName": "AutonomousDonk", "viewers": 44,
+            })
+            self.assertTrue(sent.wait(1))
+        send.assert_called_once()
+
+    def test_confirmed_offline_state_still_suppresses_live_event_reactions(self):
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        runtime.stream_state = "offline"
+        runtime.settings_provider = lambda: {
+            "event_reactions_enabled": True,
+            "event_response_events_json": '{"Twitch":["Raid"]}',
+            "event_reaction_cooldown_seconds": 1,
+            "event_reaction_max_per_hour": 5,
+        }
+        with patch.object(runtime, "_generate_event_reaction", return_value="Welcome!"), \
+             patch.object(runtime, "_send_runtime_message") as send:
+            runtime._maybe_react_to_event("Twitch", "Raid", runtime.session_generation, {
+                "userName": "AutonomousDonk", "viewers": 44,
+            })
+        send.assert_not_called()
+
     def test_event_reactions_require_master_opt_in_and_per_event_selection(self):
         runtime = self.make_runtime()
         runtime.connected.set()
