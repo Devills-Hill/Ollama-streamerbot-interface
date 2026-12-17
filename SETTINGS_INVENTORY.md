@@ -147,3 +147,16 @@ Whenever a new setting, environment variable, persisted field, startup option or
 3. Ensure the dashboard exposes it in the appropriate dedicated control or generated settings inventory.
 4. Add validation and regression coverage.
 5. Update `ROADMAP_V1.1.md` and the main roadmap.
+
+## Retained compatibility identifiers — do not rename as cosmetic cleanup
+
+The following names are historical implementation details with persisted-data or upgrade consequences. Their presence does not indicate that the retired desktop runtime remains supported:
+
+- Docker named volumes `nr5-data` and `nr5-models`, plus the `nr5-internal` network: existing installations depend on these exact Compose resource names to retain application data and model files.
+- Deployment state file `.nr5-deploy-state` and legacy container fallback `saint-nr5-web`: the deployment helper uses these to recover/roll back installations created under the former project identity.
+- Persisted `ollama_url` and `ollama_gpu_selection` settings, plus `MODEL_FILE` / `LLAMA_MODEL` startup fallbacks: retained for settings migration and old deployment compatibility; llama.cpp and the dashboard model manager remain the supported inference path.
+- The retired `Johnny 5-inspired` personality value: imported values are normalised to the supported `Balanced companion` preset; the retired preset is not offered by the dashboard.
+- Browser storage keys beginning with `nr5-`: retained so existing browser preferences are not silently discarded.
+- `streamerbot_ai.py`: a notice-only retired entrypoint, not a compatibility runtime. `migrate-desktop.sh` is a one-time data importer only.
+
+Change any of these only with an explicit, versioned migration that preserves existing volumes, deployment recovery state, settings and browser preferences.
