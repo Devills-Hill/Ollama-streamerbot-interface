@@ -1,3 +1,9 @@
+### December 17, 2026 — Source-level UI audit reconciliation
+
+- [x] Documented intentional remaining CSS selector variants and confirmed no exact duplicate rules remain.
+- [x] Completed static landmark, heading, button/link naming and disabled-control description review; deferred generated-DOM and rendered acceptance remains explicit.
+- [x] Reconciled the previously stale stream-state roadmap item with the existing OBS WebSocket v5 GetStreamStatus implementation.
+
 ### December 17, 2026 — Disclosure keyboard focus
 
 - [x] Apply the shared visible focus outline to native disclosure summaries; refresh assets to `20261217-50`.
