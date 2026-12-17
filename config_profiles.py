@@ -1,4 +1,4 @@
-"""Named, secret-free configuration profiles for Number 5."""
+"""Named, secret-free configuration profiles for the LocalCast AI companion."""
 from __future__ import annotations
 
 import json
@@ -61,7 +61,7 @@ BUILTIN_PROFILE_TEMPLATES = {
     "High Energy": {
         "description": "More enthusiastic and playful character delivery without enabling external actions.",
         "settings": {
-            "chat_output_enabled": True, "offline_mode": False, "personality_preset": "Johnny 5-inspired",
+            "chat_output_enabled": True, "offline_mode": False, "personality_preset": "Balanced companion",
             "personality_intensity": 90, "trait_enthusiasm": 95, "trait_humour": 75,
             "trait_eccentricity": 75, "event_reactions_enabled": False,
             "proactive_enabled": False, "action_execution_enabled": False,
