@@ -7,7 +7,7 @@ SETTINGS_FILE="${1:-$HOME/.config/ollama-streamerbot-interface/settings.json}"
 MODEL_SOURCE="${2:-}"
 
 if [[ ! -f "$ROOT_DIR/.env" ]]; then
-  echo "Create .env from .env.example and set the RTX 2070 SUPER UUID before migrating." >&2
+  echo "Create .env from .env.example and configure the Streamer.bot connection before migrating." >&2
   exit 1
 fi
 
@@ -62,7 +62,7 @@ allowed = {
 }
 settings = {key: value for key, value in raw.items() if key in allowed}
 if not isinstance(settings.get("bot_login"), str) or not re.fullmatch(r"[A-Za-z0-9_]{1,25}", settings["bot_login"]):
-    settings["bot_login"] = "saint_prototype_nr5"
+    settings.pop("bot_login", None)
 url = settings.get("stream_url")
 try:
     parsed = urlsplit(url) if isinstance(url, str) else None
@@ -129,7 +129,7 @@ docker compose exec -T backend python -c 'import json,os,sys,tempfile; data=sys.
 
 echo "Migration complete."
 echo "Legacy passwords, action permissions, local paths and GPU settings were deliberately not imported."
-echo "Set STREAMERBOT_PASSWORD in .env if needed; confirm NVIDIA_GPU_UUID is the RTX 2070 SUPER UUID."
+echo "Set STREAMERBOT_PASSWORD in .env if needed; configure hardware and inference in the dashboard."
 if [[ -n "$MODEL_SOURCE" ]]; then
   echo "Imported model: models/$MODEL_NAME (MODEL_FILE updated in .env)."
 else
