@@ -1,3 +1,9 @@
+### December 17, 2026 — Viewer-memory busy-state semantics
+
+- [x] Expose and clear `aria-busy` for viewer profiles, conversation digests and fact/provenance refreshes, including failure and invalid-input paths.
+- [x] Preserve previous successful results while requests are pending; refresh assets to `20261217-39`.
+- [ ] Screen-reader and browser acceptance remains deferred; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Remove redundant disabled-state cascade
 
 - [x] Remove the obsolete `button:disabled` opacity rule superseded by the final shared disabled-control treatment; the explicit readable disabled foreground/background/border remains authoritative.
