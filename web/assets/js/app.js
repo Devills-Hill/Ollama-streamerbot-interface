@@ -189,7 +189,7 @@ function renderEventSubscriptions(){
     let next={};try{next=JSON.parse($("stream-events-json").value||"{}")}catch(e){next={}}
     const checked=Array.from(root.querySelectorAll('input[data-control="subscription"]')).filter(function(input){return input.dataset.source===source&&input.checked}).map(function(input){return input.dataset.eventName});
     Object.keys(next).forEach(function(key){if(key.toLowerCase()===source.toLowerCase())delete next[key]});if(checked.length)next[source]=checked;
-    $("stream-events-json").value=JSON.stringify(next);
+    $("stream-events-json").value=JSON.stringify(next);applyFilters();
    });
    responseCheckbox.addEventListener("change",function(){
     let next={};try{next=JSON.parse($("event-response-events-json").value||"{}")}catch(e){next={}}
