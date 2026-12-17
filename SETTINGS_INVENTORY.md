@@ -16,7 +16,7 @@ This document is the review reference for the dashboard's supported configuratio
 | `chat_output_enabled` | Permissions | boolean | Central permissions |
 | `inference_timeout` | Inference | number | Models & hardware → Hardware & inference settings; 5–120 seconds |
 | `model` | Model | text | Models & hardware → Downloaded models / selected llama.cpp model |
-| `custom_instructions` | Character guidance | text | Stream → Events & reactions; the current canonical editor groups this owner-written guidance with event behaviour controls. Core identity and safety rules remain protected. |
+| `custom_instructions` | Character guidance | text | Companion → Character identity; additional owner-written guidance alongside the character profile. Core identity and safety rules remain protected. |
 | `personality_state` | Personality | enum | Companion → Personality controls |
 | `personality_preset` | Personality | enum | Companion → Personality controls |
 | `personality_intensity` | Personality | integer | Companion → Personality controls; 0–100 |
@@ -48,7 +48,7 @@ This document is the review reference for the dashboard's supported configuratio
 | `proactive_cooldown_seconds` | Proactive behaviour | integer | Stream → Events & reactions; 60–86400. |
 | `proactive_max_per_hour` | Proactive behaviour | integer | Stream → Events & reactions; 0–12. |
 | `viewer_memory_enabled` | Viewer memory | boolean | Companion → Viewer memory |
-| `viewer_memory_retention_days` | Viewer memory retention | integer | Stream → Events & reactions; retention policy is currently edited alongside stream/event behaviour controls. |
+| `viewer_memory_retention_days` | Viewer memory retention | integer | Companion → Viewer profile editor; inactivity expiry for owner-managed viewer profiles and conversation context. |
 | `action_execution_enabled` | External actions | boolean | Central Permissions; disabled by default |
 | `action_allowlist_json` | External actions | JSON string | Read-only in advanced inventory; managed through discovered-action add/remove controls in Stream → Guarded actions |
 | `action_cooldown_seconds` | External actions | integer | Stream → Guarded actions; 1–3600. |
