@@ -21,13 +21,16 @@ This release is under development on `develop`. It is not a production release u
 - Reused the shared proactive-message eligibility policy in the production headless runtime and included the dependency in the backend image.
 - Repaired a malformed dashboard shell selector and added an unexecuted source contract to guard it.
 - Replaced remaining retired prototype identity/model/thread labels in headless runtime contract fixtures.
+- Consolidated dashboard styling by removing obsolete bootstrap-era base styles and superseded sidebar/navigation generations while preserving intentional responsive and state-specific cascade variants.
+- Split live CPU/DRAM/GPU telemetry, model discovery/download/selection and Streamer.bot event subscriptions into dedicated frontend modules; the main dashboard controller retains API/authentication and workspace orchestration.
+- Reconciled current setup/navigation documentation, the static asset load order and upgrade-sensitive compatibility identifiers; historical Docker volume/network and browser-storage keys remain unchanged.
 
 ### Compatibility and upgrade notes
 
 - Existing application settings, viewer records, character data, conversation history and model files are preserved. No update or settings operation removes or recreates persistent volumes.
 - Data migrations are additive and are applied only through the explicit migration control after a verified safety checkpoint.
 - The application update script replaces only the backend service. It does not pull, stop or recreate llama.cpp, and it does not restart the running bot until the operator explicitly runs the host-side update.
-- The legacy global `num_ctx` value remains a model-suitability/compatibility target. The actual llama.cpp server context is controlled separately under System → Hardware/Inference.
+- The legacy global `num_ctx` value remains a model-suitability/compatibility target. The actual llama.cpp server context is controlled separately under System → Hardware & inference settings.
 - CPU inference mode uses zero GPU layers, but the current Docker deployment still requires its configured NVIDIA container runtime.
 - Dashboard authentication mode is deployment-managed through `WEB_AUTH_MODE`; the active LAN/token mode is shown read-only in the dashboard.
 - No arbitrary llama-server flags, host shell commands, Docker topology edits, firewall changes or driver installation are exposed through ordinary dashboard settings.
