@@ -1,3 +1,9 @@
+### December 17, 2026 — Exclude unavailable controls from global search
+
+- [x] Skip controls hidden by their own state or a hidden/aria-hidden descendant section, without excluding controls merely because their workspace panel is inactive.
+- [x] Add source-contract coverage for the visibility boundary; tests remain unexecuted.
+- [ ] Verify conditional workspace states and keyboard navigation in browser/screen-reader acceptance after testing resumes.
+
 ### December 17, 2026 — Restore search results when returning to the search field
 
 - [x] Rebuild the ranked results and restore the expanded state when the search field regains focus after an outside click dismissed the dropdown; the query remains intact.
