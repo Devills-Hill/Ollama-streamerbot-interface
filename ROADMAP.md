@@ -2681,3 +2681,13 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 - [x] Add unexecuted contracts for bounds, malformed records, role filtering, content limits and record shaping.
 - [x] Add the new module and the existing production policy modules imported by the runtime to the backend Docker source-copy list.
 - [ ] Continue decomposing transcript persistence and event orchestration only where filesystem safety and runtime state ownership remain explicit. Testing and image builds remain postponed.
+
+### December 17, 2026 — Runtime policy and dashboard interaction completion pass
+
+- [x] Extract bounded integer-setting validation into `headless_runtime_policy.py`; keep the runtime wrapper and add unexecuted contracts.
+- [x] Extract reply-target login normalization into `headless_chat_identity.py` and safe stream-event label normalization into `headless_stream_context.py`; add unexecuted contracts.
+- [x] Include the new production runtime policy module in the backend Docker source list.
+- [x] Add a shared accessible confirmation dialog for consequential dashboard actions, replace simple native confirmation calls, and require explicit confirmation before deleting viewer memory.
+- [x] Add missing accessible names to key model/search/configuration controls, polite atomic semantics to manually updated status regions, and clarify owner-controlled companion identity in setup/editor copy.
+- [x] Replace retired prototype identifiers in the production runtime test fixture.
+- [ ] Remaining development debt is concentrated in compatibility-module retirement, careful stylesheet cascade consolidation and broader domain extraction. Browser acceptance, automated tests, builds and live operator acceptance remain postponed.
