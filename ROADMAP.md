@@ -1,3 +1,8 @@
+### December 17, 2026 — V1.2 information-architecture audit started
+
+- [x] Inventory current workspace navigation and verify sidebar links against workspace panels: 33 links, 33 panels, no dangling targets.
+- [ ] Resolve the legacy Overview tab-section assignment for Setup & recovery and complete the user-goal grouping/canonical-setting ownership audit. See ROADMAP_V1.2.md. Static review only; validation remains deferred.
+
 ### December 17, 2026 — V1.2 sidebar navigation and version visibility
 
 - [x] Display the installed application version beneath the LocalCast AI brand in the sidebar, sourced from the existing update-status response.
