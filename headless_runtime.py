@@ -721,10 +721,12 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             remaining = cooldown - (now - last_run) if last_run is not None else 0
             if remaining > 0:
                 raise PermissionError(f"Action cooldown active; retry in {remaining:.1f} seconds.")
+            previous_last_run = last_run
             self.action_last_run[action_id] = now
             self._actions_in_flight.add(action_id)
         action_name = str(action.get("name") or action_id)[:120]
         self._log(f"Owner requested allowlisted action {action_name} ({hashlib.sha256(action_id.encode()).hexdigest()[:12]}).")
+        request_started = False
         try:
             with OUTBOUND_EFFECT_LOCK:
                 # The owner may revoke action execution or remove this action
@@ -746,14 +748,20 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     raise PermissionError("The global emergency stop is active; external actions are blocked.")
                 if connection is not self.connection or not connection.connected.is_set():
                     raise ConnectionError("Streamer.bot disconnected before the action could be sent.")
+                request_started = True
                 response = connection.request("DoAction", timeout=15, action={"id": action_id}, args={})
         except Exception:
-            # A timeout/disconnect is ambiguous: Streamer.bot may have executed
-            # the action before its acknowledgement was lost. Retain a full
-            # cooldown from the failure point rather than risk a duplicate action.
+            # Retain cooldown after a request was attempted because a timeout
+            # may hide a successful action. A known pre-send denial did not
+            # create an external effect, so restore the prior cooldown state.
             with self._action_lock:
                 self._actions_in_flight.discard(action_id)
-                self.action_last_run[action_id] = time.monotonic()
+                if request_started:
+                    self.action_last_run[action_id] = time.monotonic()
+                elif previous_last_run is None:
+                    self.action_last_run.pop(action_id, None)
+                else:
+                    self.action_last_run[action_id] = previous_last_run
             raise
         else:
             with self._action_lock:
