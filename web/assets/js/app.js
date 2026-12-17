@@ -460,16 +460,51 @@ async function loadViewerFacts(){
 }
 $("facts-load").onclick=loadViewerFacts;
 
-async function refreshCharacterContinuity(){
+let savedContinuityState=null;
+function currentContinuityState(){return $("character-continuity-text").value}
+function updateContinuityEditState(){
+ const dirty=savedContinuityState!==null&&currentContinuityState()!==savedContinuityState;
+ $("continuity-save").disabled=!dirty;
+ $("continuity-refresh").textContent=dirty?"Discard changes & reload":"Load saved interests";
+ $("continuity-edit-state").textContent=dirty?"Unsaved changes — save or discard before reloading/resetting.":"All changes saved.";
+ return dirty;
+}
+function acceptContinuityState(){savedContinuityState=currentContinuityState();updateContinuityEditState()}
+$("character-continuity-text").addEventListener("input",updateContinuityEditState);
+async function refreshCharacterContinuity({discard=false}={}){
+ if(updateContinuityEditState()&&!discard&&!await window.LocalCastUI.confirmAction("Reload saved curiosity cards and discard the unsaved edits in this editor?"))return false;
+ $("continuity-refresh").disabled=true;
  try{
   const result=await api("/api/v1/character/continuity"),continuity=result&&result.continuity;
   if(!continuity||!Array.isArray(continuity.interests)||continuity.interests.some(item=>typeof item!=="string"))throw new Error("The continuity response has an invalid shape.");
-  $("character-continuity-text").value=continuity.interests.join("\n");announceStatus("continuity-status","Loaded "+continuity.interests.length+" owner-curated interest card(s).");
- }catch(error){announceStatus("continuity-status","Could not refresh curiosity cards: "+error.message+" The previous editor contents remain displayed.")}
+  $("character-continuity-text").value=continuity.interests.join("\n");acceptContinuityState();
+  announceStatus("continuity-status","Loaded "+continuity.interests.length+" owner-curated interest card(s).");return true;
+ }catch(error){announceStatus("continuity-status","Could not refresh curiosity cards: "+error.message+" The previous editor contents remain displayed.");return false}
+ finally{$("continuity-refresh").disabled=false}
 }
-$("continuity-refresh").onclick=refreshCharacterContinuity;
-$("continuity-save").onclick=async()=>{try{const data={interests:$("character-continuity-text").value.split("\n").map(x=>x.trim()).filter(Boolean)};const result=await api("/api/v1/character/continuity",{method:"POST",body:JSON.stringify(data)});$("character-continuity-text").value=result.continuity.interests.join("\n");announceStatus("continuity-status","Saved "+result.continuity.interests.length+" validated card(s).");}catch(e){announceStatus("continuity-status",e.message)}};
-$("continuity-reset").onclick=async()=>{if(!await window.LocalCastUI.confirmAction("Remove all persistent curiosity cards?"))return;try{const result=await api("/api/v1/character/continuity/reset",{method:"POST",body:"{}"});$("character-continuity-text").value=result.continuity.interests.join("\n");announceStatus("continuity-status","Curiosity cards reset.");}catch(e){announceStatus("continuity-status",e.message)}};
+$("continuity-refresh").onclick=()=>refreshCharacterContinuity();
+$("continuity-save").onclick=async()=>{
+ const data={interests:currentContinuityState().split("\n").map(x=>x.trim()).filter(Boolean)};
+ $("continuity-save").disabled=true;
+ try{
+  const result=await api("/api/v1/character/continuity",{method:"POST",body:JSON.stringify(data)}),continuity=result&&result.continuity;
+  if(!continuity||!Array.isArray(continuity.interests)||continuity.interests.some(item=>typeof item!=="string"))throw new Error("The save request returned an invalid response. The server may have saved the submitted interests; reload to reconcile before retrying.");
+  $("character-continuity-text").value=continuity.interests.join("\n");acceptContinuityState();
+  announceStatus("continuity-status","Saved "+continuity.interests.length+" validated card(s).");
+ }catch(error){updateContinuityEditState();announceStatus("continuity-status",error.message)}
+};
+$("continuity-reset").onclick=async()=>{
+ if(updateContinuityEditState()&&!await window.LocalCastUI.confirmAction("Reset saved curiosity cards and discard the unsaved edits in this editor?"))return;
+ if(!await window.LocalCastUI.confirmAction("Remove all persistent curiosity cards?"))return;
+ $("continuity-reset").disabled=true;
+ try{
+  const result=await api("/api/v1/character/continuity/reset",{method:"POST",body:"{}"}),continuity=result&&result.continuity;
+  if(!continuity||!Array.isArray(continuity.interests)||continuity.interests.some(item=>typeof item!=="string"))throw new Error("Reset response was invalid. Reload saved interests to reconcile the server state.");
+  $("character-continuity-text").value=continuity.interests.join("\n");acceptContinuityState();announceStatus("continuity-status","Curiosity cards reset.");
+ }catch(error){updateContinuityEditState();announceStatus("continuity-status",error.message)}
+ finally{$("continuity-reset").disabled=false}
+};
+
 $("viewer-refresh").onclick=refreshViewers;
 $("viewer-save").onclick=async()=>{try{const id=$("viewer-id").value.trim();const record={preferred_name:$("viewer-name").value.trim(),interests:$("viewer-interests").value.split(",").map(x=>x.trim()).filter(Boolean),community_jokes:$("viewer-jokes").value.split(",").map(x=>x.trim()).filter(Boolean),preferences:$("viewer-preferences").value.split(",").map(x=>x.trim()).filter(Boolean),relationship_context:$("viewer-relationship").value.split(",").map(x=>x.trim()).filter(Boolean),shared_moments:$("viewer-moments").value.split(",").map(x=>x.trim()).filter(Boolean)};await api("/api/v1/viewers",{method:"POST",body:JSON.stringify({user_id:id,record})});$("notice").textContent="Viewer notes saved.";await refreshViewers()}catch(e){$("notice").textContent=e.message}};
 $("viewer-delete").onclick=async()=>{const id=$("viewer-delete-id").value.trim();if(!id){$("notice").textContent="Enter a Twitch user ID before deleting a viewer record.";return}if(!await window.LocalCastUI.confirmAction("Permanently delete the saved viewer profile and associated retained memory for Twitch user "+id+"? This cannot be undone.",{title:"Delete viewer memory",confirmText:"Delete viewer record",danger:true}))return;try{await api("/api/v1/viewers/"+encodeURIComponent(id),{method:"DELETE"});$("notice").textContent="Viewer record deleted.";await refreshViewers()}catch(e){$("notice").textContent=e.message}};
