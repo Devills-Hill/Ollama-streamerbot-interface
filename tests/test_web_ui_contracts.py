@@ -78,6 +78,16 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn("top:calc(100% + 8px);right:0;z-index:70;width:100%", self.css)
         self.assertIn("#settings-search-results[hidden]{display:none!important}", self.css)
 
+    def test_global_settings_search_indexes_accessible_controls_and_supports_keyboard_navigation(self):
+        self.assertIn('control.closest("label")', self.app_js)
+        self.assertIn('getAttribute("aria-label")', self.app_js)
+        self.assertIn('getAttribute("aria-describedby")', self.app_js)
+        self.assertIn('control.textContent', self.app_js)
+        self.assertIn('event.key==="Escape"', self.app_js)
+        self.assertIn('event.key==="ArrowDown"', self.app_js)
+        self.assertIn('input.setAttribute("aria-expanded"', self.app_js)
+        self.assertIn('grid-template-columns:minmax(0,1fr)', self.css)
+        self.assertIn('z-index:90', self.css)
     def test_quiet_sidebar_first_application_shell(self):
         self.assertIn('<header class="app-topbar">', self.html)
         self.assertIn('<div class="sidebar-brand">', self.html)
