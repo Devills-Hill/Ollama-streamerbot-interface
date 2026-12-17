@@ -1,3 +1,11 @@
+### December 17, 2026 — Complete feature-module result renderer audit
+
+- [x] Make event subscription and category-visibility rendering transactional, with an explicit empty event-catalog state.
+- [x] Complete source review of model-manager and live GPU telemetry result states; validate model metadata, downloaded model inventory, model parameters, download progress and GPU samples before visible replacement.
+- [x] Remove the duplicated OBS WebSocket connection introduction; the section now has one heading and one explanation.
+- [x] Refresh assets to `20261217-53`.
+- [ ] Browser/SSE/keyboard/screen-reader acceptance remains deferred; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Finish model and live telemetry result states
 
 - [x] Validate model parameter maps, downloaded-model inventories and download status snapshots before updating controls/progress; retain previous values on malformed responses.
