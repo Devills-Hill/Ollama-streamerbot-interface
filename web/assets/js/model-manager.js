@@ -53,10 +53,12 @@ async function startDirectUrlDownload(url){
 async function inspectModel(){
  const reference=$("model-search").value.trim();
  if(/^https:\/\/huggingface\.co\//i.test(reference)){
-  const parts=new URL(reference).pathname.split("/").filter(Boolean);
-  if(parts.length>=5&&parts[2]==="resolve"&&parts.slice(4).join("/").toLowerCase().endsWith(".gguf")){
-   await startDirectUrlDownload(reference);return;
-  }
+  try{
+   const parts=new URL(reference).pathname.split("/").filter(Boolean);
+   if(parts.length>=5&&parts[2]==="resolve"&&parts.slice(4).join("/").toLowerCase().endsWith(".gguf")){
+    await startDirectUrlDownload(reference);return;
+   }
+  }catch(error){/* Let the main inspection path report a clean URL validation error. */}
  }
  const root=$("model-repository-browser");if(root)root.setAttribute("aria-busy","true");
  announceStatus("model-search-status","Inspecting repository and checking available GGUF files. Your previous inspection remains available until this one succeeds…");
