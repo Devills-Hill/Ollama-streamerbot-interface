@@ -326,7 +326,7 @@ function renderDashboardActivity(data){
 async function refreshLiveDashboard(){if(!hasDashboardSession())return;try{const data=await api("/api/v1/dashboard");if(!data||!data.runtime||typeof data.runtime!=="object"||typeof data.runtime.running!=="boolean"||typeof data.runtime.connected!=="boolean"||typeof data.runtime.stream_live!=="boolean"||!Array.isArray(data.runtime.recent_logs)||data.runtime.recent_logs.some(line=>typeof line!=="string")||(data.runtime.recent_activity!==undefined&&(!Array.isArray(data.runtime.recent_activity)||data.runtime.recent_activity.some(item=>!item||typeof item.message!=="string")))||!data.llama||typeof data.llama!=="object"||typeof data.llama.state!=="string"||!Array.isArray(data.llama.models)||data.llama.models.some(model=>typeof model!=="string")||!data.streamerbot||typeof data.streamerbot!=="object"||typeof data.streamerbot.connected!=="boolean"||!data.gpu_telemetry||typeof data.gpu_telemetry!=="object"||!Array.isArray(data.gpu_telemetry.gpus)||!Array.isArray(data.inference_gpu_uuids)||data.inference_gpu_uuids.some(id=>typeof id!=="string"))throw new Error("The live dashboard response has an invalid shape.");renderDashboardActivity(data)}catch(error){$("dashboard-updated").textContent="Dashboard refresh failed: "+error.message+" The previous live snapshot remains displayed."}}
 $("dashboard-refresh").onclick=refreshLiveDashboard;
 async function connectRuntimeEvents(){while(hasDashboardSession()){try{const response=await fetch("/api/v1/events",{headers:accessToken?{"Authorization":"Bearer "+accessToken}:{}});if(!response.ok||!response.body)throw new Error("Runtime event stream unavailable");const reader=response.body.getReader();const decoder=new TextDecoder();let buffer="";while(hasDashboardSession()){const {value,done}=await reader.read();if(done)break;buffer+=decoder.decode(value,{stream:true});const frames=buffer.split("\n\n");buffer=frames.pop()||"";for(const frame of frames){const line=frame.split("\n").find(item=>item.startsWith("data: "));if(line){const payload=JSON.parse(line.slice(6));if(payload.runtime)renderRuntime(payload.runtime);if(payload.download)renderModelDownload(payload.download);if(Array.isArray(payload.inference_gpu_uuids))window.dashboardInferenceGpuUuids=payload.inference_gpu_uuids;if(payload.gpu_telemetry)renderDashboardGpuTelemetry(payload.gpu_telemetry,window.dashboardInferenceGpuUuids||[])}}}}catch(e){if(!hasDashboardSession())return;await new Promise(resolve=>window.setTimeout(resolve,3000))}}}
-async function loadSettings(){const {settings}=await api("/api/v1/settings");$("offline-mode").checked=settings.offline_mode??false;$("preset").value=settings.personality_preset||"Balanced companion";$("state").value=settings.personality_state||"auto";$("intensity").value=settings.personality_intensity??75;$("humour").value=settings.humour_level??60;$("response-length").value=settings.response_length||"concise";for(const key of ["trait_curiosity","trait_humour","trait_enthusiasm","trait_sarcasm","trait_friendliness","trait_eccentricity"])$(key).value=settings[key]??({trait_curiosity:85,trait_humour:65,trait_enthusiasm:80,trait_sarcasm:30,trait_friendliness:90,trait_eccentricity:60}[key]);$("bot-login").value=settings.bot_login||"";$("model-id").value=settings.model||"";$("custom-instructions").value=settings.custom_instructions||"";$("action-allowlist-json").value=settings.action_allowlist_json||"[]";renderActionAllowlist();$("action-cooldown").value=settings.action_cooldown_seconds??60;$("stream-url").value=settings.stream_url||"ws://host.docker.internal:8080/";$("send-platform").value=settings.send_platform||"twitch";$("inference-timeout").value=settings.inference_timeout??90;$("stream-events-json").value=settings.stream_events_json||'{"Twitch":["ChatMessage","StreamOnline","StreamOffline"]}';$("event-response-events-json").value=settings.event_response_events_json||"{}";$("event-reaction-guidance-json").value=settings.event_reaction_guidance_json||"{}";$("event-reaction-cooldowns-json").value=settings.event_reaction_cooldowns_json||"{}";renderEventSubscriptions();$("temperature").value=settings.temperature??0.75;$("top-p").value=settings.top_p??0.9;$("top-k").value=settings.top_k??40;$("repeat-penalty").value=settings.repeat_penalty??1.1;$("num-ctx").value=settings.num_ctx??4096;$("num-predict").value=settings.num_predict??180;$("context-messages").value=settings.context_messages??20;$("max-pending-replies").value=settings.max_pending_replies??25;$("deduplicate-events").checked=settings.deduplicate_events??true;$("event-dedup-window").value=settings.event_dedup_window_seconds??10;$("stream-memory-max-topics").value=settings.stream_memory_max_topics??12;$("viewer-memory-retention").value=settings.viewer_memory_retention_days??0;savedCharacterGuidance=$("custom-instructions").value;savedViewerRetention=Number($("viewer-memory-retention").value);updateCharacterGuidanceSaveState();updateViewerRetentionSaveState();$("proactive-quiet").value=settings.proactive_quiet_period_seconds??300;$("proactive-cooldown").value=settings.proactive_cooldown_seconds??900;$("proactive-hourly-cap").value=settings.proactive_max_per_hour??2;acceptStreamerBotConnectionState();}
+async function loadSettings(){const {settings}=await api("/api/v1/settings");$("offline-mode").checked=settings.offline_mode??false;$("preset").value=settings.personality_preset||"Balanced companion";$("state").value=settings.personality_state||"auto";$("intensity").value=settings.personality_intensity??75;$("humour").value=settings.humour_level??60;$("response-length").value=settings.response_length||"concise";for(const key of ["trait_curiosity","trait_humour","trait_enthusiasm","trait_sarcasm","trait_friendliness","trait_eccentricity"])$(key).value=settings[key]??({trait_curiosity:85,trait_humour:65,trait_enthusiasm:80,trait_sarcasm:30,trait_friendliness:90,trait_eccentricity:60}[key]);$("bot-login").value=settings.bot_login||"";$("model-id").value=settings.model||"";$("custom-instructions").value=settings.custom_instructions||"";$("action-allowlist-json").value=settings.action_allowlist_json||"[]";renderActionAllowlist();$("action-cooldown").value=settings.action_cooldown_seconds??60;$("stream-url").value=settings.stream_url||"ws://host.docker.internal:8080/";$("send-platform").value=settings.send_platform||"twitch";$("inference-timeout").value=settings.inference_timeout??90;$("stream-events-json").value=settings.stream_events_json||'{"Twitch":["ChatMessage","StreamOnline","StreamOffline"]}';$("event-response-events-json").value=settings.event_response_events_json||"{}";$("event-reaction-guidance-json").value=settings.event_reaction_guidance_json||"{}";$("event-reaction-cooldowns-json").value=settings.event_reaction_cooldowns_json||"{}";renderEventSubscriptions();$("temperature").value=settings.temperature??0.75;$("top-p").value=settings.top_p??0.9;$("top-k").value=settings.top_k??40;$("repeat-penalty").value=settings.repeat_penalty??1.1;$("num-ctx").value=settings.num_ctx??4096;$("num-predict").value=settings.num_predict??180;$("context-messages").value=settings.context_messages??20;$("max-pending-replies").value=settings.max_pending_replies??25;$("deduplicate-events").checked=settings.deduplicate_events??true;$("event-dedup-window").value=settings.event_dedup_window_seconds??10;$("stream-memory-max-topics").value=settings.stream_memory_max_topics??12;$("viewer-memory-retention").value=settings.viewer_memory_retention_days??0;savedCharacterGuidance=$("custom-instructions").value;savedViewerRetention=Number($("viewer-memory-retention").value);updateCharacterGuidanceSaveState();updateViewerRetentionSaveState();$("proactive-quiet").value=settings.proactive_quiet_period_seconds??300;$("proactive-cooldown").value=settings.proactive_cooldown_seconds??900;$("proactive-hourly-cap").value=settings.proactive_max_per_hour??2;acceptStreamerBotConnectionState();acceptStreamEventSettings();acceptStreamBehaviourSettings();updateStreamEventSaveState();updateStreamBehaviourSaveState();}
 let savedCharacterGuidance=null;
 let savedViewerRetention=null;
 function updateCharacterGuidanceSaveState(){
@@ -737,37 +737,83 @@ $("reset-streamerbot-defaults").onclick=async()=>{
   $("notice").textContent="Only the 10 selected inference settings were restored. Every other setting was left unchanged.";
  }catch(e){$("notice").textContent="Could not restore selected defaults: "+e.message}
 };
-$("save-streamerbot-event-settings").onclick=async()=>{
- const button=$("save-streamerbot-event-settings"),status=$("event-settings-save-status");
- button.disabled=true;status.textContent="Saving event subscriptions and reactions…";
- const changes={
-  stream_events_json:$("stream-events-json").value,
-  event_response_events_json:$("event-response-events-json").value,
-  event_reaction_guidance_json:$("event-reaction-guidance-json").value,
-  event_reaction_cooldowns_json:$("event-reaction-cooldowns-json").value||"{}"
- };
- try{
-  await api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes,reset_keys:[]})});
-  status.textContent="Event subscriptions and reaction rules saved. Subscription changes apply after the runtime reconnects.";
- }catch(error){status.textContent="Could not confirm event settings were saved: "+error.message}
- finally{button.disabled=false}
-};
-$("save-stream-behaviour").onclick=async()=>{
- const button=$("save-stream-behaviour"),status=$("stream-behaviour-save-status");
- button.disabled=true;status.textContent="Saving stream safeguards and proactive limits…";
- const changes={
+const streamEventSettingIds=["stream-events-json","event-response-events-json","event-reaction-guidance-json","event-reaction-cooldowns-json"];
+let savedStreamEventSettings=null;
+let savedStreamBehaviourSettings=null;
+let streamEventSaveBusy=false;
+let streamBehaviourSaveBusy=false;
+function currentStreamEventSettings(){
+ const snapshot={};
+ for(const id of streamEventSettingIds)snapshot[id]=$(id).value|| (id==="event-reaction-cooldowns-json"?"{}":"{}");
+ return JSON.stringify(snapshot);
+}
+function currentStreamBehaviourSettings(){
+ return JSON.stringify({
   deduplicate_events:$("deduplicate-events").checked,
   event_dedup_window_seconds:Number($("event-dedup-window").value),
   stream_memory_max_topics:Number($("stream-memory-max-topics").value),
   proactive_quiet_period_seconds:Number($("proactive-quiet").value),
   proactive_cooldown_seconds:Number($("proactive-cooldown").value),
   proactive_max_per_hour:Number($("proactive-hourly-cap").value)
- };
+ });
+}
+function acceptStreamEventSettings(snapshot=currentStreamEventSettings()){savedStreamEventSettings=snapshot}
+function acceptStreamBehaviourSettings(snapshot=currentStreamBehaviourSettings()){savedStreamBehaviourSettings=snapshot}
+function updateStreamEventSaveState(message){
+ const dirty=savedStreamEventSettings!==null&&currentStreamEventSettings()!==savedStreamEventSettings;
+ const button=$("save-streamerbot-event-settings"),status=$("event-settings-save-status");
+ button.disabled=!dirty||streamEventSaveBusy;
+ if(status)status.textContent=message||(dirty?"Unsaved event subscription or reaction changes.":savedStreamEventSettings===null?"Event settings have not loaded yet.":"Event subscriptions and reactions saved.");
+}
+function updateStreamBehaviourSaveState(message){
+ const dirty=savedStreamBehaviourSettings!==null&&currentStreamBehaviourSettings()!==savedStreamBehaviourSettings;
+ const button=$("save-stream-behaviour"),status=$("stream-behaviour-save-status");
+ button.disabled=!dirty||streamBehaviourSaveBusy;
+ if(status)status.textContent=message||(dirty?"Unsaved stream safeguard or proactive behaviour changes.":savedStreamBehaviourSettings===null?"Stream behaviour settings have not loaded yet.":"Stream safeguards and proactive limits saved.");
+}
+document.addEventListener("localcast-event-settings-changed",()=>updateStreamEventSaveState());
+for(const id of ["deduplicate-events","event-dedup-window","stream-memory-max-topics","proactive-quiet","proactive-cooldown","proactive-hourly-cap"]){
+ $(id).addEventListener("input",()=>updateStreamBehaviourSaveState());
+ $(id).addEventListener("change",()=>updateStreamBehaviourSaveState());
+}
+$("save-streamerbot-event-settings").onclick=async()=>{
+ const button=$("save-streamerbot-event-settings");
+ if(savedStreamEventSettings===null||currentStreamEventSettings()===savedStreamEventSettings)return;
+ const submitted=currentStreamEventSettings(),snapshot=JSON.parse(submitted);
+ streamEventSaveBusy=true;updateStreamEventSaveState("Saving event subscriptions and reactions…");
  try{
-  await api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes,reset_keys:[]})});
-  status.textContent="Stream safeguards and proactive limits saved. Proactive messages still require their master permission and temporary stream memory.";
- }catch(error){status.textContent="Could not confirm stream behaviour was saved: "+error.message}
- finally{button.disabled=false}
+  await api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes:{
+   stream_events_json:snapshot["stream-events-json"],
+   event_response_events_json:snapshot["event-response-events-json"],
+   event_reaction_guidance_json:snapshot["event-reaction-guidance-json"],
+   event_reaction_cooldowns_json:snapshot["event-reaction-cooldowns-json"]
+  },reset_keys:[]})});
+  acceptStreamEventSettings(submitted);
+  updateStreamEventSaveState(currentStreamEventSettings()===submitted?"Event subscriptions and reactions saved. Subscription changes apply after runtime reconnect.":"Submitted event settings saved; newer edits remain unsaved.");
+ }catch(error){updateStreamEventSaveState("Could not confirm event settings were saved: "+error.message)}
+ finally{streamEventSaveBusy=false;updateStreamEventSaveState()}
+};
+$("save-stream-behaviour").onclick=async()=>{
+ if(savedStreamBehaviourSettings===null||currentStreamBehaviourSettings()===savedStreamBehaviourSettings)return;
+ const button=$("save-stream-behaviour");
+ const submitted=currentStreamBehaviourSettings(),snapshot=JSON.parse(submitted);
+ const bounds=[
+  ["event_dedup_window_seconds",1,3600],["stream_memory_max_topics",1,50],
+  ["proactive_quiet_period_seconds",60,86400],["proactive_cooldown_seconds",60,86400],
+  ["proactive_max_per_hour",0,12]
+ ];
+ for(const [key,min,max] of bounds){
+  if(!Number.isInteger(snapshot[key])||snapshot[key]<min||snapshot[key]>max){
+   updateStreamBehaviourSaveState(key.replaceAll("_"," ")+" must be a whole number from "+min+" to "+max+".");return;
+  }
+ }
+ streamBehaviourSaveBusy=true;updateStreamBehaviourSaveState("Saving stream safeguards and proactive limits…");
+ try{
+  await api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes:snapshot,reset_keys:[]})});
+  acceptStreamBehaviourSettings(submitted);
+  updateStreamBehaviourSaveState(currentStreamBehaviourSettings()===submitted?"Stream safeguards and proactive limits saved.":"Submitted behaviour settings saved; newer edits remain unsaved.");
+ }catch(error){updateStreamBehaviourSaveState("Could not confirm stream behaviour was saved: "+error.message)}
+ finally{streamBehaviourSaveBusy=false;updateStreamBehaviourSaveState()}
 };
 $("save-connection-settings").onclick=async()=>{
  const button=$("save-connection-settings");
