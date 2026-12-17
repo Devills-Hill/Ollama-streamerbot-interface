@@ -56,7 +56,7 @@ def _source_files(data_dir: Path, backup_root: Path):
                 continue
             relative = resolved.relative_to(root).as_posix()
             if (relative == _MANIFEST_NAME or relative.startswith("backups/")
-                    or relative in {"web-ui-token", "runtime.log"}):
+                    or relative in {"web-ui-token", "runtime.log", "obs-websocket-secret"}):
                 continue
             size = path.stat().st_size
             total += size
