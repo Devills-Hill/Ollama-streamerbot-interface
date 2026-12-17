@@ -1,3 +1,10 @@
+### December 17, 2026 — Incoming event routing extraction
+
+- [x] Add `event_dispatch_policy.py` to classify synthetic, stream lifecycle, chat and ordinary events without touching runtime state.
+- [x] Delegate the legacy event handler's routing decision to the pure policy while retaining deduplication order and stateful dispatch in the runtime.
+- [x] Add focused routing contract coverage without executing it.
+- [ ] Continue decomposing the remaining chat payload parsing and stateful event orchestration. No tests, builds, browser checks or deployments were run.
+
 ### December 17, 2026 — Remove canned reactions from the compatibility path
 
 - [x] Replace the legacy compatibility runtime's fixed event-reaction templates with fresh model-generated responses grounded in the privacy-reduced event summary.
