@@ -707,9 +707,10 @@ async function refreshHardware(){
    const label=document.createElement("label");label.className="hardware-gpu-option";
    const check=document.createElement("input");check.type="checkbox";check.value=gpu.uuid;check.checked=(result.desired.inference_gpu_uuids||[]).includes(gpu.uuid);
    const detail=document.createElement("span");detail.textContent=gpu.name+" · "+Math.round(gpu.memory_mb)+" MiB VRAM · "+Math.round(gpu.memory_free_mb)+" MiB free · "+gpu.uuid;
-   label.append(check,detail);gpuList.appendChild(label);
+   label.append(check,detail);fragment.appendChild(label);
   });
-  if(!(h.gpus||[]).length){const empty=document.createElement("p");empty.className="muted";empty.textContent="No host GPU inventory found. Run bash docker-detect-gpus.sh on the host, then refresh detection.";gpuList.appendChild(empty);}
+  if(!h.gpus.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="No host GPU inventory found. Run bash docker-detect-gpus.sh on the host, then refresh detection.";fragment.appendChild(empty);}
+  gpuList.replaceChildren(fragment);
 
   detectedHardware={...h,desired:result.desired,applied:result.applied,restart_required:result.restart_required,apply_command:result.apply_command,selected_model:result.selected_model,warnings:result.warnings||[]};
   $("hardware-detection").textContent=[
