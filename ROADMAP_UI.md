@@ -1,3 +1,8 @@
+### Implementation sequencing note — event dispatch decomposition
+
+- [x] Move pure event-routing classification out of the compatibility runtime while preserving existing UI/runtime contracts.
+- [ ] Outstanding UI source cleanup and operator/browser acceptance remain open. No UI acceptance status changes from this backend work.
+
 ### Implementation sequencing note — reaction-generation consistency
 
 - [x] Remove canned event-reaction copy from the remaining compatibility path; optional reactions are now composed from event context rather than selected from fixed strings.
