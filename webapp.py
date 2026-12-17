@@ -251,6 +251,9 @@ def read_settings(*, strict: bool = False) -> dict:
 def safe_settings() -> dict:
     raw = read_settings()
     candidate = {key: raw[key] for key in SAFE_SETTINGS if key in raw}
+    # Preserve the one explicitly retired preset as the neutral owner-configured default.
+    if candidate.get("personality_preset") == "Johnny 5-inspired":
+        candidate["personality_preset"] = "Balanced companion"
     cleaned = {}
     # Persisted settings are untrusted input too: validate each field independently
     # so one stale/corrupt value cannot crash the runtime or hide valid settings.
