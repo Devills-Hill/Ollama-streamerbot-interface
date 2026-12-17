@@ -275,3 +275,9 @@
 - [x] Align the web application logger identity with LocalCast AI.
 - [x] Ensure the one-time desktop migration maps the retired personality preset to the current neutral preset instead of reintroducing a removed dashboard option.
 - [ ] Continue source-level UI/runtime identity consistency review. Browser, accessibility and visual acceptance remain postponed; no UI validation was performed.
+
+### December 17, 2026 — Personality workspace schema alignment
+
+- [x] Correct the dashboard's personality-preset allowlist so it exposes only the two unique backend-supported options.
+- [x] Add a source contract to guard against future UI/backend preset drift.
+- [ ] Browser inspection and runtime acceptance remain postponed; no UI validation was performed.
