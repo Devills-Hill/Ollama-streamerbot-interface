@@ -889,8 +889,10 @@ async function refreshSetup(){
    "\n\n"+setupOverview.note;
   $("setup-complete").disabled=!setupOverview.required_ready||setupOverview.completed;
   $("setup-reopen").disabled=!setupOverview.completed;
+  $("setup-complete-help").textContent=setupOverview.completed?"Setup is already marked complete. Reopen the wizard if you need to change its status.":setupOverview.required_ready?"All required steps are ready; optional steps may be skipped.":"Unavailable until every required setup step is ready. Review the checklist and warnings below.";
+  $("setup-reopen-help").textContent=setupOverview.completed?"Available because setup is marked complete.":"Unavailable until setup has been marked complete.";
   announceStatus("setup-status",setupOverview.completed?"Setup complete":setupOverview.required_ready?"Required steps ready · optional steps may be skipped":"Some required steps need attention");
- }catch(error){announceStatus("setup-status","Setup preflight failed: "+error.message)}
+ }catch(error){$("setup-complete-help").textContent="Preflight unavailable; refresh checks before changing setup completion."; $("setup-reopen-help").textContent="Preflight unavailable; refresh checks to determine whether setup can be reopened.";announceStatus("setup-status","Setup preflight failed: "+error.message)}
 }
 $("setup-refresh").onclick=refreshSetup;
 $("setup-inference-test").onclick=async()=>{
