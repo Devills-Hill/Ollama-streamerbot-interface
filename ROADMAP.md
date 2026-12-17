@@ -2904,3 +2904,8 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 
 - [x] Reapply the event catalogue filters when an individual Listen checkbox changes, so the Enabled-only view and its live result count do not become stale after a user toggles an event.
 - [x] Add a source-contract assertion for the refresh path. Automated and browser validation remain postponed.
+
+### December 17, 2026 — Historical audit note cleanup
+
+- [x] Remove duplicated retirement wording from the source audit header while keeping the former desktop findings clearly marked as historical.
+- [x] Keep the current supported runtime and retained one-time migration helper documented accurately. No tests or builds were run.
