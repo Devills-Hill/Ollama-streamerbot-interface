@@ -57,7 +57,7 @@
 - [ ] Follow-up visual consistency audit: the single-page stylesheet still contains many duplicate selectors and legacy palette/layout declarations from earlier redesigns. Consolidate these in controlled groups, then inspect every workspace at desktop, tablet and mobile widths. No browser checks, tests, builds, deployment or GitHub Actions performed.
 
 
-**Status:** V1.1 application implementation is complete on `develop`, but the legacy Tkinter desktop retirement remains an outstanding implementation task; the previous approved publication is on `main`; all new work remains on `develop` until proven and explicitly approved for release. Tkinter retirement remains unfinished. The implementation checklist records completed code separately from outstanding operator acceptance. The operator's test installation is on the V1.1 development build and has previously reported healthy, with Streamer.bot connected, event subscriptions acknowledged and capability discovery complete (6/6). The earlier complete local regression run (`--all`) passed: shell syntax checks PASS, full Python regression suite PASS, both exit codes 0 (report run `20261216T203755Z`). This confirms those regressions were resolved in the checkout tested by that report; the report predates the current GPU telemetry changes, which remain untested. Remaining work is browser-wide, live Streamer.bot/Twitch event, upgrade, backup/recovery and operator acceptance; automated regression validation is complete only for that earlier checkout. Not production-released.  
+**Status:** V1.1 application implementation is complete on `develop`. The old Tkinter launcher is disabled and its guided installer is removed; the compatibility module/test migration remains outstanding; the previous approved publication is on `main`; all new work remains on `develop` until proven and explicitly approved for release. Full Tkinter source retirement remains unfinished; `migrate-desktop.sh` is retained as a one-time, non-destructive data importer. The implementation checklist records completed code separately from outstanding operator acceptance. The operator's test installation is on the V1.1 development build and has previously reported healthy, with Streamer.bot connected, event subscriptions acknowledged and capability discovery complete (6/6). The earlier complete local regression run (`--all`) passed: shell syntax checks PASS, full Python regression suite PASS, both exit codes 0 (report run `20261216T203755Z`). This confirms those regressions were resolved in the checkout tested by that report; the report predates the current GPU telemetry changes, which remain untested. Remaining work is browser-wide, live Streamer.bot/Twitch event, upgrade, backup/recovery and operator acceptance; automated regression validation is complete only for that earlier checkout. Not production-released.  
 **Target:** Make normal application setup and supported runtime configuration manageable from the dashboard, without requiring routine edits to `.env`, JSON, Python files or Docker Compose.  
 **Repository:** `Devills-Hill/Ollama-streamerbot-interface`  
 **Policy:** Checklist items are marked complete only when their implementation is present in `develop`; validation status is tracked separately. Do not use GitHub Actions. Keep all remaining work in the validation checklist; do not deploy or run tests until explicitly requested.
@@ -1205,15 +1205,18 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Add a static UI regression contract covering the nested response shape. Regression tests and live host detection remain pending; no deployment or merge to main.
 
 
-### December 16, 2026 — Legacy desktop/Tkinter retirement
+### December 17, 2026 — Legacy desktop/Tkinter retirement
 
-- [ ] Remove the original Tkinter desktop interface and its installer/setup flow; LocalCast AI is the browser-based Docker application only.
-- [ ] Remove the desktop-to-Docker migration helper and its tests once any required data compatibility has been reviewed and retained in supported web migration paths.
-- [ ] Remove Tkinter-only dependencies, launch instructions, window/UI code and desktop-only packaging references without removing shared runtime functionality used by the web backend.
-- [ ] Audit the repository for Tkinter imports, GUI widgets, desktop launch paths, installer messaging and stale documentation; add regression coverage that prevents the desktop interface from returning.
-- [ ] Preserve existing Docker application data and model volumes. Do not delete or rename upgrade-sensitive data paths as part of this cleanup.
+- [x] Disable the old Tkinter application launch path with an explicit retirement message.
+- [x] Remove the obsolete Linux desktop installer and its Tkinter/local-venv setup flow.
+- [x] Keep Tkinter out of the production Docker image and Python runtime requirements.
+- [x] Review and retain the one-time, non-destructive desktop settings/model importer; remove its obsolete fixed-GPU instructions and former hard-coded login fallback.
+- [x] Document the supported Docker-only application and the retained one-time migration path.
+- [ ] Migrate tests/domain helpers off `streamerbot_ai.py`, then remove the compatibility module, Tkinter shim and all window/widget code.
+- [ ] Finish repository-wide stale-reference audit and add retirement regression coverage.
+- [x] Preserve persistent Docker volumes and original desktop settings/model files.
 
-The README now documents only the supported Docker dashboard. The legacy desktop implementation is still present in the repository. Tkinter retirement remains outstanding implementation work. New changes stay on `develop` until proven and explicitly approved for release; `main` remains the last approved stable baseline.
+**Status:** Desktop launch and installation paths are retired, but the Tkinter source is not yet fully removed. The compatibility module remains temporarily because regression tests still import its domain helpers. `migrate-desktop.sh` remains as a deliberate one-time data-compatibility path. No tests, builds, deployment or GitHub Actions were run.
 
 ### December 16, 2026 — README documentation overhaul
 
