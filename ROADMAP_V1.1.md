@@ -1,3 +1,9 @@
+### December 17, 2026 — Proactive-message policy extraction
+
+- [x] Extract the pure proactive eligibility decision to `proactive_policy.py` and retain a compatibility delegate in the legacy runtime.
+- [x] Add focused policy contract coverage; tests remain unexecuted.
+- [ ] Continue legacy runtime decomposition and import migration. No tests, builds, browser checks or deployments were run.
+
 ### December 17, 2026 — Runtime policy and chat rhythm extraction
 
 - [x] Extract anonymous chat rhythm aggregation and timestamp-window pruning into `chat_rhythm.py`.
