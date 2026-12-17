@@ -1712,3 +1712,9 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 
 - [x] Add the visible element referenced by the GGUF download button and keep its reason text current as repository/file/download state changes.
 - [x] Add source-contract coverage; test execution remains postponed.
+
+### December 17, 2026 — Connection status announcement deduplication
+
+- [x] Suppress repeated unchanged connection-state announcements as well as unchanged ID-addressed status messages.
+- [x] Preserve status text, semantic role, tone class and atomic polite announcement when the state actually changes.
+- [x] Add an unexecuted source contract for unchanged connection-state suppression.
