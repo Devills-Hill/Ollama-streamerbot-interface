@@ -7,11 +7,10 @@ from chat_routing import message_mentions_bot, reply_target_login
 
 
 def evaluate_chat_trigger(
-    text: str, bot_login: str, reply: Any, viewer_login: str,
+    text: str, bot_login: str, reply: Any,
 ) -> dict[str, Any]:
     """Describe mention/reply routing without touching runtime state or queues."""
     bot = str(bot_login or "").strip().lstrip("@").casefold()
-    viewer = str(viewer_login or "").strip().casefold()
     reply_data = reply if isinstance(reply, dict) else {}
     target = reply_target_login(reply_data)
     mentioned = message_mentions_bot(text, bot)
@@ -23,5 +22,4 @@ def evaluate_chat_trigger(
         "is_reply_to_bot": is_reply_to_bot,
         "is_reply_to_viewer": is_reply_to_viewer,
         "should_trigger": bool(mentioned or is_reply_to_bot),
-        "viewer_login": viewer,
     }
