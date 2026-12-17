@@ -1,3 +1,9 @@
+## Unreleased — v1.1 feature-module rendering and copy cleanup
+
+- Event catalog/category rendering now commits complete detached views and has an explicit empty state. Model and live GPU telemetry result renderers validate responses before replacing visible state.
+- Removed the duplicate OBS WebSocket connection introduction paragraph.
+- Dashboard asset version: `20261217-53`.
+
 ## Unreleased — v1.1 model and live telemetry resilience
 
 - Model parameter, downloaded-model, download-status and repository-inspection refreshes validate complete response contracts before changing controls; failed/malformed refreshes retain the last successful state.
