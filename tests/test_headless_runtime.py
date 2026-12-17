@@ -1319,10 +1319,8 @@ class HeadlessRuntimeTests(unittest.TestCase):
             send.assert_not_called()
             runtime.settings_provider = lambda: {
                 "event_reactions_enabled": True,
-            "stream_events_json": '{"Twitch":["ChatMessage","StreamOnline","StreamOffline","AdBreakStarting","Raid","Follow"],"OBS":["SceneChanged"]}',
-            "event_reaction_cooldowns_json": '{"Twitch":{"AdBreakStarting":1,"Raid":1,"Follow":1},"OBS":{"SceneChanged":1}}',
-            "stream_events_json": '{"Twitch":["ChatMessage","StreamOnline","StreamOffline","AdBreakStarting","Raid","Follow"],"OBS":["SceneChanged"]}',
-            "event_reaction_cooldowns_json": '{"Twitch":{"AdBreakStarting":1,"Raid":1,"Follow":1},"OBS":{"SceneChanged":1}}',
+                "stream_events_json": '{"Twitch":["ChatMessage","StreamOnline","StreamOffline","AdBreakStarting","Raid","Follow"],"OBS":["SceneChanged"]}',
+                "event_reaction_cooldowns_json": '{"Twitch":{"AdBreakStarting":1,"Raid":1,"Follow":1},"OBS":{"SceneChanged":1}}',
                 "event_response_events_json": '{"twitch":["follow"]}',
             }
             runtime._maybe_react_to_event("Twitch", "Follow")
@@ -1382,10 +1380,8 @@ class HeadlessRuntimeTests(unittest.TestCase):
             self.assertFalse(send_done.wait(0.05))
             runtime.settings_provider = lambda: {
                 "event_reactions_enabled": True,
-            "stream_events_json": '{"Twitch":["ChatMessage","StreamOnline","StreamOffline","AdBreakStarting","Raid","Follow"],"OBS":["SceneChanged"]}',
-            "event_reaction_cooldowns_json": '{"Twitch":{"AdBreakStarting":1,"Raid":1,"Follow":1},"OBS":{"SceneChanged":1}}',
-            "stream_events_json": '{"Twitch":["ChatMessage","StreamOnline","StreamOffline","AdBreakStarting","Raid","Follow"],"OBS":["SceneChanged"]}',
-            "event_reaction_cooldowns_json": '{"Twitch":{"AdBreakStarting":1,"Raid":1,"Follow":1},"OBS":{"SceneChanged":1}}',
+                "stream_events_json": '{"Twitch":["ChatMessage","StreamOnline","StreamOffline","AdBreakStarting","Raid","Follow"],"OBS":["SceneChanged"]}',
+                "event_reaction_cooldowns_json": '{"Twitch":{"AdBreakStarting":1,"Raid":1,"Follow":1},"OBS":{"SceneChanged":1}}',
                 "event_response_events_json": '{"Twitch":["Follow"]}',
             }
             runtime._maybe_react_to_event("Twitch", "Follow")
