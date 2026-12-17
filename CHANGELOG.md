@@ -41,3 +41,7 @@ This release is under development on `develop`. It is not a production release u
 - Removed the orphaned community-milestone setting and stale compatibility-only tests because no production runtime, API or dashboard consumed them.
 - Reused the shared bounded chat chunker in the headless runtime and added its module to the backend image.
 - Updated README migration guidance; the one-time settings/model migration and existing Docker data identifiers remain preserved.
+- Renamed the Compose backend and inference containers to `localcast-ai-web` and `localcast-ai-llama`.
+- Updated startup, inference and release-updater scripts for the new container names, including a one-time legacy backend-name fallback.
+- Preserved the existing `nr5-data` and `nr5-models` named volumes and `nr5-internal` network key to avoid disrupting existing installations.
+- Documented the container/storage compatibility transition and added unexecuted source contracts.
