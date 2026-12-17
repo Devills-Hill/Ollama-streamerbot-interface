@@ -1488,7 +1488,7 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 ### December 17, 2026 — Documentation and retirement follow-through
 
 - [x] Correct stale README navigation instructions to the current **Events & reactions** workspace name.
-- [x] Clarify that `streamerbot_ai.py` is temporary headless compatibility code, not an application entrypoint, and explain the safe one-time data migration boundary.
+- [x] Clarify that `streamerbot_ai.py` is a notice-only retired entrypoint, not an application runtime, and explain the safe one-time data migration boundary.
 - [x] Migrate remaining callers and pure runtime helpers; `streamerbot_ai.py` is now a notice-only retired entrypoint. Browser and automated validation remain deferred by operator instruction.
 
 
