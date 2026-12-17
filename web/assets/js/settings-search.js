@@ -28,6 +28,11 @@ window.LocalCastSettingsSearch={init:function({activateTab,activateWorkspacePane
    labels.push(...labelledBy,control.getAttribute("aria-label")||"",control.getAttribute("title")||"",control.getAttribute("placeholder")||"");
    return labels.join(" ")||control.textContent||control.name||control.id||control.tagName;
   };
+  const visiblePanelText=node=>{
+   if(node!==panel&&(node.hidden||node.classList.contains("hidden")||node.getAttribute("aria-hidden")==="true"))return "";
+   if(node.nodeType===Node.TEXT_NODE)return node.nodeValue||"";
+   return Array.from(node.childNodes).map(visiblePanelText).join(" ");
+  };
   const results=[];
   const panels=Array.from(document.querySelectorAll("[data-workspace-panel]"));
   panels.forEach(panel=>{
@@ -36,8 +41,7 @@ window.LocalCastSettingsSearch={init:function({activateTab,activateWorkspacePane
    const title=(nav?.textContent||panel.querySelector(":scope > h2")?.textContent||panel.id).trim();
    const group=nav?.closest(".system-nav-group");
    const groupTitle=group?.querySelector("span")?.textContent||"";
-   const description=Array.from(panel.children).filter(node=>node.matches("p,.muted")).map(node=>node.textContent).join(" ");
-   const panelText=[title,groupTitle,description,panel.textContent].join(" ");
+   const panelText=[title,groupTitle,visiblePanelText(panel)].join(" ");
    const panelScore=score(panelText);
    const controls=Array.from(panel.querySelectorAll("input,select,textarea,button,[role=button]"));
    controls.forEach(control=>{
