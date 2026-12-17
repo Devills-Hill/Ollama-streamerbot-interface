@@ -2477,3 +2477,13 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 - [x] Match every query word independently against the control's own label, accessible name, description, title, placeholder, name/id and workspace heading.
 - [x] Fall back to a workspace-level result when matching text is present in panel copy but not an individually labelled control.
 - [x] Preserve direct navigation/focus, keyboard result traversal and no-results feedback. Browser verification remains outstanding; no tests/builds run.
+
+
+### December 17, 2026 — Global search rebuilt end-to-end
+
+- [x] Replace the incremental search patchwork with a single ranked index over all workspace panels and their controls.
+- [x] Normalize Unicode and punctuation; require every query term and rank exact/leading/word-boundary matches above broad matches.
+- [x] Resolve labels through native label associations, explicit `for` labels, wrapping labels, accessible names, titles and placeholders.
+- [x] Open results through the actual workspace navigation link, then scroll/focus the matched control; avoid relying on guessed tab/panel state transitions.
+- [x] Rebuild dropdown markup/styling with explicit hidden-state handling, ranked result rows, context labels, keyboard selection and live no-results feedback.
+- [ ] Browser verification against real workspace controls remains required. Automated tests/builds have not been run.
