@@ -386,7 +386,8 @@ function renderRuntime(runtime){const connected=runtime.connected;const running=
 async function refreshRuntime(){try{const {runtime}=await api("/api/v1/runtime");renderRuntime(runtime);renderModelDownload((await api("/api/v1/models/download")).download)}catch(e){$("runtime-details").textContent=e.message}}
 function dashboardStatus(id,connected,label){const node=$(id);announceStatus(id,label);node.className="status "+(connected?"ok":"bad")}
 function dashboardEventLabel(event){const labels={runtime_started:"Bot runtime started",runtime_stopped:"Bot runtime stopped",settings_updated:"Settings updated",hardware_settings_saved:"Inference hardware settings saved",action_execution_requested:"Streamer.bot action requested",action_execution_completed:"Streamer.bot action completed",action_execution_failed:"Streamer.bot action failed",emergency_stop_enabled:"Emergency stop enabled",emergency_stop_cleared:"Emergency stop cleared",application_backup_created:"Backup created",application_backup_restored:"Backup restored",configuration_profile_applied:"Configuration profile applied",configuration_imported:"Configuration imported",setup_completed:"Setup marked complete",setup_reopened:"Setup reopened",model_removed:"Model removed",model_parameters_updated:"Model inference settings updated",character_loaded:"Character loaded",character_saved:"Character saved",character_created:"Character created",character_deleted:"Character deleted",viewer_memory_saved:"Viewer memory updated",viewer_memory_deleted:"Viewer memory deleted"};return labels[event]||String(event||"Activity").replace(/_/g," ").replace(/\b\w/g,c=>c.toUpperCase())}
-const dashboardGpuUtilHistory=new Map();\nconst dashboardSystemHistory={cpu:[],memory:[]};
+const dashboardGpuUtilHistory=new Map();
+const dashboardSystemHistory={cpu:[],memory:[]};
 function renderDashboardGpuTelemetry(telemetry,selectedUuids=[]){
  telemetry=telemetry||{};
  const selectedGpuUuids=new Set(selectedUuids);
