@@ -1,3 +1,8 @@
+### December 17, 2026 — Non-destructive model repository search
+
+- [x] Keep the last successful model inspection and file selection available when a subsequent search is invalid or fails.
+- [x] Commit new search results only after a successful response and explain retained state; validation remains deferred.
+
 ### December 17, 2026 — Model download concurrency guard
 
 - [x] Keep the dashboard's active/cancelling model-download state authoritative when changing repository file selection.
