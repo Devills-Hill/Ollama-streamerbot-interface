@@ -46,7 +46,9 @@ window.LocalCastSettingsSearch={init:function({activateTab,activateWorkspacePane
   };
   const results=[];
   Array.from(document.querySelectorAll("[data-workspace-panel]")).forEach(panel=>{
-   if(panel.hidden||panel.classList.contains("hidden")||panel.getAttribute("aria-hidden")==="true")return;
+   // Workspace panels are intentionally hidden until selected. Search must index
+   // every workspace, while still excluding controls hidden inside a panel.
+   if(panel.classList.contains("hidden")||panel.getAttribute("aria-hidden")==="true")return;
    const tab=panel.dataset.tabSection||"dashboard";
    const nav=document.querySelector('[data-workspace-panel-link="'+CSS.escape(panel.id)+'"]');
    const title=(nav?.textContent||panel.querySelector(":scope > h2")?.textContent||panel.id).trim();
@@ -55,7 +57,7 @@ window.LocalCastSettingsSearch={init:function({activateTab,activateWorkspacePane
    const panelScore=score([title,groupTitle,panelTerms,visiblePanelText(panel)].join(" "));
    panel.querySelectorAll("input,select,textarea,button,[role=button]").forEach(control=>{
     let ancestor=control,unavailable=false;
-    while(ancestor){if(ancestor.hidden||ancestor.classList.contains("hidden")||ancestor.getAttribute("aria-hidden")==="true"||(ancestor.tagName==="FIELDSET"&&ancestor.disabled)){unavailable=true;break}if(ancestor===panel)break;ancestor=ancestor.parentElement}
+    while(ancestor){if(ancestor!==panel&&(ancestor.hidden||ancestor.classList.contains("hidden")||ancestor.getAttribute("aria-hidden")==="true"||(ancestor.tagName==="FIELDSET"&&ancestor.disabled))){unavailable=true;break}if(ancestor===panel)break;ancestor=ancestor.parentElement}
     if(control.type==="hidden"||control.disabled||unavailable)return;
     const label=getLabel(control),described=(control.getAttribute("aria-describedby")||"").split(/\s+/).map(id=>document.getElementById(id)?.textContent||"").join(" ");
     const detail=[described,control.getAttribute("aria-description"),control.getAttribute("data-description"),control.getAttribute("data-help"),control.getAttribute("data-search-terms")].filter(Boolean).join(" ");
