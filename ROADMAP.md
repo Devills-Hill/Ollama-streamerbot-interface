@@ -1,3 +1,7 @@
+- [x] Skip valid-JSON transcript records whose `role` is not a string, so malformed list/object roles cannot raise during startup recovery.
+- [x] Add regression contract cases for both unhashable role shapes; tests remain unexecuted as requested.
+- [ ] Runtime recovery and automated validation remain postponed.
+
 ### December 17, 2026 — Exclude unavailable controls from global search
 
 - [x] Skip controls hidden by their own state or a hidden/aria-hidden descendant section, without excluding controls merely because their workspace panel is inactive.
