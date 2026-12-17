@@ -1,3 +1,5 @@
+> December 17, 2026 UI-06 disabled-action follow-up: the direct GGUF URL download button now references an accessible reason/help element, updates it while another download is active, and reports direct-download start/failure through the workspace status region. Browser and assistive-technology acceptance remains open.
+
 > December 17, 2026 UI-07 copy/scroll refinement: remove duplicated and unrelated viewer-memory persistence details from Events & reactions, retain only the event workspace's own settings ownership and safety guidance, and correct the direct model URL workspace description. Visual/scroll acceptance remains deferred.
 
 > December 17, 2026 UI-04/UI-06 model workflow follow-up: model search and repository inspection now announce loading, empty, result-count and failure states separately from verbose metadata. A failed download-status lookup no longer invalidates a successful repository inspection. The disabled/cancelling download action explains its state, and duplicate download headings were removed. Browser/API acceptance remains open.
