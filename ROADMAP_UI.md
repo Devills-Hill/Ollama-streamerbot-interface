@@ -322,3 +322,9 @@
 - [x] Add accessible names to previously unnamed visible model/search/configuration controls and polite atomic status semantics to manually updated workspace result regions.
 - [x] Clarify in the character editor and setup wizard that companion identity is owner-defined and the starting profile is editable.
 - [ ] UI-02 cascade consolidation, the remaining full accessibility audit and all desktop/tablet/mobile visual/browser acceptance remain open. No tests, builds or browser checks were run.
+
+### December 17, 2026 — Dashboard source accessibility and interaction pass
+
+- [x] Implement the shared confirmation dialog, improve control names and status announcements, and clarify owner-controlled companion identity.
+- [x] Require confirmation before viewer memory deletion and preserve typed confirmations for high-impact changes.
+- [ ] Remaining stylesheet cascade consolidation and the complete accessibility, keyboard, contrast and responsive acceptance passes remain open. No tests, builds or browser checks were run.
