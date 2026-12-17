@@ -201,6 +201,12 @@
 - [x] Match all query terms across accessible names and setting metadata, and provide panel-level results for explanatory copy.
 - [ ] Verify searches against real settings and confirm navigation in browser.
 
+### Global settings search — accessible-name completeness
+
+- [x] Include `aria-labelledby` references and combine available label, accessible-name, title and placeholder text when indexing controls.
+- [x] Preserve contextual metadata and all-term matching so controls with icon/short visible labels remain discoverable through their accessible descriptions.
+- [ ] Verify representative labelled-by controls and result navigation in the browser; automated validation remains postponed.
+
 
 ### December 17, 2026 — Global search rebuilt end-to-end
 
