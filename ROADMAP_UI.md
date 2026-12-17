@@ -117,7 +117,7 @@
 - [x] Confirm related destinations are grouped under the existing Dashboard, Overview, Personality, Streamer.bot, Model Management, Viewer Memory and System categories.
 - [x] Preserve the shared workspace heading/intro pattern and System's destination-aware context; active destinations expose `aria-current="page"`.
 - [ ] Reduce unnecessary scrolling and duplicated explanations in long System and Memory workspaces.
-- [ ] Keep navigation usable on narrow screens without reintroducing a floating status bar.
+- [x] Implement narrow-screen navigation with a bounded, scrollable two-column category layout and compact controls; browser acceptance remains part of UI-08.
 - **Acceptance:** Users can predict where a task lives, current location is clear, and long workspaces are easier to scan.
 
 ### UI-08 — Responsive and visual acceptance pass
@@ -391,3 +391,10 @@
 - [x] Remove live-region semantics from the rapidly refreshed GPU telemetry summary while retaining visible telemetry.
 - [x] Disable CUDA selection until hardware discovery has confirmed GPU availability; explain the initial, unavailable and automatic-tuning states.
 - [x] Add source contracts for the initial CUDA guard and quiet telemetry region; tests remain unexecuted.
+
+### December 17, 2026 — Status renderer completion and narrow navigation source review
+
+- [x] Route llama readiness state through the shared status helper without turning its frequently refreshed value into a live announcement.
+- [x] Keep only per-GPU telemetry card text as direct dynamic telemetry output; the aggregate telemetry summary remains visible but not a live region.
+- [x] Record the existing narrow-screen navigation implementation as source-complete: bounded scroll area, two-column category groups and compact touch-sized controls.
+- [ ] Browser acceptance of navigation, focus order and responsive layout remains open.
