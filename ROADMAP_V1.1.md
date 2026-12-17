@@ -1609,3 +1609,9 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Improve accessible names and polite status semantics for manually updated workspace controls/results; clarify owner-controlled companion identity in onboarding and character editing.
 - [x] Remove the retired prototype login/temp-directory values from the production runtime test fixture.
 - [ ] Compatibility retirement, stylesheet cascade consolidation and the remaining broader runtime extraction still require implementation review; all validation and operator acceptance remain postponed.
+
+### December 17, 2026 — Runtime helper extraction and Docker dependency closure
+
+- [x] Extract bounded runtime setting policy, reply-target identity normalization and safe stream-event label normalization into pure modules.
+- [x] Add unexecuted helper contracts and include the new runtime policy plus `chat_routing.py` transitive dependency in the backend image.
+- [ ] Compatibility retirement, broader domain extraction and remaining stylesheet cleanup are still implementation work; all tests, builds and operator/browser acceptance remain postponed.
