@@ -452,7 +452,7 @@ nvidia-smi --query-gpu=name,uuid,memory.total,memory.used --format=csv
 
 Verify that:
 
-- The GPU UUIDs selected in **Configuration → Hardware & inference** match the devices intended for inference.
+- The GPU UUIDs selected in **System → Hardware & inference settings** match the devices intended for inference.
 - Only those selected UUIDs are exposed to the llama.cpp container.
 - The separate telemetry monitor has utility-only access and does not receive CUDA compute access.
 - CPU-only mode exposes no inference GPU devices.
