@@ -71,6 +71,13 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn("Private-network control is enabled.", header)
         self.assertIn("never a detached banner", self.html)
 
+    def test_dashboard_header_fills_lan_warning_space_and_hides_search_results_until_needed(self):
+        self.assertIn("justify-content:stretch;gap:16px", self.css)
+        self.assertIn(".lan-access-warning{flex:1 1 0;min-width:0;max-width:none", self.css)
+        self.assertIn(".header-search{position:relative;flex:0 1 440px", self.css)
+        self.assertIn("top:calc(100% + 8px);right:0;z-index:70;width:100%", self.css)
+        self.assertIn("#settings-search-results[hidden]{display:none!important}", self.css)
+
     def test_quiet_sidebar_first_application_shell(self):
         self.assertIn('<header class="app-topbar">', self.html)
         self.assertIn('<div class="sidebar-brand">', self.html)
