@@ -1,3 +1,9 @@
+### December 17, 2026 — Telemetry JSON and API payload fixes
+
+- [x] Fix the monitor's CPU/DRAM merge writer to append a real newline, preserving valid JSON on every sample.
+- [x] Include the host `system` metrics in the backend telemetry response so the dashboard can render CPU and DRAM values.
+- [ ] Runtime acceptance remains pending; no tests, builds, Compose validation or browser checks were run.
+
 ### December 17, 2026 — Dashboard script loading correction
 
 - [x] Fix the literal escaped newline accidentally introduced between dashboard telemetry declarations; this caused a JavaScript parse error and prevented the dashboard application from initializing.
