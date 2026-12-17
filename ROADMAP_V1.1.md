@@ -1522,3 +1522,9 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Preserve offline test mode and stream lifecycle precedence.
 - [x] Add unexecuted event-route contracts.
 - [ ] Continue production event processing decomposition. Validation remains postponed.
+
+### December 17, 2026 — Production chat payload parser
+
+- [x] Extract pure chat payload interpretation into `headless_chat_payload.py` while retaining validation and side effects in `HeadlessChatbotRuntime`.
+- [x] Preserve message/reply/chatter fallback precedence and add unexecuted contracts.
+- [ ] Continue production chat-processing decomposition. Validation remains postponed.
