@@ -26,7 +26,7 @@ function renderCategoryVisibility(){
   const label=document.createElement("label");label.className="card";label.style.cssText="display:flex;align-items:center;gap:10px;margin:0;padding:12px";
   const checkbox=document.createElement("input");checkbox.type="checkbox";checkbox.style.cssText="width:auto;margin:0";checkbox.checked=!hidden.has(category);
   const name=document.createElement("span");name.textContent=category+" — "+(checkbox.checked?"Shown":"Hidden");
-  checkbox.addEventListener("change",function(){const next=getHiddenEventCategories();if(checkbox.checked)next.delete(category);else next.add(category);try{localStorage.setItem(EVENT_CATEGORY_VISIBILITY_KEY,JSON.stringify(Array.from(next)))}catch(e){}name.textContent=category+" — "+(checkbox.checked?"Shown":"Hidden");renderEventSubscriptions();});
+  checkbox.addEventListener("change",function(){const next=getHiddenEventCategories();if(checkbox.checked)next.delete(category);else next.add(category);try{localStorage.setItem(EVENT_CATEGORY_VISIBILITY_KEY,JSON.stringify(Array.from(next)))}catch(e){}name.textContent=category+" — "+(checkbox.checked?"Shown":"Hidden");renderSubscriptions();});
   label.append(checkbox,name);root.appendChild(label);
  });
  announceStatus("event-category-visibility-status",categories.length+" categories discovered. Checked categories are shown in the event subscription selector.");
