@@ -274,3 +274,6 @@
 
 
 > December 17, 2026 V1.2 per-model inference editor: added a saved baseline and explicit unsaved state, disabled no-op saves, confirmed before reloading over local edits, retained editor values on failed reads/saves, preserved edits made during an in-flight load/save, and made clear-overrides establish an empty saved baseline only after the API confirms the reset. Static source review only; tests/build/browser/runtime validation remain deferred.
+
+
+> December 17, 2026 V1.2 automatic backup schedule editor: added a saved baseline, unsaved-state feedback, disabled no-op saves, confirmation before discarding changes on refresh, protection for edits made during an in-flight load/save, and explicit server-response validation before reporting a schedule save as successful. Backup inventory refresh is separated from schedule persistence feedback. Static source review only; tests/build/browser/runtime validation remain deferred.
