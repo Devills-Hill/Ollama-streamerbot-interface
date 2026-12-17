@@ -135,13 +135,13 @@ The dashboard is grouped into these workspaces:
 | **Control & Safety** | Permissions, emergency stop, security, event categories and offline test mode |
 | **Monitoring & Maintenance** | Updates, analytics, capabilities, diagnostics and backups |
 
-Settings are saved explicitly. Saving a desired hardware configuration does not restart a service. Applying inference changes is a separate, deliberate operation.
+Settings are saved explicitly. Install the restricted host-side inference apply socket once with `bash install-inference-apply-service.sh` from the repository directory (the installer uses sudo to create a dedicated host group and systemd socket). Then recreate the backend so its supplementary group and socket mount take effect. The dashboard can subsequently request the fixed llama-only apply operation after an explicit confirmation; the backend is not given the Docker socket or arbitrary command execution. The host helper recreates only llama.cpp and waits for its health check/rollback logic. To keep manual control, `bash docker-apply-inference.sh` remains available on the host.
 
 ### Hardware and inference settings
 
 Open **Configuration → Hardware & inference**.
 
-The live GPU panel refreshes every three seconds and reports GPU utilisation, VRAM use, temperature and power draw/limit where the driver exposes those values. A GPU is labelled as inference-selected or monitor-only. The monitor runs in a separate container with NVIDIA's `utility` driver capability only; it has no CUDA compute capability, no network access and no access to the backend's writable application data. The backend reads an atomically published telemetry JSON file through its existing read-only host-runtime mount. If telemetry is unavailable or older than 15 seconds, the dashboard marks it stale instead of presenting old values as live.
+The live GPU panel refreshes every three seconds and reports GPU utilisation, VRAM use, temperature and power draw/limit where the driver exposes those values. A GPU is labelled as inference-selected or monitor-only. The monitor runs in a separate container with NVIDIA's `utility` driver capability only; it has no CUDA compute capability, no network access and no access to the backend's writable application data. The backend reads an atomically published telemetry JSON file through its existing read-only host-runtime mount. The inference apply socket is a separate, narrowly scoped bind mount; it accepts only the fixed apply action and is permissioned to a dedicated host group. If telemetry is unavailable or older than 15 seconds, the dashboard marks it stale instead of presenting old values as live.
 
 
 The page detects the CPU visible to the backend, container memory limits and every host GPU. It also displays live telemetry for all GPUs, whether or not they are selected for inference. It provides:
