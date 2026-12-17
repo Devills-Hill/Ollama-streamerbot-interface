@@ -1196,7 +1196,7 @@ async function refreshPermissions({discard=false}={}){
  }catch(error){announceStatus("permissions-status","Could not refresh permissions: "+error.message+" Previous values and unsaved edits were retained.")}
  finally{panel?.setAttribute("aria-busy","false");if(refreshButton)refreshButton.disabled=false;}
 }
-$("permissions-refresh").onclick=()=>refreshPermissions({discard:true});
+$("permissions-refresh").onclick=refreshPermissions;
 $("permissions-save").onclick=async()=>{
  const button=$("permissions-save");button.disabled=true;
  const payload={
