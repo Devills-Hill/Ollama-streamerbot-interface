@@ -226,6 +226,8 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn("<h2>Events &amp; reactions</h2>", self.html)
         self.assertIn('id="event-reaction-guidance-json"', self.html)
         self.assertIn('className="event-reaction-config";reactionConfig.hidden=!(checkbox.checked&&responseCheckbox.checked);responseCheckbox.disabled=!checkbox.checked', self.html)
+        self.assertIn('dependencyHelp.textContent="Turn on Listen to enable React for this event."', self.html)
+        self.assertIn('dependencyHelp.hidden=checkbox.checked', self.html)
         self.assertIn('responseCheckbox.addEventListener("change",function(){reactionConfig.hidden=!(checkbox.checked&&responseCheckbox.checked)})', self.html)
         self.assertIn('responseCheckbox.disabled=!checkbox.checked;reactionConfig.hidden=!(checkbox.checked&&responseCheckbox.checked)', self.html)
         self.assertIn("Existing React choices and guidance are preserved when listening is turned off.", self.html)
