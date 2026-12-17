@@ -734,7 +734,7 @@ async function refreshHardware(){
   applyHardwareTuningMode();
   announceStatus("hardware-apply-status","Desired: "+JSON.stringify(result.desired)+"\nApplied: "+JSON.stringify(result.applied)+"\nRestart required: "+(result.restart_required?"YES":"No")+(result.restart_required?"\nApply with the button below.":""));window.hardwareApplyPending=result.restart_required===true;$("hardware-apply-now").disabled=!window.hardwareApplyPending;const applyHelp=$("hardware-apply-help");if(applyHelp)applyHelp.textContent=window.hardwareApplyPending?"Unapplied inference changes are ready. Applying them restarts only llama.cpp; the chatbot backend is not restarted.":"No unapplied inference changes. Save desired settings first; this button becomes available only when the saved settings require an inference restart.";
   announceStatus("hardware-status","Hardware profile loaded.");
- }catch(error){announceStatus("hardware-status","Hardware detection failed: "+error.message);$("hardware-detection").textContent="Configuration unavailable. GPU telemetry remains separate. Retry detection after checking backend logs."}
+ }catch(error){announceStatus("hardware-status","Hardware detection failed: "+error.message+(hadPrevious?" The previous hardware configuration remains displayed.":""));if(!hadPrevious)$("hardware-detection").textContent="Configuration unavailable. GPU telemetry remains separate. Retry detection after checking backend logs."}
 }
 $("hardware-refresh").onclick=refreshHardware;
 $("hardware-recommend").onclick=()=>{
