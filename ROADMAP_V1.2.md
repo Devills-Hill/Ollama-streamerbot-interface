@@ -1,3 +1,5 @@
+> December 17, 2026 V1.2 navigation correction: Setup & recovery now belongs to the System workspace in both its panel metadata and accessibility relationship. Removed the obsolete `overview` tab from the router and changed invalid/unknown tab fallback to the operational Dashboard. The old overview-only status markup remains inert/hidden rather than being exposed as an unlinked navigation destination; its existing DOM IDs are retained for compatibility with the current refresh code. Static source review only; no tests/build/browser checks.
+
 > December 17, 2026 V1.2 navigation update: removed the redundant Overview sidebar category, moved Setup & recovery into Monitoring & maintenance, and added the installed application version beneath the sidebar brand using the existing update-status response. Static source change only; browser/runtime validation remains deferred.
 
 > December 17, 2026 v1.1 source/roadmap reconciliation: stylesheet and module boundaries are documented accurately in `web/ASSETS.md`; old bootstrap/sidebar/navigation generations are removed, while remaining selector variants are intentional state/breakpoint/component overrides. The static control-label inventory and active documentation/compatibility audit are complete. Browser, keyboard/screen-reader, contrast, runtime, fresh-install, upgrade, backup/restore and operator acceptance remain deferred. See [ROADMAP_V1.1.md](ROADMAP_V1.1.md).
@@ -31,7 +33,7 @@
   - [ ] Models & hardware — model library/downloads, GPU selection, inference configuration and telemetry.
   - [ ] Safety & permissions — output permissions, action permissions, privacy and offline mode.
   - [ ] System — network/access, advanced settings, diagnostics and maintenance.
-- [ ] Audit every navigation entry and page for overlap, duplicate destinations, redundant sections and ambiguous naming.
+- [ ] Audit every navigation entry and page for overlap, duplicate destinations, redundant sections and ambiguous naming. (The legacy Setup & recovery tab assignment is corrected; the broader audit remains open.)
 - [ ] Enforce exactly one canonical editor for every setting. Secondary contexts must link to the owner rather than expose duplicate controls.
 - [ ] Keep global inference defaults and per-model overrides distinct, with explicit inheritance/override explanations.
 - [ ] Provide consistent page titles, breadcrumbs or equivalent location context, and predictable back/navigation behaviour.
