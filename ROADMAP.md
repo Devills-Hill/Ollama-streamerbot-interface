@@ -3167,3 +3167,6 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 
 
 > December 17, 2026: v1.1 cleanup removed the obsolete base-style and 248px navigation generations, and extracted live hardware telemetry rendering into `dashboard-live.js`. Remaining CSS visual acceptance is tracked in [ROADMAP_V1.1.md](ROADMAP_V1.1.md).
+
+
+> December 17, 2026 event correction: ad-break warning and actual-start notifications now share one ten-minute-minimum reaction cooldown; unrelated events retain independent cooldowns. See [ROADMAP_V1.1.md](ROADMAP_V1.1.md).
