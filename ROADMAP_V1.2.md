@@ -1,4 +1,6 @@
-> December 17, 2026 V1.2 settings discovery hardening: global search now excludes hidden workspaces and hidden controls (including disabled fieldsets), indexes explicit help/synonym metadata when controls provide it, and shows the owning navigation group alongside the destination. This is a search-engine capability pass; per-setting synonym/help annotations and full ownership verification remain open. Static source review only; no tests/build/browser checks.\n\n> December 17, 2026 V1.2 sidebar version fallback: when the authenticated update-status request fails or returns an invalid response, replace the indefinite “Version loading…” placeholder with “Version unavailable” and expose the failure reason as a hover/focus title. Successful responses continue to display the installed version. Static source review only; no tests/build/browser checks.
+> December 17, 2026 V1.2 settings discovery hardening: global search now excludes hidden workspaces and hidden controls (including disabled fieldsets), indexes explicit help/synonym metadata when controls provide it, and shows the owning navigation group alongside the destination. This is a search-engine capability pass; per-setting synonym/help annotations and full ownership verification remain open. Static source review only; no tests/build/browser checks.
+
+> December 17, 2026 V1.2 sidebar version fallback: when the authenticated update-status request fails or returns an invalid response, replace the indefinite “Version loading…” placeholder with “Version unavailable” and expose the failure reason as a hover/focus title. Successful responses continue to display the installed version. Static source review only; no tests/build/browser checks.
 
 > December 17, 2026 V1.2 configuration modes: added a persistent Basic/Advanced presentation preference. Basic is the default and hides only the fallback Advanced settings inventory; dedicated Companion, Stream, Models & hardware and Safety controls remain available. Advanced restores the inventory without changing stored settings. Global search can open an Advanced result and switch the view automatically. This is a UI preference stored in the browser, not a backend setting. Static source review only; no tests/build/browser checks.
 
@@ -104,7 +106,8 @@
 
 ## 6. Search and settings discovery
 
-- [x] Retain the global settings search across dedicated workspace controls and the fallback inventory; selecting an Advanced result reveals Advanced mode. (Full synonym/help-text coverage remains open.)\n- [x] Search indexes available control help/synonym metadata, excludes hidden/disabled controls and workspaces, and displays the owning navigation group. (Per-setting metadata coverage remains open.)
+- [x] Retain the global settings search across dedicated workspace controls and the fallback inventory; selecting an Advanced result reveals Advanced mode. (Full synonym/help-text coverage remains open.)
+- [x] Search indexes available control help/synonym metadata, excludes hidden/disabled controls and workspaces, and displays the owning navigation group. (Per-setting metadata coverage remains open.)
 - [ ] Search by human-readable label, technical key, synonyms and help text.
 - [ ] Show the owning page/category for every result.
 - [ ] Route search results directly to the canonical editor and focus the relevant control where practical.
