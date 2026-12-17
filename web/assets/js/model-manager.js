@@ -97,30 +97,59 @@ async function inspectModel(){
 function showSelectedModel(){const file=modelFiles[Number($("gguf-files").value)];if(!file){$("model-suitability").textContent="No GGUF files available.";$("model-download").disabled=true;$("model-download-help").textContent="Choose a repository and a GGUF file before downloading.";return}const fit=file.suitability;$("model-suitability").textContent=JSON.stringify(fit,null,2);const publicRepository=selectedModelDetails&&selectedModelDetails.access==="public";$("model-download").disabled=downloadInProgress||!publicRepository;$("model-download-help").textContent=downloadInProgress?"A model download is already active. Wait for it to finish or cancel it before starting another.":!publicRepository?"This repository is not public. The dashboard downloader only downloads public GGUF repositories.":"A GGUF file is selected from a public repository. You can start the download."}
 async function beginModelDownload(){if(downloadInProgress){announceStatus("model-download-status","A model download is already active. Wait for it to finish or cancel it before starting another.");return}try{const file=modelFiles[Number($("gguf-files").value)];if(!file||!selectedModelDetails)throw new Error("Inspect a repository and choose a GGUF file.");const result=await api("/api/v1/models/download",{method:"POST",body:JSON.stringify({repo_id:selectedModelDetails.id,path:file.path,revision:file.revision,size:file.size,sha256:file.sha256})});renderModelDownload(result.download)}catch(e){announceStatus("model-download-status",e.message)}}
 async function cancelModelDownload(){try{await api("/api/v1/models/cancel",{method:"POST",body:"{}"})}catch(e){announceStatus("model-download-status",e.message)}}
+const MODEL_PARAMETER_FIELDS={temperature:"model-param-temperature",top_p:"model-param-top-p",top_k:"model-param-top-k",repeat_penalty:"model-param-repeat-penalty",num_ctx:"model-param-num-ctx",num_predict:"model-param-num-predict",inference_timeout:"model-param-timeout"};
+let modelParametersBaseline=null,modelParametersSaving=false;
+function readModelParameterEditor(){const values={};Object.entries(MODEL_PARAMETER_FIELDS).forEach(([key,id])=>{const value=$(id).value;if(value!=="")values[key]=Number(value)});return values}
+function modelParametersDirty(){if(!modelParametersBaseline)return false;return JSON.stringify(readModelParameterEditor())!==JSON.stringify(modelParametersBaseline)}
+function renderModelParameterEditState(message){
+ const dirty=modelParametersDirty(),save=$("model-parameters-save");
+ if(save)save.disabled=modelParametersSaving||!modelParametersBaseline||!dirty;
+ const state=message||(modelParametersSaving?"Saving model overrides…":!modelParametersBaseline?"Load the active model's overrides before editing.":dirty?"Unsaved model override changes.":"Model overrides are saved.");
+ announceStatus("model-parameters-status",state);
+}
 async function refreshModelParameters(){
+ if(modelParametersDirty()&&!await window.LocalCastUI.confirmAction("Discard unsaved model-specific inference changes and reload the saved overrides?"))return;
+ const before=JSON.stringify(readModelParameterEditor());
  try{
   const result=await api("/api/v1/models/parameters");
   if(!result||!result.parameters||typeof result.parameters!=="object"||Array.isArray(result.parameters)||Object.values(result.parameters).some(value=>value!==null&&!Number.isFinite(value))||(result.model!==null&&result.model!==undefined&&typeof result.model!=="string"))throw new Error("The model-parameter response has an invalid shape.");
-  const modelLabel=result.model?"Active model: "+result.model+" · declared context: "+(result.context_limit||"unknown"):"No active model selected.";
-  const fields={temperature:"model-param-temperature",top_p:"model-param-top-p",top_k:"model-param-top-k",repeat_penalty:"model-param-repeat-penalty",num_ctx:"model-param-num-ctx",num_predict:"model-param-num-predict",inference_timeout:"model-param-timeout"};
+  if(before!==JSON.stringify(readModelParameterEditor())){announceStatus("model-parameters-status","Saved overrides loaded, but newer edits were kept. Load again only after deciding whether to discard them.");return}
+  const parameters={};Object.entries(result.parameters).forEach(([key,value])=>{if(Object.hasOwn(MODEL_PARAMETER_FIELDS,key)&&value!==null)parameters[key]=value});
+  Object.entries(MODEL_PARAMETER_FIELDS).forEach(([key,id])=>{const input=$(id);input.value=parameters[key]??""});
   const globals={temperature:"temperature",top_p:"top-p",top_k:"top-k",repeat_penalty:"repeat-penalty",num_ctx:"num-ctx",num_predict:"num-predict",inference_timeout:"inference-timeout"};
-  Object.entries(fields).forEach(([key,id])=>{const input=$(id);input.value=result.parameters[key]??"";input.placeholder="Global: "+($(globals[key]).value||"default")});
-  $("model-parameters-model").textContent=modelLabel;
-  announceStatus("model-parameters-status","Loaded "+Object.keys(result.parameters).length+" model-specific override(s). Blank fields inherit global settings.");
- }catch(error){announceStatus("model-parameters-status","Model parameters unavailable: "+error.message)}
+  Object.entries(MODEL_PARAMETER_FIELDS).forEach(([key,id])=>{$(id).placeholder="Global: "+($(globals[key]).value||"default")});
+  modelParametersBaseline=parameters;
+  $("model-parameters-model").textContent=result.model?"Active model: "+result.model+" · declared context: "+(result.context_limit||"unknown"):"No active model selected.";
+  renderModelParameterEditState("Loaded "+Object.keys(parameters).length+" saved model-specific override(s). Blank fields inherit global settings.");
+ }catch(error){announceStatus("model-parameters-status","Model parameters unavailable: "+error.message+" The current editor contents were retained.")}
 }
 $("model-parameters-refresh").onclick=refreshModelParameters;
+Object.values(MODEL_PARAMETER_FIELDS).forEach(id=>$(id).addEventListener("input",()=>renderModelParameterEditState()));
 $("model-parameters-save").onclick=async()=>{
- const values={temperature:"model-param-temperature",top_p:"model-param-top-p",top_k:"model-param-top-k",repeat_penalty:"model-param-repeat-penalty",num_ctx:"model-param-num-ctx",num_predict:"model-param-num-predict",inference_timeout:"model-param-timeout"};
- const params={};
- Object.entries(values).forEach(([key,id])=>{const value=$(id).value;if(value!=="")params[key]=Number(value)});
- try{const result=await api("/api/v1/models/parameters",{method:"POST",body:JSON.stringify({parameters:params})});announceStatus("model-parameters-status","Saved "+Object.keys(result.parameters).length+" model override(s) for "+result.model+".");await refreshModelParameters()}
- catch(error){announceStatus("model-parameters-status","Model overrides were not saved: "+error.message)}
+ const params=readModelParameterEditor(),submitted=JSON.stringify(params);
+ if(!modelParametersBaseline){renderModelParameterEditState("Load the active model's saved overrides before saving.");return}
+ modelParametersSaving=true;renderModelParameterEditState();
+ try{
+  const result=await api("/api/v1/models/parameters",{method:"POST",body:JSON.stringify({parameters:params})});
+  if(!result||!result.parameters||typeof result.parameters!=="object"||Array.isArray(result.parameters)||typeof result.model!=="string")throw new Error("The save response was incomplete; the server may have saved the values, so reload to reconcile before retrying.");
+  const saved={};Object.entries(result.parameters).forEach(([key,value])=>{if(Object.hasOwn(MODEL_PARAMETER_FIELDS,key)&&value!==null)saved[key]=value});
+  modelParametersBaseline=saved;
+  if(submitted!==JSON.stringify(readModelParameterEditor())){renderModelParameterEditState("Save completed for the submitted values. Newer edits made during the save remain unsaved.");return}
+  renderModelParameterEditState("Saved "+Object.keys(saved).length+" model override(s) for "+result.model+". Blank fields inherit global settings.");
+ }catch(error){renderModelParameterEditState("Could not confirm model override save: "+error.message+" Your editor contents were retained.")}
+ finally{modelParametersSaving=false;renderModelParameterEditState()}
 };
 $("model-parameters-reset").onclick=async()=>{
- if(!await window.LocalCastUI.confirmAction("Clear all overrides for the active model and use global inference defaults?"))return;
- try{await api("/api/v1/models/parameters",{method:"POST",body:JSON.stringify({parameters:{}})});await refreshModelParameters();announceStatus("model-parameters-status","Model-specific overrides cleared.")}
- catch(error){announceStatus("model-parameters-status","Could not clear model overrides: "+error.message)}
+ if(!await window.LocalCastUI.confirmAction("Clear all saved overrides for the active model? This immediately restores global inference defaults for the next inference."))return;
+ modelParametersSaving=true;renderModelParameterEditState();
+ try{
+  const result=await api("/api/v1/models/parameters",{method:"POST",body:JSON.stringify({parameters:{}})});
+  if(!result||!result.parameters||typeof result.parameters!=="object"||Array.isArray(result.parameters)||Object.keys(result.parameters).length)throw new Error("The server did not confirm that all model overrides were cleared.");
+  Object.values(MODEL_PARAMETER_FIELDS).forEach(id=>{$(id).value=""});
+  modelParametersBaseline={};
+  renderModelParameterEditState("Model-specific overrides cleared. The active model now inherits global inference defaults.");
+ }catch(error){renderModelParameterEditState("Could not confirm override reset: "+error.message+" Existing editor values were retained.")}
+ finally{modelParametersSaving=false;renderModelParameterEditState()}
 };
 async function refreshModelFiles(){
  try{
