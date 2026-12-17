@@ -231,3 +231,8 @@
 
 - [x] Separate pure addressed-chat trigger decisions from the compatibility runtime while preserving existing UI/runtime contracts.
 - [ ] Outstanding UI stylesheet, accessibility and operator/browser acceptance work remains unchanged. No UI validation was performed.
+
+### Runtime implementation note — stream-session lifecycle
+
+- [x] Extract stream-context reset responsibilities from the Docker runtime without changing UI/API contracts.
+- [ ] All UI stylesheet, accessibility and operator/browser acceptance items remain as previously tracked. No UI validation was performed.
