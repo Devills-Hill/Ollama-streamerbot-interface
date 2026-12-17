@@ -1,3 +1,9 @@
+### December 17, 2026 — Settings search stylesheet ownership
+
+- [x] Remove duplicate generic dropdown and button rules; keep the dropdown, hidden state and button presentation together under the `.header-search` feature scope.
+- [x] Document the stylesheet ownership boundary in `web/ASSETS.md`.
+- [ ] Browser-check dropdown anchoring, hidden-state behaviour and result keyboard focus at desktop, tablet and mobile widths. No tests, builds, browser checks or deployments were run.
+
 ### December 17, 2026 — Search result focus handoff
 
 - [x] Keep keyboard focus on the selected destination after global search navigation instead of returning focus to the search field.
