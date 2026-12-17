@@ -1756,3 +1756,8 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 
 - [x] Refresh event search/filter results after individual Listen toggles so Enabled-only and result-count feedback remain accurate.
 - [x] Add an unexecuted source contract. No tests or browser checks were run.
+
+### December 17, 2026 — Historical audit note cleanup
+
+- [x] Remove duplicated retirement wording from the source audit header while keeping the former desktop findings clearly marked as historical.
+- [x] Keep the current supported runtime and retained one-time migration helper documented accurately. No tests or builds were run.
