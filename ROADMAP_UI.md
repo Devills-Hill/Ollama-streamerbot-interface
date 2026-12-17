@@ -1,3 +1,10 @@
+### December 17, 2026 — Correct settings search combobox semantics and keyboard navigation
+
+- [x] Keep DOM focus on the search input while moving the active result with Arrow Up/Down through `aria-activedescendant`, matching the combobox/listbox interaction pattern.
+- [x] Replace interactive buttons nested as listbox options with non-interactive option elements; expose selection with `aria-selected` and make Enter activate the active result.
+- [x] Keep Escape, outside-click dismissal, empty-result messaging and reduced-motion-aware result navigation; refresh dashboard assets to `20261217-28`.
+- [ ] Browser, keyboard and screen-reader acceptance remains deferred. No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 > December 17, 2026 UI-06 disabled-state contrast follow-up: disabled buttons and form controls now use an explicit readable foreground/surface/border rather than global opacity reduction; disabled event React checkboxes remain legible. This is a source-level correction, not a full rendered contrast audit.
 
 > December 17, 2026 UI-06 setup-control follow-up: completion and reopen actions now have separate accessible explanations tied to preflight readiness/completion; failed preflight refreshes replace stale guidance. Browser and assistive-technology acceptance remains deferred.
