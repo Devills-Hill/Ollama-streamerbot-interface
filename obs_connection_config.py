@@ -66,11 +66,12 @@ def obs_connection_config(settings: dict, data_dir: Path) -> dict:
         port = int(raw_port)
     except (TypeError, ValueError):
         port = DEFAULT_PORT
+    password = read_obs_password(data_dir)
     return {
         "host": host,
         "port": port,
-        "password": read_obs_password(data_dir),
-        "password_configured": bool(read_obs_password(data_dir)),
+        "password": password,
+        "password_configured": bool(password),
         "source": "dashboard" if settings.get("obs_websocket_host") or settings.get("obs_websocket_port") else "environment/default",
     }
 
