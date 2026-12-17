@@ -17,65 +17,48 @@ async function api(path,options={}){
 function refreshSettingsSearch(){
  const input=$("settings-search"),root=$("settings-search-results");
  const query=input.value.trim().toLocaleLowerCase();
- root.replaceChildren();
- root.hidden=!query;
- input.setAttribute("aria-expanded",String(Boolean(query)));
+ root.replaceChildren();root.hidden=!query;input.setAttribute("aria-expanded",String(Boolean(query)));
  if(!query)return;
- const matches=[],seen=new Set();
- const normalise=value=>String(value||"").replace(/\s+/g," ").trim();
+ const matches=[];const normalise=value=>String(value||"").replace(/\s+/g," ").trim().toLocaleLowerCase();
+ const tokens=normalise(query).split(/\s+/).filter(Boolean);
+ const matchesAll=value=>{const haystack=normalise(value);return tokens.every(token=>haystack.includes(token))};
  const panels=Array.from(document.querySelectorAll("[data-workspace-panel]"));
  panels.forEach(panel=>{
   const tab=panel.dataset.tabSection||"overview";
-  const panelTitle=normalise(panel.querySelector(":scope > h2")?.textContent)||normalise(panel.id.replace(/[-_]+/g," "));
-  const description=normalise(Array.from(panel.children).filter(node=>node.matches("p,.muted")).map(node=>node.textContent).join(" "));
-  const controls=Array.from(panel.querySelectorAll("input[id],select[id],textarea[id],button[id]"));
+  const panelTitle=panel.querySelector(":scope > h2")?.textContent?.trim()||panel.id.replace(/[-_]+/g," ");
+  let panelHasControlMatch=false;
+  const controls=Array.from(panel.querySelectorAll("input,select,textarea,button,[role=button]"));
   controls.forEach(control=>{
-   const id=control.id;
-   if(!id||control.type==="hidden"||seen.has(id))return;
-   const labels=Array.from(control.labels||[]).map(label=>normalise(label.textContent));
-   const wrapping=control.closest("label");
-   if(wrapping&&!labels.includes(normalise(wrapping.textContent)))labels.push(normalise(wrapping.textContent));
-   const described=(control.getAttribute("aria-describedby")||"").split(/\s+/).map(ref=>normalise($(ref)?.textContent)).join(" ");
-   const label=labels.filter(Boolean).join(" ")||normalise(control.getAttribute("aria-label"))||normalise(control.textContent)||normalise(control.getAttribute("placeholder"))||normalise(id.replace(/[-_]+/g," "));
-   const context=normalise(control.parentElement?.textContent);
-   const haystack=normalise([label,control.getAttribute("title"),control.getAttribute("placeholder"),described,panelTitle,description,context,id.replace(/[-_]+/g," "),tab].join(" ")).toLocaleLowerCase();
-   if(!haystack.includes(query))return;
-   seen.add(id);
-   matches.push({id,tab,panel:panel.id,label,panelTitle});
+   if(control.type==="hidden"||control.getAttribute("aria-hidden")==="true")return;
+   const labels=Array.from(control.labels||[]).map(label=>label.textContent);
+   const wrapping=control.closest("label");if(wrapping)labels.push(wrapping.textContent);
+   const described=(control.getAttribute("aria-describedby")||"").split(/\s+/).map(ref=>$(ref)?.textContent||"").join(" ");
+   const label=labels.join(" ")||control.getAttribute("aria-label")||control.textContent||control.getAttribute("placeholder")||control.name||control.id||control.tagName;
+   const searchable=[label,control.getAttribute("title"),control.getAttribute("placeholder"),control.name,control.id,panelTitle,described].join(" ");
+   if(!matchesAll(searchable))return;
+   panelHasControlMatch=true;
+   matches.push({target:control,panel,tab,label:String(label).replace(/\s+/g," ").trim(),panelTitle});
   });
-  const panelHaystack=normalise([panelTitle,description].join(" ")).toLocaleLowerCase();
-  if(panel.id&&!seen.has("panel:"+panel.id)&&panelHaystack.includes(query)){
-   seen.add("panel:"+panel.id);
-   matches.push({id:"",tab,panel:panel.id,label:panelTitle,panelTitle});
+  if(!panelHasControlMatch&&matchesAll(panel.textContent)){
+   const summary=panelTitle+" · "+String(panel.textContent||"").replace(/\s+/g," ").trim().slice(0,150);
+   matches.push({target:panel,panel,tab,label:summary,panelTitle});
   }
  });
  const showMatch=item=>{
-  activateTab(item.tab);
-  if(item.panel)activateWorkspacePanel(item.panel);
-  const target=item.id?$(item.id):$(item.panel);
-  if(target){
-   target.scrollIntoView({behavior:"smooth",block:item.id?"center":"start"});
-   if(item.id&&typeof target.focus==="function")target.focus({preventScroll:true});
-  }
+  activateTab(item.tab);if(item.panel?.id)activateWorkspacePanel(item.panel.id);
+  if(item.target){item.target.scrollIntoView({behavior:"smooth",block:item.target===item.panel?"start":"center"});if(item.target!==item.panel&&typeof item.target.focus==="function")item.target.focus({preventScroll:true})}
   root.hidden=true;input.setAttribute("aria-expanded","false");
  };
  matches.slice(0,30).forEach((item,index)=>{
-  const button=document.createElement("button");
-  button.type="button";button.className="secondary";button.setAttribute("role","option");
-  button.id="settings-search-result-"+index;
-  button.textContent=item.label+" · "+item.panelTitle;
-  button.addEventListener("click",()=>showMatch(item));
+  const button=document.createElement("button");button.type="button";button.className="secondary";button.setAttribute("role","option");button.id="settings-search-result-"+index;
+  button.textContent=item.label+" · "+item.panelTitle;button.addEventListener("click",()=>showMatch(item));
   button.addEventListener("keydown",event=>{
    if(event.key==="ArrowDown"){event.preventDefault();root.querySelectorAll("button")[Math.min(index+1,Math.min(matches.length,30)-1)]?.focus()}
    else if(event.key==="ArrowUp"){event.preventDefault();if(index===0)input.focus();else root.querySelectorAll("button")[index-1]?.focus()}
    else if(event.key==="Escape"){event.preventDefault();input.value="";refreshSettingsSearch();input.focus()}
-  });
-  root.appendChild(button);
+  });root.appendChild(button);
  });
- if(!matches.length){
-  const empty=document.createElement("p");empty.className="muted";empty.setAttribute("role","status");
-  empty.textContent="No matching settings or controls found.";root.appendChild(empty);
- }
+ if(!matches.length){const empty=document.createElement("p");empty.className="muted";empty.setAttribute("role","status");empty.textContent="No matching settings or controls found.";root.appendChild(empty)}
 }
 
 function activateWorkspacePanel(id){
