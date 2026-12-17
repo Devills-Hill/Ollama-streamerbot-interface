@@ -891,9 +891,13 @@ function applyHardwareTuningMode(){
   const r=detectedHardware.recommendations;
   const selected=[...$("hardware-gpu-list").querySelectorAll("input[type=checkbox]:checked")];
   $("hardware-mode").value=selected.length?r.backend_mode:"cpu";$("hardware-threads").value=r.cpu_threads;
-  $("hardware-gpu-layers").value=r.gpu_layers;$("hardware-context").value=r.context_size;
+  $("hardware-gpu-layers").value=selected.length?r.gpu_layers:0;$("hardware-context").value=r.context_size;
+  $("hardware-parallel").value=r.parallel;
  }
 }
+$("hardware-gpu-list").addEventListener("change",()=>{
+ if($("hardware-tuning").value==="automatic")applyHardwareTuningMode();
+});
 $("hardware-tuning").onchange=applyHardwareTuningMode;
 $("hardware-mode").onchange=()=>{
  if($("hardware-mode").value==="cpu")$("hardware-gpu-layers").value=0;
