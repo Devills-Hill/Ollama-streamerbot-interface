@@ -1,3 +1,11 @@
+### December 17, 2026 — Announce setup preview outcomes separately from generated text
+
+- [x] Add concise status regions for the local inference preview and offline event-reaction preview.
+- [x] Announce progress, success and failure without making the potentially long generated preview body a live region.
+- [x] Keep the explicit guarantee visible that setup previews do not send public chat or execute Streamer.bot actions.
+- [x] Increment the shared frontend asset version to `20261217-23`.
+- [ ] Browser and assistive-technology acceptance remains deferred; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Make viewer-memory results easier to understand
 
 - [x] Add a concise polite result status for the owner-only viewer profile list without announcing the full record dump.
