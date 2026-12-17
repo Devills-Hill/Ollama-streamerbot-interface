@@ -1,0 +1,71 @@
+/* Live host/GPU telemetry rendering, isolated from the main dashboard controller. */
+window.LocalCastDashboardLive = (() => {
+ const dashboardGpuUtilHistory = new Map();
+ const dashboardSystemHistory = {cpu: [], memory: []};
+ function renderGpuTelemetry(telemetry, selectedUuids, getElement, announceStatus) {
+  const $ = getElement;
+ function renderDashboardGpuTelemetry(telemetry,selectedUuids=[]){
+  telemetry=telemetry||{};
+  const selectedGpuUuids=new Set(selectedUuids);
+  const gpuRoot=$("dashboard-gpu-list");
+  if(!gpuRoot)return;
+  const sampleTime=Date.parse(telemetry.captured_at||"")||Date.now();
+  gpuRoot.replaceChildren();
+  const system=telemetry.system||{};
+  const systemCard=document.createElement("article");systemCard.className="live-dashboard-gpu live-dashboard-system-card";
+  const systemTitle=document.createElement("strong");systemTitle.textContent="Host system";systemCard.appendChild(systemTitle);
+  function addSystemGraph(key,label,value,suffix){
+   const history=dashboardSystemHistory[key];
+   if(Number.isFinite(value)&&!history.some(point=>point.time===sampleTime))history.push({time:sampleTime,value:Math.max(0,Math.min(100,value))});
+   const recent=history.filter(point=>point.time>=sampleTime-30000).slice(-31);dashboardSystemHistory[key]=recent;
+   const wrap=document.createElement("div");wrap.className="live-dashboard-gpu-chart";
+   const head=document.createElement("div");head.className="live-dashboard-gpu-chart-title";
+   const name=document.createElement("span");name.textContent=label+" · last 30 seconds";
+   const current=document.createElement("strong");current.textContent=Number.isFinite(value)?value.toFixed(0)+suffix:"N/A";
+   head.append(name,current);wrap.appendChild(head);
+   const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("viewBox","0 0 300 76");svg.setAttribute("preserveAspectRatio","none");svg.setAttribute("role","img");svg.setAttribute("aria-label",label+" over the last 30 seconds");
+   [10,38,66].forEach(y=>{const grid=document.createElementNS(svg.namespaceURI,"line");grid.setAttribute("x1","0");grid.setAttribute("x2","300");grid.setAttribute("y1",String(y));grid.setAttribute("y2",String(y));grid.setAttribute("class","live-dashboard-gpu-chart-grid");svg.appendChild(grid)});
+   const coords=recent.map(point=>(((point.time-(sampleTime-30000))/30000)*300).toFixed(1)+","+(66-(point.value/100)*56).toFixed(1));
+   if(coords.length){const poly=document.createElementNS(svg.namespaceURI,"polyline");poly.setAttribute("points",coords.join(" "));poly.setAttribute("class","live-dashboard-gpu-chart-line");svg.appendChild(poly)}
+   wrap.appendChild(svg);const axis=document.createElement("div");axis.className="live-dashboard-gpu-chart-axis";axis.textContent="30s ago · 0%–100%";const now=document.createElement("span");now.textContent="Now";axis.appendChild(now);wrap.appendChild(axis);systemCard.appendChild(wrap);
+  }
+  addSystemGraph("cpu","CPU utilisation",system.cpu_utilization_pct,"%");
+  addSystemGraph("memory","DRAM usage",system.memory_utilization_pct,"%");
+  const memoryDetail=document.createElement("p");memoryDetail.textContent="DRAM: "+(Number.isFinite(system.memory_used_mb)?system.memory_used_mb.toFixed(0):"N/A")+" / "+(Number.isFinite(system.memory_total_mb)?system.memory_total_mb.toFixed(0):"N/A")+" MiB";systemCard.appendChild(memoryDetail);
+  gpuRoot.appendChild(systemCard);
+  (Array.isArray(telemetry.gpus)?telemetry.gpus:[]).forEach(gpu=>{
+   const card=document.createElement("article");card.className="live-dashboard-gpu";
+   const title=document.createElement("strong");title.textContent=gpu.name||gpu.uuid||"GPU";card.appendChild(title);
+   const line=document.createElement("p");line.textContent="Utilisation: "+(gpu.utilization_gpu_pct===null?"N/A":gpu.utilization_gpu_pct.toFixed(0)+"%")+" · VRAM: "+(gpu.memory_used_mb===null?"N/A":gpu.memory_used_mb.toFixed(0))+" / "+(gpu.memory_total_mb===null?"N/A":gpu.memory_total_mb.toFixed(0))+" MiB";card.appendChild(line);
+   const thermal=document.createElement("p");thermal.textContent="Temperature: "+(gpu.temperature_c===null?"N/A":gpu.temperature_c.toFixed(0)+" °C")+" · Power: "+(gpu.power_draw_w===null?"N/A":gpu.power_draw_w.toFixed(1)+" W");card.appendChild(thermal);
+   const history=dashboardGpuUtilHistory.get(gpu.uuid)||[];
+   if(Number.isFinite(gpu.utilization_gpu_pct)&&!history.some(point=>point.time===sampleTime)){
+    history.push({time:sampleTime,value:Math.max(0,Math.min(100,gpu.utilization_gpu_pct))});
+   }
+   const cutoff=sampleTime-30000;
+   const recent=history.filter(point=>point.time>=cutoff).slice(-31);
+   dashboardGpuUtilHistory.set(gpu.uuid,recent);
+   const graph=document.createElement("div");graph.className="live-dashboard-gpu-chart";
+   const graphTitle=document.createElement("div");graphTitle.className="live-dashboard-gpu-chart-title";
+   const graphLabel=document.createElement("span");graphLabel.textContent="GPU utilisation · last 30 seconds";
+   const graphValue=document.createElement("strong");graphValue.textContent=Number.isFinite(gpu.utilization_gpu_pct)?gpu.utilization_gpu_pct.toFixed(0)+"%":"N/A";
+   graphTitle.append(graphLabel,graphValue);graph.appendChild(graphTitle);
+   const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+   svg.setAttribute("viewBox","0 0 300 76");svg.setAttribute("role","img");svg.setAttribute("aria-label","GPU utilisation over the last 30 seconds");
+   svg.setAttribute("preserveAspectRatio","none");
+   [10,38,66].forEach(y=>{const grid=document.createElementNS(svg.namespaceURI,"line");grid.setAttribute("x1","0");grid.setAttribute("x2","300");grid.setAttribute("y1",String(y));grid.setAttribute("y2",String(y));grid.setAttribute("class","live-dashboard-gpu-chart-grid");svg.appendChild(grid)});
+   const coords=recent.map(point=>{const x=recent.length<2?300:((point.time-(sampleTime-30000))/30000)*300;const y=66-(point.value/100)*56;return x.toFixed(1)+","+y.toFixed(1)});
+   if(coords.length){const polyline=document.createElementNS(svg.namespaceURI,"polyline");polyline.setAttribute("points",coords.join(" "));polyline.setAttribute("class","live-dashboard-gpu-chart-line");svg.appendChild(polyline)}
+   graph.appendChild(svg);
+   const axis=document.createElement("div");axis.className="live-dashboard-gpu-chart-axis";axis.textContent="30s ago · 0%–100%";const now=document.createElement("span");now.textContent="Now";axis.appendChild(now);graph.appendChild(axis);
+   card.appendChild(graph);
+   const state=document.createElement("p");state.textContent="Telemetry: "+(gpu.telemetry_status||telemetry.status||"unavailable");card.appendChild(state);
+   const allocation=document.createElement("p");allocation.textContent=selectedGpuUuids.has(gpu.uuid)?"Selected for llama.cpp inference":"Monitor only · not assigned to inference";card.appendChild(allocation);
+   gpuRoot.appendChild(card);
+  });
+  if(!Array.isArray(telemetry.gpus)||!telemetry.gpus.length){const empty=document.createElement("p");empty.className="configuration-overview-muted";empty.textContent="No host GPUs found in inventory.";gpuRoot.appendChild(empty)}
+  announceStatus("dashboard-gpu-status","Telemetry "+(telemetry.status||"unavailable")+(telemetry.age_seconds===null||telemetry.age_seconds===undefined?"":" · "+telemetry.age_seconds+"s old"));
+ }
+ }
+ return Object.freeze({renderGpuTelemetry});
+})();
