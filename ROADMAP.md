@@ -1,3 +1,7 @@
+### December 17, 2026 — Frontend feature-module cache refresh
+
+- [x] Refresh dashboard asset version to `20261217-54` for the latest model/event/telemetry module changes.
+
 ### December 17, 2026 — Reconcile and complete 33-workspace source review
 
 - [x] Correct the UI roadmap inventory from 32 to 33 actual workspace panels and matching unique navigation targets.
