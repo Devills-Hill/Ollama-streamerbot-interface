@@ -20,14 +20,16 @@ const eventDescriptions={
  SuperSticker:"A viewer sends a YouTube Super Sticker; thank the sender by name."
 };
 function describeStreamerBotEvent(name){
- if(eventDescriptions[name])return eventDescriptions[name];
- const readable=name.replace(/([a-z0-9])([A-Z])/g,"$1 $2").replace(/([A-Z])([A-Z][a-z])/g,"$1 $2").toLowerCase();
+ const eventName=String(name||"Unknown event");
+ if(eventDescriptions[eventName])return eventDescriptions[eventName];
+ const readable=eventName.replace(/([a-z0-9])([A-Z])/g,"$1 $2").replace(/([A-Z])([A-Z][a-z])/g,"$1 $2").toLowerCase();
  return "Streamer.bot reports this event when "+readable+" occurs.";
 }
 function describeEventReaction(source,name){
- const readable=name.replace(/([a-z0-9])([A-Z])/g,"$1 $2").replace(/([A-Z])([A-Z][a-z])/g,"$1 $2").replace(/[_-]+/g," ").trim().toLowerCase();
+ const eventName=String(name||"Unknown event");
+ const readable=eventName.replace(/([a-z0-9])([A-Z])/g,"$1 $2").replace(/([A-Z])([A-Z][a-z])/g,"$1 $2").replace(/[_-]+/g," ").trim().toLowerCase();
  const category=String(source||"Streamer.bot");
- const k=String(name||"").replace(/[^a-z0-9]/gi,"").toLowerCase();
+ const k=eventName.replace(/[^a-z0-9]/gi,"").toLowerCase();
  if(k.includes("follow"))return "For this "+category+" follow event: welcome the new follower by their supplied display name, make the welcome feel personal, and keep it natural.";
  if(k.includes("resub")||k.includes("renew"))return "For this "+category+" renewal event: thank the returning subscriber by name, acknowledge only supplied tenure or streak details, and make the appreciation feel fresh.";
  if(k.includes("giftsub")||k.includes("giftbomb")||k.includes("massgift"))return "For this "+category+" gift event: make the gift-giver the focus, thank them by name, and mention only supplied recipient or gift-count details.";
