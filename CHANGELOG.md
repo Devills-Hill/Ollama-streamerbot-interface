@@ -1,4 +1,6 @@
 ## Unreleased — v1.1 analytics refresh feedback
+- Build analytics metric cards and daily output off-DOM and replace the visible report atomically only after successful formatting, preserving the last successful report and export source on malformed responses.
+
 
 - Expose the analytics workspace's loading state, prevent overlapping refresh requests, and preserve the last successful report with explicit stale-data messaging if a refresh fails.
 - Keep CSV export tied to the last successfully rendered report.
