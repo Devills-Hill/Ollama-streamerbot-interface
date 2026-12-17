@@ -1,3 +1,10 @@
+### December 17, 2026 — Make repository inspection transactional
+
+- [x] Keep the previous successful repository details and GGUF selection visible while a replacement inspection is pending.
+- [x] Validate the replacement repository and any URL-selected GGUF path before committing new details/files to the UI; failed inspection leaves the previous working selection intact and explains that it was retained.
+- [x] Render the new GGUF option list off-DOM and replace the current list only after inspection succeeds; refresh dashboard assets to `20261217-34`.
+- [ ] Browser/API and model-download workflow acceptance remains deferred. No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Preserve inspected model state when search fails
 
 - [x] Keep the last successfully inspected repository and GGUF selection intact while a new repository search is pending or fails; invalid/failed searches no longer clear usable model state.
