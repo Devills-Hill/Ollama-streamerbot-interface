@@ -78,7 +78,7 @@ services:
       NVIDIA_VISIBLE_DEVICES: all
       NVIDIA_DRIVER_CAPABILITIES: utility
     volumes:
-      - ./runtime/gpu-telemetry:/host-runtime:rw
+      - ./runtime/gpu-telemetry:/host-runtime:rw\n      - /proc:/host-proc:ro
     deploy:
       resources:
         reservations:
