@@ -1,3 +1,8 @@
+### December 17, 2026 — GPU monitor Compose mount correction
+
+- [x] Correct the GPU monitor volume declaration so the host `/proc` read-only mount is a separate Compose volume entry, not a literal escaped newline in the bind specification.
+- [ ] Runtime acceptance remains pending; no Compose validation, builds, tests or deployments were run from this change.
+
 ### December 17, 2026 — Live CPU and DRAM telemetry
 
 - [x] Extend the host telemetry monitor to calculate total host CPU utilisation from `/proc/stat` deltas and DRAM usage from `MemTotal`/`MemAvailable`, sampled once per second.
