@@ -113,7 +113,7 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn('getAttribute("aria-labelledby")||"").split(/\\s+/)', self.settings_search_js)
         self.assertIn('addEventListener("focus",refreshSettingsSearch)', self.settings_search_js)
         self.assertIn("const visiblePanelText=node=>{", self.settings_search_js)
-        self.assertIn("return Array.from(node.childNodes).map(visiblePanelText).join(\" \")", self.settings_search_js)
+        self.assertIn("return Array.from(node.childNodes).map(child=>visiblePanelText(child,root)).join(\" \")", self.settings_search_js)
         self.assertIn("visiblePanelText(panel)", self.settings_search_js)
         self.assertIn("while(ancestor&&ancestor!==panel)", self.settings_search_js)
         self.assertIn('ancestor.hidden||ancestor.classList.contains("hidden")', self.settings_search_js)
