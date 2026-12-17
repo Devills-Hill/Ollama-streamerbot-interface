@@ -1510,41 +1510,41 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 
 - [x] Extract pure mention/reply trigger decisions into `chat_trigger_policy.py`; queue insertion and runtime activity tracking remain in the compatibility handler.
 - [x] Preserve reply-to-bot versus reply-to-viewer distinction and exact mention matching; add unexecuted contract coverage.
-- [ ] Continue lifecycle/queue orchestration decomposition and compatibility import migration. Validation remains postponed.
+- [x] Superseded by the later connection-transition, event-route, chat-payload and compatibility-retirement entries below. Mutable lifecycle/queue orchestration remains runtime-owned.
 
 ### December 17, 2026 — Stream-session lifecycle extraction
 
 - [x] Extract compatibility stream-session reset/disconnect coordination while retaining queue ownership and generation invalidation in the runtime.
 - [x] Extract the Docker runtime's transient stream-context reset into `headless_stream_lifecycle.py`; conversation history is cleared only when the existing explicit flag requests it.
 - [x] Add unexecuted lifecycle contracts for both layers.
-- [ ] Continue the production runtime's connection-state and queue/event orchestration decomposition. Validation remains postponed.
+- [x] Superseded by the later Headless connection transition policy and Production event-route policy entries below; generation guards, queues and lifecycle side effects remain runtime-owned.
 
 ### December 17, 2026 — Headless connection transition policy
 
 - [x] Move pure connection-status classification to `headless_connection_policy.py`; state mutation and lifecycle side effects remain in `HeadlessChatbotRuntime`.
 - [x] Preserve reconnect invalidation semantics when Streamer.bot has already cleared its transport connected flag.
 - [x] Add unexecuted connection transition contracts.
-- [ ] Continue production event-consumer and queue decomposition. Validation remains postponed.
+- [x] Superseded by the later production event-route, event-context and stable event identity policy entries below; stateful queue consumption remains runtime-owned.
 
 ### December 17, 2026 — Production event-route policy
 
 - [x] Extract pure production event-route classification into `headless_event_policy.py`; retain lifecycle and dispatch side effects in `HeadlessChatbotRuntime`.
 - [x] Preserve offline test mode and stream lifecycle precedence.
 - [x] Add unexecuted event-route contracts.
-- [ ] Continue production event processing decomposition. Validation remains postponed.
+- [x] Superseded by the later event-route, event-context and stable event identity policy extractions below; stateful dispatch remains runtime-owned.
 
 ### December 17, 2026 — Production chat payload parser
 
 - [x] Extract pure chat payload interpretation into `headless_chat_payload.py` while retaining validation and side effects in `HeadlessChatbotRuntime`.
 - [x] Preserve message/reply/chatter fallback precedence and add unexecuted contracts.
-- [ ] Continue production chat-processing decomposition. Validation remains postponed.
+- [x] Superseded by the later production chat payload and chat identity policy extractions below; stateful chat processing remains runtime-owned.
 
 ### December 17, 2026 — Production chat identity and addressed replies
 
 - [x] Extract optional bot-login and chatter identity normalization into a pure helper.
 - [x] Enable production replies to explicit replies-to-bot as well as exact @mentions, reusing the existing trigger policy.
 - [x] Preserve runtime ownership of privacy, session, transcript and queue side effects; add unexecuted identity contracts.
-- [ ] Continue production runtime decomposition and legacy identity cleanup. Validation remains postponed.
+- [x] Planned deterministic production runtime policy extraction and legacy persona cleanup are complete in the later entries below. The wider historical-reference audit remains open.
 
 ### December 17, 2026 — Legacy identity and persona cleanup
 
@@ -1601,7 +1601,7 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Extract the pure event-specific reaction guidance catalogue from the production runtime.
 - [x] Retain the runtime wrapper and preserve source-aware instructions and safeguards for private, moderation and unknown event types.
 - [x] Add unexecuted policy contracts.
-- [ ] Continue reducing production runtime size without moving inference or stateful delivery orchestration. Validation remains postponed.
+- [x] Superseded by the later event guidance, transcript and runtime policy extraction entries below; inference and stateful delivery remain runtime-owned.
 
 ### December 17, 2026 — Chat transcript policy extraction and image dependency repair
 
@@ -1609,7 +1609,7 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Preserve runtime ownership of secure file operations, retention, rotation, locks, generation checks and continuity updates.
 - [x] Add unexecuted transcript-policy contracts.
 - [x] Ensure the Docker image copies the new module and the production policy modules imported by the headless runtime.
-- [ ] Continue runtime decomposition without moving persistence safety or lifecycle state into policy helpers. Validation and image builds remain postponed.
+- [x] Superseded by the later Chat transcript policy and transcript diagnostics extraction entries below; persistence safety and lifecycle state remain runtime-owned.
 
 ### December 17, 2026 — Runtime policy and dashboard interaction completion pass
 
@@ -1618,7 +1618,7 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Standardise simple consequential-action confirmations through an accessible dialog; keep typed confirmation for high-impact changes and add confirmation before viewer-memory deletion.
 - [x] Improve accessible names and polite status semantics for manually updated workspace controls/results; clarify owner-controlled companion identity in onboarding and character editing.
 - [x] Remove the retired prototype login/temp-directory values from the production runtime test fixture.
-- [ ] Compatibility retirement, stylesheet cascade consolidation and the remaining broader runtime extraction still require implementation review; all validation and operator acceptance remain postponed.
+- [x] Historical status superseded: compatibility-runtime retirement and planned pure-domain extraction are complete. Stylesheet cascade consolidation remains implementation work; all validation and operator acceptance remain postponed.
 
 ### December 17, 2026 — Runtime helper extraction and Docker dependency closure
 
