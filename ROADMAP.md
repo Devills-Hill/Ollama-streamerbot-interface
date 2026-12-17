@@ -2442,3 +2442,12 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 - [x] Create [`ROADMAP_UI.md`](ROADMAP_UI.md) as the dedicated ordered plan for the dashboard-wide UI improvements identified in the source review. Work will be implemented and accepted one item at a time; the new roadmap's individual work items remain open.
 
 - [x] Align the UI contract fixture with the extracted asset files and event-guidance module; execution remains pending. [`ROADMAP_UI.md`](ROADMAP_UI.md).
+
+
+### December 17, 2026 — Restore and strengthen global settings search
+
+- [x] Expand indexing beyond explicit `label[for]` pairs to include wrapping labels, accessible names, titles, placeholders, control text, IDs, workspace names and described-by text.
+- [x] Include relevant buttons and controls across all workspaces while excluding hidden input fields and duplicate IDs.
+- [x] Improve dropdown stacking, single-column result layout, long-label wrapping and keyboard navigation (Arrow Down / Escape).
+- [x] Add source-level UI contract coverage for the search index and keyboard behaviour.
+- [ ] Operator/browser acceptance: verify searches for visible labels, nested controls, buttons, settings descriptions and no-result queries at desktop/tablet/mobile widths. No tests, builds, deployment or GitHub Actions run.
