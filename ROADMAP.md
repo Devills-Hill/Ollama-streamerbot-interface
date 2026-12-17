@@ -1,3 +1,10 @@
+### December 17, 2026 — Live CPU and DRAM telemetry
+
+- [x] Extend the host telemetry monitor to calculate total host CPU utilisation from `/proc/stat` deltas and DRAM usage from `MemTotal`/`MemAvailable`, sampled once per second.
+- [x] Expose host `/proc` read-only to the isolated monitor and publish CPU and memory values in the existing telemetry event payload.
+- [x] Add rolling 30-second line graphs for CPU utilisation and DRAM utilisation, plus used/total DRAM figures, alongside the per-GPU graphs.
+- [ ] Runtime acceptance remains pending; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — 30-second GPU utilisation graph
 
 - [x] Add a compact SVG line graph to each live dashboard GPU card, retaining up to 30 seconds of timestamped utilisation samples and updating with each telemetry event.
