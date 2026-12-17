@@ -1,3 +1,9 @@
+### December 17, 2026 — Chat event payload extraction
+
+- [x] Extract chat payload parsing into `chat_event_payload.py` and retain the runtime's existing behavior through delegation.
+- [x] Add unexecuted contract coverage for message variants, reply fallback and invalid shapes.
+- [ ] Continue chat routing and event lifecycle decomposition. Validation remains postponed.
+
 ### December 17, 2026 — Incoming event routing extraction
 
 - [x] Extract pure incoming event classification to `event_dispatch_policy.py`; keep deduplication and lifecycle effects in the runtime.
