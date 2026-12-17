@@ -104,6 +104,13 @@ class DesktopRetirementTests(unittest.TestCase):
         self.assertIn('settings["personality_preset"] = "Balanced companion"', source)
         self.assertNotIn('{"Johnny 5-inspired", "Balanced companion", "Quiet observer"}', source)
 
+    def test_development_guide_uses_owner_configured_companion_profile(self):
+        guide = (ROOT / "docs" / "DEVELOPMENT_TESTING_AND_VERIFICATION.md").read_text(encoding="utf-8")
+        self.assertIn("### 8.3 Owner-configured companion profile", guide)
+        self.assertIn("do not assume a bundled fictional character or film persona", guide)
+        self.assertNotIn("### 8.3 Number 5 character engine", guide)
+        self.assertNotIn("A request that tests the Number 5 character voice.", guide)
+
     def test_production_runtime_has_no_retired_film_reference_path(self):
         runtime = (ROOT / "headless_runtime.py").read_text(encoding="utf-8")
         self.assertNotIn("select_movie_reference", runtime)
