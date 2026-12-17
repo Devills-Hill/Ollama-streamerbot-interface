@@ -2786,8 +2786,15 @@ class WSGIHandlerAdapter(Handler):
             snapshot = runtime.snapshot() if runtime else {
                 "running": False, "connected": False, "stream_live": False,
             }
+            try:
+                inference_gpu_uuids = read_hardware_settings(DATA_DIR).get("inference_gpu_uuids", [])
+            except (OSError, ValueError, TypeError):
+                inference_gpu_uuids = []
             payload = "data: " + json.dumps({
-                "runtime": snapshot, "download": model_download_snapshot(),
+                "runtime": snapshot,
+                "download": model_download_snapshot(),
+                "gpu_telemetry": read_host_gpu_telemetry(),
+                "inference_gpu_uuids": inference_gpu_uuids,
             }) + "\n\n"
             yield payload.encode("utf-8")
             time.sleep(1)
