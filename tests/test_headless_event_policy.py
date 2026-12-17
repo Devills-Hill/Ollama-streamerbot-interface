@@ -7,6 +7,7 @@ from headless_event_policy import (
     scene_name_from_event,
     stable_event_key,
     event_reaction_guidance,
+    event_reaction_cooldown_key,
 )
 
 
@@ -106,3 +107,15 @@ def test_event_reaction_guidance_protects_private_and_moderation_events():
 def test_unknown_event_guidance_avoids_invented_details():
     guidance = event_reaction_guidance("CustomSource", "MysteryEvent")
     assert "never invent a person, amount, action, result, or visual detail" in guidance
+
+
+def test_ad_break_warning_and_started_events_share_one_reaction_cooldown():
+    warning = event_reaction_cooldown_key("Streamer.bot", "TwitchAdBreakStarting")
+    started = event_reaction_cooldown_key("streamer.bot", "TwitchAdBreakStarted")
+    assert warning == started == "streamer.bot/adbreak"
+
+
+def test_unrelated_event_types_keep_independent_reaction_cooldowns():
+    assert event_reaction_cooldown_key("Twitch", "ChannelFollow") == "twitch/channelfollow"
+    assert event_reaction_cooldown_key("Twitch", "Raid") == "twitch/raid"
+    assert event_reaction_cooldown_key("Twitch", "AdBreakStarted") != event_reaction_cooldown_key("OBS", "AdBreakStarted")
