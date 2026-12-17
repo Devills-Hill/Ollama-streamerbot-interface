@@ -1,3 +1,9 @@
+### December 17, 2026 — CPU and DRAM monitoring
+
+- [x] Extend the isolated host telemetry monitor to report CPU utilisation and DRAM usage once per second.
+- [x] Add 30-second CPU and DRAM line graphs and current DRAM used/total values to the live dashboard.
+- [ ] Operator acceptance remains outstanding; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Rolling GPU utilisation graph
 
 - [x] Add a small line chart to each dashboard GPU card, plotting up to 30 seconds of GPU utilisation samples as live telemetry arrives.
