@@ -3736,3 +3736,10 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 - Clarified that Save current as new and Update selected capture the current live configuration; editing the JSON text alone does not mutate a stored profile. Import JSON is the explicit path for creating a saved profile from edited JSON.
 - Distinguished saved-profile creation/update from applying a saved profile to current settings. Apply validates its preview and server acknowledgement, refreshes the read-only configuration overview independently, and does not claim that services were restarted. Local name/JSON drafts remain separate from apply.
 - Static source review only. No tests, builds, browser checks, runtime validation, deployments or GitHub Actions were run; V1.2 acceptance remains open.
+
+
+### December 17, 2026 — V1.2 global settings search visibility correction
+
+- Corrected the global settings search index so it searches controls across every workspace panel, not only the currently selected panel. Workspace panels are hidden by design until navigation selects them; that root visibility state must not exclude their controls from search.
+- Retained filtering for controls genuinely hidden inside a panel, disabled controls and hidden/aria-hidden nested sections. Search results still route to the canonical owning panel, reveal Advanced mode when required, and focus the selected control.
+- Static source review confirmed 33 navigation links and 33 corresponding workspace panels, with no duplicate targets, dangling links or unlinked panels. No tests, builds, browser checks, runtime validation, deployments or GitHub Actions were run; functional and accessibility validation remain deferred.
