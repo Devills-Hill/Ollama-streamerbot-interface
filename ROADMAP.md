@@ -1,3 +1,8 @@
+### December 17, 2026 — Static UI contract audit
+
+- [x] Reconcile the current static DOM/controller contract and record counts in `web/ASSETS.md`: 394 unique IDs, no duplicates, all described-by references and direct controller ID references resolve, and all static disabled controls are described.
+- [x] Confirm no exact duplicate CSS rules remain; document intentional repeated selector families and keep visual cascade acceptance open.
+
 ### December 17, 2026 — Bound viewer-memory result scrolling
 
 - [x] Keep long viewer records, timelines and fact/provenance results inside named, keyboard-scrollable viewport-relative regions.
