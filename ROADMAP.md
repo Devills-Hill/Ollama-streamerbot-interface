@@ -2469,3 +2469,11 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 - [x] Add listbox/option semantics, outside-click dismissal, Escape-to-clear, Arrow Down/Up result navigation and explicit no-results feedback.
 - [x] Add source-level UI contract coverage. This corrects the earlier search expansion, which remained too dependent on control-only metadata.
 - [ ] Browser acceptance with real settings queries and navigation remains outstanding. No tests/build/browser checks run.
+
+
+### December 17, 2026 — Search indexing completeness correction
+
+- [x] Remove the requirement for a control HTML id: search now indexes labelled and accessible inputs, selects, textareas, buttons and role=button controls whether or not they have IDs.
+- [x] Match every query word independently against the control's own label, accessible name, description, title, placeholder, name/id and workspace heading.
+- [x] Fall back to a workspace-level result when matching text is present in panel copy but not an individually labelled control.
+- [x] Preserve direct navigation/focus, keyboard result traversal and no-results feedback. Browser verification remains outstanding; no tests/builds run.
