@@ -1346,7 +1346,7 @@ class Chatbot(PersonalityEngine, StreamerBotProtocol, ViewerMemory):
         return parse_reaction_categories(raw)
 
     def _maybe_react_to_event(self, normalized: NormalizedEvent):
-        """Optional generic event reactions, guarded by explicit opt-in and strict rate limits."""
+        """Generate a fresh, event-grounded reaction on the retired compatibility path."""
         if (not self.settings.event_reactions_enabled or not self.connected.is_set()
                 or not self.stream_is_live):
             return
@@ -1361,12 +1361,6 @@ class Chatbot(PersonalityEngine, StreamerBotProtocol, ViewerMemory):
             "streamupdate", "broadcastupdate", "goal", "poll", "prediction",
         )):
             return
-        templates = {
-            "community": "Community signal received! My social circuits are doing a happy little dance. 🤖",
-            "stream": "Stream status update received. Systems are observing, not panicking. 🤖",
-            "obs": "Visual environment changed! My curiosity sensors are awake. 🤖",
-            "milestone": "A stream milestone! Please record one celebratory beep. Beep! 🤖",
-        }
         now = time.monotonic()
         cooldown = max(1, int(self.settings.event_reaction_cooldown_seconds))
         cap = max(1, int(self.settings.event_reaction_max_per_hour))
@@ -1377,21 +1371,37 @@ class Chatbot(PersonalityEngine, StreamerBotProtocol, ViewerMemory):
             if len(self.event_reaction_times) >= cap:
                 return
             self.event_reaction_times.append(now)
+        summary = self._event_context_summary(normalized)
+        if not summary:
+            return
         self.log(f"Optional event reaction queued for category {category}; cooldown/hourly cap applied.")
-        # Capture the event's session now; never let a delayed worker adopt a
-        # newer generation after the stream ends or the transport reconnects.
         session_generation = self.stream_session_generation
-        def send_reaction():
-            if not self.stream_is_live or not self.reply_session_is_current(
+
+        def generate_reaction():
+            if not self.reply_session_is_current(
                 session_generation, self.stream_session_generation,
                 self.connected.is_set(), self.stream_is_live,
             ):
                 return
-            self._send_reply(templates[category], session_generation)
-        # Send off the WebSocket event-dispatch thread so the response reader stays free.
-        threading.Thread(target=send_reaction, daemon=True).start()
+            try:
+                prompt = (
+                    "Write one brief, natural, character-consistent live-stream reaction to this event. "
+                    "Compose it freshly; do not use a canned line, repeat a stock phrase, or invent details. "
+                    "Use only the supplied event context. If a public reaction would be inappropriate, "
+                    "return an empty response.\n\nEVENT CONTEXT: " + summary
+                )
+                answer = self._generate("the stream audience", prompt)
+                if answer and self.reply_session_is_current(
+                    session_generation, self.stream_session_generation,
+                    self.connected.is_set(), self.stream_is_live,
+                ):
+                    self._send_reply(answer, session_generation)
+            except Exception as exc:
+                self.log(f"Optional event reaction generation failed: {exc}")
 
-    @staticmethod
+        # Keep inference off the WebSocket event-dispatch thread.
+        threading.Thread(target=generate_reaction, daemon=True).start()
+
     def extract_stream_topics(message: str) -> list[str]:
         return extract_stream_topics(message)
 
