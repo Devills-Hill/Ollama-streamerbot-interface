@@ -1,3 +1,8 @@
+### Implementation sequencing note — additional runtime decomposition
+
+- [x] Isolate pure Streamer.bot event policy alongside the proactive-message policy while the dashboard remains in implementation-only mode.
+- [ ] All outstanding UI source cleanup and operator/browser acceptance items remain open; runtime extraction does not count as UI acceptance.
+
 ### Implementation sequencing note — runtime work while UI acceptance is postponed
 
 - [x] Continue non-visual runtime decomposition on `develop` while browser-based UI acceptance remains postponed; the proactive-message eligibility policy is now isolated from the compatibility runtime.
