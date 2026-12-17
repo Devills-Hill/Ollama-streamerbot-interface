@@ -17,3 +17,13 @@ def test_chat_identity_preserves_streamerbot_fallback_order():
 def test_display_name_falls_back_to_login_then_viewer():
     assert normalize_chat_identity({"login": "viewer"}, {}) == ("viewer", "viewer")
     assert normalize_chat_identity({}, {}) == ("", "Viewer")
+
+
+def test_reply_target_login_normalizes_common_reply_metadata():
+    from headless_chat_identity import reply_target_login
+
+    assert reply_target_login({"userLogin": " Alice "}) == "alice"
+    assert reply_target_login({"parentUserLogin": "BOB"}) == "bob"
+    assert reply_target_login({"parent_user_login": "Carol"}) == "carol"
+    assert reply_target_login({"userLogin": "", "parentUserLogin": "Dave"}) == "dave"
+    assert reply_target_login(None) == ""
