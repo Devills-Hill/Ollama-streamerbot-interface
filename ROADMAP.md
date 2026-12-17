@@ -2711,3 +2711,4 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 - [x] Repair a dangling `.header-search` selector that accidentally swallowed the following desktop main-layout selector; add a source contract to prevent regression.
 - [x] Remove remaining retired prototype identity/model/thread labels from the headless runtime contract fixtures.
 - [ ] Continue compatibility test migration before removing the legacy module; do not delete the compatibility class while existing tests still depend on its event/lifecycle behaviour. CSS cascade consolidation and all visual/automated acceptance remain postponed.
+- [x] Add an unexecuted source contract that keeps the headless runtime's pure policy modules and transitive chat-routing dependency in the production Docker image.
