@@ -1558,3 +1558,9 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Remove the no-op film-reference selection path and its transient state from the production headless runtime.
 - [x] Align the web server logger name with LocalCast AI and add unexecuted source contracts for these boundaries.
 - [ ] Continue compatibility-only module review and preserve upgrade-sensitive Docker identifiers until a safe data migration is designed. Automated and live validation remain postponed.
+
+### December 17, 2026 — Personality preset schema consistency
+
+- [x] Correct the dashboard preset allowlist to contain exactly `Balanced companion` and `Quiet observer`; remove the accidental duplicate entry.
+- [x] Refresh setup-wizard sample bot logins and add unexecuted contract coverage for dashboard/schema alignment.
+- [ ] Continue configuration contract review. Automated and live validation remain postponed.
