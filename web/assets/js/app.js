@@ -336,11 +336,11 @@ $("save-offline-mode").onclick=async()=>{try{const enabled=$("offline-mode").che
 $("runtime-start").onclick=async()=>{try{await api("/api/v1/runtime/start",{method:"POST"});await refreshRuntime()}catch(e){$("notice").textContent=e.message}};
 $("runtime-stop").onclick=async()=>{try{await api("/api/v1/runtime/stop",{method:"POST"});await refreshRuntime()}catch(e){$("notice").textContent=e.message}};
 $("clear-stream-context").onclick=async()=>{try{await api("/api/v1/runtime/stream-context/clear",{method:"POST",body:"{}"});$("notice").textContent="Temporary conversation and stream context cleared.";await refreshRuntime()}catch(e){$("notice").textContent=e.message}};
-async function refreshViewers(){announceStatus("viewer-list-status","Loading viewer notes…");try{const {viewers}=await api("/api/v1/viewers");$("viewer-list").textContent=JSON.stringify(viewers,null,2);const count=Array.isArray(viewers)?viewers.length:Object.keys(viewers||{}).length;announceStatus("viewer-list-status","Loaded "+count+" viewer profile(s). The detailed owner-only records are shown below.")}catch(e){$("viewer-list").textContent="";announceStatus("viewer-list-status","Viewer notes unavailable: "+e.message)}}
+async function refreshViewers(){const output=$("viewer-list"),previous=Boolean(output.textContent.trim());announceStatus("viewer-list-status","Loading viewer notes…");try{const result=await api("/api/v1/viewers");if(!result||(!Array.isArray(result.viewers)&&(!result.viewers||typeof result.viewers!=="object")))throw new Error("The viewer-profile response has an invalid shape.");const viewers=result.viewers;output.textContent=JSON.stringify(viewers,null,2);const count=Array.isArray(viewers)?viewers.length:Object.keys(viewers).length;announceStatus("viewer-list-status","Loaded "+count+" viewer profile(s). The detailed owner-only records are shown below.")}catch(e){announceStatus("viewer-list-status","Viewer notes unavailable: "+e.message+(previous?" The previous viewer list remains displayed.":""))}}
 async function refreshViewerDigests(){
- const root=$("digest-list");root.replaceChildren();announceStatus("digest-status","Loading…");
+ const root=$("digest-list"),fragment=document.createDocumentFragment(),hadPrevious=Boolean(root.childElementCount);announceStatus("digest-status","Loading…");
  try{
-  const {digests}=await api("/api/v1/viewer-digests");let count=0;
+  const result=await api("/api/v1/viewer-digests");const digests=result&&result.digests;if(!digests||typeof digests!=="object"||Array.isArray(digests)||Object.values(digests).some(items=>!Array.isArray(items)))throw new Error("The viewer-digest response has an invalid shape.");let count=0;
   Object.keys(digests).sort().forEach(userId=>{
    const card=document.createElement("section");card.className="card";
    const heading=document.createElement("h3");heading.textContent="Twitch user "+userId;card.appendChild(heading);
@@ -353,10 +353,11 @@ async function refreshViewerDigests(){
     const edit=document.createElement("button");edit.className="secondary";edit.textContent="Edit excerpt";edit.onclick=()=>{const revised=window.prompt("Edit this saved historical excerpt (max 180 characters):",item.content);if(revised!==null&&revised.trim()!==item.content)updateDigestItem(userId,index,"edit",revised)};
     const remove=document.createElement("button");remove.className="secondary";remove.textContent="Remove excerpt";remove.onclick=async()=>{if(await window.LocalCastUI.confirmAction("Remove this historical excerpt for user "+userId+"?"))updateDigestItem(userId,index,"delete")};
     actions.append(pin,edit,remove);entry.appendChild(actions);card.appendChild(entry);
-   });root.appendChild(card);
+   });fragment.appendChild(card);
   });
+  root.replaceChildren(fragment);
   announceStatus("digest-status",count+" excerpt(s) across "+Object.keys(digests).length+" viewer(s).");
- }catch(e){announceStatus("digest-status",e.message)}
+ }catch(e){announceStatus("digest-status",e.message+(hadPrevious?" The previous digest list remains displayed.":""))}
 }
 async function updateDigestItem(userId,index,action,content){
  try{const payload={user_id:userId,index,action};if(content!==undefined)payload.content=content;await api("/api/v1/viewer-digests/item",{method:"POST",body:JSON.stringify(payload)});await refreshViewerDigests()}
@@ -365,34 +366,36 @@ async function updateDigestItem(userId,index,action,content){
 $("digest-refresh").onclick=refreshViewerDigests;
 async function loadViewerTimeline(){
  const userId=$("timeline-user-id").value.trim();const query=$("timeline-query").value.trim();
- const root=$("timeline-list");root.replaceChildren();root.setAttribute("aria-busy","true");$("timeline-preview").textContent="Loading…";announceStatus("timeline-status","Loading retained conversation turns and context preview…");
- if(!/^[0-9]{1,32}$/.test(userId)){$("timeline-preview").textContent="Enter a numeric Twitch user ID.";announceStatus("timeline-status","Enter a numeric Twitch user ID.");root.setAttribute("aria-busy","false");return}
+ const root=$("timeline-list"),fragment=document.createDocumentFragment(),hadPrevious=Boolean(root.childElementCount);root.setAttribute("aria-busy","true");announceStatus("timeline-status","Loading retained conversation turns and context preview…");
+ if(!/^[0-9]{1,32}$/.test(userId)){announceStatus("timeline-status","Enter a numeric Twitch user ID.");root.setAttribute("aria-busy","false");return}
  try{
   const params=new URLSearchParams({user_id:userId});if(query)params.set("q",query);
   const data=await api("/api/v1/viewer-history?"+params.toString());
-  $("timeline-preview").textContent=data.context_preview||"No matching older context was selected for this query.";
+  if(!data||!Array.isArray(data.messages)||data.messages.some(item=>!item||typeof item.content!=="string"))throw new Error("The conversation timeline response has an invalid shape.");
   const visibleMessages=data.messages.filter(item=>!query||item.content.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
   visibleMessages.forEach(item=>{
    const row=document.createElement("article");row.style.cssText="border-top:1px solid #30394a;padding:10px 0";
    const meta=document.createElement("small");meta.textContent=(item.display|| (item.role==="assistant"?"Companion":"Viewer"))+" · "+new Date(item.timestamp*1000).toLocaleString();row.appendChild(meta);
-   const body=document.createElement("p");body.textContent=item.content;row.appendChild(body);root.appendChild(row);
+   const body=document.createElement("p");body.textContent=item.content;row.appendChild(body);fragment.appendChild(row);
   });
-  if(!data.messages.length)root.textContent="No retained recent conversation turns for this viewer.";
-  else if(!visibleMessages.length)root.textContent="No timeline turns match that search text.";
+  if(!data.messages.length){const empty=document.createElement("p");empty.textContent="No retained recent conversation turns for this viewer.";fragment.appendChild(empty)}
+  else if(!visibleMessages.length){const empty=document.createElement("p");empty.textContent="No timeline turns match that search text.";fragment.appendChild(empty)}
+  root.replaceChildren(fragment);$("timeline-preview").textContent=data.context_preview||"No matching older context was selected for this query.";
   announceStatus("timeline-status","Loaded "+visibleMessages.length+" matching turn(s) from "+data.messages.length+" retained turn(s).");
- }catch(e){$("timeline-preview").textContent="";announceStatus("timeline-status","Timeline unavailable: "+e.message)}finally{root.setAttribute("aria-busy","false")}
+ }catch(e){announceStatus("timeline-status","Timeline unavailable: "+e.message+(hadPrevious?" The previous timeline remains displayed.":""))}finally{root.setAttribute("aria-busy","false")}
 }
 $("timeline-load").onclick=loadViewerTimeline;
 async function loadViewerFacts(){
  const userId=$("facts-user-id").value.trim();const query=$("facts-query").value.trim();
- const root=$("facts-list");root.replaceChildren();announceStatus("facts-status","Loading…");
+ const root=$("facts-list"),fragment=document.createDocumentFragment(),hadPrevious=Boolean(root.childElementCount);announceStatus("facts-status","Loading…");
  if(!/^[0-9]{1,32}$/.test(userId)){announceStatus("facts-status","Enter a numeric Twitch user ID.");return}
  try{
   const params=new URLSearchParams({user_id:userId});if(query)params.set("q",query);
   const data=await api("/api/v1/viewer-facts?"+params.toString());
+  if(!data||!Array.isArray(data.facts)||!data.profile||typeof data.profile!=="object")throw new Error("The viewer-facts response has an invalid shape.");
   const profile=document.createElement("section");profile.className="card";
   const heading=document.createElement("h3");heading.textContent="Current profile values";profile.appendChild(heading);
-  const profileBody=document.createElement("pre");profileBody.textContent=JSON.stringify(data.profile,null,2);profile.appendChild(profileBody);root.appendChild(profile);
+  const profileBody=document.createElement("pre");profileBody.textContent=JSON.stringify(data.profile,null,2);profile.appendChild(profileBody);fragment.appendChild(profile);
   const facts=document.createElement("section");facts.className="card";
   const factsHeading=document.createElement("h3");factsHeading.textContent="Fact provenance ("+data.facts.length+")";facts.appendChild(factsHeading);
   data.facts.forEach(fact=>{
@@ -403,8 +406,8 @@ async function loadViewerFacts(){
    facts.appendChild(entry);
   });
   if(!data.facts.length){const empty=document.createElement("p");empty.textContent="No provenance records match. Legacy facts may predate provenance tracking.";facts.appendChild(empty)}
-  root.appendChild(facts);announceStatus("facts-status","Inspected viewer "+userId+".");
- }catch(e){announceStatus("facts-status",e.message)}
+  fragment.appendChild(facts);root.replaceChildren(fragment);announceStatus("facts-status","Inspected viewer "+userId+".");
+ }catch(e){announceStatus("facts-status",e.message+(hadPrevious?" The previous facts remain displayed.":""))}
 }
 $("facts-load").onclick=loadViewerFacts;
 
