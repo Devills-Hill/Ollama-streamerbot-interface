@@ -29,8 +29,9 @@ window.LocalCastSettingsSearch={init:function({activateTab,activateWorkspacePane
    return labels.join(" ")||control.textContent||control.name||control.id||control.tagName;
   };
   const visiblePanelText=(node,root=node)=>{
-   if(node!==root&&(node.hidden||node.classList.contains("hidden")||node.getAttribute("aria-hidden")==="true"))return "";
    if(node.nodeType===Node.TEXT_NODE)return node.nodeValue||"";
+   if(node.nodeType!==Node.ELEMENT_NODE)return "";
+   if(node!==root&&(node.hidden||node.classList.contains("hidden")||node.getAttribute("aria-hidden")==="true"))return "";
    return Array.from(node.childNodes).map(child=>visiblePanelText(child,root)).join(" ");
   };
   const results=[];
