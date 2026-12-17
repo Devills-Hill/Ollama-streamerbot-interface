@@ -40,6 +40,19 @@ class DesktopRetirementTests(unittest.TestCase):
         self.assertIn("Legacy settings file is unreadable or invalid JSON.", source)
         self.assertNotIn("NVIDIA_GPU_UUID", source)
         self.assertNotIn("saint_prototype_nr5", source)
+        self.assertIn('settings["personality_preset"] = "Balanced companion"', source)
+        self.assertNotIn('{"Johnny 5-inspired", "Balanced companion", "Quiet observer"}', source)
+
+    def test_production_runtime_has_no_retired_film_reference_path(self):
+        runtime = (ROOT / "headless_runtime.py").read_text(encoding="utf-8")
+        self.assertNotIn("select_movie_reference", runtime)
+        self.assertNotIn("recent_movie_reference_keys", runtime)
+        self.assertNotIn("fictional film memory", runtime)
+
+    def test_web_server_logger_uses_product_identity(self):
+        source = (ROOT / "webapp.py").read_text(encoding="utf-8")
+        self.assertIn('logging.getLogger("localcast-ai-web")', source)
+        self.assertNotIn('logging.getLogger("saint-web")', source)
 
 
 if __name__ == "__main__":
