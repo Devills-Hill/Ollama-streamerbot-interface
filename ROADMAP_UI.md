@@ -347,3 +347,8 @@
 - [ ] UI-02 CSS cascade consolidation and the complete accessibility, keyboard, contrast and responsive acceptance passes remain open. No tests or browser checks were run.
 - [x] No dashboard changes; the retirement source contract protects product documentation consistency only.
 - [x] No dashboard behaviour changes; retirement source contracts are documented in the product and v1.1 roadmaps.
+
+### December 17, 2026 — Infrastructure follow-up
+
+- [x] Container naming now reflects LocalCast AI; this does not change dashboard presentation.
+- [ ] UI-02 cascade consolidation remains open. The stylesheet contains ordered legacy and final shell overrides; reordering/removing them without desktop/tablet/mobile visual acceptance could regress the layout. No browser checks were run.
