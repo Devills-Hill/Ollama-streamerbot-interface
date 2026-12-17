@@ -1,3 +1,8 @@
+## Unreleased — v1.1 disclosure keyboard focus
+
+- Native viewer-digest disclosure summaries now use the shared visible keyboard focus outline.
+- Dashboard asset version: `20261217-50`.
+
 ## Unreleased — v1.1 explicit workspace empty states
 
 - Added clear empty-state guidance for viewer digests, capability discovery and the advanced-settings inventory/filter.
