@@ -1,3 +1,8 @@
+## Unreleased — v1.1 disabled-control cascade cleanup
+
+- Removed the obsolete low-opacity disabled-button declaration; the final shared disabled-control treatment remains responsible for readable disabled text, surface and border.
+- Dashboard asset version: `20261217-38`.
+
 ## Unreleased — v1.1 resilient Streamer.bot event discovery
 
 - A failed or partial GetEvents refresh no longer clears the last successfully discovered event catalog and its controls; the UI now explains when the displayed catalog needs refreshing after reconnection.
