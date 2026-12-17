@@ -1955,6 +1955,9 @@ async function refreshDiagnostics(){
    JSON.stringify(report.inference_metrics||{},null,2),
    ...(report.bottlenecks||[]).map(item=>"Bottleneck: "+item),
    "",
+   "Actionable issues (sanitized):",
+   ...(report.issues||[]).map(item=>(item.observed_at||"time unavailable")+" · "+item.severity+" · "+item.component+" · "+item.title+" · "+item.detail+" Next step: "+item.remediation),
+   "",
    "Recent errors (sanitized):",
    ...(report.recent_errors||[]).map(item=>(item.observed_at||"time unavailable")+" · "+item.severity+" · "+item.component+" · "+item.error_type+" · "+item.remediation),
    "",
@@ -1965,7 +1968,7 @@ async function refreshDiagnostics(){
    ...(report.warnings||[]).map(item=>"- "+item),
   ];
   renderDiagnosticsGuidance(report);
-  output.textContent=lines.join("\\n");
+  output.textContent=lines.join("\n");
   announceStatus("diagnostics-status","Updated "+(report.generated_at&&Number.isFinite(Date.parse(report.generated_at))?new Date(report.generated_at).toLocaleTimeString():"time unavailable")+" · "+report.overall);
  }catch(error){announceStatus("diagnostics-status","Diagnostic check failed: "+error.message+(hadPrevious?" The previous report remains displayed.":""))}
  finally{panel?.setAttribute("aria-busy","false");if(refreshButton)refreshButton.disabled=false}
