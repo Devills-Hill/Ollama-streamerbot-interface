@@ -354,7 +354,9 @@ async function refreshViewerDigests(){
  const root=$("digest-list"),fragment=document.createDocumentFragment(),hadPrevious=Boolean(root.childElementCount),openViewers=new Set(Array.from(root.querySelectorAll("details[data-viewer-id][open]"),item=>item.dataset.viewerId));root.setAttribute("aria-busy","true");announceStatus("digest-status","Loading…");
  try{
   const result=await api("/api/v1/viewer-digests");const digests=result&&result.digests;if(!digests||typeof digests!=="object"||Array.isArray(digests)||Object.values(digests).some(items=>!Array.isArray(items))||Object.values(digests).some(items=>items.some(item=>!item||typeof item.content!=="string")))throw new Error("The viewer-digest response has an invalid shape.");let count=0;
-  Object.keys(digests).sort().forEach(userId=>{
+  const viewerIds=Object.keys(digests).sort();
+  if(!viewerIds.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="No long-term conversation digests have been created yet.";fragment.appendChild(empty)}
+  viewerIds.forEach(userId=>{
    const card=document.createElement("details");card.className="card viewer-digest-card";card.dataset.viewerId=userId;card.open=openViewers.has(userId);
    const heading=document.createElement("summary");heading.textContent="Twitch user "+userId+" · "+digests[userId].length+" excerpt(s)";card.appendChild(heading);
    digests[userId].forEach((item,index)=>{
@@ -474,6 +476,7 @@ function renderAdvancedSettings(){
  const filtered=advancedSettings.filter(item=>(item.key+" "+item.label+" "+item.category+" "+item.description).toLowerCase().includes(query));
  const groups=new Map();
  filtered.forEach(item=>{if(!groups.has(item.category))groups.set(item.category,[]);groups.get(item.category).push(item)});
+ if(!filtered.length){const empty=document.createElement("p");empty.className="muted";empty.textContent=query?"No supported settings match this filter.":"No supported settings are available in the inventory.";root.appendChild(empty)}
  groups.forEach((items,category)=>{
   const section=document.createElement("section");section.className="settings-category-section";
   const heading=document.createElement("h3");heading.className="settings-category-heading";heading.textContent=category+" ("+items.length+")";section.appendChild(heading);
@@ -1086,6 +1089,7 @@ async function refreshCapabilities(){
  announceStatus("capabilities-status","Inspecting capabilities…");
  try{
   const result=await api("/api/v1/capabilities");if(!result||!Array.isArray(result.capabilities)||result.capabilities.some(item=>!item||typeof item!=="object"||typeof (item.title||item.name)!=="string"||typeof item.state!=="string"||typeof item.description!=="string")||typeof result.discovery_status!=="string"||!Array.isArray(result.discovered_capability_names)||result.discovered_capability_names.some(name=>typeof name!=="string"))throw new Error("The capability response has an invalid shape.");const fragment=document.createDocumentFragment();
+  if(!result.capabilities.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="No capability entries are currently available. Refresh after the backend and integrations reconnect.";fragment.appendChild(empty)}
   result.capabilities.forEach(item=>{
    const card=document.createElement("article");card.className="card";
    const title=document.createElement("strong");title.textContent=(item.title||item.name||"Unnamed capability")+" · "+String(item.state||"unknown").toUpperCase()+" · v"+(item.capability_version||"unknown");card.appendChild(title);
