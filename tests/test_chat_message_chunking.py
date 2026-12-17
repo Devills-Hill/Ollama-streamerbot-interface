@@ -5,6 +5,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from chat_message_utils import split_chat_message
+from streamerbot_ai import Chatbot
 
 
 class ChatMessageChunkingTests(unittest.TestCase):
