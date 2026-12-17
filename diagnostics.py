@@ -13,6 +13,11 @@ import stat
 from typing import Any
 
 
+def _safe_nonnegative_int(value: Any) -> int:
+    """Accept only already-typed nonnegative counters from runtime snapshots."""
+    return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else 0
+
+
 def _safe_component_error(value: Any) -> str:
     if not isinstance(value, str) or not value:
         return ""
