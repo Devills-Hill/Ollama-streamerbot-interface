@@ -950,7 +950,7 @@ function renderAdvancedSettings(){
    control.id="advanced-setting-"+item.key;control.dataset.key=item.key;control.dataset.type=item.type;control.dataset.isSet=String(item.is_set);control.disabled=!!item.read_only||advancedSettingsSaving;control.addEventListener("input",renderConfigurationOverview);control.addEventListener("change",renderConfigurationOverview);card.appendChild(control);
    const controlHelp=document.createElement("small");controlHelp.className="muted";controlHelp.id="advanced-setting-help-"+item.key;const updateControlHelp=()=>{const resetPending=pendingSettingResets.has(item.key);control.disabled=!!item.read_only||resetPending;controlHelp.hidden=!item.read_only&&!resetPending;controlHelp.textContent=item.read_only?"Read-only here. Manage this setting in "+(item.dedicated_label||"its dedicated workspace")+".":resetPending?"This setting will use its runtime default when the pending changes are saved.":"";if(controlHelp.hidden)control.removeAttribute("aria-describedby");else control.setAttribute("aria-describedby",controlHelp.id)};updateControlHelp();card.appendChild(controlHelp);
    if(item.read_only){const open=document.createElement("button");open.type="button";open.className="secondary";open.textContent="Manage in "+(item.dedicated_label||"dedicated workspace");open.onclick=()=>item.dedicated_tab?activateWorkspacePanel(item.dedicated_tab):activateTab("system");card.appendChild(open)}
-   const reset=document.createElement("button");reset.type="button";reset.className="secondary";reset.disabled=!!item.read_only||advancedSettingsSaving;reset.textContent=pendingSettingResets.has(item.key)?"Will use runtime default":"Use runtime default";reset.onclick=()=>{if(pendingSettingResets.has(item.key))pendingSettingResets.delete(item.key);else pendingSettingResets.add(item.key);reset.textContent=pendingSettingResets.has(item.key)?"Will use runtime default":"Use runtime default";updateControlHelp();renderConfigurationOverview()};
+   const reset=document.createElement("button");reset.type="button";reset.className="secondary";reset.dataset.resetKey=item.key;reset.disabled=!!item.read_only||advancedSettingsSaving;reset.textContent=pendingSettingResets.has(item.key)?"Will use runtime default":"Use runtime default";reset.onclick=()=>{if(pendingSettingResets.has(item.key))pendingSettingResets.delete(item.key);else pendingSettingResets.add(item.key);reset.textContent=pendingSettingResets.has(item.key)?"Will use runtime default":"Use runtime default";updateControlHelp();renderConfigurationOverview()};
    card.appendChild(reset);grid.appendChild(card);
   });
  });
@@ -1036,7 +1036,11 @@ function setAdvancedSettingsSaving(saving){
  if(save)save.disabled=saving;
  if(refresh)refresh.disabled=saving;
  if(search)search.disabled=saving;
- $("advanced-settings-list").querySelectorAll("input,select,textarea,button").forEach(control=>{control.disabled=saving||control.dataset.originalDisabled==="true"});
+ $("advanced-settings-list").querySelectorAll("input,select,textarea,button").forEach(control=>{
+  const key=control.dataset.key||control.dataset.resetKey||control.dataset.itemKey;
+  const item=advancedSettings.find(entry=>entry.key===key);
+  control.disabled=saving||!!item?.read_only||!!(control.dataset.key&&pendingSettingResets.has(key));
+ });
 }
 $("advanced-settings-save").onclick=async()=>{
  if(advancedSettingsSaving)return;
@@ -1064,7 +1068,6 @@ $("advanced-settings-save").onclick=async()=>{
   announceStatus("advanced-settings-status","Could not confirm the settings save: "+error.message+" Your editor values have been retained. Refresh the inventory before retrying.");
  }finally{
   setAdvancedSettingsSaving(false);
-  renderAdvancedSettings();
  }
 };
 let savedObsConfig=null;
