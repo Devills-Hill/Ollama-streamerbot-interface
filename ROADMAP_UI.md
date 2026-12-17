@@ -1,3 +1,9 @@
+### December 17, 2026 — Restore complete telemetry payload
+
+- [x] Correct the host monitor's JSON writer so its atomic CPU/DRAM update does not corrupt the GPU telemetry document.
+- [x] Forward the host system metrics through the backend response to the dashboard.
+- [ ] Runtime/browser acceptance remains outstanding; no tests or builds were run.
+
 ### December 17, 2026 — Dashboard JavaScript load fix
 
 - [x] Correct the malformed JavaScript declaration separator that blocked the dashboard application script from parsing.
