@@ -2887,3 +2887,8 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 - [x] Correct the development guide: `streamerbot_ai.py` is a notice-only retired entrypoint, not a headless compatibility runtime; the supported runtime is `webapp.py` plus `headless_runtime.py`.
 - [x] Remove stale compatibility-runtime wording from the development guide and keep the supported runtime component description aligned.
 - [ ] The remaining repository-wide historical-reference audit is still open; do not infer that every old roadmap entry or archived note has been reconciled. Testing, builds, browser checks and deployment remain postponed.
+
+### December 17, 2026 — Event reaction dependency guidance
+
+- [x] Add an adjacent, visible explanation when React is unavailable because Listen is off for that event; keep it hidden once Listen is enabled.
+- [x] Add source-contract coverage for the dependency explanation and its state synchronisation. Tests and browser acceptance remain postponed.
