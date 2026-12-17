@@ -233,6 +233,8 @@ class HeadlessRuntimeTests(unittest.TestCase):
         settings = {
             "bot_login": "localcastbot", "stream_url": "ws://host.docker.internal:8080/",
             "offline_mode": True, "event_reactions_enabled": True,
+            "stream_events_json": '{"Twitch":["ChatMessage","StreamOnline","StreamOffline"],"OBS":["SceneChanged"]}',
+            "event_reaction_cooldowns_json": '{"OBS":{"SceneChanged":1}}',
             "event_response_events_json": '{"OBS":["SceneChanged"]}',
             "inference_timeout": 30, "num_predict": 90,
         }
