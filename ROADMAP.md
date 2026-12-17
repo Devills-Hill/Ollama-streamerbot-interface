@@ -1,3 +1,5 @@
+> December 17, 2026 v1.1 viewer-memory status refinement: announce viewer-list counts and timeline loading/empty/error/result counts separately from detailed memory content; expose timeline retrieval with `aria-busy`. Browser/privacy/assistive-technology acceptance remains deferred; see [ROADMAP_UI.md](ROADMAP_UI.md).
+
 > December 17, 2026 v1.1 disabled-control accessibility follow-up: connect runtime start/stop, connection save, emergency-stop and backup actions to their dynamic status explanations via `aria-describedby`. Browser/keyboard/screen-reader acceptance remains deferred; see [ROADMAP_UI.md](ROADMAP_UI.md).
 
 > December 17, 2026 v1.1 guarded-action safety refinement: prevent dashboard submission until the selected action is enabled, explicitly allowlisted and confirmed with its exact `RUN <id>` string; clear confirmation after successful submission. Backend checks remain authoritative and browser/operator acceptance is deferred. See [ROADMAP_UI.md](ROADMAP_UI.md).
