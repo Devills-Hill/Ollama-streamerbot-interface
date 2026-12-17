@@ -1,3 +1,9 @@
+### December 17, 2026 — Model download concurrency guard
+
+- [x] Keep the dashboard's active/cancelling model-download state authoritative when changing repository file selection.
+- [x] Block overlapping repository and direct-URL download requests and refresh the shared frontend asset version to `20261217-33`.
+- [ ] Operator/browser acceptance remains deferred; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Stop disabled events leaking into proactive chat
 
 - [x] Root cause identified: unchecked On/React events were blocked by the direct event-reaction dispatcher, but `_remember_stream_context` still stored every received event. The separate proactive worker later consumed that event history and could generate a public line that looked like a direct ad reaction.
