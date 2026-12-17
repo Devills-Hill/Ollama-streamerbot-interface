@@ -1,3 +1,8 @@
+## Unreleased — v1.1 source corrections
+
+- Fix the responsive sidebar cascade so workspace sub-navigation marked hidden remains hidden on desktop and compact layouts; later grid rules no longer override the semantic hidden state.
+- Refresh the shared dashboard asset version to `20261217-25`.
+
 # Release notes
 
 ## V1.1 — In development
