@@ -797,7 +797,7 @@ async function refreshProfileTemplates(){
 }
 $("profile-create-template").onclick=async()=>{
  const name=$("profile-template").value;if(!name){announceStatus("profiles-status","Choose a built-in template first.");return}
- try{const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"template",name})});$("profile-select").value=result.profile.id;$("profile-name").value=result.profile.name;announceStatus("profiles-status","Created "+name+" profile. Review it before applying.");await refreshProfiles();await loadSelectedProfile()}
+ try{const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"template",name})});$("profile-name").value=result.profile.name;announceStatus("profiles-status","Created "+name+" profile. Review it before applying.");await refreshProfiles();$("profile-select").value=result.profile.id;$("profile-load").disabled=false;await loadSelectedProfile()}
  catch(error){announceStatus("profiles-status","Could not create template: "+error.message)}
 };
 let setupOverview=null;
@@ -1008,7 +1008,7 @@ $("profiles-refresh").onclick=refreshProfiles;
 $("profile-select").onchange=()=>{$("profile-load").disabled=!$("profile-select").value;loadSelectedProfile()};
 $("profile-load").onclick=loadSelectedProfile;
 $("profile-create").onclick=async()=>{
- try{const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"create",name:$("profile-name").value})});$("profile-select").value=result.profile.id;announceStatus("profiles-status","Profile saved.");await refreshProfiles();await loadSelectedProfile()}
+ try{const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"create",name:$("profile-name").value})});announceStatus("profiles-status","Profile saved.");await refreshProfiles();$("profile-select").value=result.profile.id;$("profile-load").disabled=false;await loadSelectedProfile()}
  catch(error){announceStatus("profiles-status","Could not save profile: "+error.message)}
 };
 $("profile-update").onclick=async()=>{
@@ -1018,7 +1018,7 @@ $("profile-update").onclick=async()=>{
 };
 $("profile-duplicate").onclick=async()=>{
  const id=$("profile-select").value;if(!id){announceStatus("profiles-status","Select a profile first.");return}
- try{const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"duplicate",profile_id:id,name:$("profile-name").value})});$("profile-select").value=result.profile.id;announceStatus("profiles-status","Profile duplicated.");await refreshProfiles();await loadSelectedProfile()}
+ try{const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"duplicate",profile_id:id,name:$("profile-name").value})});announceStatus("profiles-status","Profile duplicated.");await refreshProfiles();$("profile-select").value=result.profile.id;$("profile-load").disabled=false;await loadSelectedProfile()}
  catch(error){announceStatus("profiles-status","Could not duplicate profile: "+error.message)}
 };
 $("profile-apply").onclick=async()=>{
