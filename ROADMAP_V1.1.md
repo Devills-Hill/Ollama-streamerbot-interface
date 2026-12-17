@@ -2072,3 +2072,10 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 
 
 > December 17, 2026 documentation follow-through: `CHANGELOG.md` now records the dashboard module boundaries and stylesheet cleanup and points to the canonical System → Hardware & inference settings workspace. This remains a development changelog, not release approval.
+
+
+### December 17, 2026 — Event reactions when connecting mid-stream
+
+- [x] Correct the event-reaction live-state gate: Streamer.bot does not replay StreamOnline to a client that connects after the broadcast has started, so an explicitly enabled raid/follow/subscription event must not be discarded solely because stream state is still unknown.
+- [x] Keep confirmed-offline suppression intact; unknown is treated as unreconciled, not offline. The incoming selected event is the trigger, and the master opt-in, per-event selection, connection, emergency-stop, cooldown and hourly cap protections remain in force.
+- [x] Add regression coverage for a raid arriving with unknown stream state and for suppression after a confirmed offline event. Tests remain unexecuted under the testing pause.
