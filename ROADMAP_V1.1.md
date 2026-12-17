@@ -1,3 +1,12 @@
+### December 17, 2026 — Harden remaining System and live-dashboard result states
+
+- [x] Update status now validates the complete report before replacing its details; numeric configuration-schema versions are accepted and the previous report survives malformed refreshes.
+- [x] Streamer.bot capability discovery now validates the response, builds action options off-DOM, preserves prior action/capability details on failure and retains the last valid event catalog when GetEvents is unavailable.
+- [x] Emergency-stop status fails closed at the UI boundary: malformed status responses no longer display an inactive state or overwrite the last known state.
+- [x] Character-continuity refresh validates the interests list before replacing the editor; live-dashboard refresh validates its runtime/service/GPU envelope before rendering.
+- [x] Refresh dashboard assets to `20261217-51`.
+- [ ] Browser/API and assistive-technology acceptance remains deferred. No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Close completed source-level UI audit items
 
 - [x] Record zero exact duplicate CSS rules and the 23 intentionally retained repeated selector families; no further consolidation is source-safe without a rendered baseline.
