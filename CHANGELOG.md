@@ -61,3 +61,5 @@ This release is under development on `develop`. It is not a production release u
 
 - Prevent repeated identical live announcements during periodic dashboard polling; keep high-frequency GPU telemetry visible without announcing every refresh.
 - Disable CUDA selection until hardware discovery confirms GPU availability and explain automatic hardware-control locking.
+
+- Routed llama readiness state through the shared status helper without announcing each periodic refresh; retained visible GPU telemetry outside live announcements.
