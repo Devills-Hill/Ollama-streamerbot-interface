@@ -166,5 +166,14 @@ class DiagnosticsTests(unittest.TestCase):
 
 
 
+    def test_recent_audit_events_clamps_invalid_read_limits(self):
+        with tempfile.TemporaryDirectory() as directory:
+            audit = Path(directory) / "audit.jsonl"
+            audit.write_text(json.dumps({"event": "latest"}) + "\n", encoding="utf-8")
+            self.assertEqual(_recent_audit_events(audit, limit=-1), [])
+            self.assertEqual(_recent_audit_events(audit, limit=True)[-1]["event"], "latest")
+            self.assertEqual(_recent_audit_events(audit, max_bytes=False)[-1]["event"], "latest")
+
+
 if __name__ == "__main__":
     unittest.main()
