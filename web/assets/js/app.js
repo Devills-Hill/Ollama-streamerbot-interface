@@ -422,7 +422,7 @@ async function unlockDashboard(){
   try{await refreshConfigurationOverview()}catch(error){console.warn("Configuration overview could not be refreshed:",error)}
   // Authentication is complete. Optional panels must never block dashboard access.
   if(gpuTelemetryPoll===null)gpuTelemetryPoll=window.setInterval(()=>{if(hasDashboardSession())void refreshGpuTelemetry()},3000);
-  void refresh();void refreshViewers();void refreshStreamerBotCapabilities();void refreshAnalytics();void refreshUpdateStatus();void refreshNetworkAllowlist();void refreshModelFiles();void refreshModelParameters();void refreshEmergencyStop();void refreshDiagnostics();void refreshBackups();void refreshBackupSchedule();void refreshPermissions();void refreshProfiles();void refreshProfileTemplates();void refreshSetup();void refreshPromptDrafts();void refreshCharacterProfile();void refreshHardware().then(()=>refreshGpuTelemetry());void refreshAdvancedSettings();
+  void refresh();void refreshViewers();void refreshStreamerBotCapabilities();void refreshAnalytics();void refreshUpdateStatus();void refreshNetworkAllowlist();void refreshModelFiles();void refreshModelParameters();void refreshEmergencyStop();void refreshDiagnostics();void refreshBackups();void refreshBackupSchedule();void refreshObsConfig();void refreshPermissions();void refreshProfiles();void refreshProfileTemplates();void refreshSetup();void refreshPromptDrafts();void refreshCharacterProfile();void refreshHardware().then(()=>refreshGpuTelemetry());void refreshAdvancedSettings();
  }catch(error){
   $("login-error").textContent=error.message||"Could not authenticate with the backend.";
   accessToken="";sessionStorage.removeItem("nr5-token");
@@ -718,6 +718,50 @@ $("advanced-settings-save").onclick=async()=>{
   announceStatus("advanced-settings-status","Saved "+result.changed_keys.length+" setting(s), reset "+result.reset_keys.length+". Restart required: "+(result.restart_required.join(", ")||"none")+". Apply timing is listed beside each setting.");
   await refreshAdvancedSettings();await refreshPermissions();await refreshProfiles();await refreshHardware();await refreshConfigurationOverview();
  }catch(error){announceStatus("advanced-settings-status","Settings were not saved: "+error.message)}
+};
+async function refreshObsConfig(){
+ try{
+  const result=await api("/api/v1/obs/status");
+  $("obs-websocket-host").value=result.host||"";
+  $("obs-websocket-port").value=String(result.port||4455);
+  $("obs-websocket-password").value="";
+  announceStatus("obs-config-status","Saved OBS settings loaded · "+(result.password_configured?"password stored securely":"no password stored")+". Source: "+result.source+".");
+ }catch(error){announceStatus("obs-config-status","OBS settings unavailable: "+error.message)}
+}
+$("obs-config-refresh").onclick=refreshObsConfig;
+$("obs-config-save").onclick=async()=>{
+ const host=$("obs-websocket-host").value.trim();
+ const port=Number($("obs-websocket-port").value);
+ if(!host){announceStatus("obs-config-status","Enter the OBS host or IP address before saving.");return}
+ if(!Number.isInteger(port)||port<1||port>65535){announceStatus("obs-config-status","OBS port must be a whole number from 1 to 65535.");return}
+ const password=$("obs-websocket-password").value;
+ try{
+  await api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes:{obs_websocket_host:host,obs_websocket_port:port},reset_keys:[]})});
+  let credentialMessage="Existing saved password was kept.";
+  if(password!==""){
+   const result=await api("/api/v1/obs/credentials",{method:"POST",body:JSON.stringify({password})});
+   credentialMessage=result.password_configured?"Password stored securely.":"No password stored.";
+   $("obs-websocket-password").value="";
+  }
+  announceStatus("obs-config-status","OBS host and port saved. "+credentialMessage+" Runtime reconciliation uses these settings on its next Streamer.bot connection.");
+  await refreshObsConfig();await refreshAdvancedSettings();
+ }catch(error){announceStatus("obs-config-status","OBS settings were not fully saved: "+error.message)}
+};
+$("obs-config-clear").onclick=async()=>{
+ if(!await window.LocalCastUI.confirmAction("Clear the saved OBS WebSocket password? OBS authentication may then fail if a password is required."))return;
+ try{await api("/api/v1/obs/credentials",{method:"POST",body:JSON.stringify({clear:true})});$("obs-websocket-password").value="";announceStatus("obs-config-status","Saved OBS password cleared. The deployment environment password, if configured, may still be used as fallback.");await refreshObsConfig()}
+ catch(error){announceStatus("obs-config-status","Could not clear OBS password: "+error.message)}
+};
+$("obs-config-test").onclick=async()=>{
+ const host=$("obs-websocket-host").value.trim(),port=Number($("obs-websocket-port").value),password=$("obs-websocket-password").value;
+ if(!host){announceStatus("obs-config-status","Enter the OBS host or IP address before testing.");return}
+ if(!Number.isInteger(port)||port<1||port>65535){announceStatus("obs-config-status","OBS port must be a whole number from 1 to 65535.");return}
+ announceStatus("obs-config-status","Connecting to OBS WebSocket and requesting stream status…");
+ try{
+  const payload={host,port};if(password!=="")payload.password=password;
+  const result=await api("/api/v1/obs/test",{method:"POST",body:JSON.stringify(payload)});
+  announceStatus("obs-config-status","OBS WebSocket connected successfully · stream is "+result.stream_state+". The test did not change OBS or stream state.");
+ }catch(error){announceStatus("obs-config-status","OBS connection failed: "+error.message)}
 };
 async function previewConfigImport(){
  const packageData=JSON.parse($("config-transfer-json").value);
