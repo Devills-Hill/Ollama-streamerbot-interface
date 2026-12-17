@@ -217,3 +217,8 @@ Companion → Viewer profile editor is the canonical editor for owner-authored v
 ### V1.2 retained viewer-history request consistency
 
 Companion → Long-term conversation digests, Viewer conversation timeline and Viewer profile facts & source provenance remain inspection/history surfaces, not competing editors. Each view uses latest-request-wins handling so an older overlapping response cannot replace newer results; failed refreshes preserve the last displayed data. Functional race-condition validation remains deferred.
+
+
+### V1.2 viewer deletion scope
+
+The Companion viewer delete control removes the owner-managed viewer profile and associated viewer-memory record through the viewer-record DELETE endpoint. The UI distinguishes that record from separately retained conversation timeline and long-term digest history; do not imply deleting the profile also erases those separate history stores. After confirmed API success, remove the deleted ID from the local saved-profile cache/selector and clear the active editor when it targets that ID. Server-side deletion scope and retention behaviour still require functional verification.
