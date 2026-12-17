@@ -4,13 +4,25 @@ window.LocalCastDashboardLive = (() => {
  const dashboardSystemHistory = {cpu: [], memory: []};
  function renderGpuTelemetry(telemetry, selectedUuids, getElement, announceStatus) {
   const $ = getElement;
-  telemetry=telemetry||{};
-  const selectedGpuUuids=new Set(selectedUuids);
   const gpuRoot=$("dashboard-gpu-list");
   if(!gpuRoot)return;
+  const metricKeys=["utilization_gpu_pct","memory_used_mb","memory_total_mb","temperature_c","power_draw_w"];
+  const validMetric=value=>value===null||Number.isFinite(value);
+  const system=telemetry&&telemetry.system;
+  if(!telemetry||typeof telemetry!=="object"||!Array.isArray(telemetry.gpus)||!system||typeof system!=="object"||
+    ["cpu_utilization_pct","memory_utilization_pct","memory_used_mb","memory_total_mb"].some(key=>!validMetric(system[key]))||
+    telemetry.gpus.some(gpu=>!gpu||typeof gpu.uuid!=="string"||!gpu.uuid||metricKeys.some(key=>!validMetric(gpu[key]))||
+      (gpu.name!==undefined&&gpu.name!==null&&typeof gpu.name!=="string")||
+      (gpu.telemetry_status!==undefined&&typeof gpu.telemetry_status!=="string"))||
+    (telemetry.status!==undefined&&typeof telemetry.status!=="string")||
+    (telemetry.age_seconds!==undefined&&telemetry.age_seconds!==null&&!Number.isFinite(telemetry.age_seconds))||
+    !Array.isArray(selectedUuids)||selectedUuids.some(id=>typeof id!=="string")){
+   announceStatus("dashboard-gpu-status","GPU telemetry unavailable: the server returned an invalid snapshot. The previous telemetry cards remain displayed.");
+   return;
+  }
+  const selectedGpuUuids=new Set(selectedUuids);
   const sampleTime=Date.parse(telemetry.captured_at||"")||Date.now();
-  gpuRoot.replaceChildren();
-  const system=telemetry.system||{};
+  const fragment=document.createDocumentFragment();
   const systemCard=document.createElement("article");systemCard.className="live-dashboard-gpu live-dashboard-system-card";
   const systemTitle=document.createElement("strong");systemTitle.textContent="Host system";systemCard.appendChild(systemTitle);
   function addSystemGraph(key,label,value,suffix){
@@ -31,7 +43,7 @@ window.LocalCastDashboardLive = (() => {
   addSystemGraph("cpu","CPU utilisation",system.cpu_utilization_pct,"%");
   addSystemGraph("memory","DRAM usage",system.memory_utilization_pct,"%");
   const memoryDetail=document.createElement("p");memoryDetail.textContent="DRAM: "+(Number.isFinite(system.memory_used_mb)?system.memory_used_mb.toFixed(0):"N/A")+" / "+(Number.isFinite(system.memory_total_mb)?system.memory_total_mb.toFixed(0):"N/A")+" MiB";systemCard.appendChild(memoryDetail);
-  gpuRoot.appendChild(systemCard);
+  fragment.appendChild(systemCard);
   (Array.isArray(telemetry.gpus)?telemetry.gpus:[]).forEach(gpu=>{
    const card=document.createElement("article");card.className="live-dashboard-gpu";
    const title=document.createElement("strong");title.textContent=gpu.name||gpu.uuid||"GPU";card.appendChild(title);
@@ -60,9 +72,10 @@ window.LocalCastDashboardLive = (() => {
    card.appendChild(graph);
    const state=document.createElement("p");state.textContent="Telemetry: "+(gpu.telemetry_status||telemetry.status||"unavailable");card.appendChild(state);
    const allocation=document.createElement("p");allocation.textContent=selectedGpuUuids.has(gpu.uuid)?"Selected for llama.cpp inference":"Monitor only · not assigned to inference";card.appendChild(allocation);
-   gpuRoot.appendChild(card);
+   fragment.appendChild(card);
   });
-  if(!Array.isArray(telemetry.gpus)||!telemetry.gpus.length){const empty=document.createElement("p");empty.className="configuration-overview-muted";empty.textContent="No host GPUs found in inventory.";gpuRoot.appendChild(empty)}
+  if(!Array.isArray(telemetry.gpus)||!telemetry.gpus.length){const empty=document.createElement("p");empty.className="configuration-overview-muted";empty.textContent="No host GPUs found in inventory.";fragment.appendChild(empty)}
+  gpuRoot.replaceChildren(fragment);
   announceStatus("dashboard-gpu-status","Telemetry "+(telemetry.status||"unavailable")+(telemetry.age_seconds===null||telemetry.age_seconds===undefined?"":" · "+telemetry.age_seconds+"s old"));
  }
  return Object.freeze({renderGpuTelemetry});
