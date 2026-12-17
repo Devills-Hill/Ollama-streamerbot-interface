@@ -1,3 +1,5 @@
+> December 17, 2026 UI-04/UI-06 guarded-action result follow-up: add a concise polite status channel separate from the detailed result output. Allowlist edits, save progress/outcomes and explicitly confirmed action-request progress/outcomes are now announced without forcing assistive technology to read the full result payload. Browser/screen-reader acceptance remains open.
+
 > December 17, 2026 UI-06 dynamic-state follow-up: the model repository workspace now exposes its active search/inspection state with `aria-busy` and reliably clears it on success and failure. Concise status announcements remain separate from detailed metadata. Screen-reader/browser acceptance remains open.
 
 > December 17, 2026 UI-06 disabled-action follow-up: the direct GGUF URL download button now references an accessible reason/help element, updates it while another download is active, and reports direct-download start/failure through the workspace status region. Browser and assistive-technology acceptance remains open.
