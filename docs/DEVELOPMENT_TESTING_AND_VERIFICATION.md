@@ -2,7 +2,7 @@
 
 This guide is the operating procedure for making changes to **Ollama-streamerbot-interface** and proving that each change works. It covers the developer workflow, local tests, Docker deployment, model/inference checks, Streamer.bot checks, Windows-VM command bridge checks, data safety and recovery.
 
-The project is developed on the `develop` branch. The only supported application interface and deployment is the Docker/browser dashboard with llama.cpp inference and Streamer.bot. The former Tkinter desktop interface and installer have been removed. `streamerbot_ai.py` remains temporarily as a headless compatibility module for existing regression tests; it contains no GUI code or Tkinter import and is not an application entrypoint.
+The project is developed on the `develop` branch. The only supported application interface and deployment is the Docker/browser dashboard with llama.cpp inference and Streamer.bot. The former Tkinter desktop interface and installer have been removed. `streamerbot_ai.py` is a retired-entrypoint notice only. The supported runtime is `webapp.py` plus `headless_runtime.py`; production modules must not import the retired module.
 
 > **Project rules**
 >
@@ -24,7 +24,7 @@ The project is developed on the `develop` branch. The only supported application
 |---|---|---|
 | Browser dashboard and API | Settings, model manager, memory controls, diagnostics and owner actions | `web/index.html`, `webapp.py` |
 | Headless runtime | Addressed Twitch chat, prompt assembly, conversation state and sending replies | `headless_runtime.py` |
-| Personality | Number 5 character, voice, prompt construction and state | `personality.py`, `character_guide.py` |
+| Personality | Character voice, prompt construction and state | `personality.py`, `character_guide.py` |
 | Viewer memory | Owner-managed per-viewer notes, validation, privacy and retention | `viewer_memory.py` |
 | Character continuity | Owner-curated persistent curiosity cards | `character_continuity.py` |
 | Streamer.bot transport/protocol | WebSocket, authentication, subscriptions and request correlation | `streamerbot_connection.py`, `streamerbot_protocol.py` |
@@ -34,7 +34,7 @@ The project is developed on the `develop` branch. The only supported application
 | Docker deployment | Build, startup, GPU selection, model recovery and persistent volumes | `Dockerfile`, `docker-compose.yml`, `docker-up.sh`, `docker-deploy.sh` |
 | Streamer.bot command bridge | Receives the existing Streamer.bot command arguments and calls the dashboard API | `ollama-example.py` |
 
-Read the relevant code and tests before editing. The legacy compatibility module is not part of the Docker runtime; it now contains no Tkinter or GUI code. Production changes must be validated against the browser/headless modules. A dashboard control is not complete just because its HTML exists: it must load the setting, validate it, save it, affect runtime behaviour, and survive a reload.
+Read the relevant code and tests before editing. `streamerbot_ai.py` is not a compatibility runtime: it is a notice-only retired entrypoint, and production code must not import it. Runtime changes belong in the supported browser/headless modules and their dedicated policy/domain helpers. A dashboard control is not complete just because its HTML exists: it must load the setting, validate it, save it, affect runtime behaviour, and survive a reload.
 
 ### Known runtime topology
 
