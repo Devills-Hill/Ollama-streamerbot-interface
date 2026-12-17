@@ -1,3 +1,7 @@
+### December 17, 2026 — Disclosure keyboard focus
+
+- [x] Apply the shared visible focus outline to native disclosure summaries; refresh assets to `20261217-50`.
+
 ### December 17, 2026 — Additional workspace empty states
 
 - [x] Distinguish no viewer digests, no capability inventory and empty/filtered settings inventory with explicit in-panel messages.
