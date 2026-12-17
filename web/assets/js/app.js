@@ -139,8 +139,11 @@ $("update-backup").onclick=async()=>{
  catch(error){announceStatus("update-status","Pre-update backup failed: "+error.message)}
 };
 async function refreshAnalytics(){
+ const panel=$("system-usage-and-performance-analytics"),periodControl=$("analytics-period"),refreshButton=$("analytics-refresh");
+ panel?.setAttribute("aria-busy","true");if(periodControl)periodControl.disabled=true;if(refreshButton)refreshButton.disabled=true;
+ announceStatus("analytics-status","Loading aggregate analytics…");
  try{
-  const period=Number($("analytics-period").value||14);const result=await api("/api/v1/analytics?days="+period);lastAnalyticsReport=result;$("analytics-enabled").checked=result.enabled===true;const t=result.totals;const root=$("analytics-totals");root.replaceChildren();
+  const period=Number(periodControl?.value||14);const result=await api("/api/v1/analytics?days="+period);$("analytics-enabled").checked=result.enabled===true;const t=result.totals;const root=$("analytics-totals");root.replaceChildren();
   const metrics=[
    ["Inference requests",t.inference_requests],["Generated responses",t.generated_responses],["Delivered messages",t.delivered_messages],["Suppressed messages",t.suppressed_messages],["Delivery failures",t.delivery_failures],["Inference failures",t.inference_failures],
    ["Tokens",t.token_count],["Prompt throughput",t.prompt_tokens_per_second===null?"Not reported":t.prompt_tokens_per_second+" tokens/s"],["Generation throughput",t.completion_tokens_per_second===null?"Not reported":t.completion_tokens_per_second+" tokens/s"],["Average latency",t.inference_ms_average+" ms"],["Maximum latency",t.inference_ms_max+" ms"],["System load average",t.load_average_1m_average===null?"Not reported":t.load_average_1m_average],["Container memory (max)",t.container_memory_percent_max===null?"Not reported":t.container_memory_percent_max+"%"],
@@ -149,8 +152,15 @@ async function refreshAnalytics(){
   ];
   metrics.forEach(([name,value])=>{const card=document.createElement("article");card.className="card";const title=document.createElement("strong");title.textContent=String(value);card.appendChild(title);const label=document.createElement("p");label.className="muted";label.textContent=name;card.appendChild(label);root.appendChild(card)});
   $("analytics-daily").textContent=(result.daily||[]).map(day=>day.date+" · "+day.generated_responses+" generated · "+day.delivered_messages+" delivered · "+day.suppressed_messages+" suppressed · "+day.delivery_failures+" delivery failures · "+day.inference_failures+" inference failures · "+(day.load_average_1m_reports?((day.load_average_1m_milli_total/day.load_average_1m_reports/1000).toFixed(2)+" load avg"):"load unavailable")+" · "+(day.container_memory_percent_reports?((day.container_memory_percent_milli_max/1000).toFixed(1)+"% max memory"):"memory utilisation unavailable")+" · "+(day.prompt_tokens+day.completion_tokens)+" tokens · "+(day.inference_requests?Math.round(day.inference_ms_total/day.inference_requests):0)+" ms avg · "+day.chat_messages_sent+" chat messages").join("\n")||"No usage data recorded yet.";
+  lastAnalyticsReport=result;
   announceStatus("analytics-status","Loaded "+result.period_days+"-day aggregate report · "+result.retention_days+"-day retention.");
- }catch(error){announceStatus("analytics-status","Analytics unavailable: "+error.message)}
+ }catch(error){
+  announceStatus("analytics-status",lastAnalyticsReport
+   ?"Refresh failed: "+error.message+" The previous successful report remains displayed."
+   :"Analytics unavailable: "+error.message);
+ }finally{
+  panel?.setAttribute("aria-busy","false");if(periodControl)periodControl.disabled=false;if(refreshButton)refreshButton.disabled=false;
+ }
 }
 $("analytics-refresh").onclick=refreshAnalytics;
 $("analytics-period").onchange=refreshAnalytics;
