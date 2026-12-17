@@ -1,3 +1,9 @@
+### December 17, 2026 — Expose the event React dependency to assistive technology
+
+- [x] Associate each disabled React checkbox with its visible explanation that Listen/On must be enabled first.
+- [x] Give each event's dependency explanation a unique stable-per-render DOM ID so `aria-describedby` never points at a missing or duplicate target.
+- [ ] Keyboard/screen-reader acceptance remains deferred; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Add keyboard skip navigation and a page-level heading
 
 - [x] Add a first-focusable skip link that moves keyboard users past the shared header to the main dashboard content.
