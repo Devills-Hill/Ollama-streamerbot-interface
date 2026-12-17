@@ -1,3 +1,10 @@
+### December 17, 2026 — Bound host inference-apply output capture
+
+- [x] Change the host-side inference apply bridge to stream subprocess output into a temporary file instead of an unbounded in-memory pipe.
+- [x] Return only the final 12,000 bytes, decoded safely even when the child emits non-UTF-8 output.
+- [x] Add regression coverage for output-tail bounds and for rejecting actions other than the fixed apply operation.
+- [ ] Execute the host-bridge and inference-apply tests plus the complete suite; host systemd/socket and live GPU apply acceptance remain pending. No GitHub Actions used.
+
 ### December 17, 2026 — Exercise restore transaction rollback
 
 - [x] Add a failure-injection regression that aborts snapshot installation after the current data has been staged.
