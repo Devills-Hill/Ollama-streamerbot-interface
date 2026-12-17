@@ -1,3 +1,7 @@
+## Unreleased — v1.1 33-workspace source review
+
+- Reconciled the dashboard inventory to 33 workspace panels and 33 unique navigation targets. Completed source-level result-state, renderer and shared-design review; responsive, visual, keyboard and screen-reader acceptance remains deferred.
+
 ## Unreleased — v1.1 feature-module rendering and copy cleanup
 
 - Event catalog/category rendering now commits complete detached views and has an explicit empty state. Model and live GPU telemetry result renderers validate responses before replacing visible state.
