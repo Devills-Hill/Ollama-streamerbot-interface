@@ -1,3 +1,8 @@
+## Unreleased — v1.1 validated model search results
+
+- Validate model search responses and repository IDs before replacing results or clearing the current GGUF inspection; malformed responses preserve the last working selection.
+- Dashboard asset version: `20261217-35`.
+
 ## Unreleased — v1.1 transactional model inspection
 
 - Keep the previous successful repository inspection and GGUF selection intact until replacement metadata and any URL-selected GGUF path have been validated.
