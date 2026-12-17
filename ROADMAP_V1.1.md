@@ -1615,3 +1615,8 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Extract bounded runtime setting policy, reply-target identity normalization and safe stream-event label normalization into pure modules.
 - [x] Add unexecuted helper contracts and include the new runtime policy plus `chat_routing.py` transitive dependency in the backend image.
 - [ ] Compatibility retirement, broader domain extraction and remaining stylesheet cleanup are still implementation work; all tests, builds and operator/browser acceptance remain postponed.
+
+### December 17, 2026 — Legacy fixture identity cleanup
+
+- [x] Remove retired prototype identity strings from the remaining compatibility event/lifecycle fixtures.
+- [ ] Preserve the compatibility runtime and existing Docker container/volume identifiers until their consumers and migration path are fully addressed. Validation remains postponed.
