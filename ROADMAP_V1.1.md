@@ -1662,3 +1662,10 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Complete the ID-addressed status renderer migration and event/connection feedback migration to the shared atomic announcement helper.
 - [x] Source-inspect visible static control labels; remaining unlabeled textareas are hidden JSON backing fields.
 - [ ] Disabled-control explanation and full semantic/contrast/browser acceptance remain open. No tests or builds were run.
+
+### December 17, 2026 — Disabled-control guidance
+
+- [x] Explain CUDA unavailability and automatic hardware-control locking in the Hardware workspace.
+- [x] Explain why Streamer.bot actions marked disabled cannot be selected.
+- [x] Add source-contract coverage; execution remains postponed.
+- [ ] Remaining disabled-control, semantic, contrast and operator/browser acceptance remain open.
