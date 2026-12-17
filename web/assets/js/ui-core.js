@@ -23,6 +23,7 @@ window.LocalCastUI = (() => {
   cancel.textContent=options.cancelText||"Cancel";
   accept.textContent=options.confirmText||"Continue";
   accept.classList.toggle("danger",options.danger===true||(!("danger" in options)&&destructive));
+  dialog.returnValue="";
   return new Promise(resolve=>{
    const cleanup=()=>{
     cancel.removeEventListener("click",cancelAction);
