@@ -1,3 +1,5 @@
+> December 17, 2026 UI-06 disabled-state contrast follow-up: disabled buttons and form controls now use an explicit readable foreground/surface/border rather than global opacity reduction; disabled event React checkboxes remain legible. This is a source-level correction, not a full rendered contrast audit.
+
 > December 17, 2026 UI-06 setup-control follow-up: completion and reopen actions now have separate accessible explanations tied to preflight readiness/completion; failed preflight refreshes replace stale guidance. Browser and assistive-technology acceptance remains deferred.
 
 > December 17, 2026 UI-07 navigation correction: the desktop and compact sidebar cascades now preserve the semantic `[hidden]` state for workspace sub-navigation; grid styling applies only to visible groups. Browser/responsive acceptance remains deferred.
