@@ -894,17 +894,17 @@ async function refreshSetup(){
 }
 $("setup-refresh").onclick=refreshSetup;
 $("setup-inference-test").onclick=async()=>{
- $("setup-inference-result").textContent="Generating a local-only preview; nothing will be sent to chat…";
- try{const result=await api("/api/v1/personality/preview",{method:"POST",body:JSON.stringify({message:"For the setup check, introduce yourself in one short, friendly sentence."})});$("setup-inference-result").textContent=result.preview+"\n\nModel: "+result.model}
- catch(error){$("setup-inference-result").textContent="Local inference preview failed: "+error.message}
+ $("setup-inference-result").textContent="Generating a local-only preview; nothing will be sent to chat…";announceStatus("setup-inference-status","Generating a local-only inference preview…");
+ try{const result=await api("/api/v1/personality/preview",{method:"POST",body:JSON.stringify({message:"For the setup check, introduce yourself in one short, friendly sentence."})});$("setup-inference-result").textContent=result.preview+"\n\nModel: "+result.model;announceStatus("setup-inference-status","Local inference preview completed. Nothing was sent to chat.")}
+ catch(error){$("setup-inference-result").textContent="Local inference preview failed: "+error.message;announceStatus("setup-inference-status","Local inference preview failed: "+error.message)}
 };
 $("setup-offline-test").onclick=()=>activateTab("system");
 $("setup-event-preview").onclick=async()=>{
- $("setup-event-preview-result").textContent="Generating a synthetic OBS scene-change reaction locally; no event will be sent to Streamer.bot…";
+ $("setup-event-preview-result").textContent="Generating a synthetic OBS scene-change reaction locally; no event will be sent to Streamer.bot…";announceStatus("setup-event-preview-status","Generating an offline event-reaction preview…");
  try{
   const result=await api("/api/v1/setup",{method:"POST",body:JSON.stringify({action:"offline_event_preview"})});
-  $("setup-event-preview-result").textContent=result.preview+"\\n\\nEvent: "+result.event_type+" · Scene: "+result.scene_name+"\\nNo public output, Streamer.bot action, viewer-history write or live stream-state change occurred.";
- }catch(error){$("setup-event-preview-result").textContent="Offline event-reaction preview failed: "+error.message}
+  $("setup-event-preview-result").textContent=result.preview+"\\n\\nEvent: "+result.event_type+" · Scene: "+result.scene_name+"\\nNo public output, Streamer.bot action, viewer-history write or live stream-state change occurred.";announceStatus("setup-event-preview-status","Offline event-reaction preview completed. No public output or Streamer.bot action occurred.");
+ }catch(error){$("setup-event-preview-result").textContent="Offline event-reaction preview failed: "+error.message;announceStatus("setup-event-preview-status","Offline event-reaction preview failed: "+error.message)}
 };
 
 $("setup-complete").onclick=async()=>{
