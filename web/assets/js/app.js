@@ -74,6 +74,7 @@ window.LocalCastSettingsSearch.init({activateTab,activateWorkspacePanel});
 
 function status(id,connected){window.LocalCastUI.setStatus(id,connected?"Connected":"Unavailable",connected?"ok":"bad")}
 function announceStatus(id,message){const node=$(id);if(!node)return;if(["model-download-status","hardware-gpu-telemetry-status","dashboard-gpu-status"].includes(id)){node.textContent=message;return}window.LocalCastUI.announce(node,message)}
+function announceStatusNode(node,message){window.LocalCastUI.announce(node,message)}
 function renderLlamaStatus(llama){
  const state=llama.state|| (llama.connected?"ready":"unavailable");
  const labels={ready:"Fully loaded · Ready for inference",loading:"Loading model weights…",starting:"Starting llama.cpp…",checking:"Waiting for llama.cpp health check…",degraded:"Server responding · Model not confirmed",unavailable:"Unavailable"};
@@ -117,7 +118,7 @@ function renderEventSubscriptions(){
  Object.keys(saved).forEach(function(k){selected[k.toLowerCase()]=new Set(Array.isArray(saved[k])?saved[k]:[])});
  Object.keys(responseSaved).forEach(function(k){responding[k.toLowerCase()]=new Set(Array.isArray(responseSaved[k])?responseSaved[k]:[])});
  const hiddenCategories=getHiddenEventCategories();const categories=Object.entries(streamerBotEventCatalog||{}).filter(function(entry){return Array.isArray(entry[1])&&!hiddenCategories.has(entry[0])}).sort(function(a,b){return a[0].localeCompare(b[0])});
- if(!categories.length){status.textContent="No event catalog available yet. Connect Streamer.bot and use Refresh capabilities.";return}
+ if(!categories.length){announceStatusNode(status,"No event catalog available yet. Connect Streamer.bot and use Refresh capabilities.");return}
  const toolbar=document.createElement("div");toolbar.className="event-catalog-toolbar";toolbar.setAttribute("role","search");toolbar.setAttribute("aria-label","Search and filter Streamer.bot events");
  const searchLabel=document.createElement("label");searchLabel.className="event-catalog-search";searchLabel.textContent="Search events or sources";
  const searchInput=document.createElement("input");searchInput.type="search";searchInput.id="event-catalog-search";searchInput.placeholder="Search event or source name";searchInput.setAttribute("aria-label","Search event names and source names");searchLabel.appendChild(searchInput);
@@ -139,16 +140,16 @@ function renderEventSubscriptions(){
    });
    card.hidden=!sourceMatches||sourceVisibleEvents===0;if(!card.hidden)visibleSources++;
   });
-  status.textContent=visibleEvents+" matching event(s) across "+visibleSources+" source(s). Search and filters affect only this view; they do not change saved subscriptions.";
+  announceStatusNode(status,visibleEvents+" matching event(s) across "+visibleSources+" source(s). Search and filters affect only this view; they do not change saved subscriptions.");
  };
  searchInput.addEventListener("input",applyFilters);sourceSelect.addEventListener("change",applyFilters);enabledOnly.addEventListener("change",applyFilters);
  const updateSourceSubscriptions=async function(source,enabled){
   const controls=Array.from(root.querySelectorAll('input[data-control="subscription"]')).filter(function(input){return input.dataset.source===source});
   const changes=controls.filter(function(input){return input.checked!==enabled});
-  if(!changes.length){status.textContent="All "+controls.length+" events from "+source+" are already "+(enabled?"listened to.":"not being listened to.");return}
+  if(!changes.length){announceStatusNode(status,"All "+controls.length+" events from "+source+" are already "+(enabled?"listened to.":"not being listened to."));return}
   if(!await window.LocalCastUI.confirmAction("This will "+(enabled?"enable listening for ":"stop listening for ")+changes.length+" event(s) from "+source+". Existing React choices and reaction guidance will not be changed. Continue?"))return;
   changes.forEach(function(input){input.checked=enabled;input.dispatchEvent(new Event("change",{bubbles:true}))});
-  status.textContent=(enabled?"Enabled listening for ":"Stopped listening for ")+changes.length+" event(s) from "+source+". React preferences were left unchanged.";applyFilters();
+  announceStatusNode(status,(enabled?"Enabled listening for ":"Stopped listening for ")+changes.length+" event(s) from "+source+". React preferences were left unchanged.");applyFilters();
  };
  let total=0;
  categories.forEach(function(entry){
@@ -197,7 +198,7 @@ function renderEventSubscriptions(){
    });
   });root.appendChild(card);
  });
- status.textContent=total+" events available across "+categories.length+" event sources. On subscribes to an event; React allows an AI response and is available only while On is enabled. Source-level bulk actions change On only; existing React choices and guidance are preserved. Save connection and runtime settings to apply changes.";applyFilters();
+ announceStatusNode(status,total+" events available across "+categories.length+" event sources. On subscribes to an event; React allows an AI response and is available only while On is enabled. Source-level bulk actions change On only; existing React choices and guidance are preserved. Save connection and runtime settings to apply changes.");applyFilters();
 }
 async function refreshNetworkAllowlist(){
  try{const result=await api("/api/v1/security/network-allowlist");$("network-allowlist").value=(result.networks||[]).join("\n");announceStatus("network-allowlist-status","Current client IP: "+result.client_ip+" · "+(result.networks.length?"Restricted by "+result.networks.length+" network(s).":"No app-level network restriction."))}
@@ -382,7 +383,7 @@ async function setActiveModel(){
 }
 function renderRuntime(runtime){const connected=runtime.connected;const running=runtime.running;const streamState=runtime.stream_state||"unknown";const offlineMode=runtime.offline_mode===true||(runtime.offline_mode===undefined&&$("offline-mode").checked);announceStatus("offline-mode-status",offlineMode?"ENABLED · all outbound chat suppressed":"Disabled");$("offline-output").textContent=(runtime.offline_outputs||[]).length?(runtime.offline_outputs||[]).join("\n\n"):"No offline test output yet.";if(runtime.capability_status&&runtime.capability_status!==lastCapabilityStatus){lastCapabilityStatus=runtime.capability_status;if(runtime.capability_status==="ready"||runtime.capability_status==="partial"||runtime.capability_status==="failed")void refreshStreamerBotCapabilities()}announceStatus("runtime-status",offlineMode?(connected?"Connected · OFFLINE TEST MODE":running?"OFFLINE TEST MODE · waiting for Streamer.bot":"Stopped · OFFLINE TEST MODE enabled"):(connected?(streamState==="live"?"Connected · stream live":streamState==="offline"?"Connected · stream offline":"Connected · stream state unknown (awaiting event)"):(running?"Starting / reconnecting":"Chatbot stopped")));$("runtime-status").className="status "+(connected?"ok":"");$("runtime-details").textContent=`${runtime.generation_active?"Generating for "+runtime.current_viewer+" · ":""}Chat messages ${runtime.chat_messages_seen||0} · Events ${runtime.handled_events||0} · Replies ${runtime.replies_sent||0} · Context ${runtime.conversation_context_messages||0} · Stream topics ${runtime.stream_memory_topics||0} · Proactive ${runtime.proactive_messages_sent||0} · Event reactions ${runtime.event_reactions_sent||0} · Dropped ${runtime.dropped_events||0}${runtime.last_error?" · "+runtime.last_error:""}`;const recentLogs=Array.isArray(runtime.recent_logs)?runtime.recent_logs:[];let latestConnection=-1;recentLogs.forEach((entry,index)=>{if(/Connected to Streamer\.bot/i.test(entry))latestConnection=index});const visibleLogs=connected&&latestConnection>=0?recentLogs.slice(latestConnection):recentLogs.slice(-12);$("runtime-log-label").textContent=connected&&latestConnection>=0?"Current connection activity":"Recent runtime activity (last 12 entries)";$("runtime-logs").textContent=visibleLogs.join("\n")||"No runtime activity recorded yet.";$("runtime-start").disabled=running;$("runtime-stop").disabled=!running}
 async function refreshRuntime(){try{const {runtime}=await api("/api/v1/runtime");renderRuntime(runtime);renderModelDownload((await api("/api/v1/models/download")).download)}catch(e){$("runtime-details").textContent=e.message}}
-function dashboardStatus(id,connected,label){const node=$(id);node.textContent=label;node.className="status "+(connected?"ok":"bad")}
+function dashboardStatus(id,connected,label){const node=$(id);announceStatus(id,label);node.className="status "+(connected?"ok":"bad")}
 function dashboardEventLabel(event){const labels={runtime_started:"Bot runtime started",runtime_stopped:"Bot runtime stopped",settings_updated:"Settings updated",hardware_settings_saved:"Inference hardware settings saved",action_execution_requested:"Streamer.bot action requested",action_execution_completed:"Streamer.bot action completed",action_execution_failed:"Streamer.bot action failed",emergency_stop_enabled:"Emergency stop enabled",emergency_stop_cleared:"Emergency stop cleared",application_backup_created:"Backup created",application_backup_restored:"Backup restored",configuration_profile_applied:"Configuration profile applied",configuration_imported:"Configuration imported",setup_completed:"Setup marked complete",setup_reopened:"Setup reopened",model_removed:"Model removed",model_parameters_updated:"Model inference settings updated",character_loaded:"Character loaded",character_saved:"Character saved",character_created:"Character created",character_deleted:"Character deleted",viewer_memory_saved:"Viewer memory updated",viewer_memory_deleted:"Viewer memory deleted"};return labels[event]||String(event||"Activity").replace(/_/g," ").replace(/\b\w/g,c=>c.toUpperCase())}
 function renderDashboardActivity(data){
  const runtime=data.runtime||{};const llama=data.llama||{};const streamerbot=data.streamerbot||{};
