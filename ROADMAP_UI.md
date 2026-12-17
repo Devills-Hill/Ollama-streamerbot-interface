@@ -236,3 +236,8 @@
 
 - [x] Extract stream-context reset responsibilities from the Docker runtime without changing UI/API contracts.
 - [ ] All UI stylesheet, accessibility and operator/browser acceptance items remain as previously tracked. No UI validation was performed.
+
+### Runtime implementation note — connection transition policy
+
+- [x] Extract pure connection-status classification without changing connection status callbacks or dashboard contracts.
+- [ ] Remaining stylesheet, accessibility and operator/browser acceptance work remains unchanged. No UI validation was performed.
