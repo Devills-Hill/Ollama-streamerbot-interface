@@ -1341,70 +1341,192 @@ $("setup-reopen").onclick=async()=>{
  try{await api("/api/v1/setup",{method:"POST",body:JSON.stringify({action:"reopen",confirmation})});await refreshSetup()}
  catch(error){announceStatus("setup-status","Could not reopen setup: "+error.message)}
 };
-async function refreshProfiles(){
+let profileEditorBaseline=null;
+let profileLoadRequest=0;
+let profileOperationBusy=false;
+function profileEditorValue(){return JSON.stringify({name:$("profile-name").value,json:$("profile-json").value})}
+function profileEditorDirty(){return profileEditorBaseline!==null&&profileEditorValue()!==profileEditorBaseline}
+function renderProfileEditorState(){
+ const dirty=profileEditorDirty();
+ $("profiles-refresh").disabled=profileOperationBusy;
+ $("profile-load").disabled=profileOperationBusy||!$("profile-select").value;
+ $("profile-create").disabled=profileOperationBusy;
+ $("profile-update").disabled=profileOperationBusy||!$("profile-select").value;
+ $("profile-duplicate").disabled=profileOperationBusy||!$("profile-select").value;
+ $("profile-apply").disabled=profileOperationBusy||!$("profile-select").value;
+ $("profile-delete").disabled=profileOperationBusy||!$("profile-select").value;
+ $("profile-export").disabled=profileOperationBusy||!$("profile-select").value;
+ $("profile-import").disabled=profileOperationBusy||!$("profile-json").value.trim();
+ $("profile-create-template").disabled=profileOperationBusy;
+ $("profiles-edit-state").textContent=profileEditorBaseline===null
+  ?"Profile editor has not loaded a saved profile. Name/JSON changes are a local draft."
+  :dirty
+   ?"Unsaved profile draft. Save current settings as a new profile, update from current settings, or import the JSON draft; refresh/reload will ask before discarding."
+   :"Profile editor matches its last loaded or imported state.";
+ $("profile-load-help").textContent=$("profile-select").value
+  ?"Reloads the selected saved profile and replaces the local name/JSON draft."
+  :"Choose a saved profile to enable reload.";
+ return dirty;
+}
+function acceptProfileEditorState(){profileEditorBaseline=profileEditorValue();renderProfileEditorState()}
+async function confirmProfileEditorDiscard(action){
+ if(!profileEditorDirty())return true;
+ return await window.LocalCastUI.confirmAction(action+"? This will discard the unsaved profile name/JSON draft.");
+}
+function setProfileOperationBusy(value){profileOperationBusy=Boolean(value);renderProfileEditorState()}
+function renderProfilePayload(profile){
+ if(!profile||typeof profile.name!=="string"||!profile.settings||typeof profile.settings!=="object"||Array.isArray(profile.settings))throw new Error("The profile response is missing its name or settings.");
+ $("profile-name").value=profile.name;
+ $("profile-json").value=JSON.stringify({name:profile.name,settings:profile.settings,hardware:profile.hardware||{},character_profile:profile.character_profile||{},model_parameters:profile.model_parameters||{}},null,2);
+ acceptProfileEditorState();
+}
+async function refreshProfiles({discard=false}={}){
+ const select=$("profile-select"),previous=select.value;
+ if(profileEditorDirty()&&!discard){
+  const confirmed=await confirmProfileEditorDiscard("Refresh the saved profile list");
+  if(!confirmed)return false;
+ }
  try{
-  const result=await api("/api/v1/profiles");if(!result||!Array.isArray(result.profiles)||result.profiles.some(item=>!item||typeof item.id!=="string"||!item.id||typeof item.name!=="string"))throw new Error("The profile response has an invalid shape.");
-  const select=$("profile-select"),previous=select.value,fragment=document.createDocumentFragment(),empty=document.createElement("option");empty.value="";empty.textContent="Choose a profile";fragment.appendChild(empty);
+  const result=await api("/api/v1/profiles");
+  if(!result||!Array.isArray(result.profiles)||result.profiles.some(item=>!item||typeof item.id!=="string"||!item.id||typeof item.name!=="string"))throw new Error("The profile response has an invalid shape.");
+  const fragment=document.createDocumentFragment(),empty=document.createElement("option");empty.value="";empty.textContent="Choose a profile";fragment.appendChild(empty);
   result.profiles.forEach(item=>{const option=document.createElement("option");option.value=item.id;option.textContent=item.name+(item.active?" · active":"");fragment.appendChild(option)});
   select.replaceChildren(fragment);
-  const selectionStillExists=result.profiles.some(item=>item.id===previous);
-  if(selectionStillExists)select.value=previous;
-  else if(previous){$("profile-name").value="";$("profile-json").value="";$("profile-load").disabled=true;$("profile-load-help").textContent="Choose a saved profile to enable this reload action." ;announceStatus("profiles-status","The previously selected profile no longer exists. Choose another profile; the stale editor contents were cleared.");return}
-  $("profile-load").disabled=!select.value;$("profile-load-help").textContent=select.value?"Reloads saved data and discards unsaved edits in the profile name/JSON editor.":"Choose a saved profile to enable this reload action.";
-  announceStatus("profiles-status",result.profiles.length+" profile(s) available."+(selectionStillExists?" The current editor contents were preserved; use Reload selected profile to discard them and load saved data.":""));
- }catch(error){announceStatus("profiles-status","Could not refresh profiles: "+error.message+" The previous profile list and selection remain available.")}
+  if(result.profiles.some(item=>item.id===previous))select.value=previous;
+  else if(previous){
+   select.value="";
+   if(discard||!profileEditorDirty()){$("profile-name").value="";$("profile-json").value="";profileEditorBaseline=null}
+   announceStatus("profiles-status","The selected profile no longer exists. Choose another profile; the local draft was "+(profileEditorDirty()?"preserved.":"cleared."));
+  }
+  renderProfileEditorState();
+  if(!previous||select.value)announceStatus("profiles-status",result.profiles.length+" saved profile(s) available."+(profileEditorDirty()?" Unsaved local draft preserved.":""));
+  return true;
+ }catch(error){announceStatus("profiles-status","Could not refresh profiles: "+error.message+" The previous profile list and editor remain available.");return false}
 }
-async function loadSelectedProfile(){
- const id=$("profile-select").value;if(!id)return;
- try{const result=await api("/api/v1/profiles/"+encodeURIComponent(id));const p=result.profile;$("profile-name").value=p.name;$("profile-json").value=JSON.stringify({name:p.name,settings:p.settings,hardware:p.hardware||{},character_profile:p.character_profile||{},model_parameters:p.model_parameters||{}},null,2)}
- catch(error){announceStatus("profiles-status","Could not load profile: "+error.message)}
+async function loadSelectedProfile({discard=false}={}){
+ const id=$("profile-select").value;if(!id)return false;
+ if(profileEditorDirty()&&!discard&&!await confirmProfileEditorDiscard("Reload the selected saved profile"))return false;
+ const requestId=++profileLoadRequest;
+ $("profile-load").disabled=true;
+ try{
+  const result=await api("/api/v1/profiles/"+encodeURIComponent(id));
+  if(requestId!==profileLoadRequest||$("profile-select").value!==id)return false;
+  renderProfilePayload(result.profile);
+  announceStatus("profiles-status","Loaded saved profile “"+result.profile.name+"”. This is an editor load only; it has not been applied to current settings.");
+  return true;
+ }catch(error){if(requestId===profileLoadRequest)announceStatus("profiles-status","Could not load profile: "+error.message+" The previous editor contents remain.");return false}
+ finally{if(requestId===profileLoadRequest)renderProfileEditorState()}
 }
-$("profiles-refresh").onclick=refreshProfiles;
-$("profile-select").onchange=()=>{const selected=Boolean($("profile-select").value);$("profile-load").disabled=!selected;$("profile-load-help").textContent=selected?"Reloads saved data and discards unsaved edits in the profile name/JSON editor.":"Choose a saved profile to enable this reload action.";loadSelectedProfile()};
-$("profile-load").onclick=loadSelectedProfile;
+$("profile-name").addEventListener("input",renderProfileEditorState);
+$("profile-json").addEventListener("input",renderProfileEditorState);
+$("profiles-refresh").onclick=()=>refreshProfiles();
+$("profile-select").onchange=async()=>{
+ const nextId=$("profile-select").value;
+ if(profileEditorDirty()&&!await confirmProfileEditorDiscard("Switch to another saved profile")){
+  const previous=profileEditorSelectedId;
+  $("profile-select").value=previous||"";
+  renderProfileEditorState();return;
+ }
+ profileEditorSelectedId=nextId;
+ if(nextId)await loadSelectedProfile({discard:true});
+ else{profileLoadRequest++;$("profile-name").value="";$("profile-json").value="";profileEditorBaseline=null;renderProfileEditorState()}
+};
+let profileEditorSelectedId="";
+$("profile-load").onclick=()=>loadSelectedProfile();
 $("profile-create").onclick=async()=>{
- try{const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"create",name:$("profile-name").value})});announceStatus("profiles-status","Profile saved.");await refreshProfiles();$("profile-select").value=result.profile.id;$("profile-load").disabled=false;await loadSelectedProfile()}
- catch(error){announceStatus("profiles-status","Could not save profile: "+error.message)}
+ setProfileOperationBusy(true);
+ try{
+  const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"create",name:$("profile-name").value})});
+  if(!result?.profile?.id)throw new Error("The server did not confirm the new profile ID.");
+  profileEditorSelectedId=result.profile.id;
+  await refreshProfiles({discard:true});$("profile-select").value=result.profile.id;
+  const loaded=await loadSelectedProfile({discard:true});
+  if(!loaded)throw new Error("The profile was created, but its saved contents could not be reloaded.");
+  announceStatus("profiles-status","New profile saved from current settings. It is not applied separately; current settings were already the source.");
+ }catch(error){announceStatus("profiles-status","Could not save new profile: "+error.message)}
+ finally{setProfileOperationBusy(false)}
 };
 $("profile-update").onclick=async()=>{
  const id=$("profile-select").value;if(!id){announceStatus("profiles-status","Select a profile first.");return}
- try{await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"update",profile_id:id,name:$("profile-name").value})});announceStatus("profiles-status","Selected profile updated from current settings.");await refreshProfiles()}
- catch(error){announceStatus("profiles-status","Could not update profile: "+error.message)}
+ setProfileOperationBusy(true);
+ try{
+  const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"update",profile_id:id,name:$("profile-name").value})});
+  if(!result?.profile||result.profile.id!==id)throw new Error("The server did not confirm the selected profile update.");
+  await refreshProfiles({discard:true});$("profile-select").value=id;profileEditorSelectedId=id;
+  const loaded=await loadSelectedProfile({discard:true});
+  if(!loaded)throw new Error("The profile was updated, but its saved contents could not be reloaded.");
+  announceStatus("profiles-status","Selected profile updated from current settings. The JSON editor is an import/export view; editing it alone does not change the stored profile.");
+ }catch(error){announceStatus("profiles-status","Could not update profile: "+error.message)}
+ finally{setProfileOperationBusy(false)}
 };
 $("profile-duplicate").onclick=async()=>{
  const id=$("profile-select").value;if(!id){announceStatus("profiles-status","Select a profile first.");return}
- try{const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"duplicate",profile_id:id,name:$("profile-name").value})});announceStatus("profiles-status","Profile duplicated.");await refreshProfiles();$("profile-select").value=result.profile.id;$("profile-load").disabled=false;await loadSelectedProfile()}
- catch(error){announceStatus("profiles-status","Could not duplicate profile: "+error.message)}
+ setProfileOperationBusy(true);
+ try{
+  const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"duplicate",profile_id:id,name:$("profile-name").value})});
+  if(!result?.profile?.id)throw new Error("The server did not confirm the duplicated profile ID.");
+  profileEditorSelectedId=result.profile.id;await refreshProfiles({discard:true});$("profile-select").value=result.profile.id;
+  if(!await loadSelectedProfile({discard:true}))throw new Error("The duplicate was created, but its contents could not be reloaded.");
+  announceStatus("profiles-status","Profile duplicated. The duplicate is saved but not applied.");
+ }catch(error){announceStatus("profiles-status","Could not duplicate profile: "+error.message)}
+ finally{setProfileOperationBusy(false)}
 };
 $("profile-apply").onclick=async()=>{
- const id=$("profile-select").value;if(!id){announceStatus("profiles-status","Select a profile first.");return}
+ const id=$("profile-select").value;if(!id){announceStatus("profiles-status","Select a saved profile first.");return}
+ setProfileOperationBusy(true);
  try{
   const preview=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"preview",profile_id:id})});
-  const summary=preview.summary;
-  $("profile-summary").textContent="Profile: "+preview.profile.name+"\nChanged settings: "+(summary.changed_keys.join(", ")||"none")+"\nHardware changes: "+((summary.hardware_changed_keys||[]).join(", ")||"none")+"\nRestart-required: "+(summary.restart_required_keys.join(", ")||"none")+"\nEffect: "+summary.takes_effect;
-  if(!await window.LocalCastUI.confirmAction("Apply profile "+preview.profile.name+"?\nChanged: "+(summary.changed_keys.join(", ")||"none")+"\nHardware: "+((summary.hardware_changed_keys||[]).join(", ")||"none")+"\nRestart required for: "+(summary.restart_required_keys.join(", ")||"none")+". No services will be restarted automatically."))return;
+  const summary=preview?.summary;
+  if(!preview?.profile||!summary||!Array.isArray(summary.changed_keys)||!Array.isArray(summary.restart_required_keys))throw new Error("The profile preview response is incomplete.");
+  $("profile-summary").textContent="Profile: "+preview.profile.name+"\nChanged settings: "+(summary.changed_keys.join(", ")||"none")+"\nHardware changes: "+((summary.hardware_changed_keys||[]).join(", ")||"none")+"\nRestart-required: "+(summary.restart_required_keys.join(", ")||"none")+"\nEffect: "+(summary.takes_effect||"Not reported");
+  if(!await window.LocalCastUI.confirmAction("Apply saved profile "+preview.profile.name+"?\nChanged: "+(summary.changed_keys.join(", ")||"none")+"\nHardware: "+((summary.hardware_changed_keys||[]).join(", ")||"none")+"\nRestart required for: "+(summary.restart_required_keys.join(", ")||"none")+". No services will be restarted automatically."))return;
   const confirmation=window.prompt("Type APPLY PROFILE "+id+" to confirm.");
-  if(confirmation!=="APPLY PROFILE "+id){announceStatus("profiles-status","Profile apply cancelled.");return}
+  if(confirmation!=="APPLY PROFILE "+id){announceStatus("profiles-status","Profile apply cancelled. Current settings were not changed.");return}
   const applied=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"apply",profile_id:id,confirmation})});
-  announceStatus("profiles-status","Profile applied. Review the summary; restart only the affected runtime when ready.");
-  $("profile-summary").textContent=JSON.stringify(applied.summary,null,2);await refreshProfiles();await refreshConfigurationOverview();
- }catch(error){announceStatus("profiles-status","Could not apply profile: "+error.message)}
+  if(applied?.applied!==true||!applied.summary)throw new Error("The server did not confirm that the profile was applied.");
+  $("profile-summary").textContent=JSON.stringify(applied.summary,null,2);
+  announceStatus("profiles-status","Saved profile applied to current settings. No services were restarted. "+(profileEditorDirty()?"Your separate unsaved name/JSON draft remains in the editor.":""));
+  await refreshProfiles();
+  void refreshConfigurationOverview().catch(error=>console.warn("Configuration overview refresh failed after profile apply:",error));
+ }catch(error){announceStatus("profiles-status","Profile apply did not complete successfully: "+error.message)}
+ finally{setProfileOperationBusy(false)}
 };
 $("profile-delete").onclick=async()=>{
  const id=$("profile-select").value;if(!id){announceStatus("profiles-status","Select a profile first.");return}
+ if(profileEditorDirty()&&!await confirmProfileEditorDiscard("Delete the selected profile"))return;
  const confirmation=window.prompt("Type DELETE PROFILE "+id+" to permanently delete this profile.");
  if(confirmation!=="DELETE PROFILE "+id){announceStatus("profiles-status","Profile deletion cancelled.");return}
- try{await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"delete",profile_id:id,confirmation})});announceStatus("profiles-status","Profile deleted.");$("profile-select").value="";$("profile-json").value="";await refreshProfiles()}
- catch(error){announceStatus("profiles-status","Could not delete profile: "+error.message)}
+ setProfileOperationBusy(true);
+ try{
+  const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"delete",profile_id:id,confirmation}));
+  if(result?.deleted!==true||result.profile_id!==id)throw new Error("The server did not confirm deletion of the selected profile.");
+  profileEditorSelectedId="";$("profile-select").value="";$("profile-name").value="";$("profile-json").value="";profileEditorBaseline=null;
+  await refreshProfiles({discard:true});announceStatus("profiles-status","Selected saved profile deleted. No current settings were changed.");
+ }catch(error){announceStatus("profiles-status","Could not delete profile: "+error.message)}
+ finally{setProfileOperationBusy(false)}
 };
 $("profile-export").onclick=async()=>{
  const id=$("profile-select").value;if(!id){announceStatus("profiles-status","Select a profile first.");return}
- try{const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"export",profile_id:id})});$("profile-json").value=JSON.stringify(result.profile,null,2);announceStatus("profiles-status","Secret-free profile export ready to copy.")}
- catch(error){announceStatus("profiles-status","Could not export profile: "+error.message)}
+ setProfileOperationBusy(true);
+ try{
+  const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"export",profile_id:id}));
+  if(!result?.profile)throw new Error("The server returned no profile to export.");
+  $("profile-json").value=JSON.stringify(result.profile,null,2);acceptProfileEditorState();
+  announceStatus("profiles-status","Secret-free export loaded into the JSON editor. Copy it or edit/import it; export does not modify the saved profile.");
+ }catch(error){announceStatus("profiles-status","Could not export profile: "+error.message)}
+ finally{setProfileOperationBusy(false)}
 };
 $("profile-import").onclick=async()=>{
- try{const profile=JSON.parse($("profile-json").value);const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"import",profile})});$("profile-select").value=result.profile.id;announceStatus("profiles-status","Profile imported.");await refreshProfiles();await loadSelectedProfile()}
- catch(error){announceStatus("profiles-status","Import failed: "+error.message)}
+ let profile;try{profile=JSON.parse($("profile-json").value)}catch(error){announceStatus("profiles-status","Import JSON is invalid: "+error.message);return}
+ setProfileOperationBusy(true);
+ try{
+  const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"import",profile})});
+  if(!result?.profile?.id)throw new Error("The server did not confirm the imported profile.");
+  profileEditorSelectedId=result.profile.id;await refreshProfiles({discard:true});$("profile-select").value=result.profile.id;
+  if(!await loadSelectedProfile({discard:true}))throw new Error("The profile was imported, but its saved contents could not be reloaded.");
+  announceStatus("profiles-status","Profile JSON imported and saved. It has not been applied to current settings.");
+ }catch(error){announceStatus("profiles-status","Profile import failed: "+error.message)}
+ finally{setProfileOperationBusy(false)}
 };
 async function refreshCapabilities(){
  const panel=$("system-capability-manager"),refreshButton=$("capabilities-refresh"),checkButton=$("capabilities-check"),root=$("capabilities-list"),discovered=$("capabilities-discovered");
