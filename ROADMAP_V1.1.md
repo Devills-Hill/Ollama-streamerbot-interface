@@ -1543,3 +1543,11 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Update command-client naming while preserving legacy API environment-variable aliases and upgrade-sensitive infrastructure identifiers.
 - [x] Add/update unexecuted contracts for profile defaults, preset migration and setup overview.
 - [ ] Continue compatibility-reference audit. Validation remains postponed.
+
+
+### December 17, 2026 — Dashboard identity consistency follow-up
+
+- [x] Remove the retired character name and preset from dashboard copy, dynamic memory/profile labels, event guidance and profile reset defaults.
+- [x] Align the dashboard preset fallback/handler with the current settings enum; the obsolete preset is no longer offered or submitted.
+- [x] Document the optional command client's preferred LocalCast environment variables and compatibility aliases.
+- [ ] Continue compatibility-reference audit. No tests, builds, browser checks or deployments were run.
