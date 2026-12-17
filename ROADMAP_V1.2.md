@@ -325,3 +325,11 @@
 - Added `context_messages` and `max_pending_replies` to the canonical Companion → Personality & response defaults editor. Both now participate in dirty-state tracking, no-op save disabling and the submitted-snapshot baseline, with integer/range validation (0–200 messages; 1–1000 pending replies).
 - Clarified the owner in the page introduction and settings inventory. Model selection and inference timeout remain open in the broader legacy ownership audit.
 - Static source review only; no tests, builds, browser checks, runtime validation, deployments or GitHub Actions were run. Deferred validation remains open.
+
+
+### December 17, 2026 — V1.2 model identifier and inference timeout ownership
+
+- Moved the optional llama-server model identifier into Models & hardware → Downloaded models, alongside the selected GGUF workflow, while keeping the identifier distinct from the GGUF file selection. It now has its own save action and dirty-state feedback.
+- Moved the global inference request timeout into Models & hardware → Hardware & inference settings. It has a dedicated save action, validates whole seconds from 5–120, and clearly states that it applies to subsequent requests without restarting llama.cpp.
+- Removed these controls from the Companion personality/response-defaults panel. Prompt Laboratory retains the ability to submit explicit per-preview overrides. Updated the settings inventory and frontend cache version.
+- Static source review only; no tests, builds, browser checks, runtime validation, deployments or GitHub Actions were run. Deferred validation remains open.
