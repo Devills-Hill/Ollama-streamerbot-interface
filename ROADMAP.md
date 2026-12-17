@@ -1,3 +1,9 @@
+### December 17, 2026 — CPU inference apply no longer requires NVIDIA tooling
+
+- [x] The V1.1 apply helper now gates nvidia-smi discovery and UUID validation behind CUDA mode; CPU mode can apply without NVIDIA drivers.
+- [x] Added a static regression. Runtime host acceptance remains outstanding; see ROADMAP_V1.1.md.
+- [ ] Execute script tests and CPU-only/CUDA host acceptance. No GitHub Actions used.
+
 ### December 17, 2026 — Inference rollback preserves the prior model
 
 - [x] V1.1 now records and restores the model actually running before an inference apply, rather than incorrectly reusing a newly selected dashboard model.
