@@ -743,7 +743,8 @@ $("obs-config-save").onclick=async()=>{
    credentialMessage=result.password_configured?"Password stored securely.":"No password stored.";
    $("obs-websocket-password").value="";
   }
-  announceStatus("obs-config-status","OBS host and port saved. "+credentialMessage+" Runtime reconciliation uses these settings on its next Streamer.bot connection.");
+  const reconciliation=await api("/api/v1/obs/reconcile",{method:"POST",body:JSON.stringify({})});
+  announceStatus("obs-config-status","OBS host and port saved. "+credentialMessage+" "+reconciliation.detail);
   await refreshObsConfig();await refreshAdvancedSettings();
  }catch(error){announceStatus("obs-config-status","OBS settings were not fully saved: "+error.message)}
 };
