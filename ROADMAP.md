@@ -1,3 +1,12 @@
+### December 17, 2026 — V1.2 goal-oriented workspace navigation
+
+- [x] Consolidate personality and viewer memory under Companion.
+- [x] Group Streamer.bot, OBS connection and event controls under Stream.
+- [x] Group model library and hardware/inference settings under Models & hardware.
+- [x] Give permissions, emergency stop, offline mode and security a dedicated Safety & permissions workspace.
+- [x] Retain deployment configuration, advanced settings and maintenance under System.
+- [ ] Complete the full canonical setting ownership audit and deferred responsive/browser validation. See ROADMAP_V1.2.md.
+
 ### December 17, 2026 — Retire the duplicate legacy overview surface
 
 - [x] Make the operational Dashboard the only visible overview destination; keep old status DOM hidden for compatibility with existing refresh routines.
