@@ -47,6 +47,7 @@ from headless_event_policy import (
     scene_name_from_event as extract_headless_scene_name,
     stable_event_key as build_headless_stable_event_key,
     event_reaction_guidance as build_headless_event_reaction_guidance,
+    event_reaction_cooldown_key,
 )
 from headless_chat_payload import parse_chat_payload as parse_headless_chat_payload
 from headless_chat_identity import normalize_bot_login, normalize_chat_identity, reply_target_login as parse_reply_target_login
