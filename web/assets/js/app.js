@@ -1193,7 +1193,8 @@ async function refreshPermissions({discard=false}={}){
    "Emergency stop: "+(p.emergency_stop.enabled?"ACTIVE":"inactive")
   ].join("\n");
   updatePermissionEditState();
- }catch(error){announceStatus("permissions-status","Could not refresh permissions: "+error.message+" Previous values and unsaved edits were retained.")}
+  return true;
+ }catch(error){announceStatus("permissions-status","Could not refresh permissions: "+error.message+" Previous values and unsaved edits were retained.");return false}
  finally{panel?.setAttribute("aria-busy","false");if(refreshButton)refreshButton.disabled=false;}
 }
 $("permissions-refresh").onclick=refreshPermissions;
@@ -1207,7 +1208,7 @@ $("permissions-save").onclick=async()=>{
   viewer_memory_enabled:$("permission-viewer-memory").checked,
   stream_memory_enabled:$("permission-stream-memory").checked
  };
- try{await api("/api/v1/settings",{method:"POST",body:JSON.stringify(payload)});savedPermissionValues=currentPermissionValues();await refreshPermissions();announceStatus("permissions-status","Permission changes saved and confirmed by a fresh read.")}
+ try{await api("/api/v1/settings",{method:"POST",body:JSON.stringify(payload)});savedPermissionValues=currentPermissionValues();const refreshed=await refreshPermissions();announceStatus("permissions-status",refreshed?"Permission changes saved and confirmed by a fresh read.":"Permission changes were saved, but the follow-up read failed. Use Refresh permissions to verify the effective state.")}
  catch(error){announceStatus("permissions-status","Save failed: "+error.message+" Your edits have been retained.");button.disabled=false}
 };
 let emergencyStopEnabled=false;
