@@ -62,7 +62,7 @@ Types, effective defaults and supported enum values are served from the backend 
 | Area | Supported controls |
 |---|---|
 | Inference hardware | Automatic/Manual mode, backend selection, CPU threads, GPU layers, context size and parallel inference slots (1–4, default 1); hardware detection, selected-GGUF context limit checks, desired/applied state and controlled llama-only apply |
-| Model lifecycle | Discover/search GGUF repositories, inspect local GGUF metadata, download/resume/cancel, integrity validation, select model, protect active model, remove only an inactive confirmed GGUF file; per-model sampling/context overrides are stored separately and context-bounded |
+| Model lifecycle | Discover/search GGUF repositories, inspect local GGUF metadata, download/resume/cancel, integrity validation, select model, protect active model, remove only an inactive confirmed GGUF file; per-model sampling/context/output-token/timeout overrides are stored separately; blank fields inherit global defaults and model context remains metadata-bounded |
 | Character identity | Display name, descriptions, backstory, voice/style, vocabulary, catchphrases, avoid-list, likes/dislikes/interests, boundaries and example conversations; bounded version history and restore |
 | Configuration profiles | Built-in and owner profiles; settings, hardware, character profile and per-model inference overrides; preview, apply, import/export, duplicate, rename and delete |
 | Backups | On-demand and scheduled application-data backups, verified inventory/inspection, retention and guarded restore with a pre-restore checkpoint |
@@ -182,3 +182,8 @@ The Models & hardware → Hardware and inference settings page is the canonical 
 - **Parallel slots:** simultaneous inference capacity, trading concurrency against shared resources; default 1.
 
 These controls are saved as desired settings and take effect only after the inference apply operation recreates llama.cpp. The selected GPU list remains separately responsible for device visibility. Model-specific inference overrides remain owned by Models & hardware → Model inference overrides; this help does not introduce duplicate editors.
+
+
+### V1.2 per-model inference ownership and inheritance
+
+The **Models & hardware → Model inference overrides** panel is the sole editor for model-specific temperature, Top P, Top K, repeat penalty, context target, maximum generated tokens and inference timeout. Blank fields inherit the corresponding global value; clearing overrides restores inheritance. These values affect the selected model on the next inference. The **Models & hardware → Hardware & inference settings** panel remains the sole editor for server-wide backend/device allocation, CPU threads, GPU layers, context capacity and parallel slots; changing those settings requires the controlled llama.cpp apply. The model-specific context value is bounded by GGUF metadata and does not replace server-wide context allocation.
