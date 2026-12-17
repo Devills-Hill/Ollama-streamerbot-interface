@@ -1,3 +1,10 @@
+### December 17, 2026 — Keep disabled controls legible
+
+- [x] Replace the global low-opacity disabled-button treatment with an explicit readable disabled surface, foreground and border.
+- [x] Apply the same legible disabled styling to disabled form controls and remove the reduced-opacity treatment from dependent event React checkboxes.
+- [x] Refresh dashboard assets to `20261217-27` and document the correction.
+- [ ] Full component contrast and rendered-state acceptance remains deferred; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Explain setup completion prerequisites
 
 - [x] Give Mark setup complete and Reopen wizard independent accessible descriptions rather than pointing both at a generic status message.
