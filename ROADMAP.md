@@ -2920,3 +2920,8 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 
 - [x] Normalize missing or non-string event names before generating default event descriptions or reaction guidance, preventing malformed/partial discovery data from throwing during UI rendering.
 - [x] Add an unexecuted UI source contract for the input normalization. No tests, builds, browser checks or deployments were run.
+
+### December 17, 2026 — Waitress migration audit reconciliation
+
+- [x] Reconcile the code audit with the already-implemented production Waitress WSGI listener, bounded worker configuration and pinned dependency; remove the obsolete claim that replacing `http.server` is still an implementation task.
+- [x] Add an unexecuted documentation contract. WSGI regression coverage exists but remains unrun; target-host deployment and network-boundary verification remain open. No tests, builds, browser checks or deployments were run.
