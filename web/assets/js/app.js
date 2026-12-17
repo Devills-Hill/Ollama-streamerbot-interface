@@ -146,7 +146,7 @@ async function refreshUpdateStatus(){
    "\nPending migrations: "+(result.migrations.pending.map(item=>item.title).join(", ")||"none")+" (target schema "+result.migrations.target_version+").";
   const versionLabel=$("sidebar-app-version");if(versionLabel)versionLabel.textContent="Version "+result.version;$("update-details").textContent=report;
   announceStatus("update-status","Installed build information loaded.");
- }catch(error){announceStatus("update-status","Update status unavailable: "+error.message+" The previous update report remains displayed.")}
+ }catch(error){const versionLabel=$("sidebar-app-version");if(versionLabel){versionLabel.textContent="Version unavailable";versionLabel.title="Could not load installed version: "+error.message}announceStatus("update-status","Update status unavailable: "+error.message+" The previous update report remains displayed.")}
 }
 $("update-refresh").onclick=refreshUpdateStatus;
 $("migration-apply").onclick=async()=>{
