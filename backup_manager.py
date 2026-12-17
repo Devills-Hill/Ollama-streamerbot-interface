@@ -315,7 +315,7 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
                     if candidate.is_symlink():
                         raise ValueError("Restore refused because application data contains a symbolic link.")
 
-            preserved = {"backups", "web-ui-token", "runtime.log", "emergency-stop.json", "allowed-networks.json", stage.name, rollback.name}
+            preserved = {"backups", "web-ui-token", "obs-websocket-secret", "runtime.log", "emergency-stop.json", "allowed-networks.json", stage.name, rollback.name}
             for child in list(data_dir.iterdir()):
                 if child.name in preserved:
                     continue
@@ -351,7 +351,7 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
             # Remove any partially installed snapshot and roll the original
             # top-level application-data entries back into place.
             for child in list(data_dir.iterdir()):
-                if child.name in {"backups", "web-ui-token", "emergency-stop.json", "allowed-networks.json", stage.name, rollback.name}:
+                if child.name in {"backups", "web-ui-token", "obs-websocket-secret", "emergency-stop.json", "allowed-networks.json", stage.name, rollback.name}:
                     continue
                 if child.is_dir() and not child.is_symlink():
                     import shutil
