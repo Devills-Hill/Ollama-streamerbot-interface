@@ -1,3 +1,9 @@
+### December 17, 2026 — Prevent overlapping model downloads
+
+- [x] Keep the model-download lock authoritative across repository file selection changes; selecting another GGUF can no longer re-enable a second download while one is active or cancelling.
+- [x] Guard both repository-based and direct-URL download entry points and keep the active-download explanation synchronised; refresh dashboard asset URLs to `20261217-33`.
+- [ ] Browser/API and download-resume operator acceptance remains deferred. No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Stop disabled events leaking into proactive chat
 
 - [x] Root cause identified: unchecked On/React events were blocked by the direct event-reaction dispatcher, but `_remember_stream_context` still stored every received event. The separate proactive worker later consumed that event history and could generate a public line that looked like a direct ad reaction.
