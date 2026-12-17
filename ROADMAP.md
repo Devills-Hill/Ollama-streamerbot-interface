@@ -1,3 +1,9 @@
+### December 17, 2026 — Telemetry chart visibility
+
+- [x] Add explicit chart container, SVG dimensions, visible grid lines, and a stroked unfilled polyline so CPU, DRAM and GPU histories render as visible line graphs.
+- [x] Bump the dashboard asset cache version for the stylesheet update.
+- [ ] Browser acceptance remains pending; no tests, builds or browser checks were run.
+
 ### December 17, 2026 — Telemetry JSON and API payload fixes
 
 - [x] Fix the monitor's CPU/DRAM merge writer to append a real newline, preserving valid JSON on every sample.
