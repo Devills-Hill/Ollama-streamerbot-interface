@@ -1,3 +1,8 @@
+### December 17, 2026 — Feature-module and duplicate-copy cleanup
+
+- [x] Event catalog/category and model/live-telemetry result renderers now validate and commit complete views transactionally.
+- [x] Remove the repeated OBS WebSocket connection explanation; refresh dashboard assets to `20261217-53`.
+
 ### December 17, 2026 — Model and telemetry result-state hardening
 
 - [x] Validate model parameters, local GGUF inventory, download status and repository inspection before updating visible state.
