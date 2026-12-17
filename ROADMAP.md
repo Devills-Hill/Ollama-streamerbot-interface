@@ -2698,3 +2698,8 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 - [x] Add unexecuted contracts for each extracted helper.
 - [x] Add `headless_runtime_policy.py` and the transitive `chat_routing.py` dependency required by `chat_trigger_policy.py` to the backend Docker source-copy list.
 - [ ] Continue broader compatibility-module/domain extraction and cautious CSS cascade cleanup. Validation, image builds, browser checks and operator acceptance remain postponed.
+
+### December 17, 2026 — Legacy fixture identity cleanup
+
+- [x] Replace retired prototype login/name strings in the remaining compatibility event/lifecycle test fixtures with a neutral LocalCast bot login.
+- [ ] Keep the compatibility runtime retirement and historical Docker identifier migration as explicit work; do not remove upgrade-sensitive names without a safe migration path. No tests or deployments were run.
