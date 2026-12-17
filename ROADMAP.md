@@ -1,3 +1,8 @@
+### December 17, 2026 — Runtime controls and inventory refresh clarity
+
+- [x] Explain runtime start/stop availability to assistive technology and clarify that stopping the chatbot does not stop dependent services.
+- [x] Preserve previous hardware, character and prompt inventory data across invalid refresh responses; refresh asset cache to `20261217-43`.
+
 ### December 17, 2026 — Resilient character, prompt and hardware refreshes
 
 - [x] Validate character library/profile/version, profile-template and prompt-draft responses before changing visible controls.
