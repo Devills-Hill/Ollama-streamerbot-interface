@@ -549,6 +549,7 @@ async function refreshConfigurationOverview(){
 $("configuration-overview-refresh").onclick=refreshConfigurationOverview;
 async function refreshAdvancedSettings(){
  const panel=$("system-complete-supported-settings-inventory"),button=$("advanced-settings-refresh");
+ if(pendingAdvancedSettingChanges().length){announceStatus("advanced-settings-status","Refresh paused: save or discard the current unsaved setting edits first. Your edits have been preserved.");return}
  panel?.setAttribute("aria-busy","true");if(button)button.disabled=true;
  try{
   const [result,compatibility]=await Promise.all([api("/api/v1/settings/inventory"),api("/api/v1/settings/compatibility")]);
@@ -957,9 +958,11 @@ async function refreshProfiles(){
   const result=await api("/api/v1/profiles");if(!result||!Array.isArray(result.profiles)||result.profiles.some(item=>!item||typeof item.id!=="string"||!item.id||typeof item.name!=="string"))throw new Error("The profile response has an invalid shape.");
   const select=$("profile-select"),previous=select.value,fragment=document.createDocumentFragment(),empty=document.createElement("option");empty.value="";empty.textContent="Choose a profile";fragment.appendChild(empty);
   result.profiles.forEach(item=>{const option=document.createElement("option");option.value=item.id;option.textContent=item.name+(item.active?" · active":"");fragment.appendChild(option)});
-  select.replaceChildren(fragment);if(result.profiles.some(item=>item.id===previous))select.value=previous;
-  announceStatus("profiles-status",result.profiles.length+" profile(s) available.");
-  if(select.value)await loadSelectedProfile();
+  select.replaceChildren(fragment);
+  const selectionStillExists=result.profiles.some(item=>item.id===previous);
+  if(selectionStillExists)select.value=previous;
+  else if(previous){$("profile-name").value="";$("profile-json").value="";announceStatus("profiles-status","The previously selected profile no longer exists. Choose another profile; the stale editor contents were cleared.");return}
+  announceStatus("profiles-status",result.profiles.length+" profile(s) available."+(selectionStillExists?" The current editor contents were preserved; select the profile again to reload saved data.":""));
  }catch(error){announceStatus("profiles-status","Could not refresh profiles: "+error.message+" The previous profile list and selection remain available.")}
 }
 async function loadSelectedProfile(){
