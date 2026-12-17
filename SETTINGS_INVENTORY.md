@@ -9,7 +9,7 @@ This document is the review reference for the dashboard's supported configuratio
 | `bot_login` | Streamer.bot | text | System → Connection settings; reconnect required |
 | `obs_websocket_host` | OBS connection | text | System → Connection settings; blank disables OBS reconciliation unless an environment fallback is configured |
 | `obs_websocket_port` | OBS connection | integer | System → Connection settings; 1–65535, default 4455 |
-| `stream_url` | Streamer.bot | text | Streamer.bot tab; validated URL; reconnect required |
+| `stream_url` | Streamer.bot | text | System → Connection settings; validated URL; reconnect required |
 | `stream_events_json` | Streamer.bot events | JSON string | Read-only in advanced inventory; managed by event subscription selectors |
 | `event_response_events_json` | Streamer.bot events | JSON string | Read-only in advanced inventory; managed by event reaction selectors |
 | `send_platform` | Chat output | enum | System → Connection settings; Twitch, YouTube or Kick |
