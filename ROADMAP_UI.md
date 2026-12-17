@@ -1,3 +1,9 @@
+### December 17, 2026 — Settings search stylesheet ownership
+
+- [x] Consolidate dropdown container, hidden-state and result-button styling into the dedicated search stylesheet; remove redundant generic overrides while preserving the feature's current scoped presentation.
+- [x] Record the feature stylesheet ownership in `web/ASSETS.md`.
+- [ ] Confirm visual equivalence and keyboard focus behaviour in a browser at supported widths; acceptance remains postponed.
+
 ### Implementation sequencing note — chat event parsing
 
 - [x] Separate chat event payload parsing from the compatibility runtime as part of ongoing backend maintainability work.
