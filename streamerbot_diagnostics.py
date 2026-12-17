@@ -3,7 +3,6 @@
 import re
 from typing import Any
 
-@staticmethod
 def format_capability_dashboard(snapshot: dict[str, Any]) -> str:
     """Render a concise, secret-free overview of discovered Streamer.bot capabilities."""
     if not isinstance(snapshot, dict):
