@@ -1,3 +1,7 @@
+### December 17, 2026 — Stopped-runtime dashboard compatibility
+
+- [x] Accept valid snapshots before the chatbot runtime has been instantiated while continuing to validate optional recent activity; refresh assets to `20261217-56`.
+
 ### December 17, 2026 — Live dashboard nested response validation
 
 - [x] Validate runtime activity/log entries and llama/Streamer.bot nested data before replacing live dashboard cards; refresh assets to `20261217-55`.
