@@ -1,3 +1,8 @@
+### December 17, 2026 — Bound viewer-memory result scrolling
+
+- [x] Keep long viewer records, timelines and fact/provenance results inside named, keyboard-scrollable viewport-relative regions.
+- [x] Refresh dashboard asset cache to `20261217-47`. Browser/assistive-technology acceptance remains deferred.
+
 ### December 17, 2026 — Viewer digest information hierarchy
 
 - [x] Make per-viewer digest history collapsible with a native accessible disclosure; preserve open sections across refreshes and keep viewer counts visible.
