@@ -104,7 +104,7 @@ The selected model and application settings are stored in persistent Docker volu
 
 ### Migrating an older desktop installation
 
-The former Tkinter desktop launcher is disabled and its guided installer has been removed. The old GUI module remains temporarily in the source tree only for regression-test compatibility; it is not a supported or launchable application. Existing desktop settings and an optional GGUF model can still be imported once into the Docker application with the compatibility migration helper.
+The former Tkinter desktop interface and guided installer have been removed. The remaining `streamerbot_ai.py` module contains headless legacy runtime compatibility code only; it has no GUI or Tkinter dependency and is not an application entrypoint. Existing desktop settings and an optional GGUF model can still be imported once into the Docker application with the compatibility migration helper.
 
 1. Check out the stable `main` deployment branch and create/configure `.env` as described above.
 2. Run the helper with the old settings file and, optionally, the existing model file:
