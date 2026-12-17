@@ -490,8 +490,8 @@
 ## Ordered work
 
 ### UI-01 — Establish a visual baseline and design tokens
-- [x] Record a source-level baseline for the login, shared shell, navigation and all 32 workspace panels, including existing responsive breakpoints and interaction hooks.
-- [ ] Capture and visually verify login, shared shell, navigation and all 32 workspaces at desktop, tablet and mobile widths; this requires operator/browser acceptance.
+- [x] Record a source-level baseline for the login, shared shell, navigation and all 33 workspace panels, including existing responsive breakpoints and interaction hooks.
+- [ ] Capture and visually verify login, shared shell, navigation and all 33 workspaces at desktop, tablet and mobile widths; this requires operator/browser acceptance.
 - [x] Identify the existing colours, typography, spacing, radii, borders, shadows, surface levels, focus styles and control sizes from the source baseline.
 - [x] Define a foundational shared set of CSS custom properties for the current palette, typography, spacing scale, radii, focus treatment, shadows and content width; apply them to foundational theme rules without changing their sampled values.
 - [x] Record component-level baseline rules before changing individual workspaces: shared shell/sidebar, workspace cards, form controls, primary/secondary buttons, focus states and responsive navigation.
@@ -503,7 +503,7 @@
 - [x] Complete the source-level cascade consolidation audit: remove exact duplicates (11 copies) and document the remaining 23 repeated selector families as intentional component/state/media-query variants. Current audit finds zero exact duplicate selector/declaration rules; no further merge is source-safe without a rendered baseline. Visual cascade acceptance remains open under UI-08.
 - [x] Replace foundational repeated design values with UI-01 tokens where appropriate; continue migrating component-specific values during the remaining consolidation.
 - [x] Preserve existing responsive breakpoints, state selectors and intentional workspace-specific exceptions during extraction and exact-duplicate cleanup.
-- **Acceptance:** No unexplained duplicate override chains remain; all 32 workspaces retain their established layout and interaction states.
+- **Acceptance:** No unexplained duplicate override chains remain; all 33 workspaces retain their established layout and interaction states.
 
 ### UI-03 — Split the monolithic page into maintainable assets
 - [x] Move CSS into `web/assets/css/tokens.css` and `web/assets/css/app.css`.
@@ -518,7 +518,7 @@
 - [x] Apply shared heading, card, action-row and responsive event-catalog layout rules; workspace-specific grids remain intact.
 - [x] Reinforce the existing primary/secondary button hierarchy and consistent secondary action treatment.
 - [x] Route ID-addressed status renderers and event-catalog/connection feedback through the shared polite announcement helper; preserve non-announced high-frequency telemetry/download progress.
-- [ ] Finish a full pass over empty/loading/success/warning/error states across all workspaces; result and validation renderers still need review.
+- [x] Complete the source-level empty/loading/success/warning/error-state pass across all 33 workspace destinations, including dashboard, setup, personality/character/prompt, Streamer.bot, model management, viewer memory and all System panels. API/SSE renderers validate responses, retain last-successful data and expose empty/busy/error states where appropriate; browser/operator acceptance remains under UI-08.
 - [x] Standardise consequential-action confirmation with one accessible dialog; explain consequences, style destructive confirmation distinctly, and retain typed confirmation for high-impact operations.
 - **Acceptance:** Shared patterns look and behave consistently across all workspaces without flattening genuinely different workflows.
 
@@ -536,7 +536,7 @@
 - [x] Add explicit accessible names to the visible search, model-selection, JSON-transfer, token and character-version controls that previously lacked one.
 - [ ] Complete keyboard-only navigation and focus-order review for every workspace; visible focus styling and keyboard-operable event controls are implemented.
 - [x] Migrate all ID-addressed dynamic status renderers plus event-catalog and connection-state messages to the shared polite announcement helper; 209 direct status assignments were routed through it. High-frequency download progress and GPU telemetry are deliberately excluded.
-- [ ] Review remaining result, validation and loading renderers that are not ID-addressed status fields.
+- [x] Complete the source-level review of non-ID-addressed result, validation and loading renderers across the main controller and feature modules (model manager, event subscriptions, live telemetry, settings search and shared UI). Malformed refreshes retain previous successful views; rendered and assistive-technology acceptance remains under UI-08.
 - [x] Add polite atomic status semantics to the remaining manually updated workspace result regions; high-frequency telemetry/progress values are deliberately excluded to avoid noisy announcements.
 - [ ] Check text, control and focus contrast; do not rely on colour alone to convey state.
 - [x] Add explicit explanations for disabled CUDA selection/automatic hardware tuning and Streamer.bot actions disabled at the source.
@@ -563,7 +563,7 @@
 - **Acceptance:** No clipped/overlapping controls or unintended horizontal scrolling at supported widths; primary workflows remain usable at each viewport.
 
 ### UI-09 — Final consistency and regression review
-- [ ] Revisit all 32 workspace destinations against the shared design rules.
+- [x] Revisit all 33 workspace destinations against shared source-level design rules: each has a unique navigation target and a workspace H2; the static page has one H1, no duplicate IDs, and no exact duplicate explanatory paragraphs. Responsive and visual acceptance remains under UI-08.
 - [x] Add/retain source-level navigation mapping and asset-loading contract coverage; browser console/runtime and live asset-load acceptance remain outstanding.
 - [x] Extend UI contract coverage for external assets, safe static serving, event filtering/bulk semantics and shared UI modules. Execution remains pending explicit test authorisation.
 - [x] Record intentional stylesheet variants, generated-DOM/accessibility limitations and deferred visual/operator polish in `web/ASSETS.md` and this roadmap; UI-08 remains the explicit acceptance gate.
@@ -571,7 +571,7 @@
 
 ## UI-01 baseline and token notes
 
-- Source baseline: the login uses a centred access panel; the authenticated desktop shell uses a fixed left navigation rail with the workspace content offset to its right; tablet/mobile switch to horizontal, wrapping navigation and a full-width content area. The dashboard has 32 workspace panels and matching navigation destinations.
+- Source baseline: the login uses a centred access panel; the authenticated desktop shell uses a fixed left navigation rail with the workspace content offset to its right; tablet/mobile switch to horizontal, wrapping navigation and a full-width content area. The dashboard has 33 workspace panels and matching navigation destinations.
 - Shared theme baseline: dark navy page (`#090e18`), layered blue/navy surfaces (`#172234`, `#1c2b40`, `#0d1726`), cool blue-grey borders, near-white primary text (`#edf3ff`), muted blue-grey secondary text (`#9eafc5`), teal/blue accents (`#65d8d0`, `#3977d4`), 11–18px common radii, and restrained card/focus shadows. Typography is Inter with system fallbacks.
 - Core geometry baseline: main content max-width 1180px; standard page inset 22px; workspace card padding 22px; controls use 11px vertical / 13px horizontal padding; common spacing steps are 4, 8, 12, 16 and 22px. Compact cards commonly use 12px radii; primary workspace cards use 18px.
 - Control baseline: dark inset input surface, 11px control radius, cool-blue border, teal focus border/ring; primary buttons use a blue gradient, secondary buttons use slate surfaces; checkboxes retain native accent-colour styling and 17px dimensions.
