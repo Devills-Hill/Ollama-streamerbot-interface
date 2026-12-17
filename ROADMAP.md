@@ -1,5 +1,8 @@
 
 
+> December 18, 2026 V1.2 setup preflight ownership links: each first-run checklist step now opens its canonical editor (hardware/inference, model library, character identity, Stream connections, event reactions, viewer profile, or Offline Test Mode) rather than merely switching to a workspace's default panel. Step status labels are human-readable, response validation requires stable step IDs, and offline preview output uses readable line breaks. Existing installation detection and read-only preflight behavior are preserved. Static source review only; functional/browser validation remains deferred.
+
+
 > December 18, 2026 V1.2 diagnostics issue guidance: consume the backend's structured `issues` records (severity, title, detail, and remediation) instead of relying on the narrower recent-error list. Validate the optional issue schema, show the reported severity and distinguish observed detail from the suggested next step. Include the same structured issue detail in the copyable sanitized report. This remains read-only; no automatic recovery or service action is introduced. Static source review only; runtime/browser validation remains deferred.
 
 
