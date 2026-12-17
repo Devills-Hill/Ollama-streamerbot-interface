@@ -2691,3 +2691,10 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 - [x] Add missing accessible names to key model/search/configuration controls, polite atomic semantics to manually updated status regions, and clarify owner-controlled companion identity in setup/editor copy.
 - [x] Replace retired prototype identifiers in the production runtime test fixture.
 - [ ] Remaining development debt is concentrated in compatibility-module retirement, careful stylesheet cascade consolidation and broader domain extraction. Browser acceptance, automated tests, builds and live operator acceptance remain postponed.
+
+### December 17, 2026 — Runtime helper extraction and Docker dependency closure
+
+- [x] Extract bounded integer-setting validation into `headless_runtime_policy.py`, reply-target login normalization into `headless_chat_identity.py`, and stream-event label sanitization into `headless_stream_context.py`.
+- [x] Add unexecuted contracts for each extracted helper.
+- [x] Add `headless_runtime_policy.py` and the transitive `chat_routing.py` dependency required by `chat_trigger_policy.py` to the backend Docker source-copy list.
+- [ ] Continue broader compatibility-module/domain extraction and cautious CSS cascade cleanup. Validation, image builds, browser checks and operator acceptance remain postponed.
