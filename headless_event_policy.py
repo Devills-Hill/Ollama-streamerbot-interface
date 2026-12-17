@@ -105,3 +105,27 @@ def scene_name_from_event(data: dict) -> str:
             if clean and len(clean) <= 100 and not any(ord(ch) < 32 for ch in clean):
                 return clean
     return ""
+
+
+def stable_event_key(source: str, event_type: str, data: dict) -> str | None:
+    """Hash only explicit provider event/message IDs; never infer identity from text."""
+    import hashlib
+
+    message = data.get("message")
+    candidates = [
+        data.get("eventId"), data.get("event_id"), data.get("messageId"),
+        data.get("message_id"), data.get("id"),
+    ]
+    if isinstance(message, dict):
+        candidates.extend((
+            message.get("id"), message.get("messageId"), message.get("message_id"),
+        ))
+    stable_id = next((
+        str(value).strip() for value in candidates
+        if isinstance(value, (str, int)) and not isinstance(value, bool)
+        and str(value).strip() and len(str(value).strip()) <= 256
+    ), "")
+    if not stable_id:
+        return None
+    identity = f"{str(source or '').casefold()}|{str(event_type or '').casefold()}|{stable_id}"
+    return hashlib.sha256(identity.encode("utf-8")).hexdigest()
