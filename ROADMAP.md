@@ -1,3 +1,9 @@
+### December 17, 2026 — V1.2 sidebar version loading fallback
+
+- [x] Replace the indefinite “Version loading…” label with “Version unavailable” when the update-status request fails validation or cannot reach the backend.
+- [x] Preserve the failure reason in the label tooltip and the existing update-status diagnostic.
+- [ ] Verify the installed version is populated after successful authentication and the fallback appears on endpoint failure when browser validation resumes. See ROADMAP_V1.2.md. No tests/build/browser checks.
+
 ### December 17, 2026 — V1.2 Basic/Advanced configuration presentation
 
 - [x] Add a persistent Basic/Advanced view switch; Basic is the default and hides only the fallback Advanced settings inventory.
