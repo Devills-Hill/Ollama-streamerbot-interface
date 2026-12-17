@@ -1,3 +1,5 @@
+> December 17, 2026 UI-04/UI-06 setup result follow-up: local inference and offline event-reaction previews now announce progress/success/failure through concise status regions, separately from their potentially long generated output. The no-public-output/no-action guarantee remains visible. Browser/screen-reader acceptance remains open.
+
 > December 17, 2026 UI-04/UI-06 viewer-memory result follow-up: viewer profile loading now reports a concise count/error status without announcing full owner-only records; the timeline separately announces loading, invalid ID, matching/retained turn counts and failures, and marks its results busy during retrieval. Browser/privacy/screen-reader acceptance remains open.
 
 > December 17, 2026 UI-06 dynamic disabled-control follow-up: Start/Stop chatbot, Streamer.bot connection save, emergency-stop management and backup creation now reference their live status/explanation regions with `aria-describedby`. Hardware, model, setup and event controls retain their existing explanations. Browser/keyboard/screen-reader acceptance remains open.
