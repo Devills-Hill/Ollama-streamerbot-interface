@@ -10,6 +10,7 @@ class WebUIContractTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1] / "web"
         cls.index_html = (root / "index.html").read_text(encoding="utf-8")
         cls.css = (root / "assets" / "css" / "app.css").read_text(encoding="utf-8")
+        cls.search_css = (root / "assets" / "css" / "settings-search.css").read_text(encoding="utf-8")
         cls.tokens = (root / "assets" / "css" / "tokens.css").read_text(encoding="utf-8")
         cls.ui_core = (root / "assets" / "js" / "ui-core.js").read_text(encoding="utf-8")
         cls.event_guidance = (root / "assets" / "js" / "event-guidance.js").read_text(encoding="utf-8")
@@ -17,12 +18,13 @@ class WebUIContractTests(unittest.TestCase):
         cls.settings_search_js = (root / "assets" / "js" / "settings-search.js").read_text(encoding="utf-8")
         # Preserve combined-source assertions while checking external production assets separately.
         nl = chr(10)
-        cls.html = cls.index_html + nl + "<style>" + nl + cls.tokens + cls.css + nl + "</style>" + nl + "<script>" + nl + cls.ui_core + cls.event_guidance + cls.settings_search_js + cls.app_js + nl + "</script>"
+        cls.html = cls.index_html + nl + "<style>" + nl + cls.tokens + cls.css + cls.search_css + nl + "</style>" + nl + "<script>" + nl + cls.ui_core + cls.event_guidance + cls.settings_search_js + cls.app_js + nl + "</script>"
 
     def test_dashboard_assets_are_external_and_loaded_in_dependency_order(self):
         for asset in (
             'href="/assets/css/tokens.css"',
             'href="/assets/css/app.css"',
+            'href="/assets/css/settings-search.css"',
             'src="/assets/js/ui-core.js"',
             'src="/assets/js/event-guidance.js"',
             'src="/assets/js/settings-search.js"',
@@ -115,8 +117,8 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn('activateWorkspacePanel(item.panel.id)', self.settings_search_js)
         self.assertIn('settings-search-result', self.settings_search_js)
         self.assertIn('aria-live="polite"', self.html)
-        self.assertIn('.settings-search-result', self.css)
-        self.assertIn('#settings-search-results[hidden]{display:none!important}', self.css)
+        self.assertIn('.settings-search-result', self.search_css)
+        self.assertIn('#settings-search-results[hidden]{display:none!important}', self.search_css)
     def test_quiet_sidebar_first_application_shell(self):
         self.assertIn('<header class="app-topbar">', self.html)
         self.assertIn('<div class="sidebar-brand">', self.html)
