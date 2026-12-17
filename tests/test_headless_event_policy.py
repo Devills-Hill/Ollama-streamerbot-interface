@@ -160,10 +160,12 @@ def test_unknown_event_guidance_avoids_invented_details():
     assert "never invent a person, amount, action, result, or visual detail" in guidance
 
 
-def test_ad_break_warning_and_started_events_share_one_reaction_cooldown():
+def test_ad_break_warning_and_started_events_have_independent_cooldowns():
     warning = event_reaction_cooldown_key("Streamer.bot", "TwitchAdBreakStarting")
     started = event_reaction_cooldown_key("streamer.bot", "TwitchAdBreakStarted")
-    assert warning == started == "streamer.bot/adbreak"
+    assert warning == "streamer.bot/twitchadbreakstarting"
+    assert started == "streamer.bot/twitchadbreakstarted"
+    assert warning != started
 
 
 def test_unrelated_event_types_keep_independent_reaction_cooldowns():
