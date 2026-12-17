@@ -1,4 +1,6 @@
-> December 17, 2026 V1.2 settings discovery hardening: global search now excludes hidden workspaces and hidden controls (including disabled fieldsets), indexes explicit help/synonym metadata when controls provide it, and shows the owning navigation group alongside the destination. This is a search-engine capability pass; per-setting synonym/help annotations and full ownership verification remain open. Static source review only; no tests/build/browser checks.\n\n### December 17, 2026 — V1.2 sidebar version loading fallback
+> December 17, 2026 V1.2 settings discovery hardening: global search now excludes hidden workspaces and hidden controls (including disabled fieldsets), indexes explicit help/synonym metadata when controls provide it, and shows the owning navigation group alongside the destination. This is a search-engine capability pass; per-setting synonym/help annotations and full ownership verification remain open. Static source review only; no tests/build/browser checks.
+
+### December 17, 2026 — V1.2 sidebar version loading fallback
 
 - [x] Replace the indefinite “Version loading…” label with “Version unavailable” when the update-status request fails validation or cannot reach the backend.
 - [x] Preserve the failure reason in the label tooltip and the existing update-status diagnostic.
@@ -1852,7 +1854,9 @@ Replaced the long, implementation-heavy README with a task-oriented guide: quick
 
 ### Historical llama.cpp inference backend and RTX-only GPU isolation (superseded)
 
-> Historical baseline only: the fixed RTX 2070 SUPER / Quadro P4000 assignment described in this section has been superseded by configurable UUID-based inference selection and independent all-GPU read-only telemetry. No GPU identity is hardcoded, and the P4000 is not reserved or reconfigured by LocalCast AI. Keep this section for implementation history, not as the current allocation policy.\n\nThe chatbot now uses llama.cpp's OpenAI-compatible /v1/models and /v1/chat/completions endpoints for model discovery, preview replies, proactive replies and normal Twitch responses. Ollama-specific model metadata probing was removed; the neutral standard prompt profile preserves the model-independent Number 5 identity. The default local endpoint is http://127.0.0.1:8081/v1.
+> Historical baseline only: the fixed RTX 2070 SUPER / Quadro P4000 assignment described in this section has been superseded by configurable UUID-based inference selection and independent all-GPU read-only telemetry. No GPU identity is hardcoded, and the P4000 is not reserved or reconfigured by LocalCast AI. Keep this section for implementation history, not as the current allocation policy.
+
+The chatbot now uses llama.cpp's OpenAI-compatible /v1/models and /v1/chat/completions endpoints for model discovery, preview replies, proactive replies and normal Twitch responses. Ollama-specific model metadata probing was removed; the neutral standard prompt profile preserves the model-independent Number 5 identity. The default local endpoint is http://127.0.0.1:8081/v1.
 
 The GPU panel also offers on-demand `nvidia-smi` telemetry for every detected NVIDIA card: utilization percentage and used/total VRAM. It labels the RTX 2070 SUPER as the inference GPU and the Quadro P4000 as reserved for transcoding; telemetry is read-only and does not change device allocation.
 
