@@ -1,3 +1,10 @@
+### December 17, 2026 — Add keyboard skip navigation and a page-level heading
+
+- [x] Add a first-focusable skip link that moves keyboard users past the shared header to the main dashboard content.
+- [x] Add a single visually hidden page-level H1 so workspace H2 headings sit under a meaningful document heading without changing the visual layout.
+- [x] Keep the skip link visibly styled on keyboard focus and preserve the existing dashboard shell.
+- [ ] Keyboard/screen-reader and responsive acceptance remains deferred; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Explain disabled inference controls and apply state
 
 - [x] Give the llama.cpp apply button an explicit accessible description for both pending and no-op states; clarify that applying affects llama.cpp only.
