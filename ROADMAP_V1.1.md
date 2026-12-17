@@ -1592,3 +1592,11 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Retain the runtime wrapper and preserve source-aware instructions and safeguards for private, moderation and unknown event types.
 - [x] Add unexecuted policy contracts.
 - [ ] Continue reducing production runtime size without moving inference or stateful delivery orchestration. Validation remains postponed.
+
+### December 17, 2026 — Chat transcript policy extraction and image dependency repair
+
+- [x] Extract pure chat transcript configuration, JSONL tail decoding and entry shaping into `headless_chat_history.py`.
+- [x] Preserve runtime ownership of secure file operations, retention, rotation, locks, generation checks and continuity updates.
+- [x] Add unexecuted transcript-policy contracts.
+- [x] Ensure the Docker image copies the new module and the production policy modules imported by the headless runtime.
+- [ ] Continue runtime decomposition without moving persistence safety or lifecycle state into policy helpers. Validation and image builds remain postponed.
