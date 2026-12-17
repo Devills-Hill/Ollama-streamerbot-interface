@@ -209,3 +209,7 @@ Companion → Character identity editor is the canonical editor for the active m
 ### V1.2 persistent curiosity editor state
 
 Companion → Persistent curiosity & open interests is the sole editor for owner-curated continuity cards. Edits remain local until saved; the panel disables Save when unchanged, confirms before reload/reset discards unsaved work, retains the current editor contents on failed reads, and validates save/reset responses before presenting a clean state.
+
+### V1.2 viewer profile editor ownership and save state
+
+Companion → Viewer profile editor is the canonical editor for owner-authored viewer notes keyed by numeric Twitch user ID. Saved records can be selected and loaded into the editor; edits remain local until saved. The editor tracks dirty state, confirms before refreshing or switching profiles over unsaved changes, validates numeric IDs and distinguishes confirmed save/delete operations from failures. Retained conversation digests, timeline and fact provenance remain separate read-only/history workflows, not duplicate editors for the same notes.
