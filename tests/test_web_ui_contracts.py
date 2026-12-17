@@ -111,6 +111,7 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn('control.labels||[]', self.settings_search_js)
         self.assertIn('getAttribute("aria-labelledby")', self.settings_search_js)
         self.assertIn('getAttribute("aria-labelledby")||"").split(/\\s+/)', self.settings_search_js)
+        self.assertIn('addEventListener("focus",refreshSettingsSearch)', self.settings_search_js)
         self.assertIn('labels.push(...labelledBy', self.settings_search_js)
         self.assertIn('panel.textContent', self.settings_search_js)
         self.assertIn('role="option"', self.settings_search_js)
