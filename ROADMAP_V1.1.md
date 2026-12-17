@@ -1,3 +1,12 @@
+### December 17, 2026 — Bound and harden dashboard diagnostics
+
+- [x] Limit audit-event diagnostics to the final 256 KiB of the audit log rather than rescanning an unbounded history on every diagnostics refresh.
+- [x] Open the audit file without following symlinks, verify the opened descriptor is a regular file, and skip oversized/malformed JSONL records.
+- [x] Bound exposed event names and timestamps; continue excluding arbitrary audit metadata, viewer identifiers and message contents.
+- [x] Normalize malformed runtime counters to safe nonnegative integers so corrupt/stale snapshots cannot crash the diagnostics response.
+- [x] Add regressions for bounded-tail selection, symlink rejection and malformed runtime counters.
+- [ ] Execute diagnostics tests and the complete regression suite; dashboard refresh and long-lived audit-log performance acceptance remain pending. No GitHub Actions used.
+
 ### December 17, 2026 — Do not consume action cooldown for a known pre-send denial
 
 - [x] Distinguish failures before DoAction is attempted from ambiguous failures after the network request begins.
