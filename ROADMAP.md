@@ -1,3 +1,10 @@
+### December 17, 2026 — Improve disabled control legibility
+
+- [x] Replace opacity-based disabled button styling with an explicit readable disabled foreground, surface and border.
+- [x] Apply the treatment to disabled form controls and preserve legibility for disabled event React checkboxes.
+- [x] Refresh dashboard asset version to `20261217-27` and record the source change.
+- [ ] Full rendered contrast/visual acceptance remains deferred. No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Explain setup wizard action prerequisites
 
 - [x] Add separate accessible descriptions for setup completion and wizard reopening.
