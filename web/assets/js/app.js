@@ -861,7 +861,7 @@ $("save-connection-settings").onclick=async()=>{
   updateStreamerBotConnectionEditState();
  }
 };
- $("save-runtime").onclick=async()=>{try{const payload={bot_login:$("bot-login").value.trim(),stream_url:$("stream-url").value.trim(),send_platform:$("send-platform").value};await api("/api/v1/settings",{method:"POST",body:JSON.stringify(payload)});$("notice").textContent="Saved bot identity and Streamer.bot connection values. OBS settings are saved separately; model, hardware and response settings have their own editors."}catch(e){$("notice").textContent="Connection save failed: "+e.message}};
+ 
 const PERSONALITY_EDITOR_FIELDS=["preset","state","intensity","humour","response-length","trait_curiosity","trait_humour","trait_enthusiasm","trait_sarcasm","trait_friendliness","trait_eccentricity","temperature","top-p","top-k","repeat-penalty","num-ctx","num-predict"];
 let savedPersonalityEditor=null,personalitySaveBusy=false;
 function readPersonalityEditor(){
