@@ -50,7 +50,7 @@ class StreamEventClassificationTests(unittest.TestCase):
         )
         for source, event_type, expected in cases:
             with self.subTest(source=source, event_type=event_type):
-                self.assertEqual(Chatbot.classify_stream_event(event(source, event_type)), expected)
+                self.assertEqual(classify_stream_event(event(source, event_type)), expected)
 
 
     def test_classifies_streamerbot_application_events(self):
@@ -67,7 +67,7 @@ class StreamEventClassificationTests(unittest.TestCase):
         )
         for source, event_type, expected in cases:
             with self.subTest(source=source, event_type=event_type):
-                self.assertEqual(Chatbot.classify_stream_event(event(source, event_type)), expected)
+                self.assertEqual(classify_stream_event(event(source, event_type)), expected)
 
     def test_application_event_summary_excludes_names_and_payload_content(self):
         summary = event_context_summary(event("Streamer.bot", "ActionUpdated", {
@@ -83,7 +83,7 @@ class StreamEventClassificationTests(unittest.TestCase):
             self.assertNotIn(private_value, summary)
 
     def test_summary_includes_only_allowlisted_numeric_metrics(self):
-        summary = Chatbot._event_context_summary(event("Twitch", "Cheer", {
+        summary = event_context_summary(event("Twitch", "Cheer", {
             "amount": 250,
             "bits": 250,
             "viewerCount": 42,
@@ -103,7 +103,7 @@ class StreamEventClassificationTests(unittest.TestCase):
             self.assertNotIn(private_value, summary)
 
     def test_summary_is_bounded_to_four_numeric_metrics(self):
-        summary = Chatbot._event_context_summary(event("Twitch", "Sub", {
+        summary = event_context_summary(event("Twitch", "Sub", {
             "amount": 1, "count": 2, "viewers": 3, "tier": 4,
             "progress": 5, "duration": 6,
         }))
@@ -114,7 +114,7 @@ class StreamEventClassificationTests(unittest.TestCase):
 
     def test_chat_message_body_is_never_summarized_as_an_event(self):
         self.assertEqual(
-            Chatbot._event_context_summary(event("Twitch", "ChatMessage", {
+            event_context_summary(event("Twitch", "ChatMessage", {
                 "message": "never include this",
             })),
             "",
