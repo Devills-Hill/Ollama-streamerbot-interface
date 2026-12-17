@@ -1,3 +1,9 @@
+### December 17, 2026 — 30-second GPU utilisation graph
+
+- [x] Add a compact SVG line graph to each live dashboard GPU card, retaining up to 30 seconds of timestamped utilisation samples and updating with each telemetry event.
+- [x] Bound history to the rolling time window and skip duplicate samples.
+- [ ] Browser/runtime acceptance remains pending; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Increase the actual GPU sampling rate
 
 - [x] Set the GPU monitor's `nvidia-smi` sampling loop to one second by default and configure the Compose service to use a one-second interval; the dashboard event stream now delivers each fresh sample without waiting for a separate poll.
