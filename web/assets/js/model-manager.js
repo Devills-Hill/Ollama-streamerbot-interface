@@ -125,7 +125,8 @@ async function refreshModelParameters({discard=false}={}){
   modelParametersBaseline=parameters;
   $("model-parameters-model").textContent=result.model?"Active model: "+result.model+" · declared context: "+(result.context_limit||"unknown"):"No active model selected.";
   renderModelParameterEditState("Loaded "+Object.keys(parameters).length+" saved model-specific override(s). Blank fields inherit global settings.");
- }catch(error){announceStatus("model-parameters-status","Model parameters unavailable: "+error.message+" The current editor contents were retained.")}
+  return true;
+ }catch(error){announceStatus("model-parameters-status","Model parameters unavailable: "+error.message+" The current editor contents were retained.");return false}
  finally{modelParametersLoading=false;const current=$("model-parameters-status").textContent;renderModelParameterEditState(current)}
 }
 $("model-parameters-save").disabled=true;
