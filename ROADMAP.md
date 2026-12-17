@@ -1,3 +1,9 @@
+### December 17, 2026 — Validate diagnostics inputs and read bounds
+
+- [x] Clamp audit-tail arguments and cap reads at 1 MiB; validate capability/status and inference-period metadata before returning it.
+- [x] Add regression coverage for malformed limit arguments, capability metadata and analytics periods.
+- [ ] Run diagnostics tests and full regression suite; live dashboard acceptance remains pending. See ROADMAP_V1.1.md. No GitHub Actions used.
+
 ### December 17, 2026 — Redact selected GPU identifiers from diagnostics
 
 - [x] Diagnostics now expose only allowlisted inference tuning fields, not raw desired/applied settings containing GPU UUIDs.
