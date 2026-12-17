@@ -869,7 +869,7 @@ async function refreshHardware(){
   $("hardware-context").value=result.desired.context_size;$("hardware-parallel").value=result.desired.parallel;
   const cudaOption=$("hardware-mode").querySelector('option[value="cuda"]');cudaOption.disabled=!h.gpu.available;cudaOption.textContent=h.gpu.available?"CUDA GPU offload":"CUDA GPU offload (no supported GPU detected)";
   applyHardwareTuningMode();
-  announceStatus("hardware-apply-status","Desired: "+JSON.stringify(result.desired)+"\nApplied: "+JSON.stringify(result.applied)+"\nRestart required: "+(result.restart_required?"YES":"No")+(result.restart_required?"\nApply with the button below.":""));$("hardware-apply-now").disabled=!result.restart_required;
+  announceStatus("hardware-apply-status","Desired: "+JSON.stringify(result.desired)+"\nApplied: "+JSON.stringify(result.applied)+"\nRestart required: "+(result.restart_required?"YES":"No")+(result.restart_required?"\nApply with the button below.":""));window.hardwareApplyPending=result.restart_required===true;$("hardware-apply-now").disabled=!window.hardwareApplyPending;
   announceStatus("hardware-status","Hardware profile loaded.");
  }catch(error){announceStatus("hardware-status","Hardware detection failed: "+error.message)}
 }
@@ -907,6 +907,18 @@ $("hardware-save").onclick=async()=>{
  const payload={tuning_mode:$("hardware-tuning").value,backend_mode:$("hardware-mode").value,inference_gpu_uuids:[...$("hardware-gpu-list").querySelectorAll("input[type=checkbox]:checked")].map(item=>item.value),cpu_threads:Number($("hardware-threads").value),gpu_layers:Number($("hardware-gpu-layers").value),context_size:Number($("hardware-context").value),parallel:Number($("hardware-parallel").value)};
  try{const result=await api("/api/v1/hardware",{method:"POST",body:JSON.stringify(payload)});announceStatus("hardware-status","Saved. No service was restarted.");announceStatus("hardware-apply-status","Desired: "+JSON.stringify(result.desired)+"\nApplied: "+JSON.stringify(result.applied)+"\nRestart required: "+(result.restart_required?"YES":"No")+"\n"+(result.restart_required?"Apply with the button below.":"No apply is needed."));$("hardware-apply-now").disabled=!result.restart_required;await refreshConfigurationOverview()}
  catch(error){announceStatus("hardware-status","Could not save hardware settings: "+error.message)}
+};
+$("hardware-apply-now").onclick=async()=>{
+ if(!window.confirm("Apply the saved inference settings now? Only the llama.cpp container will be recreated. The chatbot may be unable to generate replies while it restarts."))return;
+ const button=$("hardware-apply-now");button.disabled=true;button.textContent="Applying…";
+ announceStatus("hardware-status","Applying inference settings on the host. This may take several minutes.");
+ try{
+  const result=await api("/api/v1/hardware/apply",{method:"POST",body:JSON.stringify({confirmation:"APPLY INFERENCE SETTINGS"})});
+  announceStatus("hardware-status","Inference settings applied. llama.cpp is healthy.");
+  announceStatus("hardware-apply-status","Applied configuration: "+JSON.stringify(result.applied)+"\nDesired configuration: "+JSON.stringify(result.desired)+"\nRestart required: "+(result.restart_required?"YES":"No")+(result.output?"\n\n"+result.output:""));
+  await refreshHardware();await refreshConfigurationOverview();
+ }catch(error){announceStatus("hardware-status","Inference apply failed: "+error.message);await refreshHardware()}
+ finally{button.textContent="Apply inference settings…";button.disabled=!window.hardwareApplyPending}
 };
 $("hardware-apply-command").onclick=async()=>{
  try{await navigator.clipboard.writeText("bash docker-apply-inference.sh");announceStatus("hardware-status","Copied: bash docker-apply-inference.sh")}
