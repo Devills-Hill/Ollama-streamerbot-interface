@@ -2606,3 +2606,11 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 - [x] Keep internal/test filtering, session checks, activity tracking, viewer memory, transcript persistence and reply queueing in the runtime.
 - [x] Add focused payload contract coverage without executing it.
 - [ ] Continue separating production chat trigger and viewer-identity interpretation from stateful event orchestration. Testing remains postponed.
+
+### December 17, 2026 — Production chat identity and reply-aware triggers
+
+- [x] Extract configured bot-login and chatter login/display-name normalization into `headless_chat_identity.py`; do not invent a bot account when the setting is empty.
+- [x] Reuse the addressed-chat policy in the production runtime so exact bot mentions and explicit replies to the configured bot both trigger a response.
+- [x] Keep self-message filtering, viewer-memory privacy gates, session checks, activity recording and bounded reply queueing in the runtime.
+- [x] Add identity normalization contracts; existing chat-trigger contracts cover reply-to-bot and reply-to-viewer distinctions. Tests remain unexecuted.
+- [ ] Continue decomposing production chat-event orchestration and audit remaining legacy identity labels/defaults. Testing remains postponed.
