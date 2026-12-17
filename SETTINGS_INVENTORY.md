@@ -28,12 +28,12 @@ This document is the review reference for the dashboard's supported configuratio
 | `trait_eccentricity` | Personality | integer | Companion → Personality controls; 0–100 |
 | `response_length` | Personality | enum | Companion → Personality controls |
 | `humour_level` | Personality | integer | Companion → Personality controls; 0–100 |
-| `temperature` | Inference | number | Models & hardware → Hardware & inference settings; 0–2 |
-| `top_p` | Inference | number | Models & hardware → Hardware & inference settings; greater than 0 and at most 1 |
-| `top_k` | Inference | integer | Models & hardware → Hardware & inference settings; 0–1000 |
-| `repeat_penalty` | Inference | number | Models & hardware → Hardware & inference settings; 0.5–2 |
-| `num_ctx` | Model suitability | integer | Legacy global context target for model search/suitability and compatibility checks; actual llama.cpp context is configured under Models & hardware → Hardware & inference |
-| `num_predict` | Inference | integer | Models & hardware → Hardware & inference settings; 1–8192 |
+| `temperature` | Global response generation | number | Companion → Personality controls (global default); 0–2. Per-model value is a separate optional override. |
+| `top_p` | Global response generation | number | Companion → Personality controls (global default); greater than 0 and at most 1. Per-model value is a separate optional override. |
+| `top_k` | Global response generation | integer | Companion → Personality controls (global default); 0–1000. Per-model value is a separate optional override. |
+| `repeat_penalty` | Global response generation | number | Companion → Personality controls (global default); 0.5–2. Per-model value is a separate optional override. |
+| `num_ctx` | Model suitability | integer | Companion → Personality controls; legacy model context target used for model search/suitability and compatibility checks. Actual llama.cpp server context capacity is separately owned by Models & hardware → Hardware & inference. |
+| `num_predict` | Global response generation | integer | Companion → Personality controls (global reply-token default); 1–8192. Per-model value is a separate optional override. |
 | `context_messages` | Conversation context | integer | System → Advanced settings; 0–200 |
 | `max_pending_replies` | Queue | integer | System → Advanced settings; 1–1000 |
 | `deduplicate_events` | Streamer.bot events | boolean | Event controls |
