@@ -1,3 +1,5 @@
+> December 17, 2026 v1.1 semantic source re-audit: 388 static dashboard IDs are unique and all 18 static `aria-describedby` references resolve to existing targets; generated event dependencies use unique runtime IDs. Browser/keyboard/screen-reader acceptance remains deferred. See [ROADMAP_UI.md](ROADMAP_UI.md).
+
 > December 17, 2026 v1.1 contrast correction: darken the primary button gradient after a static calculation found 3.96:1 normal-text contrast at its original first stop. The new normal/hover stops exceed 4.5:1 by static sRGB calculation; full rendered component/overlay contrast acceptance remains open. See [ROADMAP_UI.md](ROADMAP_UI.md).
 
 > December 17, 2026 v1.1 setup preview result refinement: add concise live statuses for local inference and offline event-reaction preview progress and outcomes, without announcing full generated output. Browser/assistive-technology acceptance remains deferred; see [ROADMAP_UI.md](ROADMAP_UI.md).
