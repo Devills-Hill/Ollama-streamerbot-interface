@@ -1,3 +1,10 @@
+### December 17, 2026 — Explain setup wizard action prerequisites
+
+- [x] Add separate accessible descriptions for setup completion and wizard reopening.
+- [x] Synchronise explanations with required-step readiness, completion state and preflight errors.
+- [x] Refresh the dashboard asset cache version to `20261217-26` and record the change.
+- [ ] Browser and assistive-technology acceptance remains deferred. No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Preserve collapsed workspace navigation
 
 - [x] Remove the desktop CSS override that forced hidden workspace sub-navigation to display.
