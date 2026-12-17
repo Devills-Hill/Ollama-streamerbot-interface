@@ -1,3 +1,9 @@
+### December 17, 2026 — Inference rollback preserves the prior model
+
+- [x] V1.1 now records and restores the model actually running before an inference apply, rather than incorrectly reusing a newly selected dashboard model.
+- [x] The rollback path validates the previous GGUF file before recreating llama.cpp and has a static regression.
+- [ ] Script tests and live failed-apply rollback remain unverified. See ROADMAP_V1.1.md for the canonical combined development backlog. No GitHub Actions used.
+
 ### December 17, 2026 — Consolidated roadmap ownership
 
 - [x] Merged every distinct section from `ROADMAP.md` into `ROADMAP_V1.1.md`; existing V1.1 sections were retained and duplicate headings were not re-added.
