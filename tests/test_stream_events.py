@@ -30,7 +30,7 @@ class TwitchChatEligibilityTests(unittest.TestCase):
 
     def test_regular_twitch_chat_message_is_eligible(self):
         self.assertTrue(Chatbot.is_eligible_chat_message({
-            "text": "@saint_prototype_nr5 hello",
+            "text": "@localcastbot hello",
             "isTest": False,
             "meta": {"internal": False, "isTest": False},
         }))
@@ -44,10 +44,10 @@ class TwitchChatEligibilityTests(unittest.TestCase):
 class TwitchReplyTargetTests(unittest.TestCase):
     def test_direct_reply_target_takes_precedence_over_thread_root(self):
         reply = {
-            "userLogin": "saint_prototype_nr5",
+            "userLogin": "localcastbot",
             "threadUserLogin": "original_viewer",
         }
-        self.assertEqual(Chatbot.reply_target_login(reply), "saint_prototype_nr5")
+        self.assertEqual(Chatbot.reply_target_login(reply), "localcastbot")
 
     def test_thread_root_is_fallback_when_direct_target_is_missing(self):
         self.assertEqual(
