@@ -1,3 +1,9 @@
+### Additional product identity cleanup
+
+- [x] Replace the legacy hard-coded fictional persona with an original owner-configurable LocalCast AI companion default; character configuration remains the source of truth.
+- [x] Retire the built-in franchise memory-card lookup so unrelated film lore cannot appear in default prompts.
+- [ ] Review the character editor and onboarding copy to ensure they explain owner-controlled identity without implying a fixed default character. No browser or automated validation performed.
+
 ### Implementation work while acceptance is postponed
 
 - [x] Rebuild global settings search as a dedicated `settings-search.js` module and isolate its dropdown styling in `settings-search.css`; navigation callbacks remain owned by the dashboard controller.
