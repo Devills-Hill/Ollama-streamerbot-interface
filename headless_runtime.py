@@ -36,6 +36,7 @@ from headless_chat_history import (
     build_chat_history_entry,
     chat_history_policy,
     decode_chat_history_tail,
+    chat_history_file_sizes,
 )
 from headless_stream_context import extract_stream_topics, sanitize_stream_event_label
 from headless_connection_policy import evaluate_connection_status
@@ -238,17 +239,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
 
     def _transcript_diagnostics(self) -> tuple[int, int]:
         """Expose file sizes only; never return transcript contents or viewer text."""
-        sizes = []
-        for path in (self.chat_history_file, self.chat_history_file.with_name(self.chat_history_file.name + ".1")):
-            try:
-                info = path.lstat()
-                if stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode):
-                    sizes.append(0)
-                else:
-                    sizes.append(min(info.st_size, 100 * 1024 * 1024))
-            except OSError:
-                sizes.append(0)
-        return sizes[0], sizes[1]
+        return chat_history_file_sizes(
+            self.chat_history_file,
+            self.chat_history_file.with_name(self.chat_history_file.name + ".1"),
+        )
 
     def snapshot(self) -> dict[str, Any]:
         with self._lock:
