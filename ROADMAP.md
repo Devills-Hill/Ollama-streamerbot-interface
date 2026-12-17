@@ -1,3 +1,5 @@
+> December 17, 2026 v1.1 guarded-action persistence fix: persist the edited action allowlist together with cooldown settings; previously the UI editor loaded and changed the allowlist but submitted only the cooldown. Operator add/remove/reload acceptance remains deferred. See [ROADMAP_UI.md](ROADMAP_UI.md).
+
 > December 17, 2026 v1.1 guarded-action status refinement: announce allowlist edits, cooldown persistence, and explicitly confirmed action request progress/outcomes separately from structured result data. Browser/assistive-technology acceptance remains deferred; see [ROADMAP_UI.md](ROADMAP_UI.md).
 
 > December 17, 2026 v1.1 dynamic-state accessibility follow-up: expose model repository search/inspection activity through `aria-busy`, clearing it on all paths while keeping announcements concise. Browser/screen-reader acceptance remains deferred; see [ROADMAP_UI.md](ROADMAP_UI.md).
