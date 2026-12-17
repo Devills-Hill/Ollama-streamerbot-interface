@@ -2790,4 +2790,5 @@ if __name__ == "__main__":
     # and access errors visible without filling runtime logs with expected disconnects.
     logging.getLogger("waitress").setLevel(logging.WARNING)
     LOG.info("Starting Waitress WSGI server on %s:%s", HOST, PORT)
-    serve(application, host=HOST, port=PORT, threads=16, channel_timeout=120)
+    # Long-lived SSE clients occupy workers; keep bounded headroom for dashboard API requests.
+    serve(application, host=HOST, port=PORT, threads=32, channel_timeout=120)
