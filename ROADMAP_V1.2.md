@@ -192,3 +192,6 @@
 
 
 > December 17, 2026 documentation follow-through: `CHANGELOG.md` now records the dashboard module boundaries and stylesheet cleanup and points to the canonical System → Hardware & inference settings workspace. This remains a development changelog, not release approval.
+
+
+> December 17, 2026 V1.2 information-architecture audit started: static review of `web/index.html`, `web/assets/js/app.js`, `web/assets/css/app.css` and `SETTINGS_INVENTORY.md`. The current sidebar exposes Dashboard, Personality, Streamer.bot, Model Management, Viewer Memory and System groups. It contains 33 workspace-panel links and 33 corresponding panels, with no dangling or unlinked panel targets. However, the Setup & recovery panel is still internally assigned to the legacy `overview` tab section even though its navigation entry now sits under Monitoring & maintenance in System; this mismatch needs correction as part of the navigation ownership pass. The current grouping also separates Viewer Memory from Personality and splits Streamer.bot/OBS connection configuration into System, so canonical ownership and user-goal grouping need a complete pass before marking the audit done. Static review only; no tests/build/browser checks.
