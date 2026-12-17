@@ -15,44 +15,67 @@ async function api(path,options={}){
  }finally{window.clearTimeout(timeout)}
 }
 function refreshSettingsSearch(){
- const input=$("settings-search");const root=$("settings-search-results");const query=input.value.trim().toLocaleLowerCase();
- root.replaceChildren();root.hidden=!query;input.setAttribute("aria-expanded",String(Boolean(query)));
+ const input=$("settings-search"),root=$("settings-search-results");
+ const query=input.value.trim().toLocaleLowerCase();
+ root.replaceChildren();
+ root.hidden=!query;
+ input.setAttribute("aria-expanded",String(Boolean(query)));
  if(!query)return;
- const matches=[];const seen=new Set();
- const controls=document.querySelectorAll("[data-tab-section] input[id], [data-tab-section] select[id], [data-tab-section] textarea[id], [data-tab-section] button[id]");
- controls.forEach(control=>{
-  const id=control.id;
-  if(!id||id==="settings-search"||control.type==="hidden"||seen.has(id))return;
-  const section=control.closest("[data-tab-section]");if(!section)return;
-  const labels=Array.from(document.querySelectorAll('label[for="'+CSS.escape(id)+'"]'));
-  const wrappingLabel=control.closest("label");
-  if(wrappingLabel)labels.push(wrappingLabel);
-  const labelText=labels.map(label=>label.textContent.trim()).filter(Boolean).join(" ");
-  const describedBy=(control.getAttribute("aria-describedby")||"").split(/\s+/).map(ref=>document.getElementById(ref)?.textContent||"").join(" ");
-  const panel=control.closest("[data-workspace-panel]");
-  const panelTitle=panel?.querySelector(":scope > h2")?.textContent||"";
-  const accessible=control.getAttribute("aria-label")||"";
-  const title=control.getAttribute("title")||"";
-  const placeholder=control.getAttribute("placeholder")||"";
-  const text=[labelText,accessible,title,placeholder,control.textContent,id.replace(/[-_]+/g," "),panelTitle,section.dataset.tabSection,describedBy].join(" ").replace(/\s+/g," ").trim();
-  if(!text.toLocaleLowerCase().includes(query))return;
-  seen.add(id);
-  const label=labelText||accessible||control.textContent.trim()||title||id.replace(/[-_]+/g," ");
-  matches.push({id,tab:section.dataset.tabSection,label,panel:panel?.id||""});
+ const matches=[],seen=new Set();
+ const normalise=value=>String(value||"").replace(/\\s+/g," ").trim();
+ const panels=Array.from(document.querySelectorAll("[data-workspace-panel]"));
+ panels.forEach(panel=>{
+  const tab=panel.dataset.tabSection||"overview";
+  const panelTitle=normalise(panel.querySelector(":scope > h2")?.textContent)||normalise(panel.id.replace(/[-_]+/g," "));
+  const description=normalise(Array.from(panel.children).filter(node=>node.matches("p,.muted")).map(node=>node.textContent).join(" "));
+  const controls=Array.from(panel.querySelectorAll("input[id],select[id],textarea[id],button[id]"));
+  controls.forEach(control=>{
+   const id=control.id;
+   if(!id||control.type==="hidden"||seen.has(id))return;
+   const labels=Array.from(control.labels||[]).map(label=>normalise(label.textContent));
+   const wrapping=control.closest("label");
+   if(wrapping&&!labels.includes(normalise(wrapping.textContent)))labels.push(normalise(wrapping.textContent));
+   const described=(control.getAttribute("aria-describedby")||"").split(/\\s+/).map(ref=>normalise($(ref)?.textContent)).join(" ");
+   const label=labels.filter(Boolean).join(" ")||normalise(control.getAttribute("aria-label"))||normalise(control.textContent)||normalise(control.getAttribute("placeholder"))||normalise(id.replace(/[-_]+/g," "));
+   const context=normalise(control.parentElement?.textContent);
+   const haystack=normalise([label,control.getAttribute("title"),control.getAttribute("placeholder"),described,panelTitle,description,context,id.replace(/[-_]+/g," "),tab].join(" ")).toLocaleLowerCase();
+   if(!haystack.includes(query))return;
+   seen.add(id);
+   matches.push({id,tab,panel:panel.id,label,panelTitle});
+  });
+  const panelHaystack=normalise([panelTitle,description].join(" ")).toLocaleLowerCase();
+  if(panel.id&&!seen.has("panel:"+panel.id)&&panelHaystack.includes(query)){
+   seen.add("panel:"+panel.id);
+   matches.push({id:"",tab,panel:panel.id,label:panelTitle,panelTitle});
+  }
  });
- matches.slice(0,30).forEach(item=>{
-  const button=document.createElement("button");button.type="button";button.className="secondary";
-  button.textContent=item.label+" · "+item.tab;
-  button.addEventListener("click",()=>{
-   activateTab(item.tab);
-   if(item.panel)activateWorkspacePanel(item.panel);
-   const control=$(item.id);
-   if(control){control.scrollIntoView({behavior:"smooth",block:"center"});control.focus({preventScroll:true})}
-   root.hidden=true;input.setAttribute("aria-expanded","false");
+ const showMatch=item=>{
+  activateTab(item.tab);
+  if(item.panel)activateWorkspacePanel(item.panel);
+  const target=item.id?$(item.id):$(item.panel);
+  if(target){
+   target.scrollIntoView({behavior:"smooth",block:item.id?"center":"start"});
+   if(item.id&&typeof target.focus==="function")target.focus({preventScroll:true});
+  }
+  root.hidden=true;input.setAttribute("aria-expanded","false");
+ };
+ matches.slice(0,30).forEach((item,index)=>{
+  const button=document.createElement("button");
+  button.type="button";button.className="secondary";button.setAttribute("role","option");
+  button.id="settings-search-result-"+index;
+  button.textContent=item.label+" · "+item.panelTitle;
+  button.addEventListener("click",()=>showMatch(item));
+  button.addEventListener("keydown",event=>{
+   if(event.key==="ArrowDown"){event.preventDefault();root.querySelectorAll("button")[Math.min(index+1,Math.min(matches.length,30)-1)]?.focus()}
+   else if(event.key==="ArrowUp"){event.preventDefault();if(index===0)input.focus();else root.querySelectorAll("button")[index-1]?.focus()}
+   else if(event.key==="Escape"){event.preventDefault();input.value="";refreshSettingsSearch();input.focus()}
   });
   root.appendChild(button);
  });
- if(!matches.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="No matching settings or controls found.";root.appendChild(empty)}
+ if(!matches.length){
+  const empty=document.createElement("p");empty.className="muted";empty.setAttribute("role","status");
+  empty.textContent="No matching settings or controls found.";root.appendChild(empty);
+ }
 }
 
 function activateWorkspacePanel(id){
@@ -111,9 +134,14 @@ document.querySelectorAll("[data-workspace-panel-link]").forEach(button=>{
  });
 });
 $("settings-search").addEventListener("input",refreshSettingsSearch);
+$("settings-search").setAttribute("aria-controls","settings-search-results");
+$("settings-search").setAttribute("aria-autocomplete","list");
 $("settings-search").addEventListener("keydown",event=>{
  if(event.key==="Escape"){$("settings-search").value="";refreshSettingsSearch()}
- else if(event.key==="ArrowDown"){$("settings-search-results").querySelector("button")?.focus();event.preventDefault()}
+ else if(event.key==="ArrowDown"){const first=$("settings-search-results").querySelector("button");if(first){first.focus();event.preventDefault()}}
+});
+document.addEventListener("click",event=>{
+ if(!event.target.closest(".header-search")){$("settings-search-results").hidden=true;$("settings-search").setAttribute("aria-expanded","false")}
 });
 function status(id,connected){window.LocalCastUI.setStatus(id,connected?"Connected":"Unavailable",connected?"ok":"bad")}
 function renderLlamaStatus(llama){
