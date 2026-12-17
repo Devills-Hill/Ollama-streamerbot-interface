@@ -2645,3 +2645,10 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 - [x] Replace retired `nr5` sample bot logins in setup-wizard contract fixtures with a neutral LocalCast example.
 - [x] Add an unexecuted UI contract that keeps dashboard preset choices aligned with the current settings schema.
 - [ ] Continue source-level schema and compatibility review. Testing remains postponed.
+
+### December 17, 2026 — Production event-context policy extraction
+
+- [x] Move event-family categorisation, allowlisted event-detail extraction/sanitisation and OBS scene-name parsing into the pure `headless_event_policy.py` module.
+- [x] Keep runtime compatibility wrappers so existing call sites and orchestration remain unchanged while the production runtime delegates the decisions.
+- [x] Add contract coverage for category mapping, allowlist boundaries, URL/email sanitisation, output bounds and nested OBS scene fields. Tests remain unexecuted.
+- [ ] Continue separating pure event interpretation from stateful event orchestration without moving queue, lock, generation or send side effects out of the runtime.
