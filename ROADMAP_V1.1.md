@@ -1,3 +1,10 @@
+### December 17, 2026 — Runtime policy and chat rhythm extraction
+
+- [x] Extract anonymous chat rhythm aggregation and timestamp-window pruning into `chat_rhythm.py`.
+- [x] Extract request envelope validation and capability failure classification into `streamerbot_request_policy.py`, retaining runtime wrappers.
+- [x] Remove remaining inherited-franchise phrasing from default voice guidance/examples and clarify the README's temporary compatibility module.
+- [ ] Continue the runtime decomposition and migrate production imports before deleting `streamerbot_ai.py`. Validation remains postponed; no tests, builds, browser checks or deployments were run.
+
 ### December 17, 2026 — Runtime helper extraction and persona ownership
 
 - [x] Extract active-viewer aggregation and message classification helpers into `streamerbot_data.py` while retaining temporary runtime compatibility wrappers.
