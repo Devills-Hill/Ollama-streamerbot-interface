@@ -1638,3 +1638,4 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Delegate headless chat chunking to the shared bounded word-aware helper and add the helper to Docker image contents.
 - [x] Update migration documentation while preserving the one-time desktop data migration.
 - [ ] Docker identifier migration design and remaining CSS consolidation are still open. No tests, builds or browser checks were run.
+- [x] Add source contracts for the notice-only legacy entrypoint and accurate migration documentation.
