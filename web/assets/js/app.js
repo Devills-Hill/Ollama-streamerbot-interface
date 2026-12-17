@@ -141,11 +141,11 @@ function renderEventSubscriptions(){
   status.textContent=visibleEvents+" matching event(s) across "+visibleSources+" source(s). Search and filters affect only this view; they do not change saved subscriptions.";
  };
  searchInput.addEventListener("input",applyFilters);sourceSelect.addEventListener("change",applyFilters);enabledOnly.addEventListener("change",applyFilters);
- const updateSourceSubscriptions=function(source,enabled){
+ const updateSourceSubscriptions=async function(source,enabled){
   const controls=Array.from(root.querySelectorAll('input[data-control="subscription"]')).filter(function(input){return input.dataset.source===source});
   const changes=controls.filter(function(input){return input.checked!==enabled});
   if(!changes.length){status.textContent="All "+controls.length+" events from "+source+" are already "+(enabled?"listened to.":"not being listened to.");return}
-  if(!window.confirm("This will "+(enabled?"enable listening for ":"stop listening for ")+changes.length+" event(s) from "+source+". Existing React choices and reaction guidance will not be changed. Continue?"))return;
+  if(!await window.LocalCastUI.confirmAction("This will "+(enabled?"enable listening for ":"stop listening for ")+changes.length+" event(s) from "+source+". Existing React choices and reaction guidance will not be changed. Continue?"))return;
   changes.forEach(function(input){input.checked=enabled;input.dispatchEvent(new Event("change",{bubbles:true}))});
   status.textContent=(enabled?"Enabled listening for ":"Stopped listening for ")+changes.length+" event(s) from "+source+". React preferences were left unchanged.";applyFilters();
  };
@@ -358,7 +358,7 @@ $("model-parameters-save").onclick=async()=>{
  catch(error){$("model-parameters-status").textContent="Model overrides were not saved: "+error.message}
 };
 $("model-parameters-reset").onclick=async()=>{
- if(!window.confirm("Clear all overrides for the active model and use global inference defaults?"))return;
+ if(!await window.LocalCastUI.confirmAction("Clear all overrides for the active model and use global inference defaults?"))return;
  try{await api("/api/v1/models/parameters",{method:"POST",body:JSON.stringify({parameters:{}})});await refreshModelParameters();$("model-parameters-status").textContent="Model-specific overrides cleared."}
  catch(error){$("model-parameters-status").textContent="Could not clear model overrides: "+error.message}
 };
@@ -505,7 +505,7 @@ async function refreshViewerDigests(){
     const actions=document.createElement("div");actions.className="row";
     const pin=document.createElement("button");pin.className="secondary";pin.textContent=item.pinned?"Unpin":"Pin";pin.onclick=()=>updateDigestItem(userId,index,item.pinned?"unpin":"pin");
     const edit=document.createElement("button");edit.className="secondary";edit.textContent="Edit excerpt";edit.onclick=()=>{const revised=window.prompt("Edit this saved historical excerpt (max 180 characters):",item.content);if(revised!==null&&revised.trim()!==item.content)updateDigestItem(userId,index,"edit",revised)};
-    const remove=document.createElement("button");remove.className="secondary";remove.textContent="Remove excerpt";remove.onclick=()=>{if(window.confirm("Remove this historical excerpt for user "+userId+"?"))updateDigestItem(userId,index,"delete")};
+    const remove=document.createElement("button");remove.className="secondary";remove.textContent="Remove excerpt";remove.onclick=async()=>{if(await window.LocalCastUI.confirmAction("Remove this historical excerpt for user "+userId+"?"))updateDigestItem(userId,index,"delete")};
     actions.append(pin,edit,remove);entry.appendChild(actions);card.appendChild(entry);
    });root.appendChild(card);
   });
@@ -564,12 +564,12 @@ $("facts-load").onclick=loadViewerFacts;
 async function refreshCharacterContinuity(){try{const {continuity}=await api("/api/v1/character/continuity");$("character-continuity-text").value=continuity.interests.join("\n");$("continuity-status").textContent="Loaded "+continuity.interests.length+" owner-curated interest card(s)."}catch(e){$("continuity-status").textContent=e.message}}
 $("continuity-refresh").onclick=refreshCharacterContinuity;
 $("continuity-save").onclick=async()=>{try{const data={interests:$("character-continuity-text").value.split("\n").map(x=>x.trim()).filter(Boolean)};const result=await api("/api/v1/character/continuity",{method:"POST",body:JSON.stringify(data)});$("character-continuity-text").value=result.continuity.interests.join("\n");$("continuity-status").textContent="Saved "+result.continuity.interests.length+" validated card(s).";}catch(e){$("continuity-status").textContent=e.message}};
-$("continuity-reset").onclick=async()=>{if(!window.confirm("Remove all persistent curiosity cards?"))return;try{const result=await api("/api/v1/character/continuity/reset",{method:"POST",body:"{}"});$("character-continuity-text").value=result.continuity.interests.join("\n");$("continuity-status").textContent="Curiosity cards reset.";}catch(e){$("continuity-status").textContent=e.message}};
+$("continuity-reset").onclick=async()=>{if(!await window.LocalCastUI.confirmAction("Remove all persistent curiosity cards?"))return;try{const result=await api("/api/v1/character/continuity/reset",{method:"POST",body:"{}"});$("character-continuity-text").value=result.continuity.interests.join("\n");$("continuity-status").textContent="Curiosity cards reset.";}catch(e){$("continuity-status").textContent=e.message}};
 $("viewer-refresh").onclick=refreshViewers;
 $("viewer-save").onclick=async()=>{try{const id=$("viewer-id").value.trim();const record={preferred_name:$("viewer-name").value.trim(),interests:$("viewer-interests").value.split(",").map(x=>x.trim()).filter(Boolean),community_jokes:$("viewer-jokes").value.split(",").map(x=>x.trim()).filter(Boolean),preferences:$("viewer-preferences").value.split(",").map(x=>x.trim()).filter(Boolean),relationship_context:$("viewer-relationship").value.split(",").map(x=>x.trim()).filter(Boolean),shared_moments:$("viewer-moments").value.split(",").map(x=>x.trim()).filter(Boolean)};await api("/api/v1/viewers",{method:"POST",body:JSON.stringify({user_id:id,record})});$("notice").textContent="Viewer notes saved.";await refreshViewers()}catch(e){$("notice").textContent=e.message}};
 $("viewer-delete").onclick=async()=>{try{const id=$("viewer-delete-id").value.trim();await api("/api/v1/viewers/"+encodeURIComponent(id),{method:"DELETE"});$("notice").textContent="Viewer record deleted.";await refreshViewers()}catch(e){$("notice").textContent=e.message}};
 $("reset-streamerbot-defaults").onclick=async()=>{
- if(!window.confirm("Restore ONLY these 10 inference settings to defaults? No connection, personality, memory, event, proactive, or action settings will be changed."))return;
+ if(!await window.LocalCastUI.confirmAction("Restore ONLY these 10 inference settings to defaults? No connection, personality, memory, event, proactive, or action settings will be changed."))return;
  const defaults={
   inference_timeout:90,
   temperature:0.75,
@@ -736,7 +736,7 @@ $("config-preview").onclick=async()=>{
 $("config-apply").onclick=async()=>{
  try{
   const preview=await previewConfigImport();
-  if(!window.confirm("Apply this configuration? Changed settings: "+preview.summary.changed_settings.length+"; hardware changes: "+preview.summary.changed_hardware.length+". A verified safety backup will be created first. No service will restart."))return;
+  if(!await window.LocalCastUI.confirmAction("Apply this configuration? Changed settings: "+preview.summary.changed_settings.length+"; hardware changes: "+preview.summary.changed_hardware.length+". A verified safety backup will be created first. No service will restart."))return;
   const confirmation=window.prompt("Type IMPORT CONFIGURATION to confirm.");
   if(confirmation!=="IMPORT CONFIGURATION")return;
   const result=await api("/api/v1/config/import",{method:"POST",body:JSON.stringify({action:"apply",package:preview.packageData,confirmation})});
@@ -886,11 +886,11 @@ $("character-profile-save").onclick=async()=>{try{const profile=characterProfile
 $("character-library-create").onclick=async()=>{try{const profile=characterProfileValue();const result=await api("/api/v1/character/profiles",{method:"POST",body:JSON.stringify({action:"create",profile})});await refreshNamedCharacters(result.id);$("character-library-status").textContent="Saved new character: "+profile.name+"."}catch(error){$("character-library-status").textContent="Could not create character: "+error.message}};
 $("character-library-save").onclick=async()=>{const id=$("character-library-select").value;if(!id){$("character-library-status").textContent="Choose a saved character to update.";return}try{await api("/api/v1/character/profiles",{method:"POST",body:JSON.stringify({action:"save",character_id:id,profile:characterProfileValue()})});await refreshNamedCharacters(id);$("character-library-status").textContent="Saved character updated."}catch(error){$("character-library-status").textContent="Could not update character: "+error.message}};
 $("character-library-load").onclick=async()=>{const id=$("character-library-select").value;if(!id){$("character-library-status").textContent="Choose a saved character to load.";return}try{const result=await api("/api/v1/character/profiles",{method:"POST",body:JSON.stringify({action:"load",character_id:id})});await refreshCharacterProfile();$("character-library-select").value=id;$("character-library-status").textContent="Loaded "+result.profile.name+" as active. Previous active profile retained in version history."}catch(error){$("character-library-status").textContent="Could not load character: "+error.message}};
-$("character-library-delete").onclick=async()=>{const id=$("character-library-select").value;if(!id){$("character-library-status").textContent="Choose a saved character to delete.";return}const name=$("character-library-select").selectedOptions[0]?.textContent||"this character";if(!window.confirm("Delete "+name+" from the saved character library? The active profile and version history are not changed."))return;try{await api("/api/v1/character/profiles",{method:"POST",body:JSON.stringify({action:"delete",character_id:id})});await refreshNamedCharacters();$("character-library-status").textContent="Saved character deleted. The active profile was not changed."}catch(error){$("character-library-status").textContent="Could not delete character: "+error.message}};
+$("character-library-delete").onclick=async()=>{const id=$("character-library-select").value;if(!id){$("character-library-status").textContent="Choose a saved character to delete.";return}const name=$("character-library-select").selectedOptions[0]?.textContent||"this character";if(!await window.LocalCastUI.confirmAction("Delete "+name+" from the saved character library? The active profile and version history are not changed."))return;try{await api("/api/v1/character/profiles",{method:"POST",body:JSON.stringify({action:"delete",character_id:id})});await refreshNamedCharacters();$("character-library-status").textContent="Saved character deleted. The active profile was not changed."}catch(error){$("character-library-status").textContent="Could not delete character: "+error.message}};
 $("character-library-export").onclick=async()=>{const id=$("character-library-select").value;if(!id){$("character-library-status").textContent="Choose a saved character to export.";return}try{const exportDocument=await api("/api/v1/character/profiles",{method:"POST",body:JSON.stringify({action:"export",character_id:id})});const blob=new Blob([JSON.stringify(exportDocument,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const link=document.createElement("a");link.href=url;link.download=(exportDocument.profile.name||"character").trim().replace(/[^a-z0-9._-]+/gi,"-").replace(/^-+|-+$/g,"").toLowerCase()+"-character.json";link.click();URL.revokeObjectURL(url);$("character-library-status").textContent="Character exported as a portable JSON file."}catch(error){$("character-library-status").textContent="Could not export character: "+error.message}};
 $("character-library-import").onclick=()=> $("character-library-import-file").click();
 $("character-library-import-file").onchange=async event=>{const file=event.target.files&&event.target.files[0];if(!file)return;try{if(file.size>262144)throw new Error("Character import files must be 256 KB or smaller.");const importedDocument=JSON.parse(await file.text());const result=await api("/api/v1/character/profiles",{method:"POST",body:JSON.stringify({action:"import",document:importedDocument})});await refreshNamedCharacters(result.id);$("character-library-status").textContent="Imported "+(importedDocument.profile&&importedDocument.profile.name||"character")+" as a new saved character. The active character was not changed."}catch(error){$("character-library-status").textContent="Could not import character: "+error.message}finally{event.target.value=""}};
-$("character-profile-reset").onclick=async()=>{if(!window.confirm("Restore the default companion character profile? The current profile will be saved as a previous version."))return;const profile={name:"Companion",short_description:"",description:"",backstory:"",voice_style:"",vocabulary:"",catchphrases:[],avoid_phrases:[],likes:[],dislikes:[],interests:[],boundaries:[],examples:[]};try{await api("/api/v1/character/profile",{method:"POST",body:JSON.stringify(profile)});await refreshCharacterProfile();$("character-profile-status").textContent="Default character profile restored; previous version retained."}catch(error){$("character-profile-status").textContent="Could not restore defaults: "+error.message}};
+$("character-profile-reset").onclick=async()=>{if(!await window.LocalCastUI.confirmAction("Restore the default companion character profile? The current profile will be saved as a previous version."))return;const profile={name:"Companion",short_description:"",description:"",backstory:"",voice_style:"",vocabulary:"",catchphrases:[],avoid_phrases:[],likes:[],dislikes:[],interests:[],boundaries:[],examples:[]};try{await api("/api/v1/character/profile",{method:"POST",body:JSON.stringify(profile)});await refreshCharacterProfile();$("character-profile-status").textContent="Default character profile restored; previous version retained."}catch(error){$("character-profile-status").textContent="Could not restore defaults: "+error.message}};
 $("character-profile-restore").onclick=async()=>{const id=$("character-profile-versions").value;if(!id){$("character-profile-status").textContent="Select a previous version first.";return}const confirmation=window.prompt("Type RESTORE CHARACTER VERSION "+id+" to restore this version.");if(confirmation!=="RESTORE CHARACTER VERSION "+id)return;try{await api("/api/v1/character/profile/restore",{method:"POST",body:JSON.stringify({version_id:id,confirmation})});await refreshCharacterProfile();$("character-profile-status").textContent="Previous character profile restored."}catch(error){$("character-profile-status").textContent="Restore failed: "+error.message}};
 async function refreshPromptDrafts(){
  try{const result=await api("/api/v1/prompt-drafts");const select=$("prompt-draft-select");const previous=select.value;select.replaceChildren();const empty=document.createElement("option");empty.value="";empty.textContent="Choose a draft";select.appendChild(empty);(result.drafts||[]).forEach(item=>{const option=document.createElement("option");option.value=item.id;option.textContent=item.name+" · v"+(item.version||1);select.appendChild(option)});if((result.drafts||[]).some(item=>item.id===previous))select.value=previous;$("prompt-status").textContent=(result.drafts||[]).length+" saved prompt draft(s)."}
@@ -1057,7 +1057,7 @@ $("profile-apply").onclick=async()=>{
   const preview=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"preview",profile_id:id})});
   const summary=preview.summary;
   $("profile-summary").textContent="Profile: "+preview.profile.name+"\nChanged settings: "+(summary.changed_keys.join(", ")||"none")+"\nHardware changes: "+((summary.hardware_changed_keys||[]).join(", ")||"none")+"\nRestart-required: "+(summary.restart_required_keys.join(", ")||"none")+"\nEffect: "+summary.takes_effect;
-  if(!window.confirm("Apply profile "+preview.profile.name+"?\nChanged: "+(summary.changed_keys.join(", ")||"none")+"\nHardware: "+((summary.hardware_changed_keys||[]).join(", ")||"none")+"\nRestart required for: "+(summary.restart_required_keys.join(", ")||"none")+". No services will be restarted automatically."))return;
+  if(!await window.LocalCastUI.confirmAction("Apply profile "+preview.profile.name+"?\nChanged: "+(summary.changed_keys.join(", ")||"none")+"\nHardware: "+((summary.hardware_changed_keys||[]).join(", ")||"none")+"\nRestart required for: "+(summary.restart_required_keys.join(", ")||"none")+". No services will be restarted automatically."))return;
   const confirmation=window.prompt("Type APPLY PROFILE "+id+" to confirm.");
   if(confirmation!=="APPLY PROFILE "+id){$("profiles-status").textContent="Profile apply cancelled.";return}
   const applied=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"apply",profile_id:id,confirmation})});
@@ -1161,7 +1161,7 @@ $("emergency-stop-open").onclick=()=>activateTab("system");
 $("emergency-stop-toggle").onclick=async()=>{
  const enabled=!emergencyStopEnabled;
  const phrase=enabled?"ENABLE EMERGENCY STOP":"CLEAR EMERGENCY STOP";
- if(!window.confirm(enabled?"Immediately block all outbound messages and external actions?":"Clearing the stop re-enables normal outbound permissions for future events. Continue?"))return;
+ if(!await window.LocalCastUI.confirmAction(enabled?"Immediately block all outbound messages and external actions?":"Clearing the stop re-enables normal outbound permissions for future events. Continue?"))return;
  const typed=window.prompt("Type "+phrase+" to confirm.");
  if(typed!==phrase){$("emergency-stop-help").textContent="No change made; confirmation did not match.";return}
  const button=$("emergency-stop-toggle");button.disabled=true;
@@ -1228,7 +1228,7 @@ async function refreshBackups(){
     try{
      const info=await api("/api/v1/backups/inspect?filename="+encodeURIComponent(item.filename));
      const b=info.backup;
-     if(!window.confirm("Restore "+b.filename+"? This replaces application settings, memory and continuity data with this "+b.file_count+"-file snapshot. A safety checkpoint will be created first. Models and existing backups are preserved."))return;
+     if(!await window.LocalCastUI.confirmAction("Restore "+b.filename+"? This replaces application settings, memory and continuity data with this "+b.file_count+"-file snapshot. A safety checkpoint will be created first. Models and existing backups are preserved."))return;
      const runtime=await api("/api/v1/runtime");
      if(runtime.runtime&&runtime.runtime.running){$("backup-status").textContent="Stop the companion runtime before restoring. The dashboard/backend will remain available.";return}
      const typed=window.prompt("Type RESTORE BACKUP "+item.filename+" to confirm. No service will be restarted automatically.");
