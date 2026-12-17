@@ -1,3 +1,10 @@
+### December 17, 2026 — Centralise cross-workspace panel routing
+
+- [x] Make direct panel links switch the active workspace before showing the target panel.
+- [x] Preserve existing browser-session navigation values through aliases for renamed workspaces.
+- [x] Route offline-mode and emergency-stop shortcuts to Safety, and Streamer.bot shortcuts to Stream.
+- [ ] Verify keyboard, mobile and browser navigation when validation is resumed. See ROADMAP_V1.2.md.
+
 ### December 17, 2026 — Complete legacy panel-key migration
 
 - [x] Migrate all Personality and Streamer.bot panels to the new Companion and Stream workspace keys so every panel is reachable through the new router.
