@@ -2825,3 +2825,10 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 - [x] Consolidate the repeated search-results dropdown declarations into one authoritative header-scoped rule while preserving the generic fallback sizing, hidden-state handling, result-row styling and responsive cascade order.
 - [x] Remove the redundant duplicate hidden-state declaration; retain the distinct base and header-specific sizing rules because they serve different scopes.
 - [ ] Broader application stylesheet override consolidation and visual acceptance remain open. No tests, builds, browser checks or deployments were run.
+
+
+### December 17, 2026 — Model download disabled-state guidance
+
+- [x] Recompute the disabled-download explanation on every download-state refresh so a completed/cancelled download cannot leave the stale “already in progress” instruction behind.
+- [x] Keep distinct guidance for active downloads, missing repository/file selection, private repositories and a ready public GGUF selection; add an unexecuted source contract.
+- [ ] Remaining disabled-state, result/validation/loading, accessibility and visual acceptance reviews remain open. No tests, builds, browser checks or deployments were run.
