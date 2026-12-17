@@ -102,6 +102,21 @@ GPU inference is configurable. LocalCast AI discovers host GPUs by UUID and lets
 
 The selected model and application settings are stored in persistent Docker volumes. You do not need to put a model download URL or a changing model path into `.env` for normal model changes.
 
+### Migrating an older desktop installation
+
+The former Tkinter desktop interface and its guided installer have been retired. Existing desktop settings and an optional GGUF model can still be imported once into the Docker application with the compatibility migration helper.
+
+1. Check out the stable `main` deployment branch and create/configure `.env` as described above.
+2. Run the helper with the old settings file and, optionally, the existing model file:
+
+   ```bash
+   bash migrate-desktop.sh "$HOME/.config/ollama-streamerbot-interface/settings.json" "/absolute/path/to/model.gguf"
+   ```
+
+   Omit the second argument if you do not want to import a model. The helper starts the Docker deployment and imports only validated, supported preferences. It deliberately does not import passwords, action permissions, local desktop paths or GPU selections; configure those in the dashboard. It does not delete or modify the original desktop settings/model files.
+
+The migration helper is a one-time compatibility path, not an alternative installer or a way to launch the old desktop application.
+
 ### Open the dashboard
 
 The dashboard is grouped into these workspaces:
