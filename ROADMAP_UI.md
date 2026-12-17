@@ -1,3 +1,9 @@
+### December 17, 2026 — Make dashboard access failure visible even when JavaScript does not start
+
+- [x] Stop hiding the login/connection panel in the initial HTML. Successful LAN initialisation still connects automatically and hides the panel; token mode still presents its token input. If JavaScript fails to load or parse, the operator now sees a real connection panel rather than only the brand/search header.
+- [x] Add a versioned query string to every dashboard CSS/JavaScript asset reference so browsers and intermediary caches cannot keep serving the previous broken bundle after an update.
+- [ ] Browser/runtime acceptance remains outstanding. No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Prevent dashboard startup from aborting on a retired control
 
 - [x] Remove the stale JavaScript click-handler registration for the retired `hardware-apply-command` element; its missing DOM node raised a top-level TypeError and prevented all subsequent dashboard startup code from running.
