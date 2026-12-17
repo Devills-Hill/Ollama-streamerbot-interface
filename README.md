@@ -271,7 +271,7 @@ Never use `docker compose down -v` as a routine stop/update command. The `-v` op
 - Check that the backend container is running: `docker compose ps`.
 - Inspect backend logs: `docker compose logs --tail=150 backend`.
 - Confirm port 8000 is not already in use and is allowed by your local firewall.
-- Check the backend health status: `docker compose ps --format 'table {{.Name}}\t{{.Status}}'`.
+- Check the backend health status: `docker compose ps backend`.
 
 ### Hardware detection fails
 
