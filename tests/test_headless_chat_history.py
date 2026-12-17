@@ -69,4 +69,5 @@ def test_chat_history_entry_bounds_identity_and_content():
     assistant = build_chat_history_entry("assistant", "", "", "reply", 13.0)
     assert assistant["content"] == "reply"
     assert build_chat_history_entry("system", "", "", "hidden", 14.0) is None
+    assert build_chat_history_entry([], "", "", "malformed role", 14.0) is None
     assert build_chat_history_entry("user", "", "", "   ", 14.0) is None
