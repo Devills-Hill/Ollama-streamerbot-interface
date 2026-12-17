@@ -1,3 +1,8 @@
+### December 17, 2026 — Non-destructive hardware refresh
+
+- [x] Prevent hardware detection refresh from overwriting unsaved inference controls; after a successful save, reload the canonical desired configuration.
+- [x] Preserve selected template during template-list refresh; refresh assets to `20261217-48`.
+
 ### December 17, 2026 — Static UI contract audit
 
 - [x] Reconcile the current static DOM/controller contract and record counts in `web/ASSETS.md`: 394 unique IDs, no duplicates, all described-by references and direct controller ID references resolve, and all static disabled controls are described.
