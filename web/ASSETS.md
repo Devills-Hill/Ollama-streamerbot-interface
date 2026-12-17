@@ -16,15 +16,15 @@ The browser dashboard is served by the Python backend from `web/`. Static assets
 - `assets/js/event-subscriptions.js` — Streamer.bot event catalogue, subscription/reaction controls, per-event guidance and source-level bulk actions.
 - `assets/js/app.js` — dashboard controller, API calls, workspace rendering and feature interactions; delegates telemetry rendering to `dashboard-live.js`.
 
-Scripts are classic scripts and intentionally load in dependency order: shared helpers, event guidance, settings search, then the dashboard controller. The dashboard injects its workspace-navigation callbacks into the independent search module. This preserves the existing global controller contract while allowing further feature modules to be extracted without changing API or DOM contracts. Docker already copies the complete `web/` directory, so no additional image build instruction is required.
+Scripts are classic scripts and intentionally load in dependency order: shared UI helpers, event guidance, settings search, live telemetry, model management, event subscriptions, then the main dashboard controller. The controller injects the API/status dependencies into the model and event modules and workspace-navigation callbacks into the search module. This preserves the existing global controller and DOM contracts while keeping feature state inside its owning module. Docker already copies the complete `web/` directory, so no additional image build instruction is required.
 
 ## UI-02 stylesheet consolidation record
 
 - The original inline stylesheet has been extracted to `assets/css/app.css`; the token block is isolated in `assets/css/tokens.css`.
 - Exact duplicate selector/declaration rules in the same CSS context were removed (11 copies). No differing declaration blocks were merged because the order of the remaining overrides is currently part of the responsive and workspace-specific cascade.
-- Current source inventory after exact duplicate removal: 451 flat style rules, 262 distinct selector strings, 91 selector strings with multiple definitions. The most repeated are `#dashboard>.tabs` (14), `.system-nav-group>button` (12), `.workspace-subnav` (11), `.system-nav-group>span` (11), and the desktop main-content shell (8).
-- The remaining repeated selector families are mapped to these owners: application shell/sidebar; System workspace grid and intro; shared cards/controls; event selector; header/search/LAN warning; and responsive navigation overrides.
-- Full selector-family consolidation is intentionally still open: collapsing variants without a browser baseline risks changing specificity, breakpoint behaviour, and the final winning declaration. The remaining rules are retained in their original order pending visual acceptance.
+- The December 17 source cleanup removed the obsolete bootstrap-era base palette, the superseded 248px sidebar shell and the earlier navigation generation. The current 256px shell and category navigation are the sole active layout generation.
+- Remaining repeated selector families are intentional variants owned by the application shell/sidebar, System workspace grid and intro, shared cards/controls, event selector, header/LAN warning and responsive navigation. They represent different states, component contexts or breakpoints; flattening them into one declaration would obscure or change cascade behaviour.
+- Static cascade review is complete for the obsolete generations and exact duplicates. Do not mechanically merge the remaining variants without a visual baseline. Browser visual, keyboard and responsive acceptance remains a deferred validation task, not outstanding CSS implementation.
 
 ## UI interaction conventions introduced
 
