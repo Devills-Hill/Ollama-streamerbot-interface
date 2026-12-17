@@ -1350,9 +1350,11 @@ $("setup-reopen").onclick=async()=>{
  catch(error){announceStatus("setup-status","Could not reopen setup: "+error.message)}
 };
 let profileEditorBaseline=null;
+let profileEditorHasLoaded=false;
 let profileLoadRequest=0;
 let profileOperationBusy=false;
 function profileEditorValue(){return JSON.stringify({name:$("profile-name").value,json:$("profile-json").value})}
+profileEditorBaseline=profileEditorValue();
 function profileEditorDirty(){return profileEditorBaseline!==null&&profileEditorValue()!==profileEditorBaseline}
 function renderProfileEditorState(){
  const dirty=profileEditorDirty();
@@ -1366,8 +1368,8 @@ function renderProfileEditorState(){
  $("profile-export").disabled=profileOperationBusy||!$("profile-select").value;
  $("profile-import").disabled=profileOperationBusy||!$("profile-json").value.trim();
  $("profile-create-template").disabled=profileOperationBusy;
- $("profiles-edit-state").textContent=profileEditorBaseline===null
-  ?"Profile editor has not loaded a saved profile. Name/JSON changes are a local draft."
+ $("profiles-edit-state").textContent=!profileEditorHasLoaded&&!$("profile-select").value
+  ?"New profile draft. Save current settings as a new profile or import the JSON draft to create a saved profile."
   :dirty
    ?"Unsaved profile draft. Save current settings as a new profile, update from current settings, or import the JSON draft; refresh/reload will ask before discarding."
    :"Profile editor matches its last loaded or imported state.";
@@ -1376,7 +1378,7 @@ function renderProfileEditorState(){
   :"Choose a saved profile to enable reload.";
  return dirty;
 }
-function acceptProfileEditorState(){profileEditorBaseline=profileEditorValue();renderProfileEditorState()}
+function acceptProfileEditorState(){profileEditorBaseline=profileEditorValue();profileEditorHasLoaded=true;renderProfileEditorState()}
 async function confirmProfileEditorDiscard(action){
  if(!profileEditorDirty())return true;
  return await window.LocalCastUI.confirmAction(action+"? This will discard the unsaved profile name/JSON draft.");
@@ -1403,7 +1405,7 @@ async function refreshProfiles({discard=false}={}){
   if(result.profiles.some(item=>item.id===previous))select.value=previous;
   else if(previous){
    select.value="";profileEditorSelectedId="";
-   if(discard||!profileEditorDirty()){$("profile-name").value="";$("profile-json").value="";profileEditorBaseline=null}
+   if(discard||!profileEditorDirty()){$("profile-name").value="";$("profile-json").value="";profileEditorBaseline=profileEditorValue();profileEditorHasLoaded=false}
    announceStatus("profiles-status","The selected profile no longer exists. Choose another profile; the local draft was "+(profileEditorDirty()?"preserved.":"cleared."));
   }
   renderProfileEditorState();
@@ -1508,7 +1510,7 @@ $("profile-delete").onclick=async()=>{
  try{
   const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"delete",profile_id:id,confirmation}));
   if(result?.deleted!==true||result.profile_id!==id)throw new Error("The server did not confirm deletion of the selected profile.");
-  profileEditorSelectedId="";$("profile-select").value="";$("profile-name").value="";$("profile-json").value="";profileEditorBaseline=null;
+  profileEditorSelectedId="";$("profile-select").value="";$("profile-name").value="";$("profile-json").value="";profileEditorBaseline=profileEditorValue();profileEditorHasLoaded=false;
   await refreshProfiles({discard:true});announceStatus("profiles-status","Selected saved profile deleted. No current settings were changed.");
  }catch(error){announceStatus("profiles-status","Could not delete profile: "+error.message)}
  finally{setProfileOperationBusy(false)}
