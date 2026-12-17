@@ -2,14 +2,14 @@
 let accessToken="";let lanAccess=false;const hasDashboardSession=()=>Boolean(accessToken)||lanAccess;let configurationOverview=null;let lastAnalyticsReport=null;let runtimePoll=null;let gpuTelemetryPoll=null;let lastCapabilityStatus="";let modelResults=[];let modelFiles=[];let selectedModelDetails=null;let lastCompletedDownload="";
 const $=id=>document.getElementById(id);
 async function api(path,options={}){
- const controller=new AbortController();const timeout=window.setTimeout(()=>controller.abort(),15000);
+ const {timeoutMs=15000,...requestOptions}=options;const controller=new AbortController();const timeout=window.setTimeout(()=>controller.abort(),timeoutMs);
  try{
-  const response=await fetch(path,{...options,signal:controller.signal,headers:{"Authorization":"Bearer "+accessToken,"Content-Type":"application/json",...(options.headers||{})}});
+  const response=await fetch(path,{...requestOptions,signal:controller.signal,headers:{"Authorization":"Bearer "+accessToken,"Content-Type":"application/json",...(options.headers||{})}});
   let data={};try{data=await response.json()}catch{if(!response.ok)throw new Error("Server returned HTTP "+response.status+" without a readable error response.");throw new Error("Server returned an invalid response. Check the backend container logs.")}
   if(!response.ok)throw new Error(data.error||("HTTP "+response.status+" "+response.statusText));
   return data;
  }catch(error){
-  if(error.name==="AbortError")throw new Error("The backend did not respond within 15 seconds. Check: sudo docker compose logs --tail=100 backend");
+  if(error.name==="AbortError")throw new Error("The backend did not respond within "+Math.round(timeoutMs/1000)+" seconds. Check: sudo docker compose logs --tail=100 backend");
   if(error instanceof TypeError)throw new Error("Cannot reach the dashboard backend. Check that the backend container is healthy and port 8000 is reachable.");
   throw error;
  }finally{window.clearTimeout(timeout)}
@@ -871,7 +871,7 @@ async function refreshHardware(){
   applyHardwareTuningMode();
   announceStatus("hardware-apply-status","Desired: "+JSON.stringify(result.desired)+"\nApplied: "+JSON.stringify(result.applied)+"\nRestart required: "+(result.restart_required?"YES":"No")+(result.restart_required?"\nApply with the button below.":""));window.hardwareApplyPending=result.restart_required===true;$("hardware-apply-now").disabled=!window.hardwareApplyPending;
   announceStatus("hardware-status","Hardware profile loaded.");
- }catch(error){announceStatus("hardware-status","Hardware detection failed: "+error.message)}
+ }catch(error){announceStatus("hardware-status","Hardware detection failed: "+error.message);$("hardware-detection").textContent="Configuration unavailable. GPU telemetry remains separate. Retry detection after checking backend logs."}
 }
 $("hardware-refresh").onclick=refreshHardware;
 $("hardware-recommend").onclick=()=>{
@@ -913,7 +913,7 @@ $("hardware-apply-now").onclick=async()=>{
  const button=$("hardware-apply-now");button.disabled=true;button.textContent="Applying…";
  announceStatus("hardware-status","Applying inference settings on the host. This may take several minutes.");
  try{
-  const result=await api("/api/v1/hardware/apply",{method:"POST",body:JSON.stringify({confirmation:"APPLY INFERENCE SETTINGS"})});
+  const result=await api("/api/v1/hardware/apply",{timeoutMs:930000,method:"POST",body:JSON.stringify({confirmation:"APPLY INFERENCE SETTINGS"})});
   announceStatus("hardware-status","Inference settings applied. llama.cpp is healthy.");
   announceStatus("hardware-apply-status","Applied configuration: "+JSON.stringify(result.applied)+"\nDesired configuration: "+JSON.stringify(result.desired)+"\nRestart required: "+(result.restart_required?"YES":"No")+(result.output?"\n\n"+result.output:""));
   await refreshHardware();await refreshConfigurationOverview();
