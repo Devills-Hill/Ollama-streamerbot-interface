@@ -547,9 +547,9 @@ async function refreshConfigurationOverview(){
  }catch(error){announceStatus("configuration-overview-status","Could not load configuration overview: "+error.message+" The previous overview remains displayed.")}finally{panel?.setAttribute("aria-busy","false");if(button)button.disabled=false}
 }
 $("configuration-overview-refresh").onclick=refreshConfigurationOverview;
-async function refreshAdvancedSettings(){
+async function refreshAdvancedSettings({allowPending=false}={}){
  const panel=$("system-complete-supported-settings-inventory"),button=$("advanced-settings-refresh");
- if(pendingAdvancedSettingChanges().length){announceStatus("advanced-settings-status","Refresh paused: save or discard the current unsaved setting edits first. Your edits have been preserved.");return}
+ if(!allowPending&&pendingAdvancedSettingChanges().length){announceStatus("advanced-settings-status","Refresh paused: save or discard the current unsaved setting edits first. Your edits have been preserved.");return}
  panel?.setAttribute("aria-busy","true");if(button)button.disabled=true;
  try{
   const [result,compatibility]=await Promise.all([api("/api/v1/settings/inventory"),api("/api/v1/settings/compatibility")]);
@@ -576,7 +576,7 @@ $("advanced-settings-save").onclick=async()=>{
  try{
   const result=await api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes,reset_keys})});
   announceStatus("advanced-settings-status","Saved "+result.changed_keys.length+" setting(s), reset "+result.reset_keys.length+". Restart required: "+(result.restart_required.join(", ")||"none")+". Apply timing is listed beside each setting.");
-  await refreshAdvancedSettings();await refreshPermissions();await refreshProfiles();await refreshHardware();await refreshConfigurationOverview();
+  await refreshAdvancedSettings({allowPending:true});await refreshPermissions();await refreshProfiles();await refreshHardware();await refreshConfigurationOverview();
  }catch(error){announceStatus("advanced-settings-status","Settings were not saved: "+error.message)}
 };
 async function refreshObsConfig(){
