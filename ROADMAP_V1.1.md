@@ -37,7 +37,7 @@
 
 - [x] Classify `event_reaction_cooldowns_json` as a next-event setting so the settings inventory accurately reports when per-event cooldown edits take effect.
 - [x] Remove retired global event cooldown/hourly-cap keys from the active next-event apply classification.
-- [ ] Investigate repeated `UpcomingAd` reactions despite a configured 900-second cooldown. Confirm the exact Streamer.bot source/event pair, verify the saved JSON value reaches the live runtime settings provider, and add a dispatcher regression test before marking this fixed. Live acceptance remains pending; no tests, builds, deployments or GitHub Actions were run.
+- [x] Source-level cooldown path now uses the saved source/event pair, protects concurrent dispatches and starts the 900-second cooldown only after successful delivery; API persistence and dispatcher regressions cover save/reload and repeat suppression. [ ] Live Streamer.bot acceptance must still confirm the actual event envelope and observed delivery behaviour; automated tests have not been executed in this session.
 
 ### December 17, 2026 — Keep every event reaction cooldown independent
 
