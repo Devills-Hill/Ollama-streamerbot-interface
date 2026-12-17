@@ -41,7 +41,9 @@ window.LocalCastSettingsSearch={init:function({activateTab,activateWorkspacePane
    const panelScore=score(panelText);
    const controls=Array.from(panel.querySelectorAll("input,select,textarea,button,[role=button]"));
    controls.forEach(control=>{
-    if(control.type==="hidden"||control.disabled||control.getAttribute("aria-hidden")==="true")return;
+    let ancestor=control,unavailable=false;
+    while(ancestor&&ancestor!==panel){if(ancestor.hidden||ancestor.classList.contains("hidden")||ancestor.getAttribute("aria-hidden")==="true"){unavailable=true;break}ancestor=ancestor.parentElement}
+    if(control.type==="hidden"||control.disabled||unavailable)return;
     const label=getLabel(control);
     const detail=(control.getAttribute("aria-describedby")||"").split(/\s+/).map(id=>document.getElementById(id)?.textContent||"").join(" ");
     const ownText=[label,detail,control.name,control.id,control.value,control.getAttribute("data-description")].join(" ");
