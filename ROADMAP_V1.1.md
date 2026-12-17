@@ -1,4 +1,4 @@
-- [x] Skip valid-JSON transcript records whose `role` is not a string, so malformed list/object roles cannot raise during startup recovery.
+- [x] Skip valid-JSON transcript records and reject malformed entry-builder role values unless `role` is a string, preventing unhashable list/object roles from raising.
 - [x] Add regression contract cases for both unhashable role shapes; tests remain unexecuted as requested.
 - [ ] Runtime recovery and automated validation remain postponed.
 
