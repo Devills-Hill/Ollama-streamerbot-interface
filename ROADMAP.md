@@ -2666,3 +2666,10 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 - [x] Preserve existing token rules and keep topic counters, configured topic limits, locks and session-generation checks in the runtime.
 - [x] Include the new module in the backend Docker image and add unexecuted contracts for private-data rejection, proper-name filtering, uniqueness and output bounds.
 - [ ] Continue separating pure context interpretation from stateful stream-memory management. Testing and image builds remain postponed.
+
+### December 17, 2026 — Event reaction guidance policy extraction
+
+- [x] Move the event-name-specific reaction instruction catalogue into `headless_event_policy.py`; keep a stable runtime wrapper for existing callers.
+- [x] Preserve guidance for community events, stream lifecycle, OBS/production, moderation, private messages, commands and unknown events.
+- [x] Add unexecuted contracts for event-specific guidance and privacy/moderation safeguards.
+- [ ] Continue extracting deterministic prompt-policy construction while keeping model calls, session checks and send decisions inside the runtime. Testing remains postponed.
