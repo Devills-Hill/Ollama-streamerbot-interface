@@ -14,6 +14,7 @@ class CharacterProfileTests(unittest.TestCase):
     def test_save_profile_builds_supplementary_guidance_and_versions_previous_edits(self):
         with tempfile.TemporaryDirectory() as directory:
             first = default_character_profile()
+            self.assertEqual(first["name"], "Companion")
             first["short_description"] = "A curious robot."
             save_character_profile(Path(directory), first)
             second = default_character_profile()
@@ -29,6 +30,7 @@ class CharacterProfileTests(unittest.TestCase):
             self.assertEqual(restored["profile"]["short_description"], "A curious robot.")
             guidance = build_character_guidance(restored["profile"])
             self.assertIn("must never override", guidance)
+            self.assertNotIn("Number 5", guidance)
 
     def test_named_character_library_create_update_load_and_delete(self):
         with tempfile.TemporaryDirectory() as directory:
