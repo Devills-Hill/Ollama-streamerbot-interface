@@ -79,6 +79,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         # Streamer.bot sends lifecycle events but exposes no current-live query.
         # Unknown is distinct from confirmed offline until an event arrives.
         self.stream_state = "unknown"
+        self.stream_state_source = "none"
+        self.stream_state_checked_at = ""
+        self.stream_state_detail = "Waiting for a lifecycle event or configured OBS status provider."
+        self._stream_state_revision = 0
+        self.obs_reconcile_thread: threading.Thread | None = None
         self.session_generation = 0
         self.event_queue: queue.Queue[tuple[dict[str, Any], int]] = queue.Queue(maxsize=64)
         self.reply_queue: queue.Queue[tuple[str, str, dict[str, Any], int, str | None]] = queue.Queue(maxsize=1000)
@@ -253,6 +258,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 "connected": self.connected.is_set(),
                 "stream_live": self.stream_live.is_set(),
                 "stream_state": self.stream_state,
+                "stream_state_source": self.stream_state_source,
+                "stream_state_checked_at": self.stream_state_checked_at,
+                "stream_state_detail": self.stream_state_detail,
                 "offline_mode": offline_mode,
                 "emergency_stop": emergency_stop_active(self.data_dir),
                 "offline_outputs": list(self._offline_outputs[-20:]),
@@ -432,7 +440,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 self.capability_status = "not_loaded"
         if status == "Connected":
             self.refresh_capabilities()
-        elif disconnected or reconnecting:
+            self._schedule_obs_stream_reconciliation(connection_generation)
+        elif transition["disconnected"] or transition["reconnecting"]:
             # StreamerBotConnection clears its own connected flag before it
             # emits "Reconnecting". Treat that status as a lifecycle boundary
             # even though this runtime's flag may already be clear.
@@ -444,6 +453,61 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     and connection_generation != self._connection_generation):
                 return
         self._status(status)
+
+    def _schedule_obs_stream_reconciliation(self, connection_generation: int | None) -> None:
+        """Query OBS once after each Streamer.bot connection without blocking its transport."""
+        host = os.environ.get("OBS_WEBSOCKET_HOST", "").strip()
+        if not host:
+            with self._lock:
+                if self.stream_state == "unknown":
+                    self.stream_state_detail = "OBS status is not configured; waiting for Streamer.bot StreamOnline/StreamOffline."
+            return
+        with self._lock:
+            if self.obs_reconcile_thread and self.obs_reconcile_thread.is_alive():
+                return
+            revision = self._stream_state_revision
+
+            def reconcile() -> None:
+                try:
+                    from obs_stream_status import query_obs_stream_status
+                    state = query_obs_stream_status(
+                        host=host,
+                        port=int(os.environ.get("OBS_WEBSOCKET_PORT", "4455")),
+                        password=os.environ.get("OBS_WEBSOCKET_PASSWORD", ""),
+                    )
+                    detail = "Confirmed by OBS WebSocket GetStreamStatus."
+                    source = "obs_websocket"
+                except Exception as exc:
+                    state = None
+                    detail = f"OBS status unavailable ({type(exc).__name__}); waiting for Streamer.bot lifecycle events."
+                    source = "none"
+                with self._lock:
+                    if (connection_generation != self._connection_generation
+                            or not self.connected.is_set()
+                            or revision != self._stream_state_revision):
+                        return
+                    if state in {"live", "offline"}:
+                        self.stream_state = state
+                        self.stream_state_source = source
+                        self.stream_state_checked_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+                        self.stream_state_detail = detail
+                        if state == "live":
+                            self.stream_live.set()
+                        else:
+                            self.stream_live.clear()
+                    else:
+                        self.stream_state_source = "none"
+                        self.stream_state_checked_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+                        self.stream_state_detail = detail
+                if state in {"live", "offline"}:
+                    self._log(f"Initial stream state reconciled from OBS: {state}.")
+                else:
+                    self._log("Could not reconcile initial stream state from OBS; lifecycle events remain authoritative.")
+
+            self.obs_reconcile_thread = threading.Thread(
+                target=reconcile, name="localcast-obs-stream-reconcile", daemon=True,
+            )
+            self.obs_reconcile_thread.start()
 
     def _ensure_background_workers(self) -> None:
         """Start only the worker that handles explicitly addressed chat replies."""
@@ -1237,6 +1301,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 self._reset_stream_context(clear_conversation=True)
                 self.last_chat_activity = time.monotonic()
                 self.stream_state = "live"
+                self.stream_state_source = "streamerbot_event"
+                self.stream_state_checked_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+                self.stream_state_detail = "Confirmed by Streamer.bot StreamOnline event."
+                self._stream_state_revision += 1
                 self.stream_live.set()
             self._remember_stream_context("", source, event_type, generation)
             self._maybe_react_to_event(source, event_type, generation, data)
@@ -1248,6 +1316,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     return
                 self.stream_live.clear()
                 self.stream_state = "offline"
+                self.stream_state_source = "streamerbot_event"
+                self.stream_state_checked_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+                self.stream_state_detail = "Confirmed by Streamer.bot StreamOffline event."
+                self._stream_state_revision += 1
                 self.session_generation += 1
             self._discard_queued_events()
             self._discard_queued_replies()
