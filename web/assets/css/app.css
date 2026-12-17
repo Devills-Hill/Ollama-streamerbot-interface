@@ -1,14 +1,15 @@
 
-:root{color-scheme:dark;font:16px/1.5 system-ui,sans-serif;background:#10141c;color:#edf2f7}
-*{box-sizing:border-box}body{margin:0}header{padding:24px max(22px,calc((100vw - 1100px)/2));background:#191f2b;border-bottom:1px solid #30394a}
-main{max-width:1100px;margin:28px auto;padding:0 22px}.muted{color:#9aa8bb}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
-.card{background:#191f2b;border:1px solid #30394a;border-radius:14px;padding:20px;margin-bottom:16px}
-h1{margin:0;font-size:1.55rem}h2{font-size:1.05rem;margin-top:0}.status{font-weight:650}.ok{color:#55d6a0}.bad{color:var(--ui-color-danger)}.loading{color:var(--ui-color-warning)}
-input,select,button,textarea{font:inherit;border-radius:8px;padding:10px;border:1px solid #46536a;background:#111722;color:inherit}
-input,textarea{width:100%;margin:6px 0 12px}textarea{min-height:90px;background:#111722;color:inherit;border:1px solid #46536a;border-radius:8px;padding:10px}button{cursor:pointer;background:#315fba;border:0;font-weight:650}button.secondary{background:#30394a}
-label{display:block;color:#b9c5d5;font-size:.9rem}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#b9c5d5}.hidden{display:none}
-small{color:#9aa8bb}#notice{min-height:1.5em;color:var(--ui-color-warning);margin:10px 0}.tabs{position:sticky;top:0;z-index:20;display:flex;gap:8px;overflow-x:auto;padding:12px 0 14px;margin:0 0 18px;border-bottom:1px solid #30394a;background:#10141c}.tabs button{flex:0 0 auto;background:#191f2b;color:#aebbd0;border:1px solid #30394a;padding:11px 18px;border-radius:10px;white-space:nowrap}.tabs button:hover{background:#242d3b;color:#fff}.tabs button.active{background:#315fba;color:#fff;border-color:#527fd2;box-shadow:0 3px 12px #0005}.tabs button:focus-visible{outline:2px solid var(--ui-color-focus);outline-offset:2px}[data-tab-section][hidden]{display:none!important}@media(max-width:640px){main{margin:16px auto;padding:0 14px}.tabs{gap:6px}.tabs button{padding:9px 13px;font-size:.92rem}}
+/* Base reset and shared structural utilities. Visual components are defined below. */
+*{box-sizing:border-box}
+body{margin:0}
+.hidden{display:none}
+[data-tab-section][hidden]{display:none!important}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.status{font-weight:650}
+.ok{color:#55d6a0}
+.bad{color:var(--ui-color-danger)}
+.loading{color:var(--ui-color-warning)}
 
 /* LocalCast AI dashboard theme */
 /* Shared tokens are loaded from tokens.css before this stylesheet. */
@@ -336,7 +337,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .header-search{flex:1 1 360px;min-width:220px;max-width:470px;margin:0 auto;padding:11px 14px;border-radius:13px;background:rgba(7,14,25,.58);border-color:rgba(126,160,205,.2);box-shadow:none}
 .header-search label{display:block;margin:0 0 3px;color:#a9bdd5;font-size:.72rem;font-weight:750;letter-spacing:.025em}
 .header-search input{display:block;width:100%;margin:0;padding:8px 11px;font-size:.86rem}
-body:has(#dashboard:not(.hidden)) main{max-width:none;width:auto;margin:68px 0 0 256px;padding:26px 34px 60px}
 #dashboard>.tabs{position:fixed;z-index:55;left:0;top:0;bottom:0;width:256px;height:100vh;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;align-items:stretch;gap:0;padding:14px 12px 24px;margin:0;border:0;border-right:1px solid #292929;border-radius:0;background:#141414;box-shadow:none;backdrop-filter:none;scrollbar-width:thin;scrollbar-color:#383838 transparent}
 #dashboard>.tabs:before{display:none}
 .sidebar-brand{display:flex;align-items:center;gap:11px;min-height:48px;padding:4px 8px 17px;margin:0 0 12px;border-bottom:1px solid #292929}
@@ -392,8 +392,7 @@ hr{border-color:#2b2b2b}
  .topbar-tools{flex:1 1 100%;justify-content:stretch;flex-wrap:wrap;gap:8px}
  body:has(#dashboard:not(.hidden)) .header-search{flex:1 1 100%;width:100%;max-width:none}
  .lan-access-warning{order:0;max-width:100%;margin:0}
- body:has(#dashboard:not(.hidden)) main{width:auto;margin:0;padding:18px 14px 40px}
- #dashboard>.tabs{position:sticky;top:0;z-index:40;display:flex;flex-direction:row;flex-wrap:wrap;align-items:flex-start;width:auto;height:auto;max-height:none;overflow:visible;padding:8px;margin:0 0 18px;border:1px solid #2b2b2b;border-radius:10px;background:#151515}
+  #dashboard>.tabs{position:sticky;top:0;z-index:40;display:flex;flex-direction:row;flex-wrap:wrap;align-items:flex-start;width:auto;height:auto;max-height:none;overflow:visible;padding:8px;margin:0 0 18px;border:1px solid #2b2b2b;border-radius:10px;background:#151515}
  #dashboard>.tabs .sidebar-brand{display:none}
  #dashboard>.tabs .workspace-subnav{display:grid;flex:1 0 100%;width:100%;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0;padding:10px 0;border:0;border-top:1px solid #262626}
  #dashboard>.tabs .workspace-subnav[hidden]{display:none!important}
