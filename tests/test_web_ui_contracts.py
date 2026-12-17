@@ -440,6 +440,7 @@ class WebUIContractTests(unittest.TestCase):
         for excluded in ("model-download-status", "hardware-gpu-telemetry-status", "dashboard-gpu-status", "llama-status"):
             self.assertIn('"' + excluded + '"', self.app_js)
         self.assertIn('node.setAttribute("aria-atomic","true")', self.ui_core)
+        self.assertIn("if(node.textContent===nextMessage&&node.className===nextClass)return", self.ui_core)
         self.assertIn("function announceStatusNode(node,message)", self.app_js)
         self.assertIn("announceStatus(id,label)", self.app_js)
         start = self.app_js.index("function renderEventSubscriptions(){")
