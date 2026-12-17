@@ -1,3 +1,10 @@
+### December 17, 2026 — Remove unnecessary dashboard token prompt
+
+- [x] Initialise dashboard access from the existing unauthenticated `/api/v1/access` mode endpoint. In the default `lan` mode, private-network clients are connected automatically without entering or storing a bearer token.
+- [x] Keep the login prompt only for explicitly configured `token` mode; reuse a remembered token there when available. Send bearer credentials only when a token exists, including for the runtime event stream.
+- [x] Clarify in the login UI that a token is not part of normal private-LAN access. Backend authorization remains enforced: LAN mode still checks the client network/allowlist, while token mode still requires the bearer token.
+- [ ] Operator acceptance remains outstanding; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — GPU selector discovery and persistent dashboard login
 
 - [x] Allow the hardware selector to derive GPU UUID/name/VRAM inventory from the GPU monitor's fresh, schema-valid telemetry when the separate host inventory file is missing or empty; reject stale, malformed and symlinked telemetry.
