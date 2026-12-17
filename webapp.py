@@ -819,7 +819,7 @@ def request_host_inference_apply() -> dict:
     client.settimeout(930)
     try:
         client.connect(socket_path)
-        client.sendall(b'{"action":"apply"}\\n')
+        client.sendall(b'{"action":"apply"}\n')
         client.shutdown(socket.SHUT_WR)
         chunks = []
         total = 0
