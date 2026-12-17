@@ -1,3 +1,9 @@
+### December 17, 2026 — Live GPU telemetry updates
+
+- [x] Push GPU telemetry through the authenticated one-second event stream so the live dashboard updates without waiting for its slower status snapshot.
+- [x] Refresh the hardware workspace telemetry once per second and update its displayed polling interval.
+- [ ] Browser/runtime acceptance remains pending, including stream reconnect and stale-sample behaviour. No tests, builds or browser checks were run.
+
 ### December 17, 2026 — Character consistency across event reactions
 
 - [x] Event-reaction generation now reads the active character profile and owner custom instructions, matching the character guidance used for chat replies.
