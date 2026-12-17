@@ -67,3 +67,5 @@ This release is under development on `develop`. It is not a production release u
 - Added accessible explanations for disabled GGUF download and setup actions, and connected manual hardware controls to their automatic/CUDA guidance.
 
 - Extended source contracts to cover the startup/inference container names, release-updater fallback and preserved storage identities.
+
+- Added the visible explanation element associated with the GGUF download button and synchronised its reason text with download eligibility.
