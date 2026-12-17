@@ -962,7 +962,8 @@ async function refreshProfiles(){
   const selectionStillExists=result.profiles.some(item=>item.id===previous);
   if(selectionStillExists)select.value=previous;
   else if(previous){$("profile-name").value="";$("profile-json").value="";announceStatus("profiles-status","The previously selected profile no longer exists. Choose another profile; the stale editor contents were cleared.");return}
-  announceStatus("profiles-status",result.profiles.length+" profile(s) available."+(selectionStillExists?" The current editor contents were preserved; select the profile again to reload saved data.":""));
+  $("profile-load").disabled=!select.value;
+  announceStatus("profiles-status",result.profiles.length+" profile(s) available."+(selectionStillExists?" The current editor contents were preserved; use Reload selected profile to discard them and load saved data.":""));
  }catch(error){announceStatus("profiles-status","Could not refresh profiles: "+error.message+" The previous profile list and selection remain available.")}
 }
 async function loadSelectedProfile(){
@@ -971,7 +972,8 @@ async function loadSelectedProfile(){
  catch(error){announceStatus("profiles-status","Could not load profile: "+error.message)}
 }
 $("profiles-refresh").onclick=refreshProfiles;
-$("profile-select").onchange=loadSelectedProfile;
+$("profile-select").onchange=()=>{$("profile-load").disabled=!$("profile-select").value;loadSelectedProfile()};
+$("profile-load").onclick=loadSelectedProfile;
 $("profile-create").onclick=async()=>{
  try{const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"create",name:$("profile-name").value})});$("profile-select").value=result.profile.id;announceStatus("profiles-status","Profile saved.");await refreshProfiles();await loadSelectedProfile()}
  catch(error){announceStatus("profiles-status","Could not save profile: "+error.message)}
