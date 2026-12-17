@@ -797,7 +797,7 @@ async function refreshProfileTemplates(){
 }
 $("profile-create-template").onclick=async()=>{
  const name=$("profile-template").value;if(!name){announceStatus("profiles-status","Choose a built-in template first.");return}
- try{const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"template",name})});$("profile-name").value=result.profile.name;announceStatus("profiles-status","Created "+name+" profile. Review it before applying.");await refreshProfiles();$("profile-select").value=result.profile.id;$("profile-load").disabled=false;await loadSelectedProfile()}
+ try{const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"template",name})});$("profile-name").value=result.profile.name;announceStatus("profiles-status","Created "+name+" profile. Review it before applying.");await refreshProfiles();$("profile-select").value=result.profile.id;$("profile-load").disabled=false;$("profile-load-help").textContent="Reloads saved data and discards unsaved edits in the profile name/JSON editor.";await loadSelectedProfile()}
  catch(error){announceStatus("profiles-status","Could not create template: "+error.message)}
 };
 let setupOverview=null;
@@ -995,7 +995,7 @@ async function refreshProfiles(){
   const selectionStillExists=result.profiles.some(item=>item.id===previous);
   if(selectionStillExists)select.value=previous;
   else if(previous){$("profile-name").value="";$("profile-json").value="";announceStatus("profiles-status","The previously selected profile no longer exists. Choose another profile; the stale editor contents were cleared.");return}
-  $("profile-load").disabled=!select.value;
+  $("profile-load").disabled=!select.value;$("profile-load-help").textContent=select.value?"Reloads saved data and discards unsaved edits in the profile name/JSON editor.":"Choose a saved profile to enable this reload action.";
   announceStatus("profiles-status",result.profiles.length+" profile(s) available."+(selectionStillExists?" The current editor contents were preserved; use Reload selected profile to discard them and load saved data.":""));
  }catch(error){announceStatus("profiles-status","Could not refresh profiles: "+error.message+" The previous profile list and selection remain available.")}
 }
@@ -1005,7 +1005,7 @@ async function loadSelectedProfile(){
  catch(error){announceStatus("profiles-status","Could not load profile: "+error.message)}
 }
 $("profiles-refresh").onclick=refreshProfiles;
-$("profile-select").onchange=()=>{$("profile-load").disabled=!$("profile-select").value;loadSelectedProfile()};
+$("profile-select").onchange=()=>{const selected=Boolean($("profile-select").value);$("profile-load").disabled=!selected;$("profile-load-help").textContent=selected?"Reloads saved data and discards unsaved edits in the profile name/JSON editor.":"Choose a saved profile to enable this reload action.";loadSelectedProfile()};
 $("profile-load").onclick=loadSelectedProfile;
 $("profile-create").onclick=async()=>{
  try{const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"create",name:$("profile-name").value})});announceStatus("profiles-status","Profile saved.");await refreshProfiles();$("profile-select").value=result.profile.id;$("profile-load").disabled=false;await loadSelectedProfile()}
