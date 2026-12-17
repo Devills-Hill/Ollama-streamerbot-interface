@@ -337,7 +337,7 @@ Inspect volume names and mounts without deleting anything:
 
 ```bash
 docker volume ls | grep -E 'nr5-(data|models)'
-docker inspect saint-nr5-web --format '{{json .Mounts}}'
+docker inspect localcast-ai-web --format '{{json .Mounts}}'
 ```
 
 The expected persistent data and model volumes are normally named with the Compose project prefix, for example:
@@ -345,7 +345,7 @@ The expected persistent data and model volumes are normally named with the Compo
 - `ollama-streamerbot-interface_nr5-data`
 - `ollama-streamerbot-interface_nr5-models`
 
-Verify the actual names before running any maintenance command. Never use `docker compose down -v` to test persistence.
+Verify the actual names before running any maintenance command. The deployment helper also recognises `saint-nr5-web` as a legacy container fallback for installations created under the former project identity. Never use `docker compose down -v` to test persistence.
 
 ---
 
