@@ -833,7 +833,7 @@ $("save-connection-settings").onclick=async()=>{
  }
 };
  
-const PERSONALITY_EDITOR_FIELDS=["preset","state","intensity","humour","response-length","trait_curiosity","trait_humour","trait_enthusiasm","trait_sarcasm","trait_friendliness","trait_eccentricity","temperature","top-p","top-k","repeat-penalty","num-ctx","num-predict"];
+const PERSONALITY_EDITOR_FIELDS=["preset","state","intensity","humour","response-length","trait_curiosity","trait_humour","trait_enthusiasm","trait_sarcasm","trait_friendliness","trait_eccentricity","temperature","top-p","top-k","repeat-penalty","num-ctx","num-predict","context-messages","max-pending-replies"];
 let savedPersonalityEditor=null,personalitySaveBusy=false;
 function readPersonalityEditor(){
  const value={};
@@ -845,7 +845,7 @@ function updatePersonalityEditorState(message){
  if(!button||!status)return;
  const dirty=savedPersonalityEditor!==null&&JSON.stringify(readPersonalityEditor())!==JSON.stringify(savedPersonalityEditor);
  button.disabled=personalitySaveBusy||!savedPersonalityEditor||!dirty;
- status.textContent=message||(personalitySaveBusy?"Saving personality and response defaults…":!savedPersonalityEditor?"Load saved settings before editing.":dirty?"Unsaved personality or response-default changes.":"Personality and response defaults are saved.");
+ status.textContent=message||(personalitySaveBusy?"Saving personality, response defaults and conversation behaviour…":!savedPersonalityEditor?"Load saved settings before editing.":dirty?"Unsaved personality or response-default changes.":"Personality, response defaults and conversation behaviour are saved.");
 }
 function acceptPersonalityEditorState(){savedPersonalityEditor=readPersonalityEditor();updatePersonalityEditorState();}
 PERSONALITY_EDITOR_FIELDS.forEach(id=>{const el=$(id);el.addEventListener("input",()=>updatePersonalityEditorState());el.addEventListener("change",()=>updatePersonalityEditorState());});
@@ -859,16 +859,17 @@ $("save").onclick=async()=>{
   trait_sarcasm:snapshot.trait_sarcasm,trait_friendliness:snapshot.trait_friendliness,
   trait_eccentricity:snapshot.trait_eccentricity,
   temperature:snapshot.temperature,top_p:snapshot["top-p"],top_k:snapshot["top-k"],
-  repeat_penalty:snapshot["repeat-penalty"],num_ctx:snapshot["num-ctx"],num_predict:snapshot["num-predict"]
+  repeat_penalty:snapshot["repeat-penalty"],num_ctx:snapshot["num-ctx"],num_predict:snapshot["num-predict"],
+  context_messages:snapshot["context-messages"],max_pending_replies:snapshot["max-pending-replies"]
  };
- const numeric=[["intensity",0,100],["humour",0,100],["trait_curiosity",0,100],["trait_humour",0,100],["trait_enthusiasm",0,100],["trait_sarcasm",0,100],["trait_friendliness",0,100],["trait_eccentricity",0,100],["temperature",0,2],["top-p",0.000001,1],["top-k",0,1000],["repeat-penalty",0.5,2],["num-ctx",256,131072],["num-predict",1,8192]];
+ const numeric=[["intensity",0,100],["humour",0,100],["trait_curiosity",0,100],["trait_humour",0,100],["trait_enthusiasm",0,100],["trait_sarcasm",0,100],["trait_friendliness",0,100],["trait_eccentricity",0,100],["temperature",0,2],["top-p",0.000001,1],["top-k",0,1000],["repeat-penalty",0.5,2],["num-ctx",256,131072],["num-predict",1,8192],["context-messages",0,200],["max-pending-replies",1,1000]];
  for(const [id,min,max] of numeric){const value=snapshot[id];if(!Number.isFinite(value)||value<min||value>max){updatePersonalityEditorState("Cannot save: "+id+" must be between "+min+" and "+max+".");$(id).focus();return;}}
- if(!Number.isInteger(snapshot["top-k"])||!Number.isInteger(snapshot["num-ctx"])||!Number.isInteger(snapshot["num-predict"])){updatePersonalityEditorState("Cannot save: Top K, model context target and maximum reply tokens must be whole numbers.");return;}
+ if(!Number.isInteger(snapshot["top-k"])||!Number.isInteger(snapshot["num-ctx"])||!Number.isInteger(snapshot["num-predict"])||!Number.isInteger(snapshot["context-messages"])||!Number.isInteger(snapshot["max-pending-replies"])){updatePersonalityEditorState("Cannot save: Top K, model context target, maximum reply tokens, conversation context and pending-reply limit must be whole numbers.");return;}
  personalitySaveBusy=true;updatePersonalityEditorState();
  try{
   await api("/api/v1/settings",{method:"POST",body:JSON.stringify(payload)});
   savedPersonalityEditor=snapshot;
-  updatePersonalityEditorState("Saved personality and global response defaults. Per-model overrides remain separate.");
+  updatePersonalityEditorState("Saved personality, global response defaults, conversation context and reply queue limits. Per-model overrides remain separate.");
  }catch(error){updatePersonalityEditorState("Save failed: "+error.message+" Your edits were retained.");}
  finally{personalitySaveBusy=false;updatePersonalityEditorState($("personality-edit-state").textContent);}
 };
