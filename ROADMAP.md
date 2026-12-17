@@ -250,11 +250,9 @@ The dashboard previously fetched the asynchronous capability snapshot only once.
 - [x] Preserve each existing section, element ID, tab/tabpanel contract, API endpoint, setting key and action handler; the redesign is presentation/layout only.
 - [ ] Verify desktop, tablet and mobile rendering and all System controls in the browser. No tests, deployment or runtime changes performed for this UI commit.
 
-This roadmap tracks **LocalCast AI**, a self-hosted streaming companion with local AI inference, Streamer.bot integration and a configurable character identity. Johnny 5-inspired character content remains an optional character choice, not the product brand.
+This roadmap tracks **LocalCast AI**, a self-hosted streaming companion with local AI inference, Streamer.bot integration and an original, owner-configurable character identity. The default profile is **Companion**; no film-franchise persona is part of the current product. Historical migration notes may mention retired identity values where needed to explain upgrades.
 
-The aim is to capture the spirit of Johnny 5—curiosity, enthusiasm, wit and eccentricity—while creating an original character rather than copying film dialogue.
-
-**Project repository:** [Ollama-streamerbot-interface](https://github.com/fabianvdbussche-star/Ollama-streamerbot-interface)  
+**Project repository:** [Ollama-streamerbot-interface](https://github.com/Devills-Hill/Ollama-streamerbot-interface)  
 **Status key:** [ ] planned · [x] completed  
 **Historical V1 roadmap completion: 98.24% (447/455 checklist items complete; V1.1 has its own separate validation checklist).**
 **V1.1 implementation:** The complete development checklist, including the Finvista-inspired responsive System workspace redesign, including the CPU-only fallback profile and event-specific reactions/tooltips, is implemented on `develop`. Regression coverage is present but has not been executed. Only the V1.1 validation/acceptance checklist remains; V1.1 has not been merged to `main` and is deployed only to the operator's test installation. See [ROADMAP_V1.1.md](ROADMAP_V1.1.md) for the remaining validation checklist.
