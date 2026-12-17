@@ -126,7 +126,7 @@ async function refreshModelParameters(){
   $("model-parameters-model").textContent=result.model?"Active model: "+result.model+" · declared context: "+(result.context_limit||"unknown"):"No active model selected.";
   renderModelParameterEditState("Loaded "+Object.keys(parameters).length+" saved model-specific override(s). Blank fields inherit global settings.");
  }catch(error){announceStatus("model-parameters-status","Model parameters unavailable: "+error.message+" The current editor contents were retained.")}
- finally{modelParametersLoading=false;renderModelParameterEditState()}
+ finally{modelParametersLoading=false;const current=$("model-parameters-status").textContent;renderModelParameterEditState(current)}
 }
 $("model-parameters-save").disabled=true;
 $("model-parameters-refresh").onclick=refreshModelParameters;
@@ -143,7 +143,7 @@ $("model-parameters-save").onclick=async()=>{
   if(submitted!==JSON.stringify(readModelParameterEditor())){renderModelParameterEditState("Save completed for the submitted values. Newer edits made during the save remain unsaved.");return}
   renderModelParameterEditState("Saved "+Object.keys(saved).length+" model override(s) for "+result.model+". Blank fields inherit global settings.");
  }catch(error){renderModelParameterEditState("Could not confirm model override save: "+error.message+" Your editor contents were retained.")}
- finally{modelParametersSaving=false;renderModelParameterEditState()}
+ finally{modelParametersSaving=false;const current=$("model-parameters-status").textContent;renderModelParameterEditState(current)}
 };
 $("model-parameters-reset").onclick=async()=>{
  if(!await window.LocalCastUI.confirmAction("Clear all saved overrides for the active model? This immediately restores global inference defaults for the next inference."))return;
