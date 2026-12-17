@@ -454,7 +454,8 @@ $("action-cooldown").addEventListener("input",()=>updateActionSettingsSaveState(
 $("action-cooldown").addEventListener("change",()=>updateActionSettingsSaveState());
 $("action-settings-save").onclick=async()=>{
  if(savedActionSettings===null||currentActionSettings()===savedActionSettings)return;
- const submitted=currentActionSettings(),snapshot=JSON.parse(submitted),allowlist=JSON.parse(snapshot.action_allowlist_json);
+ const submitted=currentActionSettings(),snapshot=JSON.parse(submitted);let allowlist=[];
+ try{allowlist=JSON.parse(snapshot.action_allowlist_json)}catch(error){updateActionSettingsSaveState("The action allowlist JSON is invalid: "+error.message);return}
  if(!Array.isArray(allowlist)||allowlist.some(id=>typeof id!=="string"||!id.trim())){updateActionSettingsSaveState("The action allowlist must contain only non-empty action IDs.");return}
  if(!Number.isInteger(snapshot.action_cooldown_seconds)||snapshot.action_cooldown_seconds<1||snapshot.action_cooldown_seconds>3600){updateActionSettingsSaveState("Action cooldown must be a whole number from 1 to 3600 seconds.");return}
  actionSettingsSaveBusy=true;updateActionSettingsSaveState("Saving action allowlist and cooldown settings…");
