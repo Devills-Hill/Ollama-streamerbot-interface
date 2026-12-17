@@ -1,3 +1,8 @@
+### December 17, 2026 — Reconcile and complete 33-workspace source review
+
+- [x] Correct the UI roadmap inventory from 32 to 33 actual workspace panels and matching unique navigation targets.
+- [x] Complete the source-level result-state and shared-design review across all 33 destinations; visual and assistive-technology acceptance remains explicitly deferred.
+
 ### December 17, 2026 — Feature-module and duplicate-copy cleanup
 
 - [x] Event catalog/category and model/live-telemetry result renderers now validate and commit complete views transactionally.
