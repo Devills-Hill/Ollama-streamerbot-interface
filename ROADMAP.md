@@ -2598,3 +2598,11 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 - [x] Keep queue consumption, deduplication, generation guards, stream state changes, queue drains, context updates, reactions and chat processing in the production runtime.
 - [x] Add focused route contract coverage without executing it.
 - [ ] Continue separating production event payload interpretation and dispatch policy from stateful runtime orchestration. Testing remains postponed.
+
+### December 17, 2026 — Production chat payload parser
+
+- [x] Extract message text, reply metadata and chatter-object fallback parsing into `headless_chat_payload.py`.
+- [x] Preserve Streamer.bot field precedence and whitespace normalization.
+- [x] Keep internal/test filtering, session checks, activity tracking, viewer memory, transcript persistence and reply queueing in the runtime.
+- [x] Add focused payload contract coverage without executing it.
+- [ ] Continue separating production chat trigger and viewer-identity interpretation from stateful event orchestration. Testing remains postponed.
