@@ -1,3 +1,9 @@
+## Unreleased — v1.1 independent status refreshes
+
+- Runtime status and model-download status now refresh independently; a model-download endpoint failure no longer overwrites a successful runtime snapshot.
+- Network allowlist and OBS connection refreshes validate response data before updating their editors and retain previous values on malformed responses.
+- Dashboard asset version: `20261217-45`.
+
 ## Unreleased — v1.1 serialized outbound permission checks
 
 - Durable settings changes now share the outbound-effect lock with public chat delivery. The runtime re-reads current chat-output, destination, Offline Test Mode, proactive and event On/React permissions immediately before each public message chunk.
