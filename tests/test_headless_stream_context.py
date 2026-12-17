@@ -28,3 +28,13 @@ def test_topic_output_is_unique_and_bounded():
 def test_empty_and_non_string_inputs_are_safe():
     assert extract_stream_topics("") == []
     assert extract_stream_topics(None) == []
+
+
+def test_stream_event_labels_are_sanitized_and_bounded():
+    from headless_stream_context import sanitize_stream_event_label
+
+    assert sanitize_stream_event_label("Twitch / user", "Follow Event!") == ("Twitchuser", "FollowEvent")
+    source, event_type = sanitize_stream_event_label("S" * 40, "E" * 80)
+    assert source == "S" * 24
+    assert event_type == "E" * 48
+    assert sanitize_stream_event_label("", "") == ("", "")
