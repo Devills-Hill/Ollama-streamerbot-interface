@@ -1,3 +1,10 @@
+### December 17, 2026 — Proactive-message policy extraction
+
+- [x] Move the pure proactive-message eligibility decision into `proactive_policy.py`; keep the legacy runtime method as a compatibility delegate.
+- [x] Preserve the existing connection, live-stream, queue, reply, quiet-period, chat-pace, viewer-conversation, cooldown and hourly-cap gates in one independently reviewable policy.
+- [x] Add focused policy contract coverage without executing it.
+- [ ] Continue separating event policy and runtime orchestration, then migrate remaining compatibility callers. No tests, builds, browser checks or deployments were run.
+
 ### December 17, 2026 — Further runtime decomposition and persona consistency
 
 - [x] Extract anonymous rolling chat-pace aggregation into `chat_rhythm.py`; the legacy runtime now delegates timestamp pruning and pace snapshots while retaining its current lock/queue ownership.
