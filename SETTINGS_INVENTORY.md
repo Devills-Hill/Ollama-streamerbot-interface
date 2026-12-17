@@ -232,3 +232,8 @@ Dashboard CPU utilisation and DRAM usage are collected by the isolated host GPU-
 ### Host telemetry API contract
 
 The backend allowlists host CPU and DRAM percentage/size fields and only the `live`, `stale`, `warming_up` and `unavailable` metric states. It validates numeric ranges, finite values, sample ages and timestamps; unknown collector fields are not forwarded. Missing system metrics are returned as unavailable rather than omitted. The host collector remains the source of truth; backend validation does not infer or fabricate missing measurements.
+
+
+### V1.2 per-model inference editor save state
+
+Models & hardware → Model inference overrides now distinguishes saved values from local edits. Save is disabled until a loaded editor has changes; reloading confirms before discarding them; failed reads/saves retain the current editor; and edits made while a load/save is in flight are not overwritten. Clear overrides is an explicit confirmed operation and is considered complete only after the API confirms an empty override set. Blank fields continue to inherit global inference settings.
