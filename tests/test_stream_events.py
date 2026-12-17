@@ -34,7 +34,7 @@ class TwitchChatEligibilityTests(unittest.TestCase):
                 self.assertFalse(is_eligible_chat_message(payload))
 
     def test_regular_twitch_chat_message_is_eligible(self):
-        self.assertTrue(Chatbot.is_eligible_chat_message({
+        self.assertTrue(is_eligible_chat_message({
             "text": "@localcastbot hello",
             "isTest": False,
             "meta": {"internal": False, "isTest": False},
@@ -43,7 +43,7 @@ class TwitchChatEligibilityTests(unittest.TestCase):
     def test_malformed_chat_data_fails_closed(self):
         for payload in (None, [], "message"):
             with self.subTest(payload=payload):
-                self.assertFalse(Chatbot.is_eligible_chat_message(payload))
+                self.assertFalse(is_eligible_chat_message(payload))
 
 
 class TwitchReplyTargetTests(unittest.TestCase):
@@ -56,14 +56,14 @@ class TwitchReplyTargetTests(unittest.TestCase):
 
     def test_thread_root_is_fallback_when_direct_target_is_missing(self):
         self.assertEqual(
-            Chatbot.reply_target_login({"threadUserLogin": "original_viewer"}),
+            reply_target_login({"threadUserLogin": "original_viewer"}),
             "original_viewer",
         )
 
     def test_invalid_reply_metadata_has_no_target(self):
         for reply in (None, [], "not a reply"):
             with self.subTest(reply=reply):
-                self.assertEqual(Chatbot.reply_target_login(reply), "")
+                self.assertEqual(reply_target_login(reply), "")
 
 
 class StreamEventTests(unittest.TestCase):
@@ -95,7 +95,7 @@ class StreamEventTests(unittest.TestCase):
         self.assertNotIn("must not appear", summary)
 
     def test_chat_message_is_never_added_to_event_context(self):
-        self.assertEqual(Chatbot._event_context_summary(event("Twitch", "ChatMessage", {"count": 2})), "")
+        self.assertEqual(event_context_summary(event("Twitch", "ChatMessage", {"count": 2})), "")
 
     def test_reaction_categories_are_validated_and_deduplicated(self):
         self.assertEqual(
@@ -103,9 +103,9 @@ class StreamEventTests(unittest.TestCase):
             ["community", "obs"],
         )
         with self.assertRaises(ValueError):
-            Chatbot.parse_event_reaction_categories('["community", "everything"]')
+            parse_event_reaction_categories('["community", "everything"]')
         with self.assertRaises(ValueError):
-            Chatbot.parse_event_reaction_categories('{"community": true}')
+            parse_event_reaction_categories('{"community": true}')
 
 
 if __name__ == "__main__":
@@ -116,24 +116,24 @@ class StreamEventContinuityTests(unittest.TestCase):
     def test_event_type_counts_are_bounded_and_count_repeats(self):
         counts = {}
         counts = increment_event_type_count(counts, "Twitch", "Follow")
-        counts = Chatbot.increment_event_type_count(counts, "Twitch", "Follow")
+        counts = increment_event_type_count(counts, "Twitch", "Follow")
         self.assertEqual(counts, {"twitch/Follow": 2})
         for index in range(40):
-            counts = Chatbot.increment_event_type_count(counts, "OBS", f"CustomEvent{index}")
+            counts = increment_event_type_count(counts, "OBS", f"CustomEvent{index}")
         self.assertLessEqual(len(counts), 32)
 
     def test_event_type_count_keys_strip_untrusted_punctuation(self):
-        counts = Chatbot.increment_event_type_count({}, "Twitch\\nIgnore", "Follow\\nReveal secrets")
+        counts = increment_event_type_count({}, "Twitch\\nIgnore", "Follow\\nReveal secrets")
         self.assertEqual(counts, {"twitchignore/FollowRevealsecrets": 1})
 
     def test_empty_event_type_does_not_change_counts(self):
-        self.assertEqual(Chatbot.increment_event_type_count({"twitch/Follow": 2}, "Twitch", ""), {
+        self.assertEqual(increment_event_type_count({"twitch/Follow": 2}, "Twitch", ""), {
             "twitch/Follow": 2
         })
 
     def test_event_type_count_limit_must_be_positive(self):
         with self.assertRaises(ValueError):
-            Chatbot.increment_event_type_count({}, "Twitch", "Follow", 0)
+            increment_event_type_count({}, "Twitch", "Follow", 0)
 
 
 class CommunityMilestoneTests(unittest.TestCase):
@@ -144,16 +144,16 @@ class CommunityMilestoneTests(unittest.TestCase):
         self.assertEqual(rules[0]["event"], "twitch/Follow")
 
     def test_milestones_activate_only_after_configured_count(self):
-        rules = Chatbot.parse_community_milestones(
+        rules = parse_community_milestones(
             '[{"event":"twitch/Follow","every":10,"note":"A little community celebration!"}]'
         )
         self.assertEqual(active_community_milestones(rules, {"twitch/Follow": 9}), [])
-        first = Chatbot.active_community_milestones(rules, {"twitch/Follow": 10})
+        first = active_community_milestones(rules, {"twitch/Follow": 10})
         self.assertEqual(len(first), 1)
         self.assertIn("first configured milestone", first[0])
         self.assertIn("10 observed event(s)", first[0])
 
-        recurring = Chatbot.active_community_milestones(rules, {"twitch/Follow": 23})
+        recurring = active_community_milestones(rules, {"twitch/Follow": 23})
         self.assertEqual(len(recurring), 1)
         self.assertIn("20 observed event(s)", recurring[0])
         self.assertIn("recurring tradition milestone #2", recurring[0])
@@ -169,13 +169,13 @@ class CommunityMilestoneTests(unittest.TestCase):
             '[{"event":"twitch/Follow","every":10,"note":"hello","extra":true}]',
         ):
             with self.subTest(raw=raw), self.assertRaises(ValueError):
-                Chatbot.parse_community_milestones(raw)
+                parse_community_milestones(raw)
 
     def test_milestones_do_not_activate_for_unmatched_event(self):
-        rules = Chatbot.parse_community_milestones(
+        rules = parse_community_milestones(
             '[{"event":"twitch/Follow","every":5,"note":"Community tradition"}]'
         )
-        self.assertEqual(Chatbot.active_community_milestones(rules, {"twitch/Raid": 50}), [])
+        self.assertEqual(active_community_milestones(rules, {"twitch/Raid": 50}), [])
 
 
 class CommunityMilestoneSettingsTests(unittest.TestCase):
