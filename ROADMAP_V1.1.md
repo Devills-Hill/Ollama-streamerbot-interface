@@ -1669,3 +1669,8 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Explain why Streamer.bot actions marked disabled cannot be selected.
 - [x] Add source-contract coverage; execution remains postponed.
 - [ ] Remaining disabled-control, semantic, contrast and operator/browser acceptance remain open.
+
+### December 17, 2026 — Safe stylesheet token migration
+
+- [x] Replace 16 repeated exact colour literals with existing `--ui-*` tokens without changing values or cascade order.
+- [ ] Remaining differing CSS selector variants still need a deliberate cascade consolidation and visual acceptance.
