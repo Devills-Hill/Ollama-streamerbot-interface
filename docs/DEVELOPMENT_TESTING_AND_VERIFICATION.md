@@ -452,10 +452,10 @@ nvidia-smi --query-gpu=name,uuid,memory.total,memory.used --format=csv
 
 Verify that:
 
-- The configured `NVIDIA_GPU_UUID` is the RTX 2070 SUPER.
-- The Quadro P4000 is not assigned to llama.cpp.
-- Docker can access the intended GPU.
-- No unexpected GPU UUID is configured in the Compose environment.
+- The GPU UUIDs selected in **Configuration → Hardware & inference** match the devices intended for inference.
+- Only those selected UUIDs are exposed to the llama.cpp container.
+- The separate telemetry monitor has utility-only access and does not receive CUDA compute access.
+- CPU-only mode exposes no inference GPU devices.
 
 Do not change GPU-layer settings simply to make a model start. First collect the llama.cpp logs, VRAM use and selected model/context configuration.
 
@@ -728,10 +728,10 @@ nvidia-smi
 
 ```bash
 nvidia-smi --query-gpu=name,uuid,memory.total,memory.used --format=csv
-grep '^NVIDIA_GPU_UUID=' .env
+docker compose exec -T backend python -c 'from pathlib import Path; from hardware_detection import read_hardware_settings; print(read_hardware_settings(Path("/data")))'
 ```
 
-Redact private configuration before sharing. The GPU UUID is not a password, but there is usually no need to publish it.
+Redact private configuration before sharing. Compare the inventory with the saved dashboard selection; redact host details before sharing diagnostic output.
 
 ### Streamer.bot connection problem
 
