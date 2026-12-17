@@ -52,6 +52,7 @@ from event_policy import (increment_event_type_count as update_event_type_counts
 from event_dispatch_policy import classify_incoming_event
 from chat_event_payload import parse_chat_event_payload
 from chat_trigger_policy import evaluate_chat_trigger
+from stream_session_lifecycle import handle_transport_disconnect, reset_stream_session_state as reset_session_state
 from llama_runtime import (build_model_evaluation_command, llama_chat_completion,
                          llama_response_text, llama_smoke_test)
 
@@ -1577,8 +1578,7 @@ class Chatbot(PersonalityEngine, StreamerBotProtocol, ViewerMemory):
 
     def _handle_transport_disconnect(self) -> None:
         """Invalidate queued/in-flight replies and clear session context on socket loss."""
-        self.reset_stream_session_state(False)
-        self.clear_chat_rhythm()
+        handle_transport_disconnect(self)
 
     def invalidate_pending_replies(self) -> int:
         """Invalidate in-flight generations and discard queued prompts from an old session."""
@@ -1606,20 +1606,7 @@ class Chatbot(PersonalityEngine, StreamerBotProtocol, ViewerMemory):
 
     def reset_stream_session_state(self, is_live: bool) -> None:
         """Reset all ephemeral conversation, stream, event and personality state at a lifecycle boundary."""
-        self.invalidate_pending_replies()
-        with self.context_lock:
-            self.context.clear()
-            self.stream_event_context.clear()
-            self.viewer_event_context.clear()
-            self.stream_event_counts.clear()
-            self.stream_event_type_counts.clear()
-            self.stream_topic_counts.clear()
-            self.stream_topic_threads.clear()
-            self.stream_question_threads.clear()
-            self.stream_topic_turn = 0
-            self.current_personality_state = "thoughtful"
-            self.personality_state_remaining_turns = 0
-            self.stream_is_live = bool(is_live)
+        reset_session_state(self, is_live)
 
     @staticmethod
     def is_eligible_chat_message(data: Any) -> bool:
