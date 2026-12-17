@@ -39,7 +39,7 @@ class DesktopRetirementTests(unittest.TestCase):
     def test_historical_audit_marks_compatibility_runtime_as_retired(self):
         audit = (ROOT / "docs" / "CODE_AUDIT_AND_COMPONENT_COMPLIANCE.md").read_text(encoding="utf-8")
         self.assertIn("`streamerbot_ai.py` is now a notice-only retired entrypoint", audit)
-        self.assertNotIn("remains temporarily as a headless compatibility module", audit.split("\n", 8)[0:8].__str__())
+        self.assertNotIn("remains temporarily as a headless compatibility module", audit.split("\n\n", 1)[0])
 
     def test_production_python_sources_do_not_import_retired_module(self):
         import re
