@@ -308,7 +308,7 @@ if [[ "$MODEL_AVAILABLE" -eq 1 ]]; then
   bash docker-apply-inference.sh
   LLAMA_HEALTHY=0
   for attempt in $(seq 1 150); do
-    HEALTH_STATUS="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' saint-nr5-llama 2>/dev/null || true)"
+    HEALTH_STATUS="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' localcast-ai-llama 2>/dev/null || true)"
     if [[ "$HEALTH_STATUS" == "healthy" ]]; then LLAMA_HEALTHY=1; break; fi
     if [[ "$HEALTH_STATUS" == "unhealthy" || "$HEALTH_STATUS" == "exited" || "$HEALTH_STATUS" == "dead" ]]; then break; fi
     sleep 2
