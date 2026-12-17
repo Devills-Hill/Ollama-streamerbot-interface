@@ -1,4 +1,11 @@
-> December 17, 2026 final v1.1 source-scope re-audit: reviewed every remaining unchecked item. No additional feature/source implementation item remains that can responsibly be closed without runtime evidence; outstanding items are browser/operator acceptance, automated regression execution, fresh-install/upgrade, backup/restore, live integrations, security/privacy and stability validation. These remain open and v1.1 is not declared production-ready. Testing remains deferred until explicitly resumed. No tests, builds, browser checks, deployments or GitHub Actions were run.
+### December 17, 2026 — Explain disabled inference controls and apply state
+
+- [x] Give the llama.cpp apply button an explicit accessible description for both pending and no-op states; clarify that applying affects llama.cpp only.
+- [x] Expand the shared hardware-control description so automatic tuning clearly explains why the manual inference fields are disabled and how to unlock them.
+- [x] Increment the dashboard asset cache version.
+- [ ] Continue the wider disabled-control, empty/loading/error-state and accessibility source audit. Browser, keyboard and screen-reader acceptance remains deferred; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
+> December 17, 2026 v1.1 source-scope re-audit: reviewed remaining unchecked items and continued small, safe accessibility/source corrections where they do not depend on visual or runtime acceptance. Outstanding release gates include browser/operator acceptance, automated regression execution, fresh-install/upgrade, backup/restore, live integrations, security/privacy and stability validation. These remain open and v1.1 is not declared production-ready. Testing remains deferred until explicitly resumed. No tests, builds, browser checks, deployments or GitHub Actions were run.
 
 - [x] Remove stale event-settings save/load references to controls now owned by Central Permissions and Guarded Actions; those pages are the sole editors.
 - [x] Consolidate duplicate navigation and setting editors: Hardware & inference has one navigation entry; central permissions own feature-enable toggles; advanced inventory marks dedicated-workspace settings read-only and links to their canonical editor; model-specific overrides are labelled distinctly from global defaults. Runtime acceptance remains pending.
