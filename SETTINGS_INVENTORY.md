@@ -237,3 +237,8 @@ The backend allowlists host CPU and DRAM percentage/size fields and only the `li
 ### V1.2 per-model inference editor save state
 
 Models & hardware → Model inference overrides now distinguishes saved values from local edits. Save is disabled until a loaded editor has changes; reloading confirms before discarding them; failed reads/saves retain the current editor; and edits made while a load/save is in flight are not overwritten. Clear overrides is an explicit confirmed operation and is considered complete only after the API confirms an empty override set. Blank fields continue to inherit global inference settings.
+
+
+### V1.2 automatic backup schedule editor save state
+
+System → Backup centre owns automatic backup scheduling. The editor tracks the saved enabled/frequency/retention values, disables unchanged saves, confirms before refresh discards edits, preserves edits across in-flight requests, and only reports persistence after the API confirms the exact submitted values. Backup-list refresh is ancillary and cannot change the schedule-save result. Scheduler cadence and verified-backup retention semantics are unchanged.
