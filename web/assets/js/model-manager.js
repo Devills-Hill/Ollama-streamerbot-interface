@@ -1,0 +1,102 @@
+/* Model discovery, GGUF downloads, active selection and per-model inference overrides. */
+window.LocalCastModelManager = (() => {
+ let api = null;
+ let $ = null;
+ let announceStatus = null;
+ let modelResults = [];
+ let modelFiles = [];
+ let selectedModelDetails = null;
+ let lastCompletedDownload = "";
+ function configure(dependencies) {
+  api = dependencies.api;
+  $ = dependencies.getElement;
+  announceStatus = dependencies.announceStatus;
+ }
+ function renderModelDownload(download){if(!download)return;const total=download.total||0;const done=download.downloaded||0;const active=download.status==="downloading"||download.status==="cancelling";$("model-progress").value=total?Math.min(100,done/total*100):0;announceStatus("model-download-status",download.status==="downloading"?`Downloading ${download.path} · ${(done/1048576).toFixed(1)} MiB / ${total?(total/1048576).toFixed(1)+" MiB":"unknown"}`:download.status==="cancelling"?`Cancelling ${download.path}… Waiting for the partial file to close safely.`:download.status==="completed"?`Completed: ${download.result}\nThe GGUF is ready below. Select it under Downloaded models and click Set as active model.`:download.status==="failed"?download.error:download.status==="cancelled"?"Download cancelled; a valid partial file is retained for resume.":download.status);$("model-cancel").disabled=download.status!=="downloading";$("model-download").disabled=active||!selectedModelDetails||selectedModelDetails.access!=="public"||!modelFiles.length;const downloadHelp=active?"A download is already in progress. Wait for it to finish or cancel it before starting another.":!selectedModelDetails?"Inspect a public repository and select a GGUF file to enable downloading.":selectedModelDetails.access!=="public"?"This repository is not public. The dashboard downloader only downloads public GGUF repositories.":!modelFiles.length?"Choose a GGUF file from this public repository before downloading.":"A GGUF file is selected from a public repository. You can start the download.";$("model-download-help").textContent=downloadHelp;$("hf-direct-download").disabled=active;if(download.status==="completed"&&download.result&&download.result!==lastCompletedDownload){lastCompletedDownload=download.result;refreshModelFiles()}}
+ async function searchModels(){try{selectedModelDetails=null;modelFiles=[];$("model-download").disabled=true;$("model-download-help").textContent="Choose and inspect a public repository, then select a GGUF file to enable downloading.";const result=await api("/api/v1/models/search?q="+encodeURIComponent($("model-search").value.trim()));modelResults=result.models||[];$("model-results").innerHTML="";modelResults.forEach((item,index)=>{const option=document.createElement("option");option.value=String(index);option.textContent=item.id;$("model-results").appendChild(option)});$("model-details").textContent=modelResults.length?"Choose a repository and inspect it.":"No GGUF repositories found."}catch(e){$("model-details").textContent=e.message}}
+async function startDirectUrlDownload(url){
+ const reference=(url||$("hf-direct-url").value).trim();
+ if(!reference){$("model-details").textContent="Paste a direct Hugging Face .gguf URL first.";return}
+ $("model-details").textContent="Starting direct GGUF download…";
+ try{
+  const result=await api("/api/v1/models/download-url",{method:"POST",body:JSON.stringify({url:reference})});
+  renderModelDownload(result.download);
+ }catch(e){$("model-details").textContent="Direct download failed: "+e.message}
+}
+async function inspectModel(){
+ const reference=$("model-search").value.trim();
+ if(/^https:\/\/huggingface\.co\//i.test(reference)){
+  const parts=new URL(reference).pathname.split("/").filter(Boolean);
+  if(parts.length>=5&&parts[2]==="resolve"&&parts.slice(4).join("/").toLowerCase().endsWith(".gguf")){
+   await startDirectUrlDownload(reference);return;
+  }
+ }
+ selectedModelDetails=null;modelFiles=[];$("model-download").disabled=true;$("gguf-files").innerHTML="<option value=\"\">Inspect a repository first</option>";$("model-suitability").textContent="";$("model-details").textContent="Inspecting repository…";
+ try{
+  const reference=$("model-search").value.trim();let repoReference="",fileHint="";
+  if(/^https:\/\/huggingface\.co\//i.test(reference)){
+   const parsed=new URL(reference);
+   if(parsed.hostname.toLowerCase()!=="huggingface.co"||parsed.search||parsed.hash)throw new Error("Use a clean Hugging Face model or GGUF file URL without query parameters.");
+   const parts=parsed.pathname.split("/").filter(Boolean).map(decodeURIComponent);
+   if(parts.length===2)repoReference=parts.join("/");
+   else if(parts.length>=5&&(parts[2]==="resolve"||parts[2]==="blob")&&parts.slice(4).join("/").toLowerCase().endsWith(".gguf")){
+    repoReference=parts.slice(0,2).join("/");fileHint=parts.slice(4).join("/");
+   }else throw new Error("Paste a model page URL or direct GGUF file URL (…/resolve/revision/file.gguf).");
+  }else if(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}\/[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$/.test(reference))repoReference=reference;
+  else {const selected=modelResults[Number($("model-results").value)];repoReference=selected&&selected.id||""}
+  if(!repoReference)throw new Error("Paste a Hugging Face model URL or choose a search result.");
+  const result=await api("/api/v1/models/details",{method:"POST",body:JSON.stringify({repo_id:repoReference})});
+  selectedModelDetails=result.details;modelFiles=result.files||[];$("model-details").textContent=JSON.stringify(result.details,null,2);$("gguf-files").innerHTML="";
+  modelFiles.forEach((file,index)=>{const option=document.createElement("option");option.value=String(index);const size=file.size?(file.size/1073741824).toFixed(2)+" GiB":"size unknown";option.textContent=file.path+" · "+size+" · "+file.suitability.level;$("gguf-files").appendChild(option)});
+  if(fileHint){const index=modelFiles.findIndex(file=>file.path===fileHint);if(index<0)throw new Error("That GGUF path was not found in the repository's current file listing. Inspect the repository and select the file manually.");$("gguf-files").value=String(index)}
+  showSelectedModel();if(fileHint)$("model-details").textContent+="\n\nDirect GGUF link recognized. Matching file selected: "+fileHint;
+  renderModelDownload(await api("/api/v1/models/download").then(x=>x.download))
+ }catch(e){$("model-details").textContent="Repository inspection failed: "+e.message;$("model-download").disabled=true;$("model-download-help").textContent="Repository inspection failed. Review the error above before trying again."}
+}function showSelectedModel(){const file=modelFiles[Number($("gguf-files").value)];if(!file){$("model-suitability").textContent="No GGUF files available.";$("model-download").disabled=true;$("model-download-help").textContent="Choose a repository and a GGUF file before downloading.";return}const fit=file.suitability;$("model-suitability").textContent=JSON.stringify(fit,null,2);const publicRepository=selectedModelDetails&&selectedModelDetails.access==="public";$("model-download").disabled=!publicRepository;$("model-download-help").textContent=!publicRepository?"This repository is not public. The dashboard downloader only downloads public GGUF repositories.":"A GGUF file is selected from a public repository. You can start the download."}
+async function beginModelDownload(){try{const file=modelFiles[Number($("gguf-files").value)];if(!file||!selectedModelDetails)throw new Error("Inspect a repository and choose a GGUF file.");const result=await api("/api/v1/models/download",{method:"POST",body:JSON.stringify({repo_id:selectedModelDetails.id,path:file.path,revision:file.revision,size:file.size,sha256:file.sha256})});renderModelDownload(result.download)}catch(e){announceStatus("model-download-status",e.message)}}
+async function cancelModelDownload(){try{await api("/api/v1/models/cancel",{method:"POST",body:"{}"})}catch(e){announceStatus("model-download-status",e.message)}}
+async function refreshModelParameters(){
+ try{
+  const result=await api("/api/v1/models/parameters");$("model-parameters-model").textContent=result.model?"Active model: "+result.model+" · declared context: "+(result.context_limit||"unknown"):"No active model selected.";
+  const fields={temperature:"model-param-temperature",top_p:"model-param-top-p",top_k:"model-param-top-k",repeat_penalty:"model-param-repeat-penalty",num_ctx:"model-param-num-ctx",num_predict:"model-param-num-predict",inference_timeout:"model-param-timeout"};
+  const globals={temperature:"temperature",top_p:"top-p",top_k:"top-k",repeat_penalty:"repeat-penalty",num_ctx:"num-ctx",num_predict:"num-predict",inference_timeout:"inference-timeout"};
+  Object.entries(fields).forEach(([key,id])=>{const input=$(id);input.value=result.parameters[key]??"";input.placeholder="Global: "+($(globals[key]).value||"default")});
+  announceStatus("model-parameters-status","Loaded "+Object.keys(result.parameters).length+" model-specific override(s). Blank fields inherit global settings.");
+ }catch(error){announceStatus("model-parameters-status","Model parameters unavailable: "+error.message)}
+}
+$("model-parameters-refresh").onclick=refreshModelParameters;
+$("model-parameters-save").onclick=async()=>{
+ const values={temperature:"model-param-temperature",top_p:"model-param-top-p",top_k:"model-param-top-k",repeat_penalty:"model-param-repeat-penalty",num_ctx:"model-param-num-ctx",num_predict:"model-param-num-predict",inference_timeout:"model-param-timeout"};
+ const params={};
+ Object.entries(values).forEach(([key,id])=>{const value=$(id).value;if(value!=="")params[key]=Number(value)});
+ try{const result=await api("/api/v1/models/parameters",{method:"POST",body:JSON.stringify({parameters:params})});announceStatus("model-parameters-status","Saved "+Object.keys(result.parameters).length+" model override(s) for "+result.model+".");await refreshModelParameters()}
+ catch(error){announceStatus("model-parameters-status","Model overrides were not saved: "+error.message)}
+};
+$("model-parameters-reset").onclick=async()=>{
+ if(!await window.LocalCastUI.confirmAction("Clear all overrides for the active model and use global inference defaults?"))return;
+ try{await api("/api/v1/models/parameters",{method:"POST",body:JSON.stringify({parameters:{}})});await refreshModelParameters();announceStatus("model-parameters-status","Model-specific overrides cleared.")}
+ catch(error){announceStatus("model-parameters-status","Could not clear model overrides: "+error.message)}
+};
+async function refreshModelFiles(){
+ try{
+  const result=await api("/api/v1/models/files");const select=$("model-library");select.innerHTML="";
+  const fallback=document.createElement("option");fallback.value="";fallback.textContent="Use MODEL_FILE from .env";select.appendChild(fallback);
+  (result.models||[]).forEach(model=>{const option=document.createElement("option");option.value=model.path;option.textContent=model.path+" · "+(model.size/1073741824).toFixed(2)+" GiB";select.appendChild(option)});
+  select.value=result.selection||"";
+  announceStatus("model-selection-status",result.selection?"Selected for next startup: "+result.selection:"No dashboard selection. docker-up.sh will use MODEL_FILE from .env.");
+  if(result.selection&&!Array.from(select.options).some(option=>option.value===result.selection))$("model-selection-status").textContent+="\nThe saved selection is not currently present in the models volume; choose another file or clear the selection.";
+ }catch(e){announceStatus("model-selection-status",e.message)}
+}
+async function setActiveModel(){
+ try{
+  const result=await api("/api/v1/models/select",{method:"POST",body:JSON.stringify({path:$("model-library").value})});
+  announceStatus("model-selection-status",result.selection?"Selected for next startup: "+result.selection+"\nRun bash docker-up.sh to load it. The current model is not interrupted.":"Selection cleared. The next startup will use MODEL_FILE from .env.");
+  await refreshModelParameters();
+ }catch(e){announceStatus("model-selection-status",e.message)}
+}
+ return Object.freeze({
+  configure, renderDownload: renderModelDownload, searchModels, startDirectUrlDownload,
+  inspectModel, showSelectedModel, beginModelDownload, cancelModelDownload,
+  refreshModelParameters, refreshModelFiles, setActiveModel
+ });
+})();
