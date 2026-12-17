@@ -1,3 +1,9 @@
+### December 17, 2026 — Lock event reactions to the active character card
+
+- [x] Add a headless-runtime regression that verifies event generation loads the active persisted character profile and includes its guidance in the model's system prompt.
+- [x] Keep the event prompt on the shared character/personality builder rather than introducing a separate event-only identity.
+- [ ] Execute the focused character/event tests and full suite; live edit-card-then-trigger-event acceptance remains an operator check. No GitHub Actions used.
+
 ### December 17, 2026 — Commit event cooldowns only after successful delivery
 
 - [x] Reserve each source/event pair while its reaction is in flight so simultaneous duplicate deliveries cannot start overlapping model generations.
