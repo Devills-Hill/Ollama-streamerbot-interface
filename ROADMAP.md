@@ -1,3 +1,5 @@
+> December 17, 2026 capability renderer hardening: tolerate incomplete discovery metadata by providing safe title/state fallbacks, normalising missing dependency arrays and routing missing control destinations to System instead of throwing during inventory rendering. Static source correction only; automated/browser acceptance remains deferred.
+
 ### December 17, 2026 — Preserve verified backup inventory during refresh
 
 - [x] Expose backup-list retrieval with `aria-busy` and prevent overlapping list refreshes.
