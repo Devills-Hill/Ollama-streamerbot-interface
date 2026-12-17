@@ -2630,3 +2630,11 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 - [x] Rename the exported analytics CSV to LocalCast AI branding while retaining browser storage keys and Docker/container/volume identifiers that are required for existing installations.
 - [x] Document the optional command client's preferred `LOCALCAST_API_URL` / `LOCALCAST_API_TOKEN` variables and legacy fallback names.
 - [ ] Continue auditing compatibility identifiers and remaining operator-facing surfaces. No tests, builds, browser checks or deployments were run.
+
+### December 17, 2026 — Legacy compatibility cleanup follow-through
+
+- [x] Normalise the retired desktop personality preset to `Balanced companion` during the one-time desktop settings import; unsupported preset values are discarded.
+- [x] Remove the obsolete film-reference selector, recent-reference state and prompt injection from the production headless runtime; keep the owner-configured character profile as the sole persona source.
+- [x] Rename the web application logger to `localcast-ai-web`.
+- [x] Add source-contract coverage for migration normalisation, removal of the production film-reference path and logger identity. Tests remain unexecuted.
+- [ ] Continue reviewing compatibility-only modules and infrastructure identifiers; retain identifiers required for existing Docker volumes/containers until a deliberate migration path exists. Testing, builds and browser checks remain postponed.
