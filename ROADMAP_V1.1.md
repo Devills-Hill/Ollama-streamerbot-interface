@@ -1,3 +1,10 @@
+### December 17, 2026 — Keep hardware identifiers out of diagnostics summaries
+
+- [x] Replace raw desired/applied inference settings in diagnostic output with an allowlisted tuning summary.
+- [x] Retain useful mode, context, CPU-thread, GPU-layer and parallel values while excluding selected GPU UUIDs and unknown fields.
+- [x] Extend diagnostics privacy regression coverage to desired and applied GPU assignments.
+- [ ] Execute diagnostics tests and inspect a real exported diagnostics report; privacy acceptance remains pending. No GitHub Actions used.
+
 ### December 17, 2026 — Bound and harden dashboard diagnostics
 
 - [x] Limit audit-event diagnostics to the final 256 KiB of the audit log rather than rescanning an unbounded history on every diagnostics refresh.
