@@ -1064,33 +1064,37 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             return
         category = self._event_category(event_type)
         now = time.monotonic()
-        cooldown = self._bounded_int_setting(settings, "event_reaction_cooldown_seconds", 10, 1, 86400)
-        cap = self._bounded_int_setting(settings, "event_reaction_max_per_hour", 20, 0, 60)
+        # Per-event cooldowns: zero means no delay. No global hourly cap.
+        cooldowns = settings.get("event_reaction_cooldowns_json", "{}")
+        try:
+            cooldown_map = json.loads(cooldowns) if isinstance(cooldowns, str) else cooldowns
+        except (TypeError, ValueError):
+            cooldown_map = {}
+        if not isinstance(cooldown_map, dict):
+            cooldown_map = {}
+        source_key = next((key for key in cooldown_map if isinstance(key, str) and key.casefold() == source.casefold()), None)
+        source_values = cooldown_map.get(source_key, {}) if source_key else {}
+        if not isinstance(source_values, dict):
+            source_values = {}
+        event_setting_key = next((key for key in source_values if isinstance(key, str) and key.casefold() == event_type.casefold()), None)
+        raw_cooldown = source_values.get(event_setting_key, 0) if event_setting_key else 0
+        try:
+            cooldown = int(raw_cooldown)
+        except (TypeError, ValueError, OverflowError):
+            cooldown = 0
+        if isinstance(raw_cooldown, bool) or not 0 <= cooldown <= 86400:
+            cooldown = 0
         with self._lock:
             if expected_generation is not None and expected_generation != self.session_generation:
                 return
-            self.event_reaction_times = [stamp for stamp in self.event_reaction_times if now - stamp < 3600]
             event_key = event_reaction_cooldown_key(source, event_type)
-            # Streamer.bot can emit a pre-ad-break warning and a separate ad-start
-            # event for the same break. Treat both as one event family and retain
-            # the reservation long enough to span the five-minute warning window.
-            effective_cooldown = max(cooldown, 600) if event_key.endswith("/adbreak") else cooldown
             last_event_reaction = self.event_reaction_last_by_key.get(event_key, 0.0)
-            if cap == 0:
-                self._log(f"Event reaction skipped for {source}.{event_type}: hourly reaction limit is set to zero.")
-                return
-            if last_event_reaction and now - last_event_reaction < effective_cooldown:
-                remaining = max(1, int(effective_cooldown - (now - last_event_reaction)))
+            if cooldown > 0 and last_event_reaction and now - last_event_reaction < cooldown:
+                remaining = max(1, int(cooldown - (now - last_event_reaction)))
                 self._log(f"Event reaction skipped for {source}.{event_type}: event cooldown has {remaining}s remaining.")
                 return
-            if len(self.event_reaction_times) >= cap:
-                self._log(
-                    f"Event reaction skipped for {source}.{event_type}: hourly limit reached "
-                    f"({len(self.event_reaction_times)}/{cap})."
-                )
-                return
-            self.event_reaction_times.append(now)
-            self.event_reaction_last_by_key[event_key] = now
+            if cooldown > 0:
+                self.event_reaction_last_by_key[event_key] = now
             generation = self.session_generation
 
         def send() -> None:
