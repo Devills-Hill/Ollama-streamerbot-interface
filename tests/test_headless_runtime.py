@@ -1012,6 +1012,34 @@ class HeadlessRuntimeTests(unittest.TestCase):
         with self.assertRaises(PermissionError):
             runtime.execute_allowed_action("safe-action-id", "RUN safe-action-id")
 
+
+    def test_action_permission_revoked_before_outbound_boundary_blocks_request(self):
+        runtime = self.make_runtime()
+        allowed = {
+            "action_execution_enabled": True,
+            "action_allowlist_json": '["safe-action-id"]',
+            "action_cooldown_seconds": 60,
+        }
+        revoked = allowed | {"action_execution_enabled": False}
+        snapshots = iter((allowed, allowed, revoked))
+        runtime.settings_provider = lambda: next(snapshots)
+        runtime.capability_status = "ready"
+        runtime.capabilities = {
+            "GetActions": {"status": "ok", "actions": [
+                {"id": "safe-action-id", "name": "Harmless test", "enabled": True},
+            ]},
+        }
+        runtime.connection = Mock()
+        runtime.connection.connected = threading.Event()
+        runtime.connection.connected.set()
+
+        with self.assertRaisesRegex(PermissionError, "disabled before the action could be sent"):
+            runtime.execute_allowed_action("safe-action-id", "RUN safe-action-id")
+
+        runtime.connection.request.assert_not_called()
+        self.assertNotIn("safe-action-id", runtime._actions_in_flight)
+
+
     def test_concurrent_action_requests_cannot_bypass_cooldown(self):
         runtime = self.make_runtime()
         settings = {
