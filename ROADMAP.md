@@ -1,3 +1,8 @@
+### December 17, 2026 — Retire the duplicate legacy overview surface
+
+- [x] Make the operational Dashboard the only visible overview destination; keep old status DOM hidden for compatibility with existing refresh routines.
+- [ ] Remove compatibility-only status DOM and refresh references after a dedicated static dependency review. See ROADMAP_V1.2.md. No tests/build/browser checks.
+
 ### December 17, 2026 — V1.2 legacy Overview routing correction
 
 - [x] Move Setup & recovery into the System workspace consistently in panel metadata and accessibility labelling.
