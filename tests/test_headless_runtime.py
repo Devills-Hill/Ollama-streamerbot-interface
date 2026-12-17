@@ -121,9 +121,9 @@ class HeadlessRuntimeTests(unittest.TestCase):
             "bot_login": "localcastbot",
             "stream_url": "ws://host.docker.internal:8080/",
             "event_reactions_enabled": True,
+            "stream_events_json": '{"Twitch":["ChatMessage","StreamOnline","StreamOffline","AdBreakStarting","Raid","Follow"],"OBS":["SceneChanged"]}',
+            "event_reaction_cooldowns_json": '{"Twitch":{"AdBreakStarting":1,"Raid":1,"Follow":1},"OBS":{"SceneChanged":1}}',
             "event_response_events_json": '{"Twitch":["AdBreakStarting"]}',
-            "event_reaction_cooldown_seconds": 1,
-            "event_reaction_max_per_hour": 5,
         }
         runtime = HeadlessChatbotRuntime(
             settings_provider=lambda: settings,
@@ -197,9 +197,9 @@ class HeadlessRuntimeTests(unittest.TestCase):
             "stream_url": "ws://host.docker.internal:8080/",
             "offline_mode": True,
             "event_reactions_enabled": True,
+            "stream_events_json": '{"Twitch":["ChatMessage","StreamOnline","StreamOffline","AdBreakStarting","Raid","Follow"],"OBS":["SceneChanged"]}',
+            "event_reaction_cooldowns_json": '{"Twitch":{"AdBreakStarting":1,"Raid":1,"Follow":1},"OBS":{"SceneChanged":1}}',
             "event_response_events_json": '{"OBS":["SceneChanged"]}',
-            "event_reaction_cooldown_seconds": 1,
-            "event_reaction_max_per_hour": 5,
         }
         runtime = HeadlessChatbotRuntime(
             settings_provider=lambda: settings,
@@ -234,7 +234,6 @@ class HeadlessRuntimeTests(unittest.TestCase):
             "bot_login": "localcastbot", "stream_url": "ws://host.docker.internal:8080/",
             "offline_mode": True, "event_reactions_enabled": True,
             "event_response_events_json": '{"OBS":["SceneChanged"]}',
-            "event_reaction_cooldown_seconds": 1, "event_reaction_max_per_hour": 5,
             "inference_timeout": 30, "num_predict": 90,
         }
         runtime = HeadlessChatbotRuntime(
@@ -1310,9 +1309,9 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime.stream_live.set()
         runtime.settings_provider = lambda: {
             "event_reactions_enabled": True,
+            "stream_events_json": '{"Twitch":["ChatMessage","StreamOnline","StreamOffline","AdBreakStarting","Raid","Follow"],"OBS":["SceneChanged"]}',
+            "event_reaction_cooldowns_json": '{"Twitch":{"AdBreakStarting":1,"Raid":1,"Follow":1},"OBS":{"SceneChanged":1}}',
             "event_response_events_json": "{}",
-            "event_reaction_cooldown_seconds": 120,
-            "event_reaction_max_per_hour": 2,
         }
         with patch.object(runtime, "_generate_event_reaction", return_value="Thanks for the follow!"), patch.object(runtime, "_send_runtime_message") as send:
             runtime._maybe_react_to_event("Twitch", "Follow")
@@ -1320,9 +1319,11 @@ class HeadlessRuntimeTests(unittest.TestCase):
             send.assert_not_called()
             runtime.settings_provider = lambda: {
                 "event_reactions_enabled": True,
+            "stream_events_json": '{"Twitch":["ChatMessage","StreamOnline","StreamOffline","AdBreakStarting","Raid","Follow"],"OBS":["SceneChanged"]}',
+            "event_reaction_cooldowns_json": '{"Twitch":{"AdBreakStarting":1,"Raid":1,"Follow":1},"OBS":{"SceneChanged":1}}',
+            "stream_events_json": '{"Twitch":["ChatMessage","StreamOnline","StreamOffline","AdBreakStarting","Raid","Follow"],"OBS":["SceneChanged"]}',
+            "event_reaction_cooldowns_json": '{"Twitch":{"AdBreakStarting":1,"Raid":1,"Follow":1},"OBS":{"SceneChanged":1}}',
                 "event_response_events_json": '{"twitch":["follow"]}',
-                "event_reaction_cooldown_seconds": 120,
-                "event_reaction_max_per_hour": 2,
             }
             runtime._maybe_react_to_event("Twitch", "Follow")
             for _ in range(20):
@@ -1338,9 +1339,9 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertFalse(runtime.stream_live.is_set())
         runtime.settings_provider = lambda: {
             "event_reactions_enabled": True,
+            "stream_events_json": '{"Twitch":["ChatMessage","StreamOnline","StreamOffline","AdBreakStarting","Raid","Follow"],"OBS":["SceneChanged"]}',
+            "event_reaction_cooldowns_json": '{"Twitch":{"AdBreakStarting":1,"Raid":1,"Follow":1},"OBS":{"SceneChanged":1}}',
             "event_response_events_json": '{"Twitch":["Raid"]}',
-            "event_reaction_cooldown_seconds": 1,
-            "event_reaction_max_per_hour": 5,
         }
         sent = threading.Event()
         with patch.object(runtime, "_generate_event_reaction", return_value="Welcome, AutonomousDonk and the crew!"), \
@@ -1357,9 +1358,9 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime.stream_state = "offline"
         runtime.settings_provider = lambda: {
             "event_reactions_enabled": True,
+            "stream_events_json": '{"Twitch":["ChatMessage","StreamOnline","StreamOffline","AdBreakStarting","Raid","Follow"],"OBS":["SceneChanged"]}',
+            "event_reaction_cooldowns_json": '{"Twitch":{"AdBreakStarting":1,"Raid":1,"Follow":1},"OBS":{"SceneChanged":1}}',
             "event_response_events_json": '{"Twitch":["Raid"]}',
-            "event_reaction_cooldown_seconds": 1,
-            "event_reaction_max_per_hour": 5,
         }
         with patch.object(runtime, "_generate_event_reaction", return_value="Welcome!"), \
              patch.object(runtime, "_send_runtime_message") as send:
@@ -1374,8 +1375,6 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime.stream_live.set()
         runtime.settings_provider = lambda: {
             "event_reactions_enabled": False,
-            "event_reaction_cooldown_seconds": 120,
-            "event_reaction_max_per_hour": 2,
         }
         send_done = __import__("threading").Event()
         with patch.object(runtime, "_generate_event_reaction", return_value="Thanks for the follow!"), patch.object(runtime, "_send_runtime_message", side_effect=lambda *args, **kwargs: send_done.set() or True) as send:
@@ -1383,9 +1382,11 @@ class HeadlessRuntimeTests(unittest.TestCase):
             self.assertFalse(send_done.wait(0.05))
             runtime.settings_provider = lambda: {
                 "event_reactions_enabled": True,
+            "stream_events_json": '{"Twitch":["ChatMessage","StreamOnline","StreamOffline","AdBreakStarting","Raid","Follow"],"OBS":["SceneChanged"]}',
+            "event_reaction_cooldowns_json": '{"Twitch":{"AdBreakStarting":1,"Raid":1,"Follow":1},"OBS":{"SceneChanged":1}}',
+            "stream_events_json": '{"Twitch":["ChatMessage","StreamOnline","StreamOffline","AdBreakStarting","Raid","Follow"],"OBS":["SceneChanged"]}',
+            "event_reaction_cooldowns_json": '{"Twitch":{"AdBreakStarting":1,"Raid":1,"Follow":1},"OBS":{"SceneChanged":1}}',
                 "event_response_events_json": '{"Twitch":["Follow"]}',
-                "event_reaction_cooldown_seconds": 120,
-                "event_reaction_max_per_hour": 2,
             }
             runtime._maybe_react_to_event("Twitch", "Follow")
             self.assertTrue(send_done.wait(1))
@@ -1397,10 +1398,10 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime.stream_live.set()
         runtime.settings_provider = lambda: {
             "event_reactions_enabled": True,
+            "stream_events_json": '{"Twitch":["ChatMessage","StreamOnline","StreamOffline","AdBreakStarting","Raid","Follow"],"OBS":["SceneChanged"]}',
+            "event_reaction_cooldowns_json": '{"Twitch":{"AdBreakStarting":1,"Raid":1,"Follow":1},"OBS":{"SceneChanged":1}}',
             "event_response_events_json": '{"Twitch":["Follow"]}',
             "event_reaction_categories_json": "[]",
-            "event_reaction_cooldown_seconds": 1,
-            "event_reaction_max_per_hour": 2,
         }
         send_done = __import__("threading").Event()
         with patch.object(runtime, "_generate_event_reaction", return_value="Thanks for the follow!"), patch.object(runtime, "_send_runtime_message", side_effect=lambda *args, **kwargs: send_done.set() or True) as send:
