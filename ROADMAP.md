@@ -1,3 +1,9 @@
+### December 17, 2026 — Transcript diagnostics extraction
+
+- [x] Move privacy-preserving transcript file-size diagnostics into `headless_chat_history.py`; keep the runtime wrapper and snapshot contract unchanged.
+- [x] Preserve symlink/non-regular-file rejection and the 100 MiB reporting cap; add source-level regression coverage for regular files and symlink inputs.
+- [ ] Execute the focused regression and runtime recovery checks only after testing is explicitly resumed.
+
 ### December 17, 2026 — Settings search combobox semantics
 
 - [x] Expose the global settings search input as a combobox with an explicit listbox popup relationship; retain the existing labelled listbox results container and keyboard focus model.
