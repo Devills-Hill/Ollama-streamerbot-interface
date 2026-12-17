@@ -36,7 +36,7 @@ from headless_chat_history import (
     chat_history_policy,
     decode_chat_history_tail,
 )
-from headless_stream_context import extract_stream_topics
+from headless_stream_context import extract_stream_topics, sanitize_stream_event_label
 from headless_connection_policy import evaluate_connection_status
 from headless_event_policy import (
     classify_event_route as classify_headless_event_route,
@@ -47,7 +47,8 @@ from headless_event_policy import (
     event_reaction_guidance as build_headless_event_reaction_guidance,
 )
 from headless_chat_payload import parse_chat_payload as parse_headless_chat_payload
-from headless_chat_identity import normalize_bot_login, normalize_chat_identity
+from headless_chat_identity import normalize_bot_login, normalize_chat_identity, reply_target_login as parse_reply_target_login
+from headless_runtime_policy import bounded_int_setting
 from chat_trigger_policy import evaluate_chat_trigger
 
 
@@ -646,11 +647,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
 
     @staticmethod
     def _bounded_int_setting(settings: dict[str, Any], key: str, default: int,
-                              minimum: int, maximum: int) -> int:
-        value = settings.get(key, default)
-        if isinstance(value, bool) or not isinstance(value, int):
-            return default
-        return max(minimum, min(maximum, value))
+                               minimum: int, maximum: int) -> int:
+        return bounded_int_setting(settings, key, default, minimum, maximum)
 
     def clear_stream_context(self) -> None:
         """Clear ephemeral context and invalidate queued/in-flight replies using the old context."""
@@ -709,8 +707,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                         self.stream_topic_counts.items(), key=lambda item: (-item[1], item[0])
                     )[:max(1, min(50, limit))])
         if source and event_type:
-            safe_source = re.sub(r"[^a-zA-Z0-9_-]", "", source)[:24]
-            safe_type = re.sub(r"[^a-zA-Z0-9_-]", "", event_type)[:48]
+            safe_source, safe_type = sanitize_stream_event_label(source, event_type)
             if safe_source and safe_type:
                 with self._lock:
                     if expected_generation is not None and expected_generation != self.session_generation:
@@ -1163,12 +1160,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
 
     @staticmethod
     def _reply_target_login(reply: Any) -> str:
-        if not isinstance(reply, dict):
-            return ""
-        return str(
-            reply.get("userLogin") or reply.get("parentUserLogin")
-            or reply.get("parent_user_login") or ""
-        ).strip().casefold()
+        return parse_reply_target_login(reply)
 
     @staticmethod
     def _chat_chunks(message: str, limit: int = 450) -> list[str]:
