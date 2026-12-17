@@ -1,3 +1,5 @@
+> December 17, 2026 frontend cache follow-up: increment the shared dashboard asset version after the latest accessibility HTML/CSS/JavaScript edits so all updated assets receive fresh URLs. Browser cache behaviour remains unverified.
+
 > December 17, 2026 event accessibility follow-up: each disabled React checkbox now references its visible Listen/On dependency explanation through a unique `aria-describedby` target. Screen-reader and browser acceptance remain deferred. See [ROADMAP_UI.md](ROADMAP_UI.md).
 
 > December 17, 2026 v1.1 keyboard navigation follow-up: the dashboard now has a first-focusable skip-to-main link and a visually hidden page-level H1, improving keyboard navigation and document heading structure without changing the visible shell. Keyboard/screen-reader and browser acceptance remain deferred. See [ROADMAP_UI.md](ROADMAP_UI.md).
