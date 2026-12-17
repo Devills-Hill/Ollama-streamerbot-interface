@@ -1,3 +1,5 @@
+> December 17, 2026 UI asset-cache follow-up: bump the shared dashboard asset version after the latest markup, stylesheet and event-control script changes. Browser cache-refresh acceptance remains deferred.
+
 > December 17, 2026 UI-06 event-control follow-up: disabled React checkboxes now programmatically reference the visible Listen/On dependency explanation, with unique IDs per event. Screen-reader/keyboard acceptance remains open; no tests or browser checks were run.
 
 > December 17, 2026 UI-06 semantic navigation follow-up: add a keyboard-first skip link to the main dashboard and a visually hidden page-level H1; the link becomes visible on focus. This is source implementation only; keyboard, screen-reader and responsive acceptance remains open.
