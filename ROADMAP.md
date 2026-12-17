@@ -2768,3 +2768,10 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 - [x] Keep rapidly refreshed GPU telemetry visible without treating its summary as a live announcement.
 - [x] Keep CUDA unavailable until hardware discovery confirms a supported GPU and explain why controls are locked.
 - [x] Add source-contract coverage; no tests or browser checks were run.
+
+### December 17, 2026 — Production runtime decomposition boundary
+
+- [x] Complete extraction of deterministic event interpretation, chat payload/identity/trigger policy, stream-context filtering, transcript shaping, connection classification, lifecycle reset, bounded settings and proactive eligibility used by the production runtime.
+- [x] Retire the separate legacy compatibility runtime and migrate its remaining policy contracts to the supported headless runtime/policy modules.
+- [x] Keep session generations, mutable caches, locks, bounded queues, secure filesystem operations, network requests, inference orchestration and outbound delivery inside headless_runtime.py; these are stateful ownership boundaries, not candidates for mechanical extraction.
+- [x] Close further runtime splitting as an implementation task unless a new deterministic policy with a clear contract is identified. No tests, builds or live checks were run.
