@@ -1067,7 +1067,6 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             )
             return
         category = self._event_category(event_type)
-        now = time.monotonic()
         # Per-event cooldowns: zero means no delay. No global hourly cap.
         cooldown = event_reaction_cooldown_seconds(settings, source, event_type)
         now = time.monotonic()
@@ -1163,7 +1162,12 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 # model output, changed permissions, delivery failure and errors.
                 with self._lock:
                     self.event_reaction_in_flight.discard(event_key)
-        threading.Thread(target=send, name="localcast-event-reaction", daemon=True).start()
+        try:
+            threading.Thread(target=send, name="localcast-event-reaction", daemon=True).start()
+        except Exception as exc:
+            with self._lock:
+                self.event_reaction_in_flight.discard(event_key)
+            self._log(f"Optional event reaction worker could not start: {type(exc).__name__}.")
 
     def _send_runtime_message(
         self, answer: str, generation: int, expected_activity: float | None = None,
