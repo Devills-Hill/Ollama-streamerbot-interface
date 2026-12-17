@@ -70,3 +70,18 @@ body:has(#dashboard:not(.hidden)) .header-search{position:relative;flex:0 1 440p
 .header-search .settings-search-result strong{font-size:.9rem;font-weight:650}
 .header-search .settings-search-result small{font-size:.76rem;color:var(--ui-muted,#9eafc5)}
 .header-search .settings-search-result:focus-visible{outline:2px solid var(--ui-accent,#65d8d0);outline-offset:1px}
+
+
+/* Authoritative dashboard top banner geometry: fixed on desktop, in-flow on compact screens. */
+@media(min-width:861px){
+ body:has(#dashboard:not(.hidden)) header.app-topbar{position:fixed;z-index:60;top:0;left:256px;right:0;width:auto;height:68px;min-height:68px;margin:0;padding:0 clamp(20px,2.5vw,36px);display:flex;align-items:center;gap:16px}
+ body:has(#dashboard:not(.hidden)) main{box-sizing:border-box;width:calc(100% - 256px);max-width:none;margin:0 0 0 256px;padding:68px clamp(20px,2.5vw,36px) 56px}
+}
+@media(max-width:860px){
+ body:has(#dashboard:not(.hidden)) header.app-topbar{position:relative;inset:auto;width:auto;height:auto;min-height:0;margin:0;padding:12px 14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+ body:has(#dashboard:not(.hidden)) .topbar-brand{display:flex}
+ body:has(#dashboard:not(.hidden)) .topbar-tools{display:flex;flex:1 1 100%;width:100%;min-width:0;flex-direction:column;align-items:stretch;gap:8px}
+ body:has(#dashboard:not(.hidden)) .lan-access-warning{order:0;flex:1 1 auto;width:100%;max-width:none;margin:0}
+ body:has(#dashboard:not(.hidden)) .header-search{order:1;flex:1 1 auto;width:100%;min-width:0;max-width:none;margin:0}
+ body:has(#dashboard:not(.hidden)) main{box-sizing:border-box;width:auto;max-width:none;margin:0;padding:18px 14px 40px}
+}
