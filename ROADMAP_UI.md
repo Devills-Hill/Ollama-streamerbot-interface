@@ -1,3 +1,10 @@
+### December 17, 2026 — Separate runtime and connection status failures
+
+- [x] Keep runtime telemetry visible when the independent model-download status request fails; validate runtime and download envelopes separately.
+- [x] Validate network allowlist and OBS status payloads before replacing their controls; retain previous values on malformed responses.
+- [x] Refresh assets to `20261217-45`.
+- [ ] Full workspace acceptance remains deferred; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Outbound permission changes are serialized
 
 - [x] Add state-aware profile reload help and ensure the reload action is disabled/explained when no profile is selected or the selected profile disappears.
