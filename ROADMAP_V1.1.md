@@ -1751,3 +1751,8 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Correct the source-audit banner to identify `streamerbot_ai.py` as notice-only and the old runtime/test migration as complete.
 - [x] Add source-contract coverage and reconcile superseded compatibility-retirement checklist entries.
 - [ ] Complete the broader historical-documentation and internal compatibility-key audit. Validation remains postponed.
+
+### December 17, 2026 — Event catalogue filter state synchronisation
+
+- [x] Refresh event search/filter results after individual Listen toggles so Enabled-only and result-count feedback remain accurate.
+- [x] Add an unexecuted source contract. No tests or browser checks were run.
