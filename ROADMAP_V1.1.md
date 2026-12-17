@@ -1,3 +1,10 @@
+### December 17, 2026 — Harden per-event reaction cooldown parsing
+
+- [x] Extract cooldown lookup into a pure policy helper shared by runtime and tests.
+- [x] Keep missing/zero cooldowns at zero; match source and event names case-insensitively.
+- [x] Reject booleans, fractional values, negatives, values above 86,400 seconds and malformed JSON rather than silently truncating them.
+- [ ] Execute focused policy/runtime tests and confirm saved UI values survive save/reload; live Streamer.bot acceptance remains pending.
+
 ### December 17, 2026 — Strengthen duplicate Streamer.bot event suppression
 
 - [x] Keep explicit provider event/message IDs as the preferred deduplication identity.
