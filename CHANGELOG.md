@@ -1,3 +1,7 @@
+## Unreleased — v1.1 frontend cache refresh
+
+- Dashboard asset version: `20261217-54`.
+
 ## Unreleased — v1.1 33-workspace source review
 
 - Reconciled the dashboard inventory to 33 workspace panels and 33 unique navigation targets. Completed source-level result-state, renderer and shared-design review; responsive, visual, keyboard and screen-reader acceptance remains deferred.
