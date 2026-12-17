@@ -1,4 +1,4 @@
-"""Tests for the UI-independent Number 5 personality engine."""
+"""Tests for the UI-independent LocalCast AI personality engine."""
 
 import unittest
 
@@ -64,7 +64,7 @@ class PersonalityEngineTests(unittest.TestCase):
             intensity=80,
             response_length="concise",
         )
-        self.assertIn("You are Number 5", prompt)
+        self.assertIn("owner-configurable streaming companion", prompt)
         self.assertIn("Current personality state: angry", prompt)
         self.assertIn("never threaten", prompt)
         self.assertIn("Response length:", prompt)
@@ -72,7 +72,7 @@ class PersonalityEngineTests(unittest.TestCase):
         self.assertIn("Voice guide (version", prompt)
         self.assertIn("Original example conversations", prompt)
         self.assertIn("never copy an example verbatim", prompt)
-        self.assertIn("life matters", prompt.lower())
+        self.assertIn("respect viewer boundaries", prompt.lower())
 
     def test_invalid_personality_configuration_is_rejected(self):
         with self.assertRaises(ValueError):
