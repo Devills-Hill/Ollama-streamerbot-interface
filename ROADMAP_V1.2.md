@@ -1,0 +1,178 @@
+# LocalCast AI — Version 1.2 Roadmap
+
+**Scope:** A complete usability, navigation and interface-clarity improvement pass. This roadmap captures the UI improvements agreed on December 17, 2026. It is a planning document, not a claim that the features are implemented.
+
+**Development constraints**
+- Keep all work on the `develop` branch.
+- Do not use GitHub Actions.
+- Keep the existing single-owner rule: every setting has one canonical editing location; other screens may link to it but must not create competing editors.
+- Preserve advanced functionality while making common workflows understandable to non-technical streamers.
+- Testing and runtime/browser acceptance remain deferred until explicitly resumed. Until then, perform development and static source review only.
+
+## 1. Navigation and information architecture
+
+- [ ] Reorganise primary navigation around user goals rather than internal implementation details.
+  - [ ] Overview — operational dashboard and current system health.
+  - [ ] Companion — character card, personality, behaviour, memory and response style.
+  - [ ] Stream — Streamer.bot, OBS, events, reactions and guarded actions.
+  - [ ] Models & hardware — model library/downloads, GPU selection, inference configuration and telemetry.
+  - [ ] Safety & permissions — output permissions, action permissions, privacy and offline mode.
+  - [ ] System — network/access, advanced settings, diagnostics and maintenance.
+- [ ] Audit every navigation entry and page for overlap, duplicate destinations, redundant sections and ambiguous naming.
+- [ ] Enforce exactly one canonical editor for every setting. Secondary contexts must link to the owner rather than expose duplicate controls.
+- [ ] Keep global inference defaults and per-model overrides distinct, with explicit inheritance/override explanations.
+- [ ] Provide consistent page titles, breadcrumbs or equivalent location context, and predictable back/navigation behaviour.
+- [ ] Ensure navigation remains understandable and usable at narrow/mobile widths.
+
+## 2. Basic and Advanced configuration modes
+
+- [ ] Introduce a clear Basic/Advanced configuration distinction.
+- [ ] Basic mode should present the common streamer-facing controls with safe, understandable defaults.
+- [ ] Advanced mode should expose the full existing configuration surface without removing or silently changing capabilities.
+- [ ] Make the current mode visible and switching modes must not discard unsaved changes.
+- [ ] Keep advanced settings searchable and categorised; clearly mark technical/advanced controls.
+- [ ] Explain when model-specific settings override global defaults and when blank values inherit them.
+
+## 3. Setting descriptions and contextual help
+
+- [ ] Standardise help text for every user-facing setting:
+  - [ ] What the setting does, in plain language.
+  - [ ] When or why a user would change it, with a practical example where useful.
+  - [ ] Its impact (performance, VRAM/RAM, privacy, output, safety or behaviour).
+  - [ ] When the change takes effect: immediately, next response, chatbot restart, inference-service recreation or full service restart.
+- [ ] Add contextual help/tooltips for technical terms and abbreviations.
+- [ ] Replace unexplained technical labels with human-readable names while retaining exact technical values where needed.
+- [ ] Add recommended defaults and explain what they optimise for; never imply recommendations are universal.
+- [ ] Standardise empty states so they explain why a list is empty and what the user can do next.
+
+## 4. Save, apply and runtime state clarity
+
+- [ ] Establish a consistent distinction between saved, pending, applied and currently running configuration.
+- [ ] Show the difference between the current applied value and a newly saved/pending value when relevant.
+- [ ] Display a clear restart/recreation requirement and identify exactly which service needs it.
+- [ ] Make apply/restart behaviour predictable and automatic where safe; ask for confirmation only when an operation is disruptive or risks interrupting a live stream.
+- [ ] Provide consistent save success/failure feedback on every settings page.
+- [ ] Warn before navigating away from unsaved changes.
+- [ ] Prevent accidental overwrites when multiple settings areas are edited; preserve canonical setting ownership.
+- [ ] Provide per-setting reset-to-default and safe page/group reset where appropriate, with confirmation for destructive resets.
+- [ ] Make failure states explain whether data was saved even if applying it failed.
+
+## 5. Overview dashboard redesign
+
+- [ ] Make the dashboard answer immediately:
+  - [ ] Is the companion/runtime running?
+  - [ ] Is the selected model loaded and responding?
+  - [ ] Are Streamer.bot and OBS connected?
+  - [ ] Is inference hardware healthy and performing as expected?
+- [ ] Present a clear chatbot/runtime state and uptime.
+- [ ] Show the active model, inference backend/mode and selected GPU(s).
+- [ ] Show Streamer.bot and OBS connection states with useful last-connected/error details.
+- [ ] Show last successful response and response latency where reliable data is available.
+- [ ] Present CPU, DRAM, GPU utilisation, VRAM, temperature and power telemetry with clear units and freshness timestamps.
+- [ ] Keep live telemetry cadence and slower activity/status refresh cadence clearly separated.
+- [ ] Add a central actionable warning/attention area with links to the owning configuration page.
+- [ ] Avoid duplicating detailed configuration controls on the dashboard; use concise summaries and links.
+
+## 6. Search and settings discovery
+
+- [ ] Provide one reliable global settings search across all canonical settings.
+- [ ] Search by human-readable label, technical key, synonyms and help text.
+- [ ] Show the owning page/category for every result.
+- [ ] Route search results directly to the canonical editor and focus the relevant control where practical.
+- [ ] Ensure results exclude hidden/disabled content and stale/duplicate settings.
+- [ ] Support keyboard navigation, clear focus states, screen-reader semantics and sensible empty/no-result states.
+- [ ] Keep search behaviour consistent across desktop and mobile layouts.
+
+## 7. Actionable errors and diagnostics
+
+- [ ] Replace raw errors as the primary user-facing explanation with an actionable error presentation:
+  - [ ] What failed.
+  - [ ] Likely cause, clearly labelled as a possibility when not certain.
+  - [ ] Which feature/functionality is affected.
+  - [ ] Concrete next steps.
+  - [ ] A direct link to the relevant configuration or diagnostics page.
+- [ ] Preserve technical details, error codes and raw output in expandable/copyable detail areas.
+- [ ] Create a coherent diagnostics workspace for service status, connection checks, recent errors and relevant logs.
+- [ ] Provide safe, copyable diagnostic bundles with secrets, tokens and sensitive values redacted.
+- [ ] Make recovery/retry actions explicit and avoid claiming recovery before the backend confirms it.
+
+## 8. First-time setup and preflight
+
+- [ ] Create an optional guided first-run setup wizard with resumable/skippable steps:
+  1. Connect services — configure and check Streamer.bot and OBS.
+  2. Choose a model — browse available models, show resource estimates where supported, download/select a model.
+  3. Configure hardware — detect GPUs, select inference hardware and apply recommended settings.
+  4. Configure the companion — character card, personality and response behaviour.
+  5. Review permissions — chat output, memory, reactions and action execution permissions.
+  6. Preflight — check configuration and clearly list blockers, warnings and optional recommendations before going live.
+- [ ] Allow users to skip steps and return later without losing entered configuration.
+- [ ] Show setup completion state and outstanding recommended steps.
+- [ ] Ensure preflight checks are read-only unless the user explicitly chooses an action.
+- [ ] Make each preflight result link to the canonical page that can resolve it.
+
+## 9. Visual consistency and interaction design
+
+- [ ] Establish and apply a consistent visual system across every workspace:
+  - [ ] Predictable primary/secondary/destructive button hierarchy.
+  - [ ] Consistent card, section and form spacing.
+  - [ ] Consistent typography, headings and terminology.
+  - [ ] Consistent status badges, connection states and warning treatments.
+  - [ ] Consistent placement and wording of save/apply actions.
+  - [ ] Clear separation of destructive actions from routine controls.
+- [ ] Remove redundant headings, repeated descriptions, decorative clutter and unexplained icons.
+- [ ] Ensure controls have clear labels, descriptions, disabled states and feedback.
+- [ ] Keep dense technical information visually structured without overwhelming the default view.
+- [ ] Use confirmation and undo/recovery patterns for destructive or disruptive actions where feasible.
+
+## 10. Responsive design and accessibility
+
+- [ ] Audit all workspaces at desktop, tablet and phone widths.
+- [ ] Ensure navigation, tables, forms, charts, dialogs and search remain usable on small screens.
+- [ ] Support keyboard-only navigation with visible focus and logical tab order.
+- [ ] Verify accessible names, labels, descriptions, roles and status announcements.
+- [ ] Do not rely on colour alone to communicate status or severity.
+- [ ] Respect reduced-motion preferences and avoid unnecessary animation.
+- [ ] Ensure adequate contrast and practical touch-target sizes.
+
+## 11. Quality-of-life and configuration management
+
+- [ ] Add configuration export/import with validation, preview and explicit conflict handling.
+- [ ] Ensure exports redact secrets by default and imports never silently overwrite credentials.
+- [ ] Provide clear save feedback and unsaved-change protection throughout.
+- [ ] Add recommended defaults and contextual explanations to complex configuration areas.
+- [ ] Improve empty/loading/error states across model lists, hardware inventory, event lists and diagnostics.
+- [ ] Add useful keyboard shortcuts only where discoverable and non-conflicting.
+- [ ] Keep terminology consistent across navigation, settings search, help text and documentation.
+
+## 12. Implementation sequence
+
+1. [ ] Complete navigation/information-architecture audit and define canonical ownership for every setting.
+2. [ ] Implement Basic/Advanced mode and settings discovery/search improvements.
+3. [ ] Standardise setting help, save/apply states, unsaved-change warnings and reset behaviour.
+4. [ ] Redesign the overview dashboard around operational health and actionable attention items.
+5. [ ] Improve diagnostics and actionable error presentation.
+6. [ ] Implement the optional first-run wizard and preflight flow.
+7. [ ] Apply visual consistency, responsive and accessibility improvements across all workspaces.
+8. [ ] Implement configuration export/import and remaining quality-of-life features.
+9. [ ] Once testing is explicitly resumed, perform focused functional, browser, accessibility and operator acceptance for each completed area; record results and regressions here.
+
+## 13. Acceptance criteria
+
+- [ ] A new user can identify where to configure the companion, stream connections, models/hardware, permissions and system settings without consulting external documentation.
+- [ ] Every setting has one canonical editing location; no duplicate navigation destinations or competing editors remain.
+- [ ] Basic mode exposes common tasks without removing access to advanced capabilities.
+- [ ] Every complex setting explains purpose, impact and when changes take effect.
+- [ ] Users can distinguish saved, pending, applied and running configuration at a glance.
+- [ ] Restart requirements identify the affected service and the UI accurately reflects apply outcomes.
+- [ ] The dashboard communicates runtime, model, integrations and hardware health with current/freshness-aware data.
+- [ ] Errors provide actionable recovery guidance while preserving technical details for troubleshooting.
+- [ ] Setup can be skipped/resumed and preflight identifies blockers before going live.
+- [ ] Core workflows remain usable on mobile and with keyboard/screen-reader interaction.
+- [ ] Export/import protects secrets and makes conflicts explicit.
+- [ ] Functional, browser, accessibility and operator acceptance are recorded only after testing is explicitly resumed.
+
+## 14. Deferred validation
+
+- [ ] No tests, builds, browser checks, deployments or GitHub Actions are part of the current development-only phase.
+- [ ] Keep implementation and static source review moving while validation is postponed.
+- [ ] Do not mark any item complete based solely on planning or source edits; completion requires implementation evidence, and acceptance criteria require the deferred validation phase.
