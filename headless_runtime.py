@@ -404,6 +404,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self.connected.clear()
         self.stream_live.clear()
         self.stream_state = "unknown"
+        self.stream_state_source = "none"
+        self.stream_state_detail = "Runtime stopped; stream state is unknown."
+        self._stream_state_revision += 1
         with self._lock:
             self._connection_generation += 1
             self.session_generation += 1
@@ -435,6 +438,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             if transition["invalidate_session"]:
                 self.stream_live.clear()
                 self.stream_state = "unknown"
+                self.stream_state_source = "none"
+                self.stream_state_checked_at = ""
+                self.stream_state_detail = "Streamer.bot reconnected; reconciling current stream state."
+                self._stream_state_revision += 1
                 self.session_generation += 1
                 self.capabilities = {}
                 self.capability_status = "not_loaded"
