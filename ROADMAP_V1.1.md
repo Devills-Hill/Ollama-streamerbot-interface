@@ -1585,3 +1585,10 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Keep all mutable counters, retention limits, locks and generation checks in `HeadlessChatbotRuntime`.
 - [x] Add the module to the Docker build and add unexecuted privacy/behaviour contracts.
 - [ ] Continue runtime decomposition while keeping persistent and session state ownership unchanged. Validation remains postponed.
+
+### December 17, 2026 — Event reaction guidance policy extraction
+
+- [x] Extract the pure event-specific reaction guidance catalogue from the production runtime.
+- [x] Retain the runtime wrapper and preserve source-aware instructions and safeguards for private, moderation and unknown event types.
+- [x] Add unexecuted policy contracts.
+- [ ] Continue reducing production runtime size without moving inference or stateful delivery orchestration. Validation remains postponed.
