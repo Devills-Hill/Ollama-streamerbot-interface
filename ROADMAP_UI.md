@@ -1,3 +1,8 @@
+### Implementation sequencing note — reaction-generation consistency
+
+- [x] Remove canned event-reaction copy from the remaining compatibility path; optional reactions are now composed from event context rather than selected from fixed strings.
+- [ ] UI roadmap acceptance remains separate and open; this runtime change does not constitute visual or accessibility verification.
+
 ### Implementation sequencing note — additional runtime decomposition
 
 - [x] Isolate pure Streamer.bot event policy alongside the proactive-message policy while the dashboard remains in implementation-only mode.
