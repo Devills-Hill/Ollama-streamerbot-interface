@@ -94,7 +94,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
 
     def test_event_reaction_is_model_generated_for_live_enabled_ad_break(self):
         settings = {
-            "bot_login": "saint_prototype_nr5",
+            "bot_login": "localcastbot",
             "stream_url": "ws://host.docker.internal:8080/",
             "event_reactions_enabled": True,
             "event_response_events_json": '{"Twitch":["AdBreakStarting"]}',
@@ -134,7 +134,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
     def test_event_reaction_can_skip_without_falling_back_to_a_canned_line(self):
         runtime = self.make_runtime()
         response = {"choices": [{"message": {"content": "[SKIP]"}}]}
-        with patch.object(runtime, "_model_id", return_value="nr5-local"), \
+        with patch.object(runtime, "_model_id", return_value="localcast-local"), \
              patch("headless_runtime.llama_chat_completion", return_value=response), \
              patch("headless_runtime.llama_response_text", return_value="[SKIP]"):
             generated = runtime._generate_event_reaction(
@@ -150,7 +150,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime = self.make_runtime()
         answer = "A fresh, specific reaction."
         response = {"choices": [{"message": {"content": answer}}]}
-        with patch.object(runtime, "_model_id", return_value="nr5-local"), \
+        with patch.object(runtime, "_model_id", return_value="localcast-local"), \
              patch("headless_runtime.llama_chat_completion", return_value=response) as inference, \
              patch("headless_runtime.llama_response_text", return_value=answer):
             generated = runtime._generate_event_reaction(
@@ -169,7 +169,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
 
     def test_offline_mode_accepts_test_events_without_changing_real_stream_state(self):
         settings = {
-            "bot_login": "saint_prototype_nr5",
+            "bot_login": "localcastbot",
             "stream_url": "ws://host.docker.internal:8080/",
             "offline_mode": True,
             "event_reactions_enabled": True,
@@ -187,7 +187,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime.connected.set()
 
         answer = "The Starting Soon scene is ready. 🤖"
-        with patch.object(runtime, "_model_id", return_value="nr5-local"), \
+        with patch.object(runtime, "_model_id", return_value="localcast-local"), \
              patch("headless_runtime.llama_chat_completion", return_value={"choices": [{"message": {"content": answer}}]}):
             runtime._handle_event({
                 "source": "OBS", "type": "SceneChanged",
@@ -207,7 +207,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
 
     def test_offline_obs_scene_change_uses_local_model_and_captures_named_reaction(self):
         settings = {
-            "bot_login": "saint_prototype_nr5", "stream_url": "ws://host.docker.internal:8080/",
+            "bot_login": "localcastbot", "stream_url": "ws://host.docker.internal:8080/",
             "offline_mode": True, "event_reactions_enabled": True,
             "event_response_events_json": '{"OBS":["SceneChanged"]}',
             "event_reaction_cooldown_seconds": 1, "event_reaction_max_per_hour": 5,
@@ -220,7 +220,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime.connection = Mock()
         runtime.connected.set()
         answer = "Oho, the BRB scene! Time for a tiny robot intermission. 🤖"
-        with patch.object(runtime, "_model_id", return_value="nr5-local"), \
+        with patch.object(runtime, "_model_id", return_value="localcast-local"), \
              patch("headless_runtime.llama_chat_completion", return_value={"choices": [{"message": {"content": answer}}]}) as inference:
             with patch("headless_runtime.llama_response_text", return_value=answer):
                 runtime._handle_event({
@@ -272,7 +272,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
     def test_offline_chat_reply_runs_inference_but_never_sends_or_persists(self):
         with tempfile.TemporaryDirectory() as directory:
             settings = {
-                "bot_login": "saint_prototype_nr5",
+                "bot_login": "localcastbot",
                 "offline_mode": True,
                 "send_platform": "twitch",
                 "context_messages": 0,
@@ -284,11 +284,11 @@ class HeadlessRuntimeTests(unittest.TestCase):
             )
             runtime.connection = Mock()
             runtime.connected.set()
-            with patch.object(runtime, "_model_id", return_value="nr5-local"), \
+            with patch.object(runtime, "_model_id", return_value="localcast-local"), \
                  patch("headless_runtime.llama_chat_completion", return_value={"choices": [{"message": {"content": "Hello from dry-run!"}}]}), \
                  patch("headless_runtime.llama_response_text", return_value="Hello from dry-run!"):
                 reply = runtime._generate_and_send_inner(
-                    "Alice", "@saint_prototype_nr5 hello", settings,
+                    "Alice", "@localcastbot hello", settings,
                     runtime.session_generation, send_to_chat=True,
                 )
             self.assertEqual(reply, "Hello from dry-run!")
@@ -300,7 +300,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             runtime = HeadlessChatbotRuntime(
                 settings_provider=lambda: {
-                    "bot_login": "saint_prototype_nr5",
+                    "bot_login": "localcastbot",
                     "offline_mode": True,
                 },
                 llama_url="http://llama:8080/v1",
@@ -348,7 +348,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             data_dir = Path(directory)
             settings = lambda: {
-                "bot_login": "saint_prototype_nr5",
+                "bot_login": "localcastbot",
                 "stream_url": "ws://host.docker.internal:8080/",
                 "context_messages": 20,
             }
@@ -399,7 +399,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
             }, ensure_ascii=False) + "\n"
             transcript.write_text(old_line * max(1, (1024 * 1024 - 100) // len(old_line)), encoding="utf-8")
             runtime = HeadlessChatbotRuntime(
-                settings_provider=lambda: {"bot_login": "saint_prototype_nr5"},
+                settings_provider=lambda: {"bot_login": "localcastbot"},
                 llama_url="http://llama:8080/v1", data_dir=data_dir,
             )
             runtime._record_chat_message("user", "Bob", "bob", "new line " * 120, runtime.session_generation)
@@ -408,7 +408,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
             self.assertEqual(backup.stat().st_mode & 0o777, 0o600)
             self.assertLessEqual(backup.stat().st_size, 1024 * 1024)
             restored = HeadlessChatbotRuntime(
-                settings_provider=lambda: {"bot_login": "saint_prototype_nr5"},
+                settings_provider=lambda: {"bot_login": "localcastbot"},
                 llama_url="http://llama:8080/v1", data_dir=data_dir,
             )
             self.assertTrue(any("older retained line" in item["content"] for item in restored.conversation_history))
@@ -429,7 +429,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
             os.utime(transcript, (expired, expired))
             os.utime(backup, (expired, expired))
             runtime = HeadlessChatbotRuntime(
-                settings_provider=lambda: {"bot_login": "saint_prototype_nr5"},
+                settings_provider=lambda: {"bot_login": "localcastbot"},
                 llama_url="http://llama:8080/v1", data_dir=data_dir,
             )
             self.assertEqual(runtime.conversation_history, [])
@@ -531,10 +531,10 @@ class HeadlessRuntimeTests(unittest.TestCase):
         with (
             patch("headless_runtime.llama_chat_completion", return_value={"choices": [{"message": {"content": "Hello"}}]}) as infer,
             patch("headless_runtime.llama_response_text", return_value="Hello"),
-            patch.object(runtime, "_model_id", return_value="nr5-model"),
+            patch.object(runtime, "_model_id", return_value="localcast-model"),
         ):
             runtime._generate_and_send_inner(
-                "Viewer", "hello @saint_prototype_nr5", {}, runtime.session_generation,
+                "Viewer", "hello @localcastbot", {}, runtime.session_generation,
                 send_to_chat=False,
             )
         self.assertEqual(infer.call_args.kwargs["timeout"], 90)
@@ -547,16 +547,16 @@ class HeadlessRuntimeTests(unittest.TestCase):
             runtime.session_generation,
         )
         runtime._record_chat_message(
-            "assistant", "Number 5", "saint_prototype_nr5",
+            "assistant", "LocalCast AI", "localcastbot",
             "What do you think might be out there?", runtime.session_generation,
         )
         with (
             patch("headless_runtime.llama_chat_completion", return_value={"choices": [{"message": {"content": "A reply"}}]}) as infer,
             patch("headless_runtime.llama_response_text", return_value="A reply"),
-            patch.object(runtime, "_model_id", return_value="nr5-model"),
+            patch.object(runtime, "_model_id", return_value="localcast-model"),
         ):
             runtime._generate_and_send_inner(
-                "Boogaa", "@saint_prototype_nr5 space theories", {},
+                "Boogaa", "@localcastbot space theories", {},
                 runtime.session_generation, send_to_chat=False,
             )
         messages = infer.call_args.args[2]
@@ -585,7 +585,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime.connected.set()
         with patch("headless_runtime.llama_chat_completion", return_value={"choices": [{"message": {"content": "A joke"}}]}) as infer, \
              patch("headless_runtime.llama_response_text", return_value="A joke"), \
-             patch.object(runtime, "_model_id", return_value="nr5-model"):
+             patch.object(runtime, "_model_id", return_value="localcast-model"):
             runtime._generate_and_send_inner(
                 "ExampleUser", "their pp measures out at 17 cm long make a joke!",
                 {}, runtime.session_generation, send_to_chat=False,
@@ -616,7 +616,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
             )
             with patch("headless_runtime.llama_chat_completion", return_value={"choices": [{"message": {"content": "A joke"}}]}) as infer, \
                  patch("headless_runtime.llama_response_text", return_value="A joke"), \
-                 patch.object(runtime, "_model_id", return_value="nr5-model"):
+                 patch.object(runtime, "_model_id", return_value="localcast-model"):
                 runtime._generate_and_send_inner(
                     "Viewer", "tell me my stats", {"viewer_memory_enabled": False},
                     runtime.session_generation, viewer_id="123456", send_to_chat=False,
@@ -652,7 +652,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime._handle_event({
             "source": "Twitch",
             "type": "ChatMessage",
-            "data": {"user": {"login": "viewer", "name": "Viewer"}, "message": {"text": "hello @saint_prototype_nr5"}},
+            "data": {"user": {"login": "viewer", "name": "Viewer"}, "message": {"text": "hello @localcastbot"}},
         }, 0)
         runtime._queue_reply.assert_called_once()
 
@@ -667,7 +667,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
             "data": {
                 "user": {"login": "viewer"},
                 "message": {"text": "I agree"},
-                "reply": {"userLogin": "saint_prototype_nr5", "threadUserLogin": "another_viewer"},
+                "reply": {"userLogin": "localcastbot", "threadUserLogin": "another_viewer"},
             },
         }, 0)
         runtime._queue_reply.assert_not_called()
@@ -678,8 +678,8 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime.stream_live.set()
         runtime._queue_reply = Mock()
         for message in (
-            "hello @saint_prototype_nr5_extra",
-            "email me@saint_prototype_nr5",
+            "hello @localcastbot_extra",
+            "email me@localcastbot",
         ):
             runtime._handle_event({
                 "source": "Twitch", "type": "ChatMessage",
@@ -688,7 +688,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime._queue_reply.assert_not_called()
         runtime._handle_event({
             "source": "Twitch", "type": "ChatMessage",
-            "data": {"user": {"login": "viewer"}, "message": {"text": "hello @saint_prototype_nr5!"}},
+            "data": {"user": {"login": "viewer"}, "message": {"text": "hello @localcastbot!"}},
         }, 0)
         runtime._queue_reply.assert_called_once()
 
@@ -702,7 +702,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
             "data": {
                 "user": {"login": "viewer"},
                 "message": {"text": "I agree"},
-                "reply": {"threadUserLogin": "saint_prototype_nr5"},
+                "reply": {"threadUserLogin": "localcastbot"},
             },
         }, 0)
         runtime._queue_reply.assert_not_called()
@@ -713,8 +713,8 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime.stream_live.set()
         runtime._queue_reply = Mock()
         for data in (
-            {"isTest": True, "user": {"login": "viewer"}, "text": "@saint_prototype_nr5"},
-            {"meta": {"internal": True}, "user": {"login": "viewer"}, "text": "@saint_prototype_nr5"},
+            {"isTest": True, "user": {"login": "viewer"}, "text": "@localcastbot"},
+            {"meta": {"internal": True}, "user": {"login": "viewer"}, "text": "@localcastbot"},
         ):
             runtime._handle_event({"source": "Twitch", "type": "ChatMessage", "data": data}, 0)
         runtime._queue_reply.assert_not_called()
@@ -834,7 +834,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
         try:
             runtime._handle_event({
                 "source": "Twitch", "type": "ChatMessage",
-                "data": {"user": {"login": "viewer"}, "message": {"text": "@saint_prototype_nr5 hello"}},
+                "data": {"user": {"login": "viewer"}, "message": {"text": "@localcastbot hello"}},
             }, 0)
             self.assertTrue(entered.wait(timeout=1))
             runtime._handle_event({"source": "Twitch", "type": "StreamOffline", "data": {}}, 0)
@@ -1069,7 +1069,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
             settings = {"viewer_memory_enabled": True}
             with patch("headless_runtime.llama_chat_completion", return_value={"choices": [{"message": {"content": "Hello"}}]}) as completion, \
                  patch("headless_runtime.llama_response_text", return_value="Hello"), \
-                 patch.object(runtime, "_model_id", return_value="nr5-model"):
+                 patch.object(runtime, "_model_id", return_value="localcast-model"):
                 runtime._generate_and_send_inner("Ada", "hello", settings, 0, "123456")
                 matching_prompt = completion.call_args.args[2][0]["content"]
                 self.assertIn('"preferred_name": "Ada"', matching_prompt)
@@ -1083,7 +1083,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             runtime = HeadlessChatbotRuntime(
                 settings_provider=lambda: {
-                    "bot_login": "saint_prototype_nr5",
+                    "bot_login": "localcastbot",
                     "stream_url": "ws://host.docker.internal:8080/",
                 },
                 llama_url="http://llama:8080/v1",
@@ -1095,7 +1095,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
             settings = {"context_messages": 6}
             with patch("headless_runtime.llama_chat_completion", return_value={"choices": [{"message": {"content": "First answer"}}]}) as completion, \
                  patch("headless_runtime.llama_response_text", side_effect=["First answer", "Second answer"]), \
-                 patch.object(runtime, "_model_id", return_value="nr5-model"):
+                 patch.object(runtime, "_model_id", return_value="localcast-model"):
                 runtime._record_chat_message("user", "Viewer", "viewer", "first question", runtime.session_generation)
                 runtime._generate_and_send_inner("Viewer", "first question", settings, 0)
                 runtime._record_chat_message("user", "Viewer", "viewer", "second question", runtime.session_generation)
@@ -1160,7 +1160,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
         )
         with patch("headless_runtime.llama_chat_completion", side_effect=slow_inference), \
              patch("headless_runtime.llama_response_text", return_value="stale reply"), \
-             patch.object(runtime, "_model_id", return_value="nr5-model"):
+             patch.object(runtime, "_model_id", return_value="localcast-model"):
             worker.start()
             self.assertTrue(entered.wait(timeout=1))
             runtime.clear_stream_context()
@@ -1176,7 +1176,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
         settings = {"context_messages": 0, "personality_state": "auto"}
         with patch("headless_runtime.llama_chat_completion", return_value={"choices": [{"message": {"content": "Hello"}}]}) as infer, \
              patch("headless_runtime.llama_response_text", return_value="Hello"), \
-             patch.object(runtime, "_model_id", return_value="nr5-model"):
+             patch.object(runtime, "_model_id", return_value="localcast-model"):
             runtime._generate_and_send_inner("Viewer", "I'm thrilled about this!", settings, runtime.session_generation, send_to_chat=False)
             first_prompt = infer.call_args.args[2][0]["content"]
             runtime._generate_and_send_inner("Viewer", "hello again", settings, runtime.session_generation, send_to_chat=False)
@@ -1191,7 +1191,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
         settings = {"context_messages": 0}
         with patch("headless_runtime.llama_chat_completion", return_value={"choices": [{"message": {"content": "Interesting"}}]}) as infer, \
              patch("headless_runtime.llama_response_text", return_value="Interesting"), \
-             patch.object(runtime, "_model_id", return_value="nr5-model"):
+             patch.object(runtime, "_model_id", return_value="localcast-model"):
             runtime._generate_and_send_inner("Viewer", "I love reading books", settings, runtime.session_generation, send_to_chat=False)
             first_prompt = infer.call_args.args[2][0]["content"]
             runtime._generate_and_send_inner("Viewer", "I found another book", settings, runtime.session_generation, send_to_chat=False)
@@ -1217,7 +1217,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
             with (
                 patch("headless_runtime.llama_chat_completion", return_value={"choices": [{"message": {"content": "Hello"}}]}) as infer,
                 patch("headless_runtime.llama_response_text", return_value="Hello"),
-                patch.object(runtime, "_model_id", return_value="nr5-model"),
+                patch.object(runtime, "_model_id", return_value="localcast-model"),
             ):
                 runtime._generate_and_send_inner("Viewer", "Tell me about exoplanet astronomy", settings, runtime.session_generation, send_to_chat=False)
                 prompt = infer.call_args.args[2][0]["content"]
@@ -1401,7 +1401,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
         with patch("headless_runtime.threading.Thread") as thread_class:
             runtime._ensure_background_workers()
         self.assertEqual(thread_class.call_count, 1)
-        self.assertEqual(thread_class.call_args.kwargs["name"], "nr5-reply-worker")
+        self.assertEqual(thread_class.call_args.kwargs["name"], "localcast-ai-reply-worker")
 
     def test_event_category_classifier_keeps_unknown_catalog_events_generic(self):
         self.assertEqual(HeadlessChatbotRuntime._event_category("TwitchFollow"), "community")
@@ -1426,11 +1426,11 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime._generate_and_send = HeadlessChatbotRuntime._generate_and_send.__get__(runtime)
         with patch("headless_runtime.llama_chat_completion", return_value={"choices": [{"message": {"content": "Hello"}}]}), \
              patch("headless_runtime.llama_response_text", return_value="Hello"), \
-             patch.object(runtime, "_model_id", return_value="nr5-model"), \
+             patch.object(runtime, "_model_id", return_value="localcast-model"), \
              patch.object(runtime.connection, "request") as send:
             runtime.session_generation = 2
-            runtime._generate_and_send("Viewer", "@saint_prototype_nr5 hi", {
-                "bot_login": "saint_prototype_nr5",
+            runtime._generate_and_send("Viewer", "@localcastbot hi", {
+                "bot_login": "localcastbot",
             }, generation=1)
         send.assert_not_called()
 
