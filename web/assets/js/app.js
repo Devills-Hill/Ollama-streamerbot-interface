@@ -725,14 +725,13 @@ async function refreshObsConfig(){
   $("obs-websocket-host").value=result.host||"";
   $("obs-websocket-port").value=String(result.port||4455);
   $("obs-websocket-password").value="";
-  announceStatus("obs-config-status","Saved OBS settings loaded · "+(result.password_source==="dashboard"?"dashboard password stored securely":result.password_source==="environment"?"environment password fallback configured":"no password stored")+". Source: "+result.source+".");
+  announceStatus("obs-config-status","Saved OBS settings loaded · "+(result.password_source==="dashboard"&&result.password_configured?"dashboard password stored securely":result.password_source==="environment"?"environment password fallback configured":"no password stored")+". Source: "+result.source+".");
  }catch(error){announceStatus("obs-config-status","OBS settings unavailable: "+error.message)}
 }
 $("obs-config-refresh").onclick=refreshObsConfig;
 $("obs-config-save").onclick=async()=>{
  const host=$("obs-websocket-host").value.trim();
  const port=Number($("obs-websocket-port").value);
- if(!host){announceStatus("obs-config-status","Enter the OBS host or IP address before saving.");return}
  if(!Number.isInteger(port)||port<1||port>65535){announceStatus("obs-config-status","OBS port must be a whole number from 1 to 65535.");return}
  const password=$("obs-websocket-password").value;
  try{
