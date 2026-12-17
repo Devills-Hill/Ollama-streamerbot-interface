@@ -412,3 +412,9 @@
 - [x] Add the actual visible explanation element referenced by the GGUF download button's aria-describedby attribute.
 - [x] Keep the explanation text synchronised with repository inspection, public-access eligibility, selected-file readiness and active-download state.
 - [x] Add source-contract coverage for the referenced element and its dynamic reason text; tests remain unexecuted.
+
+### December 17, 2026 — Connection status announcement deduplication
+
+- [x] Suppress repeated unchanged connection-state announcements as well as unchanged ID-addressed status messages.
+- [x] Preserve status text, semantic role, tone class and atomic polite announcement when the state actually changes.
+- [x] Add an unexecuted source contract for unchanged connection-state suppression.
