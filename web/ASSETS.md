@@ -6,7 +6,8 @@ The browser dashboard is served by the Python backend from `web/`. Static assets
 
 - `index.html` — dashboard structure, navigation and workspace markup.
 - `assets/css/tokens.css` — shared design tokens; load before component styles.
-- `assets/css/app.css` — dashboard shell, workspace components, responsive rules and feature-specific presentation.
+- `assets/css/app.css` — dashboard shell, workspace components and responsive rules.
+- `assets/css/settings-search.css` — search-field dropdown, ranked result rows, focus states and explicit hidden-state handling.
 - `assets/js/ui-core.js` — shared status and assistive-technology announcement helpers.
 - `assets/js/event-guidance.js` — Streamer.bot event descriptions and default reaction suggestions.
 - `assets/js/settings-search.js` — global settings/workspace search, result ranking, keyboard navigation and direct workspace navigation.
