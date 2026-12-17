@@ -2703,3 +2703,11 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 
 - [x] Replace retired prototype login/name strings in the remaining compatibility event/lifecycle test fixtures with a neutral LocalCast bot login.
 - [ ] Keep the compatibility runtime retirement and historical Docker identifier migration as explicit work; do not remove upgrade-sensitive names without a safe migration path. No tests or deployments were run.
+
+### December 17, 2026 — Headless policy reuse and stylesheet repair
+
+- [x] Delegate production headless proactive-message eligibility to the shared pure proactive policy; preserve runtime ownership of queues, connection state, quiet-time measurement and worker scheduling.
+- [x] Include the shared proactive policy in the backend image source list.
+- [x] Repair a dangling `.header-search` selector that accidentally swallowed the following desktop main-layout selector; add a source contract to prevent regression.
+- [x] Remove remaining retired prototype identity/model/thread labels from the headless runtime contract fixtures.
+- [ ] Continue compatibility test migration before removing the legacy module; do not delete the compatibility class while existing tests still depend on its event/lifecycle behaviour. CSS cascade consolidation and all visual/automated acceptance remain postponed.
