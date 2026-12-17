@@ -32,6 +32,7 @@ from usage_analytics import (record_action, record_chat_output, record_chat_rece
 from character_profile import build_character_guidance, read_character_profile
 from model_parameters import apply_model_parameters
 from headless_stream_lifecycle import reset_stream_context as reset_headless_stream_context
+from headless_connection_policy import evaluate_connection_status
 
 
 class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
@@ -425,23 +426,21 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self._status("Stopped")
 
     def _connection_status(self, status: str, connection_generation: int | None = None) -> None:
-        reconnecting = status.casefold().startswith("reconnecting")
         with self._lock:
             if (connection_generation is not None
                     and connection_generation != self._connection_generation):
                 return
-            if status == "Connected":
+            transition = evaluate_connection_status(status, self.connected.is_set())
+            if transition["connected"]:
                 self.connected.set()
-                disconnected = False
             else:
-                disconnected = self.connected.is_set()
                 self.connected.clear()
-                if disconnected or reconnecting:
-                    self.stream_live.clear()
-                    self.stream_state = "unknown"
-                    self.session_generation += 1
-                    self.capabilities = {}
-                    self.capability_status = "not_loaded"
+            if transition["invalidate_session"]:
+                self.stream_live.clear()
+                self.stream_state = "unknown"
+                self.session_generation += 1
+                self.capabilities = {}
+                self.capability_status = "not_loaded"
         if status == "Connected":
             self.refresh_capabilities()
         elif disconnected or reconnecting:
