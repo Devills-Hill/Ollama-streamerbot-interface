@@ -74,7 +74,7 @@ services:
     cpus: 0.25
     network_mode: none
     environment:
-      GPU_TELEMETRY_INTERVAL_SECONDS: "1"
+      GPU_TELEMETRY_INTERVAL_SECONDS: "0.5"
       NVIDIA_VISIBLE_DEVICES: all
       NVIDIA_DRIVER_CAPABILITIES: utility
     volumes:

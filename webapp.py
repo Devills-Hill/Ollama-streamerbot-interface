@@ -1797,8 +1797,10 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Type", "text/event-stream; charset=utf-8")
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Accel-Buffering", "no")
-            self.send_header("Connection", "close")
+            self.send_header("Connection", "keep-alive")
             self.end_headers()
+            last_payload = None
+            last_heartbeat = time.monotonic()
             try:
                 while True:
                     with RUNTIME_LOCK:
@@ -1806,10 +1808,24 @@ class Handler(BaseHTTPRequestHandler):
                     snapshot = runtime.snapshot() if runtime else {
                         "running": False, "connected": False, "stream_live": False,
                     }
-                    payload = "data: " + json.dumps({"runtime": snapshot, "download": model_download_snapshot(), "gpu_telemetry": read_host_gpu_telemetry()}) + "\n\n"
-                    self.wfile.write(payload.encode("utf-8"))
-                    self.wfile.flush()
-                    time.sleep(1)
+                    current = json.dumps(
+                        {"runtime": snapshot, "download": model_download_snapshot(),
+                         "gpu_telemetry": read_host_gpu_telemetry()},
+                        separators=(",", ":"), sort_keys=True,
+                    )
+                    # Push only changed state. Keep the connection alive with an
+                    # inexpensive SSE comment rather than repeating full snapshots.
+                    if current != last_payload:
+                        frame = "event: snapshot\\ndata: " + current + "\\n\\n"
+                        self.wfile.write(frame.encode("utf-8"))
+                        self.wfile.flush()
+                        last_payload = current
+                        last_heartbeat = time.monotonic()
+                    elif time.monotonic() - last_heartbeat >= 15:
+                        self.wfile.write(b": keepalive\\n\\n")
+                        self.wfile.flush()
+                        last_heartbeat = time.monotonic()
+                    time.sleep(0.1)
             except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError):
                 return
         elif self.path == "/api/v1/runtime":

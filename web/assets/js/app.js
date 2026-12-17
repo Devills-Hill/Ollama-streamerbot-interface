@@ -903,7 +903,7 @@ async function refreshGpuTelemetry(){
   root.replaceChildren(fragment);
   announceStatus("hardware-gpu-telemetry-status","Telemetry "+(result.status||"unavailable")+
    (result.age_seconds===null||result.age_seconds===undefined?"":" · sample "+result.age_seconds+"s ago")+
-   " · polling every 1s"+(result.error?" · "+result.error:""));
+   " · live stream updates"+(result.error?" · "+result.error:""));
  }catch(error){
   announceStatus("hardware-gpu-telemetry-status","GPU telemetry unavailable: "+error.message+(root.childElementCount?" The previous telemetry snapshot remains displayed.":""));
  }

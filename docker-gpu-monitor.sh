@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-INTERVAL_SECONDS="${GPU_TELEMETRY_INTERVAL_SECONDS:-1}"
-if [[ ! "$INTERVAL_SECONDS" =~ ^[0-9]+$ ]] || (( INTERVAL_SECONDS < 1 || INTERVAL_SECONDS > 30 )); then
-  INTERVAL_SECONDS=3
-fi
+INTERVAL_SECONDS="${GPU_TELEMETRY_INTERVAL_SECONDS:-0.5}"
+case "$INTERVAL_SECONDS" in
+  0.25|0.5|1|2|3|4|5|10|15|20|30) ;;
+  *) INTERVAL_SECONDS=3 ;;
+esac
 mkdir -p /host-runtime
 
 while true; do
