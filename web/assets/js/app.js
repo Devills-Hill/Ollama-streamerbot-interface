@@ -1003,17 +1003,17 @@ async function refreshCapabilities(){
   const result=await api("/api/v1/capabilities");const fragment=document.createDocumentFragment();
   (result.capabilities||[]).forEach(item=>{
    const card=document.createElement("article");card.className="card";
-   const title=document.createElement("strong");title.textContent=item.title+" · "+item.state.toUpperCase()+" · v"+(item.capability_version||"unknown");card.appendChild(title);
+   const title=document.createElement("strong");title.textContent=(item.title||item.name||"Unnamed capability")+" · "+String(item.state||"unknown").toUpperCase()+" · v"+(item.capability_version||"unknown");card.appendChild(title);
    const detail=document.createElement("p");detail.className="muted";detail.textContent=item.description;card.appendChild(detail);
    if(item.blocked_reason){const reason=document.createElement("p");reason.className="muted";reason.textContent="Blocked: "+item.blocked_reason;card.appendChild(reason)}
-   const deps=document.createElement("p");deps.className="muted";deps.textContent="Dependencies: "+(item.dependencies.length?item.dependencies.join(", "):"none");card.appendChild(deps);
+   const deps=document.createElement("p");deps.className="muted";const dependencies=Array.isArray(item.dependencies)?item.dependencies:[];deps.textContent="Dependencies: "+(dependencies.length?dependencies.join(", "):"none");card.appendChild(deps);
    const scope=document.createElement("p");scope.className="muted";scope.textContent="Permission scope: "+(item.permission_scope||"not specified");card.appendChild(scope);
    const support=document.createElement("p");support.className="muted";support.textContent="Supported: "+(item.supported?"Yes":"No")+(item.implementation_evidence&&item.implementation_evidence.module?" · Implementation: "+item.implementation_evidence.module+" · Regression coverage: "+item.implementation_evidence.tests:"");card.appendChild(support);
    const manifest=document.createElement("p");manifest.className="muted";manifest.textContent="Capability type: "+(item.capability_type||"unknown")+" · required permissions: "+((item.required_permissions||[]).join(", ")||"none");card.appendChild(manifest);
    const compatibility=document.createElement("p");compatibility.className="muted";compatibility.textContent="Compatible app versions: "+((item.compatibility&&item.compatibility.minimum_app_version)||"unknown")+" – "+((item.compatibility&&item.compatibility.maximum_app_version)||"unknown");card.appendChild(compatibility);
    const health=document.createElement("p");health.className="muted";health.textContent="Health: "+(item.health||"unknown")+" · "+(item.configured?"configured":"not configured");card.appendChild(health);
    if(item.last_successful_operation){const last=document.createElement("p");last.className="muted";last.textContent="Last successful operation: "+item.last_successful_operation;card.appendChild(last)}
-   const action=document.createElement("button");action.className="secondary";action.textContent="Open "+item.control;action.onclick=()=>activateTab(item.control==="Models"?"models":item.control==="Streamer.bot"?"streamerbot":"system");card.appendChild(action);
+   const control=item.control||"System";const action=document.createElement("button");action.className="secondary";action.textContent="Open "+control;action.onclick=()=>activateTab(control==="Models"?"models":control==="Streamer.bot"?"streamerbot":"system");card.appendChild(action);
    fragment.appendChild(card);
   });
   $("capabilities-discovered").textContent="Streamer.bot discovery: "+result.discovery_status+"\nDiscovered capability names: "+(result.discovered_capability_names||[]).join(", ");
