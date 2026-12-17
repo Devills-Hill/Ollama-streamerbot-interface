@@ -1,3 +1,10 @@
+### December 17, 2026 — Reduce long Memory workspace scrolling
+
+- [x] Bound viewer records, timeline and fact/provenance output in viewport-relative scroll regions.
+- [x] Expose each region with a descriptive accessible name, keyboard focus and visible focus outline.
+- [x] Refresh assets to `20261217-47`.
+- [ ] Responsive/keyboard/screen-reader acceptance remains deferred; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Make long viewer digests easier to scan
 
 - [x] Collapse each viewer's long-term digest into a native `details`/`summary` disclosure with viewer ID and excerpt count, reducing the default vertical footprint.
