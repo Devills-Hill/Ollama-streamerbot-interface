@@ -1,3 +1,11 @@
+### December 17, 2026 — Runtime helper extraction and default identity cleanup
+
+- [x] Extract bounded active-viewer aggregation and privacy-preserving learning/contribution/model-profile classifiers into `streamerbot_data.py`; retain compatibility wrappers in `streamerbot_ai.py`.
+- [x] Replace the inherited hard-coded Number 5 / film-franchise character guide with an original owner-configurable LocalCast AI companion profile.
+- [x] Retire franchise-specific memory cards; the compatibility lookup now returns no default lore rather than injecting an unrelated fictional identity.
+- [x] Update character/personality contract fixtures to describe the configurable companion. These files were edited only; tests were not run.
+- [ ] Continue retiring `streamerbot_ai.py` compatibility code and remove remaining legacy identity references from documentation, examples and migration surfaces. Validation remains postponed.
+
 ### December 17, 2026 — Legacy runtime decomposition (implementation only)
 
 - [x] Extract privacy-conscious stream event classification, safe event summaries, topic tokenisation and bounded stream/question thread summaries into `stream_context.py`; retain compatibility wrappers in the retired desktop module.
