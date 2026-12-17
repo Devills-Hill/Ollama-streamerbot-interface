@@ -1140,6 +1140,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 if self._send_runtime_message(
                     answer, generation, allow_offline=is_stream_offline,
                     offline_test=offline_mode, output_kind="event",
+                    event_source=source, event_type=event_type,
                 ):
                     with self._lock:
                         self._event_reactions_sent += 1
@@ -1167,7 +1168,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
     def _send_runtime_message(
         self, answer: str, generation: int, expected_activity: float | None = None,
         allow_offline: bool = False, offline_test: bool = False,
-        output_kind: str = "chat",
+        output_kind: str = "chat", event_source: str = "", event_type: str = "",
     ) -> bool:
         connection = self.connection
         if not answer:
@@ -1197,6 +1198,49 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             return False
         for index, chunk in enumerate(chunks):
             with OUTBOUND_EFFECT_LOCK:
+                # Settings writers use the same interlock as this final delivery
+                # check. A saved permission change therefore cannot slip between
+                # the check and the public Streamer.bot request.
+                current_settings = self.settings_provider()
+                current_platform = str(current_settings.get("send_platform") or "twitch")
+                if current_settings.get("offline_mode") is True:
+                    for remaining in chunks[index:]:
+                        self._record_offline_output(
+                            "event reaction" if output_kind == "event"
+                            else "proactive message" if output_kind == "proactive"
+                            else "chat reply", remaining,
+                        )
+                    return bool(chunks)
+                if (current_settings.get("chat_output_enabled", True) is not True
+                        or current_platform != platform):
+                    self._record_usage(record_suppressed_output, len(chunks) - index)
+                    self._log("Outbound message suppressed because chat permission or destination changed before delivery.")
+                    return False
+                if output_kind == "proactive":
+                    with self._lock:
+                        current_event_context = list(self.stream_event_context[-12:])
+                    if (current_settings.get("proactive_enabled") is not True
+                            or current_settings.get("stream_memory_enabled") is not True
+                            or any(
+                                not separator or not self._event_reaction_is_enabled(
+                                    current_settings, source, event_name
+                                )
+                                for source, separator, event_name in (
+                                    item.partition("/") for item in current_event_context
+                                )
+                            )):
+                        self._record_usage(record_suppressed_output, len(chunks) - index)
+                        self._log("Proactive output suppressed because its current permissions or retained event context are no longer enabled.")
+                        return False
+                elif output_kind == "event" and not self._event_reaction_is_enabled(
+                    current_settings, event_source, event_type
+                ):
+                    self._record_usage(record_suppressed_output, len(chunks) - index)
+                    self._log(
+                        f"Event reaction suppressed at delivery because {event_source}.{event_type} "
+                        "is no longer enabled under both On and React."
+                    )
+                    return False
                 if emergency_stop_active(self.data_dir):
                     self._record_usage(record_suppressed_output, len(chunks) - index)
                     self._log("Outbound event/proactive message suppressed by the global emergency stop.")
