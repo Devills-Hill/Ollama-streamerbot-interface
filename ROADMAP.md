@@ -2634,7 +2634,7 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 - [x] Move the compatibility runtime's stream-session reset and transport-disconnect coordination into `stream_session_lifecycle.py`; keep queue invalidation owned by the runtime.
 - [x] Move the Docker production runtime's transient stream-context reset into `headless_stream_lifecycle.py`; preserve its existing lock and optional conversation-clear behaviour.
 - [x] Add focused lifecycle contract coverage for both runtime layers without executing it.
-- [ ] Continue separating connection-state transitions, queue orchestration and event dispatch in the Docker runtime. Keep generation checks, queue drains and connection-generation guards intact. No tests, builds, browser checks or deployments were run.
+- [x] Superseded by the later Headless connection transition policy, Production event-route policy and Runtime policy extraction entries below. Pure transition/route decisions are extracted; generation checks, queue drains and connection-generation guards intentionally remain runtime-owned.
 
 ### December 17, 2026 — Headless connection transition policy
 
@@ -2642,7 +2642,7 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 - [x] Preserve exact Connected handling, ordinary disconnect detection, and reconnecting invalidation even when the transport has already cleared its connected flag.
 - [x] Keep generation guards, lock ownership, capability invalidation, queue drains, context reset, refresh and status callbacks in the runtime.
 - [x] Add focused transition contract coverage without executing it.
-- [ ] Continue decomposing event-consumer and queue orchestration while keeping lifecycle side effects in the runtime. No tests, builds, browser checks or deployments were run.
+- [x] Superseded by the later production event-route, event-context, stable event identity and transcript policy extractions below. Stateful event-consumer and queue side effects intentionally remain runtime-owned.
 
 ### December 17, 2026 — Production event-route policy
 
@@ -2650,7 +2650,7 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 - [x] Preserve offline-test lifecycle precedence, online/offline lifecycle precedence, case-insensitive event matching and the special offline data-type route.
 - [x] Keep queue consumption, deduplication, generation guards, stream state changes, queue drains, context updates, reactions and chat processing in the production runtime.
 - [x] Add focused route contract coverage without executing it.
-- [ ] Continue separating production event payload interpretation and dispatch policy from stateful runtime orchestration. Testing remains postponed.
+- [x] Superseded by the later production event-route, event-context and stable event identity policy extraction entries below; mutable dispatch and lifecycle orchestration remain in the runtime.
 
 ### December 17, 2026 — Production chat payload parser
 
@@ -2658,7 +2658,7 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 - [x] Preserve Streamer.bot field precedence and whitespace normalization.
 - [x] Keep internal/test filtering, session checks, activity tracking, viewer memory, transcript persistence and reply queueing in the runtime.
 - [x] Add focused payload contract coverage without executing it.
-- [ ] Continue separating production chat trigger and viewer-identity interpretation from stateful event orchestration. Testing remains postponed.
+- [x] Superseded by the later Production chat payload parser and Production chat identity and reply-aware triggers entries below; stateful orchestration remains runtime-owned.
 
 ### December 17, 2026 — Production chat identity and reply-aware triggers
 
@@ -2666,7 +2666,7 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 - [x] Reuse the addressed-chat policy in the production runtime so exact bot mentions and explicit replies to the configured bot both trigger a response.
 - [x] Keep self-message filtering, viewer-memory privacy gates, session checks, activity recording and bounded reply queueing in the runtime.
 - [x] Add identity normalization contracts; existing chat-trigger contracts cover reply-to-bot and reply-to-viewer distinctions. Tests remain unexecuted.
-- [ ] Continue decomposing production chat-event orchestration and audit remaining legacy identity labels/defaults. Testing remains postponed.
+- [x] The planned deterministic chat payload/identity/trigger extraction and legacy persona cleanup are recorded as complete in the later entries below. The separate repository-wide historical-reference audit remains open.
 
 ### December 17, 2026 — Legacy identity and persona cleanup
 
@@ -2727,7 +2727,7 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 - [x] Move the event-name-specific reaction instruction catalogue into `headless_event_policy.py`; keep a stable runtime wrapper for existing callers.
 - [x] Preserve guidance for community events, stream lifecycle, OBS/production, moderation, private messages, commands and unknown events.
 - [x] Add unexecuted contracts for event-specific guidance and privacy/moderation safeguards.
-- [ ] Continue extracting deterministic prompt-policy construction while keeping model calls, session checks and send decisions inside the runtime. Testing remains postponed.
+- [x] Superseded by the later Event reaction guidance policy extraction entry below; model calls, session checks and send decisions remain runtime-owned.
 
 ### December 17, 2026 — Chat transcript policy extraction and image dependency repair
 
@@ -2735,7 +2735,7 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 - [x] Keep filesystem access, symlink protections, rotation, retention deletion, session-generation checks, locking and channel-continuity updates in the runtime.
 - [x] Add unexecuted contracts for bounds, malformed records, role filtering, content limits and record shaping.
 - [x] Add the new module and the existing production policy modules imported by the runtime to the backend Docker source-copy list.
-- [ ] Continue decomposing transcript persistence and event orchestration only where filesystem safety and runtime state ownership remain explicit. Testing and image builds remain postponed.
+- [x] Superseded by the later Chat transcript policy and transcript diagnostics extraction entries below. Secure filesystem operations and runtime state ownership intentionally remain in the runtime.
 
 ### December 17, 2026 — Runtime policy and dashboard interaction completion pass
 
@@ -2745,14 +2745,14 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 - [x] Add a shared accessible confirmation dialog for consequential dashboard actions, replace simple native confirmation calls, and require explicit confirmation before deleting viewer memory.
 - [x] Add missing accessible names to key model/search/configuration controls, polite atomic semantics to manually updated status regions, and clarify owner-controlled companion identity in setup/editor copy.
 - [x] Replace retired prototype identifiers in the production runtime test fixture.
-- [ ] Remaining development debt is concentrated in compatibility-module retirement, careful stylesheet cascade consolidation and broader domain extraction. Browser acceptance, automated tests, builds and live operator acceptance remain postponed.
+- [x] Historical status superseded: compatibility-runtime retirement and the planned pure-domain extraction are complete. Remaining implementation debt is stylesheet cascade consolidation and the broader historical-reference/compatibility-key audit; all validation and operator acceptance remain postponed.
 
 ### December 17, 2026 — Runtime helper extraction and Docker dependency closure
 
 - [x] Extract bounded integer-setting validation into `headless_runtime_policy.py`, reply-target login normalization into `headless_chat_identity.py`, and stream-event label sanitization into `headless_stream_context.py`.
 - [x] Add unexecuted contracts for each extracted helper.
 - [x] Add `headless_runtime_policy.py` and the transitive `chat_routing.py` dependency required by `chat_trigger_policy.py` to the backend Docker source-copy list.
-- [ ] Continue broader compatibility-module/domain extraction and cautious CSS cascade cleanup. Validation, image builds, browser checks and operator acceptance remain postponed.
+- [x] Historical status superseded: the separate compatibility runtime is retired and planned pure-domain extraction is complete. Cautious CSS cascade cleanup remains open; validation, image builds, browser checks and operator acceptance remain postponed.
 
 ### December 17, 2026 — Legacy fixture identity cleanup
 
