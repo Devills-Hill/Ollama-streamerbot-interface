@@ -1,3 +1,11 @@
+### December 17, 2026 — Revalidate Streamer.bot action permissions at the send boundary
+
+- [x] Re-read Offline test mode and the global action-execution switch while holding the same outbound-effect interlock used by settings writes.
+- [x] Re-read the owner-managed action allowlist immediately before DoAction so revocation while a request waits for the interlock blocks the external effect.
+- [x] Reconfirm the Streamer.bot connection is still the active connected transport at the final send boundary.
+- [x] Add a regression that revokes action execution between initial validation and outbound delivery and asserts no DoAction request is sent.
+- [ ] Execute focused headless-runtime and full regression suites; live concurrent permission-revocation acceptance remains pending. No GitHub Actions used.
+
 ### December 17, 2026 — Keep CPU inference apply independent of NVIDIA tooling
 
 - [x] Require nvidia-smi and enumerate/validate selected GPU UUIDs only when CUDA mode is selected.
