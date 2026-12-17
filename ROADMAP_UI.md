@@ -226,3 +226,8 @@
 - [x] Move global search dropdown and result-row styling into `web/assets/css/settings-search.css`, loaded after the shared application stylesheet.
 - [x] Remove the duplicate/overlapping search-results declarations from the main stylesheet and update asset documentation and source contracts.
 - [ ] CSS cascade consolidation outside the search component remains implementation work; visual acceptance remains postponed.
+
+### Implementation sequencing note — addressed-chat policy
+
+- [x] Separate pure addressed-chat trigger decisions from the compatibility runtime while preserving existing UI/runtime contracts.
+- [ ] Outstanding UI stylesheet, accessibility and operator/browser acceptance work remains unchanged. No UI validation was performed.
