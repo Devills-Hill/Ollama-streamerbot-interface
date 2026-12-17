@@ -1,3 +1,9 @@
+### December 17, 2026 — Make inference apply pass the saved context directly to llama.cpp
+
+- [x] Generate a Compose override with an explicit llama.cpp command containing the validated model path, context size, CPU threads, parallel slots and GPU-layer count. Do not rely on ambient environment-file interpolation for live inference settings.
+- [x] Use the same explicit command generation when rolling back to the last known-good configuration, preserving the existing recovery path.
+- [ ] Operator acceptance remains outstanding: apply 16,384 tokens and confirm the running llama.cpp context is 16,384 and replies no longer fail at 4,096. No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Restore GPU selection in automatic inference tuning
 
 - [x] Make the hardware workspace's automatic preview switch to CUDA when at least one GPU checkbox is selected; keep CPU-only mode when the selection is empty.
