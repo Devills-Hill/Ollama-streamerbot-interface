@@ -1,3 +1,10 @@
+### December 17, 2026 — Expose model discovery busy state
+
+- [x] Set `aria-busy` on the model repository workspace while searching or inspecting and clear it in every success/error path.
+- [x] Keep the detailed result output separate from the polite status announcement so assistive technology receives concise state changes rather than full metadata dumps.
+- [x] Increment the shared frontend asset version to `20261217-17`.
+- [ ] Screen-reader and browser acceptance remains deferred; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Explain direct model-download availability
 
 - [x] Give the direct Hugging Face GGUF download button an accessible description explaining URL requirements and why it becomes unavailable during another active download.
