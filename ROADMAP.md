@@ -2789,3 +2789,8 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 - [x] Link manual hardware controls to the automatic-tuning/CUDA availability explanation.
 - [x] Add source-contract coverage; no tests or browser checks were run.
 - [ ] Remaining disabled-state, semantic, contrast and keyboard/browser acceptance remains open.
+
+### December 17, 2026 — Docker naming contract coverage
+
+- [x] Add source contracts for Compose container names, startup/inference health-check references, release-updater legacy fallback and preserved persistent volume keys.
+- [x] Keep contract execution postponed with the rest of the test suite.
