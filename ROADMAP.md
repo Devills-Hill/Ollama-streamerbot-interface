@@ -1,3 +1,10 @@
+### December 17, 2026 — Preserve collapsed workspace navigation
+
+- [x] Remove the desktop CSS override that forced hidden workspace sub-navigation to display.
+- [x] Keep compact sidebar grid styling separate from `[hidden]` handling, preventing later responsive rules from reopening collapsed groups.
+- [x] Refresh dashboard asset cache version to `20261217-25` and document the correction.
+- [ ] Browser/responsive acceptance remains deferred. No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 > December 17, 2026 v1.1 status reconciliation: earlier source-closure notes predate the latest UI follow-up work. Source implementation is still active on `develop`: guarded-action allowlist persistence and execution gating, model search/result states, viewer/setup status announcements, dynamic disabled-control descriptions, workspace copy cleanup and primary-button contrast have been corrected and are recorded in `ROADMAP_V1.1.md`/`ROADMAP_UI.md`. Remaining work is not validation-only; continue the remaining safe source backlog while keeping browser/runtime/operator acceptance open.
 
 > December 17, 2026 v1.1 semantic source re-audit: 388 static dashboard IDs are unique and all 18 static `aria-describedby` references resolve to existing targets; generated event dependencies use unique runtime IDs. Browser/keyboard/screen-reader acceptance remains deferred. See [ROADMAP_UI.md](ROADMAP_UI.md).
