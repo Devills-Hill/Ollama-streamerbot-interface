@@ -1,3 +1,11 @@
+### December 17, 2026 — Make viewer-memory results easier to understand
+
+- [x] Add a concise polite result status for the owner-only viewer profile list without announcing the full record dump.
+- [x] Report timeline loading, invalid viewer IDs, matching/retained turn counts and request failures separately from the detailed context preview.
+- [x] Expose timeline loading through `aria-busy` and clear it for invalid input, success and failure.
+- [x] Increment the shared frontend asset version to `20261217-22`.
+- [ ] Browser, privacy and assistive-technology acceptance remains deferred; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Associate dynamic controls with their current status
 
 - [x] Associate Start/Stop chatbot controls with the current runtime status so disabled state is explained by the live runtime state.
