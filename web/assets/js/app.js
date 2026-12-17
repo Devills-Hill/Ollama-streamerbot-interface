@@ -897,7 +897,7 @@ $("prompt-delete").onclick=async()=>{
  catch(error){announceStatus("prompt-status","Could not delete prompt draft: "+error.message)}
 };
 async function refreshSetup(){
- const panel=$("system-setup-wizard"),refreshButton=$("setup-refresh"),root=$("setup-steps"),hadPrevious=Boolean(root&&root.childElementCount);
+ const panel=$("setup-wizard"),refreshButton=$("setup-refresh"),root=$("setup-steps"),hadPrevious=Boolean(root&&root.childElementCount);
  panel?.setAttribute("aria-busy","true");if(refreshButton)refreshButton.disabled=true;
  announceStatus("setup-status","Checking setup…");
  try{
