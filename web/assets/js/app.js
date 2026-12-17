@@ -995,8 +995,12 @@ $("profile-import").onclick=async()=>{
  catch(error){announceStatus("profiles-status","Import failed: "+error.message)}
 };
 async function refreshCapabilities(){
+ const panel=$("system-capability-manager"),refreshButton=$("capabilities-refresh"),checkButton=$("capabilities-check"),root=$("capabilities-list"),discovered=$("capabilities-discovered");
+ const hadPrevious=Boolean(root&&root.childElementCount);
+ panel?.setAttribute("aria-busy","true");if(refreshButton)refreshButton.disabled=true;if(checkButton)checkButton.disabled=true;
+ announceStatus("capabilities-status","Inspecting capabilities…");
  try{
-  const result=await api("/api/v1/capabilities");const root=$("capabilities-list");root.replaceChildren();
+  const result=await api("/api/v1/capabilities");const fragment=document.createDocumentFragment();
   (result.capabilities||[]).forEach(item=>{
    const card=document.createElement("article");card.className="card";
    const title=document.createElement("strong");title.textContent=item.title+" · "+item.state.toUpperCase()+" · v"+(item.capability_version||"unknown");card.appendChild(title);
@@ -1010,11 +1014,13 @@ async function refreshCapabilities(){
    const health=document.createElement("p");health.className="muted";health.textContent="Health: "+(item.health||"unknown")+" · "+(item.configured?"configured":"not configured");card.appendChild(health);
    if(item.last_successful_operation){const last=document.createElement("p");last.className="muted";last.textContent="Last successful operation: "+item.last_successful_operation;card.appendChild(last)}
    const action=document.createElement("button");action.className="secondary";action.textContent="Open "+item.control;action.onclick=()=>activateTab(item.control==="Models"?"models":item.control==="Streamer.bot"?"streamerbot":"system");card.appendChild(action);
-   root.appendChild(card);
+   fragment.appendChild(card);
   });
   $("capabilities-discovered").textContent="Streamer.bot discovery: "+result.discovery_status+"\nDiscovered capability names: "+(result.discovered_capability_names||[]).join(", ");
+  root.replaceChildren(fragment);
   announceStatus("capabilities-status",(result.capabilities||[]).length+" capabilities inspected.");
- }catch(error){announceStatus("capabilities-status","Capability inspection failed: "+error.message)}
+ }catch(error){announceStatus("capabilities-status","Capability inspection failed: "+error.message+(hadPrevious?" The previous capability inventory remains displayed.":""))}
+ finally{panel?.setAttribute("aria-busy","false");if(refreshButton)refreshButton.disabled=false;if(checkButton)checkButton.disabled=false}
 }
 $("capabilities-refresh").onclick=refreshCapabilities;
 $("capabilities-check").onclick=async()=>{
