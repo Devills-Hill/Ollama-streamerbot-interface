@@ -1,3 +1,11 @@
+### December 17, 2026 — Further runtime decomposition and persona consistency
+
+- [x] Extract anonymous rolling chat-pace aggregation into `chat_rhythm.py`; the legacy runtime now delegates timestamp pruning and pace snapshots while retaining its current lock/queue ownership.
+- [x] Extract Streamer.bot request-envelope validation and definitive capability-failure classification into `streamerbot_request_policy.py`; the request transport continues to own correlation, connection generation and execution.
+- [x] Remove the remaining default voice-guide language that referred to an inherited film character, and update the README's compatibility-module description.
+- [x] Make the default character examples identity-neutral and owner-profile-led.
+- [ ] Continue moving runtime responsibilities into dedicated modules and then remove the compatibility module when no production callers depend on it. No tests, builds, browser checks or deployments were run.
+
 ### December 17, 2026 — Runtime helper extraction and default identity cleanup
 
 - [x] Extract bounded active-viewer aggregation and privacy-preserving learning/contribution/model-profile classifiers into `streamerbot_data.py`; retain compatibility wrappers in `streamerbot_ai.py`.
