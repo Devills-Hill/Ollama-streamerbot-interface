@@ -790,6 +790,29 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
     def _extract_stream_topics(message: str) -> list[str]:
         return extract_stream_topics(message)
 
+    @staticmethod
+    def _event_reaction_is_enabled(settings: dict[str, Any], source: str, event_type: str) -> bool:
+        """Return whether an event may influence any AI-generated public output."""
+        if settings.get("event_reactions_enabled") is not True:
+            return False
+        try:
+            subscriptions = json.loads(settings.get("stream_events_json", "{}"))
+            response_events = json.loads(settings.get("event_response_events_json", "{}"))
+        except (TypeError, ValueError):
+            return False
+        if not isinstance(subscriptions, dict) or not isinstance(response_events, dict):
+            return False
+        on_events = next((events for key, events in subscriptions.items()
+                          if isinstance(key, str) and key.casefold() == source.casefold()), [])
+        react_events = next((events for key, events in response_events.items()
+                             if isinstance(key, str) and key.casefold() == source.casefold()), [])
+        return (
+            isinstance(on_events, list)
+            and any(isinstance(name, str) and name.casefold() == event_type.casefold() for name in on_events)
+            and isinstance(react_events, list)
+            and any(isinstance(name, str) and name.casefold() == event_type.casefold() for name in react_events)
+        )
+
     def _remember_stream_context(self, message: str, source: str = "", event_type: str = "",
                                  expected_generation: int | None = None) -> None:
         settings = self.settings_provider()
@@ -810,6 +833,15 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         if source and event_type:
             safe_source, safe_type = sanitize_stream_event_label(source, event_type)
             if safe_source and safe_type:
+                # The event queue can still receive an already-subscribed event
+                # after its UI checkboxes are cleared. Do not let that event leak
+                # into the later proactive-message prompt as an indirect reaction.
+                if not self._event_reaction_is_enabled(settings, source, event_type):
+                    self._log(
+                        f"Stream event context ignored for {source}.{event_type}: "
+                        "the event is not enabled under both On and React."
+                    )
+                    return
                 with self._lock:
                     if expected_generation is not None and expected_generation != self.session_generation:
                         return
@@ -1282,7 +1314,16 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             return ""
         with self._lock:
             topics = sorted(self.stream_topic_counts.items(), key=lambda item: (-item[1], item[0]))[:6]
-            events = list(self.stream_event_context[-4:])
+            recorded_events = list(self.stream_event_context[-12:])
+        # Re-filter retained history against the current durable On/React state.
+        # This also removes ad/event context that was recorded before an owner
+        # unchecked the controls, so stale context cannot trigger a later proactive line.
+        events = []
+        for recorded in recorded_events:
+            source, separator, event_type = recorded.partition("/")
+            if separator and self._event_reaction_is_enabled(settings, source, event_type):
+                events.append(recorded)
+        events = events[-4:]
         if not topics and not events:
             return ""
         context = [f"Recurring stream topic: {topic} ({count} mentions)" for topic, count in topics]
