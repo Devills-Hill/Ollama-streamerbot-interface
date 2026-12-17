@@ -1,3 +1,11 @@
+### December 17, 2026 — Gate guarded action execution in the dashboard
+
+- [x] Keep Execute disabled until an enabled action from the latest capability list is selected, its exact ID is present in the allowlist, and the owner types `RUN ` followed by that exact ID.
+- [x] Explain each unmet prerequisite beside the control and update the explanation as selection, allowlist and confirmation input change.
+- [x] Clear the typed confirmation after a successful request to reduce accidental repeat execution; backend permission, emergency-stop and cooldown checks remain authoritative.
+- [x] Increment the shared frontend asset version to `20261217-20`.
+- [ ] Browser/operator acceptance remains deferred, including disabled/enabled state and denied-request behaviour. No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Persist guarded action allowlist edits
 
 - [x] Correct the guarded-action save handler to submit the edited `action_allowlist_json` together with the action cooldown; previously the handler submitted only the cooldown despite loading and editing the allowlist in the UI.
