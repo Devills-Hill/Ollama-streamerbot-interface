@@ -1,3 +1,8 @@
+### Character identity copy consistency
+
+- [x] Remove inherited franchise-character references from the default voice guide and make default examples defer to the active owner-configured profile.
+- [ ] Review the character editor/onboarding copy for the same owner-controlled identity model. Browser and automated acceptance remain postponed.
+
 ### Additional product identity cleanup
 
 - [x] Replace the legacy hard-coded fictional persona with an original owner-configurable LocalCast AI companion default; character configuration remains the source of truth.
