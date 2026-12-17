@@ -1,3 +1,13 @@
+### December 17, 2026 — Harden model and live telemetry renderers
+
+- [x] Model-parameter refresh validates the complete override map before changing fields or model identity; malformed responses retain the prior editor state.
+- [x] Downloaded-model inventory validates every GGUF path/size, builds options off-DOM, preserves a valid unsaved picker selection and retains the prior inventory on failure.
+- [x] Model download status validates state and counters before updating progress or disabling controls; invalid SSE/API snapshots leave the previous download state intact.
+- [x] Repository inspection now requires valid details and a complete GGUF file array, including per-file suitability metadata, before replacing the previous repository inspection.
+- [x] Live dashboard GPU rendering validates host/GPU telemetry and builds all cards off-DOM before replacement; unavailable host-system samples remain representable as N/A.
+- [x] Refresh dashboard assets to `20261217-52`.
+- [ ] Browser, SSE and operator acceptance remains deferred. No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Harden remaining System and live-dashboard result states
 
 - [x] Update status now validates the complete report before replacing its details; numeric configuration-schema versions are accepted and the previous report survives malformed refreshes.
