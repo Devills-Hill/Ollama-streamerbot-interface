@@ -494,3 +494,8 @@
 
 - [x] Explain directly beside the event description that Listen must be enabled before React can be selected; remove the explanation when the dependency is satisfied.
 - [x] Add source-contract coverage. Keyboard, screen-reader and responsive visual acceptance remain open; no tests or browser checks were run.
+
+### December 17, 2026 — Event catalogue filter state synchronisation
+
+- [x] Keep the Enabled-only filter and live result count synchronised when an individual Listen preference changes; the filter remains a view-only control and does not alter saved preferences.
+- [x] Add source-contract coverage. Browser/keyboard acceptance remains postponed.
