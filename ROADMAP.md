@@ -1,3 +1,10 @@
+### December 17, 2026 — Stop disabled events leaking into proactive chat
+
+- [x] Root cause identified: unchecked On/React events were blocked by the direct event-reaction dispatcher, but `_remember_stream_context` still stored every received event. The separate proactive worker later consumed that event history and could generate a public line that looked like a direct ad reaction.
+- [x] Gate event-context ingestion on the master event-reaction permission and the exact source/event being enabled under both On and React.
+- [x] Re-filter retained event history against current saved permissions before it enters a proactive prompt, so unchecking an event also invalidates older stored context.
+- [ ] Runtime regression and live ad-break acceptance are still required; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 > December 17, 2026 capability renderer hardening: tolerate incomplete discovery metadata by providing safe title/state fallbacks, normalising missing dependency arrays and routing missing control destinations to System instead of throwing during inventory rendering. Static source correction only; automated/browser acceptance remains deferred.
 
 ### December 17, 2026 — Preserve verified backup inventory during refresh
