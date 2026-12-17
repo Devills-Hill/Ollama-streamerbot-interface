@@ -1110,8 +1110,16 @@ async function refreshProfileTemplates(){
 }
 $("profile-create-template").onclick=async()=>{
  const name=$("profile-template").value;if(!name){announceStatus("profiles-status","Choose a built-in template first.");return}
- try{const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"template",name})});$("profile-name").value=result.profile.name;announceStatus("profiles-status","Created "+name+" profile. Review it before applying.");await refreshProfiles();$("profile-select").value=result.profile.id;$("profile-load").disabled=false;$("profile-load-help").textContent="Reloads saved data and discards unsaved edits in the profile name/JSON editor.";await loadSelectedProfile()}
- catch(error){announceStatus("profiles-status","Could not create template: "+error.message)}
+ if(profileEditorDirty()&&!await confirmProfileEditorDiscard("Create a profile from this template"))return;
+ setProfileOperationBusy(true);
+ try{
+  const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"template",name})});
+  if(!result?.profile?.id)throw new Error("The server did not confirm the template profile.");
+  profileEditorSelectedId=result.profile.id;await refreshProfiles({discard:true});$("profile-select").value=result.profile.id;
+  if(!await loadSelectedProfile({discard:true}))throw new Error("The template was created, but its saved contents could not be loaded.");
+  announceStatus("profiles-status","Created saved profile from "+name+". Review it; it has not been applied.");
+ }catch(error){announceStatus("profiles-status","Could not create template: "+error.message)}
+ finally{setProfileOperationBusy(false)}
 };
 let setupOverview=null;
 function characterListValue(id){return $(id).value.split("\n").map(item=>item.trim()).filter(Boolean)}
@@ -1394,7 +1402,7 @@ async function refreshProfiles({discard=false}={}){
   select.replaceChildren(fragment);
   if(result.profiles.some(item=>item.id===previous))select.value=previous;
   else if(previous){
-   select.value="";
+   select.value="";profileEditorSelectedId="";
    if(discard||!profileEditorDirty()){$("profile-name").value="";$("profile-json").value="";profileEditorBaseline=null}
    announceStatus("profiles-status","The selected profile no longer exists. Choose another profile; the local draft was "+(profileEditorDirty()?"preserved.":"cleared."));
   }
