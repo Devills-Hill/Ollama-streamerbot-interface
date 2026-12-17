@@ -1,3 +1,9 @@
+### December 17, 2026 — Host inference bridge tests and CPU-only documentation
+
+- [x] Add the missing host inference bridge regression module for bounded output capture and fixed-action validation.
+- [x] Clarify NVIDIA tooling is optional for CPU-only inference and telemetry/GPU inference require it.
+- [ ] Execute tests and verify a fresh CPU-only installation on a non-NVIDIA host. See ROADMAP_V1.1.md. No GitHub Actions used.
+
 ### December 17, 2026 — Recheck action permissions immediately before execution
 
 - [x] V1.1 revalidates Offline mode, the action execution master switch, exact allowlist membership and active Streamer.bot transport under the outbound-effect lock immediately before DoAction.
