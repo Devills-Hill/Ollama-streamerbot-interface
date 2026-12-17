@@ -1,3 +1,9 @@
+### December 17, 2026 — Re-audit static dashboard ID and description contracts
+
+- [x] Re-scan the updated dashboard markup: 388 static IDs are unique, with no duplicate IDs.
+- [x] Confirm all 18 static `aria-describedby` references resolve to existing static targets; generated event-control descriptions are separately created with unique IDs by the event catalog renderer.
+- [ ] Runtime-generated DOM, keyboard and screen-reader acceptance remains deferred; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Improve primary button text contrast
 
 - [x] Correct the primary button gradient: the previous first stop produced only 3.96:1 contrast with the normal dashboard text colour, below the 4.5:1 normal-text target.
