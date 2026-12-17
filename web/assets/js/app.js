@@ -386,7 +386,7 @@ function renderRuntime(runtime){const connected=runtime.connected;const running=
 async function refreshRuntime(){try{const {runtime}=await api("/api/v1/runtime");renderRuntime(runtime);renderModelDownload((await api("/api/v1/models/download")).download)}catch(e){$("runtime-details").textContent=e.message}}
 function dashboardStatus(id,connected,label){const node=$(id);announceStatus(id,label);node.className="status "+(connected?"ok":"bad")}
 function dashboardEventLabel(event){const labels={runtime_started:"Bot runtime started",runtime_stopped:"Bot runtime stopped",settings_updated:"Settings updated",hardware_settings_saved:"Inference hardware settings saved",action_execution_requested:"Streamer.bot action requested",action_execution_completed:"Streamer.bot action completed",action_execution_failed:"Streamer.bot action failed",emergency_stop_enabled:"Emergency stop enabled",emergency_stop_cleared:"Emergency stop cleared",application_backup_created:"Backup created",application_backup_restored:"Backup restored",configuration_profile_applied:"Configuration profile applied",configuration_imported:"Configuration imported",setup_completed:"Setup marked complete",setup_reopened:"Setup reopened",model_removed:"Model removed",model_parameters_updated:"Model inference settings updated",character_loaded:"Character loaded",character_saved:"Character saved",character_created:"Character created",character_deleted:"Character deleted",viewer_memory_saved:"Viewer memory updated",viewer_memory_deleted:"Viewer memory deleted"};return labels[event]||String(event||"Activity").replace(/_/g," ").replace(/\b\w/g,c=>c.toUpperCase())}
-const dashboardGpuUtilHistory=new Map();
+const dashboardGpuUtilHistory=new Map();\nconst dashboardSystemHistory={cpu:[],memory:[]};
 function renderDashboardGpuTelemetry(telemetry,selectedUuids=[]){
  telemetry=telemetry||{};
  const selectedGpuUuids=new Set(selectedUuids);
@@ -394,6 +394,28 @@ function renderDashboardGpuTelemetry(telemetry,selectedUuids=[]){
  if(!gpuRoot)return;
  const sampleTime=Date.parse(telemetry.captured_at||"")||Date.now();
  gpuRoot.replaceChildren();
+ const system=telemetry.system||{};
+ const systemCard=document.createElement("article");systemCard.className="live-dashboard-gpu live-dashboard-system-card";
+ const systemTitle=document.createElement("strong");systemTitle.textContent="Host system";systemCard.appendChild(systemTitle);
+ function addSystemGraph(key,label,value,suffix){
+  const history=dashboardSystemHistory[key];
+  if(Number.isFinite(value)&&!history.some(point=>point.time===sampleTime))history.push({time:sampleTime,value:Math.max(0,Math.min(100,value))});
+  const recent=history.filter(point=>point.time>=sampleTime-30000).slice(-31);dashboardSystemHistory[key]=recent;
+  const wrap=document.createElement("div");wrap.className="live-dashboard-gpu-chart";
+  const head=document.createElement("div");head.className="live-dashboard-gpu-chart-title";
+  const name=document.createElement("span");name.textContent=label+" · last 30 seconds";
+  const current=document.createElement("strong");current.textContent=Number.isFinite(value)?value.toFixed(0)+suffix:"N/A";
+  head.append(name,current);wrap.appendChild(head);
+  const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("viewBox","0 0 300 76");svg.setAttribute("preserveAspectRatio","none");svg.setAttribute("role","img");svg.setAttribute("aria-label",label+" over the last 30 seconds");
+  [10,38,66].forEach(y=>{const grid=document.createElementNS(svg.namespaceURI,"line");grid.setAttribute("x1","0");grid.setAttribute("x2","300");grid.setAttribute("y1",String(y));grid.setAttribute("y2",String(y));grid.setAttribute("class","live-dashboard-gpu-chart-grid");svg.appendChild(grid)});
+  const coords=recent.map(point=>(((point.time-(sampleTime-30000))/30000)*300).toFixed(1)+","+(66-(point.value/100)*56).toFixed(1));
+  if(coords.length){const poly=document.createElementNS(svg.namespaceURI,"polyline");poly.setAttribute("points",coords.join(" "));poly.setAttribute("class","live-dashboard-gpu-chart-line");svg.appendChild(poly)}
+  wrap.appendChild(svg);const axis=document.createElement("div");axis.className="live-dashboard-gpu-chart-axis";axis.textContent="30s ago · 0%–100%";const now=document.createElement("span");now.textContent="Now";axis.appendChild(now);wrap.appendChild(axis);systemCard.appendChild(wrap);
+ }
+ addSystemGraph("cpu","CPU utilisation",system.cpu_utilization_pct,"%");
+ addSystemGraph("memory","DRAM usage",system.memory_utilization_pct,"%");
+ const memoryDetail=document.createElement("p");memoryDetail.textContent="DRAM: "+(Number.isFinite(system.memory_used_mb)?system.memory_used_mb.toFixed(0):"N/A")+" / "+(Number.isFinite(system.memory_total_mb)?system.memory_total_mb.toFixed(0):"N/A")+" MiB";systemCard.appendChild(memoryDetail);
+ gpuRoot.appendChild(systemCard);
  (Array.isArray(telemetry.gpus)?telemetry.gpus:[]).forEach(gpu=>{
   const card=document.createElement("article");card.className="live-dashboard-gpu";
   const title=document.createElement("strong");title.textContent=gpu.name||gpu.uuid||"GPU";card.appendChild(title);
