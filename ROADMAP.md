@@ -1,3 +1,9 @@
+### December 17, 2026 — Independent status refresh failure handling
+
+- [x] Isolate runtime status from model-download status errors and preserve the last successful runtime snapshot.
+- [x] Validate network allowlist and OBS status payloads before replacing editor values; preserve prior values on failure.
+- [x] Refresh dashboard asset cache to `20261217-45`. Browser/operator acceptance remains deferred.
+
 ### December 17, 2026 — Final outbound settings interlock
 
 - [x] Serialize atomic settings replacement with outbound public delivery using the shared safety interlock.
