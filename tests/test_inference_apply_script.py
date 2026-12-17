@@ -16,6 +16,13 @@ class InferenceApplyScriptTests(unittest.TestCase):
         self.assertIn('"$PREVIOUS_MODEL_FILE" "${RESTORE_GPU_UUIDS[@]}"', script)
         self.assertIn('Previous model is no longer available', script)
 
+    def test_cpu_apply_does_not_require_nvidia_smi(self):
+        script = (Path(__file__).resolve().parents[1] / "docker-apply-inference.sh").read_text(encoding="utf-8")
+        self.assertIn('if [[ "$HARDWARE_MODE" == "cuda" ]]; then', script)
+        self.assertIn('command -v nvidia-smi', script)
+        self.assertLess(script.index('if [[ "$HARDWARE_MODE" == "cuda" ]]; then'), script.index('command -v nvidia-smi'))
+        self.assertIn('nvidia-smi --query-gpu=uuid,name,memory.total', script)
+
 
 if __name__ == "__main__":
     unittest.main()
