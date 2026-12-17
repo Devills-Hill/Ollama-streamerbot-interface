@@ -262,3 +262,10 @@
 - [x] Remove legacy character identity wording from setup overview, settings explanations, API health identity and operator-facing runtime messages.
 - [x] Use the neutral companion preset and owner-managed character profile as the source of character identity.
 - [ ] Remaining stylesheet, accessibility and operator/browser acceptance work remains unchanged. No UI validation was performed.
+
+
+### December 17, 2026 — UI identity and settings consistency
+
+- [x] Replace remaining legacy character labels in dashboard markup, tooltips, memory timelines, profile examples/reset flow, backup status and event guidance with neutral companion language.
+- [x] Remove the retired personality preset from the UI and align the initial selected value with the backend's current default.
+- [ ] Browser-inspect all affected Personality, Memory, Overview and Events workspaces after the testing phase resumes. No tests or browser checks were run.
