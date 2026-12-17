@@ -296,7 +296,7 @@ async function refreshStreamerBotCapabilities(){
   const caps=result.capabilities||{};
   announceStatus("capability-status",result.status==="refreshing"
    ?"Discovery is taking longer than expected. Check the Streamer.bot connection and refresh again."
-   :(result.status||"unknown"));$("capability-details").textContent=JSON.stringify(caps,null,2);$("command-discovery").textContent=formatDiscoveredEntries(caps.GetCommands,"commands","Commands");$("trigger-discovery").textContent=formatDiscoveredEntries(caps.GetCodeTriggers,"triggers","Code triggers");streamerBotEventCatalog=caps.GetEvents?.events||{};renderEventCategoryVisibility();renderEventSubscriptions();const actions=caps.GetActions?.actions||[];$("action-select").innerHTML="";actions.filter(item=>item&&typeof item.id==="string").forEach(item=>{const option=document.createElement("option");option.value=item.id;option.textContent=(item.name||item.id)+" ("+item.id+")";option.disabled=item.enabled===false;$("action-select").appendChild(option)});if(!actions.length){const option=document.createElement("option");option.value="";option.textContent="No discovered actions";$("action-select").appendChild(option)}
+   :(result.status||"unknown"));$("capability-details").textContent=JSON.stringify(caps,null,2);$("command-discovery").textContent=formatDiscoveredEntries(caps.GetCommands,"commands","Commands");$("trigger-discovery").textContent=formatDiscoveredEntries(caps.GetCodeTriggers,"triggers","Code triggers");streamerBotEventCatalog=caps.GetEvents?.events||{};renderEventCategoryVisibility();renderEventSubscriptions();const actions=caps.GetActions?.actions||[];$("action-select").innerHTML="";actions.filter(item=>item&&typeof item.id==="string").forEach(item=>{const option=document.createElement("option");option.value=item.id;option.textContent=(item.name||item.id)+" ("+item.id+")";option.disabled=item.enabled===false;if(item.enabled===false){option.textContent+=" (disabled in Streamer.bot)";option.title="This action is disabled in Streamer.bot. Enable it there before using it."}$("action-select").appendChild(option)});if(!actions.length){const option=document.createElement("option");option.value="";option.textContent="No discovered actions";$("action-select").appendChild(option)}
  }catch(e){announceStatus("capability-status",e.message);$("command-discovery").textContent="Command discovery failed: "+e.message;$("trigger-discovery").textContent="Trigger discovery failed: "+e.message}
 }
 async function requestCapabilityRefresh(){try{await api("/api/v1/streamerbot/capabilities/refresh",{method:"POST",body:"{}"});announceStatus("capability-status","Refreshing…");await refreshStreamerBotCapabilities()}catch(e){announceStatus("capability-status",e.message)}}
@@ -820,7 +820,7 @@ async function refreshHardware(){
   $("hardware-threads").value=result.desired.cpu_threads;
   $("hardware-gpu-layers").value=result.desired.gpu_layers;
   $("hardware-context").value=result.desired.context_size;$("hardware-parallel").value=result.desired.parallel;
-  $("hardware-mode").querySelector('option[value="cuda"]').disabled=!h.gpu.available;
+  const cudaOption=$("hardware-mode").querySelector('option[value="cuda"]');cudaOption.disabled=!h.gpu.available;cudaOption.textContent=h.gpu.available?"CUDA GPU offload":"CUDA GPU offload (no supported GPU detected)";
   applyHardwareTuningMode();
   announceStatus("hardware-apply-status","Desired: "+JSON.stringify(result.desired)+"\nApplied: "+JSON.stringify(result.applied)+"\nRestart required: "+(result.restart_required?"YES":"No")+(result.restart_required?"\nWhen ready, run: "+result.apply_command:""));
   announceStatus("hardware-status","Hardware profile loaded.");
@@ -837,6 +837,8 @@ $("hardware-recommend").onclick=()=>{
 };
 function applyHardwareTuningMode(){
  const automatic=$("hardware-tuning").value==="automatic";
+ const modeHelp=$("hardware-mode-help");
+ if(modeHelp){const gpuAvailable=detectedHardware?.gpu?.available===true;modeHelp.textContent=!detectedHardware?"Refresh hardware detection to check CUDA availability.":!gpuAvailable?"CUDA is unavailable because no supported NVIDIA GPU is currently detected. CPU-only and automatic modes remain available.":automatic?"Automatic tuning selects the inference mode and locks manual controls. Choose Manual to edit these settings.":"Manual tuning is active. CUDA GPU offload is available because a supported NVIDIA GPU was detected."}
  for(const id of ["hardware-mode","hardware-threads","hardware-gpu-layers","hardware-context","hardware-parallel"])$(id).disabled=automatic;
  if(automatic&&detectedHardware){
   const r=detectedHardware.recommendations;
