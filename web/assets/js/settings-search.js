@@ -21,8 +21,8 @@ window.LocalCastSettingsSearch={init:function({activateTab,activateWorkspacePane
   const query=input.value.trim();root.replaceChildren();items=[];activeIndex=-1;input.removeAttribute("aria-activedescendant");
   root.hidden=!query;input.setAttribute("aria-expanded",String(Boolean(query)));
   if(!query)return;
-  const normalise=value=>String(value||"").normalize("NFKC").toLocaleLowerCase().replace(/[^\\p{L}\\p{N}]+/gu," ").trim();
-  const terms=normalise(query).split(/\\s+/).filter(Boolean);
+  const normalise=value=>String(value||"").normalize("NFKC").toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();
+  const terms=normalise(query).split(/\s+/).filter(Boolean);
   if(!terms.length){close();return}
   const score=value=>{
    const haystack=normalise(value);if(!haystack)return 0;let points=0;
@@ -34,7 +34,7 @@ window.LocalCastSettingsSearch={init:function({activateTab,activateWorkspacePane
    const wrapping=control.closest("label");if(wrapping)labels.push(wrapping.textContent||"");
    const explicit=control.id?Array.from(document.querySelectorAll("label[for]")).filter(label=>label.htmlFor===control.id).map(label=>label.textContent||""):[];
    labels.push(...explicit);
-   const labelledBy=(control.getAttribute("aria-labelledby")||"").split(/\\s+/).filter(Boolean).map(id=>document.getElementById(id)?.textContent||"");
+   const labelledBy=(control.getAttribute("aria-labelledby")||"").split(/\s+/).filter(Boolean).map(id=>document.getElementById(id)?.textContent||"");
    labels.push(...labelledBy,control.getAttribute("aria-label")||"",control.getAttribute("title")||"",control.getAttribute("placeholder")||"");
    return labels.join(" ")||control.textContent||control.name||control.id||control.tagName;
   };
@@ -55,9 +55,9 @@ window.LocalCastSettingsSearch={init:function({activateTab,activateWorkspacePane
     let ancestor=control,unavailable=false;
     while(ancestor&&ancestor!==panel){if(ancestor.hidden||ancestor.classList.contains("hidden")||ancestor.getAttribute("aria-hidden")==="true"){unavailable=true;break}ancestor=ancestor.parentElement}
     if(control.type==="hidden"||control.disabled||unavailable)return;
-    const label=getLabel(control),detail=(control.getAttribute("aria-describedby")||"").split(/\\s+/).map(id=>document.getElementById(id)?.textContent||"").join(" ");
+    const label=getLabel(control),detail=(control.getAttribute("aria-describedby")||"").split(/\s+/).map(id=>document.getElementById(id)?.textContent||"").join(" ");
     const ownScore=score([label,detail,control.name,control.id,control.value,control.getAttribute("data-description")].join(" "));
-    if(ownScore)results.push({kind:"control",panel,tab,control,title,label:String(label).replace(/\\s+/g," ").trim(),score:ownScore+score(title)*.2});
+    if(ownScore)results.push({kind:"control",panel,tab,control,title,label:String(label).replace(/\s+/g," ").trim(),score:ownScore+score(title)*.2});
    });
    if(panelScore)results.push({kind:"panel",panel,tab,control:null,title,label:title+" — "+groupTitle,score:panelScore});
   });
