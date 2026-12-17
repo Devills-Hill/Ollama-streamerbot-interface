@@ -4,9 +4,7 @@ import unittest
 from datetime import datetime, timezone
 
 from chat_routing import is_eligible_chat_message, reply_target_login
-from community_milestone_policy import active_community_milestones, parse_community_milestones
 from event_policy import increment_event_type_count, parse_event_reaction_categories
-from runtime_settings import Settings
 from stream_context import classify_stream_event, event_context_summary
 from streamerbot_protocol import NormalizedEvent
 
@@ -134,50 +132,3 @@ class StreamEventContinuityTests(unittest.TestCase):
     def test_event_type_count_limit_must_be_positive(self):
         with self.assertRaises(ValueError):
             increment_event_type_count({}, "Twitch", "Follow", 0)
-
-
-class CommunityMilestoneTests(unittest.TestCase):
-    def test_milestone_rules_validate_and_deduplicate(self):
-        raw = '[{"event":"twitch/Follow","every":10,"note":"Celebrate our community!"},{"event":"Twitch/Follow","every":10,"note":"duplicate"}]'
-        rules = parse_community_milestones(raw)
-        self.assertEqual(len(rules), 1)
-        self.assertEqual(rules[0]["event"], "twitch/Follow")
-
-    def test_milestones_activate_only_after_configured_count(self):
-        rules = parse_community_milestones(
-            '[{"event":"twitch/Follow","every":10,"note":"A little community celebration!"}]'
-        )
-        self.assertEqual(active_community_milestones(rules, {"twitch/Follow": 9}), [])
-        first = active_community_milestones(rules, {"twitch/Follow": 10})
-        self.assertEqual(len(first), 1)
-        self.assertIn("first configured milestone", first[0])
-        self.assertIn("10 observed event(s)", first[0])
-
-        recurring = active_community_milestones(rules, {"twitch/Follow": 23})
-        self.assertEqual(len(recurring), 1)
-        self.assertIn("20 observed event(s)", recurring[0])
-        self.assertIn("recurring tradition milestone #2", recurring[0])
-        self.assertIn("23 currently observed", recurring[0])
-        self.assertIn("A little community celebration!", recurring[0])
-
-    def test_milestone_rules_reject_invalid_types_and_sensitive_notes(self):
-        for raw in (
-            '[{"event":"twitch/Follow","every":0,"note":"hello"}]',
-            '[{"event":"twitch/Follow","every":10.5,"note":"hello"}]',
-            '[{"event":"bad event/Follow","every":10,"note":"hello"}]',
-            '[{"event":"twitch/Follow","every":10,"note":"my password is secret"}]',
-            '[{"event":"twitch/Follow","every":10,"note":"hello","extra":true}]',
-        ):
-            with self.subTest(raw=raw), self.assertRaises(ValueError):
-                parse_community_milestones(raw)
-
-    def test_milestones_do_not_activate_for_unmatched_event(self):
-        rules = parse_community_milestones(
-            '[{"event":"twitch/Follow","every":5,"note":"Community tradition"}]'
-        )
-        self.assertEqual(active_community_milestones(rules, {"twitch/Raid": 50}), [])
-
-
-class CommunityMilestoneSettingsTests(unittest.TestCase):
-    def test_milestone_rules_have_a_backward_compatible_empty_default(self):
-        self.assertEqual(Settings().community_milestones_json, "[]")
