@@ -1,3 +1,5 @@
+> **Version 1.2 UI/UX scope:** The consolidated usability, navigation, setup, accessibility and dashboard improvement plan is tracked in [ROADMAP_V1.2.md](ROADMAP_V1.2.md). Keep this roadmap aligned with that scope; implementation and acceptance status must be reflected in the v1.2 document.
+
 - [x] Remove stale event-settings save/load references to controls now owned by Central Permissions and Guarded Actions; those pages are the sole editors.
 - [x] Consolidate duplicate navigation and setting editors: Hardware & inference has one navigation entry; central permissions own feature-enable toggles; advanced inventory marks dedicated-workspace settings read-only and links to their canonical editor; model-specific overrides are labelled distinctly from global defaults. Runtime acceptance remains pending.
 - [x] Increment the frontend asset version so browsers load the updated live-stream handler.
