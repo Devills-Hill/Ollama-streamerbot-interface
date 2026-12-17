@@ -36,3 +36,8 @@ This release is under development on `develop`. It is not a production release u
 
 - Development regression tests have been added but have not yet been executed for this V1.1 implementation pass.
 - Do not treat this development changelog as release approval. Complete the V1.1 validation checklist before deploying to production.
+- Retired the unused legacy desktop chatbot runtime; `streamerbot_ai.py` now only explains that the desktop entrypoint is retired.
+- Migrated event classification, event-summary, chat-routing and event-count contracts off the retired compatibility class.
+- Extracted pure owner-defined community milestone validation and activation policy with unexecuted contracts.
+- Reused the shared bounded chat chunker in the headless runtime and added its module to the backend image.
+- Updated README migration guidance; the one-time settings/model migration and existing Docker data identifiers remain preserved.
