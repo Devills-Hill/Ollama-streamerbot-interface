@@ -339,3 +339,10 @@
 
 - Removed the global model identifier and request timeout from Prompt Laboratory draft fields and preview override payloads. Loading a saved prompt draft can no longer modify the separate Model Manager or Hardware & inference editors, and prompt previews use the saved global model/service settings.
 - Refreshed the frontend asset cache and updated the settings inventory. Static source review only; functional validation remains deferred.
+
+
+### December 17, 2026 — V1.2 protect the advanced settings bulk-save lifecycle
+
+- Paused editing, search, refresh and repeat-save controls while the Advanced settings bulk request is in flight, preventing the submitted values from being silently overwritten by edits or inventory reloads.
+- Validate the bulk-save response shape before reporting persistence. If the save is failed or unverifiable, preserve the current editor draft and pending reset selections and direct the operator to refresh before retrying. After confirmed persistence, inventory refresh establishes the new baseline; ancillary permission/profile/hardware/overview refreshes are non-blocking and cannot misreport a successful save as failed.
+- Corrected the settings inventory's escaped-newline formatting while documenting the fallback-editor boundary. Static source review only; no tests, builds, browser checks, runtime validation, deployments or GitHub Actions were run. Deferred validation remains open.
