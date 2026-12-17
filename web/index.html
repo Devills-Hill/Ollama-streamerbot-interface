@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>LocalCast AI</title>
-<link rel="stylesheet" href="/assets/css/tokens.css?v=20261217-61">
-<link rel="stylesheet" href="/assets/css/app.css?v=20261217-61">
-<link rel="stylesheet" href="/assets/css/settings-search.css?v=20261217-61">
+<link rel="stylesheet" href="/assets/css/tokens.css?v=20261217-62">
+<link rel="stylesheet" href="/assets/css/app.css?v=20261217-62">
+<link rel="stylesheet" href="/assets/css/settings-search.css?v=20261217-62">
 </head>
 <body>
 <a class="skip-link" href="#main-content">Skip to main content</a>
@@ -145,7 +145,7 @@
 <section class="card"><h2>Bot connection settings</h2><p class="muted">Twitch bot identity, Streamer.bot WebSocket connection and the destination for generated chat replies.</p><div class="grid"><div><label for="bot-login" title="Twitch account login used as the chatbot identity when sending replies. Enter the bot account's login name, not its display name. This does not authenticate the account; Twitch credentials/tokens are managed separately.">Twitch bot login <span class="setting-help" aria-hidden="true" title="Twitch account login used as the chatbot identity when sending replies. Enter the bot account's login name, not its display name. This does not authenticate the account; Twitch credentials/tokens are managed separately.">ⓘ</span></label><input id="bot-login" maxlength="25" autocomplete="off" title="Twitch account login used as the chatbot identity when sending replies. Enter the bot account's login name, not its display name. This does not authenticate the account; Twitch credentials/tokens are managed separately."></div><div><label for="stream-url" title="Streamer.bot WebSocket server address that the backend connects to for event subscriptions, capability discovery and permitted actions. Use an address reachable from inside the backend container; the default host.docker.internal address is common with this Docker setup.">Streamer.bot WebSocket URL <span class="setting-help" aria-hidden="true" title="Streamer.bot WebSocket server address that the backend connects to for event subscriptions, capability discovery and permitted actions. Use an address reachable from inside the backend container; the default host.docker.internal address is common with this Docker setup.">ⓘ</span></label><input id="stream-url" type="url" placeholder="ws://host.docker.internal:8080/" title="Streamer.bot WebSocket server address that the backend connects to for event subscriptions, capability discovery and permitted actions. Use an address reachable from inside the backend container; the default host.docker.internal address is common with this Docker setup."></div><div><label for="send-platform" title="Selects which supported chat platform receives generated replies. This changes the output destination, not where incoming events originate. Ensure the matching platform integration and credentials are configured.">Chat output platform <span class="setting-help" aria-hidden="true" title="Selects which supported chat platform receives generated replies. This changes the output destination, not where incoming events originate. Ensure the matching platform integration and credentials are configured.">ⓘ</span></label><select id="send-platform" title="Selects which supported chat platform receives generated replies. This changes the output destination, not where incoming events originate. Ensure the matching platform integration and credentials are configured."><option value="twitch">Twitch</option><option value="youtube">YouTube</option><option value="kick">Kick</option></select></div></div><div class="row"><button type="button" id="save-connection-settings" aria-describedby="connection-settings-status">Save Streamer.bot settings</button><span id="connection-settings-status" class="muted" role="status" aria-live="polite">Connection settings are loaded from your saved configuration.</span></div></section>
 <section class="card">
 <div class="obs-connection-settings" aria-labelledby="obs-connection-heading">
- <div><h3 id="obs-connection-heading">OBS WebSocket connection</h3><p class="muted">Optional connection used to recover the current stream state when LocalCast AI connects to Streamer.bot. Configure the address reachable from the backend container. OBS WebSocket v5 normally uses port 4455.</p></div>
+ <div><h3 id="obs-connection-heading">OBS WebSocket connection</h3><p class="muted">Saved host and port are separate from the optional password entry. Blank password means keep the saved password. Unsaved edits are protected from refresh; Test connection checks the values currently in this editor without saving them. Saving host/port can succeed even if a later password or OBS reconciliation step fails.</p><p class="muted">Optional connection used to recover the current stream state when LocalCast AI connects to Streamer.bot. Configure the address reachable from the backend container. OBS WebSocket v5 normally uses port 4455.</p></div>
  <div class="grid obs-connection-fields">
   <div><label for="obs-websocket-host">OBS host / IP address</label><input id="obs-websocket-host" type="text" maxlength="253" placeholder="e.g. host.docker.internal or 192.168.1.50" autocomplete="off"></div>
   <div><label for="obs-websocket-port">OBS WebSocket port</label><input id="obs-websocket-port" type="number" min="1" max="65535" step="1" value="4455"></div>
@@ -170,12 +170,12 @@
   </div>
  </div>
 </dialog>
-<script src="/assets/js/ui-core.js?v=20261217-61"></script>
-<script src="/assets/js/event-guidance.js?v=20261217-61"></script>
-<script src="/assets/js/settings-search.js?v=20261217-61"></script>
-<script src="/assets/js/dashboard-live.js?v=20261217-61"></script>
-<script src="/assets/js/model-manager.js?v=20261217-61"></script>
-<script src="/assets/js/event-subscriptions.js?v=20261217-61"></script>
-<script src="/assets/js/app.js?v=20261217-61"></script>
+<script src="/assets/js/ui-core.js?v=20261217-62"></script>
+<script src="/assets/js/event-guidance.js?v=20261217-62"></script>
+<script src="/assets/js/settings-search.js?v=20261217-62"></script>
+<script src="/assets/js/dashboard-live.js?v=20261217-62"></script>
+<script src="/assets/js/model-manager.js?v=20261217-62"></script>
+<script src="/assets/js/event-subscriptions.js?v=20261217-62"></script>
+<script src="/assets/js/app.js?v=20261217-62"></script>
 </body>
 </html>
