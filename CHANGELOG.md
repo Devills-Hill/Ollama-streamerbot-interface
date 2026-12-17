@@ -1,3 +1,8 @@
+## Unreleased — v1.1 source-level UI audit reconciliation
+
+- Reconciled stale roadmap status for OBS stream-state recovery with the implemented optional OBS WebSocket v5 GetStreamStatus source.
+- Documented the completed static heading/landmark/control-name/disabled-description audit and intentional remaining CSS variants; rendered, responsive and assistive-technology acceptance remains deferred.
+
 ## Unreleased — v1.1 disclosure keyboard focus
 
 - Native viewer-digest disclosure summaries now use the shared visible keyboard focus outline.
