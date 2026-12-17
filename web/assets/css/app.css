@@ -327,7 +327,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .header-search{flex:1 1 360px;min-width:220px;max-width:470px;margin:0 auto;padding:11px 14px;border-radius:13px;background:rgba(7,14,25,.58);border-color:rgba(126,160,205,.2);box-shadow:none}
 .header-search label{display:block;margin:0 0 3px;color:#a9bdd5;font-size:.72rem;font-weight:750;letter-spacing:.025em}
 .header-search input{display:block;width:100%;margin:0;padding:8px 11px;font-size:.86rem}
-.header-search 
 body:has(#dashboard:not(.hidden)) main{max-width:none;width:auto;margin:68px 0 0 256px;padding:26px 34px 60px}
 #dashboard>.tabs{position:fixed;z-index:55;left:0;top:0;bottom:0;width:256px;height:100vh;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;align-items:stretch;gap:0;padding:14px 12px 24px;margin:0;border:0;border-right:1px solid #292929;border-radius:0;background:#141414;box-shadow:none;backdrop-filter:none;scrollbar-width:thin;scrollbar-color:#383838 transparent}
 #dashboard>.tabs:before{display:none}
