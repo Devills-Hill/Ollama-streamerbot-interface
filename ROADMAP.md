@@ -3172,3 +3172,6 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 
 
 > December 17, 2026 event correction: ad-break warning and actual-start notifications now share one ten-minute-minimum reaction cooldown; unrelated events retain independent cooldowns. See [ROADMAP_V1.1.md](ROADMAP_V1.1.md).
+
+
+> December 17, 2026 documentation follow-through: `CHANGELOG.md` now records the dashboard module boundaries and stylesheet cleanup and points to the canonical System → Hardware & inference settings workspace. This remains a development changelog, not release approval.
