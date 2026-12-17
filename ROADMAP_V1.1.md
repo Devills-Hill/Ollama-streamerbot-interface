@@ -1688,3 +1688,9 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Retire the separate legacy runtime and migrate its remaining policy contracts.
 - [x] Deliberately retain session state, generations, caches, locks, queues, secure file operations, network I/O, inference and outbound delivery in headless_runtime.py to preserve lifecycle and concurrency ownership.
 - [x] No further mechanical runtime decomposition is planned; future extraction requires a distinct pure policy and an explicit contract. Testing and runtime acceptance remain pending.
+
+### December 17, 2026 — Status renderer and narrow navigation follow-up
+
+- [x] Route llama readiness updates through the shared non-live status path.
+- [x] Preserve visible GPU telemetry without announcing every polling update.
+- [x] Record responsive category navigation as implemented in source; browser acceptance remains pending.
