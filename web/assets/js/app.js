@@ -710,8 +710,22 @@ async function refreshGpuTelemetry(){
   announceStatus("hardware-gpu-telemetry-status","GPU telemetry unavailable: "+error.message+(root.childElementCount?" The previous telemetry snapshot remains displayed.":""));
  }
 }
-async function refreshHardware(){
+function hasPendingHardwareEdits(){
+ if(!detectedHardware||!detectedHardware.desired)return false;
+ const desired=detectedHardware.desired;
+ const selected=[...$("hardware-gpu-list").querySelectorAll("input[type=checkbox]:checked")].map(item=>item.value).sort();
+ const saved=(Array.isArray(desired.inference_gpu_uuids)?desired.inference_gpu_uuids:[]).slice().sort();
+ return $("hardware-tuning").value!==(desired.tuning_mode||"automatic")
+  ||$("hardware-mode").value!==desired.backend_mode
+  ||JSON.stringify(selected)!==JSON.stringify(saved)
+  ||Number($("hardware-threads").value)!==desired.cpu_threads
+  ||Number($("hardware-gpu-layers").value)!==desired.gpu_layers
+  ||Number($("hardware-context").value)!==desired.context_size
+  ||Number($("hardware-parallel").value)!==desired.parallel;
+}
+async function refreshHardware({allowPending=false}={}){
  const hadPrevious=Boolean(detectedHardware);
+ if(!allowPending&&hasPendingHardwareEdits()){announceStatus("hardware-status","Refresh paused: save the current inference edits first. Your unsaved hardware selections have been preserved.");return}
  try{
   const result=await api("/api/v1/hardware",{timeoutMs:60000});
   const h=result&&result.hardware,desired=result&&result.desired;
@@ -783,7 +797,7 @@ $("hardware-mode").onchange=()=>{
 };
 $("hardware-save").onclick=async()=>{
  const payload={tuning_mode:$("hardware-tuning").value,backend_mode:$("hardware-mode").value,inference_gpu_uuids:[...$("hardware-gpu-list").querySelectorAll("input[type=checkbox]:checked")].map(item=>item.value),cpu_threads:Number($("hardware-threads").value),gpu_layers:Number($("hardware-gpu-layers").value),context_size:Number($("hardware-context").value),parallel:Number($("hardware-parallel").value)};
- try{const result=await api("/api/v1/hardware",{method:"POST",body:JSON.stringify(payload)});announceStatus("hardware-status","Settings saved. Use Apply inference settings to restart llama.cpp with confirmation.");window.hardwareApplyPending=result.restart_required===true;announceStatus("hardware-apply-status","Desired: "+JSON.stringify(result.desired)+"\nApplied: "+JSON.stringify(result.applied)+"\nRestart required: "+(result.restart_required?"YES":"No")+"\n"+(result.restart_required?"Apply with the button below.":"No apply is needed."));$("hardware-apply-now").disabled=!window.hardwareApplyPending;await refreshConfigurationOverview()}
+ try{const result=await api("/api/v1/hardware",{method:"POST",body:JSON.stringify(payload)});announceStatus("hardware-status","Settings saved. Use Apply inference settings to restart llama.cpp with confirmation.");window.hardwareApplyPending=result.restart_required===true;announceStatus("hardware-apply-status","Desired: "+JSON.stringify(result.desired)+"\nApplied: "+JSON.stringify(result.applied)+"\nRestart required: "+(result.restart_required?"YES":"No")+"\n"+(result.restart_required?"Apply with the button below.":"No apply is needed."));$("hardware-apply-now").disabled=!window.hardwareApplyPending;await refreshHardware({allowPending:true});await refreshConfigurationOverview()}
  catch(error){announceStatus("hardware-status","Could not save hardware settings: "+error.message)}
 };
 $("hardware-apply-now").onclick=async()=>{
@@ -804,9 +818,9 @@ $("hardware-apply-now").onclick=async()=>{
 async function refreshProfileTemplates(){
  try{
   const result=await api("/api/v1/profiles/templates");if(!result||!Array.isArray(result.templates)||result.templates.some(item=>!item||typeof item.name!=="string"||typeof item.description!=="string"))throw new Error("The profile-template response has an invalid shape.");
-  const select=$("profile-template"),fragment=document.createDocumentFragment(),empty=document.createElement("option");empty.value="";empty.textContent="Choose a starting profile";fragment.appendChild(empty);
+  const select=$("profile-template"),previous=select.value,fragment=document.createDocumentFragment(),empty=document.createElement("option");empty.value="";empty.textContent="Choose a starting profile";fragment.appendChild(empty);
   result.templates.forEach(item=>{const option=document.createElement("option");option.value=item.name;option.textContent=item.name+" — "+item.description;fragment.appendChild(option)});
-  select.replaceChildren(fragment);
+  select.replaceChildren(fragment);if(result.templates.some(item=>item.name===previous))select.value=previous;
  }catch(error){announceStatus("profiles-status","Could not refresh profile templates: "+error.message+" The previous template list remains displayed.")}
 }
 $("profile-create-template").onclick=async()=>{
