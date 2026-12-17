@@ -398,3 +398,11 @@
 - [x] Keep only per-GPU telemetry card text as direct dynamic telemetry output; the aggregate telemetry summary remains visible but not a live region.
 - [x] Record the existing narrow-screen navigation implementation as source-complete: bounded scroll area, two-column category groups and compact touch-sized controls.
 - [ ] Browser acceptance of navigation, focus order and responsive layout remains open.
+
+### December 17, 2026 — Disabled model/setup action explanations
+
+- [x] Associate the GGUF download action with a visible/accessibly referenced explanation covering repository inspection, public-access requirements, selected-file readiness and active downloads.
+- [x] Associate setup completion/reopen actions with their current setup-status explanation.
+- [x] Associate manual hardware controls with the automatic-tuning/CUDA availability explanation.
+- [x] Add source-contract coverage for disabled model/setup actions; tests remain unexecuted.
+- [ ] Remaining disabled-control audit for other dynamic states and full browser/keyboard acceptance remains open.
