@@ -1,3 +1,5 @@
+> December 17, 2026 UI status reconciliation: the earlier source-closure entries describe the state at that time and are superseded by the later UI-04/UI-06/UI-07 follow-ups at the top of this file. Source work remains active for result/validation renderers, keyboard/semantic/contrast coverage, disabled controls, information hierarchy and safe stylesheet consolidation; visual/browser acceptance remains deferred.
+
 > December 17, 2026 static semantic re-audit: the updated dashboard contains 388 unique static IDs and all 18 static `aria-describedby` references resolve to existing targets. Event-catalog dependency descriptions are generated with unique IDs at render time. This does not replace runtime DOM, keyboard or screen-reader acceptance.
 
 > December 17, 2026 UI-06 contrast source correction: primary button foreground/background contrast was 3.96:1 at the original gradient's first stop. Darken both gradient stops so static sRGB contrast exceeds 4.5:1 in normal and hover states. This is a token/component source calculation, not a full rendered-page contrast audit; overlays, disabled opacity and other component colours remain to be checked.
