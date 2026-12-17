@@ -41,7 +41,7 @@ Before starting, make sure you have:
 
 - A Linux host with Docker Engine and the Docker Compose plugin **v2.20 or newer**.
 - Git and a shell.
-- An NVIDIA GPU, a compatible NVIDIA driver and NVIDIA Container Toolkit for GPU inference.
+- An NVIDIA GPU, compatible NVIDIA driver and NVIDIA Container Toolkit only if you want GPU inference or live GPU telemetry; CPU-only inference does not require NVIDIA tooling.
 - Streamer.bot running on a machine the backend container can reach.
 - A Twitch bot account if you want the companion to read and send Twitch chat.
 - Sufficient disk space for the application, Docker images and GGUF model files.
@@ -69,7 +69,7 @@ GPU inference is configurable. LocalCast AI discovers host GPUs by UUID and lets
    bash docker-detect-gpus.sh
    ```
 
-   This records GPU names, UUIDs and VRAM metadata for the dashboard. It does not assign devices or change host configuration. GPU selection is made later in **System → Hardware and inference settings**; `.env` does not pin a GPU.
+   This records GPU names, UUIDs and VRAM metadata for the dashboard when NVIDIA tooling is available. Without `nvidia-smi`, it records an empty inventory and CPU-only setup can continue. It does not assign devices or change host configuration. GPU selection is made later in **System → Hardware and inference settings**; `.env` does not pin a GPU.
 
 4. Configure the Streamer.bot address in `.env`:
 
