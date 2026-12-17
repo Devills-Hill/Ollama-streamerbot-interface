@@ -69,3 +69,5 @@ This release is under development on `develop`. It is not a production release u
 - Extended source contracts to cover the startup/inference container names, release-updater fallback and preserved storage identities.
 
 - Added the visible explanation element associated with the GGUF download button and synchronised its reason text with download eligibility.
+
+- Suppressed repeated unchanged connection-state announcements as well as unchanged workspace status updates.
