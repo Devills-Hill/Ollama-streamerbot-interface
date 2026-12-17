@@ -16,6 +16,7 @@ async function api(path,options={}){
 }
 
 window.LocalCastModelManager.configure({api,getElement:$,announceStatus});
+window.LocalCastEventSubscriptions.configure({getElement:$,announceStatus,announceStatusNode});
 
 function activateWorkspacePanel(id){
  const target=document.getElementById(id);
