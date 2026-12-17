@@ -1014,19 +1014,21 @@ async function refreshConfigurationOverview(){
   configurationOverview=result;
   renderConfigurationOverview();
   announceStatus("configuration-overview-status","Overview refreshed.");
- }catch(error){announceStatus("configuration-overview-status","Could not load configuration overview: "+error.message+" The previous overview remains displayed.")}finally{panel?.setAttribute("aria-busy","false");if(button)button.disabled=false}
+  return true;
+ }catch(error){announceStatus("configuration-overview-status","Could not load configuration overview: "+error.message+" The previous overview remains displayed.");return false}finally{panel?.setAttribute("aria-busy","false");if(button)button.disabled=false}
 }
 $("configuration-overview-refresh").onclick=refreshConfigurationOverview;
 async function refreshAdvancedSettings({allowPending=false}={}){
  const panel=$("system-complete-supported-settings-inventory"),button=$("advanced-settings-refresh");
- if(!allowPending&&pendingAdvancedSettingChanges().length){announceStatus("advanced-settings-status","Refresh paused: save or discard the current unsaved setting edits first. Your edits have been preserved.");return}
+ if(!allowPending&&pendingAdvancedSettingChanges().length){announceStatus("advanced-settings-status","Refresh paused: save or discard the current unsaved setting edits first. Your edits have been preserved.");return false}
  panel?.setAttribute("aria-busy","true");if(button)button.disabled=true;
  try{
   const [result,compatibility]=await Promise.all([api("/api/v1/settings/inventory"),api("/api/v1/settings/compatibility")]);
   if(!result||!Array.isArray(result.settings)||result.settings.some(item=>!item||typeof item.key!=="string"||!item.key||typeof item.label!=="string"||typeof item.category!=="string"||typeof item.description!=="string"||typeof item.type!=="string"||(item.options!==undefined&&!Array.isArray(item.options))||(item.options&&item.options.some(value=>typeof value!=="string")))||!compatibility||!Array.isArray(compatibility.warnings))throw new Error("The settings inventory or compatibility response has an invalid shape.");
   const warnings=compatibility.warnings;if(warnings.some(item=>!item||typeof item.message!=="string"))throw new Error("The compatibility warning list is malformed.");
   advancedSettings=result.settings;pendingSettingResets.clear();renderAdvancedSettings();$("settings-compatibility").textContent=warnings.length?warnings.map(item=>(item.severity==="info"?"INFO: ":"CHECK: ")+item.message).join("\\n"):"No cross-setting compatibility warnings detected.";
- }catch(error){announceStatus("advanced-settings-status","Settings inventory unavailable: "+error.message+" The previous inventory and pending edits remain available.");$("settings-compatibility").textContent="Compatibility refresh failed: "+error.message+" The previous compatibility report remains displayed."}finally{panel?.setAttribute("aria-busy","false");if(button)button.disabled=false}
+  return true;
+ }catch(error){announceStatus("advanced-settings-status","Settings inventory unavailable: "+error.message+" The previous inventory and pending edits remain available.");$("settings-compatibility").textContent="Compatibility refresh failed: "+error.message+" The previous compatibility report remains displayed.";return false}finally{panel?.setAttribute("aria-busy","false");if(button)button.disabled=false}
 }
 $("advanced-settings-refresh").onclick=refreshAdvancedSettings;
 $("advanced-settings-search").oninput=renderAdvancedSettings;
@@ -1220,12 +1222,27 @@ $("config-apply").onclick=async()=>{
    "\\nPer-model inference parameters: "+(result.summary.model_parameters_changed?"replaced":"unchanged")+
    "\\nManual apply/restart required: "+result.restart_required+
    "\\nSafety backup: "+result.safety_checkpoint;
-  await loadSettings();
-  await Promise.allSettled([
-   refreshHardware(),refreshPermissions(),refreshCharacterProfile({discard:true}),
-   refreshModelParameters({discard:true}),refreshAdvancedSettings({allowPending:true}),refreshConfigurationOverview()
-  ]);
-  announceStatus("config-transfer-status","Import completed and saved settings/editor baselines were reloaded. Review hardware, model overrides and diagnostics before applying any separately required restart.");
+  try{
+   await loadSettings();
+  }catch(error){
+   announceStatus("config-transfer-status","Configuration import was confirmed and the safety backup is recorded, but the global settings reload failed: "+error.message+" The import was not rolled back. Refresh settings before making further changes.");
+   return;
+  }
+  const reconciliation=[
+   ["Hardware & inference",refreshHardware({allowPending:true})],
+   ["Central permissions",refreshPermissions({discard:true})],
+   ["Character profile",refreshCharacterProfile({discard:true})],
+   ["Per-model inference overrides",refreshModelParameters({discard:true})],
+   ["Advanced settings inventory",refreshAdvancedSettings({allowPending:true})],
+   ["Configuration overview",refreshConfigurationOverview()]
+  ];
+  const settled=await Promise.allSettled(reconciliation.map(([,promise])=>promise));
+  const failed=reconciliation.filter(([,],index)=>settled[index].status!=="fulfilled"||settled[index].value!==true).map(([label])=>label);
+  if(failed.length){
+   announceStatus("config-transfer-status","Configuration imported successfully, but some editor refreshes could not be confirmed: "+failed.join(", ")+". The import was not rolled back. Use each listed editor's Refresh control to reconcile its displayed values before further edits. Review diagnostics and any separately required restart.");
+  }else{
+   announceStatus("config-transfer-status","Configuration imported and all affected editor refreshes were confirmed. Review hardware, model overrides and diagnostics before applying any separately required restart.");
+  }
  }catch(error){announceStatus("config-transfer-status","Import failed or could not be confirmed: "+error.message)}
 };
 async function refreshGpuTelemetry(){
@@ -1286,7 +1303,7 @@ function hasPendingHardwareEdits(){
 }
 async function refreshHardware({allowPending=false}={}){
  const hadPrevious=Boolean(detectedHardware);
- if(!allowPending&&hasPendingHardwareEdits()){announceStatus("hardware-status","Refresh paused: save the current inference edits first. Your unsaved hardware selections have been preserved.");return}
+ if(!allowPending&&hasPendingHardwareEdits()){announceStatus("hardware-status","Refresh paused: save the current inference edits first. Your unsaved hardware selections have been preserved.");return false}
  try{
   const result=await api("/api/v1/hardware",{timeoutMs:60000});
   const h=result&&result.hardware,desired=result&&result.desired;
@@ -1323,7 +1340,8 @@ async function refreshHardware({allowPending=false}={}){
   applyHardwareTuningMode();
   announceStatus("hardware-apply-status","Desired: "+JSON.stringify(result.desired)+"\nApplied: "+JSON.stringify(result.applied)+"\nRestart required: "+(result.restart_required?"YES":"No")+(result.restart_required?"\nApply with the button below.":""));window.hardwareApplyPending=result.restart_required===true;$("hardware-apply-now").disabled=!window.hardwareApplyPending;const applyHelp=$("hardware-apply-help");if(applyHelp)applyHelp.textContent=window.hardwareApplyPending?"Unapplied inference changes are ready. Applying them restarts only llama.cpp; the chatbot backend is not restarted.":"No unapplied inference changes. Save desired settings first; this button becomes available only when the saved settings require an inference restart.";
   announceStatus("hardware-status","Hardware profile loaded.");
- }catch(error){announceStatus("hardware-status","Hardware detection failed: "+error.message+(hadPrevious?" The previous hardware configuration remains displayed.":""));if(!hadPrevious)$("hardware-detection").textContent="Configuration unavailable. GPU telemetry remains separate. Retry detection after checking backend logs."}
+  return true;
+ }catch(error){announceStatus("hardware-status","Hardware detection failed: "+error.message+(hadPrevious?" The previous hardware configuration remains displayed.":""));if(!hadPrevious)$("hardware-detection").textContent="Configuration unavailable. GPU telemetry remains separate. Retry detection after checking backend logs.";return false}
 }
 $("hardware-refresh").onclick=refreshHardware;
 $("hardware-recommend").onclick=()=>{
@@ -1450,7 +1468,7 @@ async function refreshCharacterProfile({discard=false}={}){
   $("character-name").value=p.name;$("character-short").value=p.short_description;$("character-description").value=p.description;$("character-backstory").value=p.backstory;$("character-voice").value=p.voice_style;$("character-vocabulary").value=p.vocabulary;
   $("character-catchphrases").value=p.catchphrases.join("\n");$("character-avoid").value=p.avoid_phrases.join("\n");$("character-likes").value=p.likes.join("\n");$("character-dislikes").value=p.dislikes.join("\n");$("character-interests").value=p.interests.join("\n");$("character-boundaries").value=p.boundaries.join("\n");renderCharacterExamples(p.examples);
   savedCharacterProfile=JSON.stringify(characterProfileValue());$("character-profile-save").disabled=true;
-  announceStatus("character-profile-status","Active character loaded · "+result.versions.length+" previous version(s).");await refreshNamedCharacters();
+  announceStatus("character-profile-status","Active character loaded · "+result.versions.length+" previous version(s).");await refreshNamedCharacters();return true;
  }catch(error){announceStatus("character-profile-status","Character profile unavailable: "+error.message+" The previous editor contents remain displayed.");return false}
  finally{updateCharacterProfileEditState()}
 }
