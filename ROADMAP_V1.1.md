@@ -1,3 +1,9 @@
+### December 17, 2026 — UpcomingAd cooldown apply contract
+
+- [x] Classify `event_reaction_cooldowns_json` as a next-event setting so the settings inventory accurately reports when per-event cooldown edits take effect.
+- [x] Remove retired global event cooldown/hourly-cap keys from the active next-event apply classification.
+- [ ] Investigate repeated `UpcomingAd` reactions despite a configured 900-second cooldown. Confirm the exact Streamer.bot source/event pair, verify the saved JSON value reaches the live runtime settings provider, and add a dispatcher regression test before marking this fixed. Live acceptance remains pending; no tests, builds, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Keep every event reaction cooldown independent
 
 - [x] Use the exact source/event pair as the cooldown identity, including separate ad-break warning and started events.
