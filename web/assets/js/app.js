@@ -552,7 +552,7 @@ async function refreshAdvancedSettings(){
  panel?.setAttribute("aria-busy","true");if(button)button.disabled=true;
  try{
   const [result,compatibility]=await Promise.all([api("/api/v1/settings/inventory"),api("/api/v1/settings/compatibility")]);
-  if(!result||!Array.isArray(result.settings)||result.settings.some(item=>!item||typeof item.key!=="string"||!item.key||typeof item.label!=="string")||!compatibility||!Array.isArray(compatibility.warnings))throw new Error("The settings inventory or compatibility response has an invalid shape.");
+  if(!result||!Array.isArray(result.settings)||result.settings.some(item=>!item||typeof item.key!=="string"||!item.key||typeof item.label!=="string"||typeof item.category!=="string"||typeof item.description!=="string"||typeof item.type!=="string"||(item.options!==undefined&&!Array.isArray(item.options))||(item.options&&item.options.some(value=>typeof value!=="string")))||!compatibility||!Array.isArray(compatibility.warnings))throw new Error("The settings inventory or compatibility response has an invalid shape.");
   const warnings=compatibility.warnings;if(warnings.some(item=>!item||typeof item.message!=="string"))throw new Error("The compatibility warning list is malformed.");
   advancedSettings=result.settings;pendingSettingResets.clear();renderAdvancedSettings();$("settings-compatibility").textContent=warnings.length?warnings.map(item=>(item.severity==="info"?"INFO: ":"CHECK: ")+item.message).join("\\n"):"No cross-setting compatibility warnings detected.";
  }catch(error){announceStatus("advanced-settings-status","Settings inventory unavailable: "+error.message+" The previous inventory and pending edits remain available.");$("settings-compatibility").textContent="Compatibility refresh failed: "+error.message+" The previous compatibility report remains displayed."}finally{panel?.setAttribute("aria-busy","false");if(button)button.disabled=false}
@@ -902,7 +902,7 @@ async function refreshSetup(){
  announceStatus("setup-status","Checking setup…");
  try{
   const result=await api("/api/v1/setup"),nextSetup=result&&result.setup;
-  if(!nextSetup||!Array.isArray(nextSetup.steps)||nextSetup.steps.some(step=>!step||typeof step.title!=="string"||typeof step.state!=="string"||typeof step.detail!=="string"||typeof step.tab!=="string")||!Array.isArray(nextSetup.warnings)||typeof nextSetup.required_ready!=="boolean"||typeof nextSetup.completed!=="boolean")throw new Error("The setup preflight response has an invalid shape.");
+  if(!nextSetup||!Array.isArray(nextSetup.steps)||nextSetup.steps.some(step=>!step||typeof step.title!=="string"||typeof step.state!=="string"||typeof step.detail!=="string"||typeof step.tab!=="string")||!Array.isArray(nextSetup.warnings)||nextSetup.warnings.some(item=>typeof item!=="string")||typeof nextSetup.note!=="string"||typeof nextSetup.required_ready!=="boolean"||typeof nextSetup.completed!=="boolean")throw new Error("The setup preflight response has an invalid shape.");
   const fragment=document.createDocumentFragment();
   nextSetup.steps.forEach(step=>{
    const card=document.createElement("article");card.className="card";
@@ -1019,7 +1019,7 @@ async function refreshCapabilities(){
  panel?.setAttribute("aria-busy","true");if(refreshButton)refreshButton.disabled=true;if(checkButton)checkButton.disabled=true;
  announceStatus("capabilities-status","Inspecting capabilities…");
  try{
-  const result=await api("/api/v1/capabilities");if(!result||!Array.isArray(result.capabilities)||result.capabilities.some(item=>!item||typeof item!=="object"||typeof (item.title||item.name)!=="string"||typeof item.state!=="string")||typeof result.discovery_status!=="string"||!Array.isArray(result.discovered_capability_names))throw new Error("The capability response has an invalid shape.");const fragment=document.createDocumentFragment();
+  const result=await api("/api/v1/capabilities");if(!result||!Array.isArray(result.capabilities)||result.capabilities.some(item=>!item||typeof item!=="object"||typeof (item.title||item.name)!=="string"||typeof item.state!=="string"||typeof item.description!=="string")||typeof result.discovery_status!=="string"||!Array.isArray(result.discovered_capability_names)||result.discovered_capability_names.some(name=>typeof name!=="string"))throw new Error("The capability response has an invalid shape.");const fragment=document.createDocumentFragment();
   result.capabilities.forEach(item=>{
    const card=document.createElement("article");card.className="card";
    const title=document.createElement("strong");title.textContent=(item.title||item.name||"Unnamed capability")+" · "+String(item.state||"unknown").toUpperCase()+" · v"+(item.capability_version||"unknown");card.appendChild(title);
@@ -1118,7 +1118,7 @@ async function refreshDiagnostics(){
  announceStatus("diagnostics-status","Checking…");
  try{
   const report=await api("/api/v1/diagnostics");
-  if(!report||typeof report.overall!=="string"||!report.components||typeof report.components!=="object"||Array.isArray(report.components)||!Array.isArray(report.bottlenecks)||!Array.isArray(report.recent_errors)||!Array.isArray(report.recent_events)||!Array.isArray(report.warnings))throw new Error("The diagnostics response has an invalid shape.");
+  if(!report||typeof report.overall!=="string"||!report.components||typeof report.components!=="object"||Array.isArray(report.components)||Object.values(report.components).some(item=>!item||typeof item.state!=="string")||!Array.isArray(report.bottlenecks)||report.bottlenecks.some(item=>typeof item!=="string")||!Array.isArray(report.recent_errors)||report.recent_errors.some(item=>!item||typeof item!=="object")||!Array.isArray(report.recent_events)||report.recent_events.some(item=>!item||typeof item.event!=="string")||!Array.isArray(report.warnings)||report.warnings.some(item=>typeof item!=="string"))throw new Error("The diagnostics response has an invalid shape.");
   const lines=[
    "Overall: "+report.overall,
    "",
