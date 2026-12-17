@@ -121,11 +121,13 @@ $("dashboard-token-copy").onclick=async()=>{
 async function refreshUpdateStatus(){
  try{
   const result=await api("/api/v1/update/status");
-  $("update-details").textContent="Version: "+result.version+"\nBranch: "+result.branch+"\nCommit: "+result.commit+"\nConfiguration schema: "+result.configuration_schema+"\nRelease check: "+result.release_check+"\n"+result.release_source_note+"\n\nLast verified backup: "+(result.last_backup?result.last_backup.filename+" · "+result.last_backup.file_count+" files":"none")+
-   "\n\nUpdate method: "+result.update_method+"\nAutomatic deployment: "+result.automatic_deployment+"\n"+result.deployment_boundary+"\nRecovery if interrupted: "+result.recovery_method+"\n\nInstalled release notes:\n"+result.release_notes;
-  $("update-details").textContent+="\nPending migrations: "+(result.migrations.pending.map(item=>item.title).join(", ")||"none")+" (target schema "+result.migrations.target_version+").";
+  if(!result||["version","branch","commit","configuration_schema","release_check","release_source_note","update_method","automatic_deployment","deployment_boundary","recovery_method","release_notes"].some(key=>typeof result[key]!=="string")||!result.migrations||!Array.isArray(result.migrations.pending)||result.migrations.pending.some(item=>!item||typeof item.title!=="string"))throw new Error("The update-status response has an invalid shape.");
+  const report="Version: "+result.version+"\nBranch: "+result.branch+"\nCommit: "+result.commit+"\nConfiguration schema: "+result.configuration_schema+"\nRelease check: "+result.release_check+"\n"+result.release_source_note+"\n\nLast verified backup: "+(result.last_backup?result.last_backup.filename+" · "+result.last_backup.file_count+" files":"none")+
+   "\n\nUpdate method: "+result.update_method+"\nAutomatic deployment: "+result.automatic_deployment+"\n"+result.deployment_boundary+"\nRecovery if interrupted: "+result.recovery_method+"\n\nInstalled release notes:\n"+result.release_notes+
+   "\nPending migrations: "+(result.migrations.pending.map(item=>item.title).join(", ")||"none")+" (target schema "+result.migrations.target_version+").";
+  $("update-details").textContent=report;
   announceStatus("update-status","Installed build information loaded.");
- }catch(error){announceStatus("update-status","Update status unavailable: "+error.message)}
+ }catch(error){announceStatus("update-status","Update status unavailable: "+error.message+" The previous update report remains displayed.")}
 }
 $("update-refresh").onclick=refreshUpdateStatus;
 $("migration-apply").onclick=async()=>{
@@ -426,7 +428,13 @@ async function loadViewerFacts(){
 }
 $("facts-load").onclick=loadViewerFacts;
 
-async function refreshCharacterContinuity(){try{const {continuity}=await api("/api/v1/character/continuity");$("character-continuity-text").value=continuity.interests.join("\n");announceStatus("continuity-status","Loaded "+continuity.interests.length+" owner-curated interest card(s).")}catch(e){announceStatus("continuity-status",e.message)}}
+async function refreshCharacterContinuity(){
+ try{
+  const result=await api("/api/v1/character/continuity"),continuity=result&&result.continuity;
+  if(!continuity||!Array.isArray(continuity.interests)||continuity.interests.some(item=>typeof item!=="string"))throw new Error("The continuity response has an invalid shape.");
+  $("character-continuity-text").value=continuity.interests.join("\n");announceStatus("continuity-status","Loaded "+continuity.interests.length+" owner-curated interest card(s).");
+ }catch(error){announceStatus("continuity-status","Could not refresh curiosity cards: "+error.message+" The previous editor contents remain displayed.")}
+}
 $("continuity-refresh").onclick=refreshCharacterContinuity;
 $("continuity-save").onclick=async()=>{try{const data={interests:$("character-continuity-text").value.split("\n").map(x=>x.trim()).filter(Boolean)};const result=await api("/api/v1/character/continuity",{method:"POST",body:JSON.stringify(data)});$("character-continuity-text").value=result.continuity.interests.join("\n");announceStatus("continuity-status","Saved "+result.continuity.interests.length+" validated card(s).");}catch(e){announceStatus("continuity-status",e.message)}};
 $("continuity-reset").onclick=async()=>{if(!await window.LocalCastUI.confirmAction("Remove all persistent curiosity cards?"))return;try{const result=await api("/api/v1/character/continuity/reset",{method:"POST",body:"{}"});$("character-continuity-text").value=result.continuity.interests.join("\n");announceStatus("continuity-status","Curiosity cards reset.");}catch(e){announceStatus("continuity-status",e.message)}};
@@ -1157,13 +1165,14 @@ let emergencyStopEnabled=false;
 async function refreshEmergencyStop(){
  try{
   const state=await api("/api/v1/emergency-stop");
-  emergencyStopEnabled=state.enabled===true;
+  if(!state||typeof state.enabled!=="boolean")throw new Error("The emergency-stop status response has an invalid shape.");
+  emergencyStopEnabled=state.enabled;
   announceStatus("emergency-stop-status",emergencyStopEnabled?"ACTIVE — outbound effects blocked":"Inactive — normal permissions apply");
   $("emergency-stop-banner").hidden=!emergencyStopEnabled;
   $("emergency-stop-status").className=emergencyStopEnabled?"bad":"ok";
   $("emergency-stop-toggle").textContent=emergencyStopEnabled?"Clear emergency stop…":"Activate emergency stop…";
   $("emergency-stop-help").textContent=emergencyStopEnabled?"The stop is persisted in the application data volume and survives reconnects, runtime restarts and configuration changes.":"Emergency stop is not active.";
- }catch(error){announceStatus("emergency-stop-status","Status unavailable: "+error.message)}
+ }catch(error){announceStatus("emergency-stop-status","Status unavailable: "+error.message+" The previous emergency-stop state remains displayed.")}
 }
 $("emergency-stop-refresh").onclick=refreshEmergencyStop;
 $("emergency-stop-open").onclick=()=>activateTab("system");
