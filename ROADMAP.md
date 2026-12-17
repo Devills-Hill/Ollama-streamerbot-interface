@@ -1,3 +1,5 @@
+> December 17, 2026 v1.1 contrast correction: darken the primary button gradient after a static calculation found 3.96:1 normal-text contrast at its original first stop. The new normal/hover stops exceed 4.5:1 by static sRGB calculation; full rendered component/overlay contrast acceptance remains open. See [ROADMAP_UI.md](ROADMAP_UI.md).
+
 > December 17, 2026 v1.1 setup preview result refinement: add concise live statuses for local inference and offline event-reaction preview progress and outcomes, without announcing full generated output. Browser/assistive-technology acceptance remains deferred; see [ROADMAP_UI.md](ROADMAP_UI.md).
 
 > December 17, 2026 v1.1 viewer-memory status refinement: announce viewer-list counts and timeline loading/empty/error/result counts separately from detailed memory content; expose timeline retrieval with `aria-busy`. Browser/privacy/assistive-technology acceptance remains deferred; see [ROADMAP_UI.md](ROADMAP_UI.md).
