@@ -49,6 +49,7 @@ from headless_event_policy import (
 from headless_chat_payload import parse_chat_payload as parse_headless_chat_payload
 from headless_chat_identity import normalize_bot_login, normalize_chat_identity, reply_target_login as parse_reply_target_login
 from headless_runtime_policy import bounded_int_setting
+from proactive_policy import proactive_eligible as evaluate_headless_proactive_eligibility
 from chat_trigger_policy import evaluate_chat_trigger
 
 
@@ -1001,11 +1002,20 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         quiet_required: int, queue_empty: bool, generation_active: bool,
         recent_sends: list[float], now: float, cooldown: int, hourly_cap: int,
     ) -> bool:
-        recent = [stamp for stamp in recent_sends if now - stamp < 3600]
-        return bool(
-            enabled and connected and stream_live and queue_empty and not generation_active
-            and quiet_seconds >= quiet_required and hourly_cap > 0 and len(recent) < hourly_cap
-            and (not recent or now - recent[-1] >= cooldown)
+        return evaluate_headless_proactive_eligibility(
+            enabled=enabled,
+            connected=connected,
+            stream_live=stream_live,
+            quiet_seconds=quiet_seconds,
+            quiet_required=quiet_required,
+            queue_empty=queue_empty,
+            reply_busy=generation_active,
+            recent_sends=recent_sends,
+            now=now,
+            cooldown=cooldown,
+            hourly_cap=hourly_cap,
+            chat_pace="quiet",
+            viewer_conversation_active=False,
         )
 
     def _proactive_worker(self) -> None:
