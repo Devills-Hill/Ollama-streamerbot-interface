@@ -1,3 +1,9 @@
+### December 17, 2026 — Transcript diagnostics extraction
+
+- [x] Move privacy-preserving transcript file-size diagnostics into `headless_chat_history.py`; keep the runtime wrapper and snapshot contract unchanged.
+- [x] Preserve symlink/non-regular-file rejection and the 100 MiB reporting cap; add source-level regression coverage for regular files and symlink inputs.
+- [ ] Execute the focused regression and runtime recovery checks only after testing is explicitly resumed.
+
 - [x] Skip valid-JSON transcript records and reject malformed entry-builder role values unless `role` is a string, preventing unhashable list/object roles from raising.
 - [x] Add regression contract cases for both unhashable role shapes; tests remain unexecuted as requested.
 - [ ] Runtime recovery and automated validation remain postponed.
