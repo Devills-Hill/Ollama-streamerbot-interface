@@ -1808,15 +1808,40 @@ class Handler(BaseHTTPRequestHandler):
                     snapshot = runtime.snapshot() if runtime else {
                         "running": False, "connected": False, "stream_live": False,
                     }
-                    current = json.dumps(
-                        {"runtime": snapshot, "download": model_download_snapshot(),
-                         "gpu_telemetry": read_host_gpu_telemetry()},
-                        separators=(",", ":"), sort_keys=True,
-                    )
+                    payload = {
+                        "runtime": snapshot,
+                        "download": model_download_snapshot(),
+                        "gpu_telemetry": read_host_gpu_telemetry(),
+                    }
+                    # Sampling timestamps and ages change even when the underlying
+                    # readings do not. Exclude those bookkeeping fields from the
+                    # change key so unchanged telemetry does not trigger a full push.
+                    comparison = dict(payload)
+                    telemetry = payload.get("gpu_telemetry")
+                    if isinstance(telemetry, dict):
+                        comparable_telemetry = dict(telemetry)
+                        comparable_telemetry.pop("captured_at", None)
+                        comparable_telemetry.pop("age_seconds", None)
+                        system = comparable_telemetry.get("system")
+                        if isinstance(system, dict):
+                            system = dict(system)
+                            comparable_telemetry["system"] = system
+                            metrics = system.get("metrics")
+                            if isinstance(metrics, dict):
+                                system["metrics"] = {
+                                    name: {key: value for key, value in metric.items()
+                                           if key not in {"age_seconds", "captured_at"}}
+                                    if isinstance(metric, dict) else metric
+                                    for name, metric in metrics.items()
+                                }
+                        comparison["gpu_telemetry"] = comparable_telemetry
+                    current = json.dumps(comparison, separators=(",", ":"), sort_keys=True)
                     # Push only changed state. Keep the connection alive with an
                     # inexpensive SSE comment rather than repeating full snapshots.
                     if current != last_payload:
-                        frame = "event: snapshot\ndata: " + current + "\n\n"
+                        frame = "event: snapshot\ndata: " + json.dumps(
+                            payload, separators=(",", ":"), sort_keys=True
+                        ) + "\n\n"
                         self.wfile.write(frame.encode("utf-8"))
                         self.wfile.flush()
                         last_payload = current
