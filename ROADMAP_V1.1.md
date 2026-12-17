@@ -1,3 +1,10 @@
+### December 17, 2026 — Preserve viewer workspace data during refresh
+
+- [x] Viewer profile refresh now retains the last successful profile list on request or response-shape failure.
+- [x] Conversation digests, timeline results and fact/provenance results are built off-DOM and committed only after valid responses; invalid viewer IDs and failed refreshes no longer erase prior results.
+- [x] Refresh dashboard asset URLs to `20261217-36`.
+- [ ] Browser/API and accessibility acceptance remains deferred. No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Recheck proactive permissions at the delivery boundary
 
 - [x] Re-read durable settings after proactive inference and immediately before public delivery; do not rely on the pre-inference settings snapshot.
