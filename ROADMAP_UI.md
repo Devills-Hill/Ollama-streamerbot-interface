@@ -287,3 +287,9 @@
 - [x] Move pure event-context and scene metadata interpretation out of the production runtime without changing dashboard/API contracts.
 - [x] Keep runtime call signatures stable through delegating wrappers; add unexecuted source-level policy contracts.
 - [ ] UI/browser acceptance remains postponed; no UI validation was performed.
+
+### December 17, 2026 — Event identity policy modularisation
+
+- [x] Move stable event identity interpretation into the pure event policy module while retaining runtime deduplication state and timing.
+- [x] No dashboard/API contract changes; add unexecuted policy contracts.
+- [ ] UI/browser acceptance remains postponed; no UI validation was performed.
