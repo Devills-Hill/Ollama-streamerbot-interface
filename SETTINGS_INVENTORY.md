@@ -262,3 +262,8 @@ Stream → Events & reactions has two independent save scopes. **Save event subs
 ### V1.2 Stream editor unsaved-state protection
 
 The event subscriptions/reactions and stream safeguards/proactive settings each track an independent saved baseline. Save is disabled when the editor is clean; edits update an accessible unsaved status; failed saves leave the editor dirty; and a successful in-flight save accepts only the submitted snapshot, so edits made while the request is pending remain unsaved. Event catalog controls notify the event editor when On, React, reaction guidance or per-event cooldown changes. Stream behaviour values are validated against their UI bounds before persistence. Functional validation remains deferred.
+
+
+### V1.2 guarded Streamer.bot action editor save state
+
+Stream → Guarded Streamer.bot actions is the sole editor for the exact action-ID allowlist and per-action cooldown. The editor distinguishes saved from unsaved changes, disables unchanged saves, validates non-empty IDs and the 1–3600 second cooldown range, and retains edits across in-flight saves and failures. The global permission to execute external actions remains separately owned by Safety & permissions; saving an allowlist does not enable execution.
