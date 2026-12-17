@@ -758,7 +758,7 @@ $("save-stream-behaviour").onclick=async()=>{
  const changes={
   deduplicate_events:$("deduplicate-events").checked,
   event_dedup_window_seconds:Number($("event-dedup-window").value),
-  
+  stream_memory_max_topics:Number($("stream-memory-max-topics").value),
   proactive_quiet_period_seconds:Number($("proactive-quiet").value),
   proactive_cooldown_seconds:Number($("proactive-cooldown").value),
   proactive_max_per_hour:Number($("proactive-hourly-cap").value)
