@@ -42,6 +42,9 @@ function renderSubscriptions(){
  try{guidanceSaved=JSON.parse($("event-reaction-guidance-json").value||"{}")}catch(e){guidanceSaved={}}
  const getReactionGuidance=(source,name)=>{const sourceKey=Object.keys(guidanceSaved).find(key=>key.toLowerCase()===source.toLowerCase());const events=sourceKey&&guidanceSaved[sourceKey]&&typeof guidanceSaved[sourceKey]==="object"?guidanceSaved[sourceKey]:{};const eventKey=Object.keys(events).find(key=>key.toLowerCase()===name.toLowerCase());return eventKey&&typeof events[eventKey]==="string"?events[eventKey]:null};
  const setReactionGuidance=(source,name,value)=>{let next={};try{next=JSON.parse($("event-reaction-guidance-json").value||"{}")}catch(e){next={}};const sourceKey=Object.keys(next).find(key=>key.toLowerCase()===source.toLowerCase())||source;const events=next[sourceKey]&&typeof next[sourceKey]==="object"?next[sourceKey]:{};const eventKey=Object.keys(events).find(key=>key.toLowerCase()===name.toLowerCase())||name;events[eventKey]=value;if(Object.keys(events).length)next[sourceKey]=events;else delete next[sourceKey];$("event-reaction-guidance-json").value=JSON.stringify(next)};
+ let cooldownSaved={};try{cooldownSaved=JSON.parse($("event-reaction-cooldowns-json").value||"{}")}catch(e){cooldownSaved={}}
+ const getCooldown=(source,name)=>{const sk=Object.keys(cooldownSaved).find(k=>k.toLowerCase()===source.toLowerCase());const ev=sk&&cooldownSaved[sk]&&typeof cooldownSaved[sk]==="object"?cooldownSaved[sk]:{};const ek=Object.keys(ev).find(k=>k.toLowerCase()===name.toLowerCase());const n=ek?Number(ev[ek]):0;return Number.isInteger(n)&&n>=0&&n<=86400?n:0};
+ const setCooldown=(source,name,value)=>{let next={};try{next=JSON.parse($("event-reaction-cooldowns-json").value||"{}")}catch(e){next={}};const sk=Object.keys(next).find(k=>k.toLowerCase()===source.toLowerCase())||source;const ev=next[sk]&&typeof next[sk]==="object"?next[sk]:{};const ek=Object.keys(ev).find(k=>k.toLowerCase()===name.toLowerCase())||name;const n=Math.max(0,Math.min(86400,Math.trunc(Number(value)||0)));if(n)ev[ek]=n;else delete ev[ek];if(Object.keys(ev).length)next[sk]=ev;else delete next[sk];$("event-reaction-cooldowns-json").value=JSON.stringify(next);cooldownSaved=next};
  const selected={},responding={};
  Object.keys(saved).forEach(function(k){selected[k.toLowerCase()]=new Set(Array.isArray(saved[k])?saved[k]:[])});
  Object.keys(responseSaved).forEach(function(k){responding[k.toLowerCase()]=new Set(Array.isArray(responseSaved[k])?responseSaved[k]:[])});
@@ -108,9 +111,13 @@ function renderSubscriptions(){
    const suggestedGuidance=window.LocalCastEventGuidance.describeEventReaction(source,name);
    const savedGuidance=getReactionGuidance(source,name);
    const guidance=document.createElement("textarea");guidance.maxLength=500;guidance.rows=2;guidance.value=typeof savedGuidance==="string"?savedGuidance:suggestedGuidance;guidance.setAttribute("aria-label","Reaction instructions for "+source+" / "+name);
+   const cooldownLabel=document.createElement("label");cooldownLabel.textContent="Reaction cooldown (seconds)";
+   const cooldownInput=document.createElement("input");cooldownInput.type="number";cooldownInput.min="0";cooldownInput.max="86400";cooldownInput.step="1";cooldownInput.value=String(getCooldown(source,name));cooldownInput.setAttribute("aria-label","Cooldown in seconds for "+source+" / "+name);
+   const cooldownHelp=document.createElement("small");cooldownHelp.className="muted";cooldownHelp.textContent="0 = no cooldown. Applies only to this event.";
+   cooldownInput.addEventListener("change",function(){setCooldown(source,name,cooldownInput.value);cooldownInput.value=String(getCooldown(source,name))});
    const guidanceHelp=document.createElement("small");guidanceHelp.textContent="Suggested instructions are filled into this text box, not shown as placeholder text. Edit or remove the text to customise the event response; the local model still generates a fresh, unique message each time. Event facts and safety rules take priority.";
    guidance.addEventListener("input",function(){setReactionGuidance(source,name,guidance.value)});
-   guidanceLabel.appendChild(guidance);reactionConfig.append(guidanceLabel,guidanceHelp);eventItem.appendChild(reactionConfig);card.appendChild(eventItem);
+   guidanceLabel.appendChild(guidance);const cooldownWrap=document.createElement("div");cooldownWrap.append(cooldownLabel,cooldownInput,cooldownHelp);reactionConfig.append(cooldownWrap,guidanceLabel,guidanceHelp);eventItem.appendChild(reactionConfig);card.appendChild(eventItem);
    responseCheckbox.addEventListener("change",function(){reactionConfig.hidden=!(checkbox.checked&&responseCheckbox.checked)});
    checkbox.addEventListener("change",function(){
     responseCheckbox.disabled=!checkbox.checked;dependencyHelp.hidden=checkbox.checked;reactionConfig.hidden=!(checkbox.checked&&responseCheckbox.checked);
