@@ -1,3 +1,8 @@
+### Implementation sequencing note — runtime work while UI acceptance is postponed
+
+- [x] Continue non-visual runtime decomposition on `develop` while browser-based UI acceptance remains postponed; the proactive-message eligibility policy is now isolated from the compatibility runtime.
+- [ ] UI-02 stylesheet consolidation, UI-04 status/confirmation consistency, UI-06 accessibility, UI-07 information hierarchy and UI-08 visual acceptance remain open as recorded below. No UI acceptance status is changed by runtime-only work.
+
 ### Character identity copy consistency
 
 - [x] Remove inherited franchise-character references from the default voice guide and make default examples defer to the active owner-configured profile.
