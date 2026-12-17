@@ -372,6 +372,16 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn('$("capabilities-refresh").onclick=refreshCapabilities;', self.html)
 
 
+    def test_settings_search_keeps_focus_on_the_selected_destination(self):
+        start = self.settings_search_js.index("const openResult=item=>{")
+        end = self.settings_search_js.index("unique.forEach", start)
+        open_result = self.settings_search_js[start:end]
+        self.assertIn('target.scrollIntoView({behavior:"smooth",block:"center"})', open_result)
+        self.assertIn('item.control.focus({preventScroll:true})', open_result)
+        self.assertIn('item.panel.querySelector(":scope > h2")||item.panel', open_result)
+        self.assertIn('heading.focus({preventScroll:true})', open_result)
+        self.assertNotIn("input.focus()", open_result)
+
     def test_dashboard_refresh_starts_before_optional_configuration_overview(self):
         start = self.html.index("async function unlockDashboard(){")
         end = self.html.index('$(\"unlock\").onclick=unlockDashboard;', start)
