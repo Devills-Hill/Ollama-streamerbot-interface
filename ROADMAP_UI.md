@@ -1,3 +1,9 @@
+### December 17, 2026 — Remove redundant disabled-state cascade
+
+- [x] Remove the obsolete `button:disabled` opacity rule superseded by the final shared disabled-control treatment; the explicit readable disabled foreground/background/border remains authoritative.
+- [x] Refresh assets to `20261217-38`.
+- [ ] Rendered contrast and responsive acceptance remain deferred; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Preserve event controls across partial discovery failures
 
 - [x] Keep the last successful GetEvents catalog and subscription controls when a later capability refresh cannot provide a valid event catalog.
