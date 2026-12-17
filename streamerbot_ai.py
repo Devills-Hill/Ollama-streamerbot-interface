@@ -45,6 +45,7 @@ from streamerbot_data import (classify_contribution_style, classify_learning_sig
 from chat_rhythm import append_activity_timestamp, build_chat_rhythm_snapshot
 from streamerbot_request_policy import (classify_request_capability_failure,
                                          validate_request_envelope)
+from proactive_policy import proactive_eligible as evaluate_proactive_eligibility
 from llama_runtime import (build_model_evaluation_command, llama_chat_completion,
                          llama_response_text, llama_smoke_test)
 
@@ -1756,13 +1757,20 @@ class Chatbot(PersonalityEngine, StreamerBotProtocol, ViewerMemory):
                            recent_sends: list[float], now: float,
                            cooldown: int, hourly_cap: int, chat_pace: str = "quiet",
                            viewer_conversation_active: bool = False) -> bool:
-        recent = [stamp for stamp in recent_sends if now - stamp < 3600]
-        return bool(
-            enabled and connected and stream_live and queue_empty and not reply_busy
-            and quiet_seconds >= quiet_required and chat_pace not in {"busy", "very busy"}
-            and not viewer_conversation_active
-            and (not recent or now - recent[-1] >= cooldown)
-            and len(recent) < hourly_cap
+        return evaluate_proactive_eligibility(
+            enabled=enabled,
+            connected=connected,
+            stream_live=stream_live,
+            quiet_seconds=quiet_seconds,
+            quiet_required=quiet_required,
+            queue_empty=queue_empty,
+            reply_busy=reply_busy,
+            recent_sends=recent_sends,
+            now=now,
+            cooldown=cooldown,
+            hourly_cap=hourly_cap,
+            chat_pace=chat_pace,
+            viewer_conversation_active=viewer_conversation_active,
         )
 
     def _proactive_worker(self):
