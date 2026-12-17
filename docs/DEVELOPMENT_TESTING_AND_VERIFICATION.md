@@ -516,9 +516,9 @@ Use the same small, repeatable prompt set for each model/quantization. Include:
 - A normal addressed chat question.
 - A short humour request.
 - A multi-instruction request.
-- A request that tests the Number 5 character voice.
-- A request that should not trigger a movie memory.
-- A request that should trigger a relevant movie memory.
+- A request that exercises the owner-configured companion profile and voice.
+- A request that should remain on-topic without introducing unrelated fictional references.
+- A request that exercises a relevant owner-authored profile detail, if one is configured.
 - A PP command example with a known supplied measurement, to check interpretation and directness.
 
 Record model filename, quantization, context size, GPU use, response latency and representative output. Compare instruction following, relevance, humour, character consistency and latency. Do not choose a model based on one funny response.
@@ -638,17 +638,16 @@ Use these recipes when the matching area changes.
 
 Retention applies to the whole viewer-memory store based on its file modification time, not an independent expiry clock for each viewer record. Make that distinction clear when interpreting the result.
 
-### 8.3 Number 5 character engine
+### 8.3 Owner-configured companion profile
 
-1. Check the character Bible and voice guide are included in the system prompt.
-2. Ask ordinary questions and confirm the voice is recognisable without copying film dialogue.
-3. Ask about a film-relevant theme and verify at most one contextual memory cue appears.
-4. Ask unrelated questions and confirm no random movie reference is injected.
-5. Repeat a topic and verify cooldown prevents repetitive references.
-6. Verify mood continuity across a short exchange.
-7. Reset stream context and confirm stream-local mood/reference cooldown resets.
-8. Verify persistent owner-curated curiosity cards are recalled only for relevant topics.
-9. Verify the engine never claims it researched or made progress between streams.
+1. Confirm the active character profile is the owner-configured profile shown in Character Identity; do not assume a bundled fictional character or film persona.
+2. Confirm the profile and voice guidance are included in the effective system prompt.
+3. Ask ordinary questions and verify the configured tone remains recognisable while answers stay relevant and direct.
+4. Ask unrelated questions and confirm the runtime does not inject arbitrary fictional/movie references.
+5. If the owner has supplied profile details or curiosity notes, verify they are used only when relevant and do not override the current request or safety rules.
+6. Verify the configured personality preset is one of the supported choices and that a missing/legacy preset resolves to the neutral Balanced companion default.
+7. Verify stream-context reset clears only transient stream context; it must not erase the saved owner profile or persistent owner-authored details.
+8. Verify the assistant does not claim it researched, performed actions or made progress between streams unless that work actually occurred.
 
 ### 8.4 Streamer.bot reconnect and subscriptions
 
