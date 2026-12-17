@@ -4,7 +4,7 @@ const $=id=>document.getElementById(id);
 async function api(path,options={}){
  const {timeoutMs=15000,...requestOptions}=options;const controller=new AbortController();const timeout=window.setTimeout(()=>controller.abort(),timeoutMs);
  try{
-  const response=await fetch(path,{...requestOptions,signal:controller.signal,headers:{"Authorization":"Bearer "+accessToken,"Content-Type":"application/json",...(options.headers||{})}});
+  const response=await fetch(path,{...requestOptions,signal:controller.signal,headers:{...(accessToken?{"Authorization":"Bearer "+accessToken}:{}),"Content-Type":"application/json",...(options.headers||{})}});
   let data={};try{data=await response.json()}catch{if(!response.ok)throw new Error("Server returned HTTP "+response.status+" without a readable error response.");throw new Error("Server returned an invalid response. Check the backend container logs.")}
   if(!response.ok)throw new Error(data.error||("HTTP "+response.status+" "+response.statusText));
   return data;
@@ -405,7 +405,7 @@ function renderDashboardActivity(data){
 }
 async function refreshLiveDashboard(){if(!hasDashboardSession())return;try{renderDashboardActivity(await api("/api/v1/dashboard"))}catch(error){$("dashboard-updated").textContent="Dashboard refresh failed: "+error.message}}
 $("dashboard-refresh").onclick=refreshLiveDashboard;
-async function connectRuntimeEvents(){while(hasDashboardSession()){try{const response=await fetch("/api/v1/events",{headers:{"Authorization":"Bearer "+accessToken}});if(!response.ok||!response.body)throw new Error("Runtime event stream unavailable");const reader=response.body.getReader();const decoder=new TextDecoder();let buffer="";while(hasDashboardSession()){const {value,done}=await reader.read();if(done)break;buffer+=decoder.decode(value,{stream:true});const frames=buffer.split("\n\n");buffer=frames.pop()||"";for(const frame of frames){const line=frame.split("\n").find(item=>item.startsWith("data: "));if(line){const payload=JSON.parse(line.slice(6));if(payload.runtime)renderRuntime(payload.runtime);if(payload.download)renderModelDownload(payload.download)}}}}catch(e){if(!hasDashboardSession())return;await new Promise(resolve=>window.setTimeout(resolve,3000))}}}
+async function connectRuntimeEvents(){while(hasDashboardSession()){try{const response=await fetch("/api/v1/events",{headers:accessToken?{"Authorization":"Bearer "+accessToken}:{}});if(!response.ok||!response.body)throw new Error("Runtime event stream unavailable");const reader=response.body.getReader();const decoder=new TextDecoder();let buffer="";while(hasDashboardSession()){const {value,done}=await reader.read();if(done)break;buffer+=decoder.decode(value,{stream:true});const frames=buffer.split("\n\n");buffer=frames.pop()||"";for(const frame of frames){const line=frame.split("\n").find(item=>item.startsWith("data: "));if(line){const payload=JSON.parse(line.slice(6));if(payload.runtime)renderRuntime(payload.runtime);if(payload.download)renderModelDownload(payload.download)}}}}catch(e){if(!hasDashboardSession())return;await new Promise(resolve=>window.setTimeout(resolve,3000))}}}
 async function loadSettings(){const {settings}=await api("/api/v1/settings");$("offline-mode").checked=settings.offline_mode??false;$("preset").value=settings.personality_preset||"Balanced companion";$("state").value=settings.personality_state||"auto";$("intensity").value=settings.personality_intensity??75;$("humour").value=settings.humour_level??60;$("response-length").value=settings.response_length||"concise";for(const key of ["trait_curiosity","trait_humour","trait_enthusiasm","trait_sarcasm","trait_friendliness","trait_eccentricity"])$(key).value=settings[key]??({trait_curiosity:85,trait_humour:65,trait_enthusiasm:80,trait_sarcasm:30,trait_friendliness:90,trait_eccentricity:60}[key]);$("bot-login").value=settings.bot_login||"";$("model-id").value=settings.model||"";$("custom-instructions").value=settings.custom_instructions||"";$("action-execution-enabled").checked=settings.action_execution_enabled??false;$("action-allowlist-json").value=settings.action_allowlist_json||"[]";renderActionAllowlist();$("action-cooldown").value=settings.action_cooldown_seconds??60;$("stream-url").value=settings.stream_url||"ws://host.docker.internal:8080/";$("send-platform").value=settings.send_platform||"twitch";$("inference-timeout").value=settings.inference_timeout??90;$("stream-events-json").value=settings.stream_events_json||'{"Twitch":["ChatMessage","StreamOnline","StreamOffline"]}';$("event-response-events-json").value=settings.event_response_events_json||"{}";$("event-reaction-guidance-json").value=settings.event_reaction_guidance_json||"{}";renderEventSubscriptions();$("temperature").value=settings.temperature??0.75;$("top-p").value=settings.top_p??0.9;$("top-k").value=settings.top_k??40;$("repeat-penalty").value=settings.repeat_penalty??1.1;$("num-ctx").value=settings.num_ctx??4096;$("num-predict").value=settings.num_predict??180;$("context-messages").value=settings.context_messages??20;$("max-pending-replies").value=settings.max_pending_replies??25;$("deduplicate-events").checked=settings.deduplicate_events??true;$("event-dedup-window").value=settings.event_dedup_window_seconds??10;$("stream-memory").checked=settings.stream_memory_enabled??false;$("stream-memory-max-topics").value=settings.stream_memory_max_topics??12;$("viewer-memory-enabled").checked=settings.viewer_memory_enabled??false;$("viewer-memory-retention").value=settings.viewer_memory_retention_days??0;$("proactive-enabled").checked=settings.proactive_enabled??false;$("proactive-quiet").value=settings.proactive_quiet_period_seconds??300;$("proactive-cooldown").value=settings.proactive_cooldown_seconds??900;$("proactive-hourly-cap").value=settings.proactive_max_per_hour??2;$("event-reactions-enabled").checked=settings.event_reactions_enabled??false;$("event-reaction-cooldown").value=settings.event_reaction_cooldown_seconds??120;$("event-reaction-hourly-cap").value=settings.event_reaction_max_per_hour??2}
 async function unlockDashboard(){
  const button=$("unlock");const token=$("token").value.trim();
@@ -414,7 +414,7 @@ async function unlockDashboard(){
  try{
   await loadSettings();
   $("login").classList.add("hidden");$("dashboard").classList.remove("hidden");
-  activateTab(sessionStorage.getItem("nr5-active-tab")||"dashboard");localStorage.setItem("nr5-token",accessToken);
+  activateTab(sessionStorage.getItem("nr5-active-tab")||"dashboard");if(accessToken)localStorage.setItem("nr5-token",accessToken);
   $("login-error").textContent="";
   // Start the live dashboard independently: a slow or broken optional overview must not leave it in its initial Checking state.
   void refreshLiveDashboard();
@@ -1370,3 +1370,27 @@ async function initializeDashboard(){
  }catch(error){$("login-error").textContent=error.message||"Could not initialize dashboard access."}
 }
 initializeDashboard();
+async function initialiseDashboardAccess(){
+ try{
+  const response=await fetch("/api/v1/access",{cache:"no-store",headers:{"Accept":"application/json"}});
+  if(!response.ok)throw new Error("Could not determine dashboard access mode (HTTP "+response.status+").");
+  const access=await response.json();
+  if(access.mode==="lan"){
+   lanAccess=true;
+   $("login").classList.add("hidden");
+   await unlockDashboard();
+   return;
+  }
+  if(access.mode==="token"){
+   const remembered=localStorage.getItem("nr5-token")||"";
+   if(remembered){$("token").value=remembered;await unlockDashboard();}
+   else $("login").classList.remove("hidden");
+   return;
+  }
+  throw new Error("The backend returned an unsupported dashboard access mode.");
+ }catch(error){
+  $("login").classList.remove("hidden");
+  $("login-error").textContent=error.message||"Could not initialise dashboard access.";
+ }
+}
+void initialiseDashboardAccess();
