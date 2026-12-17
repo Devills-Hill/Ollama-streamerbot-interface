@@ -257,3 +257,8 @@ The header-level **Search settings and controls** is a cross-workspace discovery
 ### V1.2 Stream editor save ownership
 
 Stream → Events & reactions has two independent save scopes. **Save event subscriptions & reactions** owns `stream_events_json`, `event_response_events_json`, `event_reaction_guidance_json` and `event_reaction_cooldowns_json`; subscription changes apply after runtime reconnect. **Save stream safeguards & proactive limits** owns event deduplication, its time window, temporary stream-topic capacity and proactive quiet/cooldown/hourly limits. These values are no longer submitted by the broad connection/runtime save action, preventing an unrelated editor snapshot from overwriting them. The master proactive and event-reaction enable switches remain in Safety & permissions.
+
+
+### V1.2 Stream editor unsaved-state protection
+
+The event subscriptions/reactions and stream safeguards/proactive settings each track an independent saved baseline. Save is disabled when the editor is clean; edits update an accessible unsaved status; failed saves leave the editor dirty; and a successful in-flight save accepts only the submitted snapshot, so edits made while the request is pending remain unsaved. Event catalog controls notify the event editor when On, React, reaction guidance or per-event cooldown changes. Stream behaviour values are validated against their UI bounds before persistence. Functional validation remains deferred.
