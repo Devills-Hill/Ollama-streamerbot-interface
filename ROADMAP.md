@@ -2722,3 +2722,4 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 - [x] Reuse the shared word-aware chat chunker in the headless runtime and include `chat_message_utils.py` in the Docker image.
 - [x] Update the README to describe the retired entrypoint accurately; preserve one-time settings/model migration and legacy Docker data identifiers.
 - [ ] Complete the non-destructive Docker container/volume naming migration design and careful CSS cascade consolidation. All automated validation, builds, browser acceptance and deployment remain postponed.
+- [x] Add source contracts ensuring the retired module stays a notice-only entrypoint and README migration guidance does not resurrect it as a runtime.
