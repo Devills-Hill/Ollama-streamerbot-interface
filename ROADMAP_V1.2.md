@@ -1,3 +1,5 @@
+> December 17, 2026 v1.1 source update: the live CPU/DRAM/GPU telemetry renderer now lives in `web/assets/js/dashboard-live.js`; the obsolete base CSS and earlier 248px sidebar/navigation generation were removed. Active Markdown navigation references were audited and corrected. See [ROADMAP_V1.1.md](ROADMAP_V1.1.md) for remaining source and acceptance gates.
+
 
 
 > V1.1 carry-over: the inference-context helper copy was corrected in the v1.1 dashboard; see [ROADMAP_V1.1.md](ROADMAP_V1.1.md).
