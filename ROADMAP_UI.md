@@ -1,3 +1,10 @@
+### December 17, 2026 — Transactional viewer-memory refreshes
+
+- [x] Keep previously loaded viewer profiles, digests, timeline and fact/provenance results visible while refreshing or when a refresh fails.
+- [x] Validate response shapes and render replacement lists off-DOM before committing them; invalid IDs do not erase existing results.
+- [x] Increment dashboard asset URLs to `20261217-36`.
+- [ ] Browser and assistive-technology acceptance remains deferred; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Proactive event permission delivery guard
 
 - [x] Re-read current outbound/proactive settings after inference rather than trusting the initial worker snapshot.
