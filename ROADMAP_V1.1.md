@@ -1,3 +1,11 @@
+### December 17, 2026 — Do not consume action cooldown for a known pre-send denial
+
+- [x] Distinguish failures before DoAction is attempted from ambiguous failures after the network request begins.
+- [x] Restore the previous cooldown state when the final permission, emergency-stop or connection check denies execution before sending.
+- [x] Retain a fresh cooldown after a request attempt, including timeout/disconnect, because the external action may have succeeded without an acknowledgement.
+- [x] Extend the permission-revocation regression to assert a known pre-send denial does not consume cooldown.
+- [ ] Execute focused action/runtime tests and full suite; no tests or live Streamer.bot acceptance run in this session. No GitHub Actions used.
+
 ### December 17, 2026 — Restore missing host inference bridge regression module
 
 - [x] Add the host bridge test module to the repository (the roadmap previously described these checks, but the file was absent from the current branch tree).
