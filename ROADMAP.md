@@ -1,3 +1,5 @@
+> December 17, 2026 V1.2 advanced settings save lifecycle: the fallback Advanced settings editor now locks its controls during bulk saves, verifies the response before claiming success, preserves drafts on failure/unverifiable responses, and isolates ancillary refresh failures from persistence status. Static source review only; validation remains deferred.
+
 > December 17, 2026 V1.2 prompt draft isolation: Prompt Laboratory drafts no longer load or save the global model identifier or inference timeout, preventing draft operations from silently dirtying separate model/hardware editors. Previews use saved global values. Static source review only; validation remains deferred.
 
 > December 17, 2026 V1.2 model and timeout ownership: moved the optional llama-server model identifier to Downloaded models and global inference request timeout to Hardware & inference settings, each with a dedicated save action and dirty-state feedback. The Companion editor no longer groups them with personality defaults. Static source review only; validation remains deferred.
