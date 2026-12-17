@@ -391,9 +391,9 @@ body:has(#dashboard:not(.hidden)) .header-search{position:relative;flex:0 1 440p
 .header-search label{display:none}
 .header-search input{height:38px;margin:0;padding:8px 13px;border:1px solid #353535;border-radius:9px;background:#1b1b1b;color:#eee;font-size:.84rem;box-shadow:none}
 .header-search input:focus{border-color:#666;box-shadow:0 0 0 2px rgba(255,255,255,.06)}
-#settings-search-results{position:absolute;top:calc(100% + 8px);right:0;z-index:70;width:100%;max-height:60vh;overflow:auto;padding:10px;border:1px solid #353535;border-radius:10px;background:#1b1b1b;box-shadow:0 16px 40px #0009}
+#settings-search-results{position:absolute;top:calc(100% + 8px);right:0;z-index:90;display:grid;grid-template-columns:minmax(0,1fr);gap:3px;width:100%;max-height:min(60vh,520px);overflow:auto;padding:8px;border:1px solid #353535;border-radius:10px;background:#1b1b1b;box-shadow:0 16px 40px #0009}
 #settings-search-results[hidden]{display:none!important}
-#settings-search-results button{width:100%;margin:2px 0;text-align:left;background:transparent;border:0;box-shadow:none;color:#ddd}
+#settings-search-results button{display:block;width:100%;min-width:0;margin:0;padding:9px 10px;text-align:left;white-space:normal;overflow-wrap:anywhere;background:transparent;border:0;box-shadow:none;color:#ddd}
 #settings-search-results button:hover{background:#292929}
 body:has(#dashboard:not(.hidden)) main{max-width:none;width:auto;margin:68px 0 0 256px;padding:26px 34px 60px}
 #dashboard>.tabs{position:fixed;z-index:55;left:0;top:0;bottom:0;width:256px;height:100vh;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;align-items:stretch;gap:0;padding:14px 12px 24px;margin:0;border:0;border-right:1px solid #292929;border-radius:0;background:#141414;box-shadow:none;backdrop-filter:none;scrollbar-width:thin;scrollbar-color:#383838 transparent}
