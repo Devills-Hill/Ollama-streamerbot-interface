@@ -1144,6 +1144,30 @@ $("obs-config-test").onclick=async()=>{
   announceStatus("obs-config-status","OBS WebSocket connected successfully · stream is "+result.stream_state+". The test did not change OBS or stream state. "+(updateObsConfigEditState()?"Unsaved editor changes remain; save them separately.":""));
  }catch(error){announceStatus("obs-config-status","OBS connection failed: "+error.message+(updateObsConfigEditState()?" Unsaved editor changes remain.":""))}
 };
+function pendingConfigurationEditorEdits(){
+ const pending=[];
+ const add=(label,dirty)=>{if(dirty)pending.push(label)};
+ add("Personality and response defaults",savedPersonalityEditor!==null&&JSON.stringify(readPersonalityEditor())!==JSON.stringify(savedPersonalityEditor));
+ add("Streamer.bot connection",savedStreamerBotConnectionState!==null&&currentStreamerBotConnectionState()!==savedStreamerBotConnectionState);
+ add("OBS connection",(()=>{const current=currentObsConfig(),baseline=savedObsConfig||initialObsConfig;return current.host!==baseline.host||current.port!==String(baseline.port)||current.password!==""})());
+ add("Character guidance",savedCharacterGuidance!==null&&$("custom-instructions").value!==savedCharacterGuidance);
+ add("Viewer retention",savedViewerRetention!==null&&Number($("viewer-memory-retention").value)!==savedViewerRetention);
+ add("Model identifier",savedModelIdentifier!==null&&$("model-id").value.trim()!==savedModelIdentifier);
+ add("Inference timeout",savedInferenceTimeout!==null&&Number($("inference-timeout").value)!==savedInferenceTimeout);
+ add("Viewer profile notes",currentViewerEditorState()!==savedViewerEditorState);
+ add("Character continuity",savedContinuityState!==null&&currentContinuityState()!==savedContinuityState);
+ add("Stream event subscriptions and reactions",savedStreamEventSettings!==null&&currentStreamEventSettings()!==savedStreamEventSettings);
+ add("Stream safeguards and proactive behaviour",savedStreamBehaviourSettings!==null&&currentStreamBehaviourSettings()!==savedStreamBehaviourSettings);
+ add("Guarded action settings",savedActionSettings!==null&&currentActionSettings()!==savedActionSettings);
+ add("Character profile",characterProfileIsDirty());
+ add("Prompt laboratory",savedPromptLabState!==null&&currentPromptLabState()!==savedPromptLabState);
+ add("Central permissions",savedPermissionValues!==null&&permissionControlIds.some(id=>$(id).checked!==savedPermissionValues[id]));
+ add("Hardware and inference allocation",hasPendingHardwareEdits());
+ add("Configuration profile draft",profileEditorDirty());
+ add("Advanced settings",pendingAdvancedSettingChanges().length>0);
+ add("Automatic backup schedule",backupScheduleDirty());
+ return pending;
+}
 async function previewConfigImport(){
  const packageData=JSON.parse($("config-transfer-json").value);
  const preview=await api("/api/v1/config/import",{method:"POST",body:JSON.stringify({action:"preview",package:packageData})});
@@ -1173,6 +1197,13 @@ $("config-preview").onclick=async()=>{
 };
 $("config-apply").onclick=async()=>{
  try{
+  const pending=pendingConfigurationEditorEdits();
+  if(pending.length){
+   const names=pending.join(", ");
+   announceStatus("config-transfer-status","Import paused: save or discard these unsaved editors first: "+names+". No configuration was changed.");
+   if(!await window.LocalCastUI.confirmAction("Configuration import replaces saved settings and may replace profiles, character data and model parameters. First save or discard the following unsaved editor work: "+names+". Import has been cancelled; no changes were made."))return;
+   return;
+  }
   const preview=await previewConfigImport();
   const summary=preview.summary;
   const impact="Apply this configuration? Changed settings: "+summary.changed_settings.length+"; hardware changes: "+summary.changed_hardware.length+"; character profile: "+(summary.character_profile_changed?"will be replaced":"unchanged")+"; per-model inference parameters: "+(summary.model_parameters_changed?"will be replaced":"unchanged")+". A verified safety backup will be created first. No service restarts automatically; the preview identifies any later apply/restart requirement.";
