@@ -429,3 +429,10 @@
 - [x] Suppress repeated unchanged connection-state announcements as well as unchanged ID-addressed status messages.
 - [x] Preserve status text, semantic role, tone class and atomic polite announcement when the state actually changes.
 - [x] Add an unexecuted source contract for unchanged connection-state suppression.
+
+
+### December 17, 2026 — Search dropdown CSS source cleanup
+
+- [x] Merge the duplicated header search-results dropdown rule into one declaration and remove a redundant repeated hidden-state rule without changing the responsive breakpoint order.
+- [x] Preserve the generic dropdown sizing fallback separately from the header-specific rule.
+- [ ] Remaining app-shell cascade consolidation, full accessibility audit and desktop/tablet/mobile visual acceptance remain open; no tests, builds or browser checks were run.
