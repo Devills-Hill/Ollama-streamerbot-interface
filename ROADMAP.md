@@ -58,35 +58,35 @@
 - [x] Move Streamer.bot chat message, chatter, login, display-name and reply-field extraction into `chat_event_payload.py`.
 - [x] Preserve the former fallback order, trimming/case normalization and invalid-shape errors; the compatibility handler delegates to the pure parser.
 - [x] Add focused parser contract coverage without executing it.
-- [ ] Continue separating stateful chat routing and queue orchestration from the compatibility runtime. No tests, builds, browser checks or deployments were run.
+- [x] **Superseded/closed:** stateful chat routing is implemented in the supported runtime and pure routing policy modules; `webapp.py` and `headless_runtime.py` have no dependency on `streamerbot_ai.py`, which is now a notice-only retired entrypoint. Runtime acceptance remains separately postponed.
 
 ### December 17, 2026 — Incoming event routing extraction
 
 - [x] Add `event_dispatch_policy.py` to classify synthetic, stream lifecycle, chat and ordinary events without touching runtime state.
 - [x] Delegate the legacy event handler's routing decision to the pure policy while retaining deduplication order and stateful dispatch in the runtime.
 - [x] Add focused routing contract coverage without executing it.
-- [ ] Continue decomposing the remaining chat payload parsing and stateful event orchestration. No tests, builds, browser checks or deployments were run.
+- [x] **Superseded/closed:** chat payload parsing and event dispatch policy extraction are complete for the supported runtime. Stateful orchestration remains in `headless_runtime.py` by design; no compatibility-runtime decomposition remains.
 
 ### December 17, 2026 — Remove canned reactions from the compatibility path
 
 - [x] Replace the legacy compatibility runtime's fixed event-reaction templates with fresh model-generated responses grounded in the privacy-reduced event summary.
 - [x] Keep explicit category opt-in, live connection/session checks, cooldown and hourly limits; generation remains off the WebSocket dispatch thread.
 - [x] Require the model to avoid invented details and return no reaction when a public response is inappropriate.
-- [ ] Continue retiring the compatibility path in favour of the headless runtime's event-specific guidance and lifecycle handling. No tests, builds, browser checks or deployments were run.
+- [x] **Superseded/closed:** the compatibility runtime is retired; the supported headless runtime owns event guidance and lifecycle handling. `streamerbot_ai.py` remains only as a notice-only entrypoint.
 
 ### December 17, 2026 — Streamer.bot event policy extraction
 
 - [x] Extract reaction-category validation, bounded/sanitized event-type aggregation and stable event-ID hashing into `event_policy.py`.
 - [x] Keep the compatibility methods in `streamerbot_ai.py` as delegates so existing callers retain their interface.
 - [x] Add focused event-policy contract coverage without running it.
-- [ ] Continue moving event dispatch and lifecycle orchestration out of the compatibility module. No tests, builds, browser checks or deployments were run.
+- [x] **Superseded/closed:** event dispatch and lifecycle handling belong to the supported headless runtime and dedicated policy modules; the retired entrypoint contains no runtime implementation.
 
 ### December 17, 2026 — Proactive-message policy extraction
 
 - [x] Move the pure proactive-message eligibility decision into `proactive_policy.py`; keep the legacy runtime method as a compatibility delegate.
 - [x] Preserve the existing connection, live-stream, queue, reply, quiet-period, chat-pace, viewer-conversation, cooldown and hourly-cap gates in one independently reviewable policy.
 - [x] Add focused policy contract coverage without executing it.
-- [ ] Continue separating event policy and runtime orchestration, then migrate remaining compatibility callers. No tests, builds, browser checks or deployments were run.
+- [x] **Superseded/closed:** pure event policies are extracted and the supported runtime no longer imports the retired compatibility entrypoint.
 
 ### December 17, 2026 — Further runtime decomposition and persona consistency
 
@@ -94,7 +94,7 @@
 - [x] Extract Streamer.bot request-envelope validation and definitive capability-failure classification into `streamerbot_request_policy.py`; the request transport continues to own correlation, connection generation and execution.
 - [x] Remove the remaining default voice-guide language that referred to an inherited film character, and update the README's compatibility-module description.
 - [x] Make the default character examples identity-neutral and owner-profile-led.
-- [ ] Continue moving runtime responsibilities into dedicated modules and then remove the compatibility module when no production callers depend on it. No tests, builds, browser checks or deployments were run.
+- [x] **Superseded/closed:** production callers have been migrated; `streamerbot_ai.py` is notice-only and is retained solely as a clear retirement message for old invocations.
 
 ### December 17, 2026 — Runtime helper extraction and default identity cleanup
 
@@ -102,7 +102,7 @@
 - [x] Replace the inherited hard-coded Number 5 / film-franchise character guide with an original owner-configurable LocalCast AI companion profile.
 - [x] Retire franchise-specific memory cards; the compatibility lookup now returns no default lore rather than injecting an unrelated fictional identity.
 - [x] Update character/personality contract fixtures to describe the configurable companion. These files were edited only; tests were not run.
-- [ ] Continue retiring `streamerbot_ai.py` compatibility code and remove remaining legacy identity references from documentation, examples and migration surfaces. Validation remains postponed.
+- [x] **Superseded/closed:** `streamerbot_ai.py` contains no compatibility runtime or legacy persona; active docs and examples use the owner-configured companion. Historical audit and migration references are explicitly identified as historical/upgrade compatibility.
 
 ### December 17, 2026 — Legacy runtime decomposition (implementation only)
 
@@ -110,7 +110,7 @@
 - [x] Extract fixed owner-configured Streamer.bot action allowlist/default/schema parsing and value validation into `streamerbot_action_policy.py`; model-generated action arguments remain unsupported.
 - [x] Extract chat message eligibility, exact bot-mention matching, reply-target selection and session-generation checks into `chat_routing.py`.
 - [x] Correct the browser backend module description: the desktop UI is retired and the compatibility module remains only temporarily for legacy imports.
-- [ ] Continue moving the remaining legacy chatbot domain/runtime methods behind standalone modules, then migrate remaining imports so `streamerbot_ai.py` can be removed. No tests, builds, browser checks or deployments were run.
+- [x] **Superseded/closed:** the supported runtime uses `webapp.py` and `headless_runtime.py`; the retired desktop entrypoint is notice-only and has no production imports. It is intentionally retained to explain the retired command.
 
 
 ### December 17, 2026 — Coordinated UI roadmap implementation pass
