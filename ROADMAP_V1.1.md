@@ -2067,3 +2067,6 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Reconcile the module-load documentation with the actual script order: `ui-core`, `event-guidance`, `settings-search`, `dashboard-live`, `model-manager`, `event-subscriptions`, `app`.
 - [x] Mark superseded source-only checklist items complete where later entries already implemented the work; retain browser, keyboard/screen-reader, contrast, runtime, fresh-install, upgrade, backup/restore, live integration and operator acceptance as explicitly deferred validation.
 - [ ] No tests, builds, browser checks, deployments or GitHub Actions were run. Do not mark v1.1 production-ready until the deferred acceptance gate is completed.
+
+
+> December 17, 2026 documentation follow-through: `CHANGELOG.md` now records the dashboard module boundaries and stylesheet cleanup and points to the canonical System → Hardware & inference settings workspace. This remains a development changelog, not release approval.
