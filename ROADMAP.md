@@ -1,3 +1,8 @@
+### December 17, 2026 — Additional workspace empty states
+
+- [x] Distinguish no viewer digests, no capability inventory and empty/filtered settings inventory with explicit in-panel messages.
+- [x] Refresh dashboard asset cache to `20261217-49`.
+
 ### December 17, 2026 — Non-destructive hardware refresh
 
 - [x] Prevent hardware detection refresh from overwriting unsaved inference controls; after a successful save, reload the canonical desired configuration.
