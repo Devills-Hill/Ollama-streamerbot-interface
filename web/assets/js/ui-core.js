@@ -2,7 +2,9 @@
 window.LocalCastUI = (() => {
  function setStatus(id,message,tone="neutral"){
   const node=document.getElementById(id);if(!node)return;
-  node.textContent=message;node.className="status"+(tone&&tone!=="neutral"?" "+tone:"");
+  const nextMessage=String(message??"");const nextClass="status"+(tone&&tone!=="neutral"?" "+tone:"");
+  if(node.textContent===nextMessage&&node.className===nextClass)return;
+  node.textContent=nextMessage;node.className=nextClass;
   node.setAttribute("role","status");node.setAttribute("aria-live","polite");node.setAttribute("aria-atomic","true");
  }
  function announce(nodeOrId,message){
