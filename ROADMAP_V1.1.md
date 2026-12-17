@@ -1,3 +1,9 @@
+### December 17, 2026 — Dashboard application loading fix
+
+- [x] Remove the unintended literal `\\n` from the dashboard script declaration, restoring valid JavaScript syntax.
+- [x] Update the frontend cache-busting version for the dashboard script.
+- [ ] Runtime/browser acceptance remains outstanding; no tests or builds were run.
+
 ### December 17, 2026 — Telemetry mount syntax fix
 
 - [x] Split the GPU telemetry output and read-only host `/proc` bind mounts into separate valid Compose volume entries.
