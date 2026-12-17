@@ -584,15 +584,21 @@ $("viewer-save").onclick=async()=>{
 $("viewer-delete").onclick=async()=>{
  const id=$("viewer-delete-id").value.trim();
  if(!/^[0-9]{1,32}$/.test(id)){announceStatus("viewer-list-status","Enter a numeric Twitch user ID before deleting a viewer record.");return}
- if(!await window.LocalCastUI.confirmAction("Permanently delete the saved viewer profile and associated retained memory for Twitch user "+id+"? This cannot be undone.",{title:"Delete viewer memory",confirmText:"Delete viewer record",danger:true}))return;
+ if(!await window.LocalCastUI.confirmAction("Permanently delete the owner-managed viewer profile and its associated viewer-memory record for Twitch user "+id+"? This cannot be undone. Separate retained conversation timeline and digest history are not the same record and may remain subject to their own retention or removal controls.",{title:"Delete viewer profile and memory",confirmText:"Delete viewer record",danger:true}))return;
+ const button=$("viewer-delete");button.disabled=true;
  try{
   await api("/api/v1/viewers/"+encodeURIComponent(id),{method:"DELETE"});
+  delete savedViewerRecords[id];
+  const selector=$("viewer-record-select");
+  Array.from(selector.options).filter(option=>option.value===id).forEach(option=>option.remove());
   if($("viewer-id").value===id)clearViewerEditor();
   $("viewer-delete-id").value="";
-  announceStatus("viewer-list-status","Deleted viewer profile and associated retained memory for Twitch user "+id+".");
+  announceStatus("viewer-list-status","Deleted the owner-managed viewer profile and associated viewer-memory record for Twitch user "+id+". Separate conversation timeline and digest history may still be retained.");
   await refreshViewers({discard:true});
  }catch(error){announceStatus("viewer-list-status","Viewer record was not confirmed deleted: "+error.message)}
+ finally{button.disabled=false}
 };
+
 $("reset-streamerbot-defaults").onclick=async()=>{
  if(!await window.LocalCastUI.confirmAction("Restore ONLY these 10 inference settings to defaults? No connection, personality, memory, event, proactive, or action settings will be changed."))return;
  const defaults={
