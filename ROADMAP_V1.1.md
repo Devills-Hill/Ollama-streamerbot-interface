@@ -1,3 +1,10 @@
+### December 17, 2026 — Reduce long viewer-memory scrolling
+
+- [x] Render per-viewer long-term digests as native accessible disclosure sections, collapsed by default with viewer ID and excerpt count visible.
+- [x] Preserve each viewer section's expanded/collapsed state when the digest list refreshes successfully.
+- [x] Validate digest entry content before rendering and retain the prior list on malformed data; refresh assets to `20261217-46`.
+- [ ] Browser, keyboard and screen-reader acceptance remains deferred. No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Isolate runtime and service status refreshes
 
 - [x] Runtime status refresh validates the runtime envelope and retains the previous runtime snapshot on failure; a separate model-download status failure can no longer overwrite runtime details.
