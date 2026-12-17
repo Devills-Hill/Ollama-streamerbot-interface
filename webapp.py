@@ -434,9 +434,13 @@ def settings_inventory() -> list[dict]:
         "event_reaction_guidance_json": "{}",
         "viewer_memory_enabled": False,
         "usage_analytics_enabled": False,
+        "obs_websocket_host": "",
+        "obs_websocket_port": 4455,
     }
     descriptions = {
         "bot_login": "Twitch bot account login used for chat identity; this is not the account password.",
+        "obs_websocket_host": "OBS WebSocket host reachable from the LocalCast AI backend container. Leave blank to use Streamer.bot lifecycle events only.",
+        "obs_websocket_port": "OBS WebSocket v5 server port; the OBS default is 4455.",
         "stream_url": "Streamer.bot WebSocket URL. Credentials and URL query strings are not accepted.",
         "stream_events_json": "Events subscribed to from Streamer.bot. Manage these through the event subscription controls, not raw JSON.",
         "event_response_events_json": "Event types the bot is allowed to react to. Manage these through the event reaction selectors, not raw JSON.",
