@@ -1038,6 +1038,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
 
         runtime.connection.request.assert_not_called()
         self.assertNotIn("safe-action-id", runtime._actions_in_flight)
+        self.assertNotIn("safe-action-id", runtime.action_last_run)
 
 
     def test_concurrent_action_requests_cannot_bypass_cooldown(self):
