@@ -37,6 +37,7 @@ from headless_event_policy import (
     event_category as classify_headless_event_category,
     event_context_from_data as extract_headless_event_context,
     scene_name_from_event as extract_headless_scene_name,
+    stable_event_key as build_headless_stable_event_key,
 )
 from headless_chat_payload import parse_chat_payload as parse_headless_chat_payload
 from headless_chat_identity import normalize_bot_login, normalize_chat_identity
@@ -1271,19 +1272,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
 
     @staticmethod
     def _stable_event_key(source: str, event_type: str, data: dict[str, Any]) -> str | None:
-        """Use only explicit Streamer.bot event/message IDs; never guess from text."""
-        message = data.get("message")
-        candidates = [data.get("eventId"), data.get("event_id"), data.get("messageId"),
-                      data.get("message_id"), data.get("id")]
-        if isinstance(message, dict):
-            candidates.extend((message.get("id"), message.get("messageId"), message.get("message_id")))
-        stable_id = next((str(value).strip() for value in candidates
-                          if isinstance(value, (str, int)) and not isinstance(value, bool)
-                          and str(value).strip() and len(str(value).strip()) <= 256), "")
-        if not stable_id:
-            return None
-        identity = f"{source.casefold()}|{event_type.casefold()}|{stable_id}"
-        return hashlib.sha256(identity.encode("utf-8")).hexdigest()
+        return build_headless_stable_event_key(source, event_type, data)
 
     def _is_duplicate_event(self, source: str, event_type: str, data: dict[str, Any]) -> bool:
         settings = self.settings_provider()
