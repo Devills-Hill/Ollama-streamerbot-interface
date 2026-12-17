@@ -85,7 +85,7 @@ function renderLlamaStatus(llama){
  $("models").textContent=lines.join("\n")||"Waiting for model status…";
 }
 async function refresh(){try{const data=await api("/api/v1/health");renderLlamaStatus(data.llama);status("sb-status",data.streamerbot.connected);$("sb-target").textContent=data.streamerbot.target;await refreshRuntime()}catch(e){$("notice").textContent=e.message}}
-function renderModelDownload(download){if(!download)return;const total=download.total||0;const done=download.downloaded||0;const active=download.status==="downloading"||download.status==="cancelling";$("model-progress").value=total?Math.min(100,done/total*100):0;announceStatus("model-download-status",download.status==="downloading"?`Downloading ${download.path} · ${(done/1048576).toFixed(1)} MiB / ${total?(total/1048576).toFixed(1)+" MiB":"unknown"}`:download.status==="cancelling"?`Cancelling ${download.path}… Waiting for the partial file to close safely.`:download.status==="completed"?`Completed: ${download.result}\nThe GGUF is ready below. Select it under Downloaded models and click Set as active model.`:download.status==="failed"?download.error:download.status==="cancelled"?"Download cancelled; a valid partial file is retained for resume.":download.status;$("model-cancel").disabled=download.status!=="downloading";$("model-download").disabled=active||!selectedModelDetails||selectedModelDetails.access!=="public"||!modelFiles.length;$("hf-direct-download").disabled=active;if(download.status==="completed"&&download.result&&download.result!==lastCompletedDownload){lastCompletedDownload=download.result;refreshModelFiles()}}
+function renderModelDownload(download){if(!download)return;const total=download.total||0;const done=download.downloaded||0;const active=download.status==="downloading"||download.status==="cancelling";$("model-progress").value=total?Math.min(100,done/total*100):0;announceStatus("model-download-status",download.status==="downloading"?`Downloading ${download.path} · ${(done/1048576).toFixed(1)} MiB / ${total?(total/1048576).toFixed(1)+" MiB":"unknown"}`:download.status==="cancelling"?`Cancelling ${download.path}… Waiting for the partial file to close safely.`:download.status==="completed"?`Completed: ${download.result}\nThe GGUF is ready below. Select it under Downloaded models and click Set as active model.`:download.status==="failed"?download.error:download.status==="cancelled"?"Download cancelled); a valid partial file is retained for resume.":download.status;$("model-cancel").disabled=download.status!=="downloading";$("model-download").disabled=active||!selectedModelDetails||selectedModelDetails.access!=="public"||!modelFiles.length;$("hf-direct-download").disabled=active;if(download.status==="completed"&&download.result&&download.result!==lastCompletedDownload){lastCompletedDownload=download.result;refreshModelFiles()}}
 let streamerBotEventCatalog={};
 const EVENT_CATEGORY_VISIBILITY_KEY="nr5-event-category-visibility-v1";
 /* Compact, native disclosure controls for the Streamer.bot tab. */
@@ -93,7 +93,7 @@ function getHiddenEventCategories(){try{const value=JSON.parse(localStorage.getI
 function renderEventCategoryVisibility(){
  const root=$("event-category-visibility");if(!root)return;root.innerHTML="";
  const categories=Object.keys(streamerBotEventCatalog||{}).sort((a,b)=>a.localeCompare(b));
- if(!categories.length){announceStatus("event-category-visibility-status","No categories discovered yet. Connect Streamer.bot and refresh capabilities.";return}
+ if(!categories.length){announceStatus("event-category-visibility-status","No categories discovered yet. Connect Streamer.bot and refresh capabilities.");return}
  const hidden=getHiddenEventCategories();
  categories.forEach(function(category){
   const label=document.createElement("label");label.className="card";label.style.cssText="display:flex;align-items:center;gap:10px;margin:0;padding:12px";
@@ -102,7 +102,7 @@ function renderEventCategoryVisibility(){
   checkbox.addEventListener("change",function(){const next=getHiddenEventCategories();if(checkbox.checked)next.delete(category);else next.add(category);try{localStorage.setItem(EVENT_CATEGORY_VISIBILITY_KEY,JSON.stringify(Array.from(next)))}catch(e){}name.textContent=category+" — "+(checkbox.checked?"Shown":"Hidden");renderEventSubscriptions();});
   label.append(checkbox,name);root.appendChild(label);
  });
- announceStatus("event-category-visibility-status",categories.length+" categories discovered. Checked categories are shown in the event subscription selector.";
+ announceStatus("event-category-visibility-status",categories.length+" categories discovered. Checked categories are shown in the event subscription selector.");
 }
 
 function renderEventSubscriptions(){
@@ -209,7 +209,7 @@ $("network-allowlist-save").onclick=async()=>{
  const networks=$("network-allowlist").value.split("\n").map(item=>item.trim()).filter(Boolean);
  const confirmation=window.prompt("Type APPLY NETWORK ALLOWLIST to apply these "+networks.length+" network entries. Your current client IP must be included.");
  if(confirmation!=="APPLY NETWORK ALLOWLIST")return;
- try{const result=await api("/api/v1/security/network-allowlist",{method:"POST",body:JSON.stringify({networks,confirmation})});announceStatus("network-allowlist-status","Saved "+result.networks.length+" network entry(s); current client "+result.client_ip+" remains allowed."}
+ try{const result=await api("/api/v1/security/network-allowlist",{method:"POST",body:JSON.stringify({networks,confirmation})});announceStatus("network-allowlist-status","Saved "+result.networks.length+" network entry(s)); current client "+result.client_ip+" remains allowed."}
  catch(error){announceStatus("network-allowlist-status","Network allowlist not saved: "+error.message}
 };
 $("dashboard-token-rotate").onclick=async()=>{
@@ -218,12 +218,12 @@ $("dashboard-token-rotate").onclick=async()=>{
  try{
   const result=await api("/api/v1/security/token/rotate",{method:"POST",body:JSON.stringify({confirmation})});
   accessToken=result.token;sessionStorage.setItem("nr5-token",accessToken);$("token").value=accessToken;$("dashboard-token-new").value=accessToken;
-  announceStatus("dashboard-token-status","Token rotated. The previous token is invalid. Copy and store the new token securely.";
+  announceStatus("dashboard-token-status","Token rotated. The previous token is invalid. Copy and store the new token securely.");
  }catch(error){announceStatus("dashboard-token-status","Token rotation failed: "+error.message}
 };
 $("dashboard-token-copy").onclick=async()=>{
  try{await navigator.clipboard.writeText($("dashboard-token-new").value);announceStatus("dashboard-token-status","New token copied to clipboard."}
- catch(error){announceStatus("dashboard-token-status","Clipboard unavailable; select and copy the token manually."}
+ catch(error){announceStatus("dashboard-token-status","Clipboard unavailable); select and copy the token manually."}
 };
 async function refreshUpdateStatus(){
  try{
@@ -231,20 +231,20 @@ async function refreshUpdateStatus(){
   $("update-details").textContent="Version: "+result.version+"\nBranch: "+result.branch+"\nCommit: "+result.commit+"\nConfiguration schema: "+result.configuration_schema+"\nRelease check: "+result.release_check+"\n"+result.release_source_note+"\n\nLast verified backup: "+(result.last_backup?result.last_backup.filename+" · "+result.last_backup.file_count+" files":"none")+
    "\n\nUpdate method: "+result.update_method+"\nAutomatic deployment: "+result.automatic_deployment+"\n"+result.deployment_boundary+"\nRecovery if interrupted: "+result.recovery_method+"\n\nInstalled release notes:\n"+result.release_notes;
   $("update-details").textContent+="\nPending migrations: "+(result.migrations.pending.map(item=>item.title).join(", ")||"none")+" (target schema "+result.migrations.target_version+").";
-  announceStatus("update-status","Installed build information loaded.";
+  announceStatus("update-status","Installed build information loaded.");
  }catch(error){announceStatus("update-status","Update status unavailable: "+error.message}
 }
 $("update-refresh").onclick=refreshUpdateStatus;
 $("migration-apply").onclick=async()=>{
  const confirmation=window.prompt("Type APPLY DATA MIGRATIONS to create a safety checkpoint and apply pending additive data migrations.");
  if(confirmation!=="APPLY DATA MIGRATIONS")return;
- try{const result=await api("/api/v1/migrations/apply",{method:"POST",body:JSON.stringify({confirmation})});announceStatus("update-status","Applied "+result.applied.length+" migration(s). Safety checkpoint: "+(result.safety_checkpoint||"not required");await refreshUpdateStatus()}
+ try{const result=await api("/api/v1/migrations/apply",{method:"POST",body:JSON.stringify({confirmation})});announceStatus("update-status","Applied "+result.applied.length+" migration(s). Safety checkpoint: "+(result.safety_checkpoint||"not required"));await refreshUpdateStatus()}
  catch(error){announceStatus("update-status","Migration was not applied: "+error.message}
 };
 $("update-backup").onclick=async()=>{
  const confirmation=window.prompt("Type CREATE PRE-UPDATE BACKUP to create and verify a pre-update checkpoint.");
  if(confirmation!=="CREATE PRE-UPDATE BACKUP")return;
- try{const result=await api("/api/v1/update/prepare",{method:"POST",body:JSON.stringify({confirmation})});announceStatus("update-status","Verified pre-update backup created: "+result.checkpoint.filename;await refreshUpdateStatus();await refreshBackups()}
+ try{const result=await api("/api/v1/update/prepare",{method:"POST",body:JSON.stringify({confirmation})});announceStatus("update-status","Verified pre-update backup created: "+result.checkpoint.filename);await refreshUpdateStatus();await refreshBackups()}
  catch(error){announceStatus("update-status","Pre-update backup failed: "+error.message}
 };
 async function refreshAnalytics(){
@@ -258,27 +258,27 @@ async function refreshAnalytics(){
   ];
   metrics.forEach(([name,value])=>{const card=document.createElement("article");card.className="card";const title=document.createElement("strong");title.textContent=String(value);card.appendChild(title);const label=document.createElement("p");label.className="muted";label.textContent=name;card.appendChild(label);root.appendChild(card)});
   $("analytics-daily").textContent=(result.daily||[]).map(day=>day.date+" · "+day.generated_responses+" generated · "+day.delivered_messages+" delivered · "+day.suppressed_messages+" suppressed · "+day.delivery_failures+" delivery failures · "+day.inference_failures+" inference failures · "+(day.load_average_1m_reports?((day.load_average_1m_milli_total/day.load_average_1m_reports/1000).toFixed(2)+" load avg"):"load unavailable")+" · "+(day.container_memory_percent_reports?((day.container_memory_percent_milli_max/1000).toFixed(1)+"% max memory"):"memory utilisation unavailable")+" · "+(day.prompt_tokens+day.completion_tokens)+" tokens · "+(day.inference_requests?Math.round(day.inference_ms_total/day.inference_requests):0)+" ms avg · "+day.chat_messages_sent+" chat messages").join("\n")||"No usage data recorded yet.";
-  announceStatus("analytics-status","Loaded "+result.period_days+"-day aggregate report · "+result.retention_days+"-day retention.";
+  announceStatus("analytics-status","Loaded "+result.period_days+"-day aggregate report · "+result.retention_days+"-day retention.");
  }catch(error){announceStatus("analytics-status","Analytics unavailable: "+error.message}
 }
 $("analytics-refresh").onclick=refreshAnalytics;
 $("analytics-period").onchange=refreshAnalytics;
 $("analytics-export").onclick=()=>{
- if(!lastAnalyticsReport){announceStatus("analytics-status","Load analytics before exporting.";return}
+ if(!lastAnalyticsReport){announceStatus("analytics-status","Load analytics before exporting.");return}
  const columns=["date","inference_requests","inference_successes","inference_failures","generated_responses","delivered_messages","delivery_failures","suppressed_messages","resource_samples","load_average_1m_milli_total","load_average_1m_reports","load_average_1m_milli_max","container_memory_current_bytes_max","container_memory_percent_milli_total","container_memory_percent_reports","container_memory_percent_milli_max","prompt_tokens","completion_tokens","inference_ms_total","inference_ms_max","chat_messages_received","chat_messages_sent","suppressed_outputs","event_reactions_sent","proactive_messages_sent","actions_executed","offline_previews"];
  const rows=[columns,...(lastAnalyticsReport.daily||[]).map(day=>columns.map(key=>day[key]??0))];
  const csv=rows.map(row=>row.map(value=>'"'+String(value).replace(/"/g,'""')+'"').join(",")).join("\r\n");
  const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));const link=document.createElement("a");link.href=url;link.download="localcast-ai-usage-analytics-"+lastAnalyticsReport.period_days+"d.csv";document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
- announceStatus("analytics-status","Privacy-safe aggregate CSV export created; no viewer or chat content is included.";
+ announceStatus("analytics-status","Privacy-safe aggregate CSV export created); no viewer or chat content is included.";
 };
 $("analytics-enabled").onchange=async()=>{
  try{await api("/api/v1/settings",{method:"POST",body:JSON.stringify({usage_analytics_enabled:$("analytics-enabled").checked})});announceStatus("analytics-status","Analytics preference saved. New metrics collection is "+($("analytics-enabled").checked?"enabled":"disabled")+". The running runtime reads the current setting."}
- catch(error){announceStatus("analytics-status","Could not save analytics preference: "+error.message;await refreshAnalytics()}
+ catch(error){announceStatus("analytics-status","Could not save analytics preference: "+error.message);await refreshAnalytics()}
 };
 $("analytics-delete").onclick=async()=>{
  const confirmation=window.prompt("Type DELETE ANALYTICS to permanently delete the stored aggregate history.");
  if(confirmation!=="DELETE ANALYTICS")return;
- try{await api("/api/v1/analytics",{method:"POST",body:JSON.stringify({action:"delete",confirmation})});announceStatus("analytics-status","Analytics history deleted.";await refreshAnalytics()}
+ try{await api("/api/v1/analytics",{method:"POST",body:JSON.stringify({action:"delete",confirmation})});announceStatus("analytics-status","Analytics history deleted.");await refreshAnalytics()}
  catch(error){announceStatus("analytics-status","Could not delete analytics history: "+error.message}
 };
 
@@ -289,7 +289,7 @@ async function refreshStreamerBotCapabilities(){
   let polls=0;
   while(result.status==="refreshing"&&polls<40){
    polls++;
-   announceStatus("capability-status","Refreshing… ("+polls+"/40)";
+   announceStatus("capability-status","Refreshing… ("+polls+"/40)");
    await new Promise(resolve=>window.setTimeout(resolve,1500));
    result=await api("/api/v1/streamerbot/capabilities");
   }
@@ -297,9 +297,9 @@ async function refreshStreamerBotCapabilities(){
   announceStatus("capability-status",result.status==="refreshing"
    ?"Discovery is taking longer than expected. Check the Streamer.bot connection and refresh again."
    :(result.status||"unknown");$("capability-details").textContent=JSON.stringify(caps,null,2);$("command-discovery").textContent=formatDiscoveredEntries(caps.GetCommands,"commands","Commands");$("trigger-discovery").textContent=formatDiscoveredEntries(caps.GetCodeTriggers,"triggers","Code triggers");streamerBotEventCatalog=caps.GetEvents?.events||{};renderEventCategoryVisibility();renderEventSubscriptions();const actions=caps.GetActions?.actions||[];$("action-select").innerHTML="";actions.filter(item=>item&&typeof item.id==="string").forEach(item=>{const option=document.createElement("option");option.value=item.id;option.textContent=(item.name||item.id)+" ("+item.id+")";option.disabled=item.enabled===false;$("action-select").appendChild(option)});if(!actions.length){const option=document.createElement("option");option.value="";option.textContent="No discovered actions";$("action-select").appendChild(option)}
- }catch(e){announceStatus("capability-status",e.message;$("command-discovery").textContent="Command discovery failed: "+e.message;$("trigger-discovery").textContent="Trigger discovery failed: "+e.message}
+ }catch(e){announceStatus("capability-status",e.message);$("command-discovery").textContent="Command discovery failed: "+e.message;$("trigger-discovery").textContent="Trigger discovery failed: "+e.message}
 }
-async function requestCapabilityRefresh(){try{await api("/api/v1/streamerbot/capabilities/refresh",{method:"POST",body:"{}"});announceStatus("capability-status","Refreshing…";await refreshStreamerBotCapabilities()}catch(e){announceStatus("capability-status",e.message}}
+async function requestCapabilityRefresh(){try{await api("/api/v1/streamerbot/capabilities/refresh",{method:"POST",body:"{}"});announceStatus("capability-status","Refreshing…");await refreshStreamerBotCapabilities()}catch(e){announceStatus("capability-status",e.message}}
 async function searchModels(){try{selectedModelDetails=null;modelFiles=[];$("model-download").disabled=true;const result=await api("/api/v1/models/search?q="+encodeURIComponent($("model-search").value.trim()));modelResults=result.models||[];$("model-results").innerHTML="";modelResults.forEach((item,index)=>{const option=document.createElement("option");option.value=String(index);option.textContent=item.id;$("model-results").appendChild(option)});$("model-details").textContent=modelResults.length?"Choose a repository and inspect it.":"No GGUF repositories found."}catch(e){$("model-details").textContent=e.message}}
 async function startDirectUrlDownload(url){
  const reference=(url||$("hf-direct-url").value).trim();
@@ -348,7 +348,7 @@ async function refreshModelParameters(){
   const fields={temperature:"model-param-temperature",top_p:"model-param-top-p",top_k:"model-param-top-k",repeat_penalty:"model-param-repeat-penalty",num_ctx:"model-param-num-ctx",num_predict:"model-param-num-predict",inference_timeout:"model-param-timeout"};
   const globals={temperature:"temperature",top_p:"top-p",top_k:"top-k",repeat_penalty:"repeat-penalty",num_ctx:"num-ctx",num_predict:"num-predict",inference_timeout:"inference-timeout"};
   Object.entries(fields).forEach(([key,id])=>{const input=$(id);input.value=result.parameters[key]??"";input.placeholder="Global: "+($(globals[key]).value||"default")});
-  announceStatus("model-parameters-status","Loaded "+Object.keys(result.parameters).length+" model-specific override(s). Blank fields inherit global settings.";
+  announceStatus("model-parameters-status","Loaded "+Object.keys(result.parameters).length+" model-specific override(s). Blank fields inherit global settings.");
  }catch(error){announceStatus("model-parameters-status","Model parameters unavailable: "+error.message}
 }
 $("model-parameters-refresh").onclick=refreshModelParameters;
@@ -356,7 +356,7 @@ $("model-parameters-save").onclick=async()=>{
  const values={temperature:"model-param-temperature",top_p:"model-param-top-p",top_k:"model-param-top-k",repeat_penalty:"model-param-repeat-penalty",num_ctx:"model-param-num-ctx",num_predict:"model-param-num-predict",inference_timeout:"model-param-timeout"};
  const params={};
  Object.entries(values).forEach(([key,id])=>{const value=$(id).value;if(value!=="")params[key]=Number(value)});
- try{const result=await api("/api/v1/models/parameters",{method:"POST",body:JSON.stringify({parameters:params})});announceStatus("model-parameters-status","Saved "+Object.keys(result.parameters).length+" model override(s) for "+result.model+".";await refreshModelParameters()}
+ try{const result=await api("/api/v1/models/parameters",{method:"POST",body:JSON.stringify({parameters:params})});announceStatus("model-parameters-status","Saved "+Object.keys(result.parameters).length+" model override(s) for "+result.model+".");await refreshModelParameters()}
  catch(error){announceStatus("model-parameters-status","Model overrides were not saved: "+error.message}
 };
 $("model-parameters-reset").onclick=async()=>{
@@ -370,18 +370,18 @@ async function refreshModelFiles(){
   const fallback=document.createElement("option");fallback.value="";fallback.textContent="Use MODEL_FILE from .env";select.appendChild(fallback);
   (result.models||[]).forEach(model=>{const option=document.createElement("option");option.value=model.path;option.textContent=model.path+" · "+(model.size/1073741824).toFixed(2)+" GiB";select.appendChild(option)});
   select.value=result.selection||"";
-  announceStatus("model-selection-status",result.selection?"Selected for next startup: "+result.selection:"No dashboard selection. docker-up.sh will use MODEL_FILE from .env.";
+  announceStatus("model-selection-status",result.selection?"Selected for next startup: "+result.selection:"No dashboard selection. docker-up.sh will use MODEL_FILE from .env.");
   if(result.selection&&!Array.from(select.options).some(option=>option.value===result.selection))$("model-selection-status").textContent+="\nThe saved selection is not currently present in the models volume; choose another file or clear the selection.";
  }catch(e){announceStatus("model-selection-status",e.message}
 }
 async function setActiveModel(){
  try{
   const result=await api("/api/v1/models/select",{method:"POST",body:JSON.stringify({path:$("model-library").value})});
-  announceStatus("model-selection-status",result.selection?"Selected for next startup: "+result.selection+"\nRun bash docker-up.sh to load it. The current model is not interrupted.":"Selection cleared. The next startup will use MODEL_FILE from .env.";
+  announceStatus("model-selection-status",result.selection?"Selected for next startup: "+result.selection+"\nRun bash docker-up.sh to load it. The current model is not interrupted.":"Selection cleared. The next startup will use MODEL_FILE from .env.");
   await refreshModelParameters();
  }catch(e){announceStatus("model-selection-status",e.message}
 }
-function renderRuntime(runtime){const connected=runtime.connected;const running=runtime.running;const streamState=runtime.stream_state||"unknown";const offlineMode=runtime.offline_mode===true||(runtime.offline_mode===undefined&&$("offline-mode").checked);announceStatus("offline-mode-status",offlineMode?"ENABLED · all outbound chat suppressed":"Disabled";$("offline-output").textContent=(runtime.offline_outputs||[]).length?(runtime.offline_outputs||[]).join("\n\n"):"No offline test output yet.";if(runtime.capability_status&&runtime.capability_status!==lastCapabilityStatus){lastCapabilityStatus=runtime.capability_status;if(runtime.capability_status==="ready"||runtime.capability_status==="partial"||runtime.capability_status==="failed")void refreshStreamerBotCapabilities()}announceStatus("runtime-status",offlineMode?(connected?"Connected · OFFLINE TEST MODE":running?"OFFLINE TEST MODE · waiting for Streamer.bot":"Stopped · OFFLINE TEST MODE enabled"):(connected?(streamState==="live"?"Connected · stream live":streamState==="offline"?"Connected · stream offline":"Connected · stream state unknown (awaiting event)"):(running?"Starting / reconnecting":"Chatbot stopped"));$("runtime-status").className="status "+(connected?"ok":"");$("runtime-details").textContent=`${runtime.generation_active?"Generating for "+runtime.current_viewer+" · ":""}Chat messages ${runtime.chat_messages_seen||0} · Events ${runtime.handled_events||0} · Replies ${runtime.replies_sent||0} · Context ${runtime.conversation_context_messages||0} · Stream topics ${runtime.stream_memory_topics||0} · Proactive ${runtime.proactive_messages_sent||0} · Event reactions ${runtime.event_reactions_sent||0} · Dropped ${runtime.dropped_events||0}${runtime.last_error?" · "+runtime.last_error:""}`;const recentLogs=Array.isArray(runtime.recent_logs)?runtime.recent_logs:[];let latestConnection=-1;recentLogs.forEach((entry,index)=>{if(/Connected to Streamer\.bot/i.test(entry))latestConnection=index});const visibleLogs=connected&&latestConnection>=0?recentLogs.slice(latestConnection):recentLogs.slice(-12);$("runtime-log-label").textContent=connected&&latestConnection>=0?"Current connection activity":"Recent runtime activity (last 12 entries)";$("runtime-logs").textContent=visibleLogs.join("\n")||"No runtime activity recorded yet.";$("runtime-start").disabled=running;$("runtime-stop").disabled=!running}
+function renderRuntime(runtime){const connected=runtime.connected;const running=runtime.running;const streamState=runtime.stream_state||"unknown";const offlineMode=runtime.offline_mode===true||(runtime.offline_mode===undefined&&$("offline-mode").checked);announceStatus("offline-mode-status",offlineMode?"ENABLED · all outbound chat suppressed":"Disabled");$("offline-output").textContent=(runtime.offline_outputs||[]).length?(runtime.offline_outputs||[]).join("\n\n"):"No offline test output yet.";if(runtime.capability_status&&runtime.capability_status!==lastCapabilityStatus){lastCapabilityStatus=runtime.capability_status;if(runtime.capability_status==="ready"||runtime.capability_status==="partial"||runtime.capability_status==="failed")void refreshStreamerBotCapabilities()}announceStatus("runtime-status",offlineMode?(connected?"Connected · OFFLINE TEST MODE":running?"OFFLINE TEST MODE · waiting for Streamer.bot":"Stopped · OFFLINE TEST MODE enabled"):(connected?(streamState==="live"?"Connected · stream live":streamState==="offline"?"Connected · stream offline":"Connected · stream state unknown (awaiting event)"):(running?"Starting / reconnecting":"Chatbot stopped")));$("runtime-status").className="status "+(connected?"ok":"");$("runtime-details").textContent=`${runtime.generation_active?"Generating for "+runtime.current_viewer+" · ":""}Chat messages ${runtime.chat_messages_seen||0} · Events ${runtime.handled_events||0} · Replies ${runtime.replies_sent||0} · Context ${runtime.conversation_context_messages||0} · Stream topics ${runtime.stream_memory_topics||0} · Proactive ${runtime.proactive_messages_sent||0} · Event reactions ${runtime.event_reactions_sent||0} · Dropped ${runtime.dropped_events||0}${runtime.last_error?" · "+runtime.last_error:""}`;const recentLogs=Array.isArray(runtime.recent_logs)?runtime.recent_logs:[];let latestConnection=-1;recentLogs.forEach((entry,index)=>{if(/Connected to Streamer\.bot/i.test(entry))latestConnection=index});const visibleLogs=connected&&latestConnection>=0?recentLogs.slice(latestConnection):recentLogs.slice(-12);$("runtime-log-label").textContent=connected&&latestConnection>=0?"Current connection activity":"Recent runtime activity (last 12 entries)";$("runtime-logs").textContent=visibleLogs.join("\n")||"No runtime activity recorded yet.";$("runtime-start").disabled=running;$("runtime-stop").disabled=!running}
 async function refreshRuntime(){try{const {runtime}=await api("/api/v1/runtime");renderRuntime(runtime);renderModelDownload((await api("/api/v1/models/download")).download)}catch(e){$("runtime-details").textContent=e.message}}
 function dashboardStatus(id,connected,label){const node=$(id);announceStatus(id,label);node.className="status "+(connected?"ok":"bad")}
 function dashboardEventLabel(event){const labels={runtime_started:"Bot runtime started",runtime_stopped:"Bot runtime stopped",settings_updated:"Settings updated",hardware_settings_saved:"Inference hardware settings saved",action_execution_requested:"Streamer.bot action requested",action_execution_completed:"Streamer.bot action completed",action_execution_failed:"Streamer.bot action failed",emergency_stop_enabled:"Emergency stop enabled",emergency_stop_cleared:"Emergency stop cleared",application_backup_created:"Backup created",application_backup_restored:"Backup restored",configuration_profile_applied:"Configuration profile applied",configuration_imported:"Configuration imported",setup_completed:"Setup marked complete",setup_reopened:"Setup reopened",model_removed:"Model removed",model_parameters_updated:"Model inference settings updated",character_loaded:"Character loaded",character_saved:"Character saved",character_created:"Character created",character_deleted:"Character deleted",viewer_memory_saved:"Viewer memory updated",viewer_memory_deleted:"Viewer memory deleted"};return labels[event]||String(event||"Activity").replace(/_/g," ").replace(/\b\w/g,c=>c.toUpperCase())}
@@ -395,7 +395,7 @@ function renderDashboardActivity(data){
  const telemetry=data.gpu_telemetry||{};const selectedGpuUuids=new Set(data.inference_gpu_uuids||[]);const gpuRoot=$("dashboard-gpu-list");gpuRoot.replaceChildren();
  (Array.isArray(telemetry.gpus)?telemetry.gpus:[]).forEach(gpu=>{const card=document.createElement("article");card.className="live-dashboard-gpu";const title=document.createElement("strong");title.textContent=gpu.name||gpu.uuid||"GPU";card.appendChild(title);const line=document.createElement("p");line.textContent="Utilisation: "+(gpu.utilization_gpu_pct===null?"N/A":gpu.utilization_gpu_pct.toFixed(0)+"%")+" · VRAM: "+(gpu.memory_used_mb===null?"N/A":gpu.memory_used_mb.toFixed(0))+" / "+(gpu.memory_total_mb===null?"N/A":gpu.memory_total_mb.toFixed(0))+" MiB";card.appendChild(line);const thermal=document.createElement("p");thermal.textContent="Temperature: "+(gpu.temperature_c===null?"N/A":gpu.temperature_c.toFixed(0)+" °C")+" · Power: "+(gpu.power_draw_w===null?"N/A":gpu.power_draw_w.toFixed(1)+" W");card.appendChild(thermal);const state=document.createElement("p");state.textContent="Telemetry: "+(gpu.telemetry_status||telemetry.status||"unavailable");card.appendChild(state);const allocation=document.createElement("p");allocation.textContent=selectedGpuUuids.has(gpu.uuid)?"Selected for llama.cpp inference":"Monitor only · not assigned to inference";card.appendChild(allocation);gpuRoot.appendChild(card)});
  if(!telemetry.gpus||!telemetry.gpus.length){const empty=document.createElement("p");empty.className="configuration-overview-muted";empty.textContent="No host GPUs found in inventory.";gpuRoot.appendChild(empty)}
- announceStatus("dashboard-gpu-status","Telemetry "+(telemetry.status||"unavailable")+(telemetry.age_seconds===null||telemetry.age_seconds===undefined?"":" · "+telemetry.age_seconds+"s old");
+ announceStatus("dashboard-gpu-status","Telemetry "+(telemetry.status||"unavailable")+(telemetry.age_seconds===null||telemetry.age_seconds===undefined?"":" · "+telemetry.age_seconds+"s old"));
  const logs=Array.isArray(runtime.recent_logs)?runtime.recent_logs:[];$("dashboard-runtime-log").textContent=logs.slice(-60).join("\n")||"No runtime activity recorded yet.";
  const activityRoot=$("dashboard-bot-activity");activityRoot.replaceChildren();const activity=Array.isArray(runtime.recent_activity)?runtime.recent_activity:[];
  activity.slice(-80).reverse().forEach(item=>{const row=document.createElement("div");row.className="live-dashboard-audit-item";const label=document.createElement("strong");label.textContent=String(item.message||"Bot activity") ;const time=document.createElement("time");const parsed=Date.parse(item.timestamp||"");time.textContent=Number.isFinite(parsed)?new Date(parsed).toLocaleString():"Time unavailable";row.append(label,time);activityRoot.appendChild(row)});
@@ -480,21 +480,21 @@ $("model-inspect").onclick=async()=>{
  }catch(error){$("model-inspection").textContent="Model inspection failed: "+error.message}
 };
 $("model-remove").onclick=async()=>{
- const path=$("model-library").value;if(!path){announceStatus("model-selection-status","Select a downloaded model first.";return}
+ const path=$("model-library").value;if(!path){announceStatus("model-selection-status","Select a downloaded model first.");return}
  const confirmation=window.prompt("Type DELETE MODEL "+path+" to remove this inactive GGUF file.");
  if(confirmation!=="DELETE MODEL "+path)return;
- try{await api("/api/v1/models/remove",{method:"POST",body:JSON.stringify({path,confirmation})});announceStatus("model-selection-status","Removed "+path+".";await refreshModelFiles()}
+ try{await api("/api/v1/models/remove",{method:"POST",body:JSON.stringify({path,confirmation})});announceStatus("model-selection-status","Removed "+path+".");await refreshModelFiles()}
  catch(error){announceStatus("model-selection-status","Model was not removed: "+error.message}
 };
 $("model-set-active").onclick=setActiveModel;
 $("preset").onchange=()=>{const presets={"Balanced companion":[65,45,55,20,90,35],"Quiet observer":[45,20,30,10,80,15]};const values=presets[$("preset").value];["trait_curiosity","trait_humour","trait_enthusiasm","trait_sarcasm","trait_friendliness","trait_eccentricity"].forEach((id,index)=>$(id).value=values[index])};
-$("save-offline-mode").onclick=async()=>{try{const enabled=$("offline-mode").checked;await api("/api/v1/settings",{method:"POST",body:JSON.stringify({offline_mode:enabled})});announceStatus("offline-mode-status",enabled?"ENABLED · all outbound chat suppressed":"Disabled";$("notice").textContent=enabled?"Offline test mode enabled. Test events can now run without sending chat.":"Offline test mode disabled. Normal live safeguards apply.";await refreshRuntime()}catch(e){announceStatus("offline-mode-status","Save failed: "+e.message}};
+$("save-offline-mode").onclick=async()=>{try{const enabled=$("offline-mode").checked;await api("/api/v1/settings",{method:"POST",body:JSON.stringify({offline_mode:enabled})});announceStatus("offline-mode-status",enabled?"ENABLED · all outbound chat suppressed":"Disabled");$("notice").textContent=enabled?"Offline test mode enabled. Test events can now run without sending chat.":"Offline test mode disabled. Normal live safeguards apply.";await refreshRuntime()}catch(e){announceStatus("offline-mode-status","Save failed: "+e.message}});
 $("runtime-start").onclick=async()=>{try{await api("/api/v1/runtime/start",{method:"POST"});await refreshRuntime()}catch(e){$("notice").textContent=e.message}};
 $("runtime-stop").onclick=async()=>{try{await api("/api/v1/runtime/stop",{method:"POST"});await refreshRuntime()}catch(e){$("notice").textContent=e.message}};
 $("clear-stream-context").onclick=async()=>{try{await api("/api/v1/runtime/stream-context/clear",{method:"POST",body:"{}"});$("notice").textContent="Temporary conversation and stream context cleared.";await refreshRuntime()}catch(e){$("notice").textContent=e.message}};
 async function refreshViewers(){try{const {viewers}=await api("/api/v1/viewers");$("viewer-list").textContent=JSON.stringify(viewers,null,2)}catch(e){$("viewer-list").textContent=e.message}}
 async function refreshViewerDigests(){
- const root=$("digest-list");root.replaceChildren();announceStatus("digest-status","Loading…";
+ const root=$("digest-list");root.replaceChildren();announceStatus("digest-status","Loading…");
  try{
   const {digests}=await api("/api/v1/viewer-digests");let count=0;
   Object.keys(digests).sort().forEach(userId=>{
@@ -511,7 +511,7 @@ async function refreshViewerDigests(){
     actions.append(pin,edit,remove);entry.appendChild(actions);card.appendChild(entry);
    });root.appendChild(card);
   });
-  announceStatus("digest-status",count+" excerpt(s) across "+Object.keys(digests).length+" viewer(s).";
+  announceStatus("digest-status",count+" excerpt(s) across "+Object.keys(digests).length+" viewer(s).");
  }catch(e){announceStatus("digest-status",e.message}
 }
 async function updateDigestItem(userId,index,action,content){
@@ -540,8 +540,8 @@ async function loadViewerTimeline(){
 $("timeline-load").onclick=loadViewerTimeline;
 async function loadViewerFacts(){
  const userId=$("facts-user-id").value.trim();const query=$("facts-query").value.trim();
- const root=$("facts-list");root.replaceChildren();announceStatus("facts-status","Loading…";
- if(!/^[0-9]{1,32}$/.test(userId)){announceStatus("facts-status","Enter a numeric Twitch user ID.";return}
+ const root=$("facts-list");root.replaceChildren();announceStatus("facts-status","Loading…");
+ if(!/^[0-9]{1,32}$/.test(userId)){announceStatus("facts-status","Enter a numeric Twitch user ID.");return}
  try{
   const params=new URLSearchParams({user_id:userId});if(query)params.set("q",query);
   const data=await api("/api/v1/viewer-facts?"+params.toString());
@@ -558,15 +558,15 @@ async function loadViewerFacts(){
    facts.appendChild(entry);
   });
   if(!data.facts.length){const empty=document.createElement("p");empty.textContent="No provenance records match. Legacy facts may predate provenance tracking.";facts.appendChild(empty)}
-  root.appendChild(facts);announceStatus("facts-status","Inspected viewer "+userId+".";
+  root.appendChild(facts);announceStatus("facts-status","Inspected viewer "+userId+".");
  }catch(e){announceStatus("facts-status",e.message}
 }
 $("facts-load").onclick=loadViewerFacts;
 
 async function refreshCharacterContinuity(){try{const {continuity}=await api("/api/v1/character/continuity");$("character-continuity-text").value=continuity.interests.join("\n");announceStatus("continuity-status","Loaded "+continuity.interests.length+" owner-curated interest card(s)."}catch(e){announceStatus("continuity-status",e.message}}
 $("continuity-refresh").onclick=refreshCharacterContinuity;
-$("continuity-save").onclick=async()=>{try{const data={interests:$("character-continuity-text").value.split("\n").map(x=>x.trim()).filter(Boolean)};const result=await api("/api/v1/character/continuity",{method:"POST",body:JSON.stringify(data)});$("character-continuity-text").value=result.continuity.interests.join("\n");announceStatus("continuity-status","Saved "+result.continuity.interests.length+" validated card(s).";}catch(e){announceStatus("continuity-status",e.message}};
-$("continuity-reset").onclick=async()=>{if(!await window.LocalCastUI.confirmAction("Remove all persistent curiosity cards?"))return;try{const result=await api("/api/v1/character/continuity/reset",{method:"POST",body:"{}"});$("character-continuity-text").value=result.continuity.interests.join("\n");announceStatus("continuity-status","Curiosity cards reset.";}catch(e){announceStatus("continuity-status",e.message}};
+$("continuity-save").onclick=async()=>{try{const data={interests:$("character-continuity-text").value.split("\n").map(x=>x.trim()).filter(Boolean)};const result=await api("/api/v1/character/continuity",{method:"POST",body:JSON.stringify(data)});$("character-continuity-text").value=result.continuity.interests.join("\n");announceStatus("continuity-status","Saved "+result.continuity.interests.length+" validated card(s).");}catch(e){announceStatus("continuity-status",e.message}});
+$("continuity-reset").onclick=async()=>{if(!await window.LocalCastUI.confirmAction("Remove all persistent curiosity cards?"))return;try{const result=await api("/api/v1/character/continuity/reset",{method:"POST",body:"{}"});$("character-continuity-text").value=result.continuity.interests.join("\n");announceStatus("continuity-status","Curiosity cards reset.");}catch(e){announceStatus("continuity-status",e.message}});
 $("viewer-refresh").onclick=refreshViewers;
 $("viewer-save").onclick=async()=>{try{const id=$("viewer-id").value.trim();const record={preferred_name:$("viewer-name").value.trim(),interests:$("viewer-interests").value.split(",").map(x=>x.trim()).filter(Boolean),community_jokes:$("viewer-jokes").value.split(",").map(x=>x.trim()).filter(Boolean),preferences:$("viewer-preferences").value.split(",").map(x=>x.trim()).filter(Boolean),relationship_context:$("viewer-relationship").value.split(",").map(x=>x.trim()).filter(Boolean),shared_moments:$("viewer-moments").value.split(",").map(x=>x.trim()).filter(Boolean)};await api("/api/v1/viewers",{method:"POST",body:JSON.stringify({user_id:id,record})});$("notice").textContent="Viewer notes saved.";await refreshViewers()}catch(e){$("notice").textContent=e.message}};
 $("viewer-delete").onclick=async()=>{const id=$("viewer-delete-id").value.trim();if(!id){$("notice").textContent="Enter a Twitch user ID before deleting a viewer record.";return}if(!await window.LocalCastUI.confirmAction("Permanently delete the saved viewer profile and associated retained memory for Twitch user "+id+"? This cannot be undone.",{title:"Delete viewer memory",confirmText:"Delete viewer record",danger:true}))return;try{await api("/api/v1/viewers/"+encodeURIComponent(id),{method:"DELETE"});$("notice").textContent="Viewer record deleted.";await refreshViewers()}catch(e){$("notice").textContent=e.message}};
@@ -634,7 +634,7 @@ function renderAdvancedSettings(){
    card.appendChild(reset);grid.appendChild(card);
   });
  });
- announceStatus("advanced-settings-status",filtered.length+" of "+advancedSettings.length+" supported settings shown.";renderConfigurationOverview();
+ announceStatus("advanced-settings-status",filtered.length+" of "+advancedSettings.length+" supported settings shown.");renderConfigurationOverview();
 }
 
 function pendingAdvancedSettingChanges(){
@@ -688,13 +688,13 @@ async function refreshConfigurationOverview(){
  try{
   configurationOverview=await api("/api/v1/configuration/overview");
   renderConfigurationOverview();
-  announceStatus("configuration-overview-status","Overview refreshed.";
+  announceStatus("configuration-overview-status","Overview refreshed.");
  }catch(error){announceStatus("configuration-overview-status","Could not load configuration overview: "+error.message}
 }
 $("configuration-overview-refresh").onclick=refreshConfigurationOverview;
 async function refreshAdvancedSettings(){
  try{const [result,compatibility]=await Promise.all([api("/api/v1/settings/inventory"),api("/api/v1/settings/compatibility")]);advancedSettings=result.settings||[];pendingSettingResets.clear();renderAdvancedSettings();const warnings=compatibility.warnings||[];$("settings-compatibility").textContent=warnings.length?warnings.map(item=>(item.severity==="info"?"INFO: ":"CHECK: ")+item.message).join("\\n"):"No cross-setting compatibility warnings detected."}
- catch(error){announceStatus("advanced-settings-status","Settings inventory unavailable: "+error.message;$("settings-compatibility").textContent="Compatibility checks unavailable: "+error.message}
+ catch(error){announceStatus("advanced-settings-status","Settings inventory unavailable: "+error.message);$("settings-compatibility").textContent="Compatibility checks unavailable: "+error.message}
 }
 $("advanced-settings-refresh").onclick=refreshAdvancedSettings;
 $("advanced-settings-search").oninput=renderAdvancedSettings;
@@ -710,10 +710,10 @@ $("advanced-settings-save").onclick=async()=>{
   if(value!==item.value)changes[item.key]=value;
  }
  const reset_keys=Array.from(pendingSettingResets);
- if(!Object.keys(changes).length&&!reset_keys.length){announceStatus("advanced-settings-status","No changes to save.";return}
+ if(!Object.keys(changes).length&&!reset_keys.length){announceStatus("advanced-settings-status","No changes to save.");return}
  try{
   const result=await api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes,reset_keys})});
-  announceStatus("advanced-settings-status","Saved "+result.changed_keys.length+" setting(s), reset "+result.reset_keys.length+". Restart required: "+(result.restart_required.join(", ")||"none")+". Apply timing is listed beside each setting.";
+  announceStatus("advanced-settings-status","Saved "+result.changed_keys.length+" setting(s), reset "+result.reset_keys.length+". Restart required: "+(result.restart_required.join(", ")||"none")+". Apply timing is listed beside each setting.");
   await refreshAdvancedSettings();await refreshPermissions();await refreshProfiles();await refreshHardware();await refreshConfigurationOverview();
  }catch(error){announceStatus("advanced-settings-status","Settings were not saved: "+error.message}
 };
@@ -729,7 +729,7 @@ $("config-export").onclick=async()=>{
 };
 $("config-copy").onclick=async()=>{
  try{await navigator.clipboard.writeText($("config-transfer-json").value);announceStatus("config-transfer-status","Configuration JSON copied."}
- catch(error){announceStatus("config-transfer-status","Clipboard unavailable; select and copy the JSON manually."}
+ catch(error){announceStatus("config-transfer-status","Clipboard unavailable); select and copy the JSON manually."}
 };
 $("config-preview").onclick=async()=>{
  try{await previewConfigImport();announceStatus("config-transfer-status","Import validated. No settings have changed."}
@@ -742,7 +742,7 @@ $("config-apply").onclick=async()=>{
   const confirmation=window.prompt("Type IMPORT CONFIGURATION to confirm.");
   if(confirmation!=="IMPORT CONFIGURATION")return;
   const result=await api("/api/v1/config/import",{method:"POST",body:JSON.stringify({action:"apply",package:preview.packageData,confirmation})});
-  announceStatus("config-transfer-status","Configuration imported. Safety backup: "+result.safety_checkpoint;
+  announceStatus("config-transfer-status","Configuration imported. Safety backup: "+result.safety_checkpoint);
   $("config-transfer-summary").textContent=JSON.stringify(result.summary,null,2)+"\nRestart required: "+result.restart_required;
   await refreshHardware();await refreshPermissions();await refreshProfiles();await refreshCharacterProfile();
  }catch(error){announceStatus("config-transfer-status","Import failed: "+error.message}
@@ -785,7 +785,7 @@ async function refreshGpuTelemetry(){
    (result.age_seconds===null||result.age_seconds===undefined?"":" · sample "+result.age_seconds+"s ago")+
    " · polling every 3s"+(result.error?" · "+result.error:"");
  }catch(error){
-  announceStatus("hardware-gpu-telemetry-status","GPU telemetry unavailable: "+error.message;
+  announceStatus("hardware-gpu-telemetry-status","GPU telemetry unavailable: "+error.message);
  }
 }
 async function refreshHardware(){
@@ -822,8 +822,8 @@ async function refreshHardware(){
   $("hardware-context").value=result.desired.context_size;$("hardware-parallel").value=result.desired.parallel;
   $("hardware-mode").querySelector('option[value="cuda"]').disabled=!h.gpu.available;
   applyHardwareTuningMode();
-  announceStatus("hardware-apply-status","Desired: "+JSON.stringify(result.desired)+"\nApplied: "+JSON.stringify(result.applied)+"\nRestart required: "+(result.restart_required?"YES":"No")+(result.restart_required?"\nWhen ready, run: "+result.apply_command:"");
-  announceStatus("hardware-status","Hardware profile loaded.";
+  announceStatus("hardware-apply-status","Desired: "+JSON.stringify(result.desired)+"\nApplied: "+JSON.stringify(result.applied)+"\nRestart required: "+(result.restart_required?"YES":"No")+(result.restart_required?"\nWhen ready, run: "+result.apply_command:""));
+  announceStatus("hardware-status","Hardware profile loaded.");
  }catch(error){announceStatus("hardware-status","Hardware detection failed: "+error.message}
 }
 $("hardware-refresh").onclick=refreshHardware;
@@ -852,7 +852,7 @@ $("hardware-mode").onchange=()=>{
 };
 $("hardware-save").onclick=async()=>{
  const payload={tuning_mode:$("hardware-tuning").value,backend_mode:$("hardware-mode").value,inference_gpu_uuids:[...$("hardware-gpu-list").querySelectorAll("input[type=checkbox]:checked")].map(item=>item.value),cpu_threads:Number($("hardware-threads").value),gpu_layers:Number($("hardware-gpu-layers").value),context_size:Number($("hardware-context").value),parallel:Number($("hardware-parallel").value)};
- try{const result=await api("/api/v1/hardware",{method:"POST",body:JSON.stringify(payload)});announceStatus("hardware-status","Saved. No service was restarted.";announceStatus("hardware-apply-status","Desired: "+JSON.stringify(result.desired)+"\nApplied: "+JSON.stringify(result.applied)+"\nRestart required: "+(result.restart_required?"YES":"No")+"\nWhen ready, run: "+result.apply_command;await refreshConfigurationOverview()}
+ try{const result=await api("/api/v1/hardware",{method:"POST",body:JSON.stringify(payload)});announceStatus("hardware-status","Saved. No service was restarted.");announceStatus("hardware-apply-status","Desired: "+JSON.stringify(result.desired)+"\nApplied: "+JSON.stringify(result.applied)+"\nRestart required: "+(result.restart_required?"YES":"No")+"\nWhen ready, run: "+result.apply_command);await refreshConfigurationOverview()}
  catch(error){announceStatus("hardware-status","Could not save hardware settings: "+error.message}
 };
 $("hardware-apply-command").onclick=async()=>{
@@ -864,8 +864,8 @@ async function refreshProfileTemplates(){
  catch(error){announceStatus("profiles-status","Could not load profile templates: "+error.message}
 }
 $("profile-create-template").onclick=async()=>{
- const name=$("profile-template").value;if(!name){announceStatus("profiles-status","Choose a built-in template first.";return}
- try{const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"template",name})});$("profile-select").value=result.profile.id;$("profile-name").value=result.profile.name;announceStatus("profiles-status","Created "+name+" profile. Review it before applying.";await refreshProfiles();await loadSelectedProfile()}
+ const name=$("profile-template").value;if(!name){announceStatus("profiles-status","Choose a built-in template first.");return}
+ try{const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"template",name})});$("profile-select").value=result.profile.id;$("profile-name").value=result.profile.name;announceStatus("profiles-status","Created "+name+" profile. Review it before applying.");await refreshProfiles();await loadSelectedProfile()}
  catch(error){announceStatus("profiles-status","Could not create template: "+error.message}
 };
 let setupOverview=null;
@@ -882,18 +882,18 @@ function renderCharacterExamples(examples){
 }
 function characterProfileValue(){return {name:$("character-name").value,short_description:$("character-short").value,description:$("character-description").value,backstory:$("character-backstory").value,voice_style:$("character-voice").value,vocabulary:$("character-vocabulary").value,catchphrases:characterListValue("character-catchphrases"),avoid_phrases:characterListValue("character-avoid"),likes:characterListValue("character-likes"),dislikes:characterListValue("character-dislikes"),interests:characterListValue("character-interests"),boundaries:characterListValue("character-boundaries"),examples:characterExamplesValue()};}
 async function refreshNamedCharacters(preferredId){try{const result=await api("/api/v1/character/profiles");const select=$("character-library-select");const previous=preferredId||select.value;select.replaceChildren();const empty=document.createElement("option");empty.value="";empty.textContent="Choose a saved character";select.appendChild(empty);(result.characters||[]).forEach(item=>{const option=document.createElement("option");option.value=item.id;option.textContent=item.name+(item.description?" · "+item.description:"");select.appendChild(option)});if((result.characters||[]).some(item=>item.id===previous))select.value=previous;announceStatus("character-library-status",(result.characters||[]).length+" saved character(s) in your library."}catch(error){announceStatus("character-library-status","Saved character library unavailable: "+error.message}}
-async function refreshCharacterProfile(){try{const result=await api("/api/v1/character/profile");const p=result.profile;$("character-name").value=p.name;$("character-short").value=p.short_description;$("character-description").value=p.description;$("character-backstory").value=p.backstory;$("character-voice").value=p.voice_style;$("character-vocabulary").value=p.vocabulary;$("character-catchphrases").value=p.catchphrases.join("\n");$("character-avoid").value=p.avoid_phrases.join("\n");$("character-likes").value=p.likes.join("\n");$("character-dislikes").value=p.dislikes.join("\n");$("character-interests").value=p.interests.join("\n");$("character-boundaries").value=p.boundaries.join("\n");renderCharacterExamples(p.examples);const select=$("character-profile-versions");const previous=select.value;select.replaceChildren();const empty=document.createElement("option");empty.value="";empty.textContent="Previous versions";select.appendChild(empty);(result.versions||[]).forEach(item=>{const option=document.createElement("option");option.value=item.id;option.textContent=item.created_at+" · "+item.name;select.appendChild(option)});if((result.versions||[]).some(item=>item.id===previous))select.value=previous;announceStatus("character-profile-status","Active character loaded · "+(result.versions||[]).length+" previous version(s).";await refreshNamedCharacters()}catch(error){announceStatus("character-profile-status","Character profile unavailable: "+error.message}}
+async function refreshCharacterProfile(){try{const result=await api("/api/v1/character/profile");const p=result.profile;$("character-name").value=p.name;$("character-short").value=p.short_description;$("character-description").value=p.description;$("character-backstory").value=p.backstory;$("character-voice").value=p.voice_style;$("character-vocabulary").value=p.vocabulary;$("character-catchphrases").value=p.catchphrases.join("\n");$("character-avoid").value=p.avoid_phrases.join("\n");$("character-likes").value=p.likes.join("\n");$("character-dislikes").value=p.dislikes.join("\n");$("character-interests").value=p.interests.join("\n");$("character-boundaries").value=p.boundaries.join("\n");renderCharacterExamples(p.examples);const select=$("character-profile-versions");const previous=select.value;select.replaceChildren();const empty=document.createElement("option");empty.value="";empty.textContent="Previous versions";select.appendChild(empty);(result.versions||[]).forEach(item=>{const option=document.createElement("option");option.value=item.id;option.textContent=item.created_at+" · "+item.name;select.appendChild(option)});if((result.versions||[]).some(item=>item.id===previous))select.value=previous;announceStatus("character-profile-status","Active character loaded · "+(result.versions||[]).length+" previous version(s).");await refreshNamedCharacters()}catch(error){announceStatus("character-profile-status","Character profile unavailable: "+error.message}}
 $("character-profile-refresh").onclick=refreshCharacterProfile;
-$("character-profile-save").onclick=async()=>{try{const profile=characterProfileValue();const result=await api("/api/v1/character/profile",{method:"POST",body:JSON.stringify(profile)});const selected=$("character-library-select").value;if(selected){await api("/api/v1/character/profiles",{method:"POST",body:JSON.stringify({action:"save",character_id:selected,profile})});await refreshNamedCharacters(selected)}announceStatus("character-profile-status","Active character profile saved. Previous versions retained: "+result.versions.length+"."}catch(error){announceStatus("character-profile-status","Character profile was not saved: "+error.message}};
-$("character-library-create").onclick=async()=>{try{const profile=characterProfileValue();const result=await api("/api/v1/character/profiles",{method:"POST",body:JSON.stringify({action:"create",profile})});await refreshNamedCharacters(result.id);announceStatus("character-library-status","Saved new character: "+profile.name+"."}catch(error){announceStatus("character-library-status","Could not create character: "+error.message}};
-$("character-library-save").onclick=async()=>{const id=$("character-library-select").value;if(!id){announceStatus("character-library-status","Choose a saved character to update.";return}try{await api("/api/v1/character/profiles",{method:"POST",body:JSON.stringify({action:"save",character_id:id,profile:characterProfileValue()})});await refreshNamedCharacters(id);announceStatus("character-library-status","Saved character updated."}catch(error){announceStatus("character-library-status","Could not update character: "+error.message}};
-$("character-library-load").onclick=async()=>{const id=$("character-library-select").value;if(!id){announceStatus("character-library-status","Choose a saved character to load.";return}try{const result=await api("/api/v1/character/profiles",{method:"POST",body:JSON.stringify({action:"load",character_id:id})});await refreshCharacterProfile();$("character-library-select").value=id;announceStatus("character-library-status","Loaded "+result.profile.name+" as active. Previous active profile retained in version history."}catch(error){announceStatus("character-library-status","Could not load character: "+error.message}};
-$("character-library-delete").onclick=async()=>{const id=$("character-library-select").value;if(!id){announceStatus("character-library-status","Choose a saved character to delete.";return}const name=$("character-library-select").selectedOptions[0]?.textContent||"this character";if(!await window.LocalCastUI.confirmAction("Delete "+name+" from the saved character library? The active profile and version history are not changed."))return;try{await api("/api/v1/character/profiles",{method:"POST",body:JSON.stringify({action:"delete",character_id:id})});await refreshNamedCharacters();announceStatus("character-library-status","Saved character deleted. The active profile was not changed."}catch(error){announceStatus("character-library-status","Could not delete character: "+error.message}};
-$("character-library-export").onclick=async()=>{const id=$("character-library-select").value;if(!id){announceStatus("character-library-status","Choose a saved character to export.";return}try{const exportDocument=await api("/api/v1/character/profiles",{method:"POST",body:JSON.stringify({action:"export",character_id:id})});const blob=new Blob([JSON.stringify(exportDocument,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const link=document.createElement("a");link.href=url;link.download=(exportDocument.profile.name||"character").trim().replace(/[^a-z0-9._-]+/gi,"-").replace(/^-+|-+$/g,"").toLowerCase()+"-character.json";link.click();URL.revokeObjectURL(url);announceStatus("character-library-status","Character exported as a portable JSON file."}catch(error){announceStatus("character-library-status","Could not export character: "+error.message}};
+$("character-profile-save").onclick=async()=>{try{const profile=characterProfileValue();const result=await api("/api/v1/character/profile",{method:"POST",body:JSON.stringify(profile)});const selected=$("character-library-select").value;if(selected){await api("/api/v1/character/profiles",{method:"POST",body:JSON.stringify({action:"save",character_id:selected,profile})});await refreshNamedCharacters(selected)}announceStatus("character-profile-status","Active character profile saved. Previous versions retained: "+result.versions.length+"."}catch(error){announceStatus("character-profile-status","Character profile was not saved: "+error.message}});
+$("character-library-create").onclick=async()=>{try{const profile=characterProfileValue();const result=await api("/api/v1/character/profiles",{method:"POST",body:JSON.stringify({action:"create",profile})});await refreshNamedCharacters(result.id);announceStatus("character-library-status","Saved new character: "+profile.name+"."}catch(error){announceStatus("character-library-status","Could not create character: "+error.message}});
+$("character-library-save").onclick=async()=>{const id=$("character-library-select").value;if(!id){announceStatus("character-library-status","Choose a saved character to update.");return}try{await api("/api/v1/character/profiles",{method:"POST",body:JSON.stringify({action:"save",character_id:id,profile:characterProfileValue()})});await refreshNamedCharacters(id);announceStatus("character-library-status","Saved character updated."}catch(error){announceStatus("character-library-status","Could not update character: "+error.message}});
+$("character-library-load").onclick=async()=>{const id=$("character-library-select").value;if(!id){announceStatus("character-library-status","Choose a saved character to load.");return}try{const result=await api("/api/v1/character/profiles",{method:"POST",body:JSON.stringify({action:"load",character_id:id})});await refreshCharacterProfile();$("character-library-select").value=id;announceStatus("character-library-status","Loaded "+result.profile.name+" as active. Previous active profile retained in version history."}catch(error){announceStatus("character-library-status","Could not load character: "+error.message}});
+$("character-library-delete").onclick=async()=>{const id=$("character-library-select").value;if(!id){announceStatus("character-library-status","Choose a saved character to delete.");return}const name=$("character-library-select").selectedOptions[0]?.textContent||"this character";if(!await window.LocalCastUI.confirmAction("Delete "+name+" from the saved character library? The active profile and version history are not changed."))return;try{await api("/api/v1/character/profiles",{method:"POST",body:JSON.stringify({action:"delete",character_id:id})});await refreshNamedCharacters();announceStatus("character-library-status","Saved character deleted. The active profile was not changed."}catch(error){announceStatus("character-library-status","Could not delete character: "+error.message}});
+$("character-library-export").onclick=async()=>{const id=$("character-library-select").value;if(!id){announceStatus("character-library-status","Choose a saved character to export.");return}try{const exportDocument=await api("/api/v1/character/profiles",{method:"POST",body:JSON.stringify({action:"export",character_id:id})});const blob=new Blob([JSON.stringify(exportDocument,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const link=document.createElement("a");link.href=url;link.download=(exportDocument.profile.name||"character").trim().replace(/[^a-z0-9._-]+/gi,"-").replace(/^-+|-+$/g,"").toLowerCase()+"-character.json";link.click();URL.revokeObjectURL(url);announceStatus("character-library-status","Character exported as a portable JSON file."}catch(error){announceStatus("character-library-status","Could not export character: "+error.message}});
 $("character-library-import").onclick=()=> $("character-library-import-file").click();
-$("character-library-import-file").onchange=async event=>{const file=event.target.files&&event.target.files[0];if(!file)return;try{if(file.size>262144)throw new Error("Character import files must be 256 KB or smaller.");const importedDocument=JSON.parse(await file.text());const result=await api("/api/v1/character/profiles",{method:"POST",body:JSON.stringify({action:"import",document:importedDocument})});await refreshNamedCharacters(result.id);announceStatus("character-library-status","Imported "+(importedDocument.profile&&importedDocument.profile.name||"character")+" as a new saved character. The active character was not changed."}catch(error){announceStatus("character-library-status","Could not import character: "+error.message}finally{event.target.value=""}};
-$("character-profile-reset").onclick=async()=>{if(!await window.LocalCastUI.confirmAction("Restore the default companion character profile? The current profile will be saved as a previous version."))return;const profile={name:"Companion",short_description:"",description:"",backstory:"",voice_style:"",vocabulary:"",catchphrases:[],avoid_phrases:[],likes:[],dislikes:[],interests:[],boundaries:[],examples:[]};try{await api("/api/v1/character/profile",{method:"POST",body:JSON.stringify(profile)});await refreshCharacterProfile();announceStatus("character-profile-status","Default character profile restored; previous version retained."}catch(error){announceStatus("character-profile-status","Could not restore defaults: "+error.message}};
-$("character-profile-restore").onclick=async()=>{const id=$("character-profile-versions").value;if(!id){announceStatus("character-profile-status","Select a previous version first.";return}const confirmation=window.prompt("Type RESTORE CHARACTER VERSION "+id+" to restore this version.");if(confirmation!=="RESTORE CHARACTER VERSION "+id)return;try{await api("/api/v1/character/profile/restore",{method:"POST",body:JSON.stringify({version_id:id,confirmation})});await refreshCharacterProfile();announceStatus("character-profile-status","Previous character profile restored."}catch(error){announceStatus("character-profile-status","Restore failed: "+error.message}};
+$("character-library-import-file").onchange=async event=>{const file=event.target.files&&event.target.files[0];if(!file)return;try{if(file.size>262144)throw new Error("Character import files must be 256 KB or smaller.");const importedDocument=JSON.parse(await file.text());const result=await api("/api/v1/character/profiles",{method:"POST",body:JSON.stringify({action:"import",document:importedDocument})});await refreshNamedCharacters(result.id);announceStatus("character-library-status","Imported "+(importedDocument.profile&&importedDocument.profile.name||"character")+" as a new saved character. The active character was not changed."}catch(error){announceStatus("character-library-status","Could not import character: "+error.message}finally{event.target.value=""}});
+$("character-profile-reset").onclick=async()=>{if(!await window.LocalCastUI.confirmAction("Restore the default companion character profile? The current profile will be saved as a previous version."))return;const profile={name:"Companion",short_description:"",description:"",backstory:"",voice_style:"",vocabulary:"",catchphrases:[],avoid_phrases:[],likes:[],dislikes:[],interests:[],boundaries:[],examples:[]};try{await api("/api/v1/character/profile",{method:"POST",body:JSON.stringify(profile)});await refreshCharacterProfile();announceStatus("character-profile-status","Default character profile restored); previous version retained."}catch(error){announceStatus("character-profile-status","Could not restore defaults: "+error.message}});
+$("character-profile-restore").onclick=async()=>{const id=$("character-profile-versions").value;if(!id){announceStatus("character-profile-status","Select a previous version first.");return}const confirmation=window.prompt("Type RESTORE CHARACTER VERSION "+id+" to restore this version.");if(confirmation!=="RESTORE CHARACTER VERSION "+id)return;try{await api("/api/v1/character/profile/restore",{method:"POST",body:JSON.stringify({version_id:id,confirmation})});await refreshCharacterProfile();announceStatus("character-profile-status","Previous character profile restored."}catch(error){announceStatus("character-profile-status","Restore failed: "+error.message}});
 async function refreshPromptDrafts(){
  try{const result=await api("/api/v1/prompt-drafts");const select=$("prompt-draft-select");const previous=select.value;select.replaceChildren();const empty=document.createElement("option");empty.value="";empty.textContent="Choose a draft";select.appendChild(empty);(result.drafts||[]).forEach(item=>{const option=document.createElement("option");option.value=item.id;option.textContent=item.name+" · v"+(item.version||1);select.appendChild(option)});if((result.drafts||[]).some(item=>item.id===previous))select.value=previous;announceStatus("prompt-status",(result.drafts||[]).length+" saved prompt draft(s)."}
  catch(error){announceStatus("prompt-status","Could not load prompt drafts: "+error.message}
@@ -929,52 +929,52 @@ async function runPromptPreview(candidate){
  $("prompt-effective-"+candidate.toLowerCase()).textContent=result.effective_prompt;
  return result;
 }
-$("prompt-preview-a").onclick=async()=>{try{announceStatus("prompt-status","Generating candidate A locally…";await runPromptPreview("A");announceStatus("prompt-status","Candidate A preview ready; nothing was sent to chat."}catch(error){announceStatus("prompt-status","Candidate A failed: "+error.message}};
-$("prompt-preview-b").onclick=async()=>{try{announceStatus("prompt-status","Generating candidate B locally…";await runPromptPreview("B");announceStatus("prompt-status","Candidate B preview ready; nothing was sent to chat."}catch(error){announceStatus("prompt-status","Candidate B failed: "+error.message}};
+$("prompt-preview-a").onclick=async()=>{try{announceStatus("prompt-status","Generating candidate A locally…");await runPromptPreview("A");announceStatus("prompt-status","Candidate A preview ready); nothing was sent to chat."}catch(error){announceStatus("prompt-status","Candidate A failed: "+error.message}});
+$("prompt-preview-b").onclick=async()=>{try{announceStatus("prompt-status","Generating candidate B locally…");await runPromptPreview("B");announceStatus("prompt-status","Candidate B preview ready); nothing was sent to chat."}catch(error){announceStatus("prompt-status","Candidate B failed: "+error.message}});
 $("prompt-compare").onclick=async()=>{
- try{announceStatus("prompt-status","Comparing both candidates locally…";const first=await runPromptPreview("A");const second=await runPromptPreview("B");announceStatus("prompt-status","Both previews generated sequentially with model "+first.model+"; neither was sent to chat."}
+ try{announceStatus("prompt-status","Comparing both candidates locally…");const first=await runPromptPreview("A");const second=await runPromptPreview("B");announceStatus("prompt-status","Both previews generated sequentially with model "+first.model+"); neither was sent to chat."}
  catch(error){announceStatus("prompt-status","Prompt comparison failed: "+error.message}
 };
 $("prompt-save").onclick=async()=>{
- try{const overrides=promptLabOverrides($("prompt-a").value);const result=await api("/api/v1/prompt-drafts",{method:"POST",body:JSON.stringify({action:"create",name:$("prompt-draft-name").value,overrides})});$("prompt-draft-select").value=result.draft.id;announceStatus("prompt-status","Prompt draft saved.";await refreshPromptDrafts()}
+ try{const overrides=promptLabOverrides($("prompt-a").value);const result=await api("/api/v1/prompt-drafts",{method:"POST",body:JSON.stringify({action:"create",name:$("prompt-draft-name").value,overrides})});$("prompt-draft-select").value=result.draft.id;announceStatus("prompt-status","Prompt draft saved.");await refreshPromptDrafts()}
  catch(error){announceStatus("prompt-status","Could not save prompt draft: "+error.message}
 };
 $("prompt-load").onclick=async()=>{
- const id=$("prompt-draft-select").value;if(!id){announceStatus("prompt-status","Select a prompt draft first.";return}
+ const id=$("prompt-draft-select").value;if(!id){announceStatus("prompt-status","Select a prompt draft first.");return}
  try{const result=await api("/api/v1/prompt-drafts/"+encodeURIComponent(id));const d=result.draft;$("prompt-draft-name").value=d.name;$("prompt-a").value=d.overrides.custom_instructions||"";const versions=$("prompt-version-select");versions.replaceChildren();(d.history||[]).slice().reverse().forEach(item=>{const option=document.createElement("option");option.value=String(item.version);option.textContent="Version "+item.version+" · "+new Date(item.updated_at).toLocaleString();versions.appendChild(option)});if(!(d.history||[]).length){const option=document.createElement("option");option.value="";option.textContent="No previous versions";versions.appendChild(option)}for(const [key,value] of Object.entries(d.overrides)){const target={personality_state:"state",personality_preset:"preset",personality_intensity:"intensity",humour_level:"humour",trait_curiosity:"trait_curiosity",trait_humour:"trait_humour",trait_enthusiasm:"trait_enthusiasm",trait_sarcasm:"trait_sarcasm",trait_friendliness:"trait_friendliness",trait_eccentricity:"trait_eccentricity",response_length:"response-length",temperature:"temperature",top_p:"top-p",top_k:"top-k",repeat_penalty:"repeat-penalty",num_predict:"num-predict",context_messages:"context-messages",inference_timeout:"inference-timeout",model:"model-id"}[key];if(target&&$(target))$(target).value=value}
- announceStatus("prompt-status","Draft loaded into the laboratory controls; it has not been applied to live settings."}
+ announceStatus("prompt-status","Draft loaded into the laboratory controls); it has not been applied to live settings."}
  catch(error){announceStatus("prompt-status","Could not load prompt draft: "+error.message}
 };
-$("prompt-use-a").onclick=()=>{$("custom-instructions").value=$("prompt-a").value;announceStatus("prompt-status","Candidate A copied into Personality settings. Save personality to persist it."};
+$("prompt-use-a").onclick=()=>{$("custom-instructions").value=$("prompt-a").value;announceStatus("prompt-status","Candidate A copied into Personality settings. Save personality to persist it."});
 $("prompt-update").onclick=async()=>{
- const id=$("prompt-draft-select").value;if(!id){announceStatus("prompt-status","Select a prompt draft first.";return}
+ const id=$("prompt-draft-select").value;if(!id){announceStatus("prompt-status","Select a prompt draft first.");return}
  try{
   const overrides=promptLabOverrides($("prompt-a").value);
   const result=await api("/api/v1/prompt-drafts",{method:"POST",body:JSON.stringify({action:"update",draft_id:id,name:$("prompt-draft-name").value,overrides})});
-  announceStatus("prompt-status","Draft updated to version "+result.draft.version+"; previous version retained.";
+  announceStatus("prompt-status","Draft updated to version "+result.draft.version+"); previous version retained.";
   await refreshPromptDrafts();await $("prompt-load").onclick();
  }catch(error){announceStatus("prompt-status","Could not update prompt draft: "+error.message}
 };
 $("prompt-restore-version").onclick=async()=>{
  const id=$("prompt-draft-select").value;const version=Number($("prompt-version-select").value);
- if(!id||!version){announceStatus("prompt-status","Select a draft and one of its previous versions first.";return}
+ if(!id||!version){announceStatus("prompt-status","Select a draft and one of its previous versions first.");return}
  const confirmation=window.prompt("Type RESTORE PROMPT "+id+" VERSION "+version+" to restore this version as a new current version.");
  if(confirmation!=="RESTORE PROMPT "+id+" VERSION "+version)return;
  try{
   const result=await api("/api/v1/prompt-drafts",{method:"POST",body:JSON.stringify({action:"restore",draft_id:id,version,confirmation})});
-  announceStatus("prompt-status","Restored draft content as version "+result.draft.version+".";
+  announceStatus("prompt-status","Restored draft content as version "+result.draft.version+".");
   await refreshPromptDrafts();await $("prompt-load").onclick();
  }catch(error){announceStatus("prompt-status","Could not restore prompt version: "+error.message}
 };
 $("prompt-delete").onclick=async()=>{
- const id=$("prompt-draft-select").value;if(!id){announceStatus("prompt-status","Select a prompt draft first.";return}
+ const id=$("prompt-draft-select").value;if(!id){announceStatus("prompt-status","Select a prompt draft first.");return}
  const confirmation=window.prompt("Type DELETE PROMPT "+id+" to delete this draft.");
  if(confirmation!=="DELETE PROMPT "+id)return;
  try{await api("/api/v1/prompt-drafts",{method:"POST",body:JSON.stringify({action:"delete",draft_id:id,confirmation})});$("prompt-draft-select").value="";await refreshPromptDrafts();announceStatus("prompt-status","Prompt draft deleted."}
  catch(error){announceStatus("prompt-status","Could not delete prompt draft: "+error.message}
 };
 async function refreshSetup(){
- announceStatus("setup-status","Checking setup…";
+ announceStatus("setup-status","Checking setup…");
  try{
   const result=await api("/api/v1/setup");setupOverview=result.setup;
   const root=$("setup-steps");root.replaceChildren();
@@ -991,7 +991,7 @@ async function refreshSetup(){
    "\n\n"+setupOverview.note;
   $("setup-complete").disabled=!setupOverview.required_ready||setupOverview.completed;
   $("setup-reopen").disabled=!setupOverview.completed;
-  announceStatus("setup-status",setupOverview.completed?"Setup complete":setupOverview.required_ready?"Required steps ready · optional steps may be skipped":"Some required steps need attention";
+  announceStatus("setup-status",setupOverview.completed?"Setup complete":setupOverview.required_ready?"Required steps ready · optional steps may be skipped":"Some required steps need attention");
  }catch(error){announceStatus("setup-status","Setup preflight failed: "+error.message}
 }
 $("setup-refresh").onclick=refreshSetup;
@@ -1028,7 +1028,7 @@ async function refreshProfiles(){
   select.replaceChildren();const empty=document.createElement("option");empty.value="";empty.textContent="Choose a profile";select.appendChild(empty);
   (result.profiles||[]).forEach(item=>{const option=document.createElement("option");option.value=item.id;option.textContent=item.name+(item.active?" · active":"");select.appendChild(option)});
   if((result.profiles||[]).some(item=>item.id===previous))select.value=previous;
-  announceStatus("profiles-status",(result.profiles||[]).length+" profile(s) available.";
+  announceStatus("profiles-status",(result.profiles||[]).length+" profile(s) available.");
   if(select.value)await loadSelectedProfile();
  }catch(error){announceStatus("profiles-status","Could not load profiles: "+error.message}
 }
@@ -1040,47 +1040,47 @@ async function loadSelectedProfile(){
 $("profiles-refresh").onclick=refreshProfiles;
 $("profile-select").onchange=loadSelectedProfile;
 $("profile-create").onclick=async()=>{
- try{const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"create",name:$("profile-name").value})});$("profile-select").value=result.profile.id;announceStatus("profiles-status","Profile saved.";await refreshProfiles();await loadSelectedProfile()}
+ try{const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"create",name:$("profile-name").value})});$("profile-select").value=result.profile.id;announceStatus("profiles-status","Profile saved.");await refreshProfiles();await loadSelectedProfile()}
  catch(error){announceStatus("profiles-status","Could not save profile: "+error.message}
 };
 $("profile-update").onclick=async()=>{
- const id=$("profile-select").value;if(!id){announceStatus("profiles-status","Select a profile first.";return}
- try{await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"update",profile_id:id,name:$("profile-name").value})});announceStatus("profiles-status","Selected profile updated from current settings.";await refreshProfiles()}
+ const id=$("profile-select").value;if(!id){announceStatus("profiles-status","Select a profile first.");return}
+ try{await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"update",profile_id:id,name:$("profile-name").value})});announceStatus("profiles-status","Selected profile updated from current settings.");await refreshProfiles()}
  catch(error){announceStatus("profiles-status","Could not update profile: "+error.message}
 };
 $("profile-duplicate").onclick=async()=>{
- const id=$("profile-select").value;if(!id){announceStatus("profiles-status","Select a profile first.";return}
- try{const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"duplicate",profile_id:id,name:$("profile-name").value})});$("profile-select").value=result.profile.id;announceStatus("profiles-status","Profile duplicated.";await refreshProfiles()}
+ const id=$("profile-select").value;if(!id){announceStatus("profiles-status","Select a profile first.");return}
+ try{const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"duplicate",profile_id:id,name:$("profile-name").value})});$("profile-select").value=result.profile.id;announceStatus("profiles-status","Profile duplicated.");await refreshProfiles()}
  catch(error){announceStatus("profiles-status","Could not duplicate profile: "+error.message}
 };
 $("profile-apply").onclick=async()=>{
- const id=$("profile-select").value;if(!id){announceStatus("profiles-status","Select a profile first.";return}
+ const id=$("profile-select").value;if(!id){announceStatus("profiles-status","Select a profile first.");return}
  try{
   const preview=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"preview",profile_id:id})});
   const summary=preview.summary;
   $("profile-summary").textContent="Profile: "+preview.profile.name+"\nChanged settings: "+(summary.changed_keys.join(", ")||"none")+"\nHardware changes: "+((summary.hardware_changed_keys||[]).join(", ")||"none")+"\nRestart-required: "+(summary.restart_required_keys.join(", ")||"none")+"\nEffect: "+summary.takes_effect;
   if(!await window.LocalCastUI.confirmAction("Apply profile "+preview.profile.name+"?\nChanged: "+(summary.changed_keys.join(", ")||"none")+"\nHardware: "+((summary.hardware_changed_keys||[]).join(", ")||"none")+"\nRestart required for: "+(summary.restart_required_keys.join(", ")||"none")+". No services will be restarted automatically."))return;
   const confirmation=window.prompt("Type APPLY PROFILE "+id+" to confirm.");
-  if(confirmation!=="APPLY PROFILE "+id){announceStatus("profiles-status","Profile apply cancelled.";return}
+  if(confirmation!=="APPLY PROFILE "+id){announceStatus("profiles-status","Profile apply cancelled.");return}
   const applied=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"apply",profile_id:id,confirmation})});
-  announceStatus("profiles-status","Profile applied. Review the summary; restart only the affected runtime when ready.";
+  announceStatus("profiles-status","Profile applied. Review the summary); restart only the affected runtime when ready.";
   $("profile-summary").textContent=JSON.stringify(applied.summary,null,2);await refreshProfiles();await refreshConfigurationOverview();
  }catch(error){announceStatus("profiles-status","Could not apply profile: "+error.message}
 };
 $("profile-delete").onclick=async()=>{
- const id=$("profile-select").value;if(!id){announceStatus("profiles-status","Select a profile first.";return}
+ const id=$("profile-select").value;if(!id){announceStatus("profiles-status","Select a profile first.");return}
  const confirmation=window.prompt("Type DELETE PROFILE "+id+" to permanently delete this profile.");
- if(confirmation!=="DELETE PROFILE "+id){announceStatus("profiles-status","Profile deletion cancelled.";return}
- try{await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"delete",profile_id:id,confirmation})});announceStatus("profiles-status","Profile deleted.";$("profile-select").value="";$("profile-json").value="";await refreshProfiles()}
+ if(confirmation!=="DELETE PROFILE "+id){announceStatus("profiles-status","Profile deletion cancelled.");return}
+ try{await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"delete",profile_id:id,confirmation})});announceStatus("profiles-status","Profile deleted.");$("profile-select").value="";$("profile-json").value="";await refreshProfiles()}
  catch(error){announceStatus("profiles-status","Could not delete profile: "+error.message}
 };
 $("profile-export").onclick=async()=>{
- const id=$("profile-select").value;if(!id){announceStatus("profiles-status","Select a profile first.";return}
+ const id=$("profile-select").value;if(!id){announceStatus("profiles-status","Select a profile first.");return}
  try{const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"export",profile_id:id})});$("profile-json").value=JSON.stringify(result.profile,null,2);announceStatus("profiles-status","Secret-free profile export ready to copy."}
  catch(error){announceStatus("profiles-status","Could not export profile: "+error.message}
 };
 $("profile-import").onclick=async()=>{
- try{const profile=JSON.parse($("profile-json").value);const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"import",profile})});$("profile-select").value=result.profile.id;announceStatus("profiles-status","Profile imported.";await refreshProfiles();await loadSelectedProfile()}
+ try{const profile=JSON.parse($("profile-json").value);const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"import",profile})});$("profile-select").value=result.profile.id;announceStatus("profiles-status","Profile imported.");await refreshProfiles();await loadSelectedProfile()}
  catch(error){announceStatus("profiles-status","Import failed: "+error.message}
 };
 async function refreshCapabilities(){
@@ -1102,12 +1102,12 @@ async function refreshCapabilities(){
    root.appendChild(card);
   });
   $("capabilities-discovered").textContent="Streamer.bot discovery: "+result.discovery_status+"\nDiscovered capability names: "+(result.discovered_capability_names||[]).join(", ");
-  announceStatus("capabilities-status",(result.capabilities||[]).length+" capabilities inspected.";
+  announceStatus("capabilities-status",(result.capabilities||[]).length+" capabilities inspected.");
  }catch(error){announceStatus("capabilities-status","Capability inspection failed: "+error.message}
 }
 $("capabilities-refresh").onclick=refreshCapabilities;
 $("capabilities-check").onclick=async()=>{
- announceStatus("capabilities-status","Checking local inference and Streamer.bot reachability…";
+ announceStatus("capabilities-status","Checking local inference and Streamer.bot reachability…");
  try{const result=await api("/api/v1/diagnostics");await refreshCapabilities();announceStatus("capabilities-status","Safe checks completed: "+result.overall+". No messages or actions were sent."}
  catch(error){announceStatus("capabilities-status","Safe connection checks failed: "+error.message}
 };
@@ -1130,7 +1130,7 @@ async function refreshPermissions(){
    "Offline test mode: "+(p.offline_test_mode.enabled?"enabled":"disabled"),
    "Emergency stop: "+(p.emergency_stop.enabled?"ACTIVE":"inactive")
   ].join("\n");
-  announceStatus("permissions-status","Permissions loaded.";
+  announceStatus("permissions-status","Permissions loaded.");
  }catch(error){announceStatus("permissions-status","Could not load permissions: "+error.message}
 }
 $("permissions-refresh").onclick=refreshPermissions;
@@ -1143,7 +1143,7 @@ $("permissions-save").onclick=async()=>{
   viewer_memory_enabled:$("permission-viewer-memory").checked,
   stream_memory_enabled:$("permission-stream-memory").checked
  };
- try{await api("/api/v1/settings",{method:"POST",body:JSON.stringify(payload)});announceStatus("permissions-status","Permission settings saved.";await refreshPermissions()}
+ try{await api("/api/v1/settings",{method:"POST",body:JSON.stringify(payload)});announceStatus("permissions-status","Permission settings saved.");await refreshPermissions()}
  catch(error){announceStatus("permissions-status","Save failed: "+error.message}
 };
 let emergencyStopEnabled=false;
@@ -1151,7 +1151,7 @@ async function refreshEmergencyStop(){
  try{
   const state=await api("/api/v1/emergency-stop");
   emergencyStopEnabled=state.enabled===true;
-  announceStatus("emergency-stop-status",emergencyStopEnabled?"ACTIVE — outbound effects blocked":"Inactive — normal permissions apply";
+  announceStatus("emergency-stop-status",emergencyStopEnabled?"ACTIVE — outbound effects blocked":"Inactive — normal permissions apply");
   $("emergency-stop-banner").hidden=!emergencyStopEnabled;
   $("emergency-stop-status").className=emergencyStopEnabled?"bad":"ok";
   $("emergency-stop-toggle").textContent=emergencyStopEnabled?"Clear emergency stop…":"Activate emergency stop…";
@@ -1175,7 +1175,7 @@ $("emergency-stop-toggle").onclick=async()=>{
  finally{button.disabled=false}
 };
 async function refreshDiagnostics(){
- announceStatus("diagnostics-status","Checking…";
+ announceStatus("diagnostics-status","Checking…");
  try{
   const report=await api("/api/v1/diagnostics");
   const lines=[
@@ -1203,19 +1203,19 @@ async function refreshDiagnostics(){
    ...(report.warnings||[]).map(item=>"- "+item),
   ];
   $("diagnostics-output").textContent=lines.join("\n");
-  announceStatus("diagnostics-status","Updated "+new Date(report.generated_at).toLocaleTimeString()+" · "+report.overall;
+  announceStatus("diagnostics-status","Updated "+new Date(report.generated_at).toLocaleTimeString()+" · "+report.overall);
  }catch(error){announceStatus("diagnostics-status","Diagnostic check failed: "+error.message}
 }
 $("diagnostics-refresh").onclick=refreshDiagnostics;
 $("diagnostics-copy").onclick=async()=>{
  try{await navigator.clipboard.writeText($("diagnostics-output").textContent);announceStatus("diagnostics-status","Diagnostic report copied."}
- catch(error){announceStatus("diagnostics-status","Clipboard unavailable; select and copy the report manually."}
+ catch(error){announceStatus("diagnostics-status","Clipboard unavailable); select and copy the report manually."}
 };
 async function refreshBackups(){
- const root=$("backup-list");root.replaceChildren();announceStatus("backup-status","Loading…";
+ const root=$("backup-list");root.replaceChildren();announceStatus("backup-status","Loading…");
  try{
   const data=await api("/api/v1/backups");
-  if(!data.backups.length){announceStatus("backup-status","No backups yet.";return}
+  if(!data.backups.length){announceStatus("backup-status","No backups yet.");return}
   data.backups.forEach(item=>{
    const card=document.createElement("article");card.className="card";
    const title=document.createElement("strong");title.textContent=item.filename;card.appendChild(title);
@@ -1224,7 +1224,7 @@ async function refreshBackups(){
    card.appendChild(detail);
    const actions=document.createElement("div");actions.className="row";
    const inspect=document.createElement("button");inspect.className="secondary";inspect.textContent="Inspect";
-   inspect.onclick=async()=>{try{const info=await api("/api/v1/backups/inspect?filename="+encodeURIComponent(item.filename));const b=info.backup;const lines=b.files.map(file=>file.path+" ("+file.size_bytes+" bytes)").join("\n");announceStatus("backup-status","Verified "+b.file_count+" files in "+b.filename+".\n"+lines}catch(error){announceStatus("backup-status","Inspection failed: "+error.message}};
+   inspect.onclick=async()=>{try{const info=await api("/api/v1/backups/inspect?filename="+encodeURIComponent(item.filename));const b=info.backup;const lines=b.files.map(file=>file.path+" ("+file.size_bytes+" bytes)").join("\n");announceStatus("backup-status","Verified "+b.file_count+" files in "+b.filename+".\n"+lines}catch(error){announceStatus("backup-status","Inspection failed: "+error.message}});
    const restore=document.createElement("button");restore.className="secondary";restore.textContent="Restore…";
    restore.onclick=async()=>{
     try{
@@ -1232,19 +1232,19 @@ async function refreshBackups(){
      const b=info.backup;
      if(!await window.LocalCastUI.confirmAction("Restore "+b.filename+"? This replaces application settings, memory and continuity data with this "+b.file_count+"-file snapshot. A safety checkpoint will be created first. Models and existing backups are preserved."))return;
      const runtime=await api("/api/v1/runtime");
-     if(runtime.runtime&&runtime.runtime.running){announceStatus("backup-status","Stop the companion runtime before restoring. The dashboard/backend will remain available.";return}
+     if(runtime.runtime&&runtime.runtime.running){announceStatus("backup-status","Stop the companion runtime before restoring. The dashboard/backend will remain available.");return}
      const typed=window.prompt("Type RESTORE BACKUP "+item.filename+" to confirm. No service will be restarted automatically.");
-     if(typed!=="RESTORE BACKUP "+item.filename){announceStatus("backup-status","Restore cancelled.";return}
-     restore.disabled=true;announceStatus("backup-status","Creating safety checkpoint and restoring…";
+     if(typed!=="RESTORE BACKUP "+item.filename){announceStatus("backup-status","Restore cancelled.");return}
+     restore.disabled=true;announceStatus("backup-status","Creating safety checkpoint and restoring…");
      const result=await api("/api/v1/backups/restore",{method:"POST",body:JSON.stringify({filename:item.filename,confirmation:typed})});
-     announceStatus("backup-status","Restored "+result.restore.file_count+" files. Safety checkpoint: "+result.restore.safety_checkpoint+". Review settings, then start the chatbot runtime when ready.";
+     announceStatus("backup-status","Restored "+result.restore.file_count+" files. Safety checkpoint: "+result.restore.safety_checkpoint+". Review settings, then start the chatbot runtime when ready.");
      await refreshBackups();
     }catch(error){announceStatus("backup-status","Restore failed: "+error.message}
     finally{restore.disabled=false}
    };
    actions.append(inspect,restore);card.appendChild(actions);root.appendChild(card);
   });
-  announceStatus("backup-status",data.backups.length+" verified backup(s).";
+  announceStatus("backup-status",data.backups.length+" verified backup(s).");
  }catch(error){announceStatus("backup-status",error.message}
 }
 async function refreshBackupSchedule(){
@@ -1275,10 +1275,10 @@ $("backup-schedule-save").onclick=async()=>{
 };
 $("backup-refresh").onclick=refreshBackups;
 $("backup-create").onclick=async()=>{
- const button=$("backup-create");button.disabled=true;announceStatus("backup-status","Creating and verifying backup…";
+ const button=$("backup-create");button.disabled=true;announceStatus("backup-status","Creating and verifying backup…");
  try{
   const result=await api("/api/v1/backups",{method:"POST",body:"{}"});
-  announceStatus("backup-status","Backup created: "+result.backup.filename;
+  announceStatus("backup-status","Backup created: "+result.backup.filename);
   await refreshBackups();
  }catch(error){announceStatus("backup-status","Backup failed: "+error.message}
  finally{button.disabled=false}
