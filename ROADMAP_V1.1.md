@@ -1,3 +1,10 @@
+### December 17, 2026 — Runtime helper extraction and persona ownership
+
+- [x] Extract active-viewer aggregation and message classification helpers into `streamerbot_data.py` while retaining temporary runtime compatibility wrappers.
+- [x] Remove the inherited franchise-specific default identity and lore. The default companion is now original and owner-configurable; retired lore lookup fails safe with no result.
+- [x] Update affected test contracts without executing them.
+- [ ] Continue retiring the legacy compatibility module and audit remaining documentation/import references. All validation remains postponed.
+
 ### December 17, 2026 — Legacy runtime decomposition (implementation only)
 
 - [x] Move privacy-conscious stream context extraction/classification and chat routing/session rules into standalone modules, preserving compatibility wrappers.
