@@ -1845,3 +1845,9 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 
 - [x] Add an independent save action for the Streamer.bot URL, bot login and chat output platform so connection configuration can be saved without submitting unrelated event or inference settings.
 - [ ] Browser/API and live Streamer.bot/OBS connection acceptance remain postponed. No tests, builds, browser checks, deployments or GitHub Actions were run.
+
+### December 17, 2026 — llama.cpp chat completion rejection handling
+
+- [x] Retry a rejected chat completion once without optional reasoning/template extensions for compatibility with llama.cpp server builds that do not accept those fields.
+- [x] Preserve the server's bounded validation message in reply-worker diagnostics so remaining HTTP 400 errors identify the actual rejected request instead of only the endpoint URL.
+- [ ] Runtime inference acceptance and model-specific prompt/context validation remain postponed. No tests, builds, browser checks, deployments or GitHub Actions were run.
