@@ -191,9 +191,9 @@ class StreamLifecycleTests(unittest.TestCase):
         )
 
     def test_bot_mention_requires_an_exact_login_boundary(self):
-        self.assertTrue(Chatbot.message_mentions_bot("hello @number5!", "number5"))
-        self.assertFalse(Chatbot.message_mentions_bot("hello @number50!", "number5"))
-        self.assertFalse(Chatbot.message_mentions_bot("hello @my_number5!", "number5"))
+        self.assertTrue(Chatbot.message_mentions_bot("hello @localcastbot!", "localcastbot"))
+        self.assertFalse(Chatbot.message_mentions_bot("hello @localcastbot0!", "localcastbot"))
+        self.assertFalse(Chatbot.message_mentions_bot("hello @my_localcastbot!", "localcastbot"))
 
     def test_manual_stream_memory_clear_does_not_clear_chat_history(self):
         bot = self.make_bot()
