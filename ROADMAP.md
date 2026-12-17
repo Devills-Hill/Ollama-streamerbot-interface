@@ -2590,3 +2590,11 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 - [x] Keep generation guards, lock ownership, capability invalidation, queue drains, context reset, refresh and status callbacks in the runtime.
 - [x] Add focused transition contract coverage without executing it.
 - [ ] Continue decomposing event-consumer and queue orchestration while keeping lifecycle side effects in the runtime. No tests, builds, browser checks or deployments were run.
+
+### December 17, 2026 — Production event-route policy
+
+- [x] Extract the Docker runtime's pure event-route classification into `headless_event_policy.py`.
+- [x] Preserve offline-test lifecycle precedence, online/offline lifecycle precedence, case-insensitive event matching and the special offline data-type route.
+- [x] Keep queue consumption, deduplication, generation guards, stream state changes, queue drains, context updates, reactions and chat processing in the production runtime.
+- [x] Add focused route contract coverage without executing it.
+- [ ] Continue separating production event payload interpretation and dispatch policy from stateful runtime orchestration. Testing remains postponed.
