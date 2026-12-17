@@ -1,3 +1,11 @@
+### December 17, 2026 — Validate diagnostics inputs and bound caller-controlled reads
+
+- [x] Clamp audit-event read limits to safe ranges; reject boolean/non-integer limits and cap the byte window at 1 MiB.
+- [x] Validate capability names and status values against bounded allowlists before returning them in diagnostics.
+- [x] Restrict llama.cpp state labels to known states and normalize invalid analytics period metadata to the 14-day default.
+- [x] Add regression coverage for negative/boolean audit limits, malformed capability metadata and malformed analytics period values.
+- [ ] Execute diagnostics tests and inspect a real report; runtime/dashboard acceptance remains pending. No GitHub Actions used.
+
 ### December 17, 2026 — Keep hardware identifiers out of diagnostics summaries
 
 - [x] Replace raw desired/applied inference settings in diagnostic output with an allowlisted tuning summary.
