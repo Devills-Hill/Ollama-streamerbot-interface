@@ -1,3 +1,10 @@
+### December 17, 2026 — Dashboard authentication should be transparent by default
+
+- [x] Correct the frontend startup flow to read the backend's existing access mode and automatically connect in default `lan` mode; no manual token entry or browser token storage is used for LAN access.
+- [x] Preserve explicit `token` mode as an opt-in security configuration, with remembered-token login where configured; only attach Authorization headers when a token is present.
+- [x] Preserve backend private-network and allowlist enforcement in LAN mode and bearer-token enforcement in token mode.
+- [ ] Operator/browser acceptance remains pending, including LAN auto-entry and explicit token-mode behavior. No tests, builds, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — GPU inventory fallback and dashboard authentication persistence
 
 - [x] Use the existing GPU monitor telemetry as a safe fallback source for hardware selection when the standalone GPU inventory file is absent/empty; only accept fresh schema-versioned samples and derive available VRAM from total minus used memory.
