@@ -1903,7 +1903,14 @@ function renderDiagnosticsGuidance(report){
   const owner=diagnosticsOwner(name);
   items.push({title:name+" · "+state,detail:component.last_error_type?"Last error type: "+String(component.last_error_type):owner.reason,...owner});
  });
- (report.recent_errors||[]).slice(0,8).forEach(error=>{
+ const issues=Array.isArray(report.issues)?report.issues:[];
+ issues.slice(0,20).forEach(issue=>{
+  const owner=diagnosticsOwner(issue.component);
+  const title=typeof issue.title==="string"&&issue.title.trim()?issue.title:[issue.component,issue.severity].filter(Boolean).join(" · ")||"Diagnostic issue";
+  const detail=[issue.detail,issue.remediation].filter(value=>typeof value==="string"&&value.trim()).join(" Next step: ");
+  items.push({title,detail:detail||owner.reason,severity:issue.severity,...owner});
+ });
+ if(!issues.length)(report.recent_errors||[]).slice(0,8).forEach(error=>{
   const owner=diagnosticsOwner(error.component);
   const title=[error.component,error.error_type].filter(Boolean).join(" · ")||"Recent error";
   const detail=typeof error.remediation==="string"&&error.remediation.trim()?error.remediation:owner.reason;
@@ -1917,9 +1924,10 @@ function renderDiagnosticsGuidance(report){
   const card=document.createElement("article");card.className="diagnostics-guidance-item";
   const heading=document.createElement("h3");heading.textContent=item.title;
   const detail=document.createElement("p");detail.className="muted";detail.textContent=item.detail;
+  const severity=document.createElement("p");severity.className="muted";severity.textContent=item.severity?"Severity: "+String(item.severity):"Review the reported condition; this guidance does not change settings or restart services.";
   const button=document.createElement("button");button.type="button";button.className="secondary";button.textContent=item.label;
   button.addEventListener("click",()=>activateWorkspacePanel(item.target));
-  card.append(heading,detail,button);fragment.appendChild(card);
+  card.append(heading,detail,severity,button);fragment.appendChild(card);
  });
  if(!items.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="No actionable issues were reported by this self-check. This does not guarantee every external integration is functioning.";fragment.appendChild(empty)}
  root.replaceChildren(fragment);
@@ -1931,7 +1939,7 @@ async function refreshDiagnostics(){
  announceStatus("diagnostics-status","Checking…");
  try{
   const report=await api("/api/v1/diagnostics");
-  if(!report||typeof report.overall!=="string"||!report.components||typeof report.components!=="object"||Array.isArray(report.components)||Object.values(report.components).some(item=>!item||typeof item.state!=="string")||!Array.isArray(report.bottlenecks)||report.bottlenecks.some(item=>typeof item!=="string")||!Array.isArray(report.recent_errors)||report.recent_errors.some(item=>!item||typeof item!=="object"||Array.isArray(item))||!Array.isArray(report.recent_events)||report.recent_events.some(item=>!item||typeof item.event!=="string")||!Array.isArray(report.warnings)||report.warnings.some(item=>typeof item!=="string"))throw new Error("The diagnostics response has an invalid shape.");
+  if(!report||typeof report.overall!=="string"||!report.components||typeof report.components!=="object"||Array.isArray(report.components)||Object.values(report.components).some(item=>!item||typeof item.state!=="string")||!Array.isArray(report.bottlenecks)||report.bottlenecks.some(item=>typeof item!=="string")||!Array.isArray(report.recent_errors)||report.recent_errors.some(item=>!item||typeof item!=="object"||Array.isArray(item))||!Array.isArray(report.recent_events)||report.recent_events.some(item=>!item||typeof item.event!=="string")||!Array.isArray(report.warnings)||report.warnings.some(item=>typeof item!=="string")||(report.issues!==undefined&&(!Array.isArray(report.issues)||report.issues.some(item=>!item||typeof item!=="object"||Array.isArray(item)||typeof item.component!=="string"||typeof item.title!=="string"||typeof item.detail!=="string"||typeof item.remediation!=="string"))))throw new Error("The diagnostics response has an invalid shape.");
   const lines=[
    "Overall: "+report.overall,
    "",
