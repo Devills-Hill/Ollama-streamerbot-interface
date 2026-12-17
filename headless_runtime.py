@@ -1482,14 +1482,18 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         return split_chat_message_chunks(message, max_chars=limit)
 
     @staticmethod
-    def _stable_event_key(source: str, event_type: str, data: dict[str, Any]) -> str | None:
-        return build_headless_stable_event_key(source, event_type, data)
+    def _stable_event_key(
+        source: str, event_type: str, data: dict[str, Any], timestamp: Any = None,
+    ) -> str | None:
+        return build_headless_stable_event_key(source, event_type, data, timestamp)
 
-    def _is_duplicate_event(self, source: str, event_type: str, data: dict[str, Any]) -> bool:
+    def _is_duplicate_event(
+        self, source: str, event_type: str, data: dict[str, Any], timestamp: Any = None,
+    ) -> bool:
         settings = self.settings_provider()
         if settings.get("deduplicate_events", True) is not True:
             return False
-        key = self._stable_event_key(source, event_type, data)
+        key = self._stable_event_key(source, event_type, data, timestamp)
         if key is None:
             return False
         window = self._bounded_int_setting(settings, "event_dedup_window_seconds", 10, 1, 3600)
@@ -1525,7 +1529,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             # resurrect an old stream state or mutate the new session's context.
             if generation != self.session_generation:
                 return
-        if self._is_duplicate_event(source, event_type, data):
+        if self._is_duplicate_event(source, event_type, data, event.get("timestamp")):
+            self._log(f"Duplicate Streamer.bot event suppressed: {source}.{event_type}.")
             return
         with self._lock:
             if generation != self.session_generation:
