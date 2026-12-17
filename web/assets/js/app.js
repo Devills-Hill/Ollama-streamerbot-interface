@@ -92,8 +92,10 @@ function renderModelDownload(download){return window.LocalCastModelManager.rende
 function renderEventCategoryVisibility(){return window.LocalCastEventSubscriptions.renderCategoryVisibility()}
 function renderEventSubscriptions(){return window.LocalCastEventSubscriptions.renderSubscriptions()}
 async function refreshNetworkAllowlist(){
- try{const result=await api("/api/v1/security/network-allowlist");$("network-allowlist").value=(result.networks||[]).join("\n");announceStatus("network-allowlist-status","Current client IP: "+result.client_ip+" · "+(result.networks.length?"Restricted by "+result.networks.length+" network(s).":"No app-level network restriction."))}
- catch(error){announceStatus("network-allowlist-status","Network allowlist unavailable: "+error.message)}
+ try{
+  const result=await api("/api/v1/security/network-allowlist");if(!result||!Array.isArray(result.networks)||result.networks.some(value=>typeof value!=="string")||typeof result.client_ip!=="string")throw new Error("The network allowlist response has an invalid shape.");
+  $("network-allowlist").value=result.networks.join("\n");announceStatus("network-allowlist-status","Current client IP: "+result.client_ip+" · "+(result.networks.length?"Restricted by "+result.networks.length+" network(s).":"No app-level network restriction."));
+ }catch(error){announceStatus("network-allowlist-status","Network allowlist unavailable: "+error.message+" The previous allowlist editor contents remain displayed.")}
 }
 $("network-allowlist-refresh").onclick=refreshNetworkAllowlist;
 $("network-allowlist-save").onclick=async()=>{
@@ -212,7 +214,18 @@ function refreshModelParameters(){return window.LocalCastModelManager.refreshMod
 function refreshModelFiles(){return window.LocalCastModelManager.refreshModelFiles()}
 function setActiveModel(){return window.LocalCastModelManager.setActiveModel()}
 function renderRuntime(runtime){const connected=runtime.connected;const running=runtime.running;const streamState=runtime.stream_state||"unknown";const offlineMode=runtime.offline_mode===true||(runtime.offline_mode===undefined&&$("offline-mode").checked);announceStatus("offline-mode-status",offlineMode?"ENABLED · all outbound chat suppressed":"Disabled");$("offline-output").textContent=(runtime.offline_outputs||[]).length?(runtime.offline_outputs||[]).join("\n\n"):"No offline test output yet.";if(runtime.capability_status&&runtime.capability_status!==lastCapabilityStatus){lastCapabilityStatus=runtime.capability_status;if(runtime.capability_status==="ready"||runtime.capability_status==="partial"||runtime.capability_status==="failed")void refreshStreamerBotCapabilities()}announceStatus("runtime-status",offlineMode?(connected?"Connected · OFFLINE TEST MODE":running?"OFFLINE TEST MODE · waiting for Streamer.bot":"Stopped · OFFLINE TEST MODE enabled"):(connected?(streamState==="live"?"Connected · stream live":streamState==="offline"?"Connected · stream offline":"Connected · "+(runtime.stream_state_detail||"stream state unknown")):(running?"Starting / reconnecting":"Chatbot stopped")));$("runtime-status").className="status "+(connected?"ok":"");$("runtime-details").textContent=`${runtime.generation_active?"Generating for "+runtime.current_viewer+" · ":""}Chat messages ${runtime.chat_messages_seen||0} · Events ${runtime.handled_events||0} · Replies ${runtime.replies_sent||0} · Context ${runtime.conversation_context_messages||0} · Stream topics ${runtime.stream_memory_topics||0} · Proactive ${runtime.proactive_messages_sent||0} · Event reactions ${runtime.event_reactions_sent||0} · Dropped ${runtime.dropped_events||0}${runtime.last_error?" · "+runtime.last_error:""}`;const recentLogs=Array.isArray(runtime.recent_logs)?runtime.recent_logs:[];let latestConnection=-1;recentLogs.forEach((entry,index)=>{if(/Connected to Streamer\.bot/i.test(entry))latestConnection=index});const visibleLogs=connected&&latestConnection>=0?recentLogs.slice(latestConnection):recentLogs.slice(-12);$("runtime-log-label").textContent=connected&&latestConnection>=0?"Current connection activity":"Recent runtime activity (last 12 entries)";$("runtime-logs").textContent=visibleLogs.join("\n")||"No runtime activity recorded yet.";$("runtime-start").disabled=running;$("runtime-stop").disabled=!running;$("runtime-start-help").textContent=running?"Unavailable while the chatbot runtime is already running.":"Start the chatbot after llama.cpp and Streamer.bot are ready."; $("runtime-stop-help").textContent=running?"Stops the chatbot runtime only; it does not stop llama.cpp or Streamer.bot.":"Unavailable because the chatbot runtime is already stopped."}
-async function refreshRuntime(){try{const {runtime}=await api("/api/v1/runtime");renderRuntime(runtime);renderModelDownload((await api("/api/v1/models/download")).download)}catch(e){$("runtime-details").textContent=e.message}}
+async function refreshRuntime(){
+ try{
+  const result=await api("/api/v1/runtime"),runtime=result&&result.runtime;
+  if(!runtime||typeof runtime.running!=="boolean"||typeof runtime.connected!=="boolean")throw new Error("The runtime status response has an invalid shape.");
+  renderRuntime(runtime);
+ }catch(error){announceStatus("runtime-status","Runtime status unavailable: "+error.message+" The previous runtime snapshot remains displayed.")}
+ try{
+  const result=await api("/api/v1/models/download");
+  if(!result||!result.download||typeof result.download!=="object")throw new Error("The model-download status response has an invalid shape.");
+  renderModelDownload(result.download);
+ }catch(error){announceStatus("model-download-status","Download status unavailable: "+error.message+" Runtime status remains available.")}
+}
 function dashboardStatus(id,connected,label){const node=$(id);announceStatus(id,label);node.className="status "+(connected?"ok":"bad")}
 function dashboardEventLabel(event){const labels={runtime_started:"Bot runtime started",runtime_stopped:"Bot runtime stopped",settings_updated:"Settings updated",hardware_settings_saved:"Inference hardware settings saved",action_execution_requested:"Streamer.bot action requested",action_execution_completed:"Streamer.bot action completed",action_execution_failed:"Streamer.bot action failed",emergency_stop_enabled:"Emergency stop enabled",emergency_stop_cleared:"Emergency stop cleared",application_backup_created:"Backup created",application_backup_restored:"Backup restored",configuration_profile_applied:"Configuration profile applied",configuration_imported:"Configuration imported",setup_completed:"Setup marked complete",setup_reopened:"Setup reopened",model_removed:"Model removed",model_parameters_updated:"Model inference settings updated",character_loaded:"Character loaded",character_saved:"Character saved",character_created:"Character created",character_deleted:"Character deleted",viewer_memory_saved:"Viewer memory updated",viewer_memory_deleted:"Viewer memory deleted"};return labels[event]||String(event||"Activity").replace(/_/g," ").replace(/\b\w/g,c=>c.toUpperCase())}
 function renderDashboardGpuTelemetry(telemetry,selectedUuids=[]){
@@ -582,6 +595,7 @@ $("advanced-settings-save").onclick=async()=>{
 async function refreshObsConfig(){
  try{
   const result=await api("/api/v1/obs/status");
+  if(!result||typeof result.host!=="string"||!Number.isInteger(result.port)||result.port<1||result.port>65535||typeof result.password_configured!=="boolean"||typeof result.password_source!=="string"||typeof result.source!=="string")throw new Error("The OBS configuration response has an invalid shape.");
   $("obs-websocket-host").value=result.host||"";
   $("obs-websocket-port").value=String(result.port||4455);
   $("obs-websocket-password").value="";
