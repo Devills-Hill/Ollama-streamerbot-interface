@@ -1,3 +1,11 @@
+### December 17, 2026 — Protect unsaved configuration edits
+
+- [x] Advanced-settings refresh now refuses to overwrite unsaved field edits or pending reset selections; the successful save flow explicitly permits its own post-save refresh.
+- [x] Profile-list refresh preserves the selected profile editor contents instead of silently reloading over unsaved JSON/name edits; if the selected profile disappears, stale editor content is cleared and explained.
+- [x] Added an explicit Reload selected profile action with an accessible disabled-state explanation; duplicating a profile now loads the newly created copy into the editor.
+- [x] Refresh dashboard assets to `20261217-41`.
+- [ ] Browser and operator acceptance remains deferred. No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — System workspace response contracts and transactional refreshes
 
 - [x] Analytics now validates the report envelope before changing displayed totals, daily output or the enabled setting; failed/malformed refreshes retain the last successful report.
