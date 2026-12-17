@@ -16,49 +16,86 @@ async function api(path,options={}){
 }
 function refreshSettingsSearch(){
  const input=$("settings-search"),root=$("settings-search-results");
- const query=input.value.trim().toLocaleLowerCase();
- root.replaceChildren();root.hidden=!query;input.setAttribute("aria-expanded",String(Boolean(query)));
+ if(!input||!root)return;
+ const query=input.value.trim();
+ root.replaceChildren();
+ root.hidden=!query;
+ input.setAttribute("aria-expanded",String(Boolean(query)));
  if(!query)return;
- const matches=[];const normalise=value=>String(value||"").replace(/\s+/g," ").trim().toLocaleLowerCase();
- const tokens=normalise(query).split(/\s+/).filter(Boolean);
- const matchesAll=value=>{const haystack=normalise(value);return tokens.every(token=>haystack.includes(token))};
+ const normalise=value=>String(value||"").normalize("NFKC").toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();
+ const terms=normalise(query).split(/\s+/).filter(Boolean);
+ if(!terms.length){root.hidden=true;input.setAttribute("aria-expanded","false");return}
+ const score=value=>{
+  const haystack=normalise(value);
+  if(!haystack)return 0;
+  let points=0;
+  for(const term of terms){if(!haystack.includes(term))return 0;points+=haystack===term?12:haystack.startsWith(term)?8:haystack.includes(" "+term)?6:3}
+  return points;
+ };
+ const getLabel=control=>{
+  const labels=Array.from(control.labels||[]).map(label=>label.textContent||"");
+  const wrapping=control.closest("label");if(wrapping)labels.push(wrapping.textContent||"");
+  const explicit=control.id?Array.from(document.querySelectorAll("label[for]")).filter(label=>label.htmlFor===control.id).map(label=>label.textContent||""):[];
+  labels.push(...explicit);
+  return labels.join(" ")||control.getAttribute("aria-label")||control.getAttribute("title")||control.getAttribute("placeholder")||control.textContent||control.name||control.id||control.tagName;
+ };
+ const results=[];
  const panels=Array.from(document.querySelectorAll("[data-workspace-panel]"));
  panels.forEach(panel=>{
   const tab=panel.dataset.tabSection||"overview";
-  const panelTitle=panel.querySelector(":scope > h2")?.textContent?.trim()||panel.id.replace(/[-_]+/g," ");
-  let panelHasControlMatch=false;
+  const nav=document.querySelector('[data-workspace-panel-link="'+CSS.escape(panel.id)+'"]');
+  const title=(nav?.textContent||panel.querySelector(":scope > h2")?.textContent||panel.id).trim();
+  const group=nav?.closest(".system-nav-group");
+  const groupTitle=group?.querySelector("span")?.textContent||"";
+  const description=Array.from(panel.children).filter(node=>node.matches("p,.muted")).map(node=>node.textContent).join(" ");
+  const panelText=[title,groupTitle,description,panel.textContent].join(" ");
+  const panelScore=score(panelText);
   const controls=Array.from(panel.querySelectorAll("input,select,textarea,button,[role=button]"));
   controls.forEach(control=>{
-   if(control.type==="hidden"||control.getAttribute("aria-hidden")==="true")return;
-   const labels=Array.from(control.labels||[]).map(label=>label.textContent);
-   const wrapping=control.closest("label");if(wrapping)labels.push(wrapping.textContent);
-   const described=(control.getAttribute("aria-describedby")||"").split(/\s+/).map(ref=>$(ref)?.textContent||"").join(" ");
-   const label=labels.join(" ")||control.getAttribute("aria-label")||control.textContent||control.getAttribute("placeholder")||control.name||control.id||control.tagName;
-   const searchable=[label,control.getAttribute("title"),control.getAttribute("placeholder"),control.name,control.id,panelTitle,described].join(" ");
-   if(!matchesAll(searchable))return;
-   panelHasControlMatch=true;
-   matches.push({target:control,panel,tab,label:String(label).replace(/\s+/g," ").trim(),panelTitle});
+   if(control.type==="hidden"||control.disabled||control.getAttribute("aria-hidden")==="true")return;
+   const label=getLabel(control);
+   const detail=(control.getAttribute("aria-describedby")||"").split(/\s+/).map(id=>document.getElementById(id)?.textContent||"").join(" ");
+   const ownText=[label,detail,control.name,control.id,control.value,control.getAttribute("data-description")].join(" ");
+   const ownScore=score(ownText);
+   if(ownScore)results.push({kind:"control",panel,tab,control,title,label:String(label).replace(/\s+/g," ").trim(),score:ownScore+score(title)*.2});
   });
-  if(!panelHasControlMatch&&matchesAll(panel.textContent)){
-   const summary=panelTitle+" · "+String(panel.textContent||"").replace(/\s+/g," ").trim().slice(0,150);
-   matches.push({target:panel,panel,tab,label:summary,panelTitle});
-  }
+  if(panelScore)results.push({kind:"panel",panel,tab,control:null,title,label:title+" — "+groupTitle,score:panelScore});
  });
- const showMatch=item=>{
-  activateTab(item.tab);if(item.panel?.id)activateWorkspacePanel(item.panel.id);
-  if(item.target){item.target.scrollIntoView({behavior:"smooth",block:item.target===item.panel?"start":"center"});if(item.target!==item.panel&&typeof item.target.focus==="function")item.target.focus({preventScroll:true})}
-  root.hidden=true;input.setAttribute("aria-expanded","false");
+ results.sort((a,b)=>b.score-a.score||a.title.localeCompare(b.title));
+ const unique=[];
+ const seen=new Set();
+ for(const item of results){
+  const key=item.kind==="control"?(item.control.id||item.label+"|"+item.title):"panel|"+item.panel.id;
+  if(seen.has(key))continue;seen.add(key);unique.push(item);
+  if(unique.length>=25)break;
+ }
+ const openResult=item=>{
+  const link=document.querySelector('[data-workspace-panel-link="'+CSS.escape(item.panel.id)+'"]');
+  if(link)link.click();
+  else{activateTab(item.tab);if(item.panel.id)activateWorkspacePanel(item.panel.id)}
+  window.requestAnimationFrame(()=>{
+   const target=item.control||item.panel;
+   target.scrollIntoView({behavior:"smooth",block:"center"});
+   if(item.control&&typeof item.control.focus==="function")item.control.focus({preventScroll:true});
+  });
+  root.hidden=true;input.setAttribute("aria-expanded","false");input.focus();
  };
- matches.slice(0,30).forEach((item,index)=>{
-  const button=document.createElement("button");button.type="button";button.className="secondary";button.setAttribute("role","option");button.id="settings-search-result-"+index;
-  button.textContent=item.label+" · "+item.panelTitle;button.addEventListener("click",()=>showMatch(item));
+ unique.forEach((item,index)=>{
+  const button=document.createElement("button");
+  button.type="button";button.className="settings-search-result";button.setAttribute("role","option");button.id="settings-search-result-"+index;
+  const name=document.createElement("strong");name.textContent=item.label;
+  const context=document.createElement("small");context.textContent=item.title;
+  button.append(name,context);button.addEventListener("click",()=>openResult(item));
   button.addEventListener("keydown",event=>{
-   if(event.key==="ArrowDown"){event.preventDefault();root.querySelectorAll("button")[Math.min(index+1,Math.min(matches.length,30)-1)]?.focus()}
-   else if(event.key==="ArrowUp"){event.preventDefault();if(index===0)input.focus();else root.querySelectorAll("button")[index-1]?.focus()}
+   const options=Array.from(root.querySelectorAll('[role="option"]'));
+   if(event.key==="ArrowDown"){event.preventDefault();options[Math.min(index+1,options.length-1)]?.focus()}
+   else if(event.key==="ArrowUp"){event.preventDefault();if(index===0)input.focus();else options[index-1]?.focus()}
    else if(event.key==="Escape"){event.preventDefault();input.value="";refreshSettingsSearch();input.focus()}
-  });root.appendChild(button);
+   else if(event.key==="Enter"){event.preventDefault();openResult(item)}
+  });
+  root.appendChild(button);
  });
- if(!matches.length){const empty=document.createElement("p");empty.className="muted";empty.setAttribute("role","status");empty.textContent="No matching settings or controls found.";root.appendChild(empty)}
+ if(!unique.length){const empty=document.createElement("p");empty.className="muted";empty.setAttribute("role","status");empty.textContent="No matching settings or controls found.";root.appendChild(empty)}
 }
 
 function activateWorkspacePanel(id){
