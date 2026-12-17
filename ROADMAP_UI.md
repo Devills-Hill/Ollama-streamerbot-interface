@@ -163,3 +163,9 @@
 - [x] Open results through the actual workspace navigation link, then scroll/focus the matched control; avoid relying on guessed tab/panel state transitions.
 - [x] Rebuild dropdown markup/styling with explicit hidden-state handling, ranked result rows, context labels, keyboard selection and live no-results feedback.
 - [ ] Browser verification against real workspace controls remains required. Automated tests/builds have not been run.
+
+
+### Implementation work before UI acceptance
+
+- [x] Keep search, header, navigation and responsive source implementation changes tracked separately from browser acceptance.
+- [ ] Continue stylesheet consolidation and complete the source-level accessibility/status audit; visual/browser acceptance remains postponed.
