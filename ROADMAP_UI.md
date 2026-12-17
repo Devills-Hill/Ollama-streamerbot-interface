@@ -1,3 +1,8 @@
+### December 17, 2026 — Feature-module asset cache refresh
+
+- [x] Refresh dashboard assets to `20261217-54` after transactional model, event and telemetry renderer changes.
+- [ ] Browser asset-load acceptance remains deferred; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Complete feature-module result renderer audit
 
 - [x] Make event subscription and category-visibility rendering transactional, with an explicit empty event-catalog state.
