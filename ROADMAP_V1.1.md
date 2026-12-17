@@ -1,3 +1,11 @@
+### December 17, 2026 — Close the source-level 33-workspace UI review
+
+- [x] Reconcile the dashboard inventory: 33 workspace panels and 33 unique navigation targets (the earlier roadmap count of 32 was stale); every panel has a workspace H2.
+- [x] Complete source-level empty/loading/success/warning/error review across the dashboard controller and feature modules, including model manager, event subscriptions, live telemetry, settings search and shared UI.
+- [x] Confirm no exact duplicate explanatory paragraphs remain in static workspace markup; remove the repeated OBS WebSocket introduction.
+- [x] Close UI-04 result-state source review, UI-06 non-ID-addressed renderer review and UI-09 shared-design source review; keep browser/visual/keyboard/screen-reader acceptance open.
+- [ ] UI-08 visual, responsive, contrast and operator acceptance remains deferred. No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Complete feature-module result rendering pass
 
 - [x] Event subscription and category visibility renderers now build off-DOM, commit only after a complete render, and provide explicit no-catalog/empty states.
