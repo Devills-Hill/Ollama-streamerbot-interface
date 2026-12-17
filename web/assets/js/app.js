@@ -900,8 +900,8 @@ function applyHardwareTuningMode(){
  if(automatic&&detectedHardware){
   const r=detectedHardware.recommendations;
   const selected=[...$("hardware-gpu-list").querySelectorAll("input[type=checkbox]:checked")];
-  $("hardware-mode").value=selected.length?r.backend_mode:"cpu";$("hardware-threads").value=r.cpu_threads;
-  $("hardware-gpu-layers").value=selected.length?r.gpu_layers:0;$("hardware-context").value=r.context_size;
+  $("hardware-mode").value=selected.length?"cuda":"cpu";$("hardware-threads").value=r.cpu_threads;
+  $("hardware-gpu-layers").value=selected.length?(Number(r.gpu_layers)>0?r.gpu_layers:99):0;$("hardware-context").value=r.context_size;
   $("hardware-parallel").value=r.parallel;
  }
 }
