@@ -1,3 +1,9 @@
+### December 17, 2026 — Validate nested live dashboard payloads
+
+- [x] Require complete runtime activity/log, llama model and Streamer.bot reachability fields before committing the live dashboard refresh.
+- [x] Preserve the last successful dashboard view on malformed nested data; refresh assets to `20261217-55`.
+- [ ] Browser/SSE and assistive-technology acceptance remains deferred; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Feature-module asset cache refresh
 
 - [x] Refresh dashboard assets to `20261217-54` after transactional model, event and telemetry renderer changes.
