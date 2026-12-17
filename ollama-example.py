@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Drop-in Streamer.bot command client for Saint Prototype NR5.
+"""Drop-in Streamer.bot command client for LocalCast AI.
 
 All arguments after the script name are joined safely. The known !pp command
 is parsed into viewer name, unchanged joke text, and the already-rolled RNG
@@ -53,12 +53,11 @@ def main() -> int:
     # argument. Joining supports both without argparse consuming message words.
     payload = build_payload(sys.argv[1:])
     if not payload:
-        print("Number 5: no command message was supplied.", file=sys.stderr)
+        print("LocalCast AI: no command message was supplied.", file=sys.stderr)
         return 2
 
-    base_url = os.environ.get(
-        "SAINT_API_URL",
-        "http://127.0.0.1:8000",
+    base_url = os.environ.get("LOCALCAST_API_URL") or os.environ.get(
+        "SAINT_API_URL", "http://127.0.0.1:8000",
     ).rstrip("/")
     api_url = base_url + "/api/v1/runtime/reply"
 
@@ -67,7 +66,7 @@ def main() -> int:
     payload = json.dumps(payload).encode("utf-8")
     headers = {"Content-Type": "application/json"}
 
-    token = os.environ.get("SAINT_API_TOKEN", "").strip()
+    token = (os.environ.get("LOCALCAST_API_TOKEN") or os.environ.get("SAINT_API_TOKEN", "")).strip()
     if token:
         headers["Authorization"] = "Bearer " + token
 
@@ -84,26 +83,26 @@ def main() -> int:
                 detail = parsed.get("error", detail)
         except (ValueError, OSError):
             detail = "HTTP " + str(exc.code)
-        print("Number 5 API error: " + str(detail)[:400], file=sys.stderr)
+        print("LocalCast AI API error: " + str(detail)[:400], file=sys.stderr)
         return 1
     except (URLError, TimeoutError, OSError) as exc:
-        print("Number 5 connection error: " + str(exc)[:300], file=sys.stderr)
+        print("LocalCast AI connection error: " + str(exc)[:300], file=sys.stderr)
         return 1
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-        print("Number 5 returned an invalid response: " + str(exc), file=sys.stderr)
+        print("LocalCast AI returned an invalid response: " + str(exc), file=sys.stderr)
         return 1
 
     reply = result.get("reply", "") if isinstance(result, dict) else ""
     if not isinstance(reply, str) or not reply.strip():
-        print("Number 5 returned an empty reply.", file=sys.stderr)
+        print("LocalCast AI returned an empty reply.", file=sys.stderr)
         return 1
 
     # The backend sends live replies through Streamer.bot itself. In Offline
     # test mode it returns a generated preview without sending anything.
     if result.get("offline_mode") is True:
-        print("Offline test mode: Number 5 generated a reply; nothing was sent.", file=sys.stderr)
+        print("Offline test mode: LocalCast AI generated a reply; nothing was sent.", file=sys.stderr)
     else:
-        print("Number 5 sent the reply to Twitch.", file=sys.stderr)
+        print("LocalCast AI sent the reply to Twitch.", file=sys.stderr)
     return 0
 
 
