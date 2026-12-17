@@ -1,3 +1,9 @@
+### December 17, 2026 — Dashboard JavaScript load fix
+
+- [x] Correct the malformed JavaScript declaration separator that blocked the dashboard application script from parsing.
+- [x] Bump the dashboard application asset version to force browsers to retrieve the corrected file.
+- [ ] Runtime acceptance remains outstanding; no browser checks or tests were run.
+
 ### December 17, 2026 — Telemetry Compose mount correction
 
 - [x] Fix the malformed GPU monitor volume declaration that prevented Compose from parsing the telemetry service configuration.
