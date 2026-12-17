@@ -9,9 +9,10 @@ The browser dashboard is served by the Python backend from `web/`. Static assets
 - `assets/css/app.css` — dashboard shell, workspace components, responsive rules and feature-specific presentation.
 - `assets/js/ui-core.js` — shared status and assistive-technology announcement helpers.
 - `assets/js/event-guidance.js` — Streamer.bot event descriptions and default reaction suggestions.
+- `assets/js/settings-search.js` — global settings/workspace search, result ranking, keyboard navigation and direct workspace navigation.
 - `assets/js/app.js` — dashboard controller, API calls, workspace rendering and feature interactions.
 
-Scripts are classic scripts and intentionally load in dependency order: shared helpers, event guidance, then the dashboard controller. This preserves the existing global controller contract while allowing further feature modules to be extracted without changing API or DOM contracts. Docker already copies the complete `web/` directory, so no additional image build instruction is required.
+Scripts are classic scripts and intentionally load in dependency order: shared helpers, event guidance, settings search, then the dashboard controller. The dashboard injects its workspace-navigation callbacks into the independent search module. This preserves the existing global controller contract while allowing further feature modules to be extracted without changing API or DOM contracts. Docker already copies the complete `web/` directory, so no additional image build instruction is required.
 
 ## UI-02 stylesheet consolidation record
 
