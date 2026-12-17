@@ -85,6 +85,29 @@ def test_stable_event_key_supports_nested_ids_and_rejects_unstable_values():
     assert stable_event_key("Twitch", "ChatMessage", {"message": {"text": "hello"}}) is None
 
 
+
+def test_stable_event_key_falls_back_to_timestamp_and_canonical_payload():
+    first = stable_event_key("Twitch", "Follow", {"userName": "Viewer"}, "2026-12-17T12:00:00Z")
+    same = stable_event_key("twitch", "follow", {"userName": "Viewer"}, "2026-12-17T12:00:00Z")
+    different_time = stable_event_key("Twitch", "Follow", {"userName": "Viewer"}, "2026-12-17T12:00:01Z")
+    different_payload = stable_event_key("Twitch", "Follow", {"userName": "Other"}, "2026-12-17T12:00:00Z")
+    assert first
+    assert first == same
+    assert first != different_time
+    assert first != different_payload
+
+
+def test_stable_event_key_does_not_guess_identity_without_id_or_timestamp():
+    assert stable_event_key("Twitch", "Follow", {"userName": "Viewer"}) is None
+    assert stable_event_key("Twitch", "Follow", {"userName": "Viewer"}, True) is None
+    assert stable_event_key("Twitch", "Follow", {"userName": "Viewer"}, float("nan")) is None
+
+
+def test_explicit_provider_id_takes_precedence_over_envelope_fingerprint():
+    first = stable_event_key("Twitch", "Follow", {"eventId": "evt-1"}, "2026-12-17T12:00:00Z")
+    same_id_new_timestamp = stable_event_key("Twitch", "Follow", {"eventId": "evt-1"}, "2026-12-17T12:01:00Z")
+    assert first == same_id_new_timestamp
+
 def test_event_reaction_guidance_is_source_and_event_specific():
     follow = event_reaction_guidance("Twitch", "ChannelFollow")
     assert "Twitch follow event" in follow
