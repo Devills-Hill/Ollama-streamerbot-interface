@@ -13,6 +13,11 @@ This release is under development on `develop`. It is not a production release u
 - Read-only Streamer.bot command/trigger discovery, capability status and evidence-gated support reporting.
 - Privacy-safe aggregate response outcome, latency, system-load and container-memory analytics. GPU and llama-server per-process utilisation are shown as unavailable when the backend cannot read trustworthy telemetry.
 - Staged host-side backend updates with a verified pre-update checkpoint, retained previous image, health check, automatic rollback and an explicit `./docker-deploy.sh --recover` path from the stable `main` checkout for interrupted updates.
+- Continued production headless-runtime decomposition into pure event, chat identity/payload, stream-context, transcript and bounded-setting policies while keeping mutable state, locks, persistence and delivery orchestration in the runtime.
+- Added privacy and behaviour contracts for extracted runtime policies; these have been authored but remain unexecuted during the development-only phase.
+- Repaired the backend Docker source-copy dependency list for the production runtime, including its transitive chat-routing dependency.
+- Standardised consequential dashboard confirmations with an accessible shared dialog, added explicit viewer-memory deletion confirmation, and improved accessible names/status announcements across workspaces.
+- Clarified that companion identity is owner-defined in the setup wizard and character editor.
 
 ### Compatibility and upgrade notes
 
