@@ -2915,3 +2915,8 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 - [x] Replace obsolete bundled-character/film-memory steps in the development verification guide with checks for the owner-configured companion profile, supported personality presets and persistence boundaries.
 - [x] Update the active non-blocking model-quality roadmap wording to evaluate the configured companion profile rather than the retired prototype identity.
 - [x] Add an unexecuted documentation contract to prevent the retired verification recipe from returning. No tests, builds, browser checks or deployments were run.
+
+### December 17, 2026 — Defensive event-guidance input handling
+
+- [x] Normalize missing or non-string event names before generating default event descriptions or reaction guidance, preventing malformed/partial discovery data from throwing during UI rendering.
+- [x] Add an unexecuted UI source contract for the input normalization. No tests, builds, browser checks or deployments were run.
