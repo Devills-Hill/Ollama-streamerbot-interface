@@ -1,3 +1,9 @@
+### December 17, 2026 — Redact selected GPU identifiers from diagnostics
+
+- [x] Diagnostics now expose only allowlisted inference tuning fields, not raw desired/applied settings containing GPU UUIDs.
+- [x] Added regression assertions for both desired and applied UUID redaction.
+- [ ] Run diagnostics tests and inspect a real report. See ROADMAP_V1.1.md. No GitHub Actions used.
+
 ### December 17, 2026 — Harden diagnostics audit reads and runtime counters
 
 - [x] The canonical V1.1 diagnostics now read a bounded 256 KiB audit-log tail through a no-follow regular-file descriptor and filter oversized/malformed records.
