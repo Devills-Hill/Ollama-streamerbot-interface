@@ -187,3 +187,8 @@ These controls are saved as desired settings and take effect only after the infe
 ### V1.2 per-model inference ownership and inheritance
 
 The **Models & hardware → Model inference overrides** panel is the sole editor for model-specific temperature, Top P, Top K, repeat penalty, context target, maximum generated tokens and inference timeout. Blank fields inherit the corresponding global value; clearing overrides restores inheritance. These values affect the selected model on the next inference. The **Models & hardware → Hardware & inference settings** panel remains the sole editor for server-wide backend/device allocation, CPU threads, GPU layers, context capacity and parallel slots; changing those settings requires the controlled llama.cpp apply. The model-specific context value is bounded by GGUF metadata and does not replace server-wide context allocation.
+
+
+### V1.2 permission editor save state
+
+Safety & permissions → Central permissions and outbound controls is the sole editor for the six master permission switches. Edits are local until saved; the panel identifies unsaved changes, prevents accidental refresh-discard without confirmation, retains edits after failed saves/reads, and confirms a successful save with a fresh read of effective permissions. Event-specific selectors, action allowlist details, Offline Test Mode and Emergency Stop remain owned by their dedicated panels.
