@@ -1,3 +1,5 @@
+> December 17, 2026 v1.1 model workflow refinement: make repository search/inspection outcomes explicit, isolate download-status failures from repository inspection, explain the disabled cancel action and remove a duplicate nested download heading. Browser/API acceptance remains deferred; see [ROADMAP_UI.md](ROADMAP_UI.md).
+
 > December 17, 2026 frontend cache follow-up: increment the shared dashboard asset version after the latest accessibility HTML/CSS/JavaScript edits so all updated assets receive fresh URLs. Browser cache behaviour remains unverified.
 
 > December 17, 2026 event accessibility follow-up: each disabled React checkbox now references its visible Listen/On dependency explanation through a unique `aria-describedby` target. Screen-reader and browser acceptance remain deferred. See [ROADMAP_UI.md](ROADMAP_UI.md).
