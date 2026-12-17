@@ -1,3 +1,5 @@
+> December 17, 2026 V1.2 navigation update: removed the redundant Overview sidebar category, moved Setup & recovery into Monitoring & maintenance, and added the installed application version beneath the sidebar brand using the existing update-status response. Static source change only; browser/runtime validation remains deferred.
+
 > December 17, 2026 v1.1 source/roadmap reconciliation: stylesheet and module boundaries are documented accurately in `web/ASSETS.md`; old bootstrap/sidebar/navigation generations are removed, while remaining selector variants are intentional state/breakpoint/component overrides. The static control-label inventory and active documentation/compatibility audit are complete. Browser, keyboard/screen-reader, contrast, runtime, fresh-install, upgrade, backup/restore and operator acceptance remain deferred. See [ROADMAP_V1.1.md](ROADMAP_V1.1.md).
 
 > December 17, 2026 v1.1 source closure: the dashboard now separates live telemetry, model management and Streamer.bot event subscriptions into dedicated JS modules alongside the existing UI, event-guidance and settings-search modules. The CSS source cleanup, active documentation/branding audit, compatibility identifier inventory and static HTML label audit are complete. Remaining v1.1 work is validation and operator acceptance; see [ROADMAP_V1.1.md](ROADMAP_V1.1.md).
@@ -22,7 +24,7 @@
 
 ## 1. Navigation and information architecture
 
-- [ ] Reorganise primary navigation around user goals rather than internal implementation details.
+- [x] Reorganise primary navigation around user goals rather than internal implementation details (initial pass: removed the redundant Overview category and moved Setup & recovery into Monitoring & maintenance).
   - [ ] Overview — operational dashboard and current system health.
   - [ ] Companion — character card, personality, behaviour, memory and response style.
   - [ ] Stream — Streamer.bot, OBS, events, reactions and guarded actions.
