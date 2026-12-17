@@ -18,17 +18,18 @@ window.LocalCastEventSubscriptions = (() => {
 /* Compact, native disclosure controls for the Streamer.bot tab. */
 function getHiddenEventCategories(){try{const value=JSON.parse(localStorage.getItem(EVENT_CATEGORY_VISIBILITY_KEY)||"[]");return new Set(Array.isArray(value)?value.filter(item=>typeof item==="string"):[])}catch(e){return new Set()}}
 function renderCategoryVisibility(){
- const root=$("event-category-visibility");if(!root)return;root.innerHTML="";
+ const root=$("event-category-visibility");if(!root)return;const fragment=document.createDocumentFragment();
  const categories=Object.keys(streamerBotEventCatalog||{}).sort((a,b)=>a.localeCompare(b));
- if(!categories.length){announceStatus("event-category-visibility-status","No categories discovered yet. Connect Streamer.bot and refresh capabilities.");return}
+ if(!categories.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="No categories discovered yet. Connect Streamer.bot and refresh capabilities.";fragment.appendChild(empty);root.replaceChildren(fragment);announceStatus("event-category-visibility-status","No categories discovered yet. Connect Streamer.bot and refresh capabilities.");return}
  const hidden=getHiddenEventCategories();
  categories.forEach(function(category){
   const label=document.createElement("label");label.className="card";label.style.cssText="display:flex;align-items:center;gap:10px;margin:0;padding:12px";
   const checkbox=document.createElement("input");checkbox.type="checkbox";checkbox.style.cssText="width:auto;margin:0";checkbox.checked=!hidden.has(category);
   const name=document.createElement("span");name.textContent=category+" — "+(checkbox.checked?"Shown":"Hidden");
   checkbox.addEventListener("change",function(){const next=getHiddenEventCategories();if(checkbox.checked)next.delete(category);else next.add(category);try{localStorage.setItem(EVENT_CATEGORY_VISIBILITY_KEY,JSON.stringify(Array.from(next)))}catch(e){}name.textContent=category+" — "+(checkbox.checked?"Shown":"Hidden");renderSubscriptions();});
-  label.append(checkbox,name);root.appendChild(label);
+  label.append(checkbox,name);fragment.appendChild(label);
  });
+ root.replaceChildren(fragment);
  announceStatus("event-category-visibility-status",categories.length+" categories discovered. Checked categories are shown in the event subscription selector.");
 }
 
