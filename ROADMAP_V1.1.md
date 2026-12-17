@@ -1,3 +1,8 @@
+### December 17, 2026 — Telemetry mount syntax fix
+
+- [x] Split the GPU telemetry output and read-only host `/proc` bind mounts into separate valid Compose volume entries.
+- [ ] Runtime acceptance remains outstanding; no tests, builds or Compose validation were run.
+
 ### December 17, 2026 — CPU and DRAM monitoring
 
 - [x] Extend the isolated host telemetry monitor to report CPU utilisation and DRAM usage once per second.
