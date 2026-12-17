@@ -1681,3 +1681,10 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Keep GPU telemetry visible but outside live announcements.
 - [x] Disable CUDA mode until supported GPU discovery and explain disabled/automatic states.
 - [x] Add source contracts; execution and browser acceptance remain pending.
+
+### December 17, 2026 — Production runtime decomposition boundary
+
+- [x] Complete the planned deterministic policy extraction from the production headless runtime: event interpretation, chat parsing/identity/triggering, stream context, transcript shaping, connection classification, lifecycle reset, bounded settings and proactive eligibility.
+- [x] Retire the separate legacy runtime and migrate its remaining policy contracts.
+- [x] Deliberately retain session state, generations, caches, locks, queues, secure file operations, network I/O, inference and outbound delivery in headless_runtime.py to preserve lifecycle and concurrency ownership.
+- [x] No further mechanical runtime decomposition is planned; future extraction requires a distinct pure policy and an explicit contract. Testing and runtime acceptance remain pending.
