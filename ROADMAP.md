@@ -1,3 +1,9 @@
+### December 17, 2026 — Read model selection through the dashboard's storage contract
+
+- [x] Make the host inference-apply helper call the backend's canonical `current_model_selection()` function instead of assuming the selection file lives at a hard-coded `/data/model-selection.json` path.
+- [x] Keep GGUF path validation and the existing environment-file fallback; stop suppressing Python stderr so any future backend-side failure is actionable.
+- [ ] Operator acceptance remains outstanding: rerun the host apply helper and confirm the selected model is found and the requested context is passed to llama.cpp. No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Make inference apply pass the saved context directly to llama.cpp
 
 - [x] Generate a Compose override with an explicit llama.cpp command containing the validated model path, context size, CPU threads, parallel slots and GPU-layer count. Do not rely on ambient environment-file interpolation for live inference settings.
