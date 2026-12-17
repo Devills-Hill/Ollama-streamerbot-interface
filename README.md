@@ -80,6 +80,8 @@ GPU inference is configurable. LocalCast AI discovers host GPUs by UUID and lets
 
    Use the address that is reachable **from inside the backend container**. For a Windows VM on the libvirt default network, the example address is `192.168.122.17`; replace it if your VM has a different address. If Streamer.bot WebSocket authentication is enabled, set `STREAMERBOT_PASSWORD` in `.env`. Do not put this password in a public screenshot, issue or chat message.
 
+    To recover the current live/offline state when LocalCast AI starts after a stream is already underway, optionally configure OBS WebSocket v5 in the same `.env`: set `OBS_WEBSOCKET_HOST` to the OBS machine address reachable from the backend container (often `host.docker.internal` when OBS runs on the Docker host), `OBS_WEBSOCKET_PORT=4455`, and `OBS_WEBSOCKET_PASSWORD` to the OBS WebSocket server password. Enable OBS WebSocket in OBS and allow connections from the Docker host/network. Keep the password private. When this provider is not configured or cannot be reached, stream state remains explicitly unknown until a Streamer.bot lifecycle event arrives.
+
 5. Start the deployment:
 
    ```bash
