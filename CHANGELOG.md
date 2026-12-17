@@ -1,3 +1,7 @@
+## Unreleased — v1.1 static UI contract audit
+
+- Reconciled the current static DOM/controller references and stylesheet cascade inventory in `web/ASSETS.md`; no duplicate IDs, unresolved static descriptions, missing direct controller IDs or exact duplicate CSS rules remain. Responsive, generated-DOM, keyboard, contrast and screen-reader acceptance remains deferred.
+
 ## Unreleased — v1.1 bounded viewer-memory results
 
 - Long viewer profile records, conversation timelines and fact/provenance results now use named, keyboard-focusable scroll regions with visible focus styling, reducing full-page scroll length.
