@@ -1535,3 +1535,11 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Enable production replies to explicit replies-to-bot as well as exact @mentions, reusing the existing trigger policy.
 - [x] Preserve runtime ownership of privacy, session, transcript and queue side effects; add unexecuted identity contracts.
 - [ ] Continue production runtime decomposition and legacy identity cleanup. Validation remains postponed.
+
+### December 17, 2026 — Legacy identity and persona cleanup
+
+- [x] Replace the hard-coded default character identity with an owner-defined companion profile and remove fixed legacy identity wording from production runtime and API surfaces.
+- [x] Set the neutral `Balanced companion` preset as default; map existing saved `Johnny 5-inspired` values to it during settings load so upgrades retain valid settings.
+- [x] Update command-client naming while preserving legacy API environment-variable aliases and upgrade-sensitive infrastructure identifiers.
+- [x] Add/update unexecuted contracts for profile defaults, preset migration and setup overview.
+- [ ] Continue compatibility-reference audit. Validation remains postponed.
