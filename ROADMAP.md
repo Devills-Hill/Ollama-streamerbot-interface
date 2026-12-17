@@ -2718,7 +2718,7 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 - [x] Retire the unused 2,000+ line `streamerbot_ai.py` compatibility runtime; retain only a clear retired-entrypoint notice. The supported runtime remains `webapp.py` plus `headless_runtime.py`.
 - [x] Remove the obsolete legacy lifecycle test suite after confirming its production lifecycle scenarios are covered by the headless runtime contract suite; remove remaining test imports of the retired class.
 - [x] Move event classification, privacy-safe event summaries, chat eligibility, reply targeting and event tally contracts onto their dedicated pure policy modules.
-- [x] Extract owner-authored community milestone validation/activation into `community_milestone_policy.py` with unexecuted contracts.
+- [x] Remove the orphaned community-milestone setting and stale tests: no production runtime, API or dashboard consumed this unsupported compatibility-only surface.
 - [x] Reuse the shared word-aware chat chunker in the headless runtime and include `chat_message_utils.py` in the Docker image.
 - [x] Update the README to describe the retired entrypoint accurately; preserve one-time settings/model migration and legacy Docker data identifiers.
 - [ ] Complete the non-destructive Docker container/volume naming migration design and careful CSS cascade consolidation. All automated validation, builds, browser acceptance and deployment remain postponed.
