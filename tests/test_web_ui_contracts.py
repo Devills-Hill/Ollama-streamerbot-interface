@@ -229,7 +229,7 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn('dependencyHelp.textContent="Turn on Listen to enable React for this event."', self.html)
         self.assertIn('dependencyHelp.hidden=checkbox.checked', self.html)
         self.assertIn('responseCheckbox.addEventListener("change",function(){reactionConfig.hidden=!(checkbox.checked&&responseCheckbox.checked)})', self.html)
-        self.assertIn('responseCheckbox.disabled=!checkbox.checked;reactionConfig.hidden=!(checkbox.checked&&responseCheckbox.checked)', self.html)
+        self.assertIn('responseCheckbox.disabled=!checkbox.checked;dependencyHelp.hidden=checkbox.checked;reactionConfig.hidden=!(checkbox.checked&&responseCheckbox.checked)', self.html)
         self.assertIn("Existing React choices and guidance are preserved when listening is turned off.", self.html)
         self.assertIn('responseHeading.title="Allow an AI response after this event is received. Requires On."', self.html)
         self.assertIn('How should the bot react to this event?', self.html)
