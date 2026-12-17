@@ -572,3 +572,9 @@
 - [x] Establish one final desktop header rule: fixed top banner at 68px, with main content beginning immediately below it and no duplicate top margin.
 - [x] Restore normal in-flow header positioning on compact screens; show the brand and stack the LAN notice and search without the desktop sidebar offset.
 - [ ] Browser-check real search queries, result selection/navigation, empty results, fixed-header scrolling and desktop/tablet/mobile spacing. No tests, builds, browser checks, deployments or GitHub Actions were run.
+
+### December 17, 2026 — Dedicated connection settings page
+
+- [x] Add a dedicated System → Connection settings workspace containing both Streamer.bot WebSocket/chat identity settings and OBS WebSocket host, port, password and connection controls.
+- [x] Remove the duplicate/hidden-away connection configuration from Events & reactions and All settings; leave event subscriptions and the general settings inventory focused on their own tasks.
+- [ ] Browser, keyboard, responsive and live connection acceptance remain postponed. No tests, builds, browser checks, deployments or GitHub Actions were run.
