@@ -104,10 +104,12 @@
 ### December 17, 2026 — Dashboard header spacing and settings-search dropdown
 
 - [x] Fix the empty search-results panel appearing while the settings search is idle. The results container now explicitly honours its hidden state despite the shared grid display rule.
+- [x] Strengthen search indexing to include explicit and wrapping labels, accessible names, titles, placeholders, control text, IDs, workspace names and described-by text; include buttons and other useful controls.
 - [x] Anchor the results dropdown to the search field itself and size it to that field rather than positioning it against the full viewport.
 - [x] Let the LAN access warning flex across the available header space while keeping the search field consistently aligned at the right.
 - [x] Add source-level UI contract coverage for the hidden dropdown and header flex/anchoring rules.
-- [ ] Browser-check the authenticated header at desktop, tablet and mobile widths, including focused search results and long LAN warning text. No tests, builds, deployment or GitHub Actions run.
+- [x] Add keyboard result navigation (Arrow Down) and Escape-to-clear; ensure the dropdown is a single-column, high-stacking-context list with wrapped labels.
+- [ ] Browser-check actual search results, selection/navigation, no-result feedback and the authenticated header at desktop, tablet and mobile widths, including long LAN warning text. No tests, builds, deployment or GitHub Actions run.
 
 ## Coordinated UI implementation pass — 2026-12-17
 
