@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from diagnostics import build_diagnostics
+from diagnostics import build_diagnostics, _recent_audit_events
 
 
 class DiagnosticsTests(unittest.TestCase):
@@ -104,6 +104,32 @@ class DiagnosticsTests(unittest.TestCase):
             )
             self.assertEqual(result["overall"], "healthy")
             self.assertEqual(result["warnings"], [])
+
+
+    def test_recent_audit_events_reads_only_the_bounded_tail(self):
+        with tempfile.TemporaryDirectory() as directory:
+            audit = Path(directory) / "audit.jsonl"
+            records = [
+                json.dumps({"timestamp": f"2026-12-17T00:00:{i:02d}Z", "event": f"event_{i}"})
+                for i in range(12)
+            ]
+            audit.write_text("\\n".join(records) + "\\n", encoding="utf-8")
+            result = _recent_audit_events(audit, limit=20, max_bytes=180)
+            self.assertTrue(result)
+            self.assertEqual(result[-1]["event"], "event_11")
+            self.assertNotIn("event_0", [item["event"] for item in result])
+
+    def test_recent_audit_events_rejects_symlinked_audit_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            target = root / "private.jsonl"
+            target.write_text(json.dumps({"event": "must_not_be_read"}) + "\\n", encoding="utf-8")
+            link = root / "audit.jsonl"
+            try:
+                link.symlink_to(target)
+            except (OSError, NotImplementedError):
+                self.skipTest("Symlinks are unavailable on this platform")
+            self.assertEqual(_recent_audit_events(link), [])
 
 
 if __name__ == "__main__":
