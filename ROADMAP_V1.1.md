@@ -1745,3 +1745,9 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 
 - [x] Make the Listen → React dependency visible next to each event while Listen is off, and synchronise the explanation when Listen changes.
 - [x] Add an unexecuted dashboard source contract; browser and automated validation remain postponed.
+
+### December 17, 2026 — Historical source-audit retirement correction
+
+- [x] Correct the source-audit banner to identify `streamerbot_ai.py` as notice-only and the old runtime/test migration as complete.
+- [x] Add source-contract coverage and reconcile superseded compatibility-retirement checklist entries.
+- [ ] Complete the broader historical-documentation and internal compatibility-key audit. Validation remains postponed.
