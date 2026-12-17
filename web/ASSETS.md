@@ -33,3 +33,5 @@ Scripts are classic scripts and intentionally load in dependency order: shared h
 - Events & reactions provides event/source search, source filtering, enabled-only filtering and source-scoped Listen to all / Stop all actions. Bulk actions are confirmed and modify only On (listening); they do not enable or disable React or alter reaction guidance.
 
 - Dashboard status rendering: ID-addressed status updates use the shared `LocalCastUI.announce` path through the controller helper; event-catalog filter/bulk-action and connection-state updates use the same path. Announcement updates set `role=status`, polite live-region behaviour and atomic output. Rapid model-download progress and GPU telemetry are intentionally not added to this announcement path.
+
+- Follow-up token pass: replace 16 remaining occurrences of existing shared accent, status and surface colour literals with their identical `--ui-*` token references. This preserves the original colour values and all rule order/specificity; differing selector override blocks remain unchanged.
