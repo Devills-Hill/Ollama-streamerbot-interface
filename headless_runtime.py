@@ -1174,17 +1174,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
 
     @staticmethod
     def _chat_chunks(message: str, limit: int = 450) -> list[str]:
-        remaining = str(message or "").strip()
-        chunks = []
-        while len(remaining) > limit:
-            boundary = remaining.rfind(" ", 0, limit + 1)
-            if boundary <= 0:
-                boundary = limit
-            chunks.append(remaining[:boundary].strip())
-            remaining = remaining[boundary:].strip()
-        if remaining:
-            chunks.append(remaining)
-        return chunks
+        return split_chat_message_chunks(message, max_chars=limit)
 
     @staticmethod
     def _stable_event_key(source: str, event_type: str, data: dict[str, Any]) -> str | None:
