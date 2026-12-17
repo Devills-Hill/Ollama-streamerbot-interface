@@ -160,10 +160,7 @@ def stable_event_key(
 
 
 def event_reaction_cooldown_key(source: str, event_type: str) -> str:
-    """Group warning/start variants of one ad break under a shared cooldown key."""
-    name = re.sub(r"[^a-z0-9]", "", str(event_type or "").casefold())
-    if any(token in name for token in ("adbreak", "commercial", "adstarted")):
-        return f"{str(source or '').casefold()}/adbreak"
+    """Return an independent cooldown identity for this exact source/event pair."""
     return f"{str(source or '').casefold()}/{str(event_type or '').casefold()}"
 
 
