@@ -1,3 +1,9 @@
+### December 17, 2026 — Clarify empty workspace states
+
+- [x] Add explicit empty states for no viewer digests, no discovered capabilities and no supported settings/no filter matches.
+- [x] Refresh assets to `20261217-49`.
+- [ ] Browser and screen-reader acceptance remains deferred; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 17, 2026 — Prevent destructive hardware refreshes
 
 - [x] Preserve unsaved inference mode, GPU UUID, CPU thread, GPU layer, context and parallel-slot edits when hardware detection is refreshed; successful save explicitly reloads the saved desired values.
