@@ -8,6 +8,7 @@ from headless_event_policy import (
     stable_event_key,
     event_reaction_guidance,
     event_reaction_cooldown_key,
+    event_reaction_cooldown_seconds,
 )
 
 
@@ -107,6 +108,33 @@ def test_explicit_provider_id_takes_precedence_over_envelope_fingerprint():
     first = stable_event_key("Twitch", "Follow", {"eventId": "evt-1"}, "2026-12-17T12:00:00Z")
     same_id_new_timestamp = stable_event_key("Twitch", "Follow", {"eventId": "evt-1"}, "2026-12-17T12:01:00Z")
     assert first == same_id_new_timestamp
+
+def test_event_reaction_cooldown_seconds_defaults_to_zero_and_matches_case_insensitively():
+    assert event_reaction_cooldown_seconds({}, "Twitch", "Raid") == 0
+    assert event_reaction_cooldown_seconds({
+        "event_reaction_cooldowns_json": '{"twitch":{"raid":45}}',
+    }, "Twitch", "Raid") == 45
+
+
+def test_event_reaction_cooldown_seconds_accepts_zero_and_numeric_strings():
+    assert event_reaction_cooldown_seconds({
+        "event_reaction_cooldowns_json": {"Twitch": {"Raid": 0}},
+    }, "Twitch", "Raid") == 0
+    assert event_reaction_cooldown_seconds({
+        "event_reaction_cooldowns_json": {"Twitch": {"Raid": "30"}},
+    }, "Twitch", "Raid") == 30
+
+
+def test_event_reaction_cooldown_seconds_fails_closed_for_invalid_values():
+    invalid = (True, -1, 86401, 2.5, "2.5", "invalid", None)
+    for value in invalid:
+        assert event_reaction_cooldown_seconds({
+            "event_reaction_cooldowns_json": {"Twitch": {"Raid": value}},
+        }, "Twitch", "Raid") == 0
+    assert event_reaction_cooldown_seconds({
+        "event_reaction_cooldowns_json": "{not-json",
+    }, "Twitch", "Raid") == 0
+
 
 def test_event_reaction_guidance_is_source_and_event_specific():
     follow = event_reaction_guidance("Twitch", "ChannelFollow")
