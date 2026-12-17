@@ -8,9 +8,9 @@ window.LocalCastDashboardLive = (() => {
   if(!gpuRoot)return;
   const metricKeys=["utilization_gpu_pct","memory_used_mb","memory_total_mb","temperature_c","power_draw_w"];
   const validMetric=value=>value===null||Number.isFinite(value);
-  const system=telemetry&&telemetry.system;
-  if(!telemetry||typeof telemetry!=="object"||!Array.isArray(telemetry.gpus)||!system||typeof system!=="object"||
-    ["cpu_utilization_pct","memory_utilization_pct","memory_used_mb","memory_total_mb"].some(key=>!validMetric(system[key]))||
+  const system=telemetry&&telemetry.system&&typeof telemetry.system==="object"?telemetry.system:{};
+  if(!telemetry||typeof telemetry!=="object"||!Array.isArray(telemetry.gpus)||
+    ["cpu_utilization_pct","memory_utilization_pct","memory_used_mb","memory_total_mb"].some(key=>system[key]!==undefined&&!validMetric(system[key]))||
     telemetry.gpus.some(gpu=>!gpu||typeof gpu.uuid!=="string"||!gpu.uuid||metricKeys.some(key=>!validMetric(gpu[key]))||
       (gpu.name!==undefined&&gpu.name!==null&&typeof gpu.name!=="string")||
       (gpu.telemetry_status!==undefined&&typeof gpu.telemetry_status!=="string"))||
