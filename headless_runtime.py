@@ -31,6 +31,11 @@ from usage_analytics import (record_action, record_chat_output, record_chat_rece
 from character_profile import build_character_guidance, read_character_profile
 from model_parameters import apply_model_parameters
 from headless_stream_lifecycle import reset_stream_context as reset_headless_stream_context
+from headless_chat_history import (
+    build_chat_history_entry,
+    chat_history_policy,
+    decode_chat_history_tail,
+)
 from headless_stream_context import extract_stream_topics
 from headless_connection_policy import evaluate_connection_status
 from headless_event_policy import (
@@ -118,16 +123,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
 
     @staticmethod
     def _chat_history_policy() -> tuple[int, int]:
-        """Return bounded transcript rotation size and inactivity retention days."""
-        try:
-            max_bytes = int(os.environ.get("CHAT_HISTORY_MAX_BYTES", str(10 * 1024 * 1024)))
-        except (TypeError, ValueError):
-            max_bytes = 10 * 1024 * 1024
-        try:
-            retention_days = int(os.environ.get("CHAT_HISTORY_RETENTION_DAYS", "0"))
-        except (TypeError, ValueError):
-            retention_days = 0
-        return min(max(max_bytes, 1024 * 1024), 100 * 1024 * 1024), min(max(retention_days, 0), 3650)
+        return chat_history_policy()
 
     def _maintain_chat_history(self, incoming_bytes: int = 0) -> None:
         """Expire old transcript segments and rotate one bounded backup without following symlinks."""
@@ -190,15 +186,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                         os.close(fd)
             except OSError:
                 continue
-            for line in tail.decode("utf-8", errors="replace").splitlines():
-                try:
-                    item = json.loads(line)
-                except (TypeError, ValueError):
-                    continue
-                role = item.get("role") if isinstance(item, dict) else None
-                content = item.get("content") if isinstance(item, dict) else None
-                if role in {"user", "assistant"} and isinstance(content, str) and content:
-                    history.append({"role": role, "content": content[:1000]})
+            history.extend(decode_chat_history_tail(tail, limit))
         return history[-limit:]
 
     def _record_chat_message(
@@ -206,15 +194,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         *, persist: bool = True,
     ) -> None:
         """Append one public chat line to the persistent transcript and prompt tail."""
-        if role not in {"user", "assistant"} or not message.strip():
+        entry = build_chat_history_entry(role, username, login, message, time.time())
+        if entry is None:
             return
-        entry = {
-            "timestamp": time.time(),
-            "role": role,
-            "username": str(username or "")[:100],
-            "login": str(login or "")[:100],
-            "content": (f"{username}: {message}" if role == "user" else message)[:1000],
-        }
         encoded = (json.dumps(entry, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
         with self._lock:
             if generation != self.session_generation:
