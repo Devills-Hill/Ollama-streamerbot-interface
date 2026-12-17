@@ -16,7 +16,7 @@ This document is the review reference for the dashboard's supported configuratio
 | `chat_output_enabled` | Permissions | boolean | Central permissions |
 | `inference_timeout` | Inference | number | Models & hardware → Hardware & inference settings; 5–120 seconds |
 | `model` | Model | text | Models & hardware → Downloaded models / selected llama.cpp model |
-| `custom_instructions` | Character | text | Companion/Companion; owner instructions remain subordinate to protected identity and safety |
+| `custom_instructions` | Character guidance | text | Stream → Events & reactions; the current canonical editor groups this owner-written guidance with event behaviour controls. Core identity and safety rules remain protected. |
 | `personality_state` | Personality | enum | Companion → Personality controls |
 | `personality_preset` | Personality | enum | Companion → Personality controls |
 | `personality_intensity` | Personality | integer | Companion → Personality controls; 0–100 |
@@ -37,21 +37,21 @@ This document is the review reference for the dashboard's supported configuratio
 | `context_messages` | Conversation context | integer | System → Advanced settings; 0–200 |
 | `max_pending_replies` | Queue | integer | System → Advanced settings; 1–1000 |
 | `deduplicate_events` | Streamer.bot events | boolean | Event controls |
-| `event_dedup_window_seconds` | Streamer.bot events | integer | System → Advanced settings; 1–3600 |
+| `event_dedup_window_seconds` | Event deduplication | integer | Stream → Events & reactions; 1–3600. |
 | `stream_memory_enabled` | Stream memory | boolean | Companion → Viewer memory |
-| `stream_memory_max_topics` | Stream memory | integer | Companion → Viewer memory; 1–50 |
+| `stream_memory_max_topics` | Stream memory | integer | Stream → Events & reactions; 1–50 temporary topic summaries for the current stream. |
 | `event_reactions_enabled` | Event reactions | boolean | Central Permissions is the canonical master enable/disable control; Stream → Events & reactions configures individual event subscriptions |
 | `offline_mode` | Offline testing | boolean | Safety & permissions → Offline Test Mode; suppresses outbound chat/actions while retaining local preview |
-| `event_reaction_cooldown_seconds` | Event reactions | integer | System → Advanced settings; 1–86400 |
-| `event_reaction_max_per_hour` | Event reactions | integer | System → Advanced settings; 0–60 |
-| `proactive_quiet_period_seconds` | Proactive behaviour | integer | System → Advanced settings; 60–86400 |
-| `proactive_cooldown_seconds` | Proactive behaviour | integer | System → Advanced settings; 60–86400 |
-| `proactive_max_per_hour` | Proactive behaviour | integer | System → Advanced settings; 0–12 |
+| `event_reaction_cooldown_seconds` | Event reactions | integer | Stream → Events & reactions; 1–86400. |
+| `event_reaction_max_per_hour` | Event reactions | integer | Stream → Events & reactions; 0–60. |
+| `proactive_quiet_period_seconds` | Proactive behaviour | integer | Stream → Events & reactions; 60–86400. |
+| `proactive_cooldown_seconds` | Proactive behaviour | integer | Stream → Events & reactions; 60–86400. |
+| `proactive_max_per_hour` | Proactive behaviour | integer | Stream → Events & reactions; 0–12. |
 | `viewer_memory_enabled` | Viewer memory | boolean | Companion → Viewer memory |
-| `viewer_memory_retention_days` | Viewer memory | integer | Companion → Viewer memory; 0–3650 |
+| `viewer_memory_retention_days` | Viewer memory retention | integer | Stream → Events & reactions; retention policy is currently edited alongside stream/event behaviour controls. |
 | `action_execution_enabled` | External actions | boolean | Central Permissions; disabled by default |
 | `action_allowlist_json` | External actions | JSON string | Read-only in advanced inventory; managed through discovered-action add/remove controls in Stream → Guarded actions |
-| `action_cooldown_seconds` | External actions | integer | System → Advanced settings; 1–3600 |
+| `action_cooldown_seconds` | External actions | integer | Stream → Guarded actions; 1–3600. |
 | `proactive_enabled` | Proactive behaviour | boolean | Central Permissions is the canonical enable/disable control; Companion → Personality controls behaviour style only |
 | `usage_analytics_enabled` | Analytics/privacy | boolean | System analytics; opt-in and off by default |
 
