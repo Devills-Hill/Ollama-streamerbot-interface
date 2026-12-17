@@ -1215,17 +1215,17 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 
 ### December 17, 2026 — Legacy desktop/Tkinter retirement
 
-- [x] Disable the old Tkinter application launch path with an explicit retirement message.
+- [x] Remove the Tkinter GUI implementation, tooltip widget, desktop window class and all Tkinter imports/shims; direct execution of the remaining compatibility module exits with an explicit retirement message.
 - [x] Remove the obsolete Linux desktop installer and its Tkinter/local-venv setup flow.
 - [x] Keep Tkinter out of the production Docker image and Python runtime requirements.
 - [x] Review and retain the one-time, source-preserving desktop settings/model importer; it replaces the destination settings file, so existing Docker data must be backed up first. Remove obsolete fixed-GPU instructions and the former hard-coded login fallback.
 - [x] Document the supported Docker-only application and the retained one-time migration path.
-- [ ] Migrate tests/domain helpers off `streamerbot_ai.py`, then remove the compatibility module, Tkinter shim and all window/widget code.
+- [ ] Migrate tests/domain helpers off `streamerbot_ai.py`, then remove the remaining headless compatibility module.
 - [x] Add source-level retirement regression coverage for the installer, launcher, Docker entrypoint and retained migration path; tests have not been run.
 - [ ] Finish the repository-wide stale-reference audit and migrate historical documentation where appropriate.
 - [x] Preserve persistent Docker volumes and original desktop settings/model files.
 
-**Status:** Desktop launch and installation paths are retired, but the Tkinter source is not yet fully removed. The compatibility module remains temporarily because regression tests still import its domain helpers. `migrate-desktop.sh` remains as a deliberate one-time data-compatibility path; it replaces destination settings and requires a backup of existing Docker data. No tests, builds, deployment or GitHub Actions were run.
+**Status:** The desktop GUI, Tkinter imports and installation paths are removed. The compatibility module remains temporarily as headless code because regression tests still import its domain helpers. `migrate-desktop.sh` remains as a deliberate one-time data-compatibility path; it replaces destination settings and requires a backup of existing Docker data. No tests, builds, deployment or GitHub Actions were run.
 
 ### December 16, 2026 — README documentation overhaul
 
