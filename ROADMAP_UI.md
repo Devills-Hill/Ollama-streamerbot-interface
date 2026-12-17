@@ -1,3 +1,5 @@
+> December 17, 2026 UI-06 setup-control follow-up: completion and reopen actions now have separate accessible explanations tied to preflight readiness/completion; failed preflight refreshes replace stale guidance. Browser and assistive-technology acceptance remains deferred.
+
 > December 17, 2026 UI-07 navigation correction: the desktop and compact sidebar cascades now preserve the semantic `[hidden]` state for workspace sub-navigation; grid styling applies only to visible groups. Browser/responsive acceptance remains deferred.
 
 > December 17, 2026 UI status reconciliation: the earlier source-closure entries describe the state at that time and are superseded by the later UI-04/UI-06/UI-07 follow-ups at the top of this file. Source work remains active for result/validation renderers, keyboard/semantic/contrast coverage, disabled controls, information hierarchy and safe stylesheet consolidation; visual/browser acceptance remains deferred.
