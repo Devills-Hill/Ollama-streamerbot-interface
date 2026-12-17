@@ -1,3 +1,5 @@
+> December 17, 2026 v1.1 setup preview result refinement: add concise live statuses for local inference and offline event-reaction preview progress and outcomes, without announcing full generated output. Browser/assistive-technology acceptance remains deferred; see [ROADMAP_UI.md](ROADMAP_UI.md).
+
 > December 17, 2026 v1.1 viewer-memory status refinement: announce viewer-list counts and timeline loading/empty/error/result counts separately from detailed memory content; expose timeline retrieval with `aria-busy`. Browser/privacy/assistive-technology acceptance remains deferred; see [ROADMAP_UI.md](ROADMAP_UI.md).
 
 > December 17, 2026 v1.1 disabled-control accessibility follow-up: connect runtime start/stop, connection save, emergency-stop and backup actions to their dynamic status explanations via `aria-describedby`. Browser/keyboard/screen-reader acceptance remains deferred; see [ROADMAP_UI.md](ROADMAP_UI.md).
