@@ -1694,3 +1694,11 @@ Profile update, apply and delete now coordinate through the dashboard configurat
 - [x] Route llama readiness updates through the shared non-live status path.
 - [x] Preserve visible GPU telemetry without announcing every polling update.
 - [x] Record responsive category navigation as implemented in source; browser acceptance remains pending.
+
+### December 17, 2026 — Disabled model/setup action guidance
+
+- [x] Link the disabled GGUF download button to its explanation, including private-repository restrictions and active-download state.
+- [x] Link setup completion/reopen actions to the current setup status.
+- [x] Link manual hardware controls to the automatic-tuning/CUDA availability explanation.
+- [x] Add source-contract coverage; no tests or browser checks were run.
+- [ ] Remaining disabled-state, semantic, contrast and keyboard/browser acceptance remains open.
