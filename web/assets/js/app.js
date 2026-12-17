@@ -460,8 +460,8 @@ async function loadViewerFacts(){
 }
 $("facts-load").onclick=loadViewerFacts;
 
-let savedContinuityState=null;
 function currentContinuityState(){return $("character-continuity-text").value}
+let savedContinuityState=currentContinuityState();
 function updateContinuityEditState(){
  const dirty=savedContinuityState!==null&&currentContinuityState()!==savedContinuityState;
  $("continuity-save").disabled=!dirty;
