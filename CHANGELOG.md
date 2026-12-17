@@ -1,3 +1,8 @@
+## Unreleased — v1.1 bounded viewer-memory results
+
+- Long viewer profile records, conversation timelines and fact/provenance results now use named, keyboard-focusable scroll regions with visible focus styling, reducing full-page scroll length.
+- Dashboard asset version: `20261217-47`.
+
 ## Unreleased — v1.1 collapsible viewer digests
 
 - Long-term viewer digests are now grouped in native collapsible sections per viewer, showing each viewer ID and excerpt count while keeping long histories out of the default scroll flow. Expanded sections remain expanded after a successful refresh.
