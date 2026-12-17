@@ -94,7 +94,16 @@ def llama_chat_completion(base_url: str, model: str, messages: list[dict[str, st
         "reasoning_effort": "none",
         "chat_template_kwargs": {"enable_thinking": False},
     }
-    response = requests.post(base_url.rstrip("/") + "/chat/completions",
-                             json=payload, timeout=timeout)
+    endpoint = base_url.rstrip("/") + "/chat/completions"
+    response = requests.post(endpoint, json=payload, timeout=timeout)
+    # llama.cpp builds differ in their support for OpenAI-compatible reasoning
+    # extensions. A 400 is a rejected request (not a completed generation), so
+    # retry once using the portable chat-completions fields before surfacing the
+    # server's actual validation error to the runtime.
+    if response.status_code == 400 and ("reasoning_effort" in payload or "chat_template_kwargs" in payload):
+        compatible_payload = dict(payload)
+        compatible_payload.pop("reasoning_effort", None)
+        compatible_payload.pop("chat_template_kwargs", None)
+        response = requests.post(endpoint, json=compatible_payload, timeout=timeout)
     response.raise_for_status()
     return response.json()
