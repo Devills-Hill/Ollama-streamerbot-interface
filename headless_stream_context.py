@@ -28,3 +28,10 @@ def extract_stream_topics(message: str) -> list[str]:
         token.lower() for token in tokens
         if token[0].islower() and token.lower() not in stopwords
     ))[:8]
+
+
+def sanitize_stream_event_label(source: str, event_type: str) -> tuple[str, str]:
+    """Return bounded source/event labels suitable for ephemeral stream context."""
+    safe_source = re.sub(r"[^a-zA-Z0-9_-]", "", str(source or ""))[:24]
+    safe_type = re.sub(r"[^a-zA-Z0-9_-]", "", str(event_type or ""))[:48]
+    return safe_source, safe_type
