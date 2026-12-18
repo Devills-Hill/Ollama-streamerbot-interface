@@ -1,3 +1,12 @@
+## 2026-12-19 — Cross-workspace responsive layout pass
+
+- Added shared intrinsic-width containment so grids, forms, cards, code and status text cannot force the dashboard wider than its viewport.
+- Refined tablet navigation into a horizontally scrollable primary workspace strip with a full-width submenu region and touch-sized targets.
+- Added compact tablet, phone and narrow-phone layouts for dashboard shell, headers, forms, overview cards, live status grids and action rows.
+- Made technical/data regions safe to inspect with bounded horizontal scrolling rather than overflowing the page.
+- Advanced the application stylesheet cache key to `20261219-01`.
+- Roadmap records the implemented responsive foundation; viewport, keyboard and screen-reader acceptance remains deferred.
+
 ## 2026-12-19 — Complete saved-setting consumption map
 
 - Extended the read-only configuration overview with a server-generated map of every saved setting grouped by its declared next-consumption boundary.
