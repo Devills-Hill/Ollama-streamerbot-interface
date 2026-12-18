@@ -1361,7 +1361,8 @@ $("viewer-delete").onclick=async()=>{
  let deleteRequestSubmitted=false;
  try{
   deleteRequestSubmitted=true;
-  const result=await api("/api/v1/viewers/"+encodeURIComponent(id),{method:"DELETE"});
+  const expected_record=viewerRecordConflictBaseline(savedViewerRecords[id]);
+  const result=await api("/api/v1/viewers/"+encodeURIComponent(id),{method:"DELETE",body:JSON.stringify({expected_record})});
   if(!result||result.success===false)throw new Error("The server did not confirm the deletion.");
   delete savedViewerRecords[id];
   const selector=$("viewer-record-select");
@@ -1374,7 +1375,8 @@ $("viewer-delete").onclick=async()=>{
   if(!deleteRequestSubmitted){announceStatus("viewer-list-status","Viewer record was not deleted; no deletion request was submitted: "+error.message)}
   else{
    const refreshed=await refreshViewers({preserveDraft:true});
-   if(!refreshed)announceStatus("viewer-list-status","Viewer deletion outcome is unknown: "+error.message+" The saved viewer list could not be refreshed. Refresh and inspect it before retrying; associated memory deletion is not independently verified.");
+   if(error.status===409)announceStatus("viewer-list-status","Deletion was rejected because this viewer's saved notes changed. The latest viewer list was reloaded; no deletion was applied. Review the current profile before trying again.");
+   else if(!refreshed)announceStatus("viewer-list-status","Viewer deletion outcome is unknown: "+error.message+" The saved viewer list could not be refreshed. Refresh and inspect it before retrying; associated memory deletion is not independently verified.");
    else if(!Object.prototype.hasOwnProperty.call(savedViewerRecords,id))announceStatus("viewer-list-status","The deletion request was submitted but its response was not confirmed: "+error.message+" Twitch user "+id+" is absent from the refreshed viewer-profile list. This confirms list absence only; associated viewer-memory deletion and separate conversation/digest retention are not independently verified.");
    else announceStatus("viewer-list-status","The deletion request was submitted but its response was not confirmed: "+error.message+" Twitch user "+id+" remains in the refreshed viewer-profile list. Inspect the record and associated memory before retrying.");
   }
