@@ -978,6 +978,7 @@ for(const id of ["deduplicate-events","event-dedup-window","stream-memory-max-to
  $(id).addEventListener("change",()=>updateStreamBehaviourSaveState());
 }
 $("save-streamerbot-event-settings").onclick=async()=>{
+ if(streamEventSaveBusy)return;
  const button=$("save-streamerbot-event-settings");
  if(savedStreamEventSettings===null||currentStreamEventSettings()===savedStreamEventSettings)return;
  const submitted=currentStreamEventSettings(),snapshot=JSON.parse(submitted);
@@ -995,6 +996,7 @@ $("save-streamerbot-event-settings").onclick=async()=>{
  finally{streamEventSaveBusy=false;updateStreamEventSaveState(eventSaveError||undefined)}
 };
 $("save-stream-behaviour").onclick=async()=>{
+ if(streamBehaviourSaveBusy)return;
  if(savedStreamBehaviourSettings===null||currentStreamBehaviourSettings()===savedStreamBehaviourSettings)return;
  const button=$("save-stream-behaviour");
  const submitted=currentStreamBehaviourSettings(),snapshot=JSON.parse(submitted);
@@ -1018,6 +1020,7 @@ $("save-stream-behaviour").onclick=async()=>{
 };
 $("save-connection-settings").onclick=async()=>{
  const button=$("save-connection-settings");
+ if(button.dataset.saving==="true")return;
  if(!updateStreamerBotConnectionEditState())return;
  const submittedState=currentStreamerBotConnectionState();
  const changes=JSON.parse(submittedState);
@@ -1053,6 +1056,7 @@ function updatePersonalityEditorState(message){
 function acceptPersonalityEditorState(){savedPersonalityEditor=readPersonalityEditor();updatePersonalityEditorState();}
 PERSONALITY_EDITOR_FIELDS.forEach(id=>{const el=$(id);el.addEventListener("input",()=>updatePersonalityEditorState());el.addEventListener("change",()=>updatePersonalityEditorState());});
 $("save").onclick=async()=>{
+ if(personalitySaveBusy)return;
  const snapshot=readPersonalityEditor();
  const payload={
   personality_preset:snapshot.preset,personality_state:snapshot.state,
@@ -1076,7 +1080,7 @@ $("save").onclick=async()=>{
  }catch(error){updatePersonalityEditorState("Save failed: "+error.message+" Your edits were retained.");}
  finally{personalitySaveBusy=false;updatePersonalityEditorState($("personality-edit-state").textContent);}
 };
-$("preview").onclick=async()=>{try{await api("/api/v1/settings",{method:"POST",body:JSON.stringify({personality_preset:$("preset").value,personality_state:$("state").value,personality_intensity:Number($("intensity").value),humour_level:Number($("humour").value),response_length:$("response-length").value,trait_curiosity:Number($("trait_curiosity").value),trait_humour:Number($("trait_humour").value),trait_enthusiasm:Number($("trait_enthusiasm").value),trait_sarcasm:Number($("trait_sarcasm").value),trait_friendliness:Number($("trait_friendliness").value),trait_eccentricity:Number($("trait_eccentricity").value)})});const result=await api("/api/v1/personality/preview",{method:"POST",body:JSON.stringify({message:$("preview-message").value})});$("preview-output").textContent=result.preview+"\n\nModel: "+result.model}catch(e){$("preview-output").textContent=e.message}};
+$("preview").onclick=async()=>{if(personalitySaveBusy)return;try{await api("/api/v1/settings",{method:"POST",body:JSON.stringify({personality_preset:$("preset").value,personality_state:$("state").value,personality_intensity:Number($("intensity").value),humour_level:Number($("humour").value),response_length:$("response-length").value,trait_curiosity:Number($("trait_curiosity").value),trait_humour:Number($("trait_humour").value),trait_enthusiasm:Number($("trait_enthusiasm").value),trait_sarcasm:Number($("trait_sarcasm").value),trait_friendliness:Number($("trait_friendliness").value),trait_eccentricity:Number($("trait_eccentricity").value)})});const result=await api("/api/v1/personality/preview",{method:"POST",body:JSON.stringify({message:$("preview-message").value})});$("preview-output").textContent=result.preview+"\n\nModel: "+result.model}catch(e){$("preview-output").textContent=e.message}};
 let detectedHardware=null;
 let advancedSettings=[];
 let advancedSettingsSaving=false;
