@@ -178,6 +178,10 @@ The sidebar uses six goal-oriented workspaces: Dashboard, Companion, Stream, Mod
 
 Global settings search indexes each control's visible label, technical key/ID, current value, associated `aria-describedby` / `aria-description` text, and optional `data-description`, `data-help`, and `data-search-terms` metadata. Use the latter attributes to add plain-language synonyms and concise help terms without creating another settings editor. Search results identify the owning workspace and destination panel. Hidden workspaces/controls and controls inside disabled fieldsets are excluded. This describes the search engine's supported inputs; per-control metadata coverage is still being populated.
 
+## Response sampling recommended starting point
+
+For a general chat-oriented starting point, operators may try temperature 0.7, Top P 0.9, Top K 40 and repeat penalty 1.1. This is optional tuning guidance aimed at varied but reasonably focused replies; it is not the runtime default, a performance optimisation, or a universal recommendation. Model families and prompts differ, so preserve working values and adjust one control at a time while comparing previews. Per-model overrides remain separate and blank values inherit global settings.
+
 ## Hardware and inference contextual help
 
 The Models & hardware → Hardware and inference settings page is the canonical editor for host inference tuning. Its controls now explain:
