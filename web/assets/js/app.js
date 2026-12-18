@@ -259,14 +259,29 @@ async function refreshUpdateStatus(){
   const report="Version: "+result.version+"\nBranch: "+result.branch+"\nCommit: "+result.commit+"\nConfiguration schema: "+result.configuration_schema+"\nRelease check: "+result.release_check+"\n"+result.release_source_note+"\n\nLast verified backup: "+backupSummary+"\n\nUpdate method: "+result.update_method+"\nAutomatic deployment: "+result.automatic_deployment+"\n"+result.deployment_boundary+"\nRecovery if interrupted: "+result.recovery_method+"\n\nInstalled release notes:\n"+releaseNotesSummary+"\nPending migrations: "+migrationSummary+" (target schema "+result.migrations.target_version+")."+(maintenanceGuidance.length?"\n\nMaintenance guidance:\n"+maintenanceGuidance.map(item=>"• "+item).join("\n"):"");
   const versionLabel=$("sidebar-app-version");if(versionLabel)versionLabel.textContent="Version "+result.version; $("update-details").textContent=report;
   announceStatus("update-status","Installed build information loaded.");
- }catch(error){const versionLabel=$("sidebar-app-version");if(versionLabel){versionLabel.textContent="Version unavailable";versionLabel.title="Could not load installed version: "+error.message}announceStatus("update-status","Update status unavailable: "+error.message+" The previous update report remains displayed.")}
+  return true;
+ }catch(error){const versionLabel=$("sidebar-app-version");if(versionLabel){versionLabel.textContent="Version unavailable";versionLabel.title="Could not load installed version: "+error.message}announceStatus("update-status","Update status unavailable: "+error.message+" The previous update report remains displayed.");return false}
 }
 $("update-refresh").onclick=refreshUpdateStatus;
 $("migration-apply").onclick=async()=>{
  const confirmation=window.prompt("Type APPLY DATA MIGRATIONS to create a safety checkpoint and apply pending additive data migrations.");
  if(confirmation!=="APPLY DATA MIGRATIONS")return;
- try{const result=await api("/api/v1/migrations/apply",{method:"POST",body:JSON.stringify({confirmation})});announceStatus("update-status","Applied "+result.applied.length+" migration(s). Safety checkpoint: "+(result.safety_checkpoint||"not required"));await refreshUpdateStatus()}
- catch(error){announceStatus("update-status","Migration outcome was not confirmed: "+error.message+" The server may have completed the migration before the response failed. Refresh update status and check the pending-migration list and last verified backup before retrying. A successful migration creates a safety checkpoint before applying the additive data-layout change; do not assume the migration is still pending until status has been refreshed.")}
+ let requestSubmitted=false;
+ let migrationConfirmed=false;
+ try{
+  requestSubmitted=true;
+  const result=await api("/api/v1/migrations/apply",{method:"POST",body:JSON.stringify({confirmation})});
+  if(!result||!Array.isArray(result.applied)||result.applied.some(item=>!Number.isInteger(item)))throw new Error("The server did not return a valid applied-migration list.");
+  migrationConfirmed=true;
+  const refreshed=await refreshUpdateStatus();
+  announceStatus("update-status","Applied "+result.applied.length+" migration(s). Safety checkpoint: "+(result.safety_checkpoint||"not required")+(refreshed?" Installed migration status refreshed.":" Migration is confirmed, but the follow-up status refresh failed; refresh status and inspect the pending list before another migration."));
+ }catch(error){
+  if(requestSubmitted&&!migrationConfirmed){
+   const refreshed=await refreshUpdateStatus();
+   announceStatus("update-status","Migration outcome is unconfirmed: "+error.message+" The request was submitted, so the server may have applied migrations. "+(refreshed?"Installed status was refreshed; inspect the pending-migration list and last verified backup before retrying.":"The status refresh also failed; the outcome remains unknown. Restore status access and inspect the pending-migration list and last verified backup before retrying.")+" A successful migration creates a safety checkpoint before applying the additive data-layout change.");
+  }else if(!requestSubmitted)announceStatus("update-status","Migration request was not submitted: "+error.message+" No migration was requested.");
+  else announceStatus("update-status","Migration was confirmed, but a follow-up operation failed: "+error.message+" Refresh update status and inspect the pending list before another migration.");
+ }
 };
 $("update-backup").onclick=async()=>{
  const confirmation=window.prompt("Type CREATE PRE-UPDATE BACKUP to create and verify a pre-update checkpoint.");
