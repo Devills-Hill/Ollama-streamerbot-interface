@@ -1,3 +1,6 @@
+## December 18, 2026
+- V1.2: Added inline guidance for Conversation context messages, including the zero-value behaviour, separation from persistent viewer memory, and the token/time trade-off of larger context windows. No defaults or runtime behaviour changed.
+
 - **V1.2 pending-reply queue guidance:** clarify that the queue limit is a backlog ceiling rather than a throughput target, with the trade-off between burst absorption and stale replies. No queue defaults or processing behaviour changed. Static source review only; burst and queue-freshness validation remains deferred.
 
 - **V1.2 per-event reaction cooldown guidance:** distinguish the per-event reaction spacing control from event intake, React selection and proactive-message cooldowns; clarify the zero value and absence of a separate hourly reaction cap. No defaults or runtime behaviour changed. Static source review only; event-timing validation remains deferred.
