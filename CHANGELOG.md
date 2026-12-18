@@ -1,3 +1,8 @@
+## 2026-12-18 — Character continuity stale-editor protection
+
+- Curiosity-card save and reset now carry the exact saved card list originally loaded by the editor. The backend validates the baseline and compares it with canonical continuity under `CHARACTER_CONTINUITY_LOCK`, holding the lock through the save/reset. A stale save or destructive reset receives HTTP 409 before mutation.
+- The dashboard reloads canonical cards after a conflict without discarding the current draft and distinguishes a rejected stale reset from an uncertain submitted reset. Cache key advanced to `20261218-217`. Static source review only; simultaneous editor/runtime writes, legacy-client compatibility, response-loss and operator acceptance remain deferred.
+
 ## 2026-12-18 — Central permissions stale-editor conflict protection
 
 - Moved the six central permission switches to a dedicated compare-and-write endpoint. It validates the exact desired and expected six-boolean maps, compares the expected saved baseline under `SETTINGS_LOCK`, and atomically merges only those permission settings. Stale editors receive HTTP 409 before any write.
