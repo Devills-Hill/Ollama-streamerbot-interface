@@ -1,3 +1,5 @@
+- V1.2: OBS dashboard password replacement and clear now use a non-secret revision token captured with saved credential status. The backend compares it under `SETTINGS_LOCK` and rejects stale credential mutations with HTTP 409; no password or password-derived hash is exposed.
+
 - V1.2: Character guidance and viewer-memory retention editors now submit exact saved-value baselines, including explicit-versus-default persistence state. Concurrent changes are rejected with HTTP 409; the dashboard refreshes canonical state while preserving pending edits.
 
 - V1.2: Inference hardware profile saves now submit the exact desired configuration loaded by the editor. The backend compares it with canonical desired state under `SETTINGS_LOCK` and rejects stale writes with HTTP 409; the dashboard refreshes the saved baseline while preserving the operator's draft.
