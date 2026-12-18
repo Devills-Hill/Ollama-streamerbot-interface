@@ -1059,8 +1059,10 @@ $("viewer-save").onclick=async()=>{
  const submittedValues=viewerFieldIds.map(fieldId=>$(fieldId).value);
  const submittedState=JSON.stringify(submittedValues);
  const record={preferred_name:$("viewer-name").value.trim(),interests:split("viewer-interests"),community_jokes:split("viewer-jokes"),preferences:split("viewer-preferences"),relationship_context:split("viewer-relationship"),shared_moments:split("viewer-moments")};
+ let saveRequestSubmitted=false;
  viewerSaveBusy=true;$("viewer-save").dataset.saving="true";updateViewerEditorState("Saving the submitted viewer-note snapshot… New edits will remain unsaved.");
  try{
+  saveRequestSubmitted=true;
   const result=await api("/api/v1/viewers",{method:"POST",body:JSON.stringify({user_id:id,record})});
   if(!result||result.success===false)throw new Error("The server did not confirm the viewer-note save.");
   savedViewerRecords[id]=record;
@@ -1070,7 +1072,7 @@ $("viewer-save").onclick=async()=>{
    ?"Saved the submitted notes for Twitch user "+id+". Newer editor changes were preserved and remain unsaved."
    :"Saved owner notes for Twitch user "+id+".");
   await refreshViewers({preserveDraft:true});
- }catch(error){updateViewerEditorState();announceStatus("viewer-editor-status","Viewer-note save failed or could not be confirmed: "+error.message+" The editor contents were retained; refresh saved notes before retrying.")}
+ }catch(error){updateViewerEditorState();announceStatus("viewer-editor-status",saveRequestSubmitted?"Viewer-note save was not confirmed: "+error.message+" The server may have saved the submitted snapshot before the response failed. The editor contents were retained; refresh saved notes before retrying.":"Viewer-note save was not submitted: "+error.message+" The editor contents were retained; correct the issue before retrying.")}
  finally{$("viewer-save").dataset.saving="false";viewerSaveBusy=false;updateViewerEditorState()}
 };
 $("viewer-delete").onclick=async()=>{
