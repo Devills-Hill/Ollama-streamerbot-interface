@@ -539,42 +539,44 @@ $("inference-timeout-save").onclick=async()=>{
 
 let savedCharacterGuidance=null;
 let savedViewerRetention=null;
+let characterGuidanceSaveError="";
+let viewerRetentionSaveError="";
 function updateCharacterGuidanceSaveState(){
  const button=$("save-character-guidance");if(!button)return;
  const dirty=savedCharacterGuidance!==null&&$("custom-instructions").value!==savedCharacterGuidance;
  button.disabled=!dirty||button.dataset.saving==="true";
- $("character-guidance-status").textContent=dirty?"Unsaved character guidance changes.":"Character guidance saved.";
+ $("character-guidance-status").textContent=characterGuidanceSaveError||(dirty?"Unsaved character guidance changes.":"Character guidance saved.");
 }
 function updateViewerRetentionSaveState(){
  const button=$("save-viewer-retention");if(!button)return;
  const value=Number($("viewer-memory-retention").value);
  const dirty=savedViewerRetention!==null&&value!==savedViewerRetention;
  button.disabled=!dirty||button.dataset.saving==="true";
- $("viewer-retention-status").textContent=dirty?"Unsaved retention policy changes.":"Viewer retention policy saved.";
+ $("viewer-retention-status").textContent=viewerRetentionSaveError||(dirty?"Unsaved retention policy changes.":"Viewer retention policy saved.");
 }
-$("custom-instructions").addEventListener("input",updateCharacterGuidanceSaveState);
-$("custom-instructions").addEventListener("change",updateCharacterGuidanceSaveState);
-$("viewer-memory-retention").addEventListener("input",updateViewerRetentionSaveState);
-$("viewer-memory-retention").addEventListener("change",updateViewerRetentionSaveState);
+$("custom-instructions").addEventListener("input",()=>{characterGuidanceSaveError="";updateCharacterGuidanceSaveState()});
+$("custom-instructions").addEventListener("change",()=>{characterGuidanceSaveError="";updateCharacterGuidanceSaveState()});
+$("viewer-memory-retention").addEventListener("input",()=>{viewerRetentionSaveError="";updateViewerRetentionSaveState()});
+$("viewer-memory-retention").addEventListener("change",()=>{viewerRetentionSaveError="";updateViewerRetentionSaveState()});
 $("save-character-guidance").onclick=async()=>{
  const button=$("save-character-guidance");if(button.dataset.saving==="true")return;const submitted=$("custom-instructions").value;
- button.dataset.saving="true";updateCharacterGuidanceSaveState();
+ characterGuidanceSaveError="";button.dataset.saving="true";updateCharacterGuidanceSaveState();
  try{
   await api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes:{custom_instructions:submitted},reset_keys:[]})});
   savedCharacterGuidance=submitted;
   $("character-guidance-status").textContent=$("custom-instructions").value===submitted?"Character guidance saved.": "Submitted guidance saved; newer edits remain unsaved.";
- }catch(error){$("character-guidance-status").textContent="Could not confirm character guidance was saved: "+error.message}
+ }catch(error){characterGuidanceSaveError="Could not confirm character guidance was saved: "+error.message}
  finally{button.dataset.saving="false";updateCharacterGuidanceSaveState()}
 };
 $("save-viewer-retention").onclick=async()=>{
  const button=$("save-viewer-retention");if(button.dataset.saving==="true")return;const submitted=Number($("viewer-memory-retention").value);
  if(!Number.isInteger(submitted)||submitted<0||submitted>3650){$("viewer-retention-status").textContent="Enter a whole number from 0 to 3650.";return}
- button.dataset.saving="true";updateViewerRetentionSaveState();
+ viewerRetentionSaveError="";button.dataset.saving="true";updateViewerRetentionSaveState();
  try{
   await api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes:{viewer_memory_retention_days:submitted},reset_keys:[]})});
   savedViewerRetention=submitted;
   $("viewer-retention-status").textContent=Number($("viewer-memory-retention").value)===submitted?"Viewer retention policy saved.":"Submitted policy saved; newer edits remain unsaved.";
- }catch(error){$("viewer-retention-status").textContent="Could not confirm viewer retention was saved: "+error.message}
+ }catch(error){viewerRetentionSaveError="Could not confirm viewer retention was saved: "+error.message}
  finally{button.dataset.saving="false";updateViewerRetentionSaveState()}
 };
 const streamerBotConnectionFieldIds=["bot-login","stream-url","send-platform"];
