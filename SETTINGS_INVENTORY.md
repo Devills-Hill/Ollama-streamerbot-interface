@@ -2,6 +2,12 @@
 
 This document is the review reference for the dashboard's supported configuration surface. The authenticated **System → Complete supported settings inventory** endpoint is generated directly from `SAFE_SETTINGS`, so adding a persisted application setting automatically adds it to the UI inventory. Dedicated controls remain authoritative where raw editing would be confusing or unsafe.
 
+## Advanced inventory help contract
+
+The live inventory is generated from all 48 supported application-setting keys. Each entry supplies a human-readable label, exact key, plain-language purpose, category-specific impact explanation, a practical example of when to change it, backend-defined apply timing, runtime default, value bounds/options, and restart dependency where applicable. Dedicated-owner settings remain read-only in this fallback editor and link to their canonical workspace. Runtime defaults describe application behaviour; they are not universal recommendations. The UI intentionally keeps these concepts separate so an operator can distinguish the stored default, current saved value, expected impact and apply boundary.
+
+The help metadata is grouped by privacy, safety/output, event handling, inference, personality, proactive behaviour, connections and chat-output routing. Search indexes purpose and impact text in addition to setting names, allowing discovery by task or expected effect.
+
 ## Application settings
 
 | Setting key | Category | Type | Dashboard control / behaviour |
@@ -299,6 +305,10 @@ The inventory now matches the active editor implementation: `context_messages` a
 
 System → Advanced settings is the fallback editor only for settings without a dedicated owner. During a bulk save, its editable controls, search, refresh and save actions are disabled so the submitted snapshot cannot be overwritten by in-flight edits. A save response is shape-checked before being described as confirmed. A failed or unverifiable save retains the current draft and pending reset selections; the operator is instructed to refresh before retrying. After confirmed persistence, inventory refresh establishes the new saved baseline, while ancillary permission/profile/hardware/overview refreshes cannot turn a successful settings save into a reported failure. Dedicated-owner settings remain read-only with links to their canonical editors.
 
+
+### V1.2 expanded Advanced workspace curation
+
+Advanced mode also contains specialist per-model inference overrides, guarded Streamer.bot actions, read-only capability discovery, the capability manager, and long-term viewer digests/timeline. Basic mode retains downloaded-model selection, core event subscriptions, everyday character controls, central permissions and emergency stop. The mode changes visibility only; it does not change permissions, persisted values or data ownership.
 
 ### V1.2 Basic-mode curation
 
