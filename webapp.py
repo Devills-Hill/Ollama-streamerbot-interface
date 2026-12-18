@@ -617,31 +617,35 @@ def settings_inventory() -> list[dict]:
 
 def configuration_overview() -> dict:
     """Summarise the saved profile, restart dependencies and effective model/hardware values."""
-    settings = safe_settings()
-    profiles = list_profiles(DATA_DIR)
-    active_profile = next((item for item in profiles if item.get("active") is True), None)
-    hardware: dict = {}
-    try:
-        snapshot = hardware_dashboard_snapshot()
-        hardware = {
-            "desired": snapshot.get("desired", {}),
-            "applied": snapshot.get("applied", {}),
-            "restart_required": snapshot.get("restart_required") is True,
-            "selected_model": snapshot.get("selected_model"),
-        }
-    except (OSError, ValueError, TypeError):
-        hardware = {"available": False, "restart_required": None}
-    try:
-        effective = apply_model_parameters(settings, DATA_DIR, os.environ.get("MODEL_FILE", ""))
-        defaults = RuntimeSettings()
-        model_overrides = {}
-        for key in ("temperature", "top_p", "top_k", "repeat_penalty", "num_predict", "num_ctx"):
-            global_value = settings.get(key, getattr(defaults, key, None))
-            effective_value = effective.get(key, global_value)
-            if effective_value != global_value:
-                model_overrides[key] = {"global": global_value, "effective": effective_value}
-    except (OSError, ValueError, TypeError):
-        model_overrides = {}
+    # Capture all persisted configuration domains from one generation. Without
+    # this lock, the overview could combine settings/profile metadata from before
+    # an import or profile apply with hardware/model overrides from after it.
+    with application_data_snapshot_lock():
+        settings = safe_settings()
+        profiles = list_profiles(DATA_DIR)
+        active_profile = next((item for item in profiles if item.get("active") is True), None)
+        hardware: dict = {}
+        try:
+            snapshot = hardware_dashboard_snapshot()
+            hardware = {
+                "desired": snapshot.get("desired", {}),
+                "applied": snapshot.get("applied", {}),
+                "restart_required": snapshot.get("restart_required") is True,
+                "selected_model": snapshot.get("selected_model"),
+            }
+        except (OSError, ValueError, TypeError):
+            hardware = {"available": False, "restart_required": None}
+        try:
+            effective = apply_model_parameters(settings, DATA_DIR, os.environ.get("MODEL_FILE", ""))
+            defaults = RuntimeSettings()
+            model_overrides = {}
+            for key in ("temperature", "top_p", "top_k", "repeat_penalty", "num_predict", "num_ctx"):
+                global_value = settings.get(key, getattr(defaults, key, None))
+                effective_value = effective.get(key, global_value)
+                if effective_value != global_value:
+                    model_overrides[key] = {"global": global_value, "effective": effective_value}
+        except (OSError, ValueError, TypeError):
+            model_overrides = {}
     with RUNTIME_LOCK:
         runtime = RUNTIME
     runtime_snapshot: dict = {}
