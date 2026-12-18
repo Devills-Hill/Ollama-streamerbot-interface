@@ -1,3 +1,9 @@
+### December 18, 2026 — Complete static editor contextual help coverage
+
+- [x] Added contextual descriptions to the remaining 25 static inputs, selects and textareas, including access-token handling, raw event JSON, action allowlists, viewer memory, read-only timeline/fact lookups and import/export JSON.
+- [x] Static inventory now reports zero unannotated input/select/textarea controls in `web/index.html`.
+- [ ] Review dynamically generated controls, verify that help is discoverable by keyboard and assistive technology, and assess whether native `title` tooltips need persistent inline help for critical actions.
+
 ### December 18, 2026 — Expand canonical editor contextual help
 
 - [x] Added purpose and impact tooltips to 70 previously undocumented controls across character/profile editing, prompt comparison, event and action safeguards, model management, viewer memory, OBS, hardware/inference, configuration profiles, permissions, analytics, backups, offline mode and security.
