@@ -2,6 +2,11 @@
 
 ## 2026-12-19
 
+- V1.2: Made saved configuration-profile creation, built-in template creation and import capture their complete current-configuration fallback snapshot under `SETTINGS_LOCK`. Concurrent setting writes can no longer produce a profile assembled from mismatched snapshots across settings, hardware, character profile and model parameters.
+
+
+## 2026-12-19
+
 - V1.2: Added stale-source protection to saved configuration-profile duplication. The dashboard submits the source profile's `updated_at` inventory revision; the backend compares it against a fresh read under `SETTINGS_LOCK` before copying the source. Stale duplication requests return HTTP 409 without creating a duplicate. The client blocks duplication when the revision is unavailable and retains its existing inventory-based uncertain-outcome reconciliation.
 
 
