@@ -3008,7 +3008,8 @@ $("profile-duplicate").onclick=async()=>{
  let requestSubmitted=false,duplicateId="",operationError="";
  try{
   requestSubmitted=true;
-  const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"duplicate",profile_id:id,name:$("profile-name").value})});
+  const expectedUpdatedAt=profileRevisions.get(id);if(!expectedUpdatedAt)throw new Error("The selected source profile revision is unavailable. Refresh the profile list before duplicating.");
+  const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"duplicate",profile_id:id,name:$("profile-name").value,expected_updated_at:expectedUpdatedAt})});
   if(!result?.profile?.id)throw new Error("The server did not confirm the duplicated profile ID.");
   duplicateId=result.profile.id;
  }catch(error){operationError=error.message}
