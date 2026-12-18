@@ -74,7 +74,7 @@ window.LocalCastSettingsSearch={init:function({activateTab,activateWorkspacePane
   }
   const openResult=item=>{
    if(item.panel?.dataset.configAdvanced==="true")document.dispatchEvent(new CustomEvent("localcast:reveal-advanced-settings"));
-   activateTab(item.tab);if(item.panel.id)activateWorkspacePanel(item.panel.id);
+   if(item.panel.id)activateWorkspacePanel(item.panel.id);else activateTab(item.tab);
    close();
    window.requestAnimationFrame(()=>{
     const target=item.control||item.panel;target.scrollIntoView({behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"center"});
