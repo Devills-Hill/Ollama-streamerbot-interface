@@ -2981,7 +2981,8 @@ $("profile-update").onclick=async()=>{
  let requestSubmitted=false,updateConfirmed=false,updateError="";
  try{
   requestSubmitted=true;
-  const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"update",profile_id:id,name:$("profile-name").value})});
+  const expectedUpdatedAt=profileRevisions.get(id);if(!expectedUpdatedAt)throw new Error("The selected profile revision is unavailable. Refresh the profile list before updating.");
+  const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"update",profile_id:id,name:$("profile-name").value,expected_updated_at:expectedUpdatedAt})});
   if(!result?.profile||result.profile.id!==id)throw new Error("The server did not confirm the selected profile update.");
   updateConfirmed=true;
  }catch(error){updateError=error.message}
