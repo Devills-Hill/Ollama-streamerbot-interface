@@ -1184,8 +1184,9 @@ $("save-connection-settings").onclick=async()=>{
   const result=await api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes,reset_keys:[]})});
   const expectedKeys=Object.keys(changes).sort();
   if(!result||result.saved!==true||!Array.isArray(result.changed_keys)||JSON.stringify([...result.changed_keys].sort())!==JSON.stringify(expectedKeys))throw new Error("The server did not confirm the exact Streamer.bot connection settings submitted.");
+  const newerEdits=currentStreamerBotConnectionState()!==submittedState;
   acceptStreamerBotConnectionState(submittedState);
-  announceStatus("connection-settings-status","Streamer.bot connection settings saved. The runtime will use them on its next connection/reconnect.");
+  announceStatus("connection-settings-status","Streamer.bot connection settings saved. The runtime will use them on its next connection/reconnect."+(newerEdits?" Changes made while the save was in progress remain unsaved; review the editor and save again when ready." :""));
   void refresh();
  }catch(error){
   streamerBotConnectionSaveError="Streamer.bot settings could not be confirmed as saved: "+error.message+" Your editor values have been retained.";
