@@ -41,8 +41,8 @@ def event_category(event_type: str) -> str:
     return "other"
 
 
-def event_context_from_data(data: dict | None) -> str:
-    """Extract bounded descriptive facts; never pass raw event payloads to the model."""
+def event_context_from_data(data: dict | None, event_type: str = "") -> str:
+    """Extract bounded descriptive facts; explicitly separate moderation target and actor."""
     import re
 
     if not isinstance(data, dict):
@@ -61,6 +61,12 @@ def event_context_from_data(data: dict | None) -> str:
     }
     values: list[str] = []
 
+    def clean_value(value: object) -> str:
+        clean = " ".join(str(value).split())
+        clean = re.sub(r"https?://\\S+|www\\.\\S+", "[link]", clean, flags=re.IGNORECASE)
+        clean = re.sub(r"[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}", "[email]", clean)
+        return clean[:100]
+
     def visit(item, depth: int = 0) -> None:
         if depth > 2 or len(values) >= 12:
             return
@@ -76,11 +82,9 @@ def event_context_from_data(data: dict | None) -> str:
                                 visit(nested, depth + 1)
                     continue
                 if isinstance(value, (str, int, float)) and not isinstance(value, bool):
-                    clean = " ".join(str(value).split())
-                    clean = re.sub(r"https?://\S+|www\.\S+", "[link]", clean, flags=re.IGNORECASE)
-                    clean = re.sub(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}", "[email]", clean)
+                    clean = clean_value(value)
                     if clean:
-                        values.append(f"{str(key)[:32]}={clean[:100]}")
+                        values.append(f"{str(key)[:32]}={clean}")
                 elif isinstance(value, dict):
                     visit(value, depth + 1)
         elif isinstance(item, list):
@@ -88,8 +92,48 @@ def event_context_from_data(data: dict | None) -> str:
                 visit(value, depth + 1)
 
     visit(data)
-    return "; ".join(values)[:700] if values else "No additional event details were supplied."
+    details = "; ".join(values)[:700] if values else "No additional event details were supplied."
+    event_name = re.sub(r"[^a-z0-9]", "", str(event_type).casefold())
+    if any(token in event_name for token in ("ban", "timeout", "unban", "moderation")):
+        def find_value(keys: tuple[str, ...]) -> str:
+            wanted = {re.sub(r"[^a-z0-9]", "", key.casefold()) for key in keys}
+            found = ""
+            def search(item: object, depth: int = 0) -> None:
+                nonlocal found
+                if found or depth > 2:
+                    return
+                if isinstance(item, dict):
+                    for key, value in item.items():
+                        normalized = re.sub(r"[^a-z0-9]", "", str(key).casefold())
+                        if normalized in wanted and isinstance(value, (str, int)) and not isinstance(value, bool):
+                            candidate = clean_value(value)
+                            if candidate:
+                                found = candidate
+                                return
+                        if isinstance(value, (dict, list)):
+                            search(value, depth + 1)
+                elif isinstance(item, list):
+                    for value in item[:5]:
+                        search(value, depth + 1)
+            search(data)
+            return found
 
+        target = find_value((
+            "bannedUserName", "bannedUsername", "targetUserName", "targetUsername",
+            "targetLogin", "targetDisplayName", "userName", "username", "userDisplayName",
+            "userLogin", "user",
+        ))
+        actor = find_value((
+            "moderatorName", "moderatorUsername", "moderatorLogin", "actorName",
+            "performedBy", "broadcasterName", "fromBroadcasterUsername",
+        ))
+        if target:
+            details += f"; MODERATION TARGET (person the action applies to)={target}"
+        if actor:
+            details += f"; MODERATOR/ACTOR (person who performed the action; NOT the target)={actor}"
+        if not target:
+            details += "; MODERATION TARGET=not identified in supplied fields; do not guess from the moderator/actor"
+    return details[:1000]
 
 def scene_name_from_event(data: dict) -> str:
     """Extract a bounded scene label from common OBS event payload shapes."""
