@@ -649,7 +649,7 @@ function renderActionAllowlist(){
  let ids=[];try{ids=JSON.parse($("action-allowlist-json").value||"[]")}catch(error){$("action-result").textContent="Saved action allowlist is invalid; correct it through a validated import or reset.";announceStatus("action-status","Saved action allowlist is invalid. Correct it through a validated import or reset.")}
  if(!Array.isArray(ids))ids=[];
  if(!ids.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="No actions are allowlisted.";root.appendChild(empty)}
- ids.forEach(id=>{const row=document.createElement("div");row.className="row";const name=document.createElement("code");name.textContent=id;row.appendChild(name);const remove=document.createElement("button");remove.type="button";remove.className="secondary";remove.textContent="Remove";remove.onclick=()=>{const next=ids.filter(value=>value!==id);$("action-allowlist-json").value=JSON.stringify(next);renderActionAllowlist();announceStatus("action-status","Removed "+id+" from the local allowlist. Save action safety settings to persist the change.")};row.appendChild(remove);root.appendChild(row)});
+ ids.forEach(id=>{const row=document.createElement("div");row.className="row";const name=document.createElement("code");name.textContent=id;row.appendChild(name);const remove=document.createElement("button");remove.type="button";remove.className="secondary";remove.textContent="Remove";remove.title="Remove "+id+" from the action allowlist";remove.setAttribute("aria-label","Remove Streamer.bot action "+id+" from the allowlist");remove.onclick=()=>{const next=ids.filter(value=>value!==id);$("action-allowlist-json").value=JSON.stringify(next);renderActionAllowlist();announceStatus("action-status","Removed "+id+" from the local allowlist. Save action safety settings to persist the change.")};row.appendChild(remove);root.appendChild(row)});
  updateActionExecuteState();
  updateActionSettingsSaveState();
 }
@@ -840,9 +840,9 @@ async function refreshViewerDigests(){
     const meta=document.createElement("small");meta.textContent=(item.role==="assistant"?"Companion":"Viewer")+" · "+(item.timestamp?new Date(item.timestamp*1000).toLocaleString():"timestamp unavailable")+(item.pinned?" · PINNED":"");entry.appendChild(meta);
     const body=document.createElement("p");body.textContent=item.content;entry.appendChild(body);
     const actions=document.createElement("div");actions.className="row";
-    const pin=document.createElement("button");pin.className="secondary";pin.textContent=item.pinned?"Unpin":"Pin";pin.onclick=()=>updateDigestItem(userId,index,item.pinned?"unpin":"pin");
-    const edit=document.createElement("button");edit.className="secondary";edit.textContent="Edit excerpt";edit.onclick=()=>{const revised=window.prompt("Edit this saved historical excerpt (max 180 characters):",item.content);if(revised!==null&&revised.trim()!==item.content)updateDigestItem(userId,index,"edit",revised)};
-    const remove=document.createElement("button");remove.className="secondary";remove.textContent="Remove excerpt";remove.onclick=async()=>{if(await window.LocalCastUI.confirmAction("Remove this historical excerpt for user "+userId+"?"))updateDigestItem(userId,index,"delete")};
+    const pin=document.createElement("button");pin.className="secondary";pin.textContent=item.pinned?"Unpin":"Pin";pin.title=(item.pinned?"Remove pin from":"Pin")+" this excerpt for Twitch user "+userId;pin.setAttribute("aria-label",(item.pinned?"Unpin":"Pin")+" conversation excerpt "+(index+1)+" for Twitch user "+userId);pin.onclick=()=>updateDigestItem(userId,index,item.pinned?"unpin":"pin");
+    const edit=document.createElement("button");edit.className="secondary";edit.textContent="Edit excerpt";edit.title="Edit saved conversation excerpt "+(index+1)+" for Twitch user "+userId;edit.setAttribute("aria-label","Edit conversation excerpt "+(index+1)+" for Twitch user "+userId);edit.onclick=()=>{const revised=window.prompt("Edit this saved historical excerpt (max 180 characters):",item.content);if(revised!==null&&revised.trim()!==item.content)updateDigestItem(userId,index,"edit",revised)};
+    const remove=document.createElement("button");remove.className="secondary";remove.textContent="Remove excerpt";remove.title="Permanently remove saved conversation excerpt "+(index+1)+" for Twitch user "+userId;remove.setAttribute("aria-label","Remove conversation excerpt "+(index+1)+" for Twitch user "+userId);remove.onclick=async()=>{if(await window.LocalCastUI.confirmAction("Remove this historical excerpt for user "+userId+"?"))updateDigestItem(userId,index,"delete")};
     actions.append(pin,edit,remove);entry.appendChild(actions);card.appendChild(entry);
    });fragment.appendChild(card);
   });
@@ -2040,9 +2040,9 @@ async function refreshSetup({afterMutation=false}={}){
    const title=document.createElement("strong");title.textContent=step.title+" · "+(stateLabels[state]||"Status: "+state);card.appendChild(title);
    const detail=document.createElement("p");detail.className="muted";detail.textContent=step.detail;card.appendChild(detail);
    const targetId=setupOwners[step.id],target=targetId?document.getElementById(targetId):null;
-   const open=document.createElement("button");open.className="secondary";open.textContent=target?"Open relevant settings":"Open workspace";
+   detail.id="setup-step-"+step.id+"-detail";const open=document.createElement("button");open.className="secondary";open.textContent=target?"Open relevant settings":"Open workspace";open.setAttribute("aria-describedby",detail.id);open.title="Open the settings related to "+step.title;
    open.onclick=()=>target&&target.hasAttribute("data-workspace-panel")?activateWorkspacePanel(targetId):activateTab(step.tab);card.appendChild(open);
-   (setupSecondaryOwners[step.id]||[]).forEach(([label,secondaryId])=>{const secondary=document.getElementById(secondaryId);if(!secondary)return;const link=document.createElement("button");link.className="secondary";link.textContent=label;link.onclick=()=>activateWorkspacePanel(secondaryId);card.appendChild(link)});
+   (setupSecondaryOwners[step.id]||[]).forEach(([label,secondaryId])=>{const secondary=document.getElementById(secondaryId);if(!secondary)return;const link=document.createElement("button");link.className="secondary";link.textContent=label;link.title=label+" for setup step "+step.title;link.setAttribute("aria-label",label+" for setup step "+step.title);link.onclick=()=>activateWorkspacePanel(secondaryId);card.appendChild(link)});
    fragment.appendChild(card);
   });
   setupOverview=nextSetup;
@@ -2327,7 +2327,7 @@ async function refreshCapabilities({afterCheck=false}={}){
    const compatibility=document.createElement("p");compatibility.className="muted";compatibility.textContent="Compatible app versions: "+((item.compatibility&&item.compatibility.minimum_app_version)||"unknown")+" – "+((item.compatibility&&item.compatibility.maximum_app_version)||"unknown");card.appendChild(compatibility);
    const health=document.createElement("p");health.className="muted";health.textContent="Health: "+(item.health||"unknown")+" · "+(item.configured?"configured":"not configured");card.appendChild(health);
    if(item.last_successful_operation){const last=document.createElement("p");last.className="muted";last.textContent="Last successful operation: "+item.last_successful_operation;card.appendChild(last)}
-   const control=item.control||"System";const action=document.createElement("button");action.className="secondary";action.textContent="Open "+control;action.onclick=()=>activateTab(control==="Models"?"models":control==="Streamer.bot"?"stream":"system");card.appendChild(action);
+   const control=item.control||"System";const action=document.createElement("button");action.className="secondary";action.textContent="Open "+control;action.title="Open the "+control+" workspace for capability "+(item.title||item.name||"Unnamed capability");action.setAttribute("aria-label","Open "+control+" workspace for capability "+(item.title||item.name||"Unnamed capability"));action.onclick=()=>activateTab(control==="Models"?"models":control==="Streamer.bot"?"stream":"system");card.appendChild(action);
    fragment.appendChild(card);
   });
   $("capabilities-discovered").textContent="Streamer.bot discovery: "+result.discovery_status+"\nDiscovered capability names: "+(result.discovered_capability_names||[]).join(", ");
@@ -2496,7 +2496,7 @@ function renderDiagnosticsGuidance(report){
   const heading=document.createElement("h3");heading.textContent=item.title;
   const detail=document.createElement("p");detail.className="muted";detail.textContent=item.detail;
   const severity=document.createElement("p");severity.className="muted";severity.textContent=item.severity?"Severity: "+String(item.severity):"Review the reported condition; this guidance does not change settings or restart services.";
-  const button=document.createElement("button");button.type="button";button.className="secondary";button.textContent=item.label;
+  const button=document.createElement("button");button.type="button";button.className="secondary";button.textContent=item.label;button.title=item.label+": "+item.title;button.setAttribute("aria-label",item.label+": "+item.title);
   button.addEventListener("click",()=>activateWorkspacePanel(item.target));
   card.append(heading,detail,severity,button);fragment.appendChild(card);
  });
@@ -2581,9 +2581,9 @@ async function refreshBackups(options={}){
    detail.textContent=(item.created_at?new Date(item.created_at).toLocaleString():"Date unavailable")+" · "+item.file_count+" files · "+(item.size_bytes/1024/1024).toFixed(2)+" MB · application data only · models excluded";
    card.appendChild(detail);
    const actions=document.createElement("div");actions.className="row";
-   const inspect=document.createElement("button");inspect.className="secondary";inspect.textContent="Inspect";
+   const inspect=document.createElement("button");inspect.className="secondary";inspect.textContent="Inspect";inspect.title="Inspect the verified contents of backup "+item.filename;inspect.setAttribute("aria-label","Inspect backup "+item.filename);
    inspect.onclick=async()=>{try{const info=await api("/api/v1/backups/inspect?filename="+encodeURIComponent(item.filename));const b=info.backup;const lines=b.files.map(file=>file.path+" ("+file.size_bytes+" bytes)").join("\n");announceStatus("backup-status","Verified "+b.file_count+" files in "+b.filename+".\n"+lines)}catch(error){announceStatus("backup-status","Inspection failed: "+error.message)}};
-   const restore=document.createElement("button");restore.className="secondary";restore.textContent="Restore…";restore.dataset.backupRestore="true";restore.disabled=backupRestoreInFlight;
+   const restore=document.createElement("button");restore.className="secondary";restore.textContent="Restore…";restore.title="Restore application data from backup "+item.filename+"; requires confirmation";restore.setAttribute("aria-label","Restore application data from backup "+item.filename);restore.dataset.backupRestore="true";restore.disabled=backupRestoreInFlight;
    restore.onclick=async()=>{
     if(backupRestoreInFlight||backupCreateInFlight){announceStatus("backup-status","Another backup operation is already in progress.");return}
     setBackupRestoreInFlight(true);
