@@ -1958,8 +1958,7 @@ async function runSetupMutation(action){
  setupMutationBusy=true;renderSetupOperationState();
  try{
   const result=await api("/api/v1/setup",{method:"POST",body:JSON.stringify({action,confirmation})});
-  const expected=action==="complete"?"completed":"reopened";
-  if(!result||result[expected]!==true)throw new Error("The server did not confirm the requested setup change.");
+  if(!result||typeof result.completed!=="boolean"||result.completed!==(action==="complete"))throw new Error("The server did not confirm the requested setup state.");
   const refreshed=await refreshSetup({afterMutation:true});
   if(!refreshed)announceStatus("setup-status",action==="complete"?"Setup was marked complete, but the follow-up checklist refresh failed. Refresh to confirm the current state.":"Setup was reopened, but the follow-up checklist refresh failed. Refresh to confirm the current state.");
  }catch(error){announceStatus("setup-status","Could not confirm setup change: "+error.message+" Refresh the checklist before retrying if the result is uncertain.")}
