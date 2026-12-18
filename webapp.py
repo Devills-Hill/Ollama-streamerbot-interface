@@ -41,7 +41,7 @@ from character_continuity import read_curiosity_store_file, validate_curiosity_s
 from channel_conversation_memory import CHANNEL_CONVERSATION_MEMORY_LOCK
 from streamerbot_protocol import StreamerBotProtocol
 from backup_manager import create_backup, inspect_backup, list_backups, restore_backup
-from backup_scheduler import (BACKUP_SCHEDULE_LOCK, read_backup_schedule, save_backup_schedule, start_backup_scheduler)
+from backup_scheduler import (BACKUP_SCHEDULE_LOCK, application_data_snapshot_lock, read_backup_schedule, save_backup_schedule, start_backup_scheduler)
 from diagnostics import build_diagnostics
 from safety_controls import OUTBOUND_EFFECT_LOCK, emergency_stop_active, set_emergency_stop
 from setup_wizard import build_setup_overview, mark_setup_complete, reopen_setup
@@ -2956,7 +2956,8 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/api/v1/backups":
                 if payload != {}:
                     raise ValueError("Backup creation request body must be an empty object.")
-                result = create_backup(DATA_DIR)
+                with application_data_snapshot_lock():
+                    result = create_backup(DATA_DIR)
                 append_audit_event("application_backup_created", {
                     "filename": result["filename"], "file_count": result["file_count"],
                 })
