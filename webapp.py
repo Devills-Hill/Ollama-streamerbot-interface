@@ -1021,6 +1021,16 @@ def save_model_selection(payload: object) -> dict:
     return {"selection": relative}
 
 
+def _mark_model_download_worker_exit() -> None:
+    """Ensure an abruptly exiting worker cannot leave the download marked active."""
+    with MODEL_DOWNLOAD_LOCK:
+        if MODEL_DOWNLOAD["status"] in {"downloading", "cancelling"}:
+            MODEL_DOWNLOAD.update({
+                "status": "failed",
+                "error": "Download worker exited before reporting a terminal result.",
+            })
+
+
 def _start_model_download_worker(worker, thread_name: str, cancel_event: threading.Event) -> None:
     """Start the reserved worker atomically and release download state on startup failure."""
     global MODEL_DOWNLOAD_THREAD, MODEL_DOWNLOAD_CANCEL
@@ -1109,6 +1119,8 @@ def start_model_download(payload: object) -> None:
             with MODEL_DOWNLOAD_LOCK:
                 MODEL_DOWNLOAD["status"] = "failed"
                 MODEL_DOWNLOAD["error"] = f"{type(exc).__name__}: {exc}"[:300]
+        finally:
+            _mark_model_download_worker_exit()
 
     _start_model_download_worker(worker, "localcast-gguf-download", cancel_event)
 
@@ -1180,6 +1192,8 @@ def start_model_download_url(payload: object) -> None:
         except Exception as exc:
             with MODEL_DOWNLOAD_LOCK:
                 MODEL_DOWNLOAD.update({"status":"failed","error":f"{type(exc).__name__}: {exc}"[:300]})
+        finally:
+            _mark_model_download_worker_exit()
     _start_model_download_worker(worker, "localcast-gguf-direct-download", cancel_event)
 
 
