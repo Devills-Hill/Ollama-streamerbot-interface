@@ -1,4 +1,7 @@
 ## December 18, 2026
+- V1.2: Added validation and recovery feedback when reading browser-local event-category visibility preferences. Invalid data or unavailable storage now announces the issue and safely falls back to showing categories by default. Existing event subscription settings are untouched.
+
+## December 18, 2026
 - V1.2: Made event-category visibility preference writes failure-aware. A rejected browser-storage write restores the previous checkbox state and announces recovery guidance; successful changes announce the local selector effect. No server subscription behaviour changed.
 
 ## December 18, 2026
