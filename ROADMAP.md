@@ -3959,3 +3959,6 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 
 
 > December 18, 2026 V1.2 setup response-contract correction: aligned the new setup mutation acknowledgement check with the actual API contract. Both Complete Setup and Reopen Setup return a boolean `completed` field (true after completion, false after reopening); the client now validates that exact state instead of expecting a nonexistent `reopened` field. This prevents a successful reopen from being misreported as failed. Updated app.js cache key to `20261218-79`. Static API/client contract inspection completed; live request acceptance remains outstanding.
+
+
+> December 18, 2026 V1.2 capability and diagnostics refresh coordination: capability inventory refresh/check actions now share a single-flight lock, and diagnostics refresh rejects overlapping requests. Streamer.bot capability discovery refresh also has its own single-flight lock spanning the refresh POST and the subsequent bounded status polling; automatic runtime-triggered discovery cannot race a manual refresh. Buttons expose busy/disabled state and locks are released in `finally`. Existing inventory and diagnostic content is retained on request failure. Updated app.js cache key to `20261218-80`. Static source review only; slow-response/browser/API concurrency acceptance remains outstanding.
