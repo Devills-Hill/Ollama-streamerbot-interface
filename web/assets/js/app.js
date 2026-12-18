@@ -663,11 +663,12 @@ $("model-id-save").onclick=async()=>{
  if(modelIdentifierSaving)return;
  const submitted=$("model-id").value.trim();
  if(submitted.length>200){updateModelIdentifierState("Model identifier must be 200 characters or fewer.");return}
+ if(savedModelIdentifier===null){updateModelIdentifierState("Saved model baseline is unavailable. Refresh settings before saving.");return}
  modelIdentifierSaveError="";modelIdentifierSaving=true;updateModelIdentifierState();
  let saveRequestSubmitted=false;
  try{
   saveRequestSubmitted=true;
-  const result=await api("/api/v1/settings",{method:"POST",body:JSON.stringify({model:submitted})});
+  const result=await api("/api/v1/settings",{method:"POST",body:JSON.stringify({model:submitted,expected_values:{model:savedModelIdentifier}})});
   if(!result||result.saved!==true||!result.settings||result.settings.model!==submitted)throw new Error("The server did not confirm the requested model identifier.");
   savedModelIdentifier=submitted;
   updateModelIdentifierState($("model-id").value.trim()===submitted?"Saved model identifier. The selected GGUF remains managed above.":"Saved the submitted identifier; newer edits remain unsaved.");
@@ -689,11 +690,12 @@ $("inference-timeout-save").onclick=async()=>{
  if(inferenceTimeoutSaving)return;
  const submitted=Number($("inference-timeout").value);
  if(!Number.isInteger(submitted)||submitted<5||submitted>120){updateInferenceTimeoutState("Inference timeout must be a whole number from 5 to 120 seconds.");return}
+ if(savedInferenceTimeout===null){updateInferenceTimeoutState("Saved inference-timeout baseline is unavailable. Refresh settings before saving.");return}
  inferenceTimeoutSaveError="";inferenceTimeoutSaving=true;updateInferenceTimeoutState();
  let saveRequestSubmitted=false;
  try{
   saveRequestSubmitted=true;
-  const result=await api("/api/v1/settings",{method:"POST",body:JSON.stringify({inference_timeout:submitted})});
+  const result=await api("/api/v1/settings",{method:"POST",body:JSON.stringify({inference_timeout:submitted,expected_values:{inference_timeout:savedInferenceTimeout}})});
   if(!result||result.saved!==true||!result.settings||result.settings.inference_timeout!==submitted)throw new Error("The server did not confirm the requested inference timeout.");
   savedInferenceTimeout=submitted;
   updateInferenceTimeoutState(Number($("inference-timeout").value)===submitted?"Saved. The new timeout applies to subsequent inference requests; no service restart is required.":"Saved the submitted timeout; newer edits remain unsaved.");
