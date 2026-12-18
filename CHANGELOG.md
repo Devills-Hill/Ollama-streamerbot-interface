@@ -1,5 +1,7 @@
 ## 2026-12-19 — Configuration transfer draft tracking
 
+- V1.2: Coordinated backup readers with retention pruning. Backup listing and inspection now validate/read archive metadata under the archive lock, and scheduled pruning holds that lock across inventory and deletion. This prevents archive inspection/listing from racing with retention removal while preserving the global lock order.
+
 - V1.2: Corrected backup/restore lock ordering. Restore now freezes application stores and scheduler metadata before taking the archive lock, matching scheduled backup and eliminating the archive-lock/store-lock inversion that could deadlock concurrent restore and scheduled backup operations. The pre-restore safety checkpoint remains protected by the same snapshot.
 
 ## 2026-12-19
