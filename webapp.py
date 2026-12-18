@@ -2341,11 +2341,20 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(200, {"model": active_model, "parameters": parameters, "context_limit": metadata.get("context_length")})
                 return
             if self.path == "/api/v1/security/network-allowlist":
-                if not isinstance(payload, dict) or set(payload) != {"networks", "confirmation"}:
-                    raise ValueError("Network allowlist update requires networks and confirmation.")
-                networks = save_allowed_networks(
-                    DATA_DIR, payload["networks"], self.client_address[0], payload["confirmation"],
-                )
+                if (not isinstance(payload, dict) or set(payload) != {"networks", "expected_networks", "confirmation"}
+                        or not isinstance(payload.get("expected_networks"), list)
+                        or any(not isinstance(value, str) for value in payload["expected_networks"])):
+                    raise ValueError("Network allowlist update requires networks, the previously loaded expected_networks list and confirmation.")
+                with SETTINGS_LOCK:
+                    current_networks = read_allowed_networks(DATA_DIR)
+                    if payload["expected_networks"] != current_networks:
+                        self.send_json(409, {
+                            "error": "The saved network allowlist changed since this editor was loaded. Refresh the saved list, review the current client IP and apply your changes again."
+                        })
+                        return
+                    networks = save_allowed_networks(
+                        DATA_DIR, payload["networks"], self.client_address[0], payload["confirmation"],
+                    )
                 append_audit_event("network_allowlist_updated", {"entry_count": len(networks)})
                 self.send_json(200, {"networks": networks, "client_ip": self.client_address[0]})
                 return
