@@ -208,21 +208,23 @@ def create_backup(data_dir: Path) -> dict:
 def list_backups(data_dir: Path) -> list[dict]:
     backup_root = _backup_root(Path(data_dir))
     results = []
-    for path in sorted(backup_root.glob("nr5-data-*.tar.gz"), key=lambda item: item.name, reverse=True):
-        if path.is_symlink() or not path.is_file():
-            continue
-        try:
-            manifest = _validate_archive(path)
-            results.append({
-                "filename": path.name,
-                "created_at": manifest["created_at"],
-                "size_bytes": path.stat().st_size,
-                "file_count": len(manifest["files"]),
-                "scope": "application-data-only",
-                "includes_models": False,
-            })
-        except Exception:
-            continue
+    # Keep archive validation and metadata reads atomic with retention pruning.
+    with _BACKUP_LOCK:
+        for path in sorted(backup_root.glob("nr5-data-*.tar.gz"), key=lambda item: item.name, reverse=True):
+            if path.is_symlink() or not path.is_file():
+                continue
+            try:
+                manifest = _validate_archive(path)
+                results.append({
+                    "filename": path.name,
+                    "created_at": manifest["created_at"],
+                    "size_bytes": path.stat().st_size,
+                    "file_count": len(manifest["files"]),
+                    "scope": "application-data-only",
+                    "includes_models": False,
+                })
+            except Exception:
+                continue
     return results
 
 
@@ -234,11 +236,16 @@ def inspect_backup(data_dir: Path, filename: str) -> dict:
     path = root / filename
     if path.is_symlink() or not path.is_file():
         raise FileNotFoundError("Backup does not exist.")
-    manifest = _validate_archive(path)
+    # Retention pruning and restore must not remove an archive mid-inspection.
+    with _BACKUP_LOCK:
+        if path.is_symlink() or not path.is_file():
+            raise FileNotFoundError("Backup does not exist.")
+        manifest = _validate_archive(path)
+        size_bytes = path.stat().st_size
     return {
         "filename": filename,
         "created_at": manifest["created_at"],
-        "size_bytes": path.stat().st_size,
+        "size_bytes": size_bytes,
         "file_count": len(manifest["files"]),
         "scope": manifest["scope"],
         "includes_models": False,
