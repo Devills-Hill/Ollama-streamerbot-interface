@@ -1,3 +1,5 @@
+December 18, 2026 V1.2 automatic-backup schedule save reconciliation: distinguish failures before and after the schedule POST. After submission, mark the saved baseline unknown and perform a focused schedule read; restore the canonical enabled/frequency/retention values when confirmed, otherwise keep editing locked until a successful refresh. Pre-submission failures retain the verified editor state. Cache key advanced to `20261218-164`. Static source review only; response-loss and scheduler behaviour validation remain deferred.
+
 December 18, 2026 V1.2 Offline Test Mode save reconciliation: distinguish failures before and after the settings POST. After submission, mark the saved baseline unknown and perform a focused settings read to reconcile only `offline_mode`; if that read fails, lock the editor until the saved setting is reloaded. Pre-submission failures retain the verified baseline and selection. Cache key advanced to `20261218-163`. Static source review only; response-loss and reconciliation validation remain deferred.
 
 ## December 18, 2026
