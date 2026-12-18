@@ -1,3 +1,11 @@
+## 2026-12-19 — Complete saved-setting consumption map
+
+- Extended the read-only configuration overview with a server-generated map of every saved setting grouped by its declared next-consumption boundary.
+- Distinguishes chatbot restart, model reload, next inference, matching event, outbound message, proactive check, memory operation, action, OBS reconciliation, analytics sample and generic next-runtime-operation timing.
+- The UI explicitly says these are consumption boundaries, not proof that a future operation has already used the value. Existing exact chatbot startup comparison and hardware desired/applied comparison remain separate.
+- Dashboard app cache key advanced to `20261218-226`.
+- Static source review only; runtime consumption, browser rendering and operator acceptance remain deferred.
+
 ## 2026-12-18 — Saved Character Library stale-mutation protection
 
 - Saved Character Library updates and deletions now require the exact `updated_at` revision captured when the library loaded. The backend compares the revision under `SETTINGS_LOCK` and rejects stale operations with HTTP 409 before overwriting or deleting the entry. Revision timestamps now use microsecond precision for new writes. The client preserves active character editor drafts and refreshes the library after a known conflict. Cache key `20261218-225`. Static source review only; simultaneous library/runtime interactions and operator acceptance remain deferred.
