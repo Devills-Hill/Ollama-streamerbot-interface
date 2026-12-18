@@ -1,3 +1,8 @@
+## Unreleased — V1.2 raid reaction direction
+
+- Raid event reactions now distinguish outgoing raids from incoming raids using from/to broadcaster metadata and the configured channel login. Outgoing raids no longer produce an incoming-raid welcome; unknown direction fails neutral instead of guessing.
+- Added regression coverage for outgoing, incoming and direction-unknown raid events. Tests were added but not executed.
+
 ## Unreleased — V1.2 profile and prompt mutation navigation guards
 
 - The shared in-progress operation guard now includes viewer-digest, character-library and Prompt Laboratory draft mutations, preventing workspace navigation while their state-changing requests are active.
