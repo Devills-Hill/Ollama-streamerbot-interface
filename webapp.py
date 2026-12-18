@@ -565,7 +565,15 @@ def settings_inventory() -> list[dict]:
         user_help = setting_user_help_info(key)
         result.append({
             "key": key,
-            "label": {"obs_websocket_host": "OBS WebSocket host", "obs_websocket_port": "OBS WebSocket port", "event_reaction_cooldowns_json": "Per-event reaction cooldowns", "stream_events_json": "Streamer.bot event subscriptions", "event_response_events_json": "Enabled event reactions", "event_reaction_guidance_json": "Per-event reaction guidance", "action_allowlist_json": "Allowed Streamer.bot actions", "num_ctx": "Model suitability context target"}.get(key, key.replace("_", " ").replace("top ", "top ").title()),
+            "label": {
+                "bot_login": "Twitch bot account login", "obs_websocket_host": "OBS WebSocket host", "obs_websocket_port": "OBS WebSocket port", "stream_url": "Streamer.bot WebSocket URL",
+                "stream_events_json": "Streamer.bot event subscriptions", "event_response_events_json": "Enabled event reactions", "event_reaction_guidance_json": "Per-event reaction guidance", "event_reaction_cooldowns_json": "Per-event reaction cooldowns",
+                "send_platform": "Chat output platform", "chat_output_enabled": "Public chat output", "inference_timeout": "Inference request timeout", "model": "Preferred model", "custom_instructions": "Additional character guidance",
+                "personality_state": "Character mood", "personality_preset": "Personality preset", "personality_intensity": "Personality intensity", "trait_curiosity": "Curiosity", "trait_humour": "Humour", "trait_enthusiasm": "Enthusiasm", "trait_sarcasm": "Playful sarcasm", "trait_friendliness": "Friendliness", "trait_eccentricity": "Quirkiness",
+                "response_length": "Response length", "humour_level": "Overall humour level", "temperature": "Sampling temperature", "top_p": "Top-P sampling threshold", "top_k": "Top-K candidate limit", "repeat_penalty": "Repetition penalty", "num_ctx": "Model suitability context target", "num_predict": "Maximum generated tokens", "context_messages": "Conversation context messages", "max_pending_replies": "Pending reply queue limit",
+                "deduplicate_events": "Duplicate event filtering", "event_dedup_window_seconds": "Event deduplication window", "stream_memory_enabled": "Temporary stream-topic memory", "stream_memory_max_topics": "Temporary topic limit", "event_reactions_enabled": "Event reaction permission", "offline_mode": "Offline test mode",
+                "proactive_quiet_period_seconds": "Proactive quiet period", "proactive_cooldown_seconds": "Proactive message cooldown", "proactive_max_per_hour": "Proactive hourly limit", "viewer_memory_enabled": "Long-term viewer memory", "viewer_memory_retention_days": "Viewer memory retention", "action_execution_enabled": "Guarded action execution", "action_allowlist_json": "Allowed Streamer.bot actions", "action_cooldown_seconds": "Action cooldown", "proactive_enabled": "Proactive messages", "usage_analytics_enabled": "Aggregate usage analytics"
+            }.get(key, key.replace("_", " ").title()),
             "description": descriptions.get(key, "Advanced application setting. Values are validated before they are saved."),
             "type": "number" if isinstance(expected, tuple) else expected.__name__,
             "value": value,
