@@ -3938,3 +3938,6 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 
 
 > December 18, 2026 V1.2 backup restore single-flight protection: restoring a backup now acquires a dashboard-wide restore lock before inspection/confirmation, preventing a second restore from racing the first. While held, create/refresh and all restore actions are disabled; newly rendered restore buttons inherit the lock, and the lock is released in `finally` on success, failure or cancellation. The backup panel remains busy during the internal post-restore refresh. Updated app.js cache key to `20261218-74`. Static source review only; live restore/slow-response acceptance remains outstanding.
+
+
+> December 18, 2026 V1.2 backup mutation serialization follow-up: backup creation and restoration now share one operation lock. A restore cannot start while creation is active, and creation cannot start while restore is active; refresh and restore controls remain disabled throughout either mutation. Manual refresh is blocked during a mutation, while each operation can request its own post-operation reconciliation refresh. Lock release and control restoration occur in `finally`. Updated app.js cache key to `20261218-75`. JavaScript syntax and source-flow checks passed; live backup/restore acceptance remains outstanding.
