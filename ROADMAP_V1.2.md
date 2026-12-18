@@ -1,3 +1,5 @@
+> December 18, 2026 V1.2 dashboard implementation audit: confirmed the live dashboard exposes companion runtime state and activity, model readiness and current-session response telemetry, Streamer.bot WebSocket state, OBS verification detail/freshness, and host/GPU telemetry with stale/unavailable states. The Needs attention panel links reported conditions to their owning workspaces. This completes the dashboard implementation scope by source review; live-data/browser acceptance remains deferred.
+
 > December 18, 2026 V1.2 unsaved-draft protection: added a browser beforeunload guard backed by the shared pending-editor tracker. Reloading or closing the dashboard now triggers the browser's native leave warning when tracked configuration drafts are dirty or an editor save/import is still in progress. Existing workspace navigation warnings and import blocking are retained. Coverage of every editor remains an open audit item.
 
 > December 18, 2026 V1.2 configuration overview restart dependencies: the read-only overview now lists each persisted restart-dependent setting with its affected service (chatbot runtime or llama.cpp inference service). Hardware apply remains separately identified as llama.cpp-only recreation. The remaining rollout is to expose the same exact service guidance beside every canonical editor's save controls.
@@ -234,11 +236,11 @@
 
 ## 5. Overview dashboard redesign
 
-- [ ] Make the dashboard answer immediately:
-  - [ ] Is the companion/runtime running?
-  - [ ] Is the selected model loaded and responding?
-  - [ ] Are Streamer.bot and OBS connected?
-  - [ ] Is inference hardware healthy and performing as expected?
+- [x] Make the dashboard answer immediately:
+  - [x] Is the companion/runtime running?
+  - [x] Is the selected model loaded and responding? The current-session last successful response timestamp and inference latency are shown separately from delivery confirmation.
+  - [x] Are Streamer.bot and OBS connected? Streamer.bot WebSocket state is distinguished from TCP reachability; OBS verification source and last check detail/time are explicit.
+  - [x] Is inference hardware healthy and performing as expected? CPU/DRAM and GPU metrics include live/stale/unavailable freshness states.
 - [x] Present a clear chatbot/runtime state and uptime; uptime is sourced from the runtime's monotonic start counter.
 - [x] Show the active model, saved inference backend/tuning mode and selected GPU(s).
 - [x] Show Streamer.bot connection state with last-connected and last-disconnected timestamps; the dashboard distinguishes WebSocket state from TCP reachability. The OBS card now includes the last stream-state check detail and timestamp; continuously verified OBS socket state remains open.
