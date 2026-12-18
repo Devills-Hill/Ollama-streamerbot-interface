@@ -18,7 +18,7 @@ from urllib.request import Request, urlopen
 
 
 PP_COMMAND_PATTERN = re.compile(
-    r"^(?:!ppcheck\s+)?(?P<viewer>[A-Za-z0-9_]{1,25})\s+"
+    r"^(?P<viewer>[A-Za-z0-9_]{1,25})\s+"
     r"(?P<message>.*?\b(?:their|your)\s+pp(?:\s*\([^)]{1,100}\))?\s+"
     r"(?:measures?\s+out\s+at|is)\s+"
     r"(?P<measurement>\d{1,2})\s*cm\b.*)$",
@@ -35,7 +35,7 @@ def build_payload(arguments: list[str]) -> dict[str, object]:
     if match:
         value = int(match.group("measurement"))
         if 1 <= value <= 30:
-            # The first command token is Streamer.bot's invoking viewer name.
+            # Streamer.bot expands %rawInput% to the invoking viewer name before this script runs; the first token is that name.
             # Keep the actual joke text intact and pass the known command meaning
             # and the already-rolled RNG value as separate trusted metadata.
             return {
