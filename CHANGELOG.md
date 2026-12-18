@@ -1,5 +1,6 @@
 ## Unreleased — V1.2 development
 
+- Clarified roadmap scope: Advanced inventory contextual tooltips and core model/hardware/event/diagnostics empty states are implemented; broader canonical-editor help and remaining maintenance-list empty states remain open.
 - Extended global settings search metadata to include setting purpose, impact, practical change examples and apply timing.
 - Reconciled the settings inventory's Basic-mode description with the expanded list of specialist Advanced workspaces.
 - Updated SETTINGS_INVENTORY.md with the 48-setting help contract, runtime-default caveat and expanded Advanced-mode workspace curation.
