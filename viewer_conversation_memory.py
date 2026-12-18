@@ -5,6 +5,11 @@ from pathlib import Path
 from typing import Any
 
 _LOCK = threading.RLock()
+
+
+class ViewerDigestConflict(Exception):
+    """The selected digest excerpt no longer matches the loaded editor target."""
+
 VIEWER_CONVERSATION_MEMORY_LOCK = _LOCK
 _MAX_BYTES = 512 * 1024
 _MAX_MESSAGES = 100
@@ -359,7 +364,7 @@ def update_viewer_digest_item(
         if index >= len(items):
             raise ValueError("Digest item no longer exists; refresh the viewer digest.")
         if items[index] != expected_item:
-            raise LookupError("This conversation excerpt changed after the digest was loaded. Refresh the viewer digest and review the current excerpt before trying again.")
+            raise ViewerDigestConflict("This conversation excerpt changed after the digest was loaded. Refresh the viewer digest and review the current excerpt before trying again.")
         if action == "delete":
             items.pop(index)
         elif action == "edit":
