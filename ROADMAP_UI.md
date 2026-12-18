@@ -1,3 +1,10 @@
+### December 18, 2026 — Improve dynamically generated settings help
+
+- [x] Generated Advanced Settings controls now reference persistent purpose, impact, change-guidance and apply-timing descriptions through `aria-describedby` and expose the same combined information in native control help.
+- [x] Dynamic read-only and pending-reset messages are appended without removing the permanent setting descriptions.
+- [x] Added explicit action help to generated canonical-editor and runtime-default reset buttons; refreshed app.js cache key to `20261218-53`.
+- [ ] Review remaining dynamically generated controls (GPU choices, viewer digest actions, setup/capability/diagnostic/backup actions) and perform rendered keyboard/screen-reader acceptance.
+
 ### December 18, 2026 — Complete static editor contextual help coverage
 
 - [x] Added contextual descriptions to the remaining 25 static inputs, selects and textareas, including access-token handling, raw event JSON, action allowlists, viewer memory, read-only timeline/fact lookups and import/export JSON.
