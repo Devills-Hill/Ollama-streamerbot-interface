@@ -1235,6 +1235,7 @@ function pendingConfigurationEditorEdits(){
 }
 let configurationImportBusy=false;
 function setConfigurationImportBusy(busy){
+ const wasBusy=configurationImportBusy;
  configurationImportBusy=busy;
  document.querySelectorAll("[data-workspace-panel] input,[data-workspace-panel] select,[data-workspace-panel] textarea,[data-workspace-panel] button").forEach(control=>{
   if(control.id==="emergency-stop-toggle")return;
@@ -1246,6 +1247,15 @@ function setConfigurationImportBusy(busy){
    control.removeAttribute("data-import-disabled-state");
   }
  });
+ if(wasBusy&&!busy){
+  updateModelIdentifierState();updateInferenceTimeoutState();updateCharacterGuidanceSaveState();updateViewerRetentionSaveState();
+  updateStreamerBotConnectionEditState();updateActionSettingsSaveState();updateOfflineModeSaveState();updateViewerEditorState();
+  updateContinuityEditState();updateStreamEventSaveState();updateStreamBehaviourSaveState();updatePersonalityEditorState();
+  updateObsConfigEditState();updateCharacterProfileEditState();updatePromptLabEditState();renderProfileEditorState();
+  updatePermissionEditState();renderBackupScheduleState();applyHardwareTuningMode();
+  if(typeof window.hardwareApplyPending==="boolean")$("hardware-apply-now").disabled=!window.hardwareApplyPending;
+  window.LocalCastModelManager?.updateEditorState?.();
+ }
 }
 async function previewConfigImport(){
  const packageData=JSON.parse($("config-transfer-json").value);
