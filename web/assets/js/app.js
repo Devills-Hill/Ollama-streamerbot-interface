@@ -281,9 +281,27 @@ async function refreshAnalytics(){
   const emptyState=$("analytics-empty-state");
   if(emptyState){
    emptyState.hidden=hasActivity;
-   emptyState.textContent=hasActivity?"":result.enabled
-    ?"No activity has been recorded in this reporting window yet. Metrics will appear after the companion processes chat, inference or stream events."
-    :"No activity is available because aggregate analytics are disabled. Enable analytics to begin collecting privacy-safe totals; existing chat text and viewer identities are not collected.";
+   emptyState.replaceChildren();
+   if(!hasActivity){
+    const explanation=document.createElement("span");
+    explanation.textContent=result.enabled
+     ?"No activity has been recorded in this reporting window yet. Metrics will appear after the companion processes chat, inference or stream events."
+     :"No activity is available because aggregate analytics are disabled. Enable analytics to begin collecting privacy-safe totals; existing chat text and viewer identities are not collected.";
+    emptyState.appendChild(explanation);
+    if(!result.enabled){
+     const enable=document.createElement("button");
+     enable.type="button";enable.className="secondary";enable.textContent="Enable aggregate analytics";
+     enable.setAttribute("aria-describedby","analytics-empty-state");
+     enable.addEventListener("click",()=>{
+      const control=$("analytics-enabled");
+      if(!control||control.disabled||analyticsSaving||analyticsLoading||analyticsDeleting)return;
+      control.checked=true;
+      control.dispatchEvent(new Event("change",{bubbles:true}));
+     });
+     emptyState.appendChild(document.createTextNode(" "));
+     emptyState.appendChild(enable);
+    }
+   }
   }
   const metrics=[
    ["Inference requests",t.inference_requests],["Generated responses",t.generated_responses],["Delivered messages",t.delivered_messages],["Suppressed messages",t.suppressed_messages],["Delivery failures",t.delivery_failures],["Inference failures",t.inference_failures],
