@@ -769,6 +769,7 @@
 - [x] Respect reduced-motion preferences and avoid unnecessary animation.
 - [ ] Ensure adequate contrast and practical touch-target sizes.
 
+  - [x] Added a cross-workspace responsive CSS pass for intrinsic-width containment, compact navigation, stacked small-screen cards/forms, touch-friendly controls and horizontally scrollable technical/data regions. This is implementation evidence only; viewport/browser and assistive-technology acceptance remains open.
 ## 11. Quality-of-life and configuration management
 
 - [x] Add configuration export/import with validation, preview and explicit impact/conflict handling.
