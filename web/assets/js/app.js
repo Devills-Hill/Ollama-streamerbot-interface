@@ -1019,6 +1019,26 @@ function renderAdvancedSettings(){
  groups.forEach((items,category)=>{
   const section=document.createElement("section");section.className="settings-category-section";
   const heading=document.createElement("h3");heading.className="settings-category-heading";heading.textContent=category+" ("+items.length+")";section.appendChild(heading);
+  const groupKeys=items.filter(item=>!item.read_only).map(item=>item.key);
+  if(groupKeys.length){
+   const resetGroup=document.createElement("button");resetGroup.type="button";resetGroup.className="secondary settings-group-reset";
+   const allPending=groupKeys.every(key=>pendingSettingResets.has(key));
+   resetGroup.textContent=allPending?"Undo pending group reset":"Reset editable settings in group…";
+   resetGroup.disabled=advancedSettingsSaving;
+   resetGroup.onclick=async()=>{
+    if(groupKeys.every(key=>pendingSettingResets.has(key))){
+     groupKeys.forEach(key=>pendingSettingResets.delete(key));
+     announceStatus("advanced-settings-status","Pending runtime-default reset cleared for "+category+". No settings were saved.");
+    }else{
+     const confirmed=await window.LocalCastUI.confirmAction("Mark all "+groupKeys.length+" editable "+category+" settings to use their runtime defaults? This only stages the reset; nothing changes until you click Save changes and resets.");
+     if(!confirmed)return;
+     groupKeys.forEach(key=>pendingSettingResets.add(key));
+     announceStatus("advanced-settings-status",groupKeys.length+" "+category+" setting reset(s) staged. Review the pending changes, then save to persist them.");
+    }
+    renderAdvancedSettings();
+   };
+   section.appendChild(resetGroup);
+  }
   const grid=document.createElement("div");grid.className="settings-category-grid";section.appendChild(grid);
   root.appendChild(section);
   items.forEach(item=>{
