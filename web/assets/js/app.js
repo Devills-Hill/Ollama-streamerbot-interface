@@ -588,7 +588,8 @@ $("save-character-guidance").onclick=async()=>{
  const button=$("save-character-guidance");if(button.dataset.saving==="true")return;const submitted=$("custom-instructions").value;
  characterGuidanceSaveError="";button.dataset.saving="true";updateCharacterGuidanceSaveState();
  try{
-  await api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes:{custom_instructions:submitted},reset_keys:[]})});
+  const result=await api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes:{custom_instructions:submitted},reset_keys:[]})});
+  if(!result||result.saved!==true||!Array.isArray(result.changed_keys)||!result.changed_keys.includes("custom_instructions"))throw new Error("The server did not confirm saving character guidance.");
   savedCharacterGuidance=submitted;
   $("character-guidance-status").textContent=$("custom-instructions").value===submitted?"Character guidance saved.": "Submitted guidance saved; newer edits remain unsaved.";
  }catch(error){characterGuidanceSaveError="Could not confirm character guidance was saved: "+error.message}
@@ -599,7 +600,8 @@ $("save-viewer-retention").onclick=async()=>{
  if(!Number.isInteger(submitted)||submitted<0||submitted>3650){$("viewer-retention-status").textContent="Enter a whole number from 0 to 3650.";return}
  viewerRetentionSaveError="";button.dataset.saving="true";updateViewerRetentionSaveState();
  try{
-  await api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes:{viewer_memory_retention_days:submitted},reset_keys:[]})});
+  const result=await api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes:{viewer_memory_retention_days:submitted},reset_keys:[]})});
+  if(!result||result.saved!==true||!Array.isArray(result.changed_keys)||!result.changed_keys.includes("viewer_memory_retention_days"))throw new Error("The server did not confirm saving viewer retention.");
   savedViewerRetention=submitted;
   $("viewer-retention-status").textContent=Number($("viewer-memory-retention").value)===submitted?"Viewer retention policy saved.":"Submitted policy saved; newer edits remain unsaved.";
  }catch(error){viewerRetentionSaveError="Could not confirm viewer retention was saved: "+error.message}
