@@ -1,3 +1,5 @@
+> December 18, 2026 V1.2 settings search/index source audit: confirmed search skips hidden/disabled controls and deduplicates results by control identity. Reconciled the documented settings list to the exact backend supported-key set (48/48) and confirmed navigation targets/panels have no duplicates or stale destinations. Cross-device search usability remains open. Static source review only.
+
 > December 18, 2026 V1.2 canonical settings ownership audit: compared the backend's 48 supported application settings with the owner map and workspace markup. Every supported key is assigned to one owner panel, all 11 owner panels exist, and the Advanced inventory marks dedicated-owner settings read-only instead of offering a competing editor. The settings reference now matches all 48 backend keys exactly. Static source review only; functional owner-routing validation remains deferred.
 
 > December 18, 2026 V1.2 settings inventory cleanup: removed obsolete global event-reaction cooldown and per-hour limit entries from the supported-settings reference and Advanced inventory owner metadata. Current event throttling is managed through the per-event `event_reaction_cooldowns_json` editor; this prevents retired setting names from appearing as supported editable settings. Static source review only; the wider canonical-owner audit remains open.
@@ -226,7 +228,7 @@
 - [x] Search by human-readable label, technical key, available synonyms and contextual help text.
 - [x] Show the owning page/category for every result.
 - [x] Route search results directly to the canonical editor and focus the relevant control where practical.
-- [ ] Ensure results exclude hidden/disabled content and stale/duplicate settings.
+- [x] Exclude hidden/disabled controls and deduplicate search results by control identity. The supported-settings reference is reconciled to the backend's exact 48-key schema, and navigation/owner audits found no stale destinations or duplicate IDs.
 - [x] Implement keyboard navigation, clear focus states, screen-reader semantics and sensible empty/no-result states; accessibility acceptance remains deferred.
 - [ ] Keep search behaviour consistent across desktop and mobile layouts.
 
