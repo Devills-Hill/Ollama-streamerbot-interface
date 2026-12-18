@@ -1,3 +1,5 @@
+> December 18, 2026 V1.2 canonical profile-editor help: added contextual explanations to character likes/dislikes/interests and viewer community jokes, confirmed relationship context and shared moments. Guidance distinguishes character traits from safety boundaries and reinforces owner-confirmed, factual, non-sensitive viewer notes. Advanced editor tooltip coverage remains open; updated the app.js cache key. Source change only; browser verification remains outstanding.
+
 > December 18, 2026 workspace sidebar grouping: active-tab changes now control which workspace-specific sidebar navigation group is visible, keeping navigation aligned with the selected workspace. Cache key advanced; browser interaction verification remains outstanding.
 
 > December 18, 2026 sidebar navigation repair: wired the left-hand workspace buttons to the existing panel navigation and unsaved-draft confirmation flow. Tab buttons are also handled through delegated click events. Updated the app.js cache key; browser verification remains outstanding.
