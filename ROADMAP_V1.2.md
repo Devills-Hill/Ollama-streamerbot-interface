@@ -618,3 +618,6 @@
 
 
 > December 18, 2026 V1.2 backup mutation serialization follow-up: backup creation and restoration now share one operation lock. A restore cannot start while creation is active, and creation cannot start while restore is active; refresh and restore controls remain disabled throughout either mutation. Manual refresh is blocked during a mutation, while each operation can request its own post-operation reconciliation refresh. Lock release and control restoration occur in `finally`. Updated app.js cache key to `20261218-75`. JavaScript syntax and source-flow checks passed; live backup/restore acceptance remains outstanding.
+
+
+> December 18, 2026 V1.2 moderation reaction identity fix: moderation event context now explicitly separates the affected user from the moderator/actor. Target-specific payload fields take precedence over generic user fields; moderator/broadcaster identity is labelled as the actor and can never be used as a fallback target. If no target is present, the prompt is told not to name anyone. Reaction instructions distinguish ban, timeout and unban and explicitly prohibit substituting a kick for a ban. Added regression contracts for target/actor separation, missing targets and target-field precedence. Python tests are added but have not been executed; live Streamer.bot payload verification remains outstanding.
