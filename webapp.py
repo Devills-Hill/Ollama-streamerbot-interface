@@ -36,7 +36,7 @@ from runtime_settings import Settings as RuntimeSettings, validate_local_llama_u
 from llama_runtime import llama_chat_completion, llama_response_text, select_loaded_model_id
 from personality import PersonalityEngine
 from viewer_memory import VIEWER_MEMORY_FILE_LOCK, ViewerMemory, read_viewer_memory_file, save_viewer_memory_file
-from viewer_conversation_memory import (VIEWER_CONVERSATION_MEMORY_LOCK, delete_viewer_history, list_viewer_digests, read_viewer_history, format_viewer_conversation_context, update_viewer_digest_item)
+from viewer_conversation_memory import (VIEWER_CONVERSATION_LOCK, VIEWER_CONVERSATION_MEMORY_LOCK, ViewerDigestConflict, delete_viewer_history, list_viewer_digests, read_viewer_history, format_viewer_conversation_context, update_viewer_digest_item)
 from character_continuity import read_curiosity_store_file, validate_curiosity_store
 from channel_conversation_memory import CHANNEL_CONVERSATION_MEMORY_LOCK
 from streamerbot_protocol import StreamerBotProtocol
@@ -3039,15 +3039,19 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if self.path == "/api/v1/viewer-digests/item":
                 if not isinstance(payload, dict) or set(payload) not in (
-                    {"user_id", "index", "action"},
-                    {"user_id", "index", "action", "content"},
+                    {"user_id", "index", "action", "expected_item"},
+                    {"user_id", "index", "action", "expected_item", "content"},
                 ):
-                    raise ValueError("Digest update requires user_id, index, action and optional content.")
-                updated = update_viewer_digest_item(
-                    DATA_DIR / "viewer_conversations", payload["user_id"], payload["index"],
-                    payload["action"], payload.get("content", ""),
-                    safe_settings().get("viewer_memory_retention_days", 0),
-                )
+                    raise ValueError("Digest update requires user_id, index, action, exact saved excerpt baseline and optional content.")
+                try:
+                    updated = update_viewer_digest_item(
+                        DATA_DIR / "viewer_conversations", payload["user_id"], payload["index"],
+                        payload["action"], payload["expected_item"], payload.get("content", ""),
+                        safe_settings().get("viewer_memory_retention_days", 0),
+                    )
+                except ViewerDigestConflict as exc:
+                    self.send_json(409, {"error": str(exc)})
+                    return
                 append_audit_event("viewer_memory_saved", {"operation": "digest_" + str(payload["action"])})
                 self.send_json(200, {"items": updated})
                 return
