@@ -272,7 +272,9 @@ async function refreshAnalytics(){
  try{
   const period=Number(periodControl?.value||14);const result=await api("/api/v1/analytics?days="+period);if(!result||!result.totals||typeof result.totals!=="object"||Array.isArray(result.totals)||!Array.isArray(result.daily)||result.daily.some(day=>!day||typeof day!=="object"||typeof day.date!=="string"))throw new Error("The analytics response has an invalid shape.");const t=result.totals;const root=$("analytics-totals"),fragment=document.createDocumentFragment();
   const activityKeys=["inference_requests","generated_responses","delivered_messages","suppressed_messages","delivery_failures","inference_failures","token_count","chat_messages_received","chat_messages_sent","suppressed_outputs","event_reactions_sent","proactive_messages_sent","actions_executed","offline_previews"];
-  const hasActivity=activityKeys.some(key=>Number(t[key]||0)>0);
+  const hasUsageActivity=activityKeys.some(key=>Number(t[key]||0)>0);
+  const hasSystemTelemetry=["load_average_1m_average","container_memory_percent_max"].some(key=>typeof t[key]==="number"&&Number.isFinite(t[key]));
+  const hasActivity=hasUsageActivity||hasSystemTelemetry;
   const emptyState=$("analytics-empty-state");
   if(emptyState){
    emptyState.hidden=hasActivity;
