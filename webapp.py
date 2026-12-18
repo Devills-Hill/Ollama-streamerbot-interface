@@ -2321,12 +2321,15 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(200, result)
                 return
             if self.path == "/api/v1/models/parameters":
-                if not isinstance(payload, dict) or set(payload) != {"parameters"}:
-                    raise ValueError("Model parameter update requires a parameters object.")
+                if (not isinstance(payload, dict) or set(payload) != {"model", "parameters"}
+                        or not isinstance(payload.get("model"), str) or not payload["model"]):
+                    raise ValueError("Model parameter update requires the expected active model and a parameters object.")
                 with SETTINGS_LOCK:
                     active_model = selected_model_path(DATA_DIR, os.environ.get("MODEL_FILE", ""))
                     if not active_model:
                         raise ValueError("Select a GGUF model before configuring model-specific parameters.")
+                    if payload["model"] != active_model:
+                        raise ValueError("The selected model changed since these overrides were loaded. Refresh model overrides and review the new model before saving.");
                     metadata = inspect_local_model(active_model)
                     model_limit = metadata.get("context_length")
                     server_context = read_hardware_settings(DATA_DIR)["context_size"]
