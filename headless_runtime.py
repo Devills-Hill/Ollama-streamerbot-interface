@@ -93,6 +93,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self.event_queue: queue.Queue[tuple[dict[str, Any], int]] = queue.Queue(maxsize=64)
         self.reply_queue: queue.Queue[tuple[str, str, dict[str, Any], int, str | None]] = queue.Queue(maxsize=1000)
         self.worker: threading.Thread | None = None
+        self._runtime_started_monotonic: float | None = None
         self.reply_worker: threading.Thread | None = None
         self.connection: StreamerBotConnection | None = None
         self._connection_generation = 0
@@ -263,6 +264,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             offline_mode = self.settings_provider().get("offline_mode") is True
             return {
                 "running": bool(self.worker and self.worker.is_alive()),
+                "uptime_seconds": (
+                    max(0.0, time.monotonic() - self._runtime_started_monotonic)
+                    if self.worker and self.worker.is_alive() and self._runtime_started_monotonic is not None
+                    else 0.0
+                ),
                 "connected": self.connected.is_set(),
                 "stream_live": self.stream_live.is_set(),
                 "stream_state": self.stream_state,
@@ -398,6 +404,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         )
         self.worker = threading.Thread(target=self._consume_events, name="localcast-headless-chat", daemon=True)
         self.worker.start()
+        with self._lock:
+            self._runtime_started_monotonic = time.monotonic()
         self._reset_stream_context()
         self._ensure_background_workers()
         self.connection.start()
@@ -416,6 +424,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self.stream_state_detail = "Runtime stopped; stream state is unknown."
         self._stream_state_revision += 1
         with self._lock:
+            self._runtime_started_monotonic = None
             self._connection_generation += 1
             self.session_generation += 1
             self.capabilities = {}
