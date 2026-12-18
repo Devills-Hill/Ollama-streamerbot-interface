@@ -1180,3 +1180,6 @@
 
 
 > December 18, 2026 V1.2 moderation integration correction: aligned the production runtime's event-context wrapper with the new event-type-aware policy signature. Without this forwarding argument, moderation reaction generation would raise a positional-argument `TypeError` before inference. The wrapper now forwards the event type while retaining an empty default for existing callers. Static call/signature inspection completed; Python tests remain unexecuted.
+
+
+> December 18, 2026 V1.2 central-permissions editor lifecycle: permission saves and refreshes now share explicit busy state. A refresh cannot race a save, edits cannot change while either request is in flight, duplicate saves are rejected, and the submitted permission snapshot becomes the saved baseline only after the write succeeds. A failed save retains the draft and explains that the server outcome may need reconciliation; a follow-up read distinguishes confirmed persistence from an unverified saved state. Save/refresh controls are recalculated after every outcome rather than being left incorrectly disabled or enabled. Updated app.js cache key to `20261218-76`. Static source review only; Python tests, browser and live API acceptance remain outstanding.
