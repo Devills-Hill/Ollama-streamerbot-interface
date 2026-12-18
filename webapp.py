@@ -632,6 +632,10 @@ def configuration_overview() -> dict:
         "active_profile": active_profile,
         "saved_settings_count": len(settings),
         "restart_dependent_settings": sorted(key for key in settings if key in SETTING_RESTART_KEYS),
+        "restart_dependency_services": {
+            key: ("llama.cpp inference service" if key == "model" else "chatbot runtime")
+            for key in settings if key in SETTING_RESTART_KEYS
+        },
         "hardware": hardware,
         "selected_model": selected_model,
         "model_effective_overrides": model_overrides,
