@@ -801,7 +801,7 @@ $("action-allow-selected").onclick=()=>{if(actionSettingsSaveBusy)return;try{con
 let savedActionSettings=null;
 let actionSettingsSaveBusy=false;
 function currentActionSettings(){return JSON.stringify({action_allowlist_json:$("action-allowlist-json").value||"[]",action_cooldown_seconds:Number($("action-cooldown").value)})}
-function acceptActionSettings(snapshot=currentActionSettings()){savedActionSettings=snapshot}
+function acceptActionSettings(snapshot=currentActionSettings()){savedActionSettings=snapshot;updateActionExecuteState()}
 function updateActionSettingsSaveState(message){
  const dirty=savedActionSettings!==null&&currentActionSettings()!==savedActionSettings;
  const button=$("action-settings-save"),status=$("action-settings-edit-state");
