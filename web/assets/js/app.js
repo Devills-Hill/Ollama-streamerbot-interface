@@ -951,8 +951,8 @@ async function refreshViewers({discard=false,preserveDraft=false,afterDelete=fal
 }
 
 let viewerDigestLoadRequest=0;
-async function refreshViewerDigests(){
- if(viewerDigestMutationInFlight){announceStatus("digest-status","A viewer-digest change is being saved; refresh will be available when it finishes.");return}
+async function refreshViewerDigests({afterMutation=false}={}){
+ if(viewerDigestMutationInFlight&&!afterMutation){announceStatus("digest-status","A viewer-digest change is being saved; refresh will be available when it finishes.");return false}
  const requestId=++viewerDigestLoadRequest;
  const root=$("digest-list"),fragment=document.createDocumentFragment(),hadPrevious=Boolean(root.childElementCount),openViewers=new Set(Array.from(root.querySelectorAll("details[data-viewer-id][open]"),item=>item.dataset.viewerId));root.setAttribute("aria-busy","true");announceStatus("digest-status","Loading…");
  try{
@@ -974,8 +974,8 @@ async function refreshViewerDigests(){
    });fragment.appendChild(card);
   });
   root.replaceChildren(fragment);
-  announceStatus("digest-status",count+" excerpt(s) across "+Object.keys(digests).length+" viewer(s).");
- }catch(e){if(requestId===viewerDigestLoadRequest)announceStatus("digest-status",e.message+(hadPrevious?" The previous digest list remains displayed.":""))}finally{if(requestId===viewerDigestLoadRequest)root.setAttribute("aria-busy","false")}
+  announceStatus("digest-status",count+" excerpt(s) across "+Object.keys(digests).length+" viewer(s).");return true;
+ }catch(e){if(requestId===viewerDigestLoadRequest)announceStatus("digest-status",e.message+(hadPrevious?" The previous digest list remains displayed.":""));return false}finally{if(requestId===viewerDigestLoadRequest)root.setAttribute("aria-busy","false")}
 }
 let viewerDigestMutationInFlight=false;
 async function updateDigestItem(userId,index,action,content){
@@ -986,11 +986,20 @@ async function updateDigestItem(userId,index,action,content){
  root.setAttribute("aria-busy","true");
  previousButtons.forEach(item=>{item.button.disabled=true});
  refresh.disabled=true;
+ let mutationRequestSubmitted=false;
  try{
   const payload={user_id:userId,index,action};if(content!==undefined)payload.content=content;
+  mutationRequestSubmitted=true;
   await api("/api/v1/viewer-digests/item",{method:"POST",body:JSON.stringify(payload)});
-  await refreshViewerDigests();
- }catch(e){announceStatus("digest-status","Viewer-digest change could not be confirmed: "+e.message+" Refresh the list before retrying.")}
+  if(await refreshViewerDigests({afterMutation:true}))announceStatus("digest-status","Viewer-digest change was confirmed and the refreshed digest list is current.");
+  else announceStatus("digest-status","Viewer-digest change was confirmed by the server, but the digest list could not be refreshed. Refresh the list before making another change.");
+ }catch(e){
+  if(!mutationRequestSubmitted)announceStatus("digest-status","Viewer-digest change was not submitted: "+e.message);
+  else{
+   const refreshed=await refreshViewerDigests({afterMutation:true});
+   announceStatus("digest-status","Viewer-digest change outcome is uncertain: "+e.message+(refreshed?" The digest list was refreshed; inspect the affected viewer’s excerpt before retrying.":" The digest list could not be refreshed; do not assume the change did or did not complete."));
+  }
+ }
  finally{
   viewerDigestMutationInFlight=false;
   root.removeAttribute("aria-busy");
