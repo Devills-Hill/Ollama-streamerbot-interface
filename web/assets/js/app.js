@@ -1879,7 +1879,7 @@ async function refreshNamedCharacters(preferredId){
   const select=$("character-library-select"),previous=preferredId||select.value,fragment=document.createDocumentFragment(),empty=document.createElement("option");empty.value="";empty.textContent=result.characters.length?"Choose a saved character":"No saved characters yet — create one or import a character JSON file";fragment.appendChild(empty);
   result.characters.forEach(item=>{const option=document.createElement("option");option.value=item.id;option.textContent=item.name+(item.description?" · "+item.description:"");fragment.appendChild(option)});
   select.replaceChildren(fragment);if(result.characters.some(item=>item.id===previous))select.value=previous;
-  announceStatus("character-library-status",result.characters.length+" saved character(s) in your library.");
+  announceStatus("character-library-status",result.characters.length?result.characters.length+" saved character(s) in your library.":"No saved characters yet. Use “Save as new character” to add the active profile, or import a character JSON file.");
  }catch(error){announceStatus("character-library-status","Saved character library unavailable: "+error.message+" The previous character list remains displayed.")}
 }
 let savedCharacterProfile=null;
