@@ -543,7 +543,8 @@ $("model-id-save").onclick=async()=>{
  if(submitted.length>200){updateModelIdentifierState("Model identifier must be 200 characters or fewer.");return}
  modelIdentifierSaveError="";modelIdentifierSaving=true;updateModelIdentifierState();
  try{
-  await api("/api/v1/settings",{method:"POST",body:JSON.stringify({model:submitted})});
+  const result=await api("/api/v1/settings",{method:"POST",body:JSON.stringify({model:submitted})});
+  if(!result||result.saved!==true||!result.settings||result.settings.model!==submitted)throw new Error("The server did not confirm the requested model identifier.");
   savedModelIdentifier=submitted;
   updateModelIdentifierState($("model-id").value.trim()===submitted?"Saved model identifier. The selected GGUF remains managed above.":"Saved the submitted identifier; newer edits remain unsaved.");
  }catch(error){modelIdentifierSaveError="Could not confirm model identifier save: "+error.message+" Your edit was retained."}
@@ -556,7 +557,8 @@ $("inference-timeout-save").onclick=async()=>{
  if(!Number.isInteger(submitted)||submitted<5||submitted>120){updateInferenceTimeoutState("Inference timeout must be a whole number from 5 to 120 seconds.");return}
  inferenceTimeoutSaveError="";inferenceTimeoutSaving=true;updateInferenceTimeoutState();
  try{
-  await api("/api/v1/settings",{method:"POST",body:JSON.stringify({inference_timeout:submitted})});
+  const result=await api("/api/v1/settings",{method:"POST",body:JSON.stringify({inference_timeout:submitted})});
+  if(!result||result.saved!==true||!result.settings||result.settings.inference_timeout!==submitted)throw new Error("The server did not confirm the requested inference timeout.");
   savedInferenceTimeout=submitted;
   updateInferenceTimeoutState(Number($("inference-timeout").value)===submitted?"Saved. The new timeout applies to subsequent inference requests; no service restart is required.":"Saved the submitted timeout; newer edits remain unsaved.");
  }catch(error){inferenceTimeoutSaveError="Could not confirm inference timeout save: "+error.message+" Your edit was retained."}
@@ -701,7 +703,9 @@ $("action-settings-save").onclick=async()=>{
  actionSettingsSaveBusy=true;updateActionSettingsSaveState("Saving action allowlist and cooldown settings…");
  let saveError=null;
  try{
-  await api("/api/v1/settings",{method:"POST",body:JSON.stringify({action_allowlist_json:JSON.stringify(allowlist),action_cooldown_seconds:snapshot.action_cooldown_seconds})});
+  const changes={action_allowlist_json:JSON.stringify(allowlist),action_cooldown_seconds:snapshot.action_cooldown_seconds};
+  const result=await api("/api/v1/settings",{method:"POST",body:JSON.stringify(changes)});
+  if(!result||result.saved!==true||!result.settings||!Object.entries(changes).every(([key,value])=>result.settings[key]===value))throw new Error("The server did not confirm the submitted action allowlist and cooldown values.");
   acceptActionSettings(submitted);
   $("action-result").textContent="Action allowlist and cooldown settings saved. The global switch remains off unless explicitly enabled.";announceStatus("action-status","Action allowlist and cooldown settings saved. The global switch remains off unless explicitly enabled.");
  }catch(error){saveError="Action safety settings were not saved: "+error.message;$("action-result").textContent=error.message;announceStatus("action-status",saveError)}
