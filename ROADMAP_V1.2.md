@@ -1,3 +1,5 @@
+> December 18, 2026 V1.2 group reset presentation: added a compact secondary-action style for category-level reset controls and refreshed the shared stylesheet cache key. The action remains staged/undoable and confirmed.
+
 > December 18, 2026 V1.2 group reset implementation: Advanced settings categories now offer a confirmed “Reset editable settings in group” action. It stages runtime-default resets for editable settings only, excludes canonical-owner read-only settings, and provides an undo action before the regular Save changes and resets submission. No reset is applied immediately.
 
 > December 18, 2026 V1.2 shared layout audit: documented the existing tokenized spacing/radius/surface system and shared card/grid/row/workspace heading/form-control rules as the common spacing foundation. Workspace-specific responsive and visual consistency still needs a broader review.
