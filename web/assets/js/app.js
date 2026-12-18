@@ -1235,7 +1235,9 @@ $("continuity-save").onclick=async()=>{
  let saveRequestSubmitted=false;
  try{
   saveRequestSubmitted=true;
-  const result=await api("/api/v1/character/continuity",{method:"POST",body:JSON.stringify(data)}),continuity=result&&result.continuity;
+  const expectedInterests=(savedContinuityState??"").split("\n").map(item=>item.trim()).filter(Boolean);
+  if(savedContinuityState===null)throw new Error("Refresh saved curiosity cards before saving because the saved baseline is unavailable.");
+  const result=await api("/api/v1/character/continuity",{method:"POST",body:JSON.stringify({...data,expected_interests:expectedInterests})}),continuity=result&&result.continuity;
   if(!result||result.saved!==true||!continuity||!Array.isArray(continuity.interests)||continuity.interests.some(item=>typeof item!=="string"))throw new Error("The server did not confirm the submitted curiosity-card snapshot.");
   const savedText=continuity.interests.join("\n");
   savedContinuityState=savedText;
@@ -1253,7 +1255,7 @@ $("continuity-save").onclick=async()=>{
     const canonical=await readBackCharacterContinuity();
     savedContinuityState=canonical;
     updateContinuityEditState();
-    announceStatus("continuity-status","Curiosity-card save response was unconfirmed: "+error.message+" Saved cards were reloaded. "+(canonical===submittedText?"Read-back confirms the submitted cards are saved.": "The saved cards differ from the submitted snapshot; your editor contents were preserved for review."));
+    announceStatus("continuity-status",error.status===409?"Saved curiosity cards changed in another editor. The latest saved baseline was reloaded; your draft was preserved for review.":"Curiosity-card save response was unconfirmed: "+error.message+" Saved cards were reloaded. "+(canonical===submittedText?"Read-back confirms the submitted cards are saved.": "The saved cards differ from the submitted snapshot; your editor contents were preserved for review."));
    }catch(readError){savedContinuityState=null;updateContinuityEditState("Save outcome unknown — reload saved curiosity cards before editing or retrying.");announceStatus("continuity-status","Curiosity-card save outcome is unknown: "+error.message+" Read-back failed: "+readError.message+" Your editor contents were retained; reload saved cards before retrying.")}
   }else{updateContinuityEditState();announceStatus("continuity-status","Curiosity-card save was not submitted: "+error.message+" The editor contents were retained.")}
  }
@@ -1266,7 +1268,9 @@ $("continuity-reset").onclick=async()=>{
  let resetRequestSubmitted=false;
  try{
   resetRequestSubmitted=true;
-  const result=await api("/api/v1/character/continuity/reset",{method:"POST",body:"{}"}),continuity=result&&result.continuity;
+  if(savedContinuityState===null)throw new Error("Refresh saved curiosity cards before resetting because the saved baseline is unavailable.");
+  const expectedInterests=savedContinuityState.split("\n").map(item=>item.trim()).filter(Boolean);
+  const result=await api("/api/v1/character/continuity/reset",{method:"POST",body:JSON.stringify({expected_interests:expectedInterests})}),continuity=result&&result.continuity;
   if(!result||result.reset!==true||!continuity||!Array.isArray(continuity.interests)||continuity.interests.some(item=>typeof item!=="string"))throw new Error("The server did not confirm the curiosity-card reset.");
   $("character-continuity-text").value=continuity.interests.join("\n");acceptContinuityState();announceStatus("continuity-status","Curiosity cards reset.");
  }catch(error){
@@ -1277,7 +1281,7 @@ $("continuity-reset").onclick=async()=>{
     if(canonical===""){
      if(currentContinuityState()===canonical){acceptContinuityState();announceStatus("continuity-status","Reset response was unconfirmed, but saved-card read-back confirms all curiosity cards are cleared.")}
      else{updateContinuityEditState();announceStatus("continuity-status","Reset response was unconfirmed, but saved-card read-back confirms all curiosity cards are cleared. The editor contents were preserved and remain unsaved.")}
-    }else{updateContinuityEditState();announceStatus("continuity-status","Reset response was unconfirmed: "+error.message+" Saved-card read-back shows "+canonical.split("\n").filter(Boolean).length+" card(s) remain. The editor contents were preserved; inspect before retrying.")}
+    }else{updateContinuityEditState();announceStatus("continuity-status",error.status===409?"Saved curiosity cards changed in another editor. The latest baseline was reloaded; no reset was applied. Review the current cards before retrying.":"Reset response was unconfirmed: "+error.message+" Saved-card read-back shows "+canonical.split("\n").filter(Boolean).length+" card(s) remain. The editor contents were preserved; inspect before retrying.")}
    }catch(readError){savedContinuityState=null;updateContinuityEditState("Reset outcome unknown — reload saved curiosity cards before retrying.");announceStatus("continuity-status","Curiosity-card reset outcome is unknown: "+error.message+" Read-back failed: "+readError.message+" Reload saved cards before retrying.")}
   }else{updateContinuityEditState();announceStatus("continuity-status","Curiosity-card reset was not submitted: "+error.message)}
  }
