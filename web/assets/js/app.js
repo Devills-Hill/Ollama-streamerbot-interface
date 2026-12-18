@@ -1914,8 +1914,14 @@ $("obs-config-save").onclick=async()=>{
  obsConfigOperationBusy=true;renderObsConfigOperationState();
  let hostPortSubmitted=false,hostPortSaved=false,credentialSubmitted=false,credentialSaved=false;
  try{
+  const obsExpectedValues={};
+  for(const key of ["obs_websocket_host","obs_websocket_port"]){
+   const saved=advancedSettings.find(item=>item.key===key);
+   if(!advancedSettingsBaselineKnown||!saved||typeof saved.is_set!=="boolean")throw new Error("The saved OBS host/port baseline is unavailable. Refresh the Advanced settings inventory before saving.");
+   obsExpectedValues[key]={is_set:saved.is_set,value:saved.is_set?saved.value:null};
+  }
   hostPortSubmitted=true;
-  const settingsResult=await api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes:{obs_websocket_host:host,obs_websocket_port:port},reset_keys:[]} )});
+  const settingsResult=await api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes:{obs_websocket_host:host,obs_websocket_port:port},reset_keys:[],expected_values:obsExpectedValues})});
   if(!settingsResult||settingsResult.saved!==true||!Array.isArray(settingsResult.changed_keys)||!["obs_websocket_host","obs_websocket_port"].every(key=>settingsResult.changed_keys.includes(key)))throw new Error("The server did not confirm both OBS host and port settings.");
   hostPortSaved=true;
   if(password!==""){
@@ -1936,7 +1942,8 @@ $("obs-config-save").onclick=async()=>{
     if(!canonical||typeof canonical.host!=="string"||!Number.isInteger(canonical.port)||canonical.port<1||canonical.port>65535||typeof canonical.password_configured!=="boolean"||typeof canonical.password_source!=="string"||typeof canonical.source!=="string")throw new Error("The OBS status response has an invalid shape.");
     savedObsConfig={host:canonical.host,port:canonical.port,password_configured:canonical.password_configured,password_source:canonical.password_source,source:canonical.source};
     const endpointMatches=canonical.host===host&&canonical.port===port;
-    outcome=endpointMatches?"Canonical read-back confirms the submitted OBS host and port are saved.":"Canonical read-back differs from the submitted OBS host and port; inspect the saved endpoint before retrying.";
+    outcome=error.status===409?"The host/port save was rejected because another editor changed the saved OBS endpoint after this editor loaded it. No host/port values from this request were applied.":endpointMatches?"Canonical read-back confirms the submitted OBS host and port are saved.":"Canonical read-back differs from the submitted OBS host and port; inspect the saved endpoint before retrying.";
+    if(error.status===409)await refreshAdvancedSettings({allowPending:true});
     if(credentialSubmitted)outcome+=" The password endpoint was submitted, but status exposes only whether a password is configured—not whether it matches the new secret, so credential persistence remains unverified"+(canonical.password_configured?". A password is configured.":". No password is currently reported as configured.")+".";
     else if(password==="")outcome+=" No password change was submitted; the existing credential was left untouched.";
    }catch(readError){outcome=" Canonical OBS read-back also failed ("+readError.message+"); the saved endpoint/credential outcome remains unknown. Do not retry until saved status can be refreshed."}
