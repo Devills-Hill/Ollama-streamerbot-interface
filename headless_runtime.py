@@ -105,6 +105,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self._activity: list[dict[str, str]] = []
         self._last_error = ""
         self._last_error_at = ""
+        self._last_response_at = ""
+        self._last_response_latency_ms: int | None = None
         self._streamerbot_connected_at = ""
         self._streamerbot_disconnected_at = ""
         self._handled_events = 0
@@ -298,6 +300,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 "event_reactions_sent": self._event_reactions_sent,
                 "last_error": self._last_error,
                 "last_error_at": self._last_error_at,
+                "last_response_at": self._last_response_at,
+                "last_response_latency_ms": self._last_response_latency_ms,
                 "recent_logs": list(self._logs[-30:]),
                 "recent_activity": [dict(item) for item in self._activity[-80:]],
             }
@@ -1966,6 +1970,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             "repeat_penalty": settings.get("repeat_penalty", 1.1),
             "num_predict": settings.get("num_predict", 180),
         }
+        inference_started = time.monotonic()
         response = self._llama_inference(
             self.llama_url,
             self._model_id(settings),
@@ -1978,6 +1983,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         answer = llama_response_text(response)
         if not answer:
             return ""
+        # This measures successful model generation, not chat delivery. Keep
+        # the distinction explicit because offline/suppressed replies are previews.
+        with self._lock:
+            self._last_response_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+            self._last_response_latency_ms = max(0, int((time.monotonic() - inference_started) * 1000))
         chunks = self._chat_chunks(answer)
         offline_mode = (
             settings.get("offline_mode") is True
