@@ -2440,9 +2440,16 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(200, result)
                 return
             if self.path == "/api/v1/character/profile/restore":
-                if not isinstance(payload, dict) or set(payload) != {"version_id", "confirmation"}:
-                    raise ValueError("Character restore requires a version ID and exact confirmation.")
+                if (not isinstance(payload, dict) or set(payload) != {"version_id", "confirmation", "expected_profile"}
+                        or not isinstance(payload["expected_profile"], dict)):
+                    raise ValueError("Character restore requires a version ID, exact confirmation and saved profile baseline.")
                 with SETTINGS_LOCK:
+                    current_profile = read_character_profile(DATA_DIR)
+                    if payload["expected_profile"] != current_profile:
+                        self.send_json(409, {
+                            "error": "The active character profile changed after this editor loaded it. No version was restored; reload the active profile and review it before trying again."
+                        })
+                        return
                     result = restore_character_profile_version(DATA_DIR, payload["version_id"], payload["confirmation"])
                 append_audit_event("character_profile_restored", {"version_id": payload["version_id"]})
                 self.send_json(200, result)
