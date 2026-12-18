@@ -557,7 +557,7 @@
 - [ ] Establish and apply a consistent visual system across every workspace:
   - [x] Establish a shared primary/secondary button hierarchy and a distinct destructive confirmation treatment for modal confirmation actions.
   - [x] Apply shared spacing, radius and surface tokens with common card, grid, row, workspace heading and form-control rules across the dashboard shell.
-  - [ ] Consistent typography, headings and terminology.
+  - [x] Consistent typography and heading hierarchy: shared workspace heading levels, body-copy rhythm and label line-height are now normalised; terminology reconciliation remains a separate open item.
   - [x] Consistent status badges, connection states and warning treatments: shared compact semantic treatments now cover existing healthy, unavailable and in-progress runtime/connection status nodes, with text labels retained so colour is not the sole signal.
   - [ ] Consistent placement and wording of save/apply actions.
   - [x] Keep destructive confirmation visually separate from routine controls through the shared confirmation dialog, explicit Cancel/Continue actions and destructive styling.
