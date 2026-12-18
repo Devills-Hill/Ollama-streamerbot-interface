@@ -1,3 +1,11 @@
+### December 18, 2026 — Reduce host CPU/RAM/GPU monitor polling pressure
+
+- [x] Confirmed host monitor was configured for 500 ms polling; each cycle invokes `nvidia-smi` and reads CPU/RAM counters from host `/proc`.
+- [x] Changed `docker-gpu-monitor.sh` default and Compose environment to a 2-second interval.
+- [x] Added a single-flight guard to dashboard GPU telemetry requests so a slow request cannot overlap the next refresh.
+- [x] Refreshed app.js cache key to `20261218-54`.
+- [ ] Observe monitor/backend timeout frequency and sample freshness after deployment; investigate further if timeouts persist.
+
 ### December 18, 2026 — CPU/RAM monitor polling reliability
 
 - [ ] Investigate repeated CPU/RAM monitor request timeouts reported by the operator.
