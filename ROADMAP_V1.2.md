@@ -672,6 +672,7 @@
 - [x] Configuration overview separates the saved configuration/profile, unsaved editor drafts, hardware desired-versus-applied state and current runtime state shown on the live dashboard.
 - [ ] Extend applied-versus-saved value comparison beyond hardware to every setting whose saved value is not yet consumed by the running service.
   - [x] The configuration overview compares the running chatbot's startup snapshot with saved Streamer.bot login, WebSocket URL and event subscriptions, and identifies stale keys that require a runtime restart. Inference-model reload remains tracked separately by hardware/inference state.
+  - [x] The configuration overview now groups every saved setting by its declared consumption boundary (runtime restart, model reload, next inference, event, message, proactive check, memory operation, action, OBS reconciliation, analytics sample or next runtime operation). This is an explicit next-consumption map, not a claim that an operation has already consumed the value; exact live read-back remains a separate acceptance requirement.
 - [x] Advanced settings inventory identifies the exact affected service for restart-required settings (chatbot runtime versus llama.cpp inference service), rather than showing a generic restart warning.
 - [x] Configuration profile and import previews/confirmations now map each restart-dependent setting or hardware change to the affected service.
 - [ ] Extend the same explicit service-level restart/recreation guidance to every canonical settings editor.
