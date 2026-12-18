@@ -1205,7 +1205,8 @@ $("save").onclick=async()=>{
  if(!Number.isInteger(snapshot["top-k"])||!Number.isInteger(snapshot["num-ctx"])||!Number.isInteger(snapshot["num-predict"])||!Number.isInteger(snapshot["context-messages"])||!Number.isInteger(snapshot["max-pending-replies"])){updatePersonalityEditorState("Cannot save: Top K, model context target, maximum reply tokens, conversation context and pending-reply limit must be whole numbers.");return;}
  personalitySaveError="";personalitySaveBusy=true;updatePersonalityEditorState();
  try{
-  await api("/api/v1/settings",{method:"POST",body:JSON.stringify(payload)});
+  const result=await api("/api/v1/settings",{method:"POST",body:JSON.stringify(payload)});
+  if(!result||result.saved!==true||!result.settings||!Object.entries(payload).every(([key,value])=>result.settings[key]===value))throw new Error("The server did not confirm every submitted personality and response setting.");
   savedPersonalityEditor=snapshot;
   updatePersonalityEditorState("Saved personality, global response defaults, conversation context and reply queue limits. Per-model overrides remain separate.");
  }catch(error){personalitySaveError="Save failed: "+error.message+" Your edits were retained.";}
