@@ -1834,6 +1834,13 @@ class Handler(BaseHTTPRequestHandler):
                     # readings do not. Exclude those bookkeeping fields from the
                     # change key so unchanged telemetry does not trigger a full push.
                     comparison = dict(payload)
+                    runtime_payload = payload.get("runtime")
+                    if isinstance(runtime_payload, dict):
+                        comparable_runtime = dict(runtime_payload)
+                        # Uptime is a monotonic counter; the browser advances it
+                        # locally so it does not turn the SSE stream into polling.
+                        comparable_runtime.pop("uptime_seconds", None)
+                        comparison["runtime"] = comparable_runtime
                     telemetry = payload.get("gpu_telemetry")
                     if isinstance(telemetry, dict):
                         comparable_telemetry = dict(telemetry)
