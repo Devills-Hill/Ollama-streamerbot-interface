@@ -1668,7 +1668,7 @@ async function refreshHardware({allowPending=false}={}){
   const gpuList=$("hardware-gpu-list"),fragment=document.createDocumentFragment();
   h.gpus.forEach(gpu=>{
    const label=document.createElement("label");label.className="hardware-gpu-option";
-   const check=document.createElement("input");check.type="checkbox";check.value=gpu.uuid;check.checked=(result.desired.inference_gpu_uuids||[]).includes(gpu.uuid);
+   const check=document.createElement("input");check.type="checkbox";check.value=gpu.uuid;check.checked=(result.desired.inference_gpu_uuids||[]).includes(gpu.uuid);check.setAttribute("aria-label","Use "+gpu.name+" ("+gpu.uuid+") for inference");check.title="Select this detected GPU for inference. This changes the desired assignment only; save and apply hardware settings to update llama.cpp.";
    const detail=document.createElement("span");detail.textContent=gpu.name+" · "+Math.round(gpu.memory_mb)+" MiB VRAM · "+Math.round(gpu.memory_free_mb)+" MiB free · "+gpu.uuid;
    label.append(check,detail);fragment.appendChild(label);
   });
