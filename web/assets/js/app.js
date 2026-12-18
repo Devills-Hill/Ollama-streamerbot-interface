@@ -2506,8 +2506,8 @@ $("permissions-save").onclick=async()=>{
   const result=await api("/api/v1/settings",{method:"POST",body:JSON.stringify(payload)});
   if(!result||result.saved!==true||!result.settings||!Object.entries(payload).every(([key,value])=>result.settings[key]===value))throw new Error("The server did not confirm every submitted permission setting.");
   savedPermissionValues=submitted;
-  const newerEdits=JSON.stringify(currentPermissionValues())!==JSON.stringify(submitted);
-  updatePermissionEditState(newerEdits?"Submitted permission values were saved. Changes made while the save was in progress remain unsaved; review them before saving again.":"Permission changes saved and confirmed by the settings response. Use Refresh permissions whenever you need to reconcile the full permission summary.");
+  const refreshed=await refreshPermissions({discard:true,afterSave:true});
+  updatePermissionEditState(refreshed?"Permission changes saved and confirmed by a fresh read.":"Permission changes were saved, but the follow-up read failed. Use Refresh permissions to verify the effective state.");
  }catch(error){updatePermissionEditState("Save failed: "+error.message+" Your edits were retained; refresh before retrying if the server outcome is uncertain.")}
  finally{permissionSaveBusy=false;panel?.setAttribute("aria-busy","false");const status=$("permissions-status").textContent;updatePermissionEditState(status)}
 };
