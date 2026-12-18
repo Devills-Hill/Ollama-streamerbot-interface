@@ -2441,7 +2441,16 @@ class Handler(BaseHTTPRequestHandler):
                         result = save_named_character(DATA_DIR, payload["profile"], payload["character_id"])
                         append_audit_event("character_saved", {"character_id": result["id"]})
                         self.send_json(200, result); return
-                    if action == "load" and set(payload) == {"action", "character_id"}:
+                    if action == "load" and set(payload) == {"action", "character_id", "expected_profile"}:
+                        expected_profile = payload["expected_profile"]
+                        if not isinstance(expected_profile, dict):
+                            raise ValueError("Loading a saved character requires the active profile baseline loaded by the dashboard.")
+                        current_profile = read_character_profile(DATA_DIR)
+                        if expected_profile != current_profile:
+                            self.send_json(409, {
+                                "error": "The active character profile changed after this editor loaded it. No saved character was loaded; refresh the active profile and review it before trying again."
+                            })
+                            return
                         profile = read_named_character(DATA_DIR, payload["character_id"])
                         active = save_character_profile(DATA_DIR, profile)
                         append_audit_event("character_loaded", {"character_id": payload["character_id"], "name": profile["name"]})
