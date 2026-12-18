@@ -1,3 +1,5 @@
+> December 18, 2026 V1.2 restart dependency clarity: restart-required entries in the Advanced settings inventory now identify the affected service explicitly. Bot identity, Streamer.bot URL and event subscription changes identify the chatbot runtime; model selection identifies the llama.cpp inference service. The broader canonical-editor rollout remains open. Static source review only.
+
 > December 18, 2026 V1.2 Basic-mode curation expansion: specialist per-model inference overrides, guarded Streamer.bot actions, read-only Streamer.bot capability discovery, and long-term viewer digests/timeline now require Advanced mode. Basic retains core downloaded-model management, event subscriptions, everyday personality controls, central permissions and emergency stop. This is presentation/accessibility curation only; it does not change underlying permissions or data. Remaining workspace review stays open.
 
 > December 18, 2026 V1.2 empty-state improvements: the model library now distinguishes an empty models volume and explains how to search or download a GGUF. Event subscriptions now distinguish an unavailable catalog from a valid catalog whose categories are all hidden by browser preferences, and explain how to restore visibility. Script cache keys refreshed. Hardware and diagnostics empty/error-state coverage remains open.
@@ -214,7 +216,8 @@
 
 - [ ] Establish a consistent distinction between saved, pending, applied and currently running configuration.
 - [ ] Show the difference between the current applied value and a newly saved/pending value when relevant.
-- [ ] Display a clear restart/recreation requirement and identify exactly which service needs it.
+- [x] Advanced settings inventory identifies the exact affected service for restart-required settings (chatbot runtime versus llama.cpp inference service), rather than showing a generic restart warning.
+- [ ] Extend the same explicit service-level restart/recreation guidance to every canonical settings editor.
 - [ ] Make apply/restart behaviour predictable and automatic where safe; ask for confirmation only when an operation is disruptive or risks interrupting a live stream.
 - [ ] Provide consistent save success/failure feedback on every settings page.
 - [x] Add dirty-state protection and truthful partial-save reporting to the OBS connection editor; password preservation and test-without-save behaviour are explicit. Remaining editors still need the same audit.
