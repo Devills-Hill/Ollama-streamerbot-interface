@@ -16,7 +16,10 @@ function applyConfigurationMode(mode,{persist=true}={}){
 }
 function initialiseConfigurationMode(){
  let mode="advanced";
- try{mode=localStorage.getItem(CONFIGURATION_MODE_KEY)==="advanced"?"advanced":"basic"}catch{}
+ try{
+  const savedMode=localStorage.getItem(CONFIGURATION_MODE_KEY);
+  if(savedMode==="basic"||savedMode==="advanced")mode=savedMode;
+ }catch{}
  applyConfigurationMode(mode,{persist:false});
  $("configuration-mode-basic")?.addEventListener("click",()=>applyConfigurationMode("basic"));
  $("configuration-mode-advanced")?.addEventListener("click",()=>applyConfigurationMode("advanced"));
