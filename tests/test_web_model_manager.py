@@ -72,6 +72,18 @@ class ModelDownloadServiceTests(unittest.TestCase):
         self.assertEqual(snapshot["downloaded"], 100)
         self.assertEqual(snapshot["result"], "nested/model.Q4_K_M.gguf")
 
+    def test_worker_start_failure_releases_download_reservation(self):
+        with patch("webapp.get_model_details", return_value=self.details()), \
+             patch("webapp.list_gguf_files", return_value=self.catalogue()), \
+             patch("webapp.threading.Thread.start", side_effect=RuntimeError("thread limit reached")):
+            with self.assertRaisesRegex(RuntimeError, "worker could not be started"):
+                webapp.start_model_download(self.payload())
+        snapshot = webapp.model_download_snapshot()
+        self.assertEqual(snapshot["status"], "failed")
+        self.assertIn("thread limit reached", snapshot["error"])
+        self.assertIsNone(webapp.MODEL_DOWNLOAD_THREAD)
+        self.assertIsNone(webapp.MODEL_DOWNLOAD_CANCEL)
+
     def test_private_repository_is_rejected(self):
         with patch("webapp.get_model_details", return_value={"access": "gated"}):
             with self.assertRaises(ValueError):
