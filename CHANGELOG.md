@@ -1,3 +1,9 @@
+## 2026-12-18 — Saved-profile preview conflict protection
+
+- Profile previews now bind operator review to an opaque SHA-256 fingerprint of the current settings, hardware, character profile and per-model parameter snapshot.
+- Applying a profile checks the fingerprint again under the configuration lock before changing any domain. A stale preview is rejected with HTTP 409 and actionable re-preview guidance.
+- Existing exact typed confirmation, rollback handling and manual service apply/restart semantics are preserved. Cache key advanced to `20261218-200`. Static source review only; concurrency and operator acceptance remain deferred.
+
 ## 2026-12-18 — Configuration import uncertain-outcome reconciliation
 
 - Import UI now distinguishes failures before submission from uncertain responses after the apply request was sent.
