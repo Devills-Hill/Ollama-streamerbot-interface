@@ -1,5 +1,6 @@
 ## Unreleased — V1.2 development
 
+- Added a browser leave warning for tracked unsaved configuration drafts and in-progress saves/imports; workspace navigation protection and import blocking remain active. Full editor coverage is still being audited.
 - Configuration overview now identifies the exact affected service beside every saved restart-dependent setting, distinguishing chatbot runtime from llama.cpp inference service recreation.
 - Completed source-level empty-state coverage for model inventory/search, GPU hardware inventory, event subscriptions and diagnostics, with actionable next steps and preservation of prior data on supported refresh failures. Functional failure-path verification remains deferred.
 - Advanced settings inventory now names the exact service affected by restart-required changes: chatbot runtime or llama.cpp inference service. Other canonical editors still need the same service-level guidance.
