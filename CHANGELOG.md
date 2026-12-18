@@ -1,4 +1,7 @@
 ## December 18, 2026
+- V1.2: Added field-linked guidance to the viewer-memory editor for interests, community jokes, preferences, confirmed relationship context and shared moments. Guidance reinforces concise, owner-confirmed, non-sensitive and public-community-appropriate notes. No memory schema or runtime behaviour changed.
+
+## December 18, 2026
 - V1.2: Added visible help to the viewer-profile identity fields. The numeric Twitch user ID is the stable account key; preferred name is a readability-only label and does not change profile identity. No storage or matching behaviour changed.
 
 ## December 18, 2026
