@@ -24,7 +24,16 @@ class OllamaExampleCommandTests(unittest.TestCase):
             "command_type": "pp_rng_joke",
         })
 
-    def test_raw_input_including_command_name_is_structured(self):
+    def test_raw_input_is_already_expanded_to_viewer_name(self):
+        payload = MODULE.build_payload([
+            "eonert_12", "their", "pp",
+            "(pp means penis but we never say that)",
+            "measures", "out", "at", "12", "cm", "long", "make", "a", "joke", "about", "it!",
+        ])
+        self.assertEqual(payload["viewer_name"], "eonert_12")
+        self.assertEqual(payload["pp_measurement"], 12)
+        self.assertEqual(payload["command_type"], "pp_rng_joke")
+
         payload = MODULE.build_payload([
             "!ppcheck", "eonert_12", "their", "pp",
             "(pp means penis but we never say that)",
