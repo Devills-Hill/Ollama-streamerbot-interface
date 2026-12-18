@@ -1813,12 +1813,18 @@ $("advanced-settings-save").onclick=async()=>{
  const reset_keys=Array.from(pendingSettingResets);
  if(!Object.keys(changes).length&&!reset_keys.length){announceStatus("advanced-settings-status","No changes to save.");return}
  const submittedChanges=JSON.parse(JSON.stringify(changes)),submittedResets=[...reset_keys];
+ const expected_values={};
+ for(const key of [...Object.keys(changes),...reset_keys]){
+  const item=advancedSettings.find(entry=>entry.key===key);
+  if(!item){announceStatus("advanced-settings-status","The saved baseline for "+key+" is unavailable. Refresh the inventory before saving.");return}
+  expected_values[key]={is_set:item.is_set===true,value:item.is_set===true?item.value:null};
+ }
  setAdvancedSettingsSaving(true);
  announceStatus("advanced-settings-status","Saving settings… Editing is paused until the save is confirmed.");
  let requestSubmitted=false,saveConfirmed=false;
  try{
   requestSubmitted=true;
-  const result=await api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes,reset_keys})});
+  const result=await api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes,reset_keys,expected_values})});
   const expectedChanged=Object.keys(changes).sort(),expectedReset=[...reset_keys].sort();
   if(!result||result.saved!==true||!Array.isArray(result.changed_keys)||!Array.isArray(result.reset_keys)||!Array.isArray(result.restart_required)||JSON.stringify([...result.changed_keys].sort())!==JSON.stringify(expectedChanged)||JSON.stringify([...result.reset_keys].sort())!==JSON.stringify(expectedReset))throw new Error("The server did not confirm the exact settings and resets submitted.");
   saveConfirmed=true;
@@ -1831,7 +1837,7 @@ $("advanced-settings-save").onclick=async()=>{
  }catch(error){
   if(requestSubmitted){
    advancedSettingsBaselineKnown=false;setAdvancedSettingsSaving(true);
-   announceStatus("advanced-settings-status","Settings save outcome is uncertain: "+error.message+" Reading back the canonical inventory before allowing another save.");
+   announceStatus("advanced-settings-status",error.status===409?"The saved settings changed in another editor. No part of this bulk save was applied; refreshing the canonical inventory while preserving your pending edits.":"Settings save outcome is uncertain: "+error.message+" Reading back the canonical inventory before allowing another save.");
    try{
     const readback=await api("/api/v1/settings/inventory");
     if(!readback||!Array.isArray(readback.settings)||readback.settings.some(item=>!item||typeof item.key!=="string"||!item.key||typeof item.is_set!=="boolean"))throw new Error("The canonical settings inventory is malformed.");
