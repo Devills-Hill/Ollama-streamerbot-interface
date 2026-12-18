@@ -1189,3 +1189,6 @@
 
 
 > December 18, 2026 V1.2 setup wizard lifecycle serialization: checklist refresh, Complete Setup and Reopen Setup now share explicit operation state. Duplicate refreshes/mutations are rejected; refresh cannot race a state-changing request; all three controls are disabled and the wizard exposes `aria-busy` while work is pending. Completion/reopen validates the server's action-specific acknowledgement before refreshing the checklist. If the write succeeds but the follow-up read fails, the UI explains that the state needs reconciliation rather than silently reporting a complete operation. All locks release in `finally`. Updated app.js cache key to `20261218-78`. Static source review only; live API and browser concurrency acceptance remain outstanding.
+
+
+> December 18, 2026 V1.2 setup response-contract correction: aligned the new setup mutation acknowledgement check with the actual API contract. Both Complete Setup and Reopen Setup return a boolean `completed` field (true after completion, false after reopening); the client now validates that exact state instead of expecting a nonexistent `reopened` field. This prevents a successful reopen from being misreported as failed. Updated app.js cache key to `20261218-79`. Static API/client contract inspection completed; live request acceptance remains outstanding.
