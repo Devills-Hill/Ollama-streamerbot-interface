@@ -165,13 +165,13 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 /* Accessible primary tablist separated from secondary workspace navigation */
 #dashboard>.tabs{display:flex;flex-direction:column;align-items:stretch}
 #dashboard>.tabs>.primary-tab-list{display:flex;flex-direction:column;align-items:stretch;gap:7px;min-width:0}
-#dashboard>.tabs>.primary-tab-list>button{width:100%;min-height:46px;flex:0 0 auto;text-align:left;padding:12px 15px;border-radius:11px;background:transparent;border:1px solid transparent;color:#a9bad0;font-size:.9rem}
+#dashboard>.tabs>.primary-tab-list>.primary-tab-group>button{width:100%;min-height:46px;flex:0 0 auto;text-align:left;padding:12px 15px;border-radius:11px;background:transparent;border:1px solid transparent;color:#a9bad0;font-size:.9rem}
 #dashboard>.tabs>.primary-tab-list>button.active{background:linear-gradient(110deg,rgba(57,116,207,.28),rgba(40,109,136,.18));border-color:rgba(121,190,224,.28);color:#fff;box-shadow:inset 3px 0 var(--ui-color-accent)}
 #dashboard>.tabs>.primary-tab-list>button:focus-visible{outline:2px solid var(--ui-color-focus);outline-offset:2px}
 @media(max-width:860px){
  #dashboard>.tabs{flex-direction:row;flex-wrap:wrap;align-items:flex-start}
  #dashboard>.tabs>.primary-tab-list{flex-direction:row;flex:1 0 100%;width:100%;overflow-x:auto;gap:6px}
- #dashboard>.tabs>.primary-tab-list>button{width:auto;min-height:42px;flex:0 0 auto;text-align:center;padding:9px 13px}
+ #dashboard>.tabs>.primary-tab-list>.primary-tab-group>button{width:auto;min-height:42px;flex:0 0 auto;text-align:center;padding:9px 13px}
 }
 
 /* Sidebar hierarchy and top clearance refinement */
@@ -520,3 +520,16 @@ button:disabled{transform:none}
 
 /* Advanced inventory category-level reset action. */
 .settings-group-reset{display:block;min-height:34px;margin:0 0 12px;padding:7px 10px;font-size:.78rem}
+
+
+/* Keep each workspace submenu directly beneath its own primary navigation item. */
+#dashboard>.tabs>.primary-tab-list{gap:7px}
+#dashboard>.tabs>.primary-tab-list>.primary-tab-group{display:flex;flex-direction:column;align-items:stretch;min-width:0}
+#dashboard>.tabs>.primary-tab-list>.primary-tab-group>.workspace-subnav{margin:2px 0 4px 8px;padding:8px 0 4px 11px}
+@media(max-width:860px){
+ #dashboard>.tabs>.primary-tab-list{display:contents}
+ #dashboard>.tabs>.primary-tab-list>.primary-tab-group{display:contents}
+ #dashboard>.tabs>.primary-tab-list>.primary-tab-group>button{width:100%;min-width:0}
+ #dashboard>.tabs>.primary-tab-list>.primary-tab-group:has(>.workspace-subnav:not([hidden])){grid-column:1/-1}
+ #dashboard>.tabs>.primary-tab-list>.primary-tab-group>.workspace-subnav{grid-column:1/-1;width:100%;min-width:0;margin:0;padding:9px 7px;border:1px solid #292929;border-radius:8px;background:#191919}
+}
