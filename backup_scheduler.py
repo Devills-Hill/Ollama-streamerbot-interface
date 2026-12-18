@@ -15,7 +15,7 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from backup_manager import create_backup, list_backups
+from backup_manager import _BACKUP_LOCK, create_backup, list_backups
 
 _LOG = logging.getLogger("saint-backup-scheduler")
 _SCHEMA_VERSION = 1
@@ -128,18 +128,21 @@ def save_backup_schedule(data_dir: Path, payload: object) -> dict:
 
 
 def _prune(data_dir: Path, retention_count: int) -> int:
-    backups = list_backups(data_dir)
-    removed = 0
-    for item in backups[retention_count:]:
-        filename = item.get("filename", "")
-        if not isinstance(filename, str) or not _ARCHIVE_RE.fullmatch(filename):
-            continue
-        path = Path(data_dir) / "backups" / filename
-        if path.is_symlink() or not path.is_file():
-            continue
-        path.unlink()
-        removed += 1
-    return removed
+    # Hold the archive lock across inventory and deletion so readers and manual
+    # operations cannot observe or open an archive halfway through pruning.
+    with _BACKUP_LOCK:
+        backups = list_backups(data_dir)
+        removed = 0
+        for item in backups[retention_count:]:
+            filename = item.get("filename", "")
+            if not isinstance(filename, str) or not _ARCHIVE_RE.fullmatch(filename):
+                continue
+            path = Path(data_dir) / "backups" / filename
+            if path.is_symlink() or not path.is_file():
+                continue
+            path.unlink()
+            removed += 1
+        return removed
 
 
 
