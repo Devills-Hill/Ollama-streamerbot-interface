@@ -1,3 +1,8 @@
+## 2026-12-18 — Automatic-backup schedule stale-editor conflict protection
+
+- The schedule editor now submits the saved enabled/interval/retention values it originally loaded. The backend compares this baseline with the current canonical schedule under `BACKUP_SCHEDULE_LOCK` and holds that lock through the write, rejecting stale edits with HTTP 409 before they can overwrite a newer schedule.
+- On conflict, the client reads the latest saved baseline and preserves the operator's in-progress draft for review. Bumped the dashboard asset cache key to `20261218-215`. Static source review only; simultaneous dashboard/scheduler changes, response-loss, schedule timing and operator acceptance remain deferred.
+
 ## 2026-12-18 — Network allowlist stale-editor conflict protection
 
 - The allowlist editor now submits the canonical saved list it originally loaded as an expected baseline. The backend compares it with the current saved list under `SETTINGS_LOCK` before writing; a concurrent change is rejected with HTTP 409 and cannot be overwritten by a stale editor.
