@@ -219,7 +219,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .live-dashboard-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap}
 .live-dashboard-heading h2{margin:4px 0 5px;font-size:1.45rem}
 .live-dashboard-heading p{margin:0;max-width:72ch}
-.live-dashboard-status-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.live-dashboard-status-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
 .live-dashboard-status-grid .configuration-overview-card{margin:0}
 .live-dashboard-gpu-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
 .live-dashboard-gpu{padding:13px;border:1px solid rgba(126,153,186,.14);border-radius:11px;background:rgba(5,12,22,.3);min-width:0}
