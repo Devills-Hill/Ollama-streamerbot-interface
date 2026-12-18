@@ -1,5 +1,9 @@
 ## Unreleased — V1.2 development
 
+- Removed obsolete global event-reaction cooldown and hourly-limit entries from the supported-settings reference and Advanced inventory metadata. Current event throttling remains managed by the per-event cooldown editor.
+
+## Unreleased — V1.2 development
+
 - Clarified Advanced settings help for owner-written character guidance and the legacy model-suitability context target, explicitly distinguishing it from active llama.cpp context capacity. Updated the settings inventory reference. Universal help coverage remains open.
 
 ## Unreleased — V1.2 development
