@@ -1764,7 +1764,7 @@ function characterProfileValue(){return {name:$("character-name").value,short_de
 async function refreshNamedCharacters(preferredId){
  try{
   const result=await api("/api/v1/character/profiles");if(!result||!Array.isArray(result.characters)||result.characters.some(item=>!item||typeof item.id!=="string"||!item.id||typeof item.name!=="string"))throw new Error("The saved-character response has an invalid shape.");
-  const select=$("character-library-select"),previous=preferredId||select.value,fragment=document.createDocumentFragment(),empty=document.createElement("option");empty.value="";empty.textContent="Choose a saved character";fragment.appendChild(empty);
+  const select=$("character-library-select"),previous=preferredId||select.value,fragment=document.createDocumentFragment(),empty=document.createElement("option");empty.value="";empty.textContent=result.characters.length?"Choose a saved character":"No saved characters yet — create one or import a character JSON file";fragment.appendChild(empty);
   result.characters.forEach(item=>{const option=document.createElement("option");option.value=item.id;option.textContent=item.name+(item.description?" · "+item.description:"");fragment.appendChild(option)});
   select.replaceChildren(fragment);if(result.characters.some(item=>item.id===previous))select.value=previous;
   announceStatus("character-library-status",result.characters.length+" saved character(s) in your library.");
@@ -1885,7 +1885,7 @@ async function runPromptDraftMutation(operation){
 async function refreshPromptDrafts(){
  try{
   const result=await api("/api/v1/prompt-drafts");if(!result||!Array.isArray(result.drafts)||result.drafts.some(item=>!item||typeof item.id!=="string"||!item.id||typeof item.name!=="string"))throw new Error("The prompt-draft response has an invalid shape.");
-  const select=$("prompt-draft-select"),previous=select.value,fragment=document.createDocumentFragment(),empty=document.createElement("option");empty.value="";empty.textContent="Choose a draft";fragment.appendChild(empty);
+  const select=$("prompt-draft-select"),previous=select.value,fragment=document.createDocumentFragment(),empty=document.createElement("option");empty.value="";empty.textContent=result.drafts.length?"Choose a draft":"No saved prompt drafts yet — save Candidate A or create a draft";fragment.appendChild(empty);
   result.drafts.forEach(item=>{const option=document.createElement("option");option.value=item.id;option.textContent=item.name+" · v"+(item.version||1);fragment.appendChild(option)});
   select.replaceChildren(fragment);if(result.drafts.some(item=>item.id===previous))select.value=previous;
   updatePromptLabEditState();
