@@ -264,106 +264,111 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
         raise ValueError("Application data directory must not be a symbolic link.")
     if not isinstance(filename, str) or not re.fullmatch(r"nr5-data-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}\.tar\.gz", filename):
         raise ValueError("Backup filename is invalid.")
-    with _BACKUP_LOCK:
-        backup = inspect_backup(data_dir, filename)
-        backup_path = _backup_root(data_dir) / filename
-        # A separately verified checkpoint is created before any mutation.
-        checkpoint = create_backup(data_dir)
-        stage = Path(tempfile.mkdtemp(prefix=".restore-stage-", dir=data_dir))
-        rollback = Path(tempfile.mkdtemp(prefix=".restore-rollback-", dir=data_dir))
-        moved_old = []
-        installed = []
-        restored_file_count = 0
-        committed = False
-        try:
-            with tarfile.open(backup_path, "r:gz") as archive:
-                manifest = _validate_archive(backup_path)
-                for record in manifest["files"]:
-                    relative = PurePosixPath(record["path"])
-                    # Dashboard authentication and the current emergency-stop
-                    # state are local security controls, not restorable snapshot data.
-                    if record["path"] in {"web-ui-token", "emergency-stop.json", "allowed-networks.json", "runtime.log"}:
+    # Match the scheduler's global order: application stores and schedule
+    # metadata first, then the archive lock. create_backup() re-enters the
+    # archive lock while producing the pre-restore safety checkpoint.
+    from backup_scheduler import application_data_snapshot_lock
+    with application_data_snapshot_lock():
+        with _BACKUP_LOCK:
+            backup = inspect_backup(data_dir, filename)
+            backup_path = _backup_root(data_dir) / filename
+            # A separately verified checkpoint is created before any mutation.
+            checkpoint = create_backup(data_dir)
+            stage = Path(tempfile.mkdtemp(prefix=".restore-stage-", dir=data_dir))
+            rollback = Path(tempfile.mkdtemp(prefix=".restore-rollback-", dir=data_dir))
+            moved_old = []
+            installed = []
+            restored_file_count = 0
+            committed = False
+            try:
+                with tarfile.open(backup_path, "r:gz") as archive:
+                    manifest = _validate_archive(backup_path)
+                    for record in manifest["files"]:
+                        relative = PurePosixPath(record["path"])
+                        # Dashboard authentication and the current emergency-stop
+                        # state are local security controls, not restorable snapshot data.
+                        if record["path"] in {"web-ui-token", "emergency-stop.json", "allowed-networks.json", "runtime.log"}:
+                            continue
+                        target = stage.joinpath(*relative.parts)
+                        target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+                        source = archive.extractfile(record["path"])
+                        if source is None:
+                            raise ValueError("A backup file could not be read.")
+                        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+                        if hasattr(os, "O_NOFOLLOW"):
+                            flags |= os.O_NOFOLLOW
+                        fd = os.open(target, flags, 0o600)
+                        try:
+                            with os.fdopen(fd, "wb") as output:
+                                while True:
+                                    chunk = source.read(1024 * 1024)
+                                    if not chunk:
+                                        break
+                                    output.write(chunk)
+                                output.flush()
+                                os.fsync(output.fileno())
+                        except Exception:
+                            target.unlink(missing_ok=True)
+                            raise
+                        os.chmod(target, 0o600)
+                        restored_file_count += 1
+
+                # Refuse to manipulate any pre-existing symlink in the data tree.
+                for current, dirs, names in os.walk(data_dir, followlinks=False):
+                    for name in dirs + names:
+                        candidate = Path(current) / name
+                        if candidate.is_symlink():
+                            raise ValueError("Restore refused because application data contains a symbolic link.")
+
+                preserved = {"backups", "web-ui-token", "obs-websocket-secret", "runtime.log", "emergency-stop.json", "allowed-networks.json", stage.name, rollback.name}
+                for child in list(data_dir.iterdir()):
+                    if child.name in preserved:
                         continue
-                    target = stage.joinpath(*relative.parts)
-                    target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-                    source = archive.extractfile(record["path"])
-                    if source is None:
-                        raise ValueError("A backup file could not be read.")
-                    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
-                    if hasattr(os, "O_NOFOLLOW"):
-                        flags |= os.O_NOFOLLOW
-                    fd = os.open(target, flags, 0o600)
-                    try:
-                        with os.fdopen(fd, "wb") as output:
-                            while True:
-                                chunk = source.read(1024 * 1024)
-                                if not chunk:
-                                    break
-                                output.write(chunk)
-                            output.flush()
-                            os.fsync(output.fileno())
-                    except Exception:
-                        target.unlink(missing_ok=True)
-                        raise
-                    os.chmod(target, 0o600)
-                    restored_file_count += 1
+                    destination = rollback / child.name
+                    os.replace(child, destination)
+                    moved_old.append(child.name)
 
-            # Refuse to manipulate any pre-existing symlink in the data tree.
-            for current, dirs, names in os.walk(data_dir, followlinks=False):
-                for name in dirs + names:
-                    candidate = Path(current) / name
-                    if candidate.is_symlink():
-                        raise ValueError("Restore refused because application data contains a symbolic link.")
+                for child in list(stage.iterdir()):
+                    destination = data_dir / child.name
+                    os.replace(child, destination)
+                    installed.append(child.name)
 
-            preserved = {"backups", "web-ui-token", "obs-websocket-secret", "runtime.log", "emergency-stop.json", "allowed-networks.json", stage.name, rollback.name}
-            for child in list(data_dir.iterdir()):
-                if child.name in preserved:
-                    continue
-                destination = rollback / child.name
-                os.replace(child, destination)
-                moved_old.append(child.name)
-
-            for child in list(stage.iterdir()):
-                destination = data_dir / child.name
-                os.replace(child, destination)
-                installed.append(child.name)
-
-            # All restored files are installed. This is the transaction commit
-            # point; cleanup failure must never trigger a partial rollback.
-            committed = True
-            # The restored settings and memory files are now in place. Keep
-            # the pre-restore checkpoint in backups/ for immediate recovery.
-            import shutil
-            shutil.rmtree(rollback, ignore_errors=True)
-            shutil.rmtree(stage, ignore_errors=True)
-            return {
-                "restored": True,
-                "filename": filename,
-                "file_count": restored_file_count,
-                "safety_checkpoint": checkpoint["filename"],
-                "models_preserved": True,
-                "backups_preserved": True,
-                "runtime_restarted": False,
-            }
-        except Exception:
-            if committed:
-                raise
-            # Remove any partially installed snapshot and roll the original
-            # top-level application-data entries back into place.
-            for child in list(data_dir.iterdir()):
-                if child.name in {"backups", "web-ui-token", "obs-websocket-secret", "emergency-stop.json", "allowed-networks.json", stage.name, rollback.name}:
-                    continue
-                if child.is_dir() and not child.is_symlink():
-                    import shutil
-                    shutil.rmtree(child)
-                else:
-                    child.unlink(missing_ok=True)
-            for child in list(rollback.iterdir()):
-                os.replace(child, data_dir / child.name)
-            raise
-        finally:
-            import shutil
-            if stage.exists():
-                shutil.rmtree(stage, ignore_errors=True)
-            if rollback.exists():
+                # All restored files are installed. This is the transaction commit
+                # point; cleanup failure must never trigger a partial rollback.
+                committed = True
+                # The restored settings and memory files are now in place. Keep
+                # the pre-restore checkpoint in backups/ for immediate recovery.
+                import shutil
                 shutil.rmtree(rollback, ignore_errors=True)
+                shutil.rmtree(stage, ignore_errors=True)
+                return {
+                    "restored": True,
+                    "filename": filename,
+                    "file_count": restored_file_count,
+                    "safety_checkpoint": checkpoint["filename"],
+                    "models_preserved": True,
+                    "backups_preserved": True,
+                    "runtime_restarted": False,
+                }
+            except Exception:
+                if committed:
+                    raise
+                # Remove any partially installed snapshot and roll the original
+                # top-level application-data entries back into place.
+                for child in list(data_dir.iterdir()):
+                    if child.name in {"backups", "web-ui-token", "obs-websocket-secret", "emergency-stop.json", "allowed-networks.json", stage.name, rollback.name}:
+                        continue
+                    if child.is_dir() and not child.is_symlink():
+                        import shutil
+                        shutil.rmtree(child)
+                    else:
+                        child.unlink(missing_ok=True)
+                for child in list(rollback.iterdir()):
+                    os.replace(child, data_dir / child.name)
+                raise
+            finally:
+                import shutil
+                if stage.exists():
+                    shutil.rmtree(stage, ignore_errors=True)
+                if rollback.exists():
+                    shutil.rmtree(rollback, ignore_errors=True)
