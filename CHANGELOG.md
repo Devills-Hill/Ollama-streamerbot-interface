@@ -1,3 +1,5 @@
+- V1.2: Inference hardware profile saves now submit the exact desired configuration loaded by the editor. The backend compares it with canonical desired state under `SETTINGS_LOCK` and rejects stale writes with HTTP 409; the dashboard refreshes the saved baseline while preserving the operator's draft.
+
 - V1.2: Per-model inference override saves and resets now compare the exact saved parameter map and write atomically under the model-parameter store lock. Stale editors receive HTTP 409; the dashboard refreshes the saved baseline without discarding current editor values.
 
 - V1.2: Per-model inference override saves and resets now include the exact saved parameter map loaded by the editor. The backend compares it with canonical overrides under `SETTINGS_LOCK` and rejects stale writes with HTTP 409; the dashboard refreshes the saved baseline without discarding current editor values.
