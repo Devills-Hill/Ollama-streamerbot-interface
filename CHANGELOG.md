@@ -5,6 +5,7 @@
 - V1.2: Added accessible guidance to the temporary conversation/stream-context clear action, clarifying its immediate runtime scope and distinguishing it from saved configuration and runtime lifecycle controls. No endpoint or runtime behaviour changed.
 
 ## December 18, 2026
+- Reconciled uncertain saves for the legacy model identifier and inference-timeout editors through canonical settings read-back. Saved baselines now reflect the server's value independently of newer editor drafts; failed read-back keeps the outcome unknown. Dashboard script cache key advanced to `20261218-188`. Static source review only; no tests, builds or browser checks run.
 - V1.2: Added accessible, field-linked guidance for the temporary stream-memory topic limit. Clarifies that it caps short-lived anonymous topic summaries rather than chat messages, viewer profiles or transcripts, and explains the continuity-versus-memory trade-off. No defaults or runtime behaviour changed.
 
 ## December 18, 2026
