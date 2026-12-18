@@ -25,6 +25,11 @@ _FILE = "model-parameters.json"
 _STORE_LOCK = threading.RLock()
 
 
+class ModelParametersConflict(Exception):
+    """Saved overrides changed after the editor loaded its baseline."""
+
+
+
 def _model_key(value: object) -> str:
     if not isinstance(value, str) or not value or "\\" in value:
         raise ValueError("A relative GGUF model path is required.")
@@ -74,9 +79,11 @@ def read_model_parameters(data_dir: Path, model_path: str) -> dict:
 
 
 def save_model_parameters(data_dir: Path, model_path: str, parameters: object,
-                          context_limit: int | None = None) -> dict:
+                          context_limit: int | None = None,
+                          expected_parameters: object | None = None) -> dict:
     key = _model_key(model_path)
     clean = validate_model_parameters(parameters, context_limit)
+    expected = validate_model_parameters(expected_parameters) if expected_parameters is not None else None
     root = Path(data_dir)
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
     path = root / _FILE
@@ -84,6 +91,10 @@ def save_model_parameters(data_dir: Path, model_path: str, parameters: object,
         raise ValueError("Model parameter store must not be a symbolic link.")
     with _STORE_LOCK:
         models = _read_all(root)
+        if expected is not None and models.get(key, {}) != expected:
+            raise ModelParametersConflict(
+                "Model-specific overrides changed after this editor loaded them. Refresh the saved overrides and review your draft."
+            )
         if clean:
             models[key] = clean
         else:
