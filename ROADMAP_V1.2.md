@@ -1,3 +1,5 @@
+> December 18, 2026 V1.2 response latency precision: resolve the active llama.cpp model before starting the inference timer, so the dashboard's latency excludes the separate model-list discovery request and measures the model completion call. Static source review only.
+
 > December 18, 2026 V1.2 navigation structure audit: reviewed all 33 workspace destinations and panels. Every navigation target resolves to exactly one panel, every panel has a navigation destination, and the HTML contains no duplicate IDs. This closes the structural duplicate/dangling-link audit only; canonical setting ownership and narrow-screen usability remain separate open items. Static source review only.
 
 > December 18, 2026 V1.2 dashboard response telemetry: runtime snapshots now expose the last non-empty successful model response timestamp and measured inference latency. The dashboard labels these as model-generation metrics, not chat-delivery confirmation, so offline previews and suppressed replies are not misrepresented as sent messages. Frontend cache key refreshed. Static source review only; functional/runtime validation remains deferred.
