@@ -728,21 +728,21 @@ $("model-remove").onclick=async()=>{
 };
 $("model-set-active").onclick=setActiveModel;
 $("preset").onchange=()=>{const presets={"Balanced companion":[65,45,55,20,90,35],"Quiet observer":[45,20,30,10,80,15]};const values=presets[$("preset").value];["trait_curiosity","trait_humour","trait_enthusiasm","trait_sarcasm","trait_friendliness","trait_eccentricity"].forEach((id,index)=>$(id).value=values[index])};
-let savedOfflineMode=null,offlineModeSaving=false;
+let savedOfflineMode=null,offlineModeSaving=false,offlineModeSaveError="";
 function acceptOfflineModeState(){savedOfflineMode=$("offline-mode").checked;updateOfflineModeSaveState()}
 function updateOfflineModeSaveState(message){
  const button=$("save-offline-mode"),dirty=savedOfflineMode!==null&&$("offline-mode").checked!==savedOfflineMode;
  $("offline-mode").disabled=offlineModeSaving||savedOfflineMode===null;
  button.disabled=offlineModeSaving||savedOfflineMode===null||!dirty;
- announceStatus("offline-mode-status",message||(offlineModeSaving?"Saving Offline Test Mode…":dirty?"Unsaved Offline Test Mode change.":"Offline Test Mode setting saved."));
+ announceStatus("offline-mode-status",message||offlineModeSaveError||(offlineModeSaving?"Saving Offline Test Mode…":dirty?"Unsaved Offline Test Mode change.":"Offline Test Mode setting saved."));
  return dirty;
 }
-$("offline-mode").addEventListener("change",()=>updateOfflineModeSaveState());
+$("offline-mode").addEventListener("change",()=>{offlineModeSaveError="";updateOfflineModeSaveState()});
 $("save-offline-mode").onclick=async()=>{
  if(offlineModeSaving)return;
  if(savedOfflineMode===null){updateOfflineModeSaveState("Load the saved Offline Test Mode setting before saving.");return}
  const button=$("save-offline-mode"),submitted=$("offline-mode").checked;
- offlineModeSaving=true;button.dataset.saving="true";updateOfflineModeSaveState();
+ offlineModeSaveError="";offlineModeSaving=true;button.dataset.saving="true";updateOfflineModeSaveState();
  try{
   const result=await api("/api/v1/settings",{method:"POST",body:JSON.stringify({offline_mode:submitted})});
   if(!result||!result.settings||result.settings.offline_mode!==submitted)throw new Error("The server did not confirm the requested Offline Test Mode value.");
@@ -750,8 +750,8 @@ $("save-offline-mode").onclick=async()=>{
   updateOfflineModeSaveState(submitted?"ENABLED · all outbound chat suppressed":"Disabled · normal live safeguards apply");
   $("notice").textContent=submitted?"Offline test mode enabled. Test events can now run without sending chat.":"Offline test mode disabled. Normal live safeguards apply.";
   void refreshRuntime();
- }catch(error){updateOfflineModeSaveState("Could not confirm Offline Test Mode save: "+error.message+" Your selection was retained.");}
- finally{offlineModeSaving=false;button.dataset.saving="false";updateOfflineModeSaveState($("offline-mode").checked===submitted?(savedOfflineMode===submitted?"Saved.":"Newer edits remain unsaved."):"Newer edits remain unsaved.")}
+ }catch(error){offlineModeSaveError="Could not confirm Offline Test Mode save: "+error.message+" Your selection was retained.";}
+ finally{offlineModeSaving=false;button.dataset.saving="false";updateOfflineModeSaveState()}
 };
 $("runtime-start").onclick=async()=>{try{await api("/api/v1/runtime/start",{method:"POST"});await refreshRuntime()}catch(e){$("notice").textContent=e.message}};
 $("runtime-stop").onclick=async()=>{try{await api("/api/v1/runtime/stop",{method:"POST"});await refreshRuntime()}catch(e){$("notice").textContent=e.message}};
