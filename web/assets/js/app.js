@@ -1984,7 +1984,7 @@ $("obs-config-save").onclick=async()=>{
     const endpointMatches=canonical.host===host&&canonical.port===port;
     outcome=error.status===409?"The host/port save was rejected because another editor changed the saved OBS endpoint after this editor loaded it. No host/port values from this request were applied.":endpointMatches?"Canonical read-back confirms the submitted OBS host and port are saved.":"Canonical read-back differs from the submitted OBS host and port; inspect the saved endpoint before retrying.";
     if(error.status===409)advancedSettingsBaselineKnown=false;
-    if(credentialSubmitted)outcome+=" The password endpoint was submitted, but status exposes only whether a password is configured—not whether it matches the new secret, so credential persistence remains unverified"+(canonical.password_configured?". A password is configured.":". No password is currently reported as configured.")+".";
+    if(credentialSubmitted)outcome+=error.status===409?" The credential replacement was rejected because another editor changed the saved credential. No password from this request was applied.":" The password endpoint was submitted, but status exposes only whether a password is configured—not whether it matches the new secret, so credential persistence remains unverified"+(canonical.password_configured?". A password is configured.":". No password is currently reported as configured.")+".";
     else if(password==="")outcome+=" No password change was submitted; the existing credential was left untouched.";
    }catch(readError){outcome=" Canonical OBS read-back also failed ("+readError.message+"); the saved endpoint/credential outcome remains unknown. Do not retry until saved status can be refreshed."}
   }
@@ -2026,7 +2026,7 @@ $("obs-config-clear").onclick=async()=>{
    }catch(readError){outcome=" Canonical OBS status read-back also failed ("+readError.message+"); credential-clear outcome remains unknown. Do not retry until saved status can be refreshed."}
   }
   $("obs-websocket-password").value="";
-  announceStatus("obs-config-status",(clearAcknowledged?"The OBS dashboard password clear was acknowledged, but reconciliation or follow-up refresh failed.":"The OBS password-clear request was submitted but not acknowledged.")+" "+outcome+" "+error.message);
+  announceStatus("obs-config-status",(error.status===409?"The OBS password clear was rejected because another editor changed the saved credential. No clear was applied.":clearAcknowledged?"The OBS dashboard password clear was acknowledged, but reconciliation or follow-up refresh failed.":"The OBS password-clear request was submitted but not acknowledged.")+" "+outcome+" "+error.message);
  }finally{obsConfigOperationBusy=false;renderObsConfigOperationState()}
 };
 $("obs-config-test").onclick=async()=>{
