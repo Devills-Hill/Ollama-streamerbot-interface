@@ -365,7 +365,8 @@ function renderDashboardActivity(data){
  $("dashboard-app-detail").textContent=runtime.last_error?"Last error: "+runtime.last_error:"Generation "+(runtime.generation??"—")+" · handled "+(runtime.handled_events??0)+" events · replies "+(runtime.replies_sent??0);setDashboardUptime(runtime);
  const llamaReady=llama.state==="ready";dashboardStatus("dashboard-llama-status",llamaReady,llama.state==="ready"?"Ready":llama.state||"Unavailable");
  const inference=data.inference_hardware||{},backendLabel=inference.backend_mode==="cuda"?"CUDA":inference.backend_mode==="cpu"?"CPU-only":inference.backend_mode==="auto"?"Automatic backend":"Backend unknown",tuningLabel=inference.tuning_mode==="manual"?"Manual tuning":inference.tuning_mode==="automatic"?"Automatic tuning":"Tuning unknown";
- const selectedGpuNames=(data.gpu_telemetry?.gpus||[]).filter(gpu=>(data.inference_gpu_uuids||[]).includes(gpu.uuid)).map(gpu=>gpu.name||gpu.uuid);
+ const gpuNames=new Map((data.gpu_telemetry?.gpus||[]).map(gpu=>[gpu.uuid,gpu.name||gpu.uuid]));
+ const selectedGpuNames=(data.inference_gpu_uuids||[]).map(id=>gpuNames.get(id)||id);
  const modelLabel=(llama.models||[]).join(", ")||llama.detail||"No loaded model reported";
  $("dashboard-llama-detail").textContent=[modelLabel,backendLabel,tuningLabel,selectedGpuNames.length?"Assigned GPU(s): "+selectedGpuNames.join(", "):"No inference GPU assigned"].join(" · ");
  const sbConnected=runtime.connected===true;const sbReachable=streamerbot.connected===true;dashboardStatus("dashboard-streamerbot-status",sbConnected,sbConnected?"WebSocket connected":sbReachable?"Reachable · runtime disconnected":"Unavailable");$("dashboard-streamerbot-detail").textContent=(streamerbot.target||"Configured Streamer.bot endpoint")+(sbReachable&&!sbConnected?" · TCP reachable":"");
