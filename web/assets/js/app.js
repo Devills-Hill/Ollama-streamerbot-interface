@@ -2220,20 +2220,25 @@ $("capabilities-check").onclick=async()=>{
  catch(error){announceStatus("capabilities-status","Safe connection checks failed: "+error.message)}
 };
 const permissionControlIds=["permission-chat-output","permission-event-reactions","permission-actions","permission-proactive","permission-viewer-memory","permission-stream-memory"];
-let savedPermissionValues=null;
+let savedPermissionValues=null,permissionSaveBusy=false,permissionRefreshBusy=false;
 function currentPermissionValues(){return Object.fromEntries(permissionControlIds.map(id=>[id,$(id).checked]));}
-function updatePermissionEditState(){
- const changed=savedPermissionValues!==null&&permissionControlIds.some(id=>currentPermissionValues()[id]!==savedPermissionValues[id]);
- $("permissions-save").disabled=!changed;
+function updatePermissionEditState(message){
+ const current=currentPermissionValues();
+ const changed=savedPermissionValues!==null&&permissionControlIds.some(id=>current[id]!==savedPermissionValues[id]);
+ $("permissions-save").disabled=permissionSaveBusy||permissionRefreshBusy||!changed;
+ permissionControlIds.forEach(id=>{$(id).disabled=permissionSaveBusy||permissionRefreshBusy});
+ $("permissions-refresh").disabled=permissionSaveBusy||permissionRefreshBusy;
  $("permissions-refresh").textContent=changed?"Discard changes & refresh":"Refresh permissions";
- announceStatus("permissions-status",changed?"Unsaved permission changes — save or discard them before leaving this panel.":"Permissions loaded.");
+ announceStatus("permissions-status",message||(permissionSaveBusy?"Saving permissions…":permissionRefreshBusy?"Loading saved permissions…":changed?"Unsaved permission changes — save or discard them before leaving this panel.":"Permissions loaded."));
  return changed;
 }
-permissionControlIds.forEach(id=>$(id).addEventListener("change",updatePermissionEditState));
-async function refreshPermissions({discard=false}={}){
- if(updatePermissionEditState()&&!discard&&!window.confirm("Discard your unsaved permission changes and reload the saved values?"))return;
- const panel=$("system-central-permissions-and-outbound-controls"),refreshButton=$("permissions-refresh");
- if(refreshButton)refreshButton.disabled=true;panel?.setAttribute("aria-busy","true");
+permissionControlIds.forEach(id=>$(id).addEventListener("change",()=>updatePermissionEditState()));
+async function refreshPermissions({discard=false,afterSave=false}={}){
+ if(permissionSaveBusy&&!afterSave)return false;
+ if(permissionRefreshBusy)return false;
+ if(updatePermissionEditState()&&!discard&&!window.confirm("Discard your unsaved permission changes and reload the saved values?"))return false;
+ const panel=$("system-central-permissions-and-outbound-controls");
+ permissionRefreshBusy=true;panel?.setAttribute("aria-busy","true");updatePermissionEditState();
  try{
   const result=await api("/api/v1/permissions");const p=result&&result.permissions,sections=["chat_output","event_reactions","streamerbot_actions","proactive_messages","viewer_memory_writes","stream_memory","offline_test_mode","emergency_stop"];
   if(!p||sections.some(key=>!p[key]||typeof p[key]!=="object"||typeof p[key].enabled!=="boolean"))throw new Error("The permissions response has an invalid shape.");
@@ -2254,24 +2259,31 @@ async function refreshPermissions({discard=false}={}){
    "Offline test mode: "+(p.offline_test_mode.enabled?"enabled":"disabled"),
    "Emergency stop: "+(p.emergency_stop.enabled?"ACTIVE":"inactive")
   ].join("\n");
-  updatePermissionEditState();
+  updatePermissionEditState("Saved permissions reloaded from the server.");
   return true;
- }catch(error){announceStatus("permissions-status","Could not refresh permissions: "+error.message+" Previous values and unsaved edits were retained.");return false}
- finally{panel?.setAttribute("aria-busy","false");if(refreshButton)refreshButton.disabled=false;}
+ }catch(error){updatePermissionEditState("Could not refresh permissions: "+error.message+" Previous values and unsaved edits were retained.");return false}
+ finally{permissionRefreshBusy=false;panel?.setAttribute("aria-busy","false");const status=$("permissions-status").textContent;updatePermissionEditState(status)}
 }
-$("permissions-refresh").onclick=refreshPermissions;
+$("permissions-refresh").onclick=()=>refreshPermissions();
 $("permissions-save").onclick=async()=>{
- const button=$("permissions-save");button.disabled=true;
+ if(permissionSaveBusy||permissionRefreshBusy)return;
+ const submitted={...currentPermissionValues()};
  const payload={
-  chat_output_enabled:$("permission-chat-output").checked,
-  event_reactions_enabled:$("permission-event-reactions").checked,
-  action_execution_enabled:$("permission-actions").checked,
-  proactive_enabled:$("permission-proactive").checked,
-  viewer_memory_enabled:$("permission-viewer-memory").checked,
-  stream_memory_enabled:$("permission-stream-memory").checked
+  chat_output_enabled:submitted["permission-chat-output"],
+  event_reactions_enabled:submitted["permission-event-reactions"],
+  action_execution_enabled:submitted["permission-actions"],
+  proactive_enabled:submitted["permission-proactive"],
+  viewer_memory_enabled:submitted["permission-viewer-memory"],
+  stream_memory_enabled:submitted["permission-stream-memory"]
  };
- try{await api("/api/v1/settings",{method:"POST",body:JSON.stringify(payload)});savedPermissionValues=currentPermissionValues();const refreshed=await refreshPermissions();announceStatus("permissions-status",refreshed?"Permission changes saved and confirmed by a fresh read.":"Permission changes were saved, but the follow-up read failed. Use Refresh permissions to verify the effective state.")}
- catch(error){announceStatus("permissions-status","Save failed: "+error.message+" Your edits have been retained.");button.disabled=false}
+ permissionSaveBusy=true;const panel=$("system-central-permissions-and-outbound-controls");panel?.setAttribute("aria-busy","true");updatePermissionEditState();
+ try{
+  await api("/api/v1/settings",{method:"POST",body:JSON.stringify(payload)});
+  savedPermissionValues=submitted;
+  const refreshed=await refreshPermissions({discard:true,afterSave:true});
+  updatePermissionEditState(refreshed?"Permission changes saved and confirmed by a fresh read.":"Permission changes were saved, but the follow-up read failed. Use Refresh permissions to verify the effective state.");
+ }catch(error){updatePermissionEditState("Save failed: "+error.message+" Your edits were retained; refresh before retrying if the server outcome is uncertain.")}
+ finally{permissionSaveBusy=false;panel?.setAttribute("aria-busy","false");const status=$("permissions-status").textContent;updatePermissionEditState(status)}
 };
 let emergencyStopEnabled=false;
 async function refreshEmergencyStop(){
