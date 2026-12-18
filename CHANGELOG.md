@@ -1,5 +1,9 @@
 ## Unreleased — V1.2 development
 
+- Moved the technical Capability manager into Advanced mode while retaining safety permissions and emergency-stop controls in Basic mode. The change affects presentation only.
+
+## Unreleased — V1.2 development
+
 - Response latency measures the llama.cpp model completion request only; model-list discovery is excluded from the timing.
 - Audited settings search source filtering and inventory consistency: hidden/disabled controls are excluded, result identity is deduplicated, the supported-settings reference matches all 48 backend keys, and navigation contains no stale/duplicate destinations. Cross-device search acceptance remains deferred.
 
