@@ -1,5 +1,6 @@
 ## Unreleased — V1.2 development
 
+- Recorded the shared primary/secondary button hierarchy and distinct destructive confirmation treatment in the common confirmation dialog.
 - Documented configuration lifecycle coverage: saved/pending/desired/applied/running overview, per-setting runtime-default resets and layered unsaved-draft protection. Group resets and full concurrent-save coverage remain open.
 - Clarified roadmap scope: Advanced inventory contextual tooltips and core model/hardware/event/diagnostics empty states are implemented; broader canonical-editor help and remaining maintenance-list empty states remain open.
 - Extended global settings search metadata to include setting purpose, impact, practical change examples and apply timing.
