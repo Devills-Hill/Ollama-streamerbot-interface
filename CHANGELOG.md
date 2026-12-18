@@ -1,3 +1,5 @@
+- V1.2: Viewer-digest pin, unpin, edit and delete actions now include the exact excerpt loaded by the dashboard. The store compares the excerpt under its lock and rejects stale or shifted targets with HTTP 409; the dashboard refreshes the latest digest and asks the operator to review before retrying.
+
 - V1.2: Prompt Laboratory saved-draft update, version restore and deletion now require the exact draft version loaded by the editor. The store compares the revision under its shared lock and rejects stale mutations with HTTP 409; the dashboard refreshes revision metadata while preserving current laboratory edits for explicit review.
 
 - V1.2: Capability Manager empty-state guidance now distinguishes successful Streamer.bot name discovery from the absence of registered capability manifests. Discovered names are shown with a targeted manifest/compatibility next step; an actually empty discovery result retains safe connection-check guidance.
