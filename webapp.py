@@ -3368,12 +3368,33 @@ class Handler(BaseHTTPRequestHandler):
                 append_audit_event("settings_updated", {"keys": sorted(permission_keys)})
                 self.send_json(200, {"saved": True, "settings": safe_settings()})
                 return
+            # Optional per-key baselines let dedicated editors reject stale writes.
+            # Older clients remain compatible; protected editors must cover every changed key.
+            expected_values = payload.get("expected_values")
+            changes = {key: value for key, value in payload.items() if key != "expected_values"}
+            if expected_values is not None and (
+                not isinstance(expected_values, dict) or set(expected_values) != set(changes)
+            ):
+                raise ValueError("Expected settings must provide a saved baseline for every changed key.")
             # Merge and replace under one lock so concurrent partial updates cannot
             # overwrite one another's settings changes.
             with SETTINGS_LOCK:
-                settings = validate_settings(payload)
+                current = read_settings(strict=True)
+                if expected_values is not None:
+                    stale = [
+                        key for key, expected in expected_values.items()
+                        if current.get(key, SAFE_SETTINGS.get(key)) != expected
+                    ]
+                    if stale:
+                        self.send_json(409, {
+                            "error": "Settings changed after this editor loaded them: "
+                                     + ", ".join(sorted(stale))
+                                     + ". Refresh saved settings and review your draft before saving again."
+                        })
+                        return
+                settings = validate_settings(changes, current_settings=current)
                 atomic_save_settings(settings)
-            append_audit_event("settings_updated", {"keys": sorted(payload.keys())})
+            append_audit_event("settings_updated", {"keys": sorted(changes.keys())})
             self.send_json(200, {"saved": True, "settings": safe_settings()})
         except PermissionError as exc:
             self.send_json(403, {"error": str(exc)[:240]})
