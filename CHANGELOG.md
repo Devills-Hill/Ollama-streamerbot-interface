@@ -1,3 +1,5 @@
+- V1.2: Character-guidance and viewer-memory-retention editors now reconcile uncertain submitted saves by reading back canonical settings, preserving editor drafts and keeping saved-state baselines unknown when read-back fails.
+
 - V1.2: Configuration overview now compares the currently running chatbot's captured startup values for Streamer.bot login, WebSocket URL and event subscriptions against saved settings, identifies exact restart-pending keys, and distinguishes stopped or unavailable runtime snapshots. No automatic restart is triggered. Broader applied-state coverage remains open.
 
 - V1.2: Added accessible guidance to the temporary conversation/stream-context clear action, clarifying its immediate runtime scope and distinguishing it from saved configuration and runtime lifecycle controls. No endpoint or runtime behaviour changed.
