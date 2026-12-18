@@ -646,6 +646,9 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertIn("RNG machine", system_prompt)
         self.assertIn("Do not ask a follow-up question", system_prompt)
         self.assertIn("not a real body measurement", system_prompt)
+        self.assertIn("Treat the command invocation as permission for this one fictional joke", system_prompt)
+        self.assertIn("Do not ask for additional consent", system_prompt)
+        self.assertIn("not an observation, diagnosis, estimate or disclosure", system_prompt)
 
     def test_command_reply_includes_only_its_viewers_fictional_history_when_profile_notes_off(self):
         runtime = self.make_runtime()
