@@ -2873,7 +2873,8 @@ async function refreshProfiles({discard=false,preserveDraft=false}={}){
  try{
   const result=await api("/api/v1/profiles");
   if(requestId!==profileRefreshRequest)return false;
-  if(!result||!Array.isArray(result.profiles)||result.profiles.some(item=>!item||typeof item.id!=="string"||!item.id||typeof item.name!=="string"))throw new Error("The profile response has an invalid shape.");
+  if(!result||!Array.isArray(result.profiles)||result.profiles.some(item=>!item||typeof item.id!=="string"||!item.id||typeof item.name!=="string"||typeof item.updated_at!=="string"||!item.updated_at))throw new Error("The profile response has an invalid shape.");
+  profileRevisions=new Map(result.profiles.map(item=>[item.id,item.updated_at]));
   const fragment=document.createDocumentFragment(),empty=document.createElement("option");empty.value="";empty.textContent=result.profiles.length?"Choose a profile":"No saved profiles yet — save current settings as a new profile";fragment.appendChild(empty);
   result.profiles.forEach(item=>{const option=document.createElement("option");option.value=item.id;option.textContent=item.name+(item.active?" · active":"");fragment.appendChild(option)});
   select.replaceChildren(fragment);
@@ -2942,6 +2943,7 @@ $("profile-select").onchange=async()=>{
  if(nextId)await loadSelectedProfile({discard:true});
  else{profileLoadRequest++;$("profile-name").value="";$("profile-json").value="";profileEditorBaseline=profileEditorValue();profileEditorHasLoaded=false;renderProfileEditorState()}
 };
+let profileRevisions=new Map();
 let profileEditorSelectedId="";
 $("profile-load").onclick=()=>loadSelectedProfile();
 $("profile-create").onclick=async()=>{
@@ -3100,13 +3102,14 @@ $("profile-apply").onclick=async()=>{
 $("profile-delete").onclick=async()=>{
  const id=$("profile-select").value;if(!id){announceStatus("profiles-status","Select a profile first.");return}
  if(profileEditorDirty()&&!await confirmProfileEditorDiscard("Delete the selected profile"))return;
+ const expectedUpdatedAt=profileRevisions.get(id);if(!expectedUpdatedAt){announceStatus("profiles-status","The selected profile revision is unavailable. Refresh the profile list before deleting.");return}
  const confirmation=window.prompt("Type DELETE PROFILE "+id+" to permanently delete this profile.");
  if(confirmation!=="DELETE PROFILE "+id){announceStatus("profiles-status","Profile deletion cancelled.");return}
  setProfileOperationBusy(true);
  let requestSubmitted=false,deleted=false,deleteError="";
  try{
   requestSubmitted=true;
-  const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"delete",profile_id:id,confirmation})});
+  const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"delete",profile_id:id,confirmation,expected_updated_at:profileRevisions.get(id)})});
   if(result?.deleted!==true||result.profile_id!==id)throw new Error("The server did not confirm deletion of the selected profile.");
   deleted=true;
   profileEditorSelectedId="";$("profile-select").value="";$("profile-name").value="";$("profile-json").value="";profileEditorBaseline=profileEditorValue();profileEditorHasLoaded=false;
