@@ -828,7 +828,7 @@ def _persist_model_download_locked() -> None:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
             os.fchmod(handle.fileno(), 0o600)
             json.dump(payload, handle, ensure_ascii=False)
-            handle.write("\\n")
+            handle.write("\n")
             handle.flush()
             os.fsync(handle.fileno())
         os.replace(temporary, MODEL_DOWNLOAD_STATE_FILE)
@@ -1117,6 +1117,10 @@ def _start_model_download_worker(worker, thread_name: str, cancel_event: threadi
             })
             MODEL_DOWNLOAD_THREAD = None
             MODEL_DOWNLOAD_CANCEL = None
+            try:
+                _persist_model_download_locked()
+            except OSError as persist_exc:
+                LOG.error("Could not persist model download worker-start failure: %s", type(persist_exc).__name__)
             raise RuntimeError("The model download worker could not be started.") from exc
 
 
@@ -1172,10 +1176,22 @@ def start_model_download(payload: object) -> None:
             MODEL_DOWNLOAD_CANCEL = None
             raise RuntimeError("Could not save model download recovery state; no download was started.") from exc
 
+    last_persisted_bytes = 0
+    last_persisted_at = time.monotonic()
+
     def progress(downloaded: int, total: int | None) -> None:
+        nonlocal last_persisted_bytes, last_persisted_at
         with MODEL_DOWNLOAD_LOCK:
             MODEL_DOWNLOAD["downloaded"] = max(0, int(downloaded))
             MODEL_DOWNLOAD["total"] = total if isinstance(total, int) and total > 0 else size
+            now = time.monotonic()
+            if MODEL_DOWNLOAD["downloaded"] - last_persisted_bytes >= 8 * 1024 * 1024 or now - last_persisted_at >= 5:
+                try:
+                    _persist_model_download_locked()
+                    last_persisted_bytes = MODEL_DOWNLOAD["downloaded"]
+                    last_persisted_at = now
+                except OSError as exc:
+                    LOG.warning("Could not checkpoint model download progress: %s", type(exc).__name__)
 
     def worker() -> None:
         try:
@@ -1257,10 +1273,21 @@ def start_model_download_url(payload: object) -> None:
             MODEL_DOWNLOAD.update({"status": "failed", "error": "Could not persist download recovery state; download was not started."})
             MODEL_DOWNLOAD_CANCEL = None
             raise RuntimeError("Could not save model download recovery state; no download was started.") from exc
+    last_persisted_bytes = 0
+    last_persisted_at = time.monotonic()
     def progress(downloaded, total):
+        nonlocal last_persisted_bytes, last_persisted_at
         with MODEL_DOWNLOAD_LOCK:
-            MODEL_DOWNLOAD["downloaded"] = int(downloaded)
+            MODEL_DOWNLOAD["downloaded"] = max(0, int(downloaded))
             MODEL_DOWNLOAD["total"] = total if isinstance(total, int) and total > 0 else size
+            now = time.monotonic()
+            if MODEL_DOWNLOAD["downloaded"] - last_persisted_bytes >= 8 * 1024 * 1024 or now - last_persisted_at >= 5:
+                try:
+                    _persist_model_download_locked()
+                    last_persisted_bytes = MODEL_DOWNLOAD["downloaded"]
+                    last_persisted_at = now
+                except OSError as exc:
+                    LOG.warning("Could not checkpoint direct model download progress: %s", type(exc).__name__)
     def worker():
         try:
             target = download_gguf(repo_id, path, MODEL_DIR, progress=progress,
