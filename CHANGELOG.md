@@ -1,3 +1,7 @@
+## 2026-12-18 — Saved Character Library stale-mutation protection
+
+- Saved Character Library updates and deletions now require the exact `updated_at` revision captured when the library loaded. The backend compares the revision under `SETTINGS_LOCK` and rejects stale operations with HTTP 409 before overwriting or deleting the entry. Revision timestamps now use microsecond precision for new writes. The client preserves active character editor drafts and refreshes the library after a known conflict. Cache key `20261218-225`. Static source review only; simultaneous library/runtime interactions and operator acceptance remain deferred.
+
 ## 2026-12-18 — OBS endpoint stale-editor protection
 
 - OBS host/port saves now submit the exact per-key saved baseline from the Advanced settings inventory (`is_set` plus value) to the shared bulk-settings endpoint. The backend's existing compare-and-write guard rejects stale endpoint edits with HTTP 409 before mutation. The client distinguishes this conflict, invalidates the inventory baseline and requires an explicit inventory refresh before another save, preserving current host/port/password and unrelated Advanced-editor drafts. Password storage remains a separate operation and is not included in the endpoint baseline. Cache key `20261218-224`. Static source review only; simultaneous endpoint/credential changes and operator acceptance remain deferred.
