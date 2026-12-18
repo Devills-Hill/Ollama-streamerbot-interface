@@ -1902,16 +1902,38 @@ $("obs-config-clear").onclick=async()=>{
  if(obsConfigOperationBusy)return;
  if(!await window.LocalCastUI.confirmAction("Clear the saved OBS WebSocket password? OBS authentication may then fail if a password is required."))return;
  obsConfigOperationBusy=true;renderObsConfigOperationState();
+ let clearSubmitted=false,clearAcknowledged=false;
  try{
+  clearSubmitted=true;
   const result=await api("/api/v1/obs/credentials",{method:"POST",body:JSON.stringify({clear:true})});
   if(!result||result.saved!==true||typeof result.password_configured!=="boolean")throw new Error("The server did not confirm the credential update.");
+  clearAcknowledged=true;
   const reconciliation=await api("/api/v1/obs/reconcile",{method:"POST",body:JSON.stringify({})});
   if(!reconciliation||typeof reconciliation.scheduled!=="boolean"||typeof reconciliation.detail!=="string")throw new Error("OBS reconciliation could not be confirmed.");
   $("obs-websocket-password").value="";
-  announceStatus("obs-config-status","Saved OBS password cleared. "+reconciliation.detail+" The deployment environment password, if configured, may still be used as fallback.");
+  announceStatus("obs-config-status","Saved OBS dashboard password cleared. "+reconciliation.detail+" "+(result.password_configured?"An environment password fallback remains configured.":"No OBS password is reported as configured."));
   await refreshObsConfig({discard:true,afterOperation:true});
- }catch(error){announceStatus("obs-config-status","Could not confirm password clearing/reconciliation: "+error.message+" Refresh saved settings before retrying.")}
- finally{obsConfigOperationBusy=false;renderObsConfigOperationState()}
+ }catch(error){
+  let outcome="";
+  if(clearSubmitted){
+   try{
+    const canonical=await api("/api/v1/obs/status");
+    if(!canonical||typeof canonical.host!=="string"||!Number.isInteger(canonical.port)||canonical.port<1||canonical.port>65535||typeof canonical.password_configured!=="boolean"||typeof canonical.password_source!=="string"||typeof canonical.source!=="string")throw new Error("The OBS status response has an invalid shape.");
+    savedObsConfig={host:canonical.host,port:canonical.port,password_configured:canonical.password_configured,password_source:canonical.password_source,source:canonical.source};
+    if(canonical.password_source==="dashboard"){
+     outcome="Canonical read-back reports a dashboard-stored password is still present; the clear operation is not reflected in saved status. Do not retry until you have reviewed the credential state.";
+    }else if(canonical.password_source==="environment"){
+     outcome="Canonical read-back confirms the dashboard-stored password is cleared; an environment password fallback remains configured.";
+    }else if(canonical.password_source==="none"){
+     outcome="Canonical read-back confirms no OBS password is configured.";
+    }else{
+     outcome="Canonical read-back reports an unrecognised password source ("+canonical.password_source+"); credential-clear outcome remains uncertain.";
+    }
+   }catch(readError){outcome=" Canonical OBS status read-back also failed ("+readError.message+"); credential-clear outcome remains unknown. Do not retry until saved status can be refreshed."}
+  }
+  $("obs-websocket-password").value="";
+  announceStatus("obs-config-status",(clearAcknowledged?"The OBS dashboard password clear was acknowledged, but reconciliation or follow-up refresh failed.":"The OBS password-clear request was submitted but not acknowledged.")+" "+outcome+" "+error.message);
+ }finally{obsConfigOperationBusy=false;renderObsConfigOperationState()}
 };
 $("obs-config-test").onclick=async()=>{
  if(obsConfigOperationBusy)return;
