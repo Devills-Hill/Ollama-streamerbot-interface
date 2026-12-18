@@ -1674,10 +1674,24 @@ class Handler(BaseHTTPRequestHandler):
                 runtime = RUNTIME
             snapshot = runtime.snapshot() if runtime else {"running": False, "connected": False}
             capabilities = runtime.capability_snapshot() if runtime else {"status": "disconnected", "capabilities": {}}
+            setup_settings = safe_settings()
+            obs_setup = {"configured": False, "connected": False}
+            try:
+                obs_config = obs_connection_config(setup_settings, DATA_DIR)
+                obs_setup["configured"] = bool(obs_config["host"])
+                if obs_setup["configured"]:
+                    try:
+                        test_obs_connection(obs_config["host"], obs_config["port"], obs_config["password"])
+                        obs_setup["connected"] = True
+                    except Exception as error:
+                        # Keep diagnostics useful without returning connection details or secrets.
+                        obs_setup["error_type"] = type(error).__name__[:80]
+            except Exception as error:
+                obs_setup = {"configured": True, "connected": False, "error_type": type(error).__name__[:80]}
             overview = build_setup_overview(
-                DATA_DIR, safe_settings(), llama_check(),
+                DATA_DIR, setup_settings, llama_check(),
                 tcp_check(STREAMERBOT_HOST, STREAMERBOT_PORT), snapshot, capabilities,
-                hardware=hardware_dashboard_snapshot(),
+                hardware=hardware_dashboard_snapshot(), obs=obs_setup,
             )
             self.send_json(200, {"setup": overview})
         elif self.path == "/api/v1/emergency-stop":
