@@ -1297,7 +1297,8 @@ $("save-connection-settings").onclick=async()=>{
     if(!settings||typeof settings!=="object"||typeof settings.bot_login!=="string"||typeof settings.stream_url!=="string"||typeof settings.send_platform!=="string")throw new Error("The settings response did not contain all three connection values.");
     const canonical=JSON.stringify({bot_login:settings.bot_login.trim(),stream_url:settings.stream_url.trim(),send_platform:settings.send_platform});
     savedStreamerBotConnectionState=canonical;
-    streamerBotConnectionSaveError="The save response was not confirmed: "+error.message+" A fresh settings read completed; the editor was retained and compared with the current saved connection values. Review the saved-versus-editor state before retrying.";
+    const matchesCurrentEditor=currentStreamerBotConnectionState()===canonical;
+    streamerBotConnectionSaveError="The save response was not confirmed: "+error.message+" A fresh settings read completed. "+(matchesCurrentEditor?"The current saved connection values match the editor.":"The current saved connection values differ from the retained editor; review the saved baseline and your draft before deciding whether to save again.");
     announceStatus("connection-settings-status",streamerBotConnectionSaveError);
    }catch(refreshError){
     savedStreamerBotConnectionState=null;
