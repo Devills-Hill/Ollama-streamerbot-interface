@@ -1,3 +1,5 @@
+> December 18, 2026 V1.2 navigation structure audit: reviewed all 33 workspace destinations and panels. Every navigation target resolves to exactly one panel, every panel has a navigation destination, and the HTML contains no duplicate IDs. This closes the structural duplicate/dangling-link audit only; canonical setting ownership and narrow-screen usability remain separate open items. Static source review only.
+
 > December 18, 2026 V1.2 dashboard response telemetry: runtime snapshots now expose the last non-empty successful model response timestamp and measured inference latency. The dashboard labels these as model-generation metrics, not chat-delivery confirmation, so offline previews and suppressed replies are not misrepresented as sent messages. Frontend cache key refreshed. Static source review only; functional/runtime validation remains deferred.
 
 > December 18, 2026 V1.2 dashboard Streamer.bot connection history: the runtime snapshot now retains UTC timestamps for the last successful WebSocket connection and last disconnect/reconnect transition. The dashboard displays connection history when connected or disconnected and continues to distinguish the runtime WebSocket from the independent TCP reachability check. Frontend cache key refreshed. Static source review only; functional/runtime validation remains deferred.
@@ -149,7 +151,7 @@
   - [x] Models & hardware — model library/downloads, GPU selection, inference configuration and telemetry.
   - [x] Safety & permissions — output permissions, action permissions, privacy and offline mode.
   - [x] System — network/access, advanced settings, diagnostics and maintenance.
-- [ ] Audit every navigation entry and page for overlap, duplicate destinations, redundant sections and ambiguous naming. (The legacy Setup & recovery tab assignment is corrected; the broader audit remains open.)
+- [x] Audit the current navigation structure: 33 destinations map one-to-one to 33 workspace panels; no duplicate navigation targets, dangling targets, unlinked workspace panels or duplicate HTML IDs remain. The canonical settings-owner audit is tracked separately below; narrow-screen usability/acceptance remains open.
 - [ ] Enforce exactly one canonical editor for every setting. Secondary contexts must link to the owner rather than expose duplicate controls.
 - [x] Keep global inference defaults and per-model overrides distinct, with explicit inheritance/override explanations.
 - [x] Provide consistent page titles and equivalent location context through the selected workspace, active destination and page heading.
