@@ -1021,6 +1021,26 @@ def save_model_selection(payload: object) -> dict:
     return {"selection": relative}
 
 
+def _start_model_download_worker(worker, thread_name: str, cancel_event: threading.Event) -> None:
+    """Start the reserved worker atomically and release download state on startup failure."""
+    global MODEL_DOWNLOAD_THREAD, MODEL_DOWNLOAD_CANCEL
+    thread = threading.Thread(target=worker, name=thread_name, daemon=True)
+    with MODEL_DOWNLOAD_LOCK:
+        if MODEL_DOWNLOAD_CANCEL is not cancel_event or MODEL_DOWNLOAD["status"] != "downloading":
+            raise RuntimeError("The model download reservation is no longer active.")
+        MODEL_DOWNLOAD_THREAD = thread
+        try:
+            thread.start()
+        except Exception as exc:
+            MODEL_DOWNLOAD.update({
+                "status": "failed",
+                "error": f"WorkerStartError: {type(exc).__name__}: {exc}"[:300],
+            })
+            MODEL_DOWNLOAD_THREAD = None
+            MODEL_DOWNLOAD_CANCEL = None
+            raise RuntimeError("The model download worker could not be started.") from exc
+
+
 def start_model_download(payload: object) -> None:
     global MODEL_DOWNLOAD_THREAD, MODEL_DOWNLOAD_CANCEL
     with MODEL_DOWNLOAD_LOCK:
@@ -1090,8 +1110,7 @@ def start_model_download(payload: object) -> None:
                 MODEL_DOWNLOAD["status"] = "failed"
                 MODEL_DOWNLOAD["error"] = f"{type(exc).__name__}: {exc}"[:300]
 
-    MODEL_DOWNLOAD_THREAD = threading.Thread(target=worker, name="localcast-gguf-download", daemon=True)
-    MODEL_DOWNLOAD_THREAD.start()
+    _start_model_download_worker(worker, "localcast-gguf-download", cancel_event)
 
 
 def start_model_download_url(payload: object) -> None:
@@ -1161,8 +1180,7 @@ def start_model_download_url(payload: object) -> None:
         except Exception as exc:
             with MODEL_DOWNLOAD_LOCK:
                 MODEL_DOWNLOAD.update({"status":"failed","error":f"{type(exc).__name__}: {exc}"[:300]})
-    MODEL_DOWNLOAD_THREAD = threading.Thread(target=worker, name="localcast-gguf-direct-download", daemon=True)
-    MODEL_DOWNLOAD_THREAD.start()
+    _start_model_download_worker(worker, "localcast-gguf-direct-download", cancel_event)
 
 
 def cancel_model_download() -> None:
