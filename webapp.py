@@ -2424,8 +2424,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(200, {"deleted": True})
                 return
             if self.path == "/api/v1/settings/bulk":
-                if not isinstance(payload, dict) or set(payload) != {"changes", "reset_keys"}:
-                    raise ValueError("Bulk settings update requires changes and reset_keys.")
+                if (not isinstance(payload, dict)
+                        or set(payload) not in ({"changes", "reset_keys"}, {"changes", "reset_keys", "expected_values"})):
+                    raise ValueError("Bulk settings update requires changes and reset_keys, with an optional expected_values snapshot.")
                 changes = payload["changes"]
                 reset_keys = payload["reset_keys"]
                 if (not isinstance(changes, dict) or not isinstance(reset_keys, list)
@@ -2433,8 +2434,29 @@ class Handler(BaseHTTPRequestHandler):
                         or len(set(reset_keys)) != len(reset_keys)
                         or set(changes) & set(reset_keys)):
                     raise ValueError("Bulk settings update contains invalid or overlapping keys.")
+                expected_values = payload.get("expected_values")
+                if expected_values is not None:
+                    touched_keys = set(changes) | set(reset_keys)
+                    if (not isinstance(expected_values, dict) or set(expected_values) != touched_keys
+                            or any(not isinstance(item, dict) or set(item) != {"is_set", "value"}
+                                   or not isinstance(item.get("is_set"), bool)
+                                   or (not item["is_set"] and item["value"] is not None)
+                                   for item in expected_values.values())):
+                        raise ValueError("Expected settings snapshot must exactly cover every changed/reset key.")
                 with SETTINGS_LOCK:
                     current = read_settings(strict=True)
+                    if expected_values is not None:
+                        stale_keys = [
+                            key for key, expected in expected_values.items()
+                            if (key in current) != expected["is_set"]
+                            or (expected["is_set"] and current.get(key) != expected["value"])
+                        ]
+                        if stale_keys:
+                            self.send_json(409, {
+                                "error": "One or more settings changed after this inventory was loaded. Refresh the inventory and review your pending edits before saving.",
+                                "conflict_keys": sorted(stale_keys)[:40],
+                            })
+                            return
                     candidate = validate_settings(changes, current_settings=current)
                     for key in reset_keys:
                         candidate.pop(key, None)
