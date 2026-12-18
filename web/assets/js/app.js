@@ -1539,7 +1539,11 @@ $("hardware-apply-now").onclick=async()=>{
   announceStatus("hardware-status","Inference settings applied. llama.cpp is healthy.");
   announceStatus("hardware-apply-status","Applied configuration: "+JSON.stringify(result.applied)+"\nDesired configuration: "+JSON.stringify(result.desired)+"\nRestart required: "+(result.restart_required?"YES":"No")+(result.output?"\n\n"+result.output:""));
   await refreshHardware();await refreshConfigurationOverview();
- }catch(error){announceStatus("hardware-status","Inference apply failed: "+error.message);await refreshHardware()}
+ }catch(error){
+  const refreshed=await refreshHardware();
+  await refreshConfigurationOverview();
+  announceStatus("hardware-status","Inference apply was not confirmed: "+error.message+" The desired hardware settings were saved before this apply attempt. "+(refreshed?"Review the refreshed desired-versus-applied values before retrying.":"The current applied state could not be refreshed; do not assume llama.cpp was recreated."));
+ }
  finally{button.dataset.saving="false";button.textContent="Apply inference settings…";button.disabled=!window.hardwareApplyPending}
 };
 // The former copy-host-command control was removed when inference apply became
