@@ -1,5 +1,9 @@
 ## December 18, 2026
 
+- V1.2: protected concurrent edits in the permissions editor. A successful save now accepts the submitted snapshot as baseline and preserves any newer toggle edits instead of refreshing with discard semantics. Cache key: `20261218-149`. Static source review only; validation remains deferred.
+
+## December 18, 2026
+
 - V1.2: tightened save acknowledgement for character guidance and viewer retention. Both editors now require an exact `changed_keys` match for their single submitted setting before accepting the save as confirmed; unexpected changed-key responses are reported as unconfirmed. Cache key: `20261218-148`. Static source review only; validation remains deferred.
 
 ## December 18, 2026
