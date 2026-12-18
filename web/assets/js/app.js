@@ -1273,6 +1273,7 @@ $("save-streamerbot-event-settings").onclick=async()=>{
  if(savedStreamEventSettings===null||currentStreamEventSettings()===savedStreamEventSettings)return;
  const submitted=currentStreamEventSettings(),snapshot=JSON.parse(submitted);
  streamEventSaveError="";streamEventSaveBusy=true;updateStreamEventSaveState("Saving event subscriptions and reactions…");
+ let saveRequestSubmitted=false;
  try{
   const changes={
    stream_events_json:snapshot["stream-events-json"],
@@ -1280,11 +1281,23 @@ $("save-streamerbot-event-settings").onclick=async()=>{
    event_reaction_guidance_json:snapshot["event-reaction-guidance-json"],
    event_reaction_cooldowns_json:snapshot["event-reaction-cooldowns-json"]
   };
+  saveRequestSubmitted=true;
   const result=await api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes,reset_keys:[]})});
   if(!result||result.saved!==true||!Array.isArray(result.changed_keys)||JSON.stringify([...result.changed_keys].sort())!==JSON.stringify(Object.keys(changes).sort()))throw new Error("The server did not confirm the exact event subscription and reaction settings submitted.");
   acceptStreamEventSettings(submitted);
   updateStreamEventSaveState(currentStreamEventSettings()===submitted?"Event subscriptions and reactions saved. Subscription changes apply after runtime reconnect.":"Submitted event settings saved; newer edits remain unsaved.");
- }catch(error){streamEventSaveError="Could not confirm event settings were saved: "+error.message}
+ }catch(error){
+  if(saveRequestSubmitted){
+   try{
+    const response=await api("/api/v1/settings"),settings=response&&response.settings;
+    const keys={"stream-events-json":"stream_events_json","event-response-events-json":"event_response_events_json","event-reaction-guidance-json":"event_reaction_guidance_json","event-reaction-cooldowns-json":"event_reaction_cooldowns_json"};
+    const canonical={};
+    for(const [id,key] of Object.entries(keys)){if(!settings||typeof settings[key]!=="string")throw new Error("Saved settings did not contain a valid "+key+" value.");canonical[id]=settings[key]}
+    savedStreamEventSettings=JSON.stringify(canonical);
+    streamEventSaveError="Event-settings save response was unconfirmed: "+error.message+" Canonical settings were reloaded. "+(currentStreamEventSettings()===savedStreamEventSettings?"The current editor matches the saved values.":"Your editor draft differs from the saved values and was preserved; review before retrying.");
+   }catch(readError){savedStreamEventSettings=null;streamEventSaveError="Event-settings save outcome is unknown: "+error.message+" Settings read-back failed: "+readError.message+" Your draft was preserved; refresh saved settings before retrying."}
+  }else streamEventSaveError="Event settings were not submitted: "+error.message+" The previous saved baseline and editor draft were retained.";
+ }
  finally{streamEventSaveBusy=false;updateStreamEventSaveState()}
 };
 $("save-stream-behaviour").onclick=async()=>{
@@ -1303,12 +1316,25 @@ $("save-stream-behaviour").onclick=async()=>{
   }
  }
  streamBehaviourSaveError="";streamBehaviourSaveBusy=true;updateStreamBehaviourSaveState("Saving stream safeguards and proactive limits…");
+ let saveRequestSubmitted=false;
  try{
+  saveRequestSubmitted=true;
   const result=await api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes:snapshot,reset_keys:[]})});
   if(!result||result.saved!==true||!Array.isArray(result.changed_keys)||JSON.stringify([...result.changed_keys].sort())!==JSON.stringify(Object.keys(snapshot).sort()))throw new Error("The server did not confirm the exact stream safeguard and proactive settings submitted.");
   acceptStreamBehaviourSettings(submitted);
   updateStreamBehaviourSaveState(currentStreamBehaviourSettings()===submitted?"Stream safeguards and proactive limits saved.":"Submitted behaviour settings saved; newer edits remain unsaved.");
- }catch(error){streamBehaviourSaveError="Could not confirm stream behaviour was saved: "+error.message}
+ }catch(error){
+  if(saveRequestSubmitted){
+   try{
+    const response=await api("/api/v1/settings"),settings=response&&response.settings;
+    const validators={deduplicate_events:value=>typeof value==="boolean",event_dedup_window_seconds:value=>Number.isInteger(value)&&value>=1&&value<=3600,stream_memory_max_topics:value=>Number.isInteger(value)&&value>=1&&value<=50,proactive_quiet_period_seconds:value=>Number.isInteger(value)&&value>=60&&value<=86400,proactive_cooldown_seconds:value=>Number.isInteger(value)&&value>=60&&value<=86400,proactive_max_per_hour:value=>Number.isInteger(value)&&value>=0&&value<=12};
+    const canonical={};
+    for(const [key,validate] of Object.entries(validators)){if(!settings||!Object.prototype.hasOwnProperty.call(settings,key)||!validate(settings[key]))throw new Error("Saved settings did not contain a valid "+key+" value.");canonical[key]=settings[key]}
+    savedStreamBehaviourSettings=JSON.stringify(canonical);
+    streamBehaviourSaveError="Stream-behaviour save response was unconfirmed: "+error.message+" Canonical settings were reloaded. "+(currentStreamBehaviourSettings()===savedStreamBehaviourSettings?"The current editor matches the saved values.":"Your editor draft differs from the saved values and was preserved; review before retrying.");
+   }catch(readError){savedStreamBehaviourSettings=null;streamBehaviourSaveError="Stream-behaviour save outcome is unknown: "+error.message+" Settings read-back failed: "+readError.message+" Your draft was preserved; refresh saved settings before retrying."}
+  }else streamBehaviourSaveError="Stream behaviour settings were not submitted: "+error.message+" The previous saved baseline and editor draft were retained.";
+ }
  finally{streamBehaviourSaveBusy=false;updateStreamBehaviourSaveState()}
 };
 $("save-connection-settings").onclick=async()=>{
