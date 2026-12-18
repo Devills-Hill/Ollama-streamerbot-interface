@@ -1207,3 +1207,6 @@
 
 
 > December 18, 2026 V1.2 OBS busy-state target correction: attached `aria-busy` to the existing `.obs-connection-settings` container after confirming there is no `system-obs-configuration` element in the page markup. Updated app.js cache key to `20261218-84`. Static DOM target verification completed; browser acceptance remains outstanding.
+
+
+> December 18, 2026 V1.2 dashboard-token rotation reliability: rotation now has a single-flight lock, disables conflicting token actions while the request is pending, validates the backend's `rotated` acknowledgement and replacement token, and updates the in-memory token before attempting browser storage. If localStorage is unavailable after server rotation, the new token remains displayed with explicit recovery guidance rather than reporting a generic failure. Copy is blocked until a replacement token exists. Updated app.js cache key to `20261218-85`. Static client/API contract review only; browser storage-denial and multi-session acceptance remain outstanding.
