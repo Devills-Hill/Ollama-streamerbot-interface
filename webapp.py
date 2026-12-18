@@ -685,6 +685,18 @@ def configuration_overview() -> dict:
             "effective_context": selected.get("effective_context"),
             "context_length": selected.get("context_length"),
         }
+    application_groups: dict[str, dict] = {}
+    for key in sorted(settings):
+        apply_info = setting_apply_info(key)
+        mode = apply_info.get("mode", "next_runtime_operation")
+        group = application_groups.setdefault(mode, {
+            "mode": mode,
+            "description": apply_info.get("description", "Takes effect the next time the runtime reads this setting."),
+            "keys": [],
+        })
+        group["keys"].append(key)
+    setting_application_groups = sorted(application_groups.values(), key=lambda item: item["mode"])
+
     return {
         "active_configuration": active_profile.get("name") if active_profile else "Custom saved settings",
         "active_profile": active_profile,
@@ -694,6 +706,7 @@ def configuration_overview() -> dict:
             key: ("llama.cpp inference service" if key == "model" else "chatbot runtime")
             for key in settings if key in SETTING_RESTART_KEYS
         },
+        "setting_application_groups": setting_application_groups,
         "runtime_running": runtime_running,
         "runtime_start_settings_available": runtime_start_settings_available,
         "runtime_connection_url_source": runtime_snapshot.get("runtime_connection_url_source") if runtime_running else None,
