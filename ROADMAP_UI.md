@@ -1,3 +1,7 @@
+### December 18, 2026 — Service restart behaviour
+
+- [x] Corrected backend, llama.cpp and GPU-monitor Compose restart policies from `unless-stopped` to `always`. Manual stops now survive only until Docker daemon/host restart, after which previously started services are brought back automatically.
+- [ ] Verify on the operator's host after pulling the Compose change and rebooting; confirm all expected containers return healthy.
 ### December 18, 2026 — Existing-user visibility and GPU incident review
 
 - [ ] Review the current Basic/Advanced persistence behaviour: existing saved Basic preferences remain active, so changing only the first-visit default does not restore hidden options for existing users. Make the intended visibility behaviour explicit and ensure users can reach every setting without losing the simplified view.
