@@ -1,5 +1,9 @@
 ## December 18, 2026
 
+- V1.2: maintenance/update report now uses explicit empty-state wording for missing verified backups, no pending migrations and absent bundled release notes. This avoids ambiguous "none" values and blank report sections without inferring system health. Cache key: `20261218-157`. Static source review only; validation remains deferred.
+
+## December 18, 2026
+
 - V1.2: configuration-profile template selector now explicitly identifies an empty built-in template catalogue while leaving the separate save-current-profile workflow available. Cache key: `20261218-156`. Static source review only; validation remains deferred.
 
 ## December 18, 2026
