@@ -166,8 +166,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 #dashboard>.tabs{display:flex;flex-direction:column;align-items:stretch}
 #dashboard>.tabs>.primary-tab-list{display:flex;flex-direction:column;align-items:stretch;gap:7px;min-width:0}
 #dashboard>.tabs>.primary-tab-list>.primary-tab-group>button{width:100%;min-height:46px;flex:0 0 auto;text-align:left;padding:12px 15px;border-radius:11px;background:transparent;border:1px solid transparent;color:#a9bad0;font-size:.9rem}
-#dashboard>.tabs>.primary-tab-list>button.active{background:linear-gradient(110deg,rgba(57,116,207,.28),rgba(40,109,136,.18));border-color:rgba(121,190,224,.28);color:#fff;box-shadow:inset 3px 0 var(--ui-color-accent)}
-#dashboard>.tabs>.primary-tab-list>button:focus-visible{outline:2px solid var(--ui-color-focus);outline-offset:2px}
+#dashboard>.tabs>.primary-tab-list>.primary-tab-group>button.active{background:linear-gradient(110deg,rgba(57,116,207,.28),rgba(40,109,136,.18));border-color:rgba(121,190,224,.28);color:#fff;box-shadow:inset 3px 0 var(--ui-color-accent)}
+#dashboard>.tabs>.primary-tab-list>.primary-tab-group>button:focus-visible{outline:2px solid var(--ui-color-focus);outline-offset:2px}
 @media(max-width:860px){
  #dashboard>.tabs{flex-direction:row;flex-wrap:wrap;align-items:flex-start}
  #dashboard>.tabs>.primary-tab-list{flex-direction:row;flex:1 0 100%;width:100%;overflow-x:auto;gap:6px}
