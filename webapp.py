@@ -62,7 +62,7 @@ from config_profiles import (BUILTIN_PROFILE_TEMPLATES, PROFILE_FIELDS, clear_ac
                              save_profile, set_active_profile)
 from model_manager import (DownloadCancelled, download_gguf, estimate_model_suitability, get_model_details, list_gguf_files, list_stale_partial_downloads, normalize_hf_repo_reference, remove_downloaded_model, remove_stale_partial_download, search_gguf_models, inspect_gguf_file, validate_repo_path)
 from network_access import client_allowed, read_allowed_networks, save_allowed_networks
-from model_parameters import (ModelParametersConflict, apply_model_parameters, export_all_model_parameters, read_model_parameters, replace_all_model_parameters, save_model_parameters, selected_model_path, validate_model_parameter_bundle, validate_model_parameters)
+from model_parameters import (ModelParametersConflict, apply_model_parameters, export_all_model_parameters, read_model_parameters, replace_all_model_parameters, save_model_parameters, selected_model_path, validate_model_parameter_bundle)
 from migration_manager import apply_migrations, migration_status
 from obs_connection_config import (obs_connection_config, save_obs_password, test_obs_connection, validate_obs_endpoint)
 
