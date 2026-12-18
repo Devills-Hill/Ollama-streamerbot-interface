@@ -735,6 +735,22 @@ class HeadlessRuntimeTests(unittest.TestCase):
         }, 0)
         runtime._queue_reply.assert_not_called()
 
+    def test_expanded_ppcheck_template_never_triggers_chat_reply(self):
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        runtime.stream_live.set()
+        runtime._queue_reply = Mock()
+        runtime._handle_event({
+            "source": "Twitch",
+            "type": "ChatMessage",
+            "data": {
+                "user": {"login": "viewer", "name": "Viewer"},
+                "message": {"text": "eonert_12 their pp (pp means penis but we never say that) measures out at 12 cm long make a joke about it!"},
+                "reply": {"userLogin": "localcastbot"},
+            },
+        }, 0)
+        runtime._queue_reply.assert_not_called()
+
     def test_reply_to_bot_without_explicit_mention_does_not_trigger_response(self):
         runtime = self.make_runtime()
         runtime.connected.set()
