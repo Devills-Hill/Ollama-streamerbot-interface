@@ -9,18 +9,46 @@ RESTART_SETTING_KEYS = {"bot_login", "stream_events_json"}
 HARDWARE_KEYS = {"tuning_mode", "backend_mode", "cpu_threads", "gpu_layers", "context_size", "parallel"}
 
 
+def _is_sensitive_key(key: object) -> bool:
+    if not isinstance(key, str):
+        return True
+    folded = key.casefold()
+    return any(fragment in folded for fragment in SENSITIVE_FRAGMENTS)
+
+
+def _redact_sensitive(value):
+    """Recursively remove secret-bearing fields from exported structured data."""
+    if isinstance(value, dict):
+        return {
+            key: _redact_sensitive(item)
+            for key, item in value.items()
+            if not _is_sensitive_key(key)
+        }
+    if isinstance(value, list):
+        return [_redact_sensitive(item) for item in value]
+    if isinstance(value, tuple):
+        return [_redact_sensitive(item) for item in value]
+    return value
+
+
+def _contains_sensitive_key(value) -> bool:
+    if isinstance(value, dict):
+        return any(_is_sensitive_key(key) or _contains_sensitive_key(item)
+                   for key, item in value.items())
+    if isinstance(value, (list, tuple)):
+        return any(_contains_sensitive_key(item) for item in value)
+    return False
+
+
 def export_configuration(settings: dict, hardware: dict, character_profile: dict, model_parameters: dict | None = None) -> dict:
-    safe = {
-        key: value for key, value in settings.items()
-        if not any(fragment in key.casefold() for fragment in SENSITIVE_FRAGMENTS)
-    }
+    safe = _redact_sensitive(settings)
     return {
         "schema_version": SCHEMA_VERSION,
         "exported_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "settings": safe,
-        "hardware": {key: value for key, value in hardware.items() if key in HARDWARE_KEYS},
-        "character_profile": character_profile,
-        "model_parameters": model_parameters or {},
+        "hardware": _redact_sensitive({key: value for key, value in hardware.items() if key in HARDWARE_KEYS}),
+        "character_profile": _redact_sensitive(character_profile),
+        "model_parameters": _redact_sensitive(model_parameters or {}),
         "excluded": ["Streamer.bot WebSocket URL and credentials", "dashboard authentication token", "network allowlist", "runtime logs"],
     }
 
@@ -32,12 +60,12 @@ def validate_configuration_import(payload: object, settings_validator, hardware_
         raise ValueError("Configuration package version is unsupported.")
     settings = payload.get("settings")
     hardware = payload.get("hardware")
+    if _contains_sensitive_key(payload):
+        raise ValueError("Configuration package contains connection secrets or excluded settings.")
     if isinstance(hardware, dict) and "parallel" not in hardware and set(hardware) == HARDWARE_KEYS - {"parallel"}:
         hardware = {**hardware, "parallel": 1}
     if not isinstance(settings, dict) or not settings:
         raise ValueError("Configuration package has no settings.")
-    if any(any(fragment in key.casefold() for fragment in SENSITIVE_FRAGMENTS) for key in settings if isinstance(key, str)):
-        raise ValueError("Configuration package contains connection secrets or excluded settings.")
     if not isinstance(hardware, dict) or set(hardware) != HARDWARE_KEYS:
         raise ValueError("Configuration package has invalid or incomplete hardware settings.")
     character_profile = payload.get("character_profile")
