@@ -308,7 +308,7 @@ async function refreshAnalytics(){
  panel?.setAttribute("aria-busy","true");if(periodControl)periodControl.disabled=true;if(refreshButton)refreshButton.disabled=true;if(deleteButton)deleteButton.disabled=true;
  announceStatus("analytics-status","Loading aggregate analytics…");
  try{
-  const period=Number(periodControl?.value||14);const result=await api("/api/v1/analytics?days="+period);if(!result||!result.totals||typeof result.totals!=="object"||Array.isArray(result.totals)||!Array.isArray(result.daily)||result.daily.some(day=>!day||typeof day!=="object"||typeof day.date!=="string"))throw new Error("The analytics response has an invalid shape.");const t=result.totals;const root=$("analytics-totals"),fragment=document.createDocumentFragment();
+  const period=Number(periodControl?.value||14);const result=await api("/api/v1/analytics?days="+period);if(!result||typeof result.enabled!=="boolean"||!result.totals||typeof result.totals!=="object"||Array.isArray(result.totals)||!Array.isArray(result.daily)||result.daily.some(day=>!day||typeof day!=="object"||typeof day.date!=="string"))throw new Error("The analytics response has an invalid shape or missing canonical enabled preference.");const t=result.totals;const root=$("analytics-totals"),fragment=document.createDocumentFragment();
   const activityKeys=["inference_requests","generated_responses","delivered_messages","suppressed_messages","delivery_failures","inference_failures","token_count","chat_messages_received","chat_messages_sent","suppressed_outputs","event_reactions_sent","proactive_messages_sent","actions_executed","offline_previews"];
   const hasUsageActivity=activityKeys.some(key=>Number(t[key]||0)>0);
   const hasSystemTelemetry=["load_average_1m_average","container_memory_percent_max"].some(key=>typeof t[key]==="number"&&Number.isFinite(t[key]));
@@ -373,7 +373,7 @@ $("analytics-export").onclick=()=>{
 $("analytics-enabled").onchange=async()=>{
  const control=$("analytics-enabled"),submitted=control.checked;
  if(analyticsSaving||analyticsLoading||analyticsDeleting){if(savedAnalyticsEnabled!==null)control.checked=savedAnalyticsEnabled;return}
- let saveRequestSubmitted=false;
+ let saveRequestSubmitted=false,needsReadBack=false;
  analyticsSaving=true;control.dataset.saving="true";control.disabled=true;
  try{
   saveRequestSubmitted=true;
@@ -382,9 +382,28 @@ $("analytics-enabled").onchange=async()=>{
   savedAnalyticsEnabled=submitted;
   announceStatus("analytics-status","Analytics preference saved. New metrics collection is "+(submitted?"enabled":"disabled")+". The running runtime reads the current setting.");
  }catch(error){
-  if(saveRequestSubmitted){savedAnalyticsEnabled=null;control.checked=submitted;announceStatus("analytics-status","Analytics preference save was not confirmed: "+error.message+" The server may have saved the requested value before the response failed. The checkbox shows the submitted value, not a verified saved value. Refresh analytics to reconcile the saved preference before changing it again.")}
-  else{if(savedAnalyticsEnabled!==null)control.checked=savedAnalyticsEnabled;announceStatus("analytics-status","Analytics preference save was not submitted: "+error.message+" The previous saved value is retained.")}
- }finally{analyticsSaving=false;control.dataset.saving="false";control.disabled=false}
+  if(saveRequestSubmitted){
+   savedAnalyticsEnabled=null;control.checked=submitted;needsReadBack=true;
+   announceStatus("analytics-status","Analytics preference acknowledgement is uncertain: "+error.message+" Reading the canonical analytics preference before advising whether to retry.");
+  }else{
+   if(savedAnalyticsEnabled!==null)control.checked=savedAnalyticsEnabled;
+   announceStatus("analytics-status","Analytics preference save was not submitted: "+error.message+" The previous saved value is retained.");
+  }
+ }finally{
+  analyticsSaving=false;control.dataset.saving="false";control.disabled=false;
+ }
+ if(needsReadBack){
+  const refreshed=await refreshAnalytics();
+  if(refreshed){
+   const matches=savedAnalyticsEnabled===submitted;
+   announceStatus("analytics-status",matches
+    ?"Analytics preference reconciled: the canonical saved value matches the submitted "+(submitted?"enabled":"disabled")+" choice. The report and saved baseline have been refreshed."
+    :"Analytics preference reconciled: the canonical saved value differs from the submitted choice. The checkbox now shows the saved server value; review it before making another change.");
+  }else{
+   savedAnalyticsEnabled=null;
+   announceStatus("analytics-status","Analytics preference outcome remains unknown because canonical read-back failed. The checkbox is not a verified saved value; refresh analytics successfully before changing the preference or retrying.");
+  }
+ }
 };
 $("analytics-delete").onclick=async()=>{
  if(analyticsDeleting||analyticsLoading||analyticsSaving)return;
