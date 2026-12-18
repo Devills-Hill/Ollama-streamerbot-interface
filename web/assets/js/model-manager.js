@@ -16,6 +16,7 @@ window.LocalCastModelManager = (() => {
  let modelFilesRefreshing = false;
  let modelSelectionSaving = false;
  let modelSelectionPriorDisabled = null;
+ let modelFilesRefreshPending = false;
  function configure(dependencies) {
   api = dependencies.api;
   $ = dependencies.getElement;
@@ -197,7 +198,7 @@ function renderModelSelectionBusy(){
  }
 }
 async function refreshModelFiles({duringMutation=false}={}){
- if(modelSelectionSaving&&!duringMutation)return false;
+ if(modelSelectionSaving&&!duringMutation){modelFilesRefreshPending=true;return false;}
  const requestId=++modelFilesRequestId;
  modelFilesRefreshing=true;renderModelSelectionBusy();
  try{
@@ -236,7 +237,10 @@ async function setActiveModel(){
   announceStatus("model-selection-status",result.selection?"Selected for next startup: "+result.selection+"\nRun bash docker-up.sh to load it. The current model is not interrupted.":"Selection cleared. The next startup will use MODEL_FILE from .env.");
   await refreshModelParameters();
  }catch(e){announceStatus("model-selection-status","Could not confirm model selection: "+e.message+" The existing active model has not been restarted.")}
- finally{modelSelectionSaving=false;renderModelSelectionBusy()}
+ finally{
+  modelSelectionSaving=false;renderModelSelectionBusy();
+  if(modelFilesRefreshPending){modelFilesRefreshPending=false;void refreshModelFiles()}
+ }
 }
  return Object.freeze({
   configure, renderDownload: renderModelDownload, searchModels, startDirectUrlDownload,
