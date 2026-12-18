@@ -1936,11 +1936,11 @@ async function refreshObsConfig({discard=false,afterOperation=false}={}){
  renderObsConfigOperationState();
  try{
   const result=await api("/api/v1/obs/status");
-  if(!result||typeof result.host!=="string"||!Number.isInteger(result.port)||result.port<1||result.port>65535||typeof result.password_configured!=="boolean"||typeof result.password_source!=="string"||typeof result.source!=="string")throw new Error("The OBS configuration response has an invalid shape.");
+  if(!result||typeof result.host!=="string"||!Number.isInteger(result.port)||result.port<1||result.port>65535||typeof result.password_configured!=="boolean"||typeof result.password_source!=="string"||typeof result.source!=="string"||typeof result.credential_revision!=="string"||!result.credential_revision)throw new Error("The OBS configuration response has an invalid shape.");
   $("obs-websocket-host").value=result.host||"";
   $("obs-websocket-port").value=String(result.port||4455);
   $("obs-websocket-password").value="";
-  savedObsConfig={host:result.host||"",port:result.port||4455,password_configured:result.password_configured,password_source:result.password_source,source:result.source};
+  savedObsConfig={host:result.host||"",port:result.port||4455,password_configured:result.password_configured,password_source:result.password_source,source:result.source,credential_revision:result.credential_revision};
   announceStatus("obs-config-status","Saved OBS settings loaded · "+(result.password_source==="dashboard"&&result.password_configured?"dashboard password stored securely":result.password_source==="environment"?"environment password fallback configured":"no password stored")+". Source: "+result.source+". Saved host/port credentials do not prove OBS is currently reachable; use Test OBS connection to verify the live WebSocket connection.");
   return true;
  }catch(error){announceStatus("obs-config-status","OBS settings unavailable: "+error.message+" Your current editor contents were retained.");return false}
@@ -1966,7 +1966,7 @@ $("obs-config-save").onclick=async()=>{
   hostPortSaved=true;
   if(password!==""){
    credentialSubmitted=true;
-   const result=await api("/api/v1/obs/credentials",{method:"POST",body:JSON.stringify({password})});
+   const result=await api("/api/v1/obs/credentials",{method:"POST",body:JSON.stringify({password,expected_revision:savedObsConfig?.credential_revision})});
    if(!result||result.saved!==true||result.password_configured!==true)throw new Error("The credential endpoint did not confirm that a password is configured.");
    credentialSaved=true;
   }else credentialSaved=true;
@@ -1979,8 +1979,8 @@ $("obs-config-save").onclick=async()=>{
   if(hostPortSubmitted||credentialSubmitted){
    try{
     const canonical=await api("/api/v1/obs/status");
-    if(!canonical||typeof canonical.host!=="string"||!Number.isInteger(canonical.port)||canonical.port<1||canonical.port>65535||typeof canonical.password_configured!=="boolean"||typeof canonical.password_source!=="string"||typeof canonical.source!=="string")throw new Error("The OBS status response has an invalid shape.");
-    savedObsConfig={host:canonical.host,port:canonical.port,password_configured:canonical.password_configured,password_source:canonical.password_source,source:canonical.source};
+    if(!canonical||typeof canonical.host!=="string"||!Number.isInteger(canonical.port)||canonical.port<1||canonical.port>65535||typeof canonical.password_configured!=="boolean"||typeof canonical.password_source!=="string"||typeof canonical.source!=="string"||typeof canonical.credential_revision!=="string"||!canonical.credential_revision)throw new Error("The OBS status response has an invalid shape.");
+    savedObsConfig={host:canonical.host,port:canonical.port,password_configured:canonical.password_configured,password_source:canonical.password_source,source:canonical.source,credential_revision:canonical.credential_revision};
     const endpointMatches=canonical.host===host&&canonical.port===port;
     outcome=error.status===409?"The host/port save was rejected because another editor changed the saved OBS endpoint after this editor loaded it. No host/port values from this request were applied.":endpointMatches?"Canonical read-back confirms the submitted OBS host and port are saved.":"Canonical read-back differs from the submitted OBS host and port; inspect the saved endpoint before retrying.";
     if(error.status===409)advancedSettingsBaselineKnown=false;
@@ -1999,7 +1999,7 @@ $("obs-config-clear").onclick=async()=>{
  let clearSubmitted=false,clearAcknowledged=false;
  try{
   clearSubmitted=true;
-  const result=await api("/api/v1/obs/credentials",{method:"POST",body:JSON.stringify({clear:true})});
+  const result=await api("/api/v1/obs/credentials",{method:"POST",body:JSON.stringify({clear:true,expected_revision:savedObsConfig?.credential_revision})});
   if(!result||result.saved!==true||typeof result.password_configured!=="boolean")throw new Error("The server did not confirm the credential update.");
   clearAcknowledged=true;
   const reconciliation=await api("/api/v1/obs/reconcile",{method:"POST",body:JSON.stringify({})});
