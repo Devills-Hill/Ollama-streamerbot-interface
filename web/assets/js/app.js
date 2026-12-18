@@ -1162,7 +1162,27 @@ $("save").onclick=async()=>{
  }catch(error){updatePersonalityEditorState("Save failed: "+error.message+" Your edits were retained.");}
  finally{personalitySaveBusy=false;updatePersonalityEditorState($("personality-edit-state").textContent);}
 };
-$("preview").onclick=async()=>{if(personalitySaveBusy)return;try{await api("/api/v1/settings",{method:"POST",body:JSON.stringify({consent_prompts_enabled:$("consent-prompts-enabled").checked,personality_preset:$("preset").value,personality_state:$("state").value,personality_intensity:Number($("intensity").value),humour_level:Number($("humour").value),response_length:$("response-length").value,trait_curiosity:Number($("trait_curiosity").value),trait_humour:Number($("trait_humour").value),trait_enthusiasm:Number($("trait_enthusiasm").value),trait_sarcasm:Number($("trait_sarcasm").value),trait_friendliness:Number($("trait_friendliness").value),trait_eccentricity:Number($("trait_eccentricity").value)})});const result=await api("/api/v1/personality/preview",{method:"POST",body:JSON.stringify({message:$("preview-message").value})});$("preview-output").textContent=result.preview+"\n\nModel: "+result.model}catch(e){$("preview-output").textContent=e.message}};
+let personalityPreviewBusy=false;
+$("preview").onclick=async()=>{
+ const button=$("preview");if(personalitySaveBusy||personalityPreviewBusy)return;
+ const snapshot=readPersonalityEditor();
+ const overrides={
+  consent_prompts_enabled:snapshot["consent-prompts-enabled"],
+  personality_preset:snapshot.preset,personality_state:snapshot.state,
+  personality_intensity:snapshot.intensity,humour_level:snapshot.humour,
+  response_length:snapshot["response-length"],
+  trait_curiosity:snapshot.trait_curiosity,trait_humour:snapshot.trait_humour,
+  trait_enthusiasm:snapshot.trait_enthusiasm,trait_sarcasm:snapshot.trait_sarcasm,
+  trait_friendliness:snapshot.trait_friendliness,trait_eccentricity:snapshot.trait_eccentricity
+ };
+ personalityPreviewBusy=true;button.disabled=true;button.setAttribute("aria-busy","true");
+ $("preview-output").textContent="Generating a preview with the current editor values. Settings will not be saved.";
+ try{
+  const result=await api("/api/v1/personality/preview",{method:"POST",body:JSON.stringify({message:$("preview-message").value,overrides})});
+  $("preview-output").textContent=result.preview+"\n\nModel: "+result.model+"\n\nPreview only — settings were not saved.";
+ }catch(error){$("preview-output").textContent="Preview failed: "+error.message}
+ finally{personalityPreviewBusy=false;button.disabled=false;button.removeAttribute("aria-busy")}
+};
 let detectedHardware=null;
 let hardwareOperationBusy=false;
 function updateHardwareOperationState(){
