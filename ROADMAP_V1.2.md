@@ -581,7 +581,7 @@
 - [ ] Add recommended defaults and contextual explanations to complex configuration areas.
 - [x] Improve empty states for the downloaded-model inventory and event subscriptions: missing GGUF files now explain how to search/download a model, and a fully hidden event catalog is distinguished from a disconnected/unavailable catalog with a direct route to visibility preferences.
 - [x] Complete source-level empty-state coverage across model lists, hardware inventory, event lists and diagnostics: missing GGUFs explain how to acquire a model; hardware without detected GPUs explains host discovery/refresh; event subscriptions distinguish disconnected catalogs from hidden categories; diagnostics explain when no actionable issues were reported. Failed refreshes preserve prior model/backup/diagnostic data where implemented. Functional failure-path verification remains deferred.
-- [ ] Add useful keyboard shortcuts only where discoverable and non-conflicting.
+- [x] Add useful keyboard shortcuts only where discoverable and non-conflicting: `/` focuses and selects global settings search; the visible hint and input help disclose it, and the handler ignores editable controls, modified keystrokes and IME composition.
 - [ ] Keep terminology consistent across navigation, settings search, help text and documentation.
 
 ## 12. Implementation sequence
