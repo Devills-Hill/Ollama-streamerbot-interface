@@ -268,9 +268,9 @@ $("update-backup").onclick=async()=>{
 let savedAnalyticsEnabled=null,analyticsLoading=false,analyticsSaving=false,analyticsDeleting=false;
 async function refreshAnalytics(){
  if(analyticsSaving||analyticsDeleting)return false;
- const panel=$("system-usage-and-performance-analytics"),periodControl=$("analytics-period"),refreshButton=$("analytics-refresh"),enabledControl=$("analytics-enabled");
+ const panel=$("system-usage-and-performance-analytics"),periodControl=$("analytics-period"),refreshButton=$("analytics-refresh"),enabledControl=$("analytics-enabled"),deleteButton=$("analytics-delete");
  analyticsLoading=true;enabledControl.disabled=true;
- panel?.setAttribute("aria-busy","true");if(periodControl)periodControl.disabled=true;if(refreshButton)refreshButton.disabled=true;const deleteButton=$("analytics-delete");if(deleteButton)deleteButton.disabled=true;
+ panel?.setAttribute("aria-busy","true");if(periodControl)periodControl.disabled=true;if(refreshButton)refreshButton.disabled=true;if(deleteButton)deleteButton.disabled=true;
  announceStatus("analytics-status","Loading aggregate analytics…");
  try{
   const period=Number(periodControl?.value||14);const result=await api("/api/v1/analytics?days="+period);if(!result||!result.totals||typeof result.totals!=="object"||Array.isArray(result.totals)||!Array.isArray(result.daily)||result.daily.some(day=>!day||typeof day!=="object"||typeof day.date!=="string"))throw new Error("The analytics response has an invalid shape.");const t=result.totals;const root=$("analytics-totals"),fragment=document.createDocumentFragment();
