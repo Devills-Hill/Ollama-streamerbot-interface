@@ -67,6 +67,10 @@ def import_summary(current_settings: dict, candidate_settings: dict,
         "changed_settings": changed,
         "changed_hardware": hardware_changed,
         "restart_required": restart,
+        "restart_dependency_services": {
+            key: ("llama.cpp inference service" if key == "model" or key in hardware_changed else "chatbot runtime")
+            for key in restart
+        },
         "character_profile_changed": (candidate_character_profile is not None
                                       and candidate_character_profile != current_character_profile),
         "model_parameters_changed": (candidate_model_parameters is not None
