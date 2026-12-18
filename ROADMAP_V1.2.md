@@ -195,7 +195,7 @@
   - [ ] Are Streamer.bot and OBS connected?
   - [ ] Is inference hardware healthy and performing as expected?
 - [x] Present a clear chatbot/runtime state and uptime; uptime is sourced from the runtime's monotonic start counter.
-- [ ] Show the active model, inference backend/mode and selected GPU(s).
+- [x] Show the active model, saved inference backend/tuning mode and selected GPU(s).
 - [ ] Show Streamer.bot and OBS connection states with useful last-connected/error details.
 - [ ] Show last successful response and response latency where reliable data is available.
 - [x] Present CPU, DRAM, GPU utilisation, VRAM, temperature and power telemetry with clear units and per-metric freshness states/timestamps.
