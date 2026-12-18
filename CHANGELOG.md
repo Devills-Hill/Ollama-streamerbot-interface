@@ -1,5 +1,9 @@
 ## Unreleased — V1.2 development
 
+- Audited all 33 workspace navigation destinations and panels: all targets resolve, all panels are linked, and no duplicate navigation targets or HTML IDs remain. Canonical settings ownership and narrow-screen usability remain separate work items. Static source review only.
+
+## Unreleased — V1.2 development
+
 - Dashboard now reports the last successful non-empty model response timestamp and measured inference latency. These are explicitly generation metrics, not confirmation of chat delivery; offline previews and suppressed outputs are not presented as sent messages. Static source review only; validation remains deferred.
 
 ## Unreleased — V1.2 development
