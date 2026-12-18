@@ -1,4 +1,7 @@
 ## December 18, 2026
+- V1.2: Added accessible, field-linked guidance for the temporary stream-memory topic limit. Clarifies that it caps short-lived anonymous topic summaries rather than chat messages, viewer profiles or transcripts, and explains the continuity-versus-memory trade-off. No defaults or runtime behaviour changed.
+
+## December 18, 2026
 - V1.2: Added validation and recovery feedback when reading browser-local event-category visibility preferences. Invalid data or unavailable storage now announces the issue and safely falls back to showing categories by default. Existing event subscription settings are untouched.
 
 ## December 18, 2026
