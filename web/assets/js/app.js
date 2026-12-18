@@ -759,9 +759,25 @@ async function refreshViewerDigests(){
   announceStatus("digest-status",count+" excerpt(s) across "+Object.keys(digests).length+" viewer(s).");
  }catch(e){if(requestId===viewerDigestLoadRequest)announceStatus("digest-status",e.message+(hadPrevious?" The previous digest list remains displayed.":""))}finally{if(requestId===viewerDigestLoadRequest)root.setAttribute("aria-busy","false")}
 }
+let viewerDigestMutationInFlight=false;
 async function updateDigestItem(userId,index,action,content){
- try{const payload={user_id:userId,index,action};if(content!==undefined)payload.content=content;await api("/api/v1/viewer-digests/item",{method:"POST",body:JSON.stringify(payload)});await refreshViewerDigests()}
- catch(e){announceStatus("digest-status",e.message)}
+ if(viewerDigestMutationInFlight){announceStatus("digest-status","A viewer-digest change is already being saved. Wait for it to finish before making another change.");return}
+ viewerDigestMutationInFlight=true;
+ const root=$("viewer-digests"),refresh=$("digest-refresh"),refreshWasDisabled=refresh.disabled;
+ root.setAttribute("aria-busy","true");
+ root.querySelectorAll("button").forEach(button=>{button.disabled=true});
+ refresh.disabled=true;
+ try{
+  const payload={user_id:userId,index,action};if(content!==undefined)payload.content=content;
+  await api("/api/v1/viewer-digests/item",{method:"POST",body:JSON.stringify(payload)});
+  await refreshViewerDigests();
+ }catch(e){announceStatus("digest-status","Viewer-digest change could not be confirmed: "+e.message+" Refresh the list before retrying.")}
+ finally{
+  viewerDigestMutationInFlight=false;
+  root.removeAttribute("aria-busy");
+  root.querySelectorAll("button").forEach(button=>{button.disabled=false});
+  refresh.disabled=refreshWasDisabled;
+ }
 }
 $("digest-refresh").onclick=refreshViewerDigests;
 let viewerTimelineLoadRequest=0;
