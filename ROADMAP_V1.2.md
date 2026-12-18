@@ -1,3 +1,5 @@
+> December 18, 2026 V1.2 dashboard response telemetry: runtime snapshots now expose the last non-empty successful model response timestamp and measured inference latency. The dashboard labels these as model-generation metrics, not chat-delivery confirmation, so offline previews and suppressed replies are not misrepresented as sent messages. Frontend cache key refreshed. Static source review only; functional/runtime validation remains deferred.
+
 > December 18, 2026 V1.2 dashboard Streamer.bot connection history: the runtime snapshot now retains UTC timestamps for the last successful WebSocket connection and last disconnect/reconnect transition. The dashboard displays connection history when connected or disconnected and continues to distinguish the runtime WebSocket from the independent TCP reachability check. Frontend cache key refreshed. Static source review only; functional/runtime validation remains deferred.
 
 > December 18, 2026 V1.2 dashboard inference context: the dashboard snapshot now includes the saved inference backend and tuning policy, and the llama.cpp card displays loaded model names, backend mode, automatic/manual tuning and assigned GPU names (falling back to UUIDs when telemetry has no matching GPU record). The assignment display is based on the saved hardware selection, not an inferred device choice. Static source review only.
@@ -199,7 +201,7 @@
 - [x] Present a clear chatbot/runtime state and uptime; uptime is sourced from the runtime's monotonic start counter.
 - [x] Show the active model, saved inference backend/tuning mode and selected GPU(s).
 - [x] Show Streamer.bot connection state with last-connected and last-disconnected timestamps; the dashboard distinguishes WebSocket state from TCP reachability. OBS live connection/last-error detail remains open.
-- [ ] Show last successful response and response latency where reliable data is available.
+- [x] Show the last successful model response timestamp and inference latency in the dashboard. The metric describes successful model generation, not guaranteed chat delivery; offline previews and suppressed outputs are therefore not mislabelled as sent replies.
 - [x] Present CPU, DRAM, GPU utilisation, VRAM, temperature and power telemetry with clear units and per-metric freshness states/timestamps.
 - [x] Keep live telemetry/runtime updates on the change-driven event stream rather than browser polling.
 - [x] Add a central actionable warning/attention area with links to the owning configuration page.
