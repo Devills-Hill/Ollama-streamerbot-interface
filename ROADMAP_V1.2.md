@@ -1,3 +1,5 @@
+> December 18, 2026 V1.2 canonical settings ownership audit: compared the backend's 48 supported application settings with the owner map and workspace markup. Every supported key is assigned to one owner panel, all 11 owner panels exist, and the Advanced inventory marks dedicated-owner settings read-only instead of offering a competing editor. The settings reference now matches all 48 backend keys exactly. Static source review only; functional owner-routing validation remains deferred.
+
 > December 18, 2026 V1.2 settings inventory cleanup: removed obsolete global event-reaction cooldown and per-hour limit entries from the supported-settings reference and Advanced inventory owner metadata. Current event throttling is managed through the per-event `event_reaction_cooldowns_json` editor; this prevents retired setting names from appearing as supported editable settings. Static source review only; the wider canonical-owner audit remains open.
 
 > December 18, 2026 V1.2 settings terminology correction: corrected the Advanced inventory descriptions for owner-written character guidance and the legacy `num_ctx` model-suitability target. The latter now explicitly distinguishes its compatibility/search purpose from actual llama.cpp context capacity. Updated the settings inventory reference; universal help-text coverage remains open. Static source review only.
@@ -160,7 +162,7 @@
   - [x] Safety & permissions — output permissions, action permissions, privacy and offline mode.
   - [x] System — network/access, advanced settings, diagnostics and maintenance.
 - [x] Audit the current navigation structure: 33 destinations map one-to-one to 33 workspace panels; no duplicate navigation targets, dangling targets, unlinked workspace panels or duplicate HTML IDs remain. The canonical settings-owner audit is tracked separately below; narrow-screen usability/acceptance remains open.
-- [ ] Enforce exactly one canonical editor for every setting. Secondary contexts must link to the owner rather than expose duplicate controls.
+- [x] Enforce one canonical editor for every supported application setting: all 48 `SAFE_SETTINGS` keys have exactly one declared owner panel, every owner panel exists, and the Advanced inventory marks dedicated-owner settings read-only. Secondary links route to the owner; full interactive acceptance remains deferred.
 - [x] Keep global inference defaults and per-model overrides distinct, with explicit inheritance/override explanations.
 - [x] Provide consistent page titles and equivalent location context through the selected workspace, active destination and page heading.
 - [x] Improve narrow-screen workspace navigation labels and touch targets: mobile destinations use larger readable type, 44px minimum control height and a more generous scroll area. Broader small-screen acceptance across all controls remains open.
