@@ -193,18 +193,38 @@ $("network-allowlist-save").onclick=async()=>{
  }catch(error){renderNetworkAllowlistState("Network allowlist save could not be confirmed: "+error.message+" Your editor contents were retained; refresh saved settings before retrying.")}
  finally{networkAllowlistSaveBusy=false;renderNetworkAllowlistState()}
 };
+let dashboardTokenRotationBusy=false;
+function renderDashboardTokenRotationState(){
+ $("dashboard-token-rotate").disabled=dashboardTokenRotationBusy;
+ $("dashboard-token-copy").disabled=dashboardTokenRotationBusy||!$("dashboard-token-new").value;
+ $("system-security-and-deployment")?.setAttribute("aria-busy",String(dashboardTokenRotationBusy));
+}
 $("dashboard-token-rotate").onclick=async()=>{
+ if(dashboardTokenRotationBusy)return;
  const confirmation=window.prompt("Type ROTATE DASHBOARD TOKEN to invalidate the current dashboard token.");
  if(confirmation!=="ROTATE DASHBOARD TOKEN")return;
+ dashboardTokenRotationBusy=true;renderDashboardTokenRotationState();
+ announceStatus("dashboard-token-status","Rotating dashboard token… Keep this page open until the new token is displayed.");
  try{
   const result=await api("/api/v1/security/token/rotate",{method:"POST",body:JSON.stringify({confirmation})});
-  accessToken=result.token;localStorage.setItem("nr5-token",accessToken);$("token").value=accessToken;$("dashboard-token-new").value=accessToken;
-  announceStatus("dashboard-token-status","Token rotated. The previous token is invalid. Copy and store the new token securely.");
- }catch(error){announceStatus("dashboard-token-status","Token rotation failed: "+error.message)}
+  if(!result||result.rotated!==true||typeof result.token!=="string"||result.token.length<32)throw new Error("The server response did not contain a valid replacement token.");
+  accessToken=result.token;
+  $("token").value=result.token;
+  $("dashboard-token-new").value=result.token;
+  let stored=false;
+  try{localStorage.setItem("nr5-token",result.token);stored=true}catch(error){}
+  announceStatus("dashboard-token-status",stored
+   ?"Token rotated. The previous token is invalid. The new token is displayed once; copy and store it securely. Other dashboard sessions using the old token must authenticate again."
+   :"Token rotated, but browser storage could not be updated. Copy the displayed new token now and update the dashboard token field/storage before reloading. The previous token is invalid.");
+ }catch(error){announceStatus("dashboard-token-status","Token rotation could not be confirmed: "+error.message+" Do not assume the previous token is still valid; if the request outcome is uncertain, use the displayed token if present or recover access through the deployment's token configuration.");}
+ finally{dashboardTokenRotationBusy=false;renderDashboardTokenRotationState()}
 };
 $("dashboard-token-copy").onclick=async()=>{
- try{await navigator.clipboard.writeText($("dashboard-token-new").value);announceStatus("dashboard-token-status","New token copied to clipboard.")}
- catch(error){announceStatus("dashboard-token-status","Clipboard unavailable; select and copy the token manually.")}
+ if(dashboardTokenRotationBusy)return;
+ const token=$("dashboard-token-new").value;
+ if(!token){announceStatus("dashboard-token-status","Rotate the token first; no new token is available to copy.");return}
+ try{await navigator.clipboard.writeText(token);announceStatus("dashboard-token-status","New token copied to clipboard. Store it securely.")}
+ catch(error){announceStatus("dashboard-token-status","Clipboard unavailable; select and copy the displayed token manually.")}
 };
 async function refreshUpdateStatus(){
  try{
