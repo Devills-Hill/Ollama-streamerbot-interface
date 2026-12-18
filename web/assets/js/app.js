@@ -2531,8 +2531,8 @@ function updateCharacterProfileEditState(){
  $(id).addEventListener("change",updateCharacterProfileEditState);
 });
 $("character-profile-save").disabled=true;
-async function refreshCharacterProfile({discard=false}={}){
- if(characterProfileIsDirty()&&!discard){
+async function refreshCharacterProfile({discard=false,preserveDraft=false}={}){
+ if(characterProfileIsDirty()&&!discard&&!preserveDraft){
   if(!await window.LocalCastUI.confirmAction("Discard the unsaved character profile edits and reload the active saved profile?"))return false;
  }
  try{
@@ -2542,9 +2542,12 @@ async function refreshCharacterProfile({discard=false}={}){
   const select=$("character-profile-versions"),previous=select.value,fragment=document.createDocumentFragment(),empty=document.createElement("option");empty.value="";empty.textContent=result.versions.length?"Previous versions":"No previous versions available yet";fragment.appendChild(empty);
   result.versions.forEach(item=>{const option=document.createElement("option");option.value=item.id;option.textContent=item.created_at+" · "+item.name;fragment.appendChild(option)});
   select.replaceChildren(fragment);if(result.versions.some(item=>item.id===previous))select.value=previous;
-  $("character-name").value=p.name;$("character-short").value=p.short_description;$("character-description").value=p.description;$("character-backstory").value=p.backstory;$("character-voice").value=p.voice_style;$("character-vocabulary").value=p.vocabulary;
-  $("character-catchphrases").value=p.catchphrases.join("\n");$("character-avoid").value=p.avoid_phrases.join("\n");$("character-likes").value=p.likes.join("\n");$("character-dislikes").value=p.dislikes.join("\n");$("character-interests").value=p.interests.join("\n");$("character-boundaries").value=p.boundaries.join("\n");renderCharacterExamples(p.examples);
-  savedCharacterProfile=JSON.stringify(characterProfileValue());$("character-profile-save").disabled=true;
+  if(!preserveDraft){
+   $("character-name").value=p.name;$("character-short").value=p.short_description;$("character-description").value=p.description;$("character-backstory").value=p.backstory;$("character-voice").value=p.voice_style;$("character-vocabulary").value=p.vocabulary;
+   $("character-catchphrases").value=p.catchphrases.join("\n");$("character-avoid").value=p.avoid_phrases.join("\n");$("character-likes").value=p.likes.join("\n");$("character-dislikes").value=p.dislikes.join("\n");$("character-interests").value=p.interests.join("\n");$("character-boundaries").value=p.boundaries.join("\n");renderCharacterExamples(p.examples);
+  }
+  savedCharacterProfile=JSON.stringify(p);
+  if(!preserveDraft)$("character-profile-save").disabled=true;
   announceStatus("character-profile-status",result.versions.length?"Active character loaded · "+result.versions.length+" previous version(s).":"Active character loaded. No previous versions are available yet; saving changes to this profile will preserve the current saved profile in version history.");await refreshNamedCharacters();return true;
  }catch(error){announceStatus("character-profile-status","Character profile unavailable: "+error.message+" The previous editor contents remain displayed.");return false}
  finally{updateCharacterProfileEditState()}
@@ -2623,10 +2626,11 @@ $("character-library-save").onclick=async()=>runCharacterLibraryMutation($("char
 });
 $("character-library-load").onclick=async()=>runCharacterLibraryMutation($("character-library-load"),async()=>{
  const id=$("character-library-select").value;if(!id){announceStatus("character-library-status","Choose a saved character to load.");return}
+ if(!savedCharacterProfile||savedCharacterProfile==="__save_outcome_unknown__"){announceStatus("character-library-status","The active character baseline is unavailable. Refresh the active profile before loading a saved character.");return}
  if(characterProfileIsDirty()&&!await window.LocalCastUI.confirmAction("Loading a saved character replaces the unsaved active profile edits. Continue?"))return;
  let submitted=false;
- try{submitted=true;const result=await api("/api/v1/character/profiles",{method:"POST",body:JSON.stringify({action:"load",character_id:id})});if(!result||!result.profile||typeof result.profile.name!=="string")throw new Error("The server did not confirm the loaded character.");const refreshed=await refreshCharacterProfile({discard:true});$("character-library-select").value=id;announceStatus("character-library-status",refreshed?"Loaded "+result.profile.name+" as active. Previous active profile retained in version history.":"Character load was confirmed, but the active profile could not be refreshed.")}
- catch(error){if(submitted)await reconcileCharacterLibraryMutation("Load",{id,error});else announceStatus("character-library-status","Character was not loaded; no load request was submitted: "+error.message)}
+ try{submitted=true;const result=await api("/api/v1/character/profiles",{method:"POST",body:JSON.stringify({action:"load",character_id:id,expected_profile:JSON.parse(savedCharacterProfile)})});if(!result||!result.profile||typeof result.profile.name!=="string")throw new Error("The server did not confirm the loaded character.");const refreshed=await refreshCharacterProfile({discard:true});$("character-library-select").value=id;announceStatus("character-library-status",refreshed?"Loaded "+result.profile.name+" as active. Previous active profile retained in version history.":"Character load was confirmed, but the active profile could not be refreshed.")}
+ catch(error){if(submitted&&error.status===409){const refreshed=await refreshCharacterProfile({preserveDraft:true});announceStatus("character-library-status","The active character changed in another editor. Loading was rejected before mutation; your current editor draft is preserved. "+(refreshed?"The saved baseline was refreshed. Review the current profile before loading again.":"Refresh the active profile before retrying."))}else if(submitted)await reconcileCharacterLibraryMutation("Load",{id,error});else announceStatus("character-library-status","Character was not loaded; no load request was submitted: "+error.message)}
 });
 $("character-library-delete").onclick=async()=>runCharacterLibraryMutation($("character-library-delete"),async()=>{
  const id=$("character-library-select").value;if(!id){announceStatus("character-library-status","Choose a saved character to delete.");return}
