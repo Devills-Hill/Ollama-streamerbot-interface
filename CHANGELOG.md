@@ -1,4 +1,7 @@
 ## 2026-12-18
+- Improved viewer-profile deletion failure handling. Pre-submission failures explicitly state that no DELETE request was sent; uncertain post-submission outcomes refresh the viewer list without discarding editor drafts and distinguish profile-list absence from continued presence. List absence is not presented as proof that associated viewer-memory deletion or separate conversation/digest retention was completed. Dashboard asset cache key: `20261218-177`.
+
+## 2026-12-18
 - Improved character-profile reset and previous-version restore failure handling. Both workflows distinguish pre-submission failures from uncertain post-submission outcomes, refresh the active profile/version history after uncertain responses, and separate confirmed mutations from follow-up refresh failures. Existing destructive-action confirmations remain intact. Dashboard asset cache key: `20261218-176`.
 
 ## 2026-12-18
