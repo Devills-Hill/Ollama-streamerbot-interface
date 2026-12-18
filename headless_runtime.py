@@ -1777,10 +1777,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 or not 1 <= measurement <= 30):
             raise ValueError("PP joke measurement must be an integer from 1 to 30.")
         jokes = (
-            f"{measurement} cm on the fictional penis scoreboard? That's not a stat, that's a whole postcode. The ruler's filing for overtime.",
-            f"The fictional penis leaderboard just clocked {measurement} cm. Someone get that ruler a union rep—it's working a double shift.",
-            f"{measurement} cm? The fictional penis stats are getting out of hand. That's less a measurement and more a landmark.",
-            f"That fictional penis score is {measurement} cm? The tape measure just asked for hazard pay.",
+            f"{measurement} cm on the fictional PP scoreboard? That's not a stat, that's a whole postcode. The ruler's filing for overtime.",
+            f"The PP leaderboard just clocked {measurement} cm. Someone get that ruler a union rep—it's working a double shift.",
+            f"{measurement} cm? The PP stats are getting out of hand. That's less a measurement and more a landmark.",
+            f"That PP score is {measurement} cm? The tape measure just asked for hazard pay.",
         )
         return jokes[measurement % len(jokes)]
 
