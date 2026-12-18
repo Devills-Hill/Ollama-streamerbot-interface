@@ -108,6 +108,7 @@ function renderSubscriptions(){
    responseCheckbox.title="Allow the bot to react to "+source+" / "+name+". "+reactionTooltip;
    textWrap.append(title,description,dependencyHelp);row.append(checkbox,responseCheckbox,textWrap);label.appendChild(row);eventItem.appendChild(label);
    const reactionConfig=document.createElement("div");reactionConfig.className="event-reaction-config";reactionConfig.hidden=!(checkbox.checked&&responseCheckbox.checked);responseCheckbox.disabled=!checkbox.checked;
+   const permissionHelp=document.createElement("small");permissionHelp.className="muted";permissionHelp.textContent="This event-specific React choice is only one part of the permission check. Allow selected event reactions and Allow outbound chat replies must also be enabled in Safety → Permissions; this choice does not override either master permission.";
    const guidanceLabel=document.createElement("label");guidanceLabel.textContent="How should the bot react to this event?";
    const suggestedGuidance=window.LocalCastEventGuidance.describeEventReaction(source,name);
    const savedGuidance=getReactionGuidance(source,name);
@@ -118,7 +119,7 @@ function renderSubscriptions(){
    cooldownInput.addEventListener("change",function(){setCooldown(source,name,cooldownInput.value);cooldownInput.value=String(getCooldown(source,name))});
    const guidanceHelp=document.createElement("small");guidanceHelp.textContent="Suggested instructions are filled into this text box, not shown as placeholder text. Edit or remove the text to customise the event response; the local model still generates a fresh, unique message each time. Event facts and safety rules take priority.";
    guidance.addEventListener("input",function(){setReactionGuidance(source,name,guidance.value)});
-   guidanceLabel.appendChild(guidance);const cooldownWrap=document.createElement("div");cooldownWrap.append(cooldownLabel,cooldownInput,cooldownHelp);reactionConfig.append(cooldownWrap,guidanceLabel,guidanceHelp);eventItem.appendChild(reactionConfig);card.appendChild(eventItem);
+   guidanceLabel.appendChild(guidance);const cooldownWrap=document.createElement("div");cooldownWrap.append(cooldownLabel,cooldownInput,cooldownHelp);reactionConfig.append(permissionHelp,cooldownWrap,guidanceLabel,guidanceHelp);eventItem.appendChild(reactionConfig);card.appendChild(eventItem);
    responseCheckbox.addEventListener("change",function(){reactionConfig.hidden=!(checkbox.checked&&responseCheckbox.checked)});
    checkbox.addEventListener("change",function(){
     responseCheckbox.disabled=!checkbox.checked;dependencyHelp.hidden=checkbox.checked;reactionConfig.hidden=!(checkbox.checked&&responseCheckbox.checked);
