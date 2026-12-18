@@ -1,3 +1,5 @@
+> December 18, 2026 V1.2 Advanced settings terminology/help: added explicit human-readable labels for all 48 supported settings, with exact keys retained in the descriptions. Every label now has a contextual tooltip, and every setting displays its backend-defined apply timing. Canonical-editor inline help and recommended-default guidance remain separate open work.
+
 > December 18, 2026 V1.2 settings discovery and purpose-help audit: confirmed the shared settings search component is used across desktop and compact/mobile layouts, with a single search index and consistent result filtering/ranking/keyboard activation. All 48 supported settings now have plain-language purpose descriptions in the Advanced inventory; dedicated-owner settings link to their canonical editor rather than duplicating controls.
 
 > December 18, 2026 V1.2 dashboard implementation audit: confirmed the live dashboard exposes companion runtime state and activity, model readiness and current-session response telemetry, Streamer.bot WebSocket state, OBS verification detail/freshness, and host/GPU telemetry with stale/unavailable states. The Needs attention panel links reported conditions to their owning workspaces. This completes the dashboard implementation scope by source review; live-data/browser acceptance remains deferred.
@@ -216,9 +218,9 @@
   - [x] Provide a plain-language purpose description for every supported application setting in the Advanced inventory (48/48 keys); dedicated-owner settings remain read-only there and link to their canonical editor.
   - [x] When or why a user would change it is now supplied as structured, category-specific guidance with practical examples on Advanced settings cards.
   - [x] Its impact (performance, VRAM/RAM, privacy, output, safety or behaviour) is now supplied as structured metadata and displayed on each Advanced settings card.
-  - [ ] When the change takes effect: immediately, next response, chatbot restart, inference-service recreation or full service restart.
+  - [x] Provide apply timing for all 48 supported settings in the Advanced inventory, distinguishing next inference/event/message, runtime reconnect, model selection and other apply boundaries.
 - [ ] Add contextual help/tooltips for technical terms and abbreviations.
-- [ ] Replace unexplained technical labels with human-readable names while retaining exact technical values where needed.
+- [x] Replace raw key-derived labels with human-readable names for all 48 supported settings in the Advanced inventory while retaining exact keys in the card detail for reference.
 - [ ] Add recommended defaults and explain what they optimise for; never imply recommendations are universal.
 - [ ] Standardise empty states so they explain why a list is empty and what the user can do next.
 
