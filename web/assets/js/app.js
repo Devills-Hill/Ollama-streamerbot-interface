@@ -1513,10 +1513,11 @@ $("preview").onclick=async()=>{
 };
 let detectedHardware=null;
 let hardwareOperationBusy=false;
+let hardwareConfigurationKnown=false;
 function updateHardwareOperationState(){
  const busy=hardwareOperationBusy;
- ["hardware-save","hardware-apply-now","hardware-refresh","hardware-recommend","hardware-tuning","hardware-mode","hardware-threads","hardware-gpu-layers","hardware-context","hardware-parallel"].forEach(id=>{const el=$(id);if(el)el.disabled=busy||(id==="hardware-apply-now"?!window.hardwareApplyPending:false)||(id==="hardware-mode"||id==="hardware-threads"||id==="hardware-gpu-layers"||id==="hardware-context"||id==="hardware-parallel"?$("hardware-tuning").value==="automatic":false)});
- $("hardware-gpu-list").querySelectorAll("input[type=checkbox]").forEach(el=>{el.disabled=busy});
+ ["hardware-save","hardware-apply-now","hardware-refresh","hardware-recommend","hardware-tuning","hardware-mode","hardware-threads","hardware-gpu-layers","hardware-context","hardware-parallel"].forEach(id=>{const el=$(id);if(el)el.disabled=busy||((id==="hardware-save"||id==="hardware-apply-now")&&!hardwareConfigurationKnown)||(id==="hardware-apply-now"?!window.hardwareApplyPending:false)||(id==="hardware-mode"||id==="hardware-threads"||id==="hardware-gpu-layers"||id==="hardware-context"||id==="hardware-parallel"?$("hardware-tuning").value==="automatic":false)});
+ $("hardware-gpu-list").querySelectorAll("input[type=checkbox]").forEach(el=>{el.disabled=busy||!hardwareConfigurationKnown});
 }
 let advancedSettings=[];
 let advancedSettingsSaving=false;
@@ -2009,6 +2010,7 @@ async function refreshHardware({allowPending=false}={}){
   gpuList.replaceChildren(fragment);
 
   detectedHardware={...h,desired:result.desired,applied:result.applied,restart_required:result.restart_required,apply_command:result.apply_command,selected_model:result.selected_model,warnings:result.warnings||[]};
+  hardwareConfigurationKnown=true;
   $("hardware-detection").textContent=[
    "CPU: "+h.cpu.model+" · "+h.cpu.logical_cores+" logical cores",
    "Memory visible to backend: "+(h.memory.total_bytes?Math.round(h.memory.total_bytes/1024/1024)+" MiB":"unavailable"),
@@ -2031,7 +2033,7 @@ async function refreshHardware({allowPending=false}={}){
   announceStatus("hardware-apply-status","Desired: "+JSON.stringify(result.desired)+"\nApplied: "+JSON.stringify(result.applied)+"\nRestart required: "+(result.restart_required?"YES":"No")+(result.restart_required?"\nApply with the button below.":""));window.hardwareApplyPending=result.restart_required===true;$("hardware-apply-now").disabled=!window.hardwareApplyPending;const applyHelp=$("hardware-apply-help");if(applyHelp)applyHelp.textContent=window.hardwareApplyPending?"Unapplied inference changes are ready. Applying them restarts only llama.cpp; the chatbot backend is not restarted.":"No unapplied inference changes. Save desired settings first; this button becomes available only when the saved settings require an inference restart.";
   announceStatus("hardware-status","Hardware profile loaded.");
   return true;
- }catch(error){announceStatus("hardware-status","Hardware detection failed: "+error.message+(hadPrevious?" The previous hardware configuration remains displayed.":""));if(!hadPrevious)$("hardware-detection").textContent="Configuration unavailable. GPU telemetry remains separate. Retry detection after checking backend logs.";return false}
+ }catch(error){hardwareConfigurationKnown=false;updateHardwareOperationState();announceStatus("hardware-status","Hardware detection failed: "+error.message+(hadPrevious?" The previous hardware configuration remains displayed but is not verified for further saves.":""));if(!hadPrevious)$("hardware-detection").textContent="Configuration unavailable. GPU telemetry remains separate. Retry detection after checking backend logs.";return false}
 }
 $("hardware-refresh").onclick=()=>refreshHardware();
 $("hardware-recommend").onclick=()=>{
@@ -2069,11 +2071,42 @@ $("hardware-mode").onchange=()=>{
  else if($("hardware-mode").value==="cuda"&&Number($("hardware-gpu-layers").value)===0)$("hardware-gpu-layers").value=99;
 };
 $("hardware-save").onclick=async()=>{
- if(hardwareOperationBusy)return;
+ if(hardwareOperationBusy||!hardwareConfigurationKnown)return;
  const button=$("hardware-save");hardwareOperationBusy=true;button.dataset.saving="true";updateHardwareOperationState();
  const payload={tuning_mode:$("hardware-tuning").value,backend_mode:$("hardware-mode").value,inference_gpu_uuids:[...$("hardware-gpu-list").querySelectorAll("input[type=checkbox]:checked")].map(item=>item.value),cpu_threads:Number($("hardware-threads").value),gpu_layers:Number($("hardware-gpu-layers").value),context_size:Number($("hardware-context").value),parallel:Number($("hardware-parallel").value)};
- try{const result=await api("/api/v1/hardware",{method:"POST",body:JSON.stringify(payload)});announceStatus("hardware-status","Settings saved. Use Apply inference settings to restart llama.cpp with confirmation.");window.hardwareApplyPending=result.restart_required===true;announceStatus("hardware-apply-status","Desired: "+JSON.stringify(result.desired)+"\nApplied: "+JSON.stringify(result.applied)+"\nRestart required: "+(result.restart_required?"YES":"No")+"\n"+(result.restart_required?"Apply with the button below.":"No apply is needed."));$("hardware-apply-now").disabled=!window.hardwareApplyPending;await refreshHardware({allowPending:true});await refreshConfigurationOverview()}
- catch(error){announceStatus("hardware-status","Could not save hardware settings: "+error.message)}
+ let saveRequestSubmitted=false,saveConfirmed=false;
+ try{
+  saveRequestSubmitted=true;
+  const result=await api("/api/v1/hardware",{method:"POST",body:JSON.stringify(payload)});
+  if(!result||result.saved!==true||!result.desired||!result.applied||typeof result.restart_required!=="boolean")throw new Error("The hardware save response did not confirm the saved desired and applied configurations.");
+  saveConfirmed=true;hardwareConfigurationKnown=true;
+  window.hardwareApplyPending=result.restart_required===true;
+  announceStatus("hardware-status","Hardware settings saved. Use Apply inference settings to restart llama.cpp with confirmation.");
+  announceStatus("hardware-apply-status","Desired: "+JSON.stringify(result.desired)+"\nApplied: "+JSON.stringify(result.applied)+"\nRestart required: "+(result.restart_required?"YES":"No")+"\n"+(result.restart_required?"Apply with the button below.":"No apply is needed."));
+  const refreshed=await refreshHardware({allowPending:true});
+  if(!refreshed)announceStatus("hardware-status","Hardware settings were confirmed saved, but the follow-up hardware refresh failed. The saved response was acknowledged; refresh hardware before making further changes.");
+  await refreshConfigurationOverview();
+ }catch(error){
+  if(saveConfirmed){
+   hardwareConfigurationKnown=false;updateHardwareOperationState();
+   announceStatus("hardware-status","Hardware settings were confirmed saved, but follow-up reconciliation failed: "+error.message+" Refresh hardware before making further changes.");
+  }else if(saveRequestSubmitted){
+   hardwareConfigurationKnown=false;updateHardwareOperationState();
+   announceStatus("hardware-status","Hardware save outcome is uncertain: "+error.message+" Reading back the canonical desired/applied hardware configuration before allowing another save.");
+   const reconciled=await refreshHardware({allowPending:true});
+   if(reconciled){
+    const canonical=detectedHardware.desired;
+    const matches=canonical&&canonical.tuning_mode===payload.tuning_mode&&canonical.backend_mode===payload.backend_mode&&JSON.stringify([...(canonical.inference_gpu_uuids||[])].sort())===JSON.stringify([...payload.inference_gpu_uuids].sort())&&canonical.cpu_threads===payload.cpu_threads&&canonical.gpu_layers===payload.gpu_layers&&canonical.context_size===payload.context_size&&canonical.parallel===payload.parallel;
+    announceStatus("hardware-status",matches?"The canonical hardware read-back matches the submitted settings. The save is confirmed; review desired-versus-applied status before applying llama.cpp.":"The canonical hardware read-back completed but differs from the submitted settings. The saved baseline now reflects the server; review it before editing or retrying.");
+    await refreshConfigurationOverview();
+   }else{
+    hardwareConfigurationKnown=false;updateHardwareOperationState();
+    announceStatus("hardware-status","Hardware save outcome remains unknown because canonical read-back failed. Your displayed values are not verified; use Refresh hardware to establish the saved baseline before another save or apply.");
+   }
+  }else{
+   announceStatus("hardware-status","Hardware save failed before submission: "+error.message+" No save request was sent; the previous saved baseline is unchanged.");
+  }
+ }
  finally{button.dataset.saving="false";hardwareOperationBusy=false;updateHardwareOperationState()}
 };
 $("hardware-apply-now").onclick=async()=>{
