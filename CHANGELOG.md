@@ -1,5 +1,9 @@
 ## December 18, 2026
 
+- V1.2: Viewer-note save failures now distinguish pre-submission errors from uncertain responses after the save request is sent. The editor is retained in both cases; refresh-before-retry guidance is specific to uncertain post-submission outcomes. Cache key: `20261218-160`. Static source review only; validation remains deferred.
+
+## December 18, 2026
+
 - V1.2: Profile apply errors now distinguish failures before submission from uncertain responses after submission. The uncertainty warning and refresh-before-retry guidance appear only when the apply request was sent. Cache key: `20261218-159`. Static source review only; validation remains deferred.
 
 ## December 18, 2026
