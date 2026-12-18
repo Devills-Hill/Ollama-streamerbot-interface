@@ -3516,7 +3516,7 @@ $("backup-schedule-save").onclick=async()=>{
  backupScheduleSaving=true;renderBackupScheduleState();
  try{
   saveRequestSubmitted=true;
-  const result=await api("/api/v1/backups/schedule",{method:"POST",body:JSON.stringify(payload)});
+  const result=await api("/api/v1/backups/schedule",{method:"POST",body:JSON.stringify({...payload,expected_schedule:backupScheduleBaseline})});
   const schedule=result&&result.schedule;
   if(result?.saved!==true||!schedule||schedule.enabled!==payload.enabled||schedule.interval_hours!==payload.interval_hours||schedule.retention_count!==payload.retention_count)throw new Error("The server did not confirm the requested schedule values. Reload to reconcile before retrying.");
   backupScheduleBaseline={enabled:schedule.enabled,interval_hours:schedule.interval_hours,retention_count:schedule.retention_count};
@@ -3526,16 +3526,18 @@ $("backup-schedule-save").onclick=async()=>{
  }catch(error){
   if(saveRequestSubmitted){
    backupScheduleBaseline=null;
-   renderBackupScheduleState("Backup schedule save is unconfirmed: "+error.message+" The server may have stored the submitted schedule. The editor is locked until the saved schedule is reloaded; do not assume the previous schedule remains active.");
+   renderBackupScheduleState(error.status===409?"The saved schedule changed elsewhere. Your draft is preserved while the latest saved baseline is reloaded.":"Backup schedule save is unconfirmed: "+error.message+" The server may have stored the submitted schedule. The editor is locked until the saved schedule is reloaded; do not assume the previous schedule remains active.");
    try{
     const current=await api("/api/v1/backups/schedule"),schedule=current&&current.schedule;
     if(!schedule||typeof schedule.enabled!=="boolean"||!Number.isInteger(schedule.interval_hours)||![6,12,24,48,168].includes(schedule.interval_hours)||!Number.isInteger(schedule.retention_count)||![3,7,14,30,60].includes(schedule.retention_count)||(schedule.last_run_at!==null&&schedule.last_run_at!==undefined&&typeof schedule.last_run_at!=="string"))throw new Error("The schedule response did not contain valid saved values.");
     const canonical={enabled:schedule.enabled,interval_hours:schedule.interval_hours,retention_count:schedule.retention_count};
     backupScheduleBaseline=canonical;
     const matchesSubmitted=JSON.stringify(canonical)===submitted;
-    renderBackupScheduleState(matchesSubmitted
-     ?"Save response was uncertain, but canonical read-back matches the submitted schedule. Current editor contents were preserved."
-     :"Save response was uncertain. Canonical read-back differs from the submitted schedule; current editor contents were preserved. Review the saved schedule before retrying.");
+    renderBackupScheduleState(error.status===409
+     ?"A newer schedule was saved elsewhere. The latest saved baseline is loaded; your editor draft was preserved. Review it before saving again."
+     :matchesSubmitted
+      ?"Save response was uncertain, but canonical read-back matches the submitted schedule. Current editor contents were preserved."
+      :"Save response was uncertain. Canonical read-back differs from the submitted schedule; current editor contents were preserved. Review the saved schedule before retrying.");
    }catch(refreshError){
     renderBackupScheduleState("Backup schedule outcome remains unknown. Refresh the saved schedule before editing or retrying ("+refreshError.message+").");
    }
