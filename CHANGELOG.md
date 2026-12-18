@@ -1,5 +1,7 @@
 ## 2026-12-19 — Configuration transfer draft tracking
 
+- V1.2: Corrected backup/restore lock ordering. Restore now freezes application stores and scheduler metadata before taking the archive lock, matching scheduled backup and eliminating the archive-lock/store-lock inversion that could deadlock concurrent restore and scheduled backup operations. The pre-restore safety checkpoint remains protected by the same snapshot.
+
 ## 2026-12-19
 
 - V1.2: Made manual and scheduled application-data backups consistent snapshots. Both paths now acquire the same ordered store locks used by restore before reading files into an archive. Scheduled backup lock acquisition was reordered to match restore, avoiding a schedule-lock/store-lock inversion while preserving the due check, archive creation, schedule update and retention pruning in one protected operation.
