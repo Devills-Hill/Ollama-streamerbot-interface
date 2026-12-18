@@ -2230,9 +2230,24 @@ async function refreshProfiles({discard=false,preserveDraft=false}={}){
   const emptyState=$("profiles-empty-state");
   if(emptyState){
    emptyState.hidden=result.profiles.length>0;
-   emptyState.textContent=result.profiles.length
-    ?""
-    :"No saved profiles yet. Save the current configuration as a named profile, create one from a built-in template, or import a profile JSON file. Saving a profile creates a reusable snapshot; it does not apply or restart services.";
+   emptyState.replaceChildren();
+   if(!result.profiles.length){
+    const explanation=document.createElement("span");
+    explanation.textContent="No saved profiles yet. Save the current configuration as a named profile, create one from a built-in template, or import a profile JSON file. Saving a profile creates a reusable snapshot; it does not apply or restart services.";
+    emptyState.appendChild(explanation);
+    const templateAction=document.createElement("button");
+    templateAction.type="button";templateAction.className="secondary";templateAction.textContent="Choose a built-in template";
+    templateAction.setAttribute("aria-describedby","profiles-empty-state");
+    templateAction.addEventListener("click",()=>$("profile-template")?.focus());
+    const importAction=document.createElement("button");
+    importAction.type="button";importAction.className="secondary";importAction.textContent="Import profile JSON";
+    importAction.setAttribute("aria-describedby","profiles-empty-state");
+    importAction.addEventListener("click",()=>$("profile-import")?.click());
+    emptyState.appendChild(document.createTextNode(" "));
+    emptyState.appendChild(templateAction);
+    emptyState.appendChild(document.createTextNode(" "));
+    emptyState.appendChild(importAction);
+   }
   }
   if(result.profiles.some(item=>item.id===previous))select.value=previous;
   else if(previous){
