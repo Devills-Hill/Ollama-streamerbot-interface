@@ -1,5 +1,6 @@
 ## Unreleased — V1.2 development
 
+- Improved model-library and event-subscription empty states with actionable next steps and a distinction between an unavailable event catalog and categories hidden by browser preferences.
 - Advanced settings now show structured impact and practical examples explaining when to change each setting; help text is included in settings search. Apply timing and runtime defaults remain separately identified.
 
 - Last-response telemetry resets when a new chatbot runtime session starts, preventing stale response timestamps and latency from carrying over between runs.
