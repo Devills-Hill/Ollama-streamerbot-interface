@@ -1,3 +1,5 @@
+> December 18, 2026 V1.2 group reset implementation: Advanced settings categories now offer a confirmed “Reset editable settings in group” action. It stages runtime-default resets for editable settings only, excludes canonical-owner read-only settings, and provides an undo action before the regular Save changes and resets submission. No reset is applied immediately.
+
 > December 18, 2026 V1.2 shared layout audit: documented the existing tokenized spacing/radius/surface system and shared card/grid/row/workspace heading/form-control rules as the common spacing foundation. Workspace-specific responsive and visual consistency still needs a broader review.
 
 > December 18, 2026 V1.2 visual interaction source audit: confirmed the shared workspace button hierarchy uses primary and secondary treatments, while destructive confirmations use a distinct danger treatment in the common confirmation dialog with separate Cancel and Continue actions. Other visual consistency tasks remain open.
@@ -261,7 +263,7 @@
 - [x] Block configuration import while editor drafts are pending, warn before leaving a workspace with unsaved drafts, and warn before browser reload/close for tracked drafts or in-progress saves. Canonical settings ownership remains one-editor-per-key.
 - [ ] Audit submitted-snapshot and concurrent-save protection across every canonical editor.
 - [x] Provide per-setting reset-to-runtime-default in the Advanced inventory with pending-reset feedback and save confirmation through the normal bulk-save response.
-- [ ] Add safe page/group reset where appropriate, with explicit confirmation for destructive or broad resets.
+- [x] Add confirmed group reset-to-runtime-default actions to each Advanced inventory category. Resets are staged, never applied immediately, and can be undone before the normal bulk save.
 - [ ] Make failure states explain whether data was saved even if applying it failed.
 
 ## 5. Overview dashboard redesign
