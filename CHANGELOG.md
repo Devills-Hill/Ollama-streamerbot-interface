@@ -1,3 +1,5 @@
+- V1.2: Legacy Model Identifier and Inference Timeout saves now include their exact loaded saved-value baselines. The shared settings endpoint compares each baseline under `SETTINGS_LOCK` and rejects stale writes with HTTP 409; the editors retain canonical read-back and draft-preservation behaviour.
+
 - V1.2: Viewer-digest pin, unpin, edit and delete actions now include the exact excerpt loaded by the dashboard. The store compares the excerpt under its lock and rejects stale or shifted targets with HTTP 409; the dashboard refreshes the latest digest and asks the operator to review before retrying.
 
 - V1.2: Prompt Laboratory saved-draft update, version restore and deletion now require the exact draft version loaded by the editor. The store compares the revision under its shared lock and rejects stale mutations with HTTP 409; the dashboard refreshes revision metadata while preserving current laboratory edits for explicit review.
