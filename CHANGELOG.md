@@ -1,3 +1,6 @@
+### Changed
+- V1.2: Hardened viewer-note saves against in-flight edits and refresh races. The editor now preserves newer changes, tracks only the submitted snapshot as saved, and prevents overlapping saves from being mistaken for completion.
+
 ## Unreleased — V1.2 development
 
 - Added contextual guidance to character identity/guidance fields and viewer interest/preference fields, clarifying durable profile data versus temporary instructions and application safety permissions.
