@@ -1848,6 +1848,7 @@ $("prompt-save").onclick=async()=>{
  await runPromptDraftMutation(async()=>{
  try{const overrides=promptLabOverrides($("prompt-a").value);const result=await api("/api/v1/prompt-drafts",{method:"POST",body:JSON.stringify({action:"create",name:$("prompt-draft-name").value,overrides})});$("prompt-draft-select").value=result.draft.id;acceptPromptLabState();announceStatus("prompt-status","Prompt draft saved.");await refreshPromptDrafts()}
  catch(error){announceStatus("prompt-status","Could not save prompt draft: "+error.message)}
+ });
 };
 $("prompt-load").onclick=async({discard=false}={})=>{
  const id=$("prompt-draft-select").value;if(!id){announceStatus("prompt-status","Select a prompt draft first.");return}
@@ -1856,7 +1857,6 @@ $("prompt-load").onclick=async({discard=false}={})=>{
  acceptPromptLabState();
  announceStatus("prompt-status","Draft loaded into the laboratory controls; it has not been applied to live settings.")}
  catch(error){announceStatus("prompt-status","Could not load prompt draft: "+error.message)}
- });
 };
 $("prompt-update").onclick=async()=>{
  await runPromptDraftMutation(async()=>{
