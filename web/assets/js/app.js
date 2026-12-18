@@ -2445,13 +2445,24 @@ $("profile-delete").onclick=async()=>{
  const confirmation=window.prompt("Type DELETE PROFILE "+id+" to permanently delete this profile.");
  if(confirmation!=="DELETE PROFILE "+id){announceStatus("profiles-status","Profile deletion cancelled.");return}
  setProfileOperationBusy(true);
+ let requestSubmitted=false,deleted=false,deleteError="";
  try{
+  requestSubmitted=true;
   const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"delete",profile_id:id,confirmation})});
   if(result?.deleted!==true||result.profile_id!==id)throw new Error("The server did not confirm deletion of the selected profile.");
+  deleted=true;
   profileEditorSelectedId="";$("profile-select").value="";$("profile-name").value="";$("profile-json").value="";profileEditorBaseline=profileEditorValue();profileEditorHasLoaded=false;
-  await refreshProfiles({discard:true});announceStatus("profiles-status","Selected saved profile deleted. No current settings were changed.");
- }catch(error){announceStatus("profiles-status","Could not delete profile: "+error.message)}
+ }catch(error){deleteError=error.message}
  finally{setProfileOperationBusy(false)}
+ if(deleted){
+  const refreshed=await refreshProfiles({discard:true});
+  announceStatus("profiles-status",refreshed?"Selected saved profile deleted. The refreshed list confirms the profile is absent; no current settings were changed.":"The server confirmed profile deletion, but the profile list could not be refreshed. Refresh the list before continuing.");
+ }else if(requestSubmitted){
+  const refreshed=await refreshProfiles({discard:true});
+  if(!refreshed)announceStatus("profiles-status","Profile deletion outcome is unknown: "+deleteError+" The follow-up profile-list refresh also failed. Refresh profiles before retrying.");
+  else if(Array.from($("profile-select").options).some(option=>option.value===id))announceStatus("profiles-status","Profile deletion was not confirmed: "+deleteError+" The refreshed list still contains the selected profile. No current settings were changed; review its state before retrying.");
+  else announceStatus("profiles-status","Profile deletion response was unconfirmed ("+deleteError+"), but the refreshed list no longer contains the profile. No current settings were changed.");
+ }else announceStatus("profiles-status","Profile deletion was not submitted: "+deleteError+" No deletion request was sent.");
 };
 $("profile-export").onclick=async()=>{
  const id=$("profile-select").value;if(!id){announceStatus("profiles-status","Select a profile first.");return}
