@@ -1,3 +1,5 @@
+- V1.2: Character guidance and viewer-memory retention editors now submit exact saved-value baselines, including explicit-versus-default persistence state. Concurrent changes are rejected with HTTP 409; the dashboard refreshes canonical state while preserving pending edits.
+
 - V1.2: Inference hardware profile saves now submit the exact desired configuration loaded by the editor. The backend compares it with canonical desired state under `SETTINGS_LOCK` and rejects stale writes with HTTP 409; the dashboard refreshes the saved baseline while preserving the operator's draft.
 
 - V1.2: Per-model inference override saves and resets now compare the exact saved parameter map and write atomically under the model-parameter store lock. Stale editors receive HTTP 409; the dashboard refreshes the saved baseline without discarding current editor values.
