@@ -155,6 +155,10 @@ class ModelDownloadServiceTests(unittest.TestCase):
         snapshot = webapp.model_download_snapshot()
         self.assertEqual(snapshot["status"], "recovery_error")
         self.assertIn("symbolic link", snapshot["error"])
+        self.assertIn("Remove that symlink", snapshot["error"])
+        with self.assertRaises(OSError):
+            with webapp.MODEL_DOWNLOAD_LOCK:
+                webapp._persist_model_download_locked()
         self.assertEqual(__import__("json").loads(target.read_text(encoding="utf-8"))["status"], "completed")
 
     def test_private_repository_is_rejected(self):
