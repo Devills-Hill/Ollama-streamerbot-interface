@@ -216,11 +216,11 @@ async function refreshModelFiles({duringMutation=false}={}){
 async function removeModel(path,confirmation){
  if(modelSelectionSaving||modelFilesRefreshing)return false;
  if(typeof path!=="string"||!path||typeof confirmation!=="string"||confirmation!=="DELETE MODEL "+path)throw new Error("The model removal confirmation does not match the selected file.");
- if(!$("model-library").querySelector('option[value="'+CSS.escape(path)+'"]'))throw new Error("The selected model is no longer in the refreshed inventory. Refresh the list before removing anything.");
+ if(!Array.from($("model-library").options).some(option=>option.value===path))throw new Error("The selected model is no longer in the refreshed inventory. Refresh the list before removing anything.");
  modelSelectionSaving=true;renderModelSelectionBusy();
  try{
   const result=await api("/api/v1/models/remove",{method:"POST",body:JSON.stringify({path,confirmation})});
-  if(!result||result.removed!==path)throw new Error("The server did not confirm removal of the exact selected model path. Refresh the model list before retrying.");
+  if(!result||result.removed!==true||result.path!==path)throw new Error("The server did not confirm removal of the exact selected model path. Refresh the model list before retrying.");
   announceStatus("model-selection-status","Removed "+path+". Refreshing the downloaded model inventory…");
   await refreshModelFiles({duringMutation:true});
   return true;
