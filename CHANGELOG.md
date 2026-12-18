@@ -1,5 +1,6 @@
 ## Unreleased — V1.2 development
 
+- Moved Prompt Laboratory, Usage & analytics and Offline Test Mode into Advanced mode in both navigation and workspace visibility; Basic mode retains core setup, safety and recovery workflows.
 - Profile and import response handling now validates service dependency metadata before showing restart guidance in previews, confirmations and applied summaries.
 - Profile and configuration-import previews/confirmations now identify the affected service for restart-dependent settings and hardware changes; imports still do not restart services automatically.
 - Hardware apply failures now clarify that desired settings were saved before applying, refresh desired/applied state, and avoid implying llama.cpp recreation succeeded when it cannot be confirmed.
