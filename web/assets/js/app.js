@@ -801,15 +801,32 @@ $("save-offline-mode").onclick=async()=>{
  if(offlineModeSaving)return;
  if(savedOfflineMode===null){updateOfflineModeSaveState("Load the saved Offline Test Mode setting before saving.");return}
  const button=$("save-offline-mode"),submitted=$("offline-mode").checked;
+ let saveRequestSubmitted=false;
  offlineModeSaveError="";offlineModeSaving=true;button.dataset.saving="true";updateOfflineModeSaveState();
  try{
+  saveRequestSubmitted=true;
   const result=await api("/api/v1/settings",{method:"POST",body:JSON.stringify({offline_mode:submitted})});
   if(!result||result.saved!==true||!result.settings||result.settings.offline_mode!==submitted)throw new Error("The server did not confirm the requested Offline Test Mode value.");
   savedOfflineMode=submitted;
   updateOfflineModeSaveState(submitted?"ENABLED · all outbound chat suppressed":"Disabled · normal live safeguards apply");
   $("notice").textContent=submitted?"Offline test mode enabled. Test events can now run without sending chat.":"Offline test mode disabled. Normal live safeguards apply.";
   void refreshRuntime();
- }catch(error){offlineModeSaveError="Could not confirm Offline Test Mode save: "+error.message+" Your selection was retained.";}
+ }catch(error){
+  if(saveRequestSubmitted){
+   savedOfflineMode=null;
+   offlineModeSaveError="Offline Test Mode save was not confirmed: "+error.message+" The server may have saved the submitted value. The editor is locked until the saved setting is reloaded; do not assume the previous mode is still active.";
+   try{
+    const current=await api("/api/v1/settings");
+    if(!current?.settings||typeof current.settings.offline_mode!=="boolean")throw new Error("The settings response did not include a valid offline_mode value.");
+    $("offline-mode").checked=current.settings.offline_mode;
+    savedOfflineMode=current.settings.offline_mode;
+    offlineModeSaveError="";
+    updateOfflineModeSaveState(current.settings.offline_mode?"Reconciled from saved settings: ENABLED · all outbound chat suppressed.":"Reconciled from saved settings: Disabled · normal live safeguards apply.");
+   }catch(refreshError){
+    offlineModeSaveError+=" Refresh the saved settings before making another change ("+refreshError.message+").";
+   }
+  }else offlineModeSaveError="Offline Test Mode save was not submitted: "+error.message+" Your selection was retained; correct the issue before retrying.";
+ }
  finally{offlineModeSaving=false;button.dataset.saving="false";updateOfflineModeSaveState()}
 };
 let runtimeControlBusy=false;
