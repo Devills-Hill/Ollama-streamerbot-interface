@@ -2644,16 +2644,16 @@ async function refreshDiagnostics(){
    ...(report.bottlenecks||[]).map(item=>"Bottleneck: "+item),
    "",
    "Actionable issues (sanitized):",
-   ...(report.issues||[]).map(item=>(item.observed_at||"time unavailable")+" · "+item.severity+" · "+item.component+" · "+item.title+" · "+item.detail+(item.possible_cause?" Possible cause (not confirmed): "+item.possible_cause:"")+" Next step: "+item.remediation),
+   ...(report.issues||[]).length?(report.issues||[]).map(item=>(item.observed_at||"time unavailable")+" · "+item.severity+" · "+item.component+" · "+item.title+" · "+item.detail+(item.possible_cause?" Possible cause (not confirmed): "+item.possible_cause:"")+" Next step: "+item.remediation):["No actionable issues were included in this diagnostic report."],
    "",
    "Recent errors (sanitized):",
-   ...(report.recent_errors||[]).map(item=>(item.observed_at||"time unavailable")+" · "+item.severity+" · "+item.component+" · "+item.error_type+" · "+item.remediation),
+   ...(report.recent_errors||[]).length?(report.recent_errors||[]).map(item=>(item.observed_at||"time unavailable")+" · "+item.severity+" · "+item.component+" · "+item.error_type+" · "+item.remediation):["No recent errors were included in this diagnostic report."],
    "",
    "Recent safe events:",
-   ...(report.recent_events||[]).map(event=>(event.timestamp?event.timestamp+" ":"")+event.event),
+   ...(report.recent_events||[]).length?(report.recent_events||[]).map(event=>(event.timestamp?event.timestamp+" ":"")+event.event):["No recent safe events were included in this diagnostic report."],
    "",
    "Warnings:",
-   ...(report.warnings||[]).map(item=>"- "+item),
+   ...(report.warnings||[]).length?(report.warnings||[]).map(item=>"- "+item):["No warnings were included in this diagnostic report."],
   ];
   renderDiagnosticsGuidance(report);
   output.textContent=lines.join("\n");
