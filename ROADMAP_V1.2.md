@@ -1,3 +1,5 @@
+> December 18, 2026 V1.2 metadata contract hardening: the dashboard now rejects malformed Advanced inventory responses that omit impact, example, apply-timing or restart-service metadata, and validates service names in configuration overview responses before rendering them. This is defensive response-shape handling, not a test/validation run.
+
 > December 18, 2026 V1.2 actionable diagnostics: issue reports now carry optional possible-cause explanations, explicitly rendered as unconfirmed hypotheses and kept separate from observed details and remediation. The expandable technical report includes the same distinction. Existing owner-workspace links and the explicit Run safe self-check retry remain; no recovery is claimed until a new backend report confirms the state.
 
 > December 18, 2026 V1.2 Advanced settings terminology/help: added explicit human-readable labels for all 48 supported settings, with exact keys retained in the descriptions. Every label now has a contextual tooltip, and every setting displays its backend-defined apply timing. Canonical-editor inline help and recommended-default guidance remain separate open work.
