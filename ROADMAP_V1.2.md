@@ -1,3 +1,5 @@
+> December 18, 2026 V1.2 OBS dashboard diagnostic detail: the OBS card now displays the runtime's actual last stream-state check detail and timestamp, including the safe error-type/configuration explanation when OBS cannot be confirmed. It still does not claim a live OBS socket based only on configuration or an old successful check. Updated the app.js cache key. Static source review only.
+
 > December 18, 2026 V1.2 Basic-mode curation follow-up: moved the technical Capability manager destination and panel into Advanced mode. It remains available without data loss or capability changes when Advanced is selected; safety permissions and emergency-stop controls remain visible in Basic. Broader workspace curation and safe-default review remain open.
 
 > December 18, 2026 V1.2 settings search/index source audit: confirmed search skips hidden/disabled controls and deduplicates results by control identity. Reconciled the documented settings list to the exact backend supported-key set (48/48) and confirmed navigation targets/panels have no duplicates or stale destinations. Cross-device search usability remains open. Static source review only.
@@ -216,7 +218,7 @@
   - [ ] Is inference hardware healthy and performing as expected?
 - [x] Present a clear chatbot/runtime state and uptime; uptime is sourced from the runtime's monotonic start counter.
 - [x] Show the active model, saved inference backend/tuning mode and selected GPU(s).
-- [x] Show Streamer.bot connection state with last-connected and last-disconnected timestamps; the dashboard distinguishes WebSocket state from TCP reachability. OBS live connection/last-error detail remains open.
+- [x] Show Streamer.bot connection state with last-connected and last-disconnected timestamps; the dashboard distinguishes WebSocket state from TCP reachability. The OBS card now includes the last stream-state check detail and timestamp; continuously verified OBS socket state remains open.
 - [x] Show the last successful model response timestamp and inference latency in the dashboard. The metric describes successful model generation, not guaranteed chat delivery; offline previews and suppressed outputs are therefore not mislabelled as sent replies.
 - [x] Present CPU, DRAM, GPU utilisation, VRAM, temperature and power telemetry with clear units and per-metric freshness states/timestamps.
 - [x] Keep live telemetry/runtime updates on the change-driven event stream rather than browser polling.
