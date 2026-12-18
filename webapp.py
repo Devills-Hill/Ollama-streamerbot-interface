@@ -642,6 +642,26 @@ def configuration_overview() -> dict:
                 model_overrides[key] = {"global": global_value, "effective": effective_value}
     except (OSError, ValueError, TypeError):
         model_overrides = {}
+    with RUNTIME_LOCK:
+        runtime = RUNTIME
+    runtime_snapshot: dict = {}
+    if runtime is not None:
+        try:
+            runtime_snapshot = runtime.snapshot()
+        except (OSError, ValueError, TypeError):
+            runtime_snapshot = {}
+    runtime_running = runtime_snapshot.get("running") is True
+    runtime_start_settings = runtime_snapshot.get("runtime_start_settings")
+    runtime_start_settings_available = isinstance(runtime_start_settings, dict)
+    runtime_restart_keys = ("bot_login", "stream_url", "stream_events_json")
+    runtime_restart_pending_settings = (
+        sorted(
+            key for key in runtime_restart_keys
+            if key in settings and key in runtime_start_settings
+            and settings[key] != runtime_start_settings[key]
+        )
+        if runtime_running and runtime_start_settings_available else []
+    )
     selected = hardware.get("selected_model") if isinstance(hardware, dict) else None
     selected_model = None
     if isinstance(selected, dict):
@@ -659,6 +679,9 @@ def configuration_overview() -> dict:
             key: ("llama.cpp inference service" if key == "model" else "chatbot runtime")
             for key in settings if key in SETTING_RESTART_KEYS
         },
+        "runtime_running": runtime_running,
+        "runtime_start_settings_available": runtime_start_settings_available,
+        "runtime_restart_pending_settings": runtime_restart_pending_settings,
         "hardware": hardware,
         "selected_model": selected_model,
         "model_effective_overrides": model_overrides,
