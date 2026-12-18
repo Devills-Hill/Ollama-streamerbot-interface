@@ -2306,17 +2306,40 @@ $("hardware-apply-now").onclick=async()=>{
  if(!window.confirm("Apply the saved inference settings now? Only the llama.cpp container will be recreated. The chatbot may be unable to generate replies while it restarts."))return;
  const button=$("hardware-apply-now");hardwareOperationBusy=true;button.dataset.saving="true";button.textContent="Applying…";updateHardwareOperationState();
  announceStatus("hardware-status","Applying inference settings on the host. This may take several minutes.");
+ let applyRequestSubmitted=false,applyAcknowledged=false,applyResponse=null;
  try{
+  applyRequestSubmitted=true;
   const result=await api("/api/v1/hardware/apply",{timeoutMs:930000,method:"POST",body:JSON.stringify({confirmation:"APPLY INFERENCE SETTINGS"})});
-  announceStatus("hardware-status","Inference settings applied. llama.cpp is healthy.");
+  if(!result||!result.desired||typeof result.desired!=="object"||!result.applied||typeof result.applied!=="object"||typeof result.restart_required!=="boolean")throw new Error("The apply response was incomplete; checking the canonical applied state.");
+  applyAcknowledged=true;applyResponse=result;
   announceStatus("hardware-apply-status","Applied configuration: "+JSON.stringify(result.applied)+"\nDesired configuration: "+JSON.stringify(result.desired)+"\nRestart required: "+(result.restart_required?"YES":"No")+(result.output?"\n\n"+result.output:""));
-  await refreshHardware();await refreshConfigurationOverview();
  }catch(error){
-  const refreshed=await refreshHardware();
-  await refreshConfigurationOverview();
-  announceStatus("hardware-status","Inference apply was not confirmed: "+error.message+" The desired hardware settings were saved before this apply attempt. "+(refreshed?"Review the refreshed desired-versus-applied values before retrying.":"The current applied state could not be refreshed; do not assume llama.cpp was recreated."));
+  if(!applyRequestSubmitted){
+   announceStatus("hardware-status","Inference apply was not submitted: "+error.message+" The saved desired settings are unchanged.");
+   return;
+  }
+  announceStatus("hardware-status","Inference apply acknowledgement is unavailable: "+error.message+" Reading back the canonical desired/applied state before deciding whether another apply is needed.");
  }
- finally{button.dataset.saving="false";button.textContent="Apply inference settings…";hardwareOperationBusy=false;updateHardwareOperationState()}
+ finally{
+  if(applyRequestSubmitted){
+   const refreshed=await refreshHardware({allowPending:true});
+   await refreshConfigurationOverview();
+   if(refreshed){
+    const pending=detectedHardware?.restart_required===true;
+    if(applyAcknowledged&&applyResponse){
+     if(pending)announceStatus("hardware-status","The apply endpoint acknowledged the operation, but canonical read-back still reports unapplied inference changes. Review the refreshed state before another apply.");
+     else announceStatus("hardware-status","The apply endpoint acknowledged the operation and canonical read-back confirms the desired inference configuration is now applied.");
+    }else if(!pending){
+     announceStatus("hardware-status","The apply acknowledgement was not received, but canonical read-back confirms there are no remaining desired-versus-applied inference changes. The operation is reconciled; transaction acknowledgement remains unavailable.");
+    }else{
+     announceStatus("hardware-status","Canonical read-back confirms inference changes are still pending. The apply outcome is not confirmed; review host/container status before deciding whether to retry.");
+    }
+   }else{
+    announceStatus("hardware-status",applyAcknowledged?"The apply endpoint acknowledged the operation, but canonical applied-state read-back failed. Do not assume the inference service is healthy; refresh hardware before another apply.":"The apply request was submitted but its outcome remains unknown because canonical applied-state read-back failed. Do not retry until hardware status can be refreshed.");
+   }
+  }
+  button.dataset.saving="false";button.textContent="Apply inference settings…";hardwareOperationBusy=false;updateHardwareOperationState();
+ }
 };
 // The former copy-host-command control was removed when inference apply became
 // an in-dashboard, confirmed operation. Do not bind a handler to that retired ID.
