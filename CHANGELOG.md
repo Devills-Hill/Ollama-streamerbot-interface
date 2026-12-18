@@ -1,3 +1,5 @@
+- **V1.2 central-permissions guidance:** documented the master-gate relationships for chat replies, event reactions, proactive messages and guarded actions, distinguished viewer-memory permission, and reiterated the emergency-stop override and refresh-to-verify workflow. No permission defaults or enforcement changed. Static source review only; rendered guidance and permission-combination validation remain deferred.
+
 ## December 18, 2026
 
 - **V1.2 personality-editor guidance:** clarified how preset, mood/intensity, humour frequency/style and response-length/token limit interact, and recommended using previews while changing one control at a time. No defaults or runtime behaviour changed.
