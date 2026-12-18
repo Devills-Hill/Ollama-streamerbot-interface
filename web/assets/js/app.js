@@ -1012,7 +1012,7 @@ const pendingSettingResets=new Set();
 function renderAdvancedSettings(){
  const query=$("advanced-settings-search").value.trim().toLowerCase();
  const root=$("advanced-settings-list");root.replaceChildren();
- const filtered=advancedSettings.filter(item=>(item.key+" "+item.label+" "+item.category+" "+item.description).toLowerCase().includes(query));
+ const filtered=advancedSettings.filter(item=>(item.key+" "+item.label+" "+item.category+" "+item.description+" "+(item.impact||"")+" "+(item.example||"")).toLowerCase().includes(query));
  const groups=new Map();
  filtered.forEach(item=>{if(!groups.has(item.category))groups.set(item.category,[]);groups.get(item.category).push(item)});
  if(!filtered.length){const empty=document.createElement("p");empty.className="muted";empty.textContent=query?"No supported settings match this filter.":"No supported settings are available in the inventory.";root.appendChild(empty)}
@@ -1024,7 +1024,7 @@ function renderAdvancedSettings(){
   items.forEach(item=>{
    const card=document.createElement("article");card.className="setting-card";
    const label=document.createElement("label");label.htmlFor="advanced-setting-"+item.key;label.textContent=item.label+(item.restart_required?" · restart required":"");card.appendChild(label);
-   const desc=document.createElement("p");desc.className="muted";desc.textContent=item.description+" · "+item.key;card.appendChild(desc);
+   const desc=document.createElement("p");desc.className="muted";desc.textContent=item.description+" · "+item.key;card.appendChild(desc);const impact=document.createElement("p");impact.className="muted";impact.textContent="Impact: "+(item.impact||"See the setting description; change only when you have a specific operational reason.");card.appendChild(impact);const example=document.createElement("small");example.className="muted";example.textContent="When to change: "+(item.example||"When the current behaviour does not meet your operational needs.");card.appendChild(example);
    const apply=document.createElement("p");apply.className="muted";apply.textContent="Apply timing: "+(item.apply_description||"Next runtime operation.");card.appendChild(apply);const defaultInfo=document.createElement("small");defaultInfo.className="muted";const defaultLabel=item.default===true?"Enabled":item.default===false?"Disabled":item.default===null||item.default===undefined?"Not defined":String(item.default);defaultInfo.textContent="Runtime default: "+defaultLabel;card.appendChild(defaultInfo);
    let control;
    if(item.type==="bool"){control=document.createElement("input");control.type="checkbox";control.checked=item.value===true;control.style.width="auto"}
