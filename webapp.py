@@ -64,7 +64,7 @@ from model_manager import (DownloadCancelled, download_gguf, estimate_model_suit
 from network_access import client_allowed, read_allowed_networks, save_allowed_networks
 from model_parameters import (ModelParametersConflict, apply_model_parameters, export_all_model_parameters, read_model_parameters, replace_all_model_parameters, save_model_parameters, selected_model_path, validate_model_parameter_bundle)
 from migration_manager import apply_migrations, migration_status
-from obs_connection_config import (obs_connection_config, save_obs_password, test_obs_connection, validate_obs_endpoint)
+from obs_connection_config import (obs_connection_config, obs_password_revision, save_obs_password, test_obs_connection, validate_obs_endpoint)
 
 LOG = logging.getLogger("localcast-ai-web")
 DATA_DIR = Path(os.environ.get("APP_DATA_DIR", "/data"))
@@ -2087,10 +2087,13 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path in {"/api/settings", "/api/v1/settings"}:
             self.send_json(200, {"settings": safe_settings()})
         elif self.path == "/api/v1/obs/status":
-            config = obs_connection_config(safe_settings(), DATA_DIR)
+            with SETTINGS_LOCK:
+                config = obs_connection_config(safe_settings(), DATA_DIR)
+                credential_revision = obs_password_revision(DATA_DIR)
             self.send_json(200, {"host": config["host"], "port": config["port"],
                                  "password_configured": config["password_configured"],
-                                 "password_source": config["password_source"], "source": config["source"]})
+                                 "password_source": config["password_source"], "source": config["source"],
+                                 "credential_revision": credential_revision})
         elif self.path == "/api/v1/events":
             self.send_response(200)
             self.send_header("Content-Type", "text/event-stream; charset=utf-8")
@@ -2308,18 +2311,26 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if self.path == "/api/v1/obs/credentials":
                 try:
-                    if not isinstance(payload, dict) or set(payload) - {"password", "clear"}:
-                        raise ValueError("OBS credential request contains unsupported fields.")
+                    if (not isinstance(payload, dict) or set(payload) - {"password", "clear", "expected_revision"}
+                            or not isinstance(payload.get("expected_revision"), str) or not payload["expected_revision"]):
+                        raise ValueError("OBS credential updates require the non-secret revision loaded by the dashboard.")
                     clear = payload.get("clear", False)
                     if not isinstance(clear, bool):
                         raise ValueError("OBS credential clear flag must be boolean.")
                     password = payload.get("password")
                     if password is not None and not isinstance(password, str):
                         raise ValueError("OBS password must be text.")
-                    save_obs_password(DATA_DIR, password, clear=clear)
+                    if clear and password is not None:
+                        raise ValueError("Choose either password replacement or clear, not both.")
+                    with SETTINGS_LOCK:
+                        if payload["expected_revision"] != obs_password_revision(DATA_DIR):
+                            self.send_json(409, {"error": "The saved OBS credential changed after this editor loaded it. No credential change was applied; refresh the saved credential status before retrying."})
+                            return
+                        save_obs_password(DATA_DIR, password, clear=clear)
+                        config = obs_connection_config(safe_settings(), DATA_DIR)
+                        revision = obs_password_revision(DATA_DIR)
                     append_audit_event("obs_credentials_updated", {"cleared": clear, "password_changed": password is not None})
-                    config = obs_connection_config(safe_settings(), DATA_DIR)
-                    self.send_json(200, {"saved": True, "password_configured": config["password_configured"]})
+                    self.send_json(200, {"saved": True, "password_configured": config["password_configured"], "credential_revision": revision})
                 except (OSError, ValueError) as exc:
                     self.send_json(400, {"error": str(exc)[:200]})
                 return
