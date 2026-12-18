@@ -62,7 +62,7 @@ from config_profiles import (BUILTIN_PROFILE_TEMPLATES, PROFILE_FIELDS, clear_ac
                              save_profile, set_active_profile)
 from model_manager import (DownloadCancelled, download_gguf, estimate_model_suitability, get_model_details, list_gguf_files, list_stale_partial_downloads, normalize_hf_repo_reference, remove_downloaded_model, remove_stale_partial_download, search_gguf_models, inspect_gguf_file, validate_repo_path)
 from network_access import client_allowed, read_allowed_networks, save_allowed_networks
-from model_parameters import (apply_model_parameters, export_all_model_parameters, read_model_parameters, replace_all_model_parameters, save_model_parameters, selected_model_path, validate_model_parameter_bundle, validate_model_parameters)
+from model_parameters import (ModelParametersConflict, apply_model_parameters, export_all_model_parameters, read_model_parameters, replace_all_model_parameters, save_model_parameters, selected_model_path, validate_model_parameter_bundle, validate_model_parameters)
 from migration_manager import apply_migrations, migration_status
 from obs_connection_config import (obs_connection_config, save_obs_password, test_obs_connection, validate_obs_endpoint)
 
@@ -2361,16 +2361,14 @@ class Handler(BaseHTTPRequestHandler):
                     model_limit = metadata.get("context_length")
                     server_context = read_hardware_settings(DATA_DIR)["context_size"]
                     effective_limit = min(model_limit, server_context) if isinstance(model_limit, int) else server_context
-                    expected_parameters = validate_model_parameters(payload["expected_parameters"], effective_limit)
-                    current_parameters = read_model_parameters(DATA_DIR, active_model)
-                    if expected_parameters != current_parameters:
-                        self.send_json(409, {
-                            "error": "Model-specific overrides changed after this editor loaded them. The requested save or reset was not applied; refresh the saved overrides and review your draft."
-                        })
+                    try:
+                        parameters = save_model_parameters(
+                            DATA_DIR, active_model, payload["parameters"], effective_limit,
+                            expected_parameters=payload["expected_parameters"],
+                        )
+                    except ModelParametersConflict as exc:
+                        self.send_json(409, {"error": str(exc)})
                         return
-                    parameters = save_model_parameters(
-                        DATA_DIR, active_model, payload["parameters"], effective_limit,
-                    )
                 append_audit_event("model_parameters_updated", {"model": active_model, "keys": sorted(parameters)})
                 self.send_json(200, {"model": active_model, "parameters": parameters, "context_limit": metadata.get("context_length")})
                 return
