@@ -1,3 +1,10 @@
+## December 18, 2026 — V1.2 event-reaction permission clarity
+
+- Added contextual guidance to each event's React configuration: the per-event choice does not bypass the global event-reaction and outbound-chat permissions in Safety → Permissions.
+- Preserved existing subscription dependencies, saved values and permission enforcement.
+- Advanced the dashboard script cache key to `20261218-183`.
+- Static source review only; rendered help and permission-combination validation remain deferred.
+
 ## 2026-12-18
 - Improved Streamer.bot connection settings save reconciliation. Pre-submit failures explicitly state that no save was sent; uncertain post-submit outcomes read back the three canonical connection fields without overwriting the editor draft, compare the saved values with the current editor and mark the baseline unknown if reconciliation fails. Successful saves retain next-connection/reconnect apply guidance. Dashboard asset cache key: `20261218-182`.
 
