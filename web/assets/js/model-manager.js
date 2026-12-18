@@ -17,6 +17,8 @@ window.LocalCastModelManager = (() => {
  let modelSelectionSaving = false;
  let modelSelectionPriorDisabled = null;
  let modelFilesRefreshPending = false;
+ let partialDownloadsRequestId = 0;
+ let partialDownloadsBusy = false;
  function configure(dependencies) {
   api = dependencies.api;
   $ = dependencies.getElement;
@@ -186,6 +188,63 @@ $("model-parameters-reset").onclick=async()=>{
  }catch(error){renderModelParameterEditState("Could not confirm override reset: "+error.message+" Existing editor values were retained.")}
  finally{modelParametersSaving=false;renderModelParameterEditState()}
 };
+function formatModelBytes(value){
+ if(!Number.isFinite(value)||value<0)return "unknown";
+ const units=["B","KiB","MiB","GiB","TiB"];let size=value,index=0;
+ while(size>=1024&&index<units.length-1){size/=1024;index++}
+ return size.toFixed(index===0?0:1)+" "+units[index];
+}
+async function refreshPartialDownloads(){
+ const requestId=++partialDownloadsRequestId;
+ const status=$("model-partials-status"),disk=$("model-partials-disk"),root=$("model-partials-list"),button=$("model-partials-refresh");
+ partialDownloadsBusy=true;if(button)button.disabled=true;
+ if(status)status.textContent="Loading resumable partial downloads…";
+ try{
+  const result=await api("/api/v1/models/partials");
+  if(requestId!==partialDownloadsRequestId)return false;
+  if(!result||!Array.isArray(result.partials)||!result.disk||!Number.isFinite(result.disk.total_bytes)||!Number.isFinite(result.disk.free_bytes)||result.partials.some(item=>!item||typeof item.path!=="string"||!item.path||!Number.isFinite(item.size_bytes)||!Number.isFinite(item.age_seconds)))throw new Error("The recovery inventory returned an invalid response.");
+  if(disk)disk.textContent="Model volume: "+formatModelBytes(result.disk.free_bytes)+" free of "+formatModelBytes(result.disk.total_bytes);
+  root.replaceChildren();
+  if(!result.partials.length){
+   status.textContent="No eligible partial downloads older than "+(Number(result.retention_days)||7)+" days were found.";
+   const empty=document.createElement("p");empty.className="muted";empty.textContent="There is nothing to clean up. Recent and active partial downloads are intentionally excluded.";root.appendChild(empty);
+  }else{
+   status.textContent=result.partials.length+" stale partial download(s) found. Review each path before deciding whether to delete it.";
+   result.partials.forEach(item=>{
+    const row=document.createElement("div");row.className="row";
+    const detail=document.createElement("span");detail.className="muted";detail.style.flex="1";detail.textContent=item.path+" · "+formatModelBytes(item.size_bytes)+" · "+Math.floor(item.age_seconds/86400)+" day(s) old";
+    const remove=document.createElement("button");remove.type="button";remove.className="secondary";remove.textContent="Delete partial…";remove.title="Permanently delete only this stale partial file. This cannot be undone.";
+    remove.addEventListener("click",()=>{void cleanupPartialDownload(item.path)});
+    row.append(detail,remove);root.appendChild(row);
+   });
+  }
+  return true;
+ }catch(error){
+  if(requestId===partialDownloadsRequestId){
+   if(status)status.textContent="Could not load recovery inventory: "+error.message+" The previous inventory has been retained.";
+  }
+  return false;
+ }finally{
+  if(requestId===partialDownloadsRequestId){partialDownloadsBusy=false;if(button)button.disabled=false}
+ }
+}
+async function cleanupPartialDownload(path){
+ if(partialDownloadsBusy||modelSelectionSaving||modelFilesRefreshing)return;
+ if(typeof path!=="string"||!path)return;
+ const confirmation=window.prompt("This permanently deletes the resumable bytes for this model. The model will need to be downloaded again.\n\nType DELETE PARTIAL "+path+" to continue.");
+ if(confirmation!=="DELETE PARTIAL "+path)return;
+ partialDownloadsBusy=true;
+ const status=$("model-partials-status"),button=$("model-partials-refresh");
+ if(button)button.disabled=true;
+ status.textContent="Removing the confirmed stale partial…";
+ try{
+  const result=await api("/api/v1/models/partials/cleanup",{method:"POST",body:JSON.stringify({path,confirmation})});
+  if(!result||result.removed!==true||result.path!==path)throw new Error("The server did not confirm removal of the exact partial path.");
+  status.textContent="Removed "+path+" ("+formatModelBytes(result.size_bytes)+"). Refreshing inventory…";
+  await refreshPartialDownloads();
+ }catch(error){status.textContent="Partial cleanup was not confirmed: "+error.message+" No other files were targeted."}
+ finally{partialDownloadsBusy=false;if(button)button.disabled=false}
+}
 function renderModelSelectionBusy(){
  const busy=modelFilesRefreshing||modelSelectionSaving;
  const controls=["model-library","model-library-refresh","model-set-active","model-remove"];
@@ -248,6 +307,6 @@ async function setActiveModel(){
  return Object.freeze({
   configure, renderDownload: renderModelDownload, searchModels, startDirectUrlDownload,
   inspectModel, showSelectedModel, beginModelDownload, cancelModelDownload,
-  refreshModelParameters, removeModel, updateEditorState:()=>renderModelParameterEditState($("model-parameters-status").textContent), hasPendingEdits:()=>modelParametersDirty()||modelParametersSaving||modelParametersLoading, refreshModelFiles, setActiveModel
+  refreshModelParameters, refreshPartialDownloads, removeModel, updateEditorState:()=>renderModelParameterEditState($("model-parameters-status").textContent), hasPendingEdits:()=>modelParametersDirty()||modelParametersSaving||modelParametersLoading, refreshModelFiles, setActiveModel
  });
 })();
