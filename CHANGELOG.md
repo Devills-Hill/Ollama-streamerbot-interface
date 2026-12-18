@@ -1,3 +1,8 @@
+## 2026-12-18 — Central permissions stale-editor conflict protection
+
+- Moved the six central permission switches to a dedicated compare-and-write endpoint. It validates the exact desired and expected six-boolean maps, compares the expected saved baseline under `SETTINGS_LOCK`, and atomically merges only those permission settings. Stale editors receive HTTP 409 before any write.
+- The dashboard reloads the latest canonical permission baseline after a conflict while preserving the in-progress draft. Cache key advanced to `20261218-216`. Static source review only; simultaneous permission changes, mixed-version clients, safety-mode combinations and operator acceptance remain deferred.
+
 ## 2026-12-18 — Automatic-backup schedule stale-editor conflict protection
 
 - The schedule editor now submits the saved enabled/interval/retention values it originally loaded. The backend compares this baseline with the current canonical schedule under `BACKUP_SCHEDULE_LOCK` and holds that lock through the write, rejecting stale edits with HTTP 409 before they can overwrite a newer schedule.
