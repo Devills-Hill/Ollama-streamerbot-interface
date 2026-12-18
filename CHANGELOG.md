@@ -1,5 +1,6 @@
 ## Unreleased — V1.2 development
 
+- Profile and configuration-import previews/confirmations now identify the affected service for restart-dependent settings and hardware changes; imports still do not restart services automatically.
 - Hardware apply failures now clarify that desired settings were saved before applying, refresh desired/applied state, and avoid implying llama.cpp recreation succeeded when it cannot be confirmed.
 - Added confirmed per-category reset-to-runtime-default staging in Advanced settings, excluding read-only canonical-owner controls and allowing undo before saving.
 - Recorded the shared tokenized spacing, radius and surface system plus common card/grid/row/workspace/form layout rules as the dashboard-wide layout foundation.
