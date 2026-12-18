@@ -652,8 +652,11 @@ def configuration_overview() -> dict:
             runtime_snapshot = {}
     runtime_running = runtime_snapshot.get("running") is True
     runtime_start_settings = runtime_snapshot.get("runtime_start_settings")
-    runtime_start_settings_available = isinstance(runtime_start_settings, dict)
     runtime_restart_keys = ("bot_login", "stream_url", "stream_events_json")
+    runtime_start_settings_available = (
+        isinstance(runtime_start_settings, dict)
+        and all(key in settings and key in runtime_start_settings for key in runtime_restart_keys)
+    )
     runtime_restart_pending_settings = (
         sorted(
             key for key in runtime_restart_keys
