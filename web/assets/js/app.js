@@ -2399,6 +2399,15 @@ $("diagnostics-copy").onclick=async()=>{
  try{await navigator.clipboard.writeText($("diagnostics-output").textContent);announceStatus("diagnostics-status","Diagnostic report copied.")}
  catch(error){announceStatus("diagnostics-status","Clipboard unavailable; select and copy the report manually.")}
 };
+let backupRestoreInFlight=false;
+function setBackupRestoreInFlight(value){
+ backupRestoreInFlight=Boolean(value);
+ const create=$("backup-create"),refresh=$("backup-refresh"),panel=$("system-backup-centre");
+ if(create)create.disabled=backupRestoreInFlight;
+ if(refresh)refresh.disabled=backupRestoreInFlight;
+ document.querySelectorAll("[data-backup-restore]").forEach(button=>{button.disabled=backupRestoreInFlight});
+ panel?.setAttribute("aria-busy",backupRestoreInFlight?"true":"false");
+}
 async function refreshBackups(){
  const root=$("backup-list"),panel=$("system-backup-centre"),refreshButton=$("backup-refresh");
  const hadPrevious=Boolean(root&&root.childElementCount),fragment=document.createDocumentFragment();
@@ -2417,8 +2426,10 @@ async function refreshBackups(){
    const actions=document.createElement("div");actions.className="row";
    const inspect=document.createElement("button");inspect.className="secondary";inspect.textContent="Inspect";
    inspect.onclick=async()=>{try{const info=await api("/api/v1/backups/inspect?filename="+encodeURIComponent(item.filename));const b=info.backup;const lines=b.files.map(file=>file.path+" ("+file.size_bytes+" bytes)").join("\n");announceStatus("backup-status","Verified "+b.file_count+" files in "+b.filename+".\n"+lines)}catch(error){announceStatus("backup-status","Inspection failed: "+error.message)}};
-   const restore=document.createElement("button");restore.className="secondary";restore.textContent="Restore…";
+   const restore=document.createElement("button");restore.className="secondary";restore.textContent="Restore…";restore.dataset.backupRestore="true";restore.disabled=backupRestoreInFlight;
    restore.onclick=async()=>{
+    if(backupRestoreInFlight)return;
+    setBackupRestoreInFlight(true);
     try{
      const info=await api("/api/v1/backups/inspect?filename="+encodeURIComponent(item.filename));
      const b=info.backup;
@@ -2432,14 +2443,14 @@ async function refreshBackups(){
      announceStatus("backup-status","Restored "+result.restore.file_count+" files. Safety checkpoint: "+result.restore.safety_checkpoint+". Review settings, then start the chatbot runtime when ready.");
      await refreshBackups();
     }catch(error){announceStatus("backup-status","Restore failed: "+error.message)}
-    finally{restore.disabled=false}
+    finally{setBackupRestoreInFlight(false)}
    };
    actions.append(inspect,restore);card.appendChild(actions);fragment.appendChild(card);
   });
   root.replaceChildren(fragment);
   announceStatus("backup-status",data.backups.length+" verified backup(s).");
  }catch(error){announceStatus("backup-status",error.message+(hadPrevious?" The previous verified backup list remains displayed.":""))}
- finally{panel?.setAttribute("aria-busy","false");if(refreshButton)refreshButton.disabled=false}
+ finally{panel?.setAttribute("aria-busy",backupRestoreInFlight?"true":"false");if(refreshButton)refreshButton.disabled=backupRestoreInFlight}
 }
 const BACKUP_SCHEDULE_FIELDS={enabled:"backup-schedule-enabled",interval_hours:"backup-schedule-interval",retention_count:"backup-schedule-retention"};
 let backupScheduleBaseline=null,backupScheduleLoading=false,backupScheduleSaving=false;
