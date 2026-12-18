@@ -1970,10 +1970,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             "repeat_penalty": settings.get("repeat_penalty", 1.1),
             "num_predict": settings.get("num_predict", 180),
         }
+        model_id = self._model_id(settings)
         inference_started = time.monotonic()
         response = self._llama_inference(
             self.llama_url,
-            self._model_id(settings),
+            model_id,
             messages,
             options,
             analytics_kind="chat" if send_to_chat else "command",
