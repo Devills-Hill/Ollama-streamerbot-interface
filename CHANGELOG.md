@@ -1,3 +1,5 @@
+December 18, 2026 V1.2 Offline Test Mode save reconciliation: distinguish failures before and after the settings POST. After submission, mark the saved baseline unknown and perform a focused settings read to reconcile only `offline_mode`; if that read fails, lock the editor until the saved setting is reloaded. Pre-submission failures retain the verified baseline and selection. Cache key advanced to `20261218-163`. Static source review only; response-loss and reconciliation validation remain deferred.
+
 ## December 18, 2026
 
 - V1.2: Aggregate analytics preference save handling now distinguishes pre-submission failures from uncertain post-submission responses. A lost response no longer reverts the checkbox while claiming the old value is saved; the submitted value is marked provisional until analytics refresh reconciles persisted state. Cache key: `20261218-162`. Static source review only; validation remains deferred.
