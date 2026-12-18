@@ -2,6 +2,11 @@
 
 ## 2026-12-19
 
+- V1.2: Made manual and scheduled application-data backups consistent snapshots. Both paths now acquire the same ordered store locks used by restore before reading files into an archive. Scheduled backup lock acquisition was reordered to match restore, avoiding a schedule-lock/store-lock inversion while preserving the due check, archive creation, schedule update and retention pruning in one protected operation.
+
+
+## 2026-12-19
+
 - V1.2: Coordinated aggregate analytics deletion with the analytics read/write lock. The delete endpoint now holds `USAGE_ANALYTICS_LOCK` through file removal, so concurrent metric updates cannot race the deletion, recreate the file unexpectedly or be silently discarded.
 
 
