@@ -57,7 +57,11 @@ window.LocalCastSettingsSearch={init:function({activateTab,activateWorkspacePane
    const panelScore=score([title,groupTitle,panelTerms,visiblePanelText(panel)].join(" "));
    panel.querySelectorAll("input,select,textarea,button,[role=button]").forEach(control=>{
     let ancestor=control,unavailable=false;
-    while(ancestor){if(ancestor!==panel&&(ancestor.hidden||ancestor.classList.contains("hidden")||ancestor.getAttribute("aria-hidden")==="true"||(ancestor.tagName==="FIELDSET"&&ancestor.disabled))){unavailable=true;break}if(ancestor===panel)break;ancestor=ancestor.parentElement}
+    while(ancestor){
+     const advancedHidden=ancestor.dataset?.configAdvanced==="true"&&document.documentElement.dataset.configurationMode!=="advanced";
+     if(ancestor!==panel&&((ancestor.hidden&&!advancedHidden)||ancestor.classList.contains("hidden")||ancestor.getAttribute("aria-hidden")==="true"||(ancestor.tagName==="FIELDSET"&&ancestor.disabled))){unavailable=true;break}
+     if(ancestor===panel)break;ancestor=ancestor.parentElement
+    }
     if(control.type==="hidden"||control.disabled||unavailable)return;
     const label=getLabel(control),described=(control.getAttribute("aria-describedby")||"").split(/\s+/).map(id=>document.getElementById(id)?.textContent||"").join(" ");
     const detail=[described,control.getAttribute("aria-description"),control.getAttribute("data-description"),control.getAttribute("data-help"),control.getAttribute("data-search-terms")].filter(Boolean).join(" ");
@@ -73,7 +77,7 @@ window.LocalCastSettingsSearch={init:function({activateTab,activateWorkspacePane
    if(seen.has(key))continue;seen.add(key);items.push(item);if(items.length>=25)break;
   }
   const openResult=item=>{
-   if(item.panel?.dataset.configAdvanced==="true")document.dispatchEvent(new CustomEvent("localcast:reveal-advanced-settings"));
+   if(item.panel?.dataset.configAdvanced==="true"||item.control?.closest('[data-config-advanced="true"]'))document.dispatchEvent(new CustomEvent("localcast:reveal-advanced-settings"));
    if(item.panel.id)activateWorkspacePanel(item.panel.id);else activateTab(item.tab);
    close();
    window.requestAnimationFrame(()=>{
