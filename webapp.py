@@ -1024,12 +1024,12 @@ def save_model_selection(payload: object) -> dict:
 def _start_model_download_worker(worker, thread_name: str, cancel_event: threading.Event) -> None:
     """Start the reserved worker atomically and release download state on startup failure."""
     global MODEL_DOWNLOAD_THREAD, MODEL_DOWNLOAD_CANCEL
-    thread = threading.Thread(target=worker, name=thread_name, daemon=True)
     with MODEL_DOWNLOAD_LOCK:
         if MODEL_DOWNLOAD_CANCEL is not cancel_event or MODEL_DOWNLOAD["status"] != "downloading":
             raise RuntimeError("The model download reservation is no longer active.")
-        MODEL_DOWNLOAD_THREAD = thread
         try:
+            thread = threading.Thread(target=worker, name=thread_name, daemon=True)
+            MODEL_DOWNLOAD_THREAD = thread
             thread.start()
         except Exception as exc:
             MODEL_DOWNLOAD.update({
