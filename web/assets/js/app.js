@@ -3035,7 +3035,7 @@ function updatePermissionEditState(message){
  permissionControlIds.forEach(id=>{$(id).disabled=permissionSaveBusy||permissionRefreshBusy});
  $("permissions-refresh").disabled=permissionSaveBusy||permissionRefreshBusy;
  $("permissions-refresh").textContent=changed?"Discard changes & refresh":"Refresh permissions";
- announceStatus("permissions-status",message||(permissionSaveBusy?"Saving permissions…":permissionRefreshBusy?"Loading saved permissions…":changed?"Unsaved permission changes — save or discard them before leaving this panel.":"Permissions loaded."));
+ announceStatus("permissions-status",message||(permissionSaveBusy?"Saving permissions…":permissionRefreshBusy?"Loading saved permissions…":savedPermissionValues===null?"Saved permission baseline is unknown — refresh permissions before saving.":changed?"Unsaved permission changes — save or discard them before leaving this panel.":"Permissions loaded."));
  return changed;
 }
 permissionControlIds.forEach(id=>$(id).addEventListener("change",()=>updatePermissionEditState()));
@@ -3071,6 +3071,19 @@ async function refreshPermissions({discard=false,afterSave=false}={}){
  finally{permissionRefreshBusy=false;panel?.setAttribute("aria-busy","false");const status=$("permissions-status").textContent;updatePermissionEditState(status)}
 }
 $("permissions-refresh").onclick=()=>refreshPermissions();
+async function readBackPermissionValues(){
+ const result=await api("/api/v1/permissions");
+ const p=result&&result.permissions,sections=["chat_output","event_reactions","streamerbot_actions","proactive_messages","viewer_memory_writes","stream_memory","offline_test_mode","emergency_stop"];
+ if(!p||sections.some(key=>!p[key]||typeof p[key]!=="object"||typeof p[key].enabled!=="boolean"))throw new Error("The canonical permissions response has an invalid shape.");
+ return {
+  "permission-chat-output":p.chat_output.enabled,
+  "permission-event-reactions":p.event_reactions.enabled,
+  "permission-actions":p.streamerbot_actions.enabled,
+  "permission-proactive":p.proactive_messages.enabled,
+  "permission-viewer-memory":p.viewer_memory_writes.enabled,
+  "permission-stream-memory":p.stream_memory.enabled
+ };
+}
 $("permissions-save").onclick=async()=>{
  if(permissionSaveBusy||permissionRefreshBusy)return;
  const submitted={...currentPermissionValues()};
@@ -3082,15 +3095,32 @@ $("permissions-save").onclick=async()=>{
   viewer_memory_enabled:submitted["permission-viewer-memory"],
   stream_memory_enabled:submitted["permission-stream-memory"]
  };
+ let requestSubmitted=false;
  permissionSaveBusy=true;const panel=$("system-central-permissions-and-outbound-controls");panel?.setAttribute("aria-busy","true");updatePermissionEditState();
  try{
+  requestSubmitted=true;
   const result=await api("/api/v1/settings",{method:"POST",body:JSON.stringify(payload)});
   if(!result||result.saved!==true||!result.settings||!Object.entries(payload).every(([key,value])=>result.settings[key]===value))throw new Error("The server did not confirm every submitted permission setting.");
   savedPermissionValues=submitted;
   const refreshed=await refreshPermissions({discard:true,afterSave:true});
   updatePermissionEditState(refreshed?"Permission changes saved and confirmed by a fresh read.":"Permission changes were saved, but the follow-up read failed. Use Refresh permissions to verify the effective state.");
- }catch(error){updatePermissionEditState("Save failed: "+error.message+" Your edits were retained; refresh before retrying if the server outcome is uncertain.")}
- finally{permissionSaveBusy=false;panel?.setAttribute("aria-busy","false");const status=$("permissions-status").textContent;updatePermissionEditState(status)}
+ }catch(error){
+  if(!requestSubmitted){
+   updatePermissionEditState("Permission save was not submitted: "+error.message+" No settings request was sent.");
+  }else{
+   try{
+    const canonical=await readBackPermissionValues();
+    savedPermissionValues=canonical;
+    const matches=permissionControlIds.every(id=>canonical[id]===submitted[id]);
+    updatePermissionEditState(matches
+     ?"Permission save response was uncertain, but canonical read-back matches all six submitted switches. Your current editor values were preserved."
+     :"Permission save response was uncertain. Canonical read-back differs from the submitted switches; your current editor values were preserved. Review the saved state before retrying.");
+   }catch(readError){
+    savedPermissionValues=null;
+    updatePermissionEditState("Permission save outcome is unknown: "+error.message+" Canonical read-back also failed: "+readError.message+" Your edits were retained, but saving is locked until Refresh permissions succeeds.");
+   }
+  }
+ }finally{permissionSaveBusy=false;panel?.setAttribute("aria-busy","false");const status=$("permissions-status").textContent;updatePermissionEditState(status)}
 };
 let emergencyStopEnabled=false,emergencyStopRefreshBusy=false,emergencyStopMutationBusy=false;
 function renderEmergencyStopState(){
