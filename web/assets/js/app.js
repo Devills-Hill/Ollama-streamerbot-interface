@@ -2282,7 +2282,13 @@ $("profile-apply").onclick=async()=>{
   const applied=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"apply",profile_id:id,confirmation})});
   if(applied?.applied!==true||!applied.summary)throw new Error("The server did not confirm that the profile was applied.");
   $("profile-summary").textContent=JSON.stringify(applied.summary,null,2);
-  announceStatus("profiles-status","Saved profile applied to current settings. No services were restarted. "+(profileEditorDirty()?"Your separate unsaved name/JSON draft remains in the editor.":""));
+  const appliedSummary=applied.summary;
+   const restartKeys=Array.isArray(appliedSummary.restart_required_keys)?appliedSummary.restart_required_keys:(summary.restart_required_keys||[]);
+   const dependencyMap=appliedSummary.restart_dependency_services&&typeof appliedSummary.restart_dependency_services==="object"?appliedSummary.restart_dependency_services:summary.restart_dependency_services;
+   const affectedServices=Object.entries(dependencyMap||{}).map(([key,service])=>key+" → "+service);
+   const restartGuidance=restartKeys.length?" Restart-required settings: "+restartKeys.join(", ")+".":" No restart-required settings were reported.";
+   const serviceGuidance=affectedServices.length?" Affected services (not restarted): "+affectedServices.join(", ")+".":" No dependent service restart was reported.";
+   announceStatus("profiles-status","Profile values are now saved as the desired configuration. Running services were not restarted."+restartGuidance+serviceGuidance+(profileEditorDirty()?" Your separate unsaved name/JSON draft remains in the editor.":""));
   await refreshProfiles({preserveDraft:true});
   void refreshConfigurationOverview().catch(error=>console.warn("Configuration overview refresh failed after profile apply:",error));
  }catch(error){announceStatus("profiles-status","Profile apply did not complete successfully: "+error.message)}
