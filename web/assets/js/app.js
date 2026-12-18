@@ -157,15 +157,21 @@ $("dashboard-token-copy").onclick=async()=>{
 async function refreshUpdateStatus(){
  try{
   const result=await api("/api/v1/update/status");
-  if(!result||["version","branch","commit","release_check","release_source_note","update_method","deployment_boundary","recovery_method","release_notes"].some(key=>typeof result[key]!=="string")||typeof result.automatic_deployment!=="boolean"||!(typeof result.configuration_schema==="string"||typeof result.configuration_schema==="number")||!result.migrations||!Array.isArray(result.migrations.pending)||result.migrations.pending.some(item=>!item||typeof item.title!=="string")||(result.last_backup!==null&&result.last_backup!==undefined&&(!result.last_backup||typeof result.last_backup.filename!=="string"||!Number.isFinite(result.last_backup.file_count))))throw new Error("The update-status response has an invalid shape.");
-  const backupSummary=result.last_backup?result.last_backup.filename+" · "+result.last_backup.file_count+" files":"none";
+  if(!result||typeof result!=="object")throw new Error("The update-status response has an invalid shape.");
+  const requiredUpdateStrings=["version","branch","commit","release_check","release_source_note","update_method","deployment_boundary","recovery_method","release_notes"];
+  if(requiredUpdateStrings.some(key=>typeof result[key]!=="string"))throw new Error("The update-status response is missing required text fields.");
+  if(typeof result.automatic_deployment!=="boolean"||!(typeof result.configuration_schema==="string"||typeof result.configuration_schema==="number"))throw new Error("The update-status response has invalid deployment or schema metadata.");
+  if(!result.migrations||!Array.isArray(result.migrations.pending)||result.migrations.pending.some(item=>!item||typeof item.title!=="string"))throw new Error("The update-status response has invalid migration data.");
+  const backup=result.last_backup;
+  if(backup!==null&&backup!==undefined&&(!backup||typeof backup.filename!=="string"||!Number.isFinite(backup.file_count)))throw new Error("The update-status response has an invalid backup record.");
+  const backupSummary=backup?backup.filename+" · "+backup.file_count+" files":"none";
   const migrationSummary=result.migrations.pending.length?result.migrations.pending.map(item=>item.title).join(", "):"none";
   const maintenanceGuidance=[];
-  if(!result.last_backup)maintenanceGuidance.push("No verified application-data backup is recorded. Create a pre-update backup before applying migrations or other recovery-sensitive changes; model files are stored separately.");
+  if(!backup)maintenanceGuidance.push("No verified application-data backup is recorded. Create a pre-update backup before applying migrations or other recovery-sensitive changes; model files are stored separately.");
   if(!result.migrations.pending.length)maintenanceGuidance.push("No pending data migrations are reported for this installation. No migration action is needed.");
   if(!result.release_notes.trim())maintenanceGuidance.push("No release notes are bundled with the installed build. This does not indicate an update failure; review the project changelog when release details are needed.");
   const report="Version: "+result.version+"\nBranch: "+result.branch+"\nCommit: "+result.commit+"\nConfiguration schema: "+result.configuration_schema+"\nRelease check: "+result.release_check+"\n"+result.release_source_note+"\n\nLast verified backup: "+backupSummary+"\n\nUpdate method: "+result.update_method+"\nAutomatic deployment: "+result.automatic_deployment+"\n"+result.deployment_boundary+"\nRecovery if interrupted: "+result.recovery_method+"\n\nInstalled release notes:\n"+result.release_notes+"\nPending migrations: "+migrationSummary+" (target schema "+result.migrations.target_version+")."+(maintenanceGuidance.length?"\n\nMaintenance guidance:\n"+maintenanceGuidance.map(item=>"• "+item).join("\n"):"");
-  const versionLabel=$("sidebar-app-version");if(versionLabel)versionLabel.textContent="Version "+result.version;$("update-details").textContent=report;
+  const versionLabel=$("sidebar-app-version");if(versionLabel)versionLabel.textContent="Version "+result.version; $("update-details").textContent=report;
   announceStatus("update-status","Installed build information loaded.");
  }catch(error){const versionLabel=$("sidebar-app-version");if(versionLabel){versionLabel.textContent="Version unavailable";versionLabel.title="Could not load installed version: "+error.message}announceStatus("update-status","Update status unavailable: "+error.message+" The previous update report remains displayed.")}
 }
@@ -2219,7 +2225,9 @@ async function refreshDiagnostics(){
  announceStatus("diagnostics-status","Checking…");
  try{
   const report=await api("/api/v1/diagnostics");
-  if(!report||typeof report.overall!=="string"||!report.components||typeof report.components!=="object"||Array.isArray(report.components)||Object.values(report.components).some(item=>!item||typeof item.state!=="string")||!Array.isArray(report.bottlenecks)||report.bottlenecks.some(item=>typeof item!=="string")||!Array.isArray(report.recent_errors)||report.recent_errors.some(item=>!item||typeof item!=="object"||Array.isArray(item))||!Array.isArray(report.recent_events)||report.recent_events.some(item=>!item||typeof item.event!=="string")||!Array.isArray(report.warnings)||report.warnings.some(item=>typeof item!=="string")||(report.issues!==undefined&&(!Array.isArray(report.issues)||report.issues.some(item=>!item||typeof item!=="object"||Array.isArray(item)||typeof item.component!=="string"||typeof item.title!=="string"||typeof item.detail!=="string"||typeof item.remediation!=="string"||(item.possible_cause!==undefined&&typeof item.possible_cause!=="string"))))throw new Error("The diagnostics response has an invalid shape.");
+  const invalidDiagnosticsReport=!report||typeof report.overall!=="string"||!report.components||typeof report.components!=="object"||Array.isArray(report.components)||Object.values(report.components).some(item=>!item||typeof item.state!=="string")||!Array.isArray(report.bottlenecks)||report.bottlenecks.some(item=>typeof item!=="string")||!Array.isArray(report.recent_errors)||report.recent_errors.some(item=>!item||typeof item!=="object"||Array.isArray(item))||!Array.isArray(report.recent_events)||report.recent_events.some(item=>!item||typeof item.event!=="string")||!Array.isArray(report.warnings)||report.warnings.some(item=>typeof item!=="string");
+  const invalidDiagnosticIssues=report.issues!==undefined&&(!Array.isArray(report.issues)||report.issues.some(item=>!item||typeof item!=="object"||Array.isArray(item)||typeof item.component!=="string"||typeof item.title!=="string"||typeof item.detail!=="string"||typeof item.remediation!=="string"||(item.possible_cause!==undefined&&typeof item.possible_cause!=="string")));
+  if(invalidDiagnosticsReport||invalidDiagnosticIssues)throw new Error("The diagnostics response has an invalid shape.");
   const lines=[
    "Overall: "+report.overall,
    "",
