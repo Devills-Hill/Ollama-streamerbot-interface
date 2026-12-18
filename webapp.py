@@ -1896,11 +1896,15 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/api/v1/settings/compatibility":
             self.send_json(200, {"warnings": settings_compatibility_warnings()})
         elif self.path == "/api/v1/config/export":
-            self.send_json(200, export_configuration(
-                {item["key"]: item["value"] for item in settings_inventory()},
-                read_hardware_settings(DATA_DIR), read_character_profile(DATA_DIR),
-                export_all_model_parameters(DATA_DIR),
-            ))
+            # Export all configuration domains from one generation so an
+            # overlapping save/import cannot produce a mixed JSON package.
+            with application_data_snapshot_lock():
+                exported = export_configuration(
+                    {item["key"]: item["value"] for item in settings_inventory()},
+                    read_hardware_settings(DATA_DIR), read_character_profile(DATA_DIR),
+                    export_all_model_parameters(DATA_DIR),
+                )
+            self.send_json(200, exported)
         elif urlsplit(self.path).path == "/api/v1/analytics":
             query = parse_qs(urlsplit(self.path).query)
             try:
