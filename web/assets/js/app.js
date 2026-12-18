@@ -1461,7 +1461,8 @@ $("obs-config-save").onclick=async()=>{
  obsConfigOperationBusy=true;renderObsConfigOperationState();
  let hostPortSaved=false,credentialSaved=false;
  try{
-  await api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes:{obs_websocket_host:host,obs_websocket_port:port},reset_keys:[]})});
+  const settingsResult=await api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes:{obs_websocket_host:host,obs_websocket_port:port},reset_keys:[]} )});
+  if(!settingsResult||settingsResult.saved!==true||!Array.isArray(settingsResult.changed_keys)||!["obs_websocket_host","obs_websocket_port"].every(key=>settingsResult.changed_keys.includes(key)))throw new Error("The server did not confirm both OBS host and port settings.");
   hostPortSaved=true;
   if(password!==""){
    const result=await api("/api/v1/obs/credentials",{method:"POST",body:JSON.stringify({password})});
