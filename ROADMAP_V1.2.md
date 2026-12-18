@@ -1,3 +1,5 @@
+> December 18, 2026 V1.2 documentation maintenance: consolidated the Unreleased changelog into a single heading and normalized spacing; no implementation scope or validation status changed.
+
 > December 18, 2026 V1.2 configuration lifecycle scope: recorded the existing configuration overview's saved/pending/desired/applied/running distinctions; per-setting Advanced inventory resets; and layered unsaved-draft protections (workspace navigation, import blocking and browser exit). Broader per-setting applied-value comparisons, page/group resets and concurrent-save audit remain open.
 
 > December 18, 2026 V1.2 contextual help and empty-state scope split: marked Advanced inventory tooltips and the four core operational empty-state areas complete, while explicitly retaining the broader canonical-editor tooltip and remaining profile/backup/analytics/maintenance empty-state work as open.
