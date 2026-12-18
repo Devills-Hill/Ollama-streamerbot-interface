@@ -2374,7 +2374,14 @@ class Handler(BaseHTTPRequestHandler):
                         result = save_named_character(DATA_DIR, payload["profile"])
                         append_audit_event("character_created", {"character_id": result["id"]})
                         self.send_json(201, result); return
-                    if action == "save" and set(payload) == {"action", "character_id", "profile"}:
+                    if action == "save" and set(payload) == {"action", "character_id", "profile", "expected_updated_at"}:
+                        expected_updated_at = payload["expected_updated_at"]
+                        if not isinstance(expected_updated_at, str) or not expected_updated_at:
+                            raise ValueError("Saved character update requires its loaded revision timestamp.")
+                        current = next((item for item in list_named_characters(DATA_DIR) if item["id"] == payload["character_id"]), None)
+                        if current is None or current["updated_at"] != expected_updated_at:
+                            self.send_json(409, {"error": "This saved character changed after the library was loaded. No update was applied; refresh the library and review the latest entry before trying again."})
+                            return
                         result = save_named_character(DATA_DIR, payload["profile"], payload["character_id"])
                         append_audit_event("character_saved", {"character_id": result["id"]})
                         self.send_json(200, result); return
@@ -2383,7 +2390,14 @@ class Handler(BaseHTTPRequestHandler):
                         active = save_character_profile(DATA_DIR, profile)
                         append_audit_event("character_loaded", {"character_id": payload["character_id"], "name": profile["name"]})
                         self.send_json(200, {"profile": active["profile"], "versions": active["versions"]}); return
-                    if action == "delete" and set(payload) == {"action", "character_id"}:
+                    if action == "delete" and set(payload) == {"action", "character_id", "expected_updated_at"}:
+                        expected_updated_at = payload["expected_updated_at"]
+                        if not isinstance(expected_updated_at, str) or not expected_updated_at:
+                            raise ValueError("Saved character deletion requires its loaded revision timestamp.")
+                        current = next((item for item in list_named_characters(DATA_DIR) if item["id"] == payload["character_id"]), None)
+                        if current is None or current["updated_at"] != expected_updated_at:
+                            self.send_json(409, {"error": "This saved character changed after the library was loaded. No deletion was applied; refresh the library and review the latest entry before trying again."})
+                            return
                         characters = delete_named_character(DATA_DIR, payload["character_id"])
                         append_audit_event("character_deleted", {"character_id": payload["character_id"]})
                         self.send_json(200, {"characters": characters}); return
