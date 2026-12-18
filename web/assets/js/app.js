@@ -32,8 +32,8 @@ async function api(path,options={}){
  const {timeoutMs=15000,...requestOptions}=options;const controller=new AbortController();const timeout=window.setTimeout(()=>controller.abort(),timeoutMs);
  try{
   const response=await fetch(path,{...requestOptions,signal:controller.signal,headers:{...(accessToken?{"Authorization":"Bearer "+accessToken}:{}),"Content-Type":"application/json",...(options.headers||{})}});
-  let data={};try{data=await response.json()}catch{if(!response.ok)throw new Error("Server returned HTTP "+response.status+" without a readable error response.");throw new Error("Server returned an invalid response. Check the backend container logs.")}
-  if(!response.ok)throw new Error(data.error||("HTTP "+response.status+" "+response.statusText));
+  let data={};try{data=await response.json()}catch{if(!response.ok){const error=new Error("Server returned HTTP "+response.status+" without a readable error response.");error.status=response.status;throw error}throw new Error("Server returned an invalid response. Check the backend container logs.")}
+  if(!response.ok){const error=new Error(data.error||("HTTP "+response.status+" "+response.statusText));error.status=response.status;error.responseData=data;throw error}
   return data;
  }catch(error){
   if(error.name==="AbortError")throw new Error("The backend did not respond within "+Math.round(timeoutMs/1000)+" seconds. Check: sudo docker compose logs --tail=100 backend");
@@ -3357,7 +3357,9 @@ async function refreshBackups(options={}){
      const inventoryRefreshed=await refreshBackups({afterMutation:true});
      announceStatus("backup-status","Restore confirmed: "+result.restore.file_count+" files. Safety checkpoint: "+result.restore.safety_checkpoint+". "+(inventoryRefreshed?"The backup inventory is current. ":"The restore is confirmed, but the backup inventory could not be refreshed. ")+"Review active settings, then start the chatbot runtime when ready.");
     }catch(error){
-     if(restoreRequestStarted){
+     if(restoreRequestStarted&&error.status===409&&/stop the companion runtime before restoring/i.test(error.message)){
+      announceStatus("backup-status","Restore was rejected before any application data was replaced: the companion runtime is running. Stop the runtime and review the selected backup before trying again.");
+     }else if(restoreRequestStarted){
       const inventoryRefreshed=await refreshBackups({afterMutation:true});
       announceStatus("backup-status","Restore outcome is unconfirmed: "+error.message+" The server may have completed the restore before its response was lost. "+(inventoryRefreshed?"The backup inventory was refreshed, ":"The backup inventory could not be refreshed, ")+"but it cannot prove which application data is currently active. Inspect the active settings and runtime state before retrying; do not assume the restore failed.");
      }else announceStatus("backup-status","Restore could not be started: "+error.message);
