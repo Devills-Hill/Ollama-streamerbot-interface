@@ -1,3 +1,9 @@
+### December 18, 2026 — Expand canonical editor contextual help
+
+- [x] Added purpose and impact tooltips to 70 previously undocumented controls across character/profile editing, prompt comparison, event and action safeguards, model management, viewer memory, OBS, hardware/inference, configuration profiles, permissions, analytics, backups, offline mode and security.
+- [x] Kept the change descriptive only; no control IDs, setting keys, validation or save behaviour changed.
+- [ ] Full control-by-control tooltip consistency, recommended-default guidance, and browser/keyboard/screen-reader acceptance remain open.
+
 ### December 18, 2026 — Distinguish backend-only updates from inference startup
 
 - [x] Identified operational cause of dashboard's llama.cpp `Starting` state: the supplied backend-only rebuild command did not include the Compose `inference` profile.
