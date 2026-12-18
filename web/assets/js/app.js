@@ -896,7 +896,7 @@ async function refreshViewerDigests(){
  try{
   const result=await api("/api/v1/viewer-digests");if(requestId!==viewerDigestLoadRequest)return;const digests=result&&result.digests;if(!digests||typeof digests!=="object"||Array.isArray(digests)||Object.values(digests).some(items=>!Array.isArray(items))||Object.values(digests).some(items=>items.some(item=>!item||typeof item.content!=="string")))throw new Error("The viewer-digest response has an invalid shape.");let count=0;
   const viewerIds=Object.keys(digests).sort();
-  if(!viewerIds.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="No long-term conversation digests have been created yet.";fragment.appendChild(empty)}
+  if(!viewerIds.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="No long-term conversation digests yet. Digests are created automatically when a viewer’s saved conversation history grows beyond 100 turns; older turns are then condensed into a small set of excerpts. Until that threshold is reached, recent turns remain in the viewer timeline rather than this list. The configured viewer-history retention period can also expire both recent history and digests.";fragment.appendChild(empty)}
   viewerIds.forEach(userId=>{
    const card=document.createElement("details");card.className="card viewer-digest-card";card.dataset.viewerId=userId;card.open=openViewers.has(userId);
    const heading=document.createElement("summary");heading.textContent="Twitch user "+userId+" · "+digests[userId].length+" excerpt(s)";card.appendChild(heading);
