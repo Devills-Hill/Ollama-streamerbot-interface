@@ -97,6 +97,7 @@ SAFE_SETTINGS = {
     "inference_timeout": (int, float),
     "model": str,
     "custom_instructions": str,
+    "consent_prompts_enabled": bool,
     "personality_state": str,
     "personality_preset": str,
     "personality_intensity": int,
@@ -286,7 +287,7 @@ SETTING_BOUNDS = {
 SETTING_RESTART_KEYS = {"model", "stream_url", "stream_events_json", "bot_login"}
 
 _SETTING_NEXT_INFERENCE = {
-    "inference_timeout", "temperature", "top_p", "top_k", "repeat_penalty",
+    "inference_timeout", "temperature", "top_p", "top_k", "repeat_penalty", "consent_prompts_enabled",
     "num_predict", "context_messages", "custom_instructions", "personality_state",
     "personality_preset", "personality_intensity", "trait_curiosity", "trait_humour",
     "trait_enthusiasm", "trait_sarcasm", "trait_friendliness", "trait_eccentricity",
@@ -351,7 +352,7 @@ def setting_user_help_info(key: str) -> dict:
         "output": {"send_platform"},
         "events": {"stream_events_json", "event_response_events_json", "event_reaction_guidance_json", "event_reaction_cooldowns_json", "deduplicate_events", "event_dedup_window_seconds", "max_pending_replies", "stream_memory_enabled", "stream_memory_max_topics"},
         "inference": {"inference_timeout", "temperature", "top_p", "top_k", "repeat_penalty", "num_predict", "context_messages", "num_ctx", "model"},
-        "personality": {"custom_instructions", "personality_state", "personality_preset", "personality_intensity", "trait_curiosity", "trait_humour", "trait_enthusiasm", "trait_sarcasm", "trait_friendliness", "trait_eccentricity", "response_length", "humour_level"},
+        "personality": {"custom_instructions", "consent_prompts_enabled", "personality_state", "personality_preset", "personality_intensity", "trait_curiosity", "trait_humour", "trait_enthusiasm", "trait_sarcasm", "trait_friendliness", "trait_eccentricity", "response_length", "humour_level"},
         "proactive": {"proactive_quiet_period_seconds", "proactive_cooldown_seconds", "proactive_max_per_hour"},
         "connections": {"bot_login", "stream_url", "send_platform", "obs_websocket_host", "obs_websocket_port"},
     }
