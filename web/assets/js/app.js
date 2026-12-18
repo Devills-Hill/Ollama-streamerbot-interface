@@ -2479,14 +2479,27 @@ $("profile-export").onclick=async()=>{
 $("profile-import").onclick=async()=>{
  let profile;try{profile=JSON.parse($("profile-json").value)}catch(error){announceStatus("profiles-status","Import JSON is invalid: "+error.message);return}
  setProfileOperationBusy(true);
+ let requestSubmitted=false,importedId="",importError="";
  try{
+  requestSubmitted=true;
   const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"import",profile})});
-  if(!result?.profile?.id)throw new Error("The server did not confirm the imported profile.");
-  profileEditorSelectedId=result.profile.id;await refreshProfiles({discard:true});$("profile-select").value=result.profile.id;
-  if(!await loadSelectedProfile({discard:true}))throw new Error("The profile was imported, but its saved contents could not be reloaded.");
-  announceStatus("profiles-status","Profile JSON imported and saved. It has not been applied to current settings.");
- }catch(error){announceStatus("profiles-status","Profile import failed: "+error.message)}
+  if(!result?.profile?.id)throw new Error("The server did not confirm the imported profile ID.");
+  importedId=result.profile.id;
+ }catch(error){importError=error.message}
  finally{setProfileOperationBusy(false)}
+ if(!requestSubmitted){announceStatus("profiles-status","Profile import was not submitted: "+importError+" No import request was sent.");return}
+ if(!importedId){
+  const refreshed=await refreshProfiles({preserveDraft:true});
+  announceStatus("profiles-status",refreshed?"Profile import outcome is unconfirmed: "+importError+" The saved-profile list has been refreshed, but it does not identify whether this import created a profile. Inspect the list before retrying; the JSON editor was preserved.":"Profile import outcome is unknown: "+importError+" The follow-up profile-list refresh also failed. Keep the JSON draft and refresh profiles before retrying.");
+  return;
+ }
+ profileEditorSelectedId=importedId;
+ const refreshed=await refreshProfiles({discard:true});
+ if(!refreshed){announceStatus("profiles-status","The server confirmed profile import (ID "+importedId+"), but the saved-profile list could not be refreshed. Refresh profiles before continuing; the import has not been applied to current settings.");return}
+ $("profile-select").value=importedId;
+ const loaded=await loadSelectedProfile({discard:true});
+ if(!loaded){announceStatus("profiles-status","The server confirmed profile import (ID "+importedId+"), but its saved contents could not be reloaded. Refresh the list and load the profile manually; it has not been applied to current settings.");return}
+ announceStatus("profiles-status","Profile JSON imported and saved. It has not been applied to current settings.");
 };
 let capabilityInventoryBusy=false;
 function renderCapabilityInventoryState(){const busy=capabilityInventoryBusy;$('capabilities-refresh').disabled=busy;$('capabilities-check').disabled=busy;$('system-capability-manager')?.setAttribute('aria-busy',String(busy))}
