@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>LocalCast AI</title>
 <link rel="stylesheet" href="/assets/css/tokens.css?v=20261217-73">
-<link rel="stylesheet" href="/assets/css/app.css?v=20261218-04">
+<link rel="stylesheet" href="/assets/css/app.css?v=20261218-05">
 <link rel="stylesheet" href="/assets/css/settings-search.css?v=20261217-73">
 </head>
 <body>
@@ -24,82 +24,94 @@
  <div class="system-intro-note"><span class="system-intro-dot"></span><span>Inference changes are saved first, then applied to llama.cpp with confirmation.</span></div>
 </section>
 <nav class="tabs" aria-label="Dashboard navigation">
- <div class="sidebar-brand"><div class="brand-mark" aria-hidden="true">LC</div><div class="sidebar-brand-copy"><strong>LocalCast AI</strong><small>SELF-HOSTED STREAMING COMPANION</small><small id="sidebar-app-version" class="sidebar-app-version">Version loading…</small></div></div>
+ <div class="sidebar-brand"><div class="brand-mark" aria-hidden="true">LC</div>
  <div class="primary-tab-list" role="group" aria-label="Main workspaces">
-  <button type="button" data-tab-button="dashboard" class="active" aria-selected="true">Dashboard</button>
-  <button type="button" data-tab-button="companion" aria-selected="false">Companion</button>
-  <button type="button" data-tab-button="stream" aria-selected="false">Stream</button>
-  <button type="button" data-tab-button="models" aria-selected="false">Models</button>
-  <button type="button" data-tab-button="safety" aria-selected="false">Safety</button>
-  <button type="button" data-tab-button="system" aria-selected="false">System</button>
- </div>
- <div class="workspace-subnav" data-workspace-subnav="dashboard">
-  <div class="system-nav-group" role="group" aria-label="Dashboard">
-   <span>LIVE OVERVIEW</span>
-   <button type="button" data-workspace-panel-link="live-dashboard">Dashboard</button>
+  <div class="primary-tab-group" data-primary-tab-group="dashboard">
+   <button type="button" data-tab-button="dashboard" class="active" aria-selected="true">Dashboard</button>
+   <div class="workspace-subnav" data-workspace-subnav="dashboard">
+     <div class="system-nav-group" role="group" aria-label="Dashboard">
+      <span>LIVE OVERVIEW</span>
+      <button type="button" data-workspace-panel-link="live-dashboard">Dashboard</button>
+     </div>
+    </div>
+  </div>
+  <div class="primary-tab-group" data-primary-tab-group="companion">
+   <button type="button" data-tab-button="companion" aria-selected="false">Companion</button>
+   <div class="workspace-subnav" data-workspace-subnav="companion">
+     <div class="system-nav-group" role="group" aria-label="Companion">
+      <span>COMPANION</span>
+      <button type="button" data-workspace-panel-link="personality-controls">Personality &amp; response style</button>
+      <button type="button" data-workspace-panel-link="character-identity">Character identity</button>
+      <button data-config-advanced="true" type="button" data-workspace-panel-link="prompt-laboratory">Prompt laboratory</button>
+      <button type="button" data-workspace-panel-link="viewer-profile-editor">Viewer profile editor</button>
+      <button data-config-advanced="true" type="button" data-workspace-panel-link="viewer-long-term-digests">Conversation digests</button>
+      <button data-config-advanced="true" type="button" data-workspace-panel-link="viewer-conversation-timeline">Conversation timeline</button>
+      <button type="button" data-workspace-panel-link="viewer-profile-facts">Profile facts &amp; provenance</button>
+      <button type="button" data-workspace-panel-link="viewer-continuity-interests">Curiosity &amp; open interests</button>
+     </div>
+    </div>
+  </div>
+  <div class="primary-tab-group" data-primary-tab-group="stream">
+   <button type="button" data-tab-button="stream" aria-selected="false">Stream</button>
+   <div class="workspace-subnav" data-workspace-subnav="stream">
+     <div class="system-nav-group" role="group" aria-label="Stream">
+      <span>STREAM &amp; INTEGRATIONS</span>
+      <button type="button" data-workspace-panel-link="system-connection-settings">Connections — Streamer.bot &amp; OBS</button>
+      <button type="button" data-workspace-panel-link="streamerbot-event-settings">Events &amp; reactions</button>
+      <button data-config-advanced="true" type="button" data-workspace-panel-link="streamerbot-guarded-actions">Guarded actions</button>
+      <button data-config-advanced="true" type="button" data-workspace-panel-link="streamerbot-discovery">Commands &amp; triggers</button>
+      <button type="button" data-workspace-panel-link="system-event-category-visibility">Event categories</button>
+     </div>
+    </div>
+  </div>
+  <div class="primary-tab-group" data-primary-tab-group="models">
+   <button type="button" data-tab-button="models" aria-selected="false">Models</button>
+   <div class="workspace-subnav" data-workspace-subnav="models">
+     <div class="system-nav-group" role="group" aria-label="Models and hardware">
+      <span>MODELS &amp; HARDWARE</span>
+      <button type="button" data-workspace-panel-link="model-download-url">Download from URL</button>
+      <button type="button" data-workspace-panel-link="model-repository-browser">Browse repositories</button>
+      <button type="button" data-workspace-panel-link="model-library-workspace">Downloaded models</button>
+      <button data-config-advanced="true" type="button" data-workspace-panel-link="model-inference-overrides">Model inference overrides</button>
+      <button type="button" data-workspace-panel-link="system-hardware-and-inference-settings">Hardware &amp; inference settings</button>
+     </div>
+    </div>
+  </div>
+  <div class="primary-tab-group" data-primary-tab-group="safety">
+   <button type="button" data-tab-button="safety" aria-selected="false">Safety</button>
+   <div class="workspace-subnav" data-workspace-subnav="safety">
+     <div class="system-nav-group" role="group" aria-label="Safety and permissions">
+      <span>SAFETY &amp; PERMISSIONS</span>
+      <button type="button" data-workspace-panel-link="system-central-permissions-and-outbound-controls">Permissions &amp; outbound</button>
+      <button type="button" data-workspace-panel-link="system-global-emergency-stop">Emergency stop</button>
+      <button data-config-advanced="true" type="button" data-workspace-panel-link="system-offline-test-mode">Offline test mode</button>
+      <button type="button" data-workspace-panel-link="system-security-and-deployment">Security &amp; deployment</button>
+     </div>
+    </div>
+  </div>
+  <div class="primary-tab-group" data-primary-tab-group="system">
+   <button type="button" data-tab-button="system" aria-selected="false">System</button>
+   <div id="system-subnav" class="workspace-subnav" data-workspace-subnav="system" aria-label="System workspaces">
+     <div class="system-nav-group" role="group" aria-label="System configuration">
+      <span>SYSTEM CONFIGURATION</span>
+      <button type="button" data-workspace-panel-link="system-configuration-overview">Configuration overview</button>
+      <button type="button" data-config-advanced="true" data-workspace-panel-link="system-complete-supported-settings-inventory">Advanced settings</button>
+      <button type="button" data-workspace-panel-link="system-configuration-profiles">Configuration profiles</button>
+      <button type="button" data-workspace-panel-link="system-configuration-import-and-export">Import &amp; export</button>
+     </div>
+     <div class="system-nav-group" role="group" aria-label="Monitoring and maintenance">
+      <span>MONITORING &amp; MAINTENANCE</span>
+      <button type="button" data-workspace-panel-link="setup-wizard">Setup &amp; recovery</button>
+      <button type="button" data-workspace-panel-link="system-application-updates-and-migrations">Updates &amp; migrations</button>
+      <button data-config-advanced="true" type="button" data-workspace-panel-link="system-usage-and-performance-analytics">Usage &amp; analytics</button>
+      <button type="button" data-config-advanced="true" data-workspace-panel-link="system-capability-manager">Capability manager</button>
+      <button type="button" data-workspace-panel-link="system-diagnostics-and-troubleshooting">Diagnostics</button>
+      <button type="button" data-workspace-panel-link="system-backup-centre">Backup centre</button>
+     </div>
+    </div>
   </div>
  </div>
- <div class="workspace-subnav" data-workspace-subnav="companion">
-  <div class="system-nav-group" role="group" aria-label="Companion">
-   <span>COMPANION</span>
-   <button type="button" data-workspace-panel-link="personality-controls">Personality &amp; response style</button>
-   <button type="button" data-workspace-panel-link="character-identity">Character identity</button>
-   <button data-config-advanced="true" type="button" data-workspace-panel-link="prompt-laboratory">Prompt laboratory</button>
-   <button type="button" data-workspace-panel-link="viewer-profile-editor">Viewer profile editor</button>
-   <button data-config-advanced="true" type="button" data-workspace-panel-link="viewer-long-term-digests">Conversation digests</button>
-   <button data-config-advanced="true" type="button" data-workspace-panel-link="viewer-conversation-timeline">Conversation timeline</button>
-   <button type="button" data-workspace-panel-link="viewer-profile-facts">Profile facts &amp; provenance</button>
-   <button type="button" data-workspace-panel-link="viewer-continuity-interests">Curiosity &amp; open interests</button>
-  </div>
- </div>
- <div class="workspace-subnav" data-workspace-subnav="stream">
-  <div class="system-nav-group" role="group" aria-label="Stream">
-   <span>STREAM &amp; INTEGRATIONS</span>
-   <button type="button" data-workspace-panel-link="system-connection-settings">Connections — Streamer.bot &amp; OBS</button>
-   <button type="button" data-workspace-panel-link="streamerbot-event-settings">Events &amp; reactions</button>
-   <button data-config-advanced="true" type="button" data-workspace-panel-link="streamerbot-guarded-actions">Guarded actions</button>
-   <button data-config-advanced="true" type="button" data-workspace-panel-link="streamerbot-discovery">Commands &amp; triggers</button>
-   <button type="button" data-workspace-panel-link="system-event-category-visibility">Event categories</button>
-  </div>
- </div>
- <div class="workspace-subnav" data-workspace-subnav="models">
-  <div class="system-nav-group" role="group" aria-label="Models and hardware">
-   <span>MODELS &amp; HARDWARE</span>
-   <button type="button" data-workspace-panel-link="model-download-url">Download from URL</button>
-   <button type="button" data-workspace-panel-link="model-repository-browser">Browse repositories</button>
-   <button type="button" data-workspace-panel-link="model-library-workspace">Downloaded models</button>
-   <button data-config-advanced="true" type="button" data-workspace-panel-link="model-inference-overrides">Model inference overrides</button>
-   <button type="button" data-workspace-panel-link="system-hardware-and-inference-settings">Hardware &amp; inference settings</button>
-  </div>
- </div>
- <div class="workspace-subnav" data-workspace-subnav="safety">
-  <div class="system-nav-group" role="group" aria-label="Safety and permissions">
-   <span>SAFETY &amp; PERMISSIONS</span>
-   <button type="button" data-workspace-panel-link="system-central-permissions-and-outbound-controls">Permissions &amp; outbound</button>
-   <button type="button" data-workspace-panel-link="system-global-emergency-stop">Emergency stop</button>
-   <button data-config-advanced="true" type="button" data-workspace-panel-link="system-offline-test-mode">Offline test mode</button>
-   <button type="button" data-workspace-panel-link="system-security-and-deployment">Security &amp; deployment</button>
-  </div>
- </div>
- <div id="system-subnav" class="workspace-subnav" data-workspace-subnav="system" aria-label="System workspaces">
-  <div class="system-nav-group" role="group" aria-label="System configuration">
-   <span>SYSTEM CONFIGURATION</span>
-   <button type="button" data-workspace-panel-link="system-configuration-overview">Configuration overview</button>
-   <button type="button" data-config-advanced="true" data-workspace-panel-link="system-complete-supported-settings-inventory">Advanced settings</button>
-   <button type="button" data-workspace-panel-link="system-configuration-profiles">Configuration profiles</button>
-   <button type="button" data-workspace-panel-link="system-configuration-import-and-export">Import &amp; export</button>
-  </div>
-  <div class="system-nav-group" role="group" aria-label="Monitoring and maintenance">
-   <span>MONITORING &amp; MAINTENANCE</span>
-   <button type="button" data-workspace-panel-link="setup-wizard">Setup &amp; recovery</button>
-   <button type="button" data-workspace-panel-link="system-application-updates-and-migrations">Updates &amp; migrations</button>
-   <button data-config-advanced="true" type="button" data-workspace-panel-link="system-usage-and-performance-analytics">Usage &amp; analytics</button>
-   <button type="button" data-config-advanced="true" data-workspace-panel-link="system-capability-manager">Capability manager</button>
-   <button type="button" data-workspace-panel-link="system-diagnostics-and-troubleshooting">Diagnostics</button>
-   <button type="button" data-workspace-panel-link="system-backup-centre">Backup centre</button>
-  </div>
- </div>
- </nav>
+</nav>
 <section id="live-dashboard" class="card live-dashboard" data-tab-section="dashboard" hidden role="tabpanel" aria-labelledby="tab-dashboard" data-workspace-panel>
  <div class="live-dashboard-heading"><div><div class="configuration-overview-eyebrow">LOCALCAST AI / LIVE OPERATIONS</div><h2>Dashboard</h2><p class="muted">Live service health, bot activity, host GPU telemetry and a record of recent actions.</p></div><div class="row"><span id="dashboard-updated" class="muted">Waiting for first update…</span><button type="button" class="secondary" id="dashboard-refresh">Refresh</button></div></div>
  <div class="live-dashboard-status-grid">
