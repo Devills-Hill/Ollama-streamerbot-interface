@@ -1933,7 +1933,7 @@ async function previewConfigImport(){
  const packageData=JSON.parse($("config-transfer-json").value);
  const preview=await api("/api/v1/config/import",{method:"POST",body:JSON.stringify({action:"preview",package:packageData})});
  const summary=preview&&preview.summary;
- if(!summary||!Array.isArray(summary.changed_settings)||!summary.changed_settings.every(value=>typeof value==="string")||!Array.isArray(summary.changed_hardware)||!summary.changed_hardware.every(value=>typeof value==="string")||!Array.isArray(summary.restart_required)||!summary.restart_required.every(value=>typeof value==="string")||!summary.restart_dependency_services||typeof summary.restart_dependency_services!=="object"||Array.isArray(summary.restart_dependency_services)||Object.values(summary.restart_dependency_services).some(value=>typeof value!=="string")||typeof summary.requires_runtime_restart!=="boolean"||typeof summary.character_profile_changed!=="boolean"||typeof summary.model_parameters_changed!=="boolean"||preview.secret_fields_excluded!==true)throw new Error("The import preview response is incomplete or invalid.");
+ if(!summary||!Array.isArray(summary.changed_settings)||!summary.changed_settings.every(value=>typeof value==="string")||!Array.isArray(summary.changed_hardware)||!summary.changed_hardware.every(value=>typeof value==="string")||!Array.isArray(summary.restart_required)||!summary.restart_required.every(value=>typeof value==="string")||!summary.restart_dependency_services||typeof summary.restart_dependency_services!=="object"||Array.isArray(summary.restart_dependency_services)||Object.values(summary.restart_dependency_services).some(value=>typeof value!=="string")||typeof summary.requires_runtime_restart!=="boolean"||typeof summary.character_profile_changed!=="boolean"||typeof summary.model_parameters_changed!=="boolean"||preview.secret_fields_excluded!==true||typeof preview.base_fingerprint!=="string"||!/^[a-f0-9]{64}$/.test(preview.base_fingerprint))throw new Error("The import preview response is incomplete or invalid.");
  $("config-transfer-summary").textContent=
   "Changed settings: "+(summary.changed_settings.join(", ")||"none")+
   "\\nChanged hardware: "+(summary.changed_hardware.join(", ")||"none")+
@@ -1942,7 +1942,7 @@ async function previewConfigImport(){
   "\\nRestart/apply required: "+(summary.requires_runtime_restart?"YES":"No")+
   "\\nRestart keys: "+(summary.restart_required.join(", ")||"none")+
   "\\nAffected services: "+(Object.entries(summary.restart_dependency_services||{}).map(([key,service])=>key+" → "+service).join(", ")||"none")+"\\nSecret fields excluded: yes";
- return {packageData,summary};
+ return {packageData,summary,baseFingerprint:preview.base_fingerprint};
 }
 $("config-export").onclick=async()=>{
  try{const result=await api("/api/v1/config/export");if(!result||result.schema_version!==1||!result.settings||typeof result.settings!=="object"||!result.hardware||typeof result.hardware!=="object"||!result.character_profile||typeof result.character_profile!=="object"||!result.model_parameters||typeof result.model_parameters!=="object")throw new Error("The configuration export response is incomplete or invalid.");$("config-transfer-json").value=JSON.stringify(result,null,2);announceStatus("config-transfer-status","Secret-filtered configuration export ready.")}
@@ -1975,7 +1975,7 @@ $("config-apply").onclick=async()=>{
    return;
   }
   setConfigurationImportBusy(true);
-  const result=await api("/api/v1/config/import",{method:"POST",body:JSON.stringify({action:"apply",package:preview.packageData,confirmation})});
+  const result=await api("/api/v1/config/import",{method:"POST",body:JSON.stringify({action:"apply",package:preview.packageData,confirmation,base_fingerprint:preview.baseFingerprint})});
   if(!result||result.imported!==true||typeof result.safety_checkpoint!=="string"||!result.safety_checkpoint||typeof result.restart_required!=="boolean"||!result.summary||!Array.isArray(result.summary.changed_settings)||!Array.isArray(result.summary.changed_hardware)||typeof result.summary.character_profile_changed!=="boolean"||typeof result.summary.model_parameters_changed!=="boolean"||!result.summary.restart_dependency_services||typeof result.summary.restart_dependency_services!=="object"||Array.isArray(result.summary.restart_dependency_services)||Object.values(result.summary.restart_dependency_services).some(value=>typeof value!=="string"))throw new Error("The server response did not confirm a complete configuration import. Refresh configuration state before retrying.");
   announceStatus("config-transfer-status","Configuration imported. Safety backup: "+result.safety_checkpoint+". "+(result.restart_required?"Some changes require a separate manual apply/restart; no service was restarted automatically.":"No service restart is required."));
   $("config-transfer-summary").textContent=
