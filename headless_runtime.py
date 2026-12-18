@@ -909,8 +909,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         return classify_headless_event_category(event_type)
 
     @staticmethod
-    def _event_context_from_data(data: dict[str, Any] | None) -> str:
-        return extract_headless_event_context(data)
+    def _event_context_from_data(
+        data: dict[str, Any] | None, event_type: str = ""
+    ) -> str:
+        return extract_headless_event_context(data, event_type)
 
     @staticmethod
     def _scene_name_from_event(data: dict[str, Any]) -> str:
