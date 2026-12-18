@@ -1,3 +1,5 @@
+> December 18, 2026 V1.2 settings discovery and purpose-help audit: confirmed the shared settings search component is used across desktop and compact/mobile layouts, with a single search index and consistent result filtering/ranking/keyboard activation. All 48 supported settings now have plain-language purpose descriptions in the Advanced inventory; dedicated-owner settings link to their canonical editor rather than duplicating controls.
+
 > December 18, 2026 V1.2 dashboard implementation audit: confirmed the live dashboard exposes companion runtime state and activity, model readiness and current-session response telemetry, Streamer.bot WebSocket state, OBS verification detail/freshness, and host/GPU telemetry with stale/unavailable states. The Needs attention panel links reported conditions to their owning workspaces. This completes the dashboard implementation scope by source review; live-data/browser acceptance remains deferred.
 
 > December 18, 2026 V1.2 unsaved-draft protection: added a browser beforeunload guard backed by the shared pending-editor tracker. Reloading or closing the dashboard now triggers the browser's native leave warning when tracked configuration drafts are dirty or an editor save/import is still in progress. Existing workspace navigation warnings and import blocking are retained. Coverage of every editor remains an open audit item.
@@ -211,7 +213,7 @@
 - [x] Add contextual explanations and search synonyms to the canonical hardware/inference controls (tuning policy, backend mode, CPU threads, GPU layers, context size and parallel slots).
 - [x] Add contextual explanations and search synonyms to all per-model inference override controls, including explicit blank/inherit and next-inference behaviour. Remaining settings still need coverage.
 - [ ] Standardise help text for every user-facing setting:
-  - [ ] What the setting does, in plain language.
+  - [x] Provide a plain-language purpose description for every supported application setting in the Advanced inventory (48/48 keys); dedicated-owner settings remain read-only there and link to their canonical editor.
   - [x] When or why a user would change it is now supplied as structured, category-specific guidance with practical examples on Advanced settings cards.
   - [x] Its impact (performance, VRAM/RAM, privacy, output, safety or behaviour) is now supplied as structured metadata and displayed on each Advanced settings card.
   - [ ] When the change takes effect: immediately, next response, chatbot restart, inference-service recreation or full service restart.
@@ -259,7 +261,7 @@
 - [x] Route search results directly to the canonical editor and focus the relevant control where practical.
 - [x] Exclude hidden/disabled controls and deduplicate search results by control identity. The supported-settings reference is reconciled to the backend's exact 48-key schema, and navigation/owner audits found no stale destinations or duplicate IDs.
 - [x] Implement keyboard navigation, clear focus states, screen-reader semantics and sensible empty/no-result states; accessibility acceptance remains deferred.
-- [ ] Keep search behaviour consistent across desktop and mobile layouts.
+- [x] Use one shared settings-search component and result index across desktop and mobile layouts, with the same filtering, ranking, keyboard navigation, advanced-mode visibility rules and result activation.
 
 ## 7. Actionable errors and diagnostics
 
