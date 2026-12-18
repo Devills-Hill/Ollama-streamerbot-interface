@@ -2372,17 +2372,31 @@ let profileEditorSelectedId="";
 $("profile-load").onclick=()=>loadSelectedProfile();
 $("profile-create").onclick=async()=>{
  if(profileJsonDraftDirty()&&!await window.LocalCastUI.confirmAction("Save current settings as a new profile? The unsaved JSON draft will be replaced; the profile name will be used."))return;
+ const previousIds=new Set(Array.from($("profile-select").options,option=>option.value).filter(Boolean));
  setProfileOperationBusy(true);
+ let requestSubmitted=false,createdId="",operationError="";
  try{
+  requestSubmitted=true;
   const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"create",name:$("profile-name").value})});
   if(!result?.profile?.id)throw new Error("The server did not confirm the new profile ID.");
-  profileEditorSelectedId=result.profile.id;
-  await refreshProfiles({discard:true});$("profile-select").value=result.profile.id;
-  const loaded=await loadSelectedProfile({discard:true});
-  if(!loaded)throw new Error("The profile was created, but its saved contents could not be reloaded.");
-  announceStatus("profiles-status","New profile saved from current settings. It is not applied separately; current settings were already the source.");
- }catch(error){announceStatus("profiles-status","Could not save new profile: "+error.message)}
+  createdId=result.profile.id;
+ }catch(error){operationError=error.message}
  finally{setProfileOperationBusy(false)}
+ if(!requestSubmitted){announceStatus("profiles-status","Profile creation was not submitted: "+operationError+" No create request was sent.");return}
+ if(!createdId){
+  const refreshed=await refreshProfiles({preserveDraft:true});
+  if(!refreshed){announceStatus("profiles-status","Profile creation outcome is unknown: "+operationError+" The inventory refresh also failed. The editor draft was preserved; refresh profiles before retrying.");return}
+  const candidates=Array.from($("profile-select").options).filter(option=>option.value&&!previousIds.has(option.value));
+  announceStatus("profiles-status","Profile creation response was unconfirmed: "+operationError+(candidates.length?" Newly visible profile candidate(s): "+candidates.map(option=>option.textContent+" ("+option.value+")").join(", ")+". This inventory difference is not proof that this request created them; inspect before retrying.":" No new profile is visible in the refreshed list. Inspect the inventory before retrying.")+" The editor draft was preserved.");
+  return;
+ }
+ profileEditorSelectedId=createdId;
+ const refreshed=await refreshProfiles({discard:true});
+ if(!refreshed){announceStatus("profiles-status","The server confirmed profile creation (ID "+createdId+"), but the profile list could not be refreshed. Refresh profiles before continuing; current settings were the source and were not separately applied.");return}
+ $("profile-select").value=createdId;
+ const loaded=await loadSelectedProfile({discard:true});
+ if(!loaded){announceStatus("profiles-status","The server confirmed profile creation (ID "+createdId+"), but its saved contents could not be reloaded. Refresh the list and load the profile manually.");return}
+ announceStatus("profiles-status","New profile saved from current settings. It is not applied separately; current settings were already the source.");
 };
 $("profile-update").onclick=async()=>{
  const id=$("profile-select").value;if(!id){announceStatus("profiles-status","Select a profile first.");return}
@@ -2401,15 +2415,30 @@ $("profile-update").onclick=async()=>{
 $("profile-duplicate").onclick=async()=>{
  const id=$("profile-select").value;if(!id){announceStatus("profiles-status","Select a profile first.");return}
  if(profileEditorDirty()&&!await confirmProfileEditorDiscard("Duplicate the selected saved profile"))return;
+ const previousIds=new Set(Array.from($("profile-select").options,option=>option.value).filter(Boolean));
  setProfileOperationBusy(true);
+ let requestSubmitted=false,duplicateId="",operationError="";
  try{
+  requestSubmitted=true;
   const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"duplicate",profile_id:id,name:$("profile-name").value})});
   if(!result?.profile?.id)throw new Error("The server did not confirm the duplicated profile ID.");
-  profileEditorSelectedId=result.profile.id;await refreshProfiles({discard:true});$("profile-select").value=result.profile.id;
-  if(!await loadSelectedProfile({discard:true}))throw new Error("The duplicate was created, but its contents could not be reloaded.");
-  announceStatus("profiles-status","Profile duplicated. The duplicate is saved but not applied.");
- }catch(error){announceStatus("profiles-status","Could not duplicate profile: "+error.message)}
+  duplicateId=result.profile.id;
+ }catch(error){operationError=error.message}
  finally{setProfileOperationBusy(false)}
+ if(!requestSubmitted){announceStatus("profiles-status","Profile duplication was not submitted: "+operationError+" No duplicate request was sent.");return}
+ if(!duplicateId){
+  const refreshed=await refreshProfiles({preserveDraft:true});
+  if(!refreshed){announceStatus("profiles-status","Profile duplication outcome is unknown: "+operationError+" The inventory refresh also failed. Refresh profiles before retrying.");return}
+  const candidates=Array.from($("profile-select").options).filter(option=>option.value&&!previousIds.has(option.value));
+  announceStatus("profiles-status","Profile duplication response was unconfirmed: "+operationError+(candidates.length?" Newly visible profile candidate(s): "+candidates.map(option=>option.textContent+" ("+option.value+")").join(", ")+". This inventory difference is not proof that this request created them; inspect before retrying.":" No new profile is visible in the refreshed list. Inspect the inventory before retrying."));
+  return;
+ }
+ profileEditorSelectedId=duplicateId;
+ const refreshed=await refreshProfiles({discard:true});
+ if(!refreshed){announceStatus("profiles-status","The server confirmed duplication (ID "+duplicateId+"), but the profile list could not be refreshed. Refresh profiles before continuing; the duplicate has not been applied.");return}
+ $("profile-select").value=duplicateId;
+ if(!await loadSelectedProfile({discard:true})){announceStatus("profiles-status","The server confirmed duplication (ID "+duplicateId+"), but its contents could not be reloaded. Refresh the list and load it manually; the duplicate has not been applied.");return}
+ announceStatus("profiles-status","Profile duplicated. The duplicate is saved but not applied.");
 };
 $("profile-apply").onclick=async()=>{
  const id=$("profile-select").value;if(!id){announceStatus("profiles-status","Select a saved profile first.");return}
