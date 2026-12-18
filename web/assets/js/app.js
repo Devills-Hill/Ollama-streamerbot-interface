@@ -1965,6 +1965,7 @@ $("obs-config-save").onclick=async()=>{
   if(!settingsResult||settingsResult.saved!==true||!Array.isArray(settingsResult.changed_keys)||!["obs_websocket_host","obs_websocket_port"].every(key=>settingsResult.changed_keys.includes(key)))throw new Error("The server did not confirm both OBS host and port settings.");
   hostPortSaved=true;
   if(password!==""){
+   if(!savedObsConfig||!savedObsConfig.credential_revision)throw new Error("The saved OBS credential baseline is unavailable. Refresh OBS settings before replacing the password.");
    credentialSubmitted=true;
    const result=await api("/api/v1/obs/credentials",{method:"POST",body:JSON.stringify({password,expected_revision:savedObsConfig?.credential_revision})});
    if(!result||result.saved!==true||result.password_configured!==true)throw new Error("The credential endpoint did not confirm that a password is configured.");
@@ -1994,6 +1995,7 @@ $("obs-config-save").onclick=async()=>{
 };
 $("obs-config-clear").onclick=async()=>{
  if(obsConfigOperationBusy)return;
+ if(!savedObsConfig||!savedObsConfig.credential_revision){announceStatus("obs-config-status","The saved OBS credential baseline is unavailable. Refresh OBS settings before clearing the password.");return}
  if(!await window.LocalCastUI.confirmAction("Clear the saved OBS WebSocket password? OBS authentication may then fail if a password is required."))return;
  obsConfigOperationBusy=true;renderObsConfigOperationState();
  let clearSubmitted=false,clearAcknowledged=false;
