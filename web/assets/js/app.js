@@ -271,8 +271,19 @@ $("migration-apply").onclick=async()=>{
 $("update-backup").onclick=async()=>{
  const confirmation=window.prompt("Type CREATE PRE-UPDATE BACKUP to create and verify a pre-update checkpoint.");
  if(confirmation!=="CREATE PRE-UPDATE BACKUP")return;
- try{const result=await api("/api/v1/update/prepare",{method:"POST",body:JSON.stringify({confirmation})});announceStatus("update-status","Verified pre-update backup created: "+result.checkpoint.filename);await refreshUpdateStatus();await refreshBackups()}
- catch(error){announceStatus("update-status","Pre-update backup failed: "+error.message)}
+ let requestSubmitted=false;
+ try{
+  requestSubmitted=true;
+  const result=await api("/api/v1/update/prepare",{method:"POST",body:JSON.stringify({confirmation})});
+  if(!result?.checkpoint||typeof result.checkpoint.filename!=="string"||!result.checkpoint.filename)throw new Error("The server did not confirm the verified checkpoint filename.");
+  announceStatus("update-status","Verified pre-update backup created: "+result.checkpoint.filename);
+  await refreshUpdateStatus();await refreshBackups();
+ }catch(error){
+  if(requestSubmitted){
+   await refreshUpdateStatus();await refreshBackups({afterMutation:true});
+   announceStatus("update-status","Pre-update backup outcome is unconfirmed: "+error.message+" The server may have created and verified the checkpoint before the response failed. Update status and backup inventory have been refreshed, but inspect the listed backup and its contents before relying on it or retrying.");
+  }else announceStatus("update-status","Pre-update backup was not submitted: "+error.message+" No checkpoint creation was requested.");
+ }
 };
 let savedAnalyticsEnabled=null,analyticsLoading=false,analyticsSaving=false,analyticsDeleting=false;
 async function refreshAnalytics(){
@@ -2871,12 +2882,20 @@ $("backup-refresh").onclick=refreshBackups;
 $("backup-create").onclick=async()=>{
  if(backupRestoreInFlight||backupCreateInFlight){announceStatus("backup-status","Another backup operation is already in progress.");return}
  backupCreateInFlight=true;renderBackupMutationState();
- const button=$("backup-create");announceStatus("backup-status","Creating and verifying backup…");
+ let requestSubmitted=false;
+ announceStatus("backup-status","Creating and verifying backup…");
  try{
+  requestSubmitted=true;
   const result=await api("/api/v1/backups",{method:"POST",body:"{}"});
+  if(!result?.backup||typeof result.backup.filename!=="string"||!result.backup.filename)throw new Error("The server did not confirm the verified backup filename.");
   announceStatus("backup-status","Backup created: "+result.backup.filename);
   await refreshBackups({afterMutation:true});
- }catch(error){announceStatus("backup-status","Backup failed: "+error.message)}
+ }catch(error){
+  if(requestSubmitted){
+   await refreshBackups({afterMutation:true});
+   announceStatus("backup-status","Backup creation outcome is unconfirmed: "+error.message+" The server may have created and verified a backup before the response failed. The verified-backup inventory has been refreshed; inspect any candidate backup before relying on it or retrying.");
+  }else announceStatus("backup-status","Backup creation was not submitted: "+error.message+" No backup request was sent.");
+ }
  finally{backupCreateInFlight=false;renderBackupMutationState()}
 };
 async function initialiseDashboardAccess(){
