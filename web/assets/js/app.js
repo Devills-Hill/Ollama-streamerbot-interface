@@ -2887,7 +2887,7 @@ async function refreshBackups(options={}){
  try{
   const data=await api("/api/v1/backups");
   if(!data||!Array.isArray(data.backups)||data.backups.some(item=>!item||typeof item.filename!=="string"||!item.filename||!Number.isFinite(item.file_count)||!Number.isFinite(item.size_bytes)))throw new Error("The verified-backup response has an invalid shape.");
-  if(!data.backups.length){const empty=document.createElement("div");empty.className="empty-state";const message=document.createElement("p");message.className="muted";message.textContent="No verified backups yet. Create an application-data backup before changing settings, applying migrations or restoring older state. Model files are stored separately and are not included.";const create=document.createElement("button");create.type="button";create.textContent="Create application-data backup";create.setAttribute("aria-describedby","backup-status");create.disabled=backupCreateInFlight||backupRestoreInFlight||backupInspectInFlight;create.addEventListener("click",()=> $("backup-create")?.click());empty.append(message,create);root.replaceChildren(empty);announceStatus("backup-status","No verified backups yet. Create an application-data backup to establish your first recovery point.");return}
+  if(!data.backups.length){const empty=document.createElement("div");empty.className="empty-state";const message=document.createElement("p");message.className="muted";message.textContent="No verified backups yet. Create an application-data backup before changing settings, applying migrations or restoring older state. Model files are stored separately and are not included.";const create=document.createElement("button");create.type="button";create.textContent="Create application-data backup";create.setAttribute("aria-describedby","backup-status");create.disabled=backupCreateInFlight||backupRestoreInFlight||backupInspectInFlight;create.addEventListener("click",()=> $("backup-create")?.click());empty.append(message,create);root.replaceChildren(empty);announceStatus("backup-status","No verified backups yet. Create an application-data backup to establish your first recovery point.");return true}
   data.backups.forEach(item=>{
    const card=document.createElement("article");card.className="card";
    const title=document.createElement("strong");title.textContent=item.filename;card.appendChild(title);
@@ -2924,12 +2924,13 @@ async function refreshBackups(options={}){
      restore.disabled=true;announceStatus("backup-status","Creating safety checkpoint and restoring…");
      restoreRequestStarted=true;
      const result=await api("/api/v1/backups/restore",{method:"POST",body:JSON.stringify({filename:item.filename,confirmation:typed})});
-     announceStatus("backup-status","Restored "+result.restore.file_count+" files. Safety checkpoint: "+result.restore.safety_checkpoint+". Review settings, then start the chatbot runtime when ready.");
-     await refreshBackups({afterMutation:true});
+     if(!result?.restore||!Number.isFinite(result.restore.file_count)||typeof result.restore.safety_checkpoint!=="string"||!result.restore.safety_checkpoint)throw new Error("The server response did not confirm the restored file count and safety checkpoint.");
+     const inventoryRefreshed=await refreshBackups({afterMutation:true});
+     announceStatus("backup-status","Restore confirmed: "+result.restore.file_count+" files. Safety checkpoint: "+result.restore.safety_checkpoint+". "+(inventoryRefreshed?"The backup inventory is current. ":"The restore is confirmed, but the backup inventory could not be refreshed. ")+"Review active settings, then start the chatbot runtime when ready.");
     }catch(error){
      if(restoreRequestStarted){
-      await refreshBackups({afterMutation:true});
-      announceStatus("backup-status","Restore outcome is unconfirmed: "+error.message+" The server may have completed the restore before its response was lost. The backup list has been refreshed, but it cannot prove which application data is currently active. Inspect the active settings and runtime state before retrying; do not assume the restore failed.");
+      const inventoryRefreshed=await refreshBackups({afterMutation:true});
+      announceStatus("backup-status","Restore outcome is unconfirmed: "+error.message+" The server may have completed the restore before its response was lost. "+(inventoryRefreshed?"The backup inventory was refreshed, ":"The backup inventory could not be refreshed, ")+"but it cannot prove which application data is currently active. Inspect the active settings and runtime state before retrying; do not assume the restore failed.");
      }else announceStatus("backup-status","Restore could not be started: "+error.message);
     }
     finally{setBackupRestoreInFlight(false)}
@@ -2937,8 +2938,8 @@ async function refreshBackups(options={}){
    actions.append(inspect,restore);card.appendChild(actions);fragment.appendChild(card);
   });
   root.replaceChildren(fragment);
-  announceStatus("backup-status",data.backups.length+" verified backup(s).");
- }catch(error){announceStatus("backup-status",error.message+(hadPrevious?" The previous verified backup list remains displayed.":""))}
+  announceStatus("backup-status",data.backups.length+" verified backup(s).");return true;
+ }catch(error){announceStatus("backup-status",error.message+(hadPrevious?" The previous verified backup list remains displayed.":""));return false}
  finally{panel?.setAttribute("aria-busy",(backupRestoreInFlight||backupCreateInFlight||backupInspectInFlight)?"true":"false");if(refreshButton)refreshButton.disabled=backupRestoreInFlight||backupCreateInFlight||backupInspectInFlight}
 }
 const BACKUP_SCHEDULE_FIELDS={enabled:"backup-schedule-enabled",interval_hours:"backup-schedule-interval",retention_count:"backup-schedule-retention"};
@@ -3023,12 +3024,12 @@ $("backup-create").onclick=async()=>{
   requestSubmitted=true;
   const result=await api("/api/v1/backups",{method:"POST",body:"{}"});
   if(!result?.backup||typeof result.backup.filename!=="string"||!result.backup.filename)throw new Error("The server did not confirm the verified backup filename.");
-  announceStatus("backup-status","Backup created: "+result.backup.filename);
-  await refreshBackups({afterMutation:true});
+  const inventoryRefreshed=await refreshBackups({afterMutation:true});
+  announceStatus("backup-status","Backup creation confirmed: "+result.backup.filename+". "+(inventoryRefreshed?"The verified-backup inventory is current.":"The backup was confirmed, but the inventory could not be refreshed; refresh before inspecting or relying on it."));
  }catch(error){
   if(requestSubmitted){
-   await refreshBackups({afterMutation:true});
-   announceStatus("backup-status","Backup creation outcome is unconfirmed: "+error.message+" The server may have created and verified a backup before the response failed. The verified-backup inventory has been refreshed; inspect any candidate backup before relying on it or retrying.");
+   const inventoryRefreshed=await refreshBackups({afterMutation:true});
+   announceStatus("backup-status","Backup creation outcome is unconfirmed: "+error.message+" The server may have created and verified a backup before the response failed. "+(inventoryRefreshed?"The verified-backup inventory was refreshed; ":"The verified-backup inventory could not be refreshed; ")+"inspect any candidate backup before relying on it or retrying.");
   }else announceStatus("backup-status","Backup creation was not submitted: "+error.message+" No backup request was sent.");
  }
  finally{backupCreateInFlight=false;renderBackupMutationState()}
