@@ -2227,7 +2227,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.request_host_is_local():
             self.send_json(421, {"error": "Request Host must be a local address"})
             return
-        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/remove", "/api/v1/models/partials/cleanup", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/backups/schedule", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/hardware/apply", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset", "/api/v1/settings/bulk", "/api/v1/analytics", "/api/v1/update/prepare", "/api/v1/character/profile", "/api/v1/character/profile/restore", "/api/v1/character/profiles", "/api/v1/security/token/rotate", "/api/v1/security/network-allowlist", "/api/v1/migrations/apply", "/api/v1/models/parameters", "/api/v1/obs/credentials", "/api/v1/obs/test", "/api/v1/obs/reconcile"}:
+        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/remove", "/api/v1/models/partials/cleanup", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/backups/schedule", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/hardware/apply", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset", "/api/v1/settings/bulk", "/api/v1/permissions/save", "/api/v1/analytics", "/api/v1/update/prepare", "/api/v1/character/profile", "/api/v1/character/profile/restore", "/api/v1/character/profiles", "/api/v1/security/token/rotate", "/api/v1/security/network-allowlist", "/api/v1/migrations/apply", "/api/v1/models/parameters", "/api/v1/obs/credentials", "/api/v1/obs/test", "/api/v1/obs/reconcile"}:
             self.send_json(404, {"error": "Unknown API endpoint"})
             return
         if not self.authorized():
@@ -3105,6 +3105,32 @@ class Handler(BaseHTTPRequestHandler):
                 continuity = save_character_continuity({"interests": []})
                 append_audit_event("character_continuity_reset")
                 self.send_json(200, {"reset": True, "continuity": continuity})
+                return
+            if self.path == "/api/v1/permissions/save":
+                permission_keys = {
+                    "chat_output_enabled", "event_reactions_enabled", "action_execution_enabled",
+                    "proactive_enabled", "viewer_memory_enabled", "stream_memory_enabled",
+                }
+                if (not isinstance(payload, dict) or set(payload) != {"permissions", "expected_permissions"}
+                        or not isinstance(payload["permissions"], dict)
+                        or not isinstance(payload["expected_permissions"], dict)
+                        or set(payload["permissions"]) != permission_keys
+                        or set(payload["expected_permissions"]) != permission_keys
+                        or any(not isinstance(value, bool) for value in payload["permissions"].values())
+                        or any(not isinstance(value, bool) for value in payload["expected_permissions"].values())):
+                    raise ValueError("Permission save requires exactly six boolean values and their saved baseline.")
+                with SETTINGS_LOCK:
+                    current = read_settings(strict=True)
+                    canonical = {key: current.get(key, SAFE_SETTINGS[key]) for key in permission_keys}
+                    if payload["expected_permissions"] != canonical:
+                        self.send_json(409, {
+                            "error": "Permission settings changed after this editor loaded them. Refresh permissions and review your draft before saving again."
+                        })
+                        return
+                    settings = validate_settings(payload["permissions"], current_settings=current)
+                    atomic_save_settings(settings)
+                append_audit_event("settings_updated", {"keys": sorted(permission_keys)})
+                self.send_json(200, {"saved": True, "settings": safe_settings()})
                 return
             # Merge and replace under one lock so concurrent partial updates cannot
             # overwrite one another's settings changes.
