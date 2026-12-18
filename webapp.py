@@ -368,7 +368,18 @@ def setting_user_help_info(key: str) -> dict:
     }
     group = next((name for name, keys in groups.items() if key in keys), None)
     impact, example = help_text.get(group, ("Changes the related application behaviour. Keep the current value unless you have a specific operational reason to adjust it.", "Change this when the behaviour described above does not match the way you want the companion to operate."))
-    return {"impact": impact, "example": example}
+    recommendations = {
+        "privacy": "Start with optional collection disabled and enable only the specific memory or analytics feature you intend to use; choose the shortest retention period that meets that purpose.",
+        "safety": "Keep public output, proactive messages and external actions disabled until each capability has been configured and deliberately tested; retain Offline Test Mode during setup.",
+        "events": "Subscribe only to event types you actually use, keep duplicate filtering enabled, and start with conservative queue and temporary-memory limits.",
+        "inference": "Begin with the model's supported defaults and moderate context/output limits; increase them only when the workload needs them and available memory allows.",
+        "personality": "Start with the selected preset and moderate trait values; adjust one dimension at a time so changes remain understandable.",
+        "proactive": "Start with proactive output disabled or a low hourly cap and generous cooldowns; relax limits only if the stream benefits from more interruptions.",
+        "connections": "Use the known-good local/service endpoint and existing bot identity; change connection values only when the actual host or account changes.",
+        "output": "Keep the existing configured output platform unless you have verified that the runtime and destination use another platform.",
+    }
+    recommendation = recommendations.get(group, "Keep the current value unless you have a specific reason to change it; compare the effect against the runtime default before applying.")
+    return {"impact": impact, "example": example, "recommendation": recommendation}
 
 def settings_compatibility_warnings(
     settings: dict | None = None, hardware_snapshot: dict | None = None
@@ -595,6 +606,7 @@ def settings_inventory() -> list[dict]:
             "apply_description": apply_info["description"],
             "impact": user_help["impact"],
             "example": user_help["example"],
+            "recommendation": user_help["recommendation"],
             "read_only": key in setting_owners,
             "dedicated_tab": setting_owners.get(key, ("", ""))[0],
             "dedicated_label": setting_owners.get(key, ("", ""))[1],
