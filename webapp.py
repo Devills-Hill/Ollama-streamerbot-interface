@@ -1890,9 +1890,17 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/api/v1/security/network-allowlist":
             self.send_json(200, {"networks": read_allowed_networks(DATA_DIR), "client_ip": self.client_address[0]})
         elif self.path == "/api/v1/migrations/status":
-            self.send_json(200, migration_status(DATA_DIR))
+            # Do not expose an intermediate schema marker while migration
+            # application is creating its checkpoint or changing the layout.
+            with application_data_snapshot_lock():
+                result = migration_status(DATA_DIR)
+            self.send_json(200, result)
         elif self.path == "/api/v1/update/status":
-            self.send_json(200, update_status(DATA_DIR))
+            # Backup inventory and migration schema must describe the same
+            # application-data generation.
+            with application_data_snapshot_lock():
+                result = update_status(DATA_DIR)
+            self.send_json(200, result)
         elif self.path == "/api/v1/settings/inventory":
             self.send_json(200, {"settings": settings_inventory()})
         elif self.path == "/api/v1/configuration/overview":
