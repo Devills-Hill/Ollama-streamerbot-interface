@@ -1951,14 +1951,14 @@ function renderProfileEditorState(){
  $("profile-json").disabled=profileOperationBusy;
  $("profiles-refresh").disabled=profileOperationBusy;
  $("profile-load").disabled=profileOperationBusy||profileRefreshBusy||!$("profile-select").value;
- $("profile-create").disabled=profileOperationBusy;
- $("profile-update").disabled=profileOperationBusy||!$("profile-select").value;
- $("profile-duplicate").disabled=profileOperationBusy||!$("profile-select").value;
- $("profile-apply").disabled=profileOperationBusy||!$("profile-select").value;
- $("profile-delete").disabled=profileOperationBusy||!$("profile-select").value;
- $("profile-export").disabled=profileOperationBusy||!$("profile-select").value;
- $("profile-import").disabled=profileOperationBusy||!$("profile-json").value.trim();
- $("profile-create-template").disabled=profileOperationBusy;
+ $("profile-create").disabled=profileOperationBusy||profileRefreshBusy;
+ $("profile-update").disabled=profileOperationBusy||profileRefreshBusy||!$("profile-select").value;
+ $("profile-duplicate").disabled=profileOperationBusy||profileRefreshBusy||!$("profile-select").value;
+ $("profile-apply").disabled=profileOperationBusy||profileRefreshBusy||!$("profile-select").value;
+ $("profile-delete").disabled=profileOperationBusy||profileRefreshBusy||!$("profile-select").value;
+ $("profile-export").disabled=profileOperationBusy||profileRefreshBusy||!$("profile-select").value;
+ $("profile-import").disabled=profileOperationBusy||profileRefreshBusy||!$("profile-json").value.trim();
+ $("profile-create-template").disabled=profileOperationBusy||profileRefreshBusy;
  $("profiles-edit-state").textContent=!profileEditorHasLoaded&&!$("profile-select").value
   ?"New profile draft. Save current settings as a new profile or import the JSON draft to create a saved profile."
   :dirty
@@ -1989,7 +1989,7 @@ async function refreshProfiles({discard=false,preserveDraft=false}={}){
  const select=$("profile-select"),previous=select.value,shouldReloadDraft=profileEditorDirty()&&!discard&&!preserveDraft;
  if(shouldReloadDraft){
   const confirmed=await confirmProfileEditorDiscard("Refresh the saved profile list");
-  if(!confirmed)return false;
+  if(!confirmed){profileRefreshBusy=false;renderProfileEditorState();return false;}
  }
  try{
   const result=await api("/api/v1/profiles");
