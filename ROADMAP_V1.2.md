@@ -682,6 +682,7 @@
 - [x] Provide actionable empty states for model inventory/search, host GPU inventory, event subscriptions and diagnostics.
 - [ ] Extend the same empty-state pattern to remaining profile, backup, analytics and maintenance lists.
   - [x] Update & migrations now explain the no-pending-migrations, no-verified-backup and no-installed-release-notes states, including appropriate next steps and the model-volume boundary; other maintenance-list empty states remain open.
+  - [x] Saved configuration profiles now tailor their empty-state actions to the actual template inventory: the template path is offered only when built-in templates exist, while profile creation and JSON import remain available. Template refresh also re-renders the empty state so it cannot advertise an unavailable action.
   - [x] Repair the dashboard bootstrap-blocking JavaScript syntax error in the diagnostics response validation; split nested validation into explicit checks and refresh the app asset cache key. All seven dashboard JavaScript files pass parser checks; browser/runtime verification remains open.
 
 ## 4. Save, apply and runtime state clarity
