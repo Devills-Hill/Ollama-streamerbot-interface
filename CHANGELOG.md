@@ -1,3 +1,5 @@
+- V1.2: Saved-profile empty states now offer the built-in-template route only when templates are actually available. The explanation and actions refresh with the template inventory, while save-current-settings and JSON import remain usable when no templates are installed.
+
 ## 2026-12-19 — Configuration transfer draft tracking
 
 - V1.2: Setup completion now performs persisted readiness checks and writes the completed marker within one application-data snapshot lock. Live runtime, inference and Streamer.bot connectivity probes are sampled before acquiring the store lock, so slow external checks cannot block application-data writers. This closes the gap where a concurrent configuration change could invalidate setup readiness between preflight and commit. Setup reopen uses the same coordinated lock.
