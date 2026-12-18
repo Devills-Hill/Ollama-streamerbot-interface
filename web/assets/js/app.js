@@ -1172,8 +1172,22 @@ function pendingConfigurationEditorEdits(){
  add("Per-model inference overrides",window.LocalCastModelManager.hasPendingEdits());
  add("Automatic backup schedule",backupScheduleDirty());
  const activeSaveButtons=Array.from(document.querySelectorAll("[data-saving='true']"));
- add("An editor save is still in progress",activeSaveButtons.length>0||modelIdentifierSaving||inferenceTimeoutSaving||personalitySaveBusy||streamEventSaveBusy||streamBehaviourSaveBusy||actionSettingsSaveBusy||profileOperationBusy||backupScheduleLoading||backupScheduleSaving||advancedSettingsSaving);
+ add("An editor save or configuration import is still in progress",configurationImportBusy||activeSaveButtons.length>0||modelIdentifierSaving||inferenceTimeoutSaving||personalitySaveBusy||streamEventSaveBusy||streamBehaviourSaveBusy||actionSettingsSaveBusy||profileOperationBusy||backupScheduleLoading||backupScheduleSaving||advancedSettingsSaving);
  return pending;
+}
+let configurationImportBusy=false;
+function setConfigurationImportBusy(busy){
+ configurationImportBusy=busy;
+ document.querySelectorAll("[data-workspace-panel] input,[data-workspace-panel] select,[data-workspace-panel] textarea,[data-workspace-panel] button").forEach(control=>{
+  if(control.id==="emergency-stop-toggle")return;
+  if(busy){
+   if(!control.hasAttribute("data-import-disabled-state"))control.setAttribute("data-import-disabled-state",control.disabled?"true":"false");
+   control.disabled=true;
+  }else if(control.hasAttribute("data-import-disabled-state")){
+   control.disabled=control.getAttribute("data-import-disabled-state")==="true";
+   control.removeAttribute("data-import-disabled-state");
+  }
+ });
 }
 async function previewConfigImport(){
  const packageData=JSON.parse($("config-transfer-json").value);
@@ -1215,6 +1229,12 @@ $("config-apply").onclick=async()=>{
   if(!await window.LocalCastUI.confirmAction(impact))return;
   const confirmation=window.prompt("Type IMPORT CONFIGURATION to confirm.");
   if(confirmation!=="IMPORT CONFIGURATION")return;
+  const finalPending=pendingConfigurationEditorEdits();
+  if(finalPending.length){
+   announceStatus("config-transfer-status","Import cancelled because editor state changed during confirmation: "+finalPending.join(", ")+". Save or discard those changes, then preview again. No configuration was changed.");
+   return;
+  }
+  setConfigurationImportBusy(true);
   const result=await api("/api/v1/config/import",{method:"POST",body:JSON.stringify({action:"apply",package:preview.packageData,confirmation})});
   if(!result||result.imported!==true||typeof result.safety_checkpoint!=="string"||!result.safety_checkpoint||typeof result.restart_required!=="boolean"||!result.summary||!Array.isArray(result.summary.changed_settings)||!Array.isArray(result.summary.changed_hardware)||typeof result.summary.character_profile_changed!=="boolean"||typeof result.summary.model_parameters_changed!=="boolean")throw new Error("The server response did not confirm a complete configuration import. Refresh configuration state before retrying.");
   announceStatus("config-transfer-status","Configuration imported. Safety backup: "+result.safety_checkpoint+". "+(result.restart_required?"Some changes require a separate manual apply/restart; no service was restarted automatically.":"No service restart is required."));
@@ -1233,6 +1253,7 @@ $("config-apply").onclick=async()=>{
   }
   const reconciliation=[
    ["Hardware & inference",refreshHardware({allowPending:true})],
+   ["OBS connection",refreshObsConfig({discard:true})],
    ["Central permissions",refreshPermissions({discard:true})],
    ["Character profile",refreshCharacterProfile({discard:true})],
    ["Per-model inference overrides",refreshModelParameters({discard:true})],
@@ -1247,6 +1268,7 @@ $("config-apply").onclick=async()=>{
    announceStatus("config-transfer-status","Configuration imported and all affected editor refreshes were confirmed. Review hardware, model overrides and diagnostics before applying any separately required restart.");
   }
  }catch(error){announceStatus("config-transfer-status","Import failed or could not be confirmed: "+error.message)}
+ finally{setConfigurationImportBusy(false)}
 };
 async function refreshGpuTelemetry(){
  if(!hasDashboardSession()||$("dashboard").classList.contains("hidden"))return;
