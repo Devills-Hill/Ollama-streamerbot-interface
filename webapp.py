@@ -2397,8 +2397,18 @@ class Handler(BaseHTTPRequestHandler):
                         self.send_json(201, result); return
                 raise ValueError("Saved character action payload is invalid.")
             if self.path == "/api/v1/character/profile":
+                if (not isinstance(payload, dict) or set(payload) != {"profile", "expected_profile"}
+                        or not isinstance(payload["profile"], dict)
+                        or not isinstance(payload["expected_profile"], dict)):
+                    raise ValueError("Character profile save requires the desired profile and its saved baseline.")
                 with SETTINGS_LOCK:
-                    result = save_character_profile(DATA_DIR, payload)
+                    current_profile = read_character_profile(DATA_DIR)
+                    if payload["expected_profile"] != current_profile:
+                        self.send_json(409, {
+                            "error": "The active character profile changed after this editor loaded it. No changes were saved; reload the active profile and review your draft before trying again."
+                        })
+                        return
+                    result = save_character_profile(DATA_DIR, payload["profile"])
                 append_audit_event("character_profile_saved", {"name": result["profile"]["name"], "version_count": len(result["versions"])})
                 self.send_json(200, result)
                 return
