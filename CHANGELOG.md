@@ -1,4 +1,7 @@
 ### Changed
+- V1.2: Curiosity-card editor saves now preserve edits made during an in-flight request and prevent overlapping save, refresh and reset operations.
+
+### Changed
 - V1.2: Hardened viewer-note saves against in-flight edits and refresh races. The editor now preserves newer changes, tracks only the submitted snapshot as saved, and prevents overlapping saves from being mistaken for completion.
 
 ## Unreleased — V1.2 development
