@@ -1,3 +1,5 @@
+- V1.2: Capability Manager empty-state guidance now distinguishes successful Streamer.bot name discovery from the absence of registered capability manifests. Discovered names are shown with a targeted manifest/compatibility next step; an actually empty discovery result retains safe connection-check guidance.
+
 - V1.2: Saved-profile empty states now offer the built-in-template route only when templates are actually available. The explanation and actions refresh with the template inventory, while save-current-settings and JSON import remain usable when no templates are installed.
 
 ## 2026-12-19 — Configuration transfer draft tracking
