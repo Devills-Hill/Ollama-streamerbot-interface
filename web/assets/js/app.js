@@ -153,7 +153,7 @@ function renderNetworkAllowlistState(message){
  $("network-allowlist-save").disabled=busy||!dirty;
  $("network-allowlist-refresh").disabled=busy;
  $("network-allowlist-refresh").textContent=dirty?"Discard edits & refresh":"Refresh saved allowlist";
- $("system-network-allowlist")?.setAttribute("aria-busy",String(busy));
+ $("system-security-and-deployment")?.setAttribute("aria-busy",String(busy));
  if(message)announceStatus("network-allowlist-status",message);
  else if(busy)announceStatus("network-allowlist-status",networkAllowlistSaveBusy?"Applying network allowlist…":"Loading saved network allowlist…");
  else if(dirty)announceStatus("network-allowlist-status","Unsaved network allowlist edits. Refresh will ask before discarding them.");
