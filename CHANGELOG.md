@@ -1,5 +1,9 @@
 ## Unreleased — V1.2 development
 
+- Improved mobile workspace navigation readability and touch usability with larger labels, 44px minimum destinations and a more generous scroll area. Full responsive acceptance remains deferred.
+
+## Unreleased — V1.2 development
+
 - Audited all 33 workspace navigation destinations and panels: all targets resolve, all panels are linked, and no duplicate navigation targets or HTML IDs remain. Canonical settings ownership and narrow-screen usability remain separate work items. Static source review only.
 
 ## Unreleased — V1.2 development
