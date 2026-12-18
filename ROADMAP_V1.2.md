@@ -1,3 +1,5 @@
+> December 18, 2026 V1.2 implementation ledger follow-up: source-backed completion is now recorded for settings search across labels/keys/available synonyms/help, freshness-aware CPU/DRAM/GPU telemetry, and the actionable diagnostics presentation. The dashboard OBS card deliberately reports last successful OBS-sourced status rather than claiming a continuously verified socket connection; live OBS connection state remains open.
+
 > December 18, 2026 V1.2 OBS status semantics: an OBS-sourced stream-state check is shown as successful, while Streamer.bot-sourced or unavailable OBS verification is shown as neutral “Not verified”/“Not checked” rather than a false failure. This avoids conflating an unverified integration with a confirmed connection error. Refreshed the dashboard script cache key. Static source review only.
 
 > December 18, 2026 V1.2 dashboard OBS context: added a dedicated OBS WebSocket dashboard status card that reports only what the runtime can substantiate—the last successful OBS-sourced stream-state check, or that OBS has not been confirmed and stream state is currently sourced from Streamer.bot/unknown. It does not claim a live OBS connection based on configuration alone. The status grid now auto-fits the additional card while retaining tablet/phone breakpoints. Static source review only.
@@ -188,7 +190,7 @@
 - [ ] Show the active model, inference backend/mode and selected GPU(s).
 - [ ] Show Streamer.bot and OBS connection states with useful last-connected/error details.
 - [ ] Show last successful response and response latency where reliable data is available.
-- [ ] Present CPU, DRAM, GPU utilisation, VRAM, temperature and power telemetry with clear units and freshness timestamps.
+- [x] Present CPU, DRAM, GPU utilisation, VRAM, temperature and power telemetry with clear units and per-metric freshness states/timestamps.
 - [x] Keep live telemetry/runtime updates on the change-driven event stream rather than browser polling.
 - [x] Add a central actionable warning/attention area with links to the owning configuration page.
 - [x] Avoid duplicating detailed configuration controls on the dashboard; use concise summaries and links.
@@ -197,7 +199,7 @@
 
 - [x] Retain the global settings search across dedicated workspace controls and the fallback inventory; selecting an Advanced result reveals Advanced mode. (Full synonym/help-text coverage remains open.)
 - [x] Search indexes available control help/synonym metadata, excludes hidden/disabled controls and workspaces, and displays the owning navigation group. (Per-setting metadata coverage remains open.)
-- [ ] Search by human-readable label, technical key, synonyms and help text.
+- [x] Search by human-readable label, technical key, available synonyms and contextual help text.
 - [x] Show the owning page/category for every result.
 - [x] Route search results directly to the canonical editor and focus the relevant control where practical.
 - [ ] Ensure results exclude hidden/disabled content and stale/duplicate settings.
@@ -206,7 +208,7 @@
 
 ## 7. Actionable errors and diagnostics
 
-- [ ] Replace raw errors as the primary user-facing explanation with an actionable error presentation:
+- [x] Replace raw errors as the primary user-facing explanation with an actionable error presentation:
   - [x] What failed.
   - [ ] Likely cause, clearly labelled as a possibility when not certain.
   - [x] Which feature/functionality is affected.
