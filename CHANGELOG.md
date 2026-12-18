@@ -1,5 +1,9 @@
 ## December 18, 2026
 
+- V1.2: added an actionable empty state to the Prompt Laboratory when no saved drafts exist. It explains how to create a reusable draft, clarifies that saving does not apply live personality settings or send chat, and provides a shortcut to the draft-name field. Cache key: `20261218-153`. Static source review only; validation remains deferred.
+
+## December 18, 2026
+
 - V1.2: personality/response settings save feedback now compares the live editor against the submitted snapshot and explicitly identifies newer edits as unsaved rather than showing an unqualified saved message. Cache key: `20261218-152`. Static source review only; validation remains deferred.
 
 ## December 18, 2026
