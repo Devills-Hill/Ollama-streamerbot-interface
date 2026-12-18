@@ -2149,6 +2149,13 @@ async function refreshProfiles({discard=false,preserveDraft=false}={}){
   const fragment=document.createDocumentFragment(),empty=document.createElement("option");empty.value="";empty.textContent=result.profiles.length?"Choose a profile":"No saved profiles yet — save current settings as a new profile";fragment.appendChild(empty);
   result.profiles.forEach(item=>{const option=document.createElement("option");option.value=item.id;option.textContent=item.name+(item.active?" · active":"");fragment.appendChild(option)});
   select.replaceChildren(fragment);
+  const emptyState=$("profiles-empty-state");
+  if(emptyState){
+   emptyState.hidden=result.profiles.length>0;
+   emptyState.textContent=result.profiles.length
+    ?""
+    :"No saved profiles yet. Save the current configuration as a named profile, create one from a built-in template, or import a profile JSON file. Saving a profile creates a reusable snapshot; it does not apply or restart services.";
+  }
   if(result.profiles.some(item=>item.id===previous))select.value=previous;
   else if(previous){
    select.value="";profileEditorSelectedId="";
