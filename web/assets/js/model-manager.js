@@ -123,6 +123,7 @@ function readModelParameterEditor(){const values={};Object.entries(MODEL_PARAMET
 function normalizeModelParameters(value){if(!value||typeof value!=="object"||Array.isArray(value)||Object.values(value).some(item=>item!==null&&!Number.isFinite(item)))throw new Error("The model-parameter response has an invalid shape.");const parameters={};Object.keys(MODEL_PARAMETER_FIELDS).forEach(key=>{if(Object.hasOwn(value,key)&&value[key]!==null)parameters[key]=value[key]});return parameters}
 function validateModelParameterSnapshot(result,expectedModel){if(!result||typeof result!=="object"||(result.model!==null&&result.model!==undefined&&typeof result.model!=="string"))throw new Error("The model-parameter response is incomplete.");if((result.model||null)!==(expectedModel||null))throw new Error("The active model changed while saving. The response belongs to a different model; reload overrides before making further changes.");return normalizeModelParameters(result.parameters)}
 async function readBackModelParameters(expectedModel){const result=await api("/api/v1/models/parameters");const parameters=validateModelParameterSnapshot(result,expectedModel);return {model:result.model||null,parameters}}
+async function reconcileModelParameterConflict(expectedModel,operation){try{const canonical=await readBackModelParameters(expectedModel);modelParametersBaseline=canonical.parameters;modelParametersModel=canonical.model;renderModelParameterEditState("The "+operation+" was rejected because another editor changed these model overrides. The latest saved baseline was loaded; your current editor values were preserved. Review before retrying.");}catch(error){modelParametersBaseline=null;renderModelParameterEditState("The "+operation+" was rejected as stale, but the latest saved overrides could not be loaded: "+error.message+". Your editor values were preserved; refresh before saving or resetting.")}}
 function modelParametersDirty(){if(!modelParametersBaseline)return false;return JSON.stringify(readModelParameterEditor())!==JSON.stringify(modelParametersBaseline)}
 function renderModelParameterEditState(message){
  const dirty=modelParametersDirty(),save=$("model-parameters-save");
@@ -165,13 +166,14 @@ $("model-parameters-save").onclick=async()=>{
  let requestSubmitted=false;
  try{
   requestSubmitted=true;
-  const result=await api("/api/v1/models/parameters",{method:"POST",body:JSON.stringify({model:submittedModel,parameters:params})});
+  const result=await api("/api/v1/models/parameters",{method:"POST",body:JSON.stringify({model:submittedModel,parameters:params,expected_parameters:modelParametersBaseline})});
   const saved=validateModelParameterSnapshot(result,submittedModel);
   if(JSON.stringify(saved)!==submitted)throw new Error("The save response did not match the submitted override values.");
   modelParametersBaseline=saved;modelParametersModel=result.model||null;
   if(submitted!==JSON.stringify(readModelParameterEditor())){renderModelParameterEditState("Save completed for the submitted values. Newer edits made during the save remain unsaved.");return}
   renderModelParameterEditState("Saved "+Object.keys(saved).length+" model override(s) for "+result.model+". Blank fields inherit global settings.");
  }catch(error){
+  if(error.status===409){await reconcileModelParameterConflict(submittedModel,"save");return}
   if(!requestSubmitted){renderModelParameterEditState("Model override save was not submitted: "+error.message);return}
   try{
    const canonical=await readBackModelParameters(submittedModel);
@@ -195,13 +197,14 @@ $("model-parameters-reset").onclick=async()=>{
  let requestSubmitted=false;
  try{
   requestSubmitted=true;
-  const result=await api("/api/v1/models/parameters",{method:"POST",body:JSON.stringify({model:submittedModel,parameters:{}})});
+  const result=await api("/api/v1/models/parameters",{method:"POST",body:JSON.stringify({model:submittedModel,parameters:{},expected_parameters:modelParametersBaseline})});
   const saved=validateModelParameterSnapshot(result,submittedModel);
   if(Object.keys(saved).length)throw new Error("The server response still contains model-specific overrides.");
   modelParametersBaseline={};modelParametersModel=result.model||null;
   Object.values(MODEL_PARAMETER_FIELDS).forEach(id=>{$(id).value=""});
   renderModelParameterEditState("Model-specific overrides cleared. The active model now inherits global inference defaults.");
  }catch(error){
+  if(error.status===409){await reconcileModelParameterConflict(submittedModel,"reset");return}
   if(!requestSubmitted){renderModelParameterEditState("Override reset was not submitted: "+error.message);return}
   try{
    const canonical=await readBackModelParameters(submittedModel);
