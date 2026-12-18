@@ -63,7 +63,7 @@ def reopen_setup(data_dir: Path) -> None:
 def build_setup_overview(
     data_dir: Path, settings: dict, llama: dict, streamerbot: dict,
     runtime: dict, capabilities: dict, hardware: dict | None = None,
-    obs: dict | None = None,
+    obs: dict | None = None, emergency_stop: bool = False,
 ) -> dict:
     data_dir = Path(data_dir)
     state = read_setup_state(data_dir)
@@ -129,11 +129,19 @@ def build_setup_overview(
     ]
     required_ready = all(step["state"] == "ready" for step in steps if step["required"])
     warnings = [step["detail"] for step in steps if step["required"] and step["state"] != "ready"]
+    live_blockers = list(warnings)
+    if settings.get("offline_mode") is True:
+        live_blockers.append("Offline Test Mode is enabled; disable it before allowing live outbound chat or actions.")
+    if emergency_stop:
+        live_blockers.append("Emergency stop is active; clear it in Safety → Emergency stop before enabling outbound effects.")
+    go_live_ready = required_ready and settings.get("offline_mode") is not True and not emergency_stop
     return {
         "existing_installation": existing,
         "completed": state.get("completed") is True,
         "completed_at": state.get("completed_at", ""),
         "required_ready": required_ready,
+        "go_live_ready": go_live_ready,
+        "live_blockers": live_blockers,
         "steps": steps,
         "warnings": warnings,
         "non_destructive": True,
