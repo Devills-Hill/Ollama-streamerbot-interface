@@ -2850,8 +2850,14 @@ class Handler(BaseHTTPRequestHandler):
                         append_audit_event("configuration_profile_applied", {"profile_id": profile_id, "changed_keys": summary["changed_keys"][:12]})
                         self.send_json(200, {"applied": True, "profile": profile["name"], "summary": summary})
                         return
-                    if action == "delete" and set(payload) == {"action", "profile_id", "confirmation"}:
+                    if action == "delete" and set(payload) == {"action", "profile_id", "confirmation", "expected_updated_at"}:
+                        if not isinstance(payload["expected_updated_at"], str) or not payload["expected_updated_at"]:
+                            raise ValueError("Profile deletion requires the saved profile revision.")
                         with SETTINGS_LOCK:
+                            current_profile = read_profile(DATA_DIR, profile_id)
+                            if current_profile.get("updated_at") != payload["expected_updated_at"]:
+                                self.send_json(409, {"error": "The selected saved profile changed after this list was loaded. It was not deleted; refresh profiles and review the latest version before trying again."})
+                                return
                             delete_profile(DATA_DIR, profile_id, payload["confirmation"])
                         append_audit_event("configuration_profile_deleted", {"profile_id": profile_id})
                         self.send_json(200, {"deleted": True, "profile_id": profile_id})
