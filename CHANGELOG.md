@@ -1,3 +1,9 @@
+## 2026-12-18 — Setup completion and reopen reconciliation
+
+- Setup completion/reopen now distinguish pre-submit failures from uncertain submitted mutations.
+- Uncertain outcomes refresh the canonical setup overview and compare the persisted completion state with the requested action; failed refresh leaves the outcome explicitly unknown.
+- Confirmed mutation and follow-up refresh failures are reported separately. Static source review only; live setup acceptance remains deferred.
+
 ## 2026-12-18 — Guarded-action save reconciliation
 
 - Reconciled uncertain allowlist/cooldown saves against canonical settings and preserved in-progress editor drafts.
