@@ -1279,7 +1279,9 @@ $("save-connection-settings").onclick=async()=>{
  streamerBotConnectionSaveError="";
  button.dataset.saving="true";button.disabled=true;
  announceStatus("connection-settings-status","Saving Streamer.bot connection settings…");
+ let saveRequestSubmitted=false;
  try{
+  saveRequestSubmitted=true;
   const result=await api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes,reset_keys:[]})});
   const expectedKeys=Object.keys(changes).sort();
   if(!result||result.saved!==true||!Array.isArray(result.changed_keys)||JSON.stringify([...result.changed_keys].sort())!==JSON.stringify(expectedKeys))throw new Error("The server did not confirm the exact Streamer.bot connection settings submitted.");
@@ -1288,8 +1290,24 @@ $("save-connection-settings").onclick=async()=>{
   announceStatus("connection-settings-status","Streamer.bot connection settings saved. The runtime will use them on its next connection/reconnect."+(newerEdits?" Changes made while the save was in progress remain unsaved; review the editor and save again when ready." :""));
   void refresh();
  }catch(error){
-  streamerBotConnectionSaveError="Streamer.bot settings could not be confirmed as saved: "+error.message+" Your editor values have been retained.";
-  announceStatus("connection-settings-status",streamerBotConnectionSaveError);
+  if(saveRequestSubmitted){
+   try{
+    const latest=await api("/api/v1/settings");
+    const settings=latest&&latest.settings;
+    if(!settings||typeof settings!=="object"||typeof settings.bot_login!=="string"||typeof settings.stream_url!=="string"||typeof settings.send_platform!=="string")throw new Error("The settings response did not contain all three connection values.");
+    const canonical=JSON.stringify({bot_login:settings.bot_login.trim(),stream_url:settings.stream_url.trim(),send_platform:settings.send_platform});
+    savedStreamerBotConnectionState=canonical;
+    streamerBotConnectionSaveError="The save response was not confirmed: "+error.message+" A fresh settings read completed; the editor was retained and compared with the current saved connection values. Review the saved-versus-editor state before retrying.";
+    announceStatus("connection-settings-status",streamerBotConnectionSaveError);
+   }catch(refreshError){
+    savedStreamerBotConnectionState=null;
+    streamerBotConnectionSaveError="Streamer.bot settings outcome is unknown: "+error.message+" The save request was submitted and the follow-up settings read failed ("+refreshError.message+"). Your editor values were retained; refresh settings before retrying.";
+    announceStatus("connection-settings-status",streamerBotConnectionSaveError);
+   }
+  }else{
+   streamerBotConnectionSaveError="Streamer.bot settings were not submitted: "+error.message+" Your editor values and previously verified saved baseline were retained.";
+   announceStatus("connection-settings-status",streamerBotConnectionSaveError);
+  }
  }finally{
   button.dataset.saving="false";
   updateStreamerBotConnectionEditState();
