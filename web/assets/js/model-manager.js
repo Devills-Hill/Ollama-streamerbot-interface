@@ -165,7 +165,7 @@ $("model-parameters-save").onclick=async()=>{
  let requestSubmitted=false;
  try{
   requestSubmitted=true;
-  const result=await api("/api/v1/models/parameters",{method:"POST",body:JSON.stringify({parameters:params})});
+  const result=await api("/api/v1/models/parameters",{method:"POST",body:JSON.stringify({model:submittedModel,parameters:params})});
   const saved=validateModelParameterSnapshot(result,submittedModel);
   if(JSON.stringify(saved)!==submitted)throw new Error("The save response did not match the submitted override values.");
   modelParametersBaseline=saved;modelParametersModel=result.model||null;
@@ -195,7 +195,7 @@ $("model-parameters-reset").onclick=async()=>{
  let requestSubmitted=false;
  try{
   requestSubmitted=true;
-  const result=await api("/api/v1/models/parameters",{method:"POST",body:JSON.stringify({parameters:{}})});
+  const result=await api("/api/v1/models/parameters",{method:"POST",body:JSON.stringify({model:submittedModel,parameters:{}})});
   const saved=validateModelParameterSnapshot(result,submittedModel);
   if(Object.keys(saved).length)throw new Error("The server response still contains model-specific overrides.");
   modelParametersBaseline={};modelParametersModel=result.model||null;
