@@ -2510,7 +2510,9 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/api/v1/analytics":
                 if not isinstance(payload, dict) or set(payload) != {"action", "confirmation"} or payload["action"] != "delete":
                     raise ValueError("Analytics request must explicitly request deletion.")
-                with USAGE_ANALYTICS_LOCK:
+                # Analytics is part of the application-data snapshot. Use
+                # the global store lock order shared by backup and restore.
+                with application_data_snapshot_lock():
                     delete_analytics(DATA_DIR, payload["confirmation"])
                 self.send_json(200, {"deleted": True})
                 return
