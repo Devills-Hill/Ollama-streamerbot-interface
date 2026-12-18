@@ -1,5 +1,7 @@
 ## 2026-12-19 — Configuration transfer draft tracking
 
+- V1.2: Configuration JSON export now holds the shared application-data snapshot lock while reading all four exported domains (settings, hardware, character profile and per-model parameters). Concurrent configuration writes/imports can no longer yield a mixed-generation export; secret filtering and read-only behaviour are unchanged.
+
 - V1.2: Saved configuration-profile export and preview now take a stable canonical read under `SETTINGS_LOCK`. Export copies one profile revision; preview captures the profile and all current configuration domains from one serialized generation, avoiding mixed/stale snapshots during concurrent profile edits or settings saves.
 
 - V1.2: Configuration import now holds the shared application-data snapshot lock across canonical snapshot capture, validation, fingerprint comparison, safety-checkpoint creation and multi-domain commit/rollback. This prevents backups from observing a partially imported configuration and coordinates import with other application-store writers using the established lock order.
