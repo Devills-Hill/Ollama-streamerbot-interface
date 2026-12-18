@@ -760,9 +760,28 @@ $("save-offline-mode").onclick=async()=>{
  }catch(error){offlineModeSaveError="Could not confirm Offline Test Mode save: "+error.message+" Your selection was retained.";}
  finally{offlineModeSaving=false;button.dataset.saving="false";updateOfflineModeSaveState()}
 };
-$("runtime-start").onclick=async()=>{try{await api("/api/v1/runtime/start",{method:"POST"});await refreshRuntime()}catch(e){$("notice").textContent=e.message}};
-$("runtime-stop").onclick=async()=>{try{await api("/api/v1/runtime/stop",{method:"POST"});await refreshRuntime()}catch(e){$("notice").textContent=e.message}};
-$("clear-stream-context").onclick=async()=>{try{await api("/api/v1/runtime/stream-context/clear",{method:"POST",body:"{}"});$("notice").textContent="Temporary conversation and stream context cleared.";await refreshRuntime()}catch(e){$("notice").textContent=e.message}};
+let runtimeControlBusy=false;
+function renderRuntimeControlState(message){
+ for(const id of ["runtime-start","runtime-stop","clear-stream-context"])$(id).disabled=runtimeControlBusy;
+ $("runtime-workspace")?.setAttribute("aria-busy",String(runtimeControlBusy));
+ if(message)announceStatus("runtime-control-status",message);
+}
+async function runRuntimeControl(label,operation,{success,refresh=true}={}){
+ if(runtimeControlBusy)return false;
+ runtimeControlBusy=true;renderRuntimeControlState(label+"…");
+ try{
+  const result=await operation();
+  if(refresh)await refreshRuntime();
+  renderRuntimeControlState(success||label+" completed.");
+  return result??true;
+ }catch(error){
+  renderRuntimeControlState(label+" failed: "+error.message);
+  return false;
+ }finally{runtimeControlBusy=false;renderRuntimeControlState()}
+}
+$("runtime-start").onclick=()=>runRuntimeControl("Starting companion runtime",()=>api("/api/v1/runtime/start",{method:"POST"}),{success:"Companion runtime start request completed; check runtime health for its current state."});
+$("runtime-stop").onclick=()=>runRuntimeControl("Stopping companion runtime",()=>api("/api/v1/runtime/stop",{method:"POST"}),{success:"Companion runtime stop request completed; check runtime health for its current state."});
+$("clear-stream-context").onclick=()=>runRuntimeControl("Clearing temporary conversation and stream context",()=>api("/api/v1/runtime/stream-context/clear",{method:"POST",body:"{}"}),{success:"Temporary conversation and stream context cleared."});
 const viewerFieldIds=["viewer-id","viewer-name","viewer-interests","viewer-jokes","viewer-preferences","viewer-relationship","viewer-moments"];
 let savedViewerEditorState=JSON.stringify(viewerFieldIds.map(id=>$(id).value));
 let savedViewerRecords={};
