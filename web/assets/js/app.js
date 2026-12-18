@@ -521,6 +521,7 @@ function updateInferenceTimeoutState(message){
 }
 $("model-id").addEventListener("input",()=>{modelIdentifierSaveError="";updateModelIdentifierState()});
 $("model-id-save").onclick=async()=>{
+ if(modelIdentifierSaving)return;
  const submitted=$("model-id").value.trim();
  if(submitted.length>200){updateModelIdentifierState("Model identifier must be 200 characters or fewer.");return}
  modelIdentifierSaveError="";modelIdentifierSaving=true;updateModelIdentifierState();
@@ -533,6 +534,7 @@ $("model-id-save").onclick=async()=>{
 };
 $("inference-timeout").addEventListener("input",()=>{inferenceTimeoutSaveError="";updateInferenceTimeoutState()});
 $("inference-timeout-save").onclick=async()=>{
+ if(inferenceTimeoutSaving)return;
  const submitted=Number($("inference-timeout").value);
  if(!Number.isInteger(submitted)||submitted<5||submitted>120){updateInferenceTimeoutState("Inference timeout must be a whole number from 5 to 120 seconds.");return}
  inferenceTimeoutSaveError="";inferenceTimeoutSaving=true;updateInferenceTimeoutState();
