@@ -2810,8 +2810,10 @@ $("backup-schedule-save").onclick=async()=>{
  const payload=readBackupScheduleEditor(),submitted=JSON.stringify(payload);
  if(!backupScheduleBaseline){renderBackupScheduleState("Load the saved backup schedule before saving.");return}
  if(backupScheduleLoading||backupScheduleSaving)return;
+ let saveRequestSubmitted=false;
  backupScheduleSaving=true;renderBackupScheduleState();
  try{
+  saveRequestSubmitted=true;
   const result=await api("/api/v1/backups/schedule",{method:"POST",body:JSON.stringify(payload)});
   const schedule=result&&result.schedule;
   if(result?.saved!==true||!schedule||schedule.enabled!==payload.enabled||schedule.interval_hours!==payload.interval_hours||schedule.retention_count!==payload.retention_count)throw new Error("The server did not confirm the requested schedule values. Reload to reconcile before retrying.");
@@ -2819,7 +2821,23 @@ $("backup-schedule-save").onclick=async()=>{
   if(submitted!==JSON.stringify(readBackupScheduleEditor())){renderBackupScheduleState("Schedule saved. Newer edits made during the save remain unsaved.");return}
   renderBackupScheduleState(schedule.enabled?"Saved · first automatic backup in "+schedule.interval_hours+" hours":"Saved · automatic backups disabled");
   refreshBackups().catch(()=>{});
- }catch(error){renderBackupScheduleState("Could not confirm backup schedule save: "+error.message+" Your editor contents were retained.")}
+ }catch(error){
+  if(saveRequestSubmitted){
+   backupScheduleBaseline=null;
+   renderBackupScheduleState("Backup schedule save is unconfirmed: "+error.message+" The server may have stored the submitted schedule. The editor is locked until the saved schedule is reloaded; do not assume the previous schedule remains active.");
+   try{
+    const current=await api("/api/v1/backups/schedule"),schedule=current&&current.schedule;
+    if(!schedule||typeof schedule.enabled!=="boolean"||!Number.isInteger(schedule.interval_hours)||![6,12,24,48,168].includes(schedule.interval_hours)||!Number.isInteger(schedule.retention_count)||![3,7,14,30,60].includes(schedule.retention_count)||(schedule.last_run_at!==null&&schedule.last_run_at!==undefined&&typeof schedule.last_run_at!=="string"))throw new Error("The schedule response did not contain valid saved values.");
+    backupScheduleBaseline={enabled:schedule.enabled,interval_hours:schedule.interval_hours,retention_count:schedule.retention_count};
+    $("backup-schedule-enabled").checked=schedule.enabled;
+    $("backup-schedule-interval").value=String(schedule.interval_hours);
+    $("backup-schedule-retention").value=String(schedule.retention_count);
+    renderBackupScheduleState("Reconciled from saved schedule: "+backupScheduleSummary(schedule));
+   }catch(refreshError){
+    renderBackupScheduleState("Backup schedule outcome remains unknown. Refresh the saved schedule before editing or retrying ("+refreshError.message+").");
+   }
+  }else renderBackupScheduleState("Backup schedule save was not submitted: "+error.message+" Your editor contents were retained; correct the issue before retrying.");
+ }
  finally{backupScheduleSaving=false;const current=$("backup-schedule-status").textContent;renderBackupScheduleState(current)}
 };
 $("backup-refresh").onclick=refreshBackups;
