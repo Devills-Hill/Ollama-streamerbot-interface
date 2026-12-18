@@ -808,9 +808,74 @@ MODEL_DOWNLOAD = {
     "status": "idle", "repo_id": "", "path": "", "downloaded": 0,
     "total": None, "error": "", "result": "",
 }
+MODEL_DOWNLOAD_STATE_FILE = DATA_DIR / "model-download-state.json"
 MODEL_DOWNLOAD_THREAD = None
 MODEL_DOWNLOAD_CANCEL = None
 MODEL_SELECTION_FILE = DATA_DIR / "model-selection.json"
+
+
+def _persist_model_download_locked() -> None:
+    """Atomically persist safe download metadata; never store credentials or worker state."""
+    if MODEL_DOWNLOAD_STATE_FILE.is_symlink():
+        raise OSError("model download state path must not be a symbolic link")
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    payload = {
+        key: MODEL_DOWNLOAD.get(key)
+        for key in ("status", "repo_id", "path", "downloaded", "total", "error", "result")
+    }
+    fd, temporary = tempfile.mkstemp(prefix=".model-download-state-", suffix=".tmp", dir=DATA_DIR)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            os.fchmod(handle.fileno(), 0o600)
+            json.dump(payload, handle, ensure_ascii=False)
+            handle.write("\\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, MODEL_DOWNLOAD_STATE_FILE)
+        os.chmod(MODEL_DOWNLOAD_STATE_FILE, 0o600)
+    except Exception:
+        try:
+            os.unlink(temporary)
+        except OSError:
+            pass
+        raise
+
+
+def _load_model_download_state() -> None:
+    """Restore the last safe snapshot and convert abandoned active jobs to interrupted."""
+    if MODEL_DOWNLOAD_STATE_FILE.is_symlink():
+        LOG.warning("Ignoring symbolic-link model download state file.")
+        return
+    try:
+        payload = json.loads(MODEL_DOWNLOAD_STATE_FILE.read_text(encoding="utf-8"))
+        allowed = {"idle", "downloading", "cancelling", "completed", "failed", "cancelled", "interrupted"}
+        if not isinstance(payload, dict) or payload.get("status") not in allowed:
+            raise ValueError("invalid download state shape")
+        repo_id, path = payload.get("repo_id", ""), payload.get("path", "")
+        downloaded, total = payload.get("downloaded", 0), payload.get("total")
+        error, result = payload.get("error", ""), payload.get("result", "")
+        if (not all(isinstance(value, str) for value in (repo_id, path, error, result))
+                or not isinstance(downloaded, int) or isinstance(downloaded, bool) or downloaded < 0
+                or (total is not None and (not isinstance(total, int) or isinstance(total, bool) or total < 0))):
+            raise ValueError("invalid download state fields")
+        MODEL_DOWNLOAD.update({
+            "status": payload["status"], "repo_id": repo_id[:256], "path": path[:1024],
+            "downloaded": downloaded, "total": total, "error": error[:300], "result": result[:1024],
+        })
+        if MODEL_DOWNLOAD["status"] in {"downloading", "cancelling"}:
+            MODEL_DOWNLOAD.update({
+                "status": "interrupted",
+                "error": "Backend restarted before the download finished. The source-bound partial file is retained; start the same download again to resume.",
+            })
+            with MODEL_DOWNLOAD_LOCK:
+                _persist_model_download_locked()
+    except FileNotFoundError:
+        return
+    except (OSError, ValueError, TypeError, json.JSONDecodeError) as exc:
+        LOG.warning("Could not restore model download state: %s", type(exc).__name__)
+
+
+_load_model_download_state()
 
 
 RUNTIME = None
@@ -1029,6 +1094,10 @@ def _mark_model_download_worker_exit() -> None:
                 "status": "failed",
                 "error": "Download worker exited before reporting a terminal result.",
             })
+        try:
+            _persist_model_download_locked()
+        except OSError as exc:
+            LOG.error("Could not persist terminal model download state: %s", type(exc).__name__)
 
 
 def _start_model_download_worker(worker, thread_name: str, cancel_event: threading.Event) -> None:
@@ -1096,6 +1165,12 @@ def start_model_download(payload: object) -> None:
             "status": "downloading", "repo_id": repo_id, "path": path,
             "downloaded": 0, "total": size, "error": "", "result": "",
         })
+        try:
+            _persist_model_download_locked()
+        except OSError as exc:
+            MODEL_DOWNLOAD.update({"status": "failed", "error": "Could not persist download recovery state; download was not started."})
+            MODEL_DOWNLOAD_CANCEL = None
+            raise RuntimeError("Could not save model download recovery state; no download was started.") from exc
 
     def progress(downloaded: int, total: int | None) -> None:
         with MODEL_DOWNLOAD_LOCK:
@@ -1176,6 +1251,12 @@ def start_model_download_url(payload: object) -> None:
         MODEL_DOWNLOAD_CANCEL = cancel_event
         MODEL_DOWNLOAD.update({"status":"downloading","repo_id":repo_id,"path":path,
                                "downloaded":0,"total":size,"error":"","result":""})
+        try:
+            _persist_model_download_locked()
+        except OSError as exc:
+            MODEL_DOWNLOAD.update({"status": "failed", "error": "Could not persist download recovery state; download was not started."})
+            MODEL_DOWNLOAD_CANCEL = None
+            raise RuntimeError("Could not save model download recovery state; no download was started.") from exc
     def progress(downloaded, total):
         with MODEL_DOWNLOAD_LOCK:
             MODEL_DOWNLOAD["downloaded"] = int(downloaded)
@@ -1203,6 +1284,10 @@ def cancel_model_download() -> None:
             raise RuntimeError("No model download is currently running.")
         MODEL_DOWNLOAD_CANCEL.set()
         MODEL_DOWNLOAD["status"] = "cancelling"
+        try:
+            _persist_model_download_locked()
+        except OSError as exc:
+            LOG.error("Could not persist model download cancellation state: %s", type(exc).__name__)
 
 
 def _append_audit_event_locked(event: str, metadata: dict | None = None) -> None:
