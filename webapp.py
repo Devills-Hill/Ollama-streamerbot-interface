@@ -2691,13 +2691,17 @@ class Handler(BaseHTTPRequestHandler):
                     runtime = RUNTIME
                 snapshot = runtime.snapshot() if runtime else {"running": False, "connected": False}
                 capabilities = runtime.capability_snapshot() if runtime else {"status": "disconnected", "capabilities": {}}
+                # Sample external/live readiness before locking persisted stores;
+                # never hold application-data locks across network or model probes.
+                inference_status = llama_check()
+                streamerbot_status = tcp_check(STREAMERBOT_HOST, STREAMERBOT_PORT)
                 # Read persisted readiness and commit the setup-state transition
                 # under the same application snapshot lock. A settings, hardware,
                 # profile or safety change cannot slip between preflight and commit.
                 with application_data_snapshot_lock():
                     overview = build_setup_overview(
-                        DATA_DIR, safe_settings(), llama_check(),
-                        tcp_check(STREAMERBOT_HOST, STREAMERBOT_PORT), snapshot, capabilities,
+                        DATA_DIR, safe_settings(), inference_status,
+                        streamerbot_status, snapshot, capabilities,
                         hardware=hardware_dashboard_snapshot(),
                         emergency_stop=emergency_stop_active(DATA_DIR),
                     )
