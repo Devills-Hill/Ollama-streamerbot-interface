@@ -575,6 +575,11 @@ def settings_inventory() -> list[dict]:
             "minimum": SETTING_BOUNDS.get(key, (None, None))[0],
             "maximum": SETTING_BOUNDS.get(key, (None, None))[1],
             "restart_required": key in SETTING_RESTART_KEYS,
+            "restart_service": (
+                "llama.cpp inference service" if key == "model" else
+                "chatbot runtime" if key in {"bot_login", "stream_url", "stream_events_json"} else
+                ""
+            ),
             "apply_mode": apply_info["mode"],
             "apply_description": apply_info["description"],
             "impact": user_help["impact"],
