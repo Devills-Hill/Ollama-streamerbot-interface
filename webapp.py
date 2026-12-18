@@ -2797,11 +2797,13 @@ class Handler(BaseHTTPRequestHandler):
                         "Runtime reply requires message and optional viewer ID/name with PP measurement and command type."
                     )
                 command_context = None
-                if "command_type" in payload:
-                    if (payload["command_type"] != "pp_rng_joke"
-                            or "viewer_name" not in payload
-                            or "pp_measurement" not in payload):
-                        raise ValueError("Unsupported structured command type or missing PP command fields.")
+                if "command_type" in payload and payload["command_type"] != "pp_rng_joke":
+                    raise ValueError("Unsupported structured command type.")
+                # Older Streamer.bot action copies send the already-rolled PP
+                # measurement but predate the explicit command_type field. The
+                # validated measurement is itself the structured command marker:
+                # never send this legacy PP payload through the LLM.
+                if "pp_measurement" in payload:
                     command_context = {
                         "type": "pp_rng_joke",
                         "measurement": payload["pp_measurement"],
