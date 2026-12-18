@@ -2,6 +2,11 @@
 
 ## 2026-12-19
 
+- V1.2: Added stale-source protection to saved configuration-profile duplication. The dashboard submits the source profile's `updated_at` inventory revision; the backend compares it against a fresh read under `SETTINGS_LOCK` before copying the source. Stale duplication requests return HTTP 409 without creating a duplicate. The client blocks duplication when the revision is unavailable and retains its existing inventory-based uncertain-outcome reconciliation.
+
+
+## 2026-12-19
+
 - V1.2: Added stale-editor protection to saved configuration-profile updates. The dashboard submits the selected profile's `updated_at` inventory revision; the backend re-reads and compares it under `SETTINGS_LOCK` before replacing the saved snapshot. Stale requests return HTTP 409 without updating the profile. The client blocks updates when the revision is unavailable and retains its existing draft-preserving reconciliation path.
 
 
