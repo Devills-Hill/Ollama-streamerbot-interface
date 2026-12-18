@@ -1,3 +1,8 @@
+## December 18, 2026 — V1.2 proactive-message limit guidance
+
+- Clarified that setting the proactive hourly cap to `0` disables proactive messages; positive values are upper limits, not targets, and remain subject to context, quiet-period, cooldown and permission requirements.
+- No runtime setting semantics changed. Static source review only; UI and runtime behaviour validation remain deferred.
+
 ## December 18, 2026 — V1.2 event-reaction permission clarity
 
 - Added contextual guidance to each event's React configuration: the per-event choice does not bypass the global event-reaction and outbound-chat permissions in Safety → Permissions.
