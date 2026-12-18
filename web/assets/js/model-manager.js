@@ -179,6 +179,6 @@ async function setActiveModel(){
  return Object.freeze({
   configure, renderDownload: renderModelDownload, searchModels, startDirectUrlDownload,
   inspectModel, showSelectedModel, beginModelDownload, cancelModelDownload,
-  refreshModelParameters, hasPendingEdits:()=>modelParametersDirty()||modelParametersSaving||modelParametersLoading, refreshModelFiles, setActiveModel
+  refreshModelParameters, updateEditorState:()=>renderModelParameterEditState($("model-parameters-status").textContent), hasPendingEdits:()=>modelParametersDirty()||modelParametersSaving||modelParametersLoading, refreshModelFiles, setActiveModel
  });
 })();
