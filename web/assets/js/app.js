@@ -1329,7 +1329,7 @@ function renderObsConfigOperationState(){
  const busy=obsConfigOperationBusy;
  ["obs-websocket-host","obs-websocket-port","obs-websocket-password"].forEach(id=>$(id).disabled=busy);
  ["obs-config-refresh","obs-config-save","obs-config-clear","obs-config-test"].forEach(id=>$(id).disabled=busy);
- $("system-obs-configuration")?.setAttribute("aria-busy",String(busy));
+ document.querySelector(".obs-connection-settings")?.setAttribute("aria-busy",String(busy));
  if(!busy)updateObsConfigEditState();
 }
 async function refreshObsConfig({discard=false,afterOperation=false}={}){
