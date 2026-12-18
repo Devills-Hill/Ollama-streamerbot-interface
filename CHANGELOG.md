@@ -1,5 +1,10 @@
 ## 2026-12-19 — Configuration transfer draft tracking
 
+## 2026-12-19
+
+- V1.2: Routed Saved Character Library JSON imports through the shared mutation lifecycle. Import processing now participates in the global unsaved-change/navigation guard, disables the file input while the operation is active, and clears the selected file on completion or failure. This prevents navigation from silently abandoning an in-flight import and prevents duplicate file submissions.
+
+
 - Added the configuration import/export JSON editor to the shared pending-editor tracker so pasted or edited import packages trigger the same navigation and page-exit warning as other unsaved drafts.
 - Generated exports establish a clean editor baseline; confirmed imports and imports reconciled by canonical read-back also establish a clean baseline.
 - The import workflow excludes its own source package from the unrelated-editor guard, so a valid import is not blocked by the package it is intended to apply.
