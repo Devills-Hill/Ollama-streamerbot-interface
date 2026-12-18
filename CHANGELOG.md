@@ -1,5 +1,9 @@
 ## December 18, 2026
 
+- V1.2: Network allowlist save errors now distinguish pre-submission failures from uncertain responses after submission. The editor remains intact; post-submission guidance highlights possible server-side application and verifying the current client IP before retrying. Cache key: `20261218-161`. Static source review only; validation remains deferred.
+
+## December 18, 2026
+
 - V1.2: Viewer-note save failures now distinguish pre-submission errors from uncertain responses after the save request is sent. The editor is retained in both cases; refresh-before-retry guidance is specific to uncertain post-submission outcomes. Cache key: `20261218-160`. Static source review only; validation remains deferred.
 
 ## December 18, 2026
