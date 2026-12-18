@@ -2768,7 +2768,8 @@ class Handler(BaseHTTPRequestHandler):
                         return
                 if action in {"update", "duplicate", "preview", "apply", "export", "delete"}:
                     profile_id = payload.get("profile_id")
-                    profile = read_profile(DATA_DIR, profile_id)
+                    # Each supported action reads its canonical profile only after
+                    # acquiring the lock protecting that action's full operation.
                     if action == "export" and set(payload) == {"action", "profile_id"}:
                         # Keep the exported profile generation stable against
                         # concurrent profile edits and deletes.
