@@ -1326,6 +1326,7 @@ $("config-apply").onclick=async()=>{
    ["Central permissions",refreshPermissions({discard:true})],
    ["Character profile",refreshCharacterProfile({discard:true})],
    ["Per-model inference overrides",refreshModelParameters({discard:true})],
+   ["Saved configuration profiles",refreshProfiles()],
    ["Advanced settings inventory",refreshAdvancedSettings({allowPending:true})],
    ["Configuration overview",refreshConfigurationOverview()]
   ];
