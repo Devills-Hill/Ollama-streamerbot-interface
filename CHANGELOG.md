@@ -1,3 +1,9 @@
+## Unreleased — V1.2 profile and prompt mutation navigation guards
+
+- The shared in-progress operation guard now includes viewer-digest, character-library and Prompt Laboratory draft mutations, preventing workspace navigation while their state-changing requests are active.
+- Dashboard script cache key: `20261218-136`.
+- Static source review only; mutation/navigation race acceptance remains deferred.
+
 ## Unreleased — V1.2 analytics deletion/navigation coordination
 
 - The shared unsaved-change/in-progress operation guard now includes the analytics history deletion lock, preventing workspace navigation while destructive deletion and its cleanup are active.
