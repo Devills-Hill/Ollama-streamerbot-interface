@@ -2477,11 +2477,12 @@ async function refreshCharacterProfile({discard=false}={}){
 $("character-profile-refresh").onclick=()=>refreshCharacterProfile();
 $("character-profile-save").onclick=async()=>{
  const button=$("character-profile-save");if(button.dataset.saving==="true")return;
- const profile=characterProfileValue(),submittedSnapshot=JSON.stringify(profile);button.dataset.saving="true";updateCharacterProfileEditState();
+ if(!savedCharacterProfile||savedCharacterProfile==="__save_outcome_unknown__"){announceStatus("character-profile-status","The saved character baseline is unavailable. Reload the active profile before saving; your current editor draft remains visible.");return}
+ const profile=characterProfileValue(),submittedSnapshot=JSON.stringify(profile),expectedProfile=JSON.parse(savedCharacterProfile);button.dataset.saving="true";updateCharacterProfileEditState();
  let requestSubmitted=false,activeSaved=false;
  try{
   requestSubmitted=true;
-  const result=await api("/api/v1/character/profile",{method:"POST",body:JSON.stringify(profile)});
+  const result=await api("/api/v1/character/profile",{method:"POST",body:JSON.stringify({profile,expected_profile:expectedProfile})});
   if(!result||!Array.isArray(result.versions))throw new Error("The server response did not confirm the saved profile version history.");
   activeSaved=true;savedCharacterProfile=submittedSnapshot;
   const selected=$("character-library-select").value;
@@ -2495,7 +2496,10 @@ $("character-profile-save").onclick=async()=>{
   announceStatus("character-profile-status","Active character profile saved. Previous versions retained: "+result.versions.length+".");
  }catch(error){
   if(activeSaved)announceStatus("character-profile-status","Active profile was saved, but a follow-up step failed: "+error.message);
-  else if(requestSubmitted){
+  else if(requestSubmitted&&error.status===409){
+   savedCharacterProfile=null;
+   announceStatus("character-profile-status","The active character profile changed in another editor. This save was rejected before mutation; your current draft is preserved. Reload the active profile and review the latest saved version before reapplying your changes.");
+  }else if(requestSubmitted){
    savedCharacterProfile="__save_outcome_unknown__";
    announceStatus("character-profile-status","The profile save request was submitted, but its outcome could not be confirmed: "+error.message+" Your editor draft has been preserved. Reload the active profile to reconcile the saved version before retrying; do not assume the save failed.");
   }else announceStatus("character-profile-status","Character profile was not saved; no save request was submitted: "+error.message);
