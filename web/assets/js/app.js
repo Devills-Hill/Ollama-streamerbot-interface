@@ -979,7 +979,7 @@ $("save-offline-mode").onclick=async()=>{
  offlineModeSaveError="";offlineModeSaving=true;button.dataset.saving="true";updateOfflineModeSaveState();
  try{
   saveRequestSubmitted=true;
-  const result=await api("/api/v1/settings",{method:"POST",body:JSON.stringify({offline_mode:submitted})});
+  const result=await api("/api/v1/offline-mode/save",{method:"POST",body:JSON.stringify({enabled:submitted,expected_enabled:savedOfflineMode})});
   if(!result||result.saved!==true||!result.settings||result.settings.offline_mode!==submitted)throw new Error("The server did not confirm the requested Offline Test Mode value.");
   savedOfflineMode=submitted;
   updateOfflineModeSaveState(submitted?"ENABLED · all outbound chat suppressed":"Disabled · normal live safeguards apply");
@@ -989,7 +989,17 @@ $("save-offline-mode").onclick=async()=>{
   if(saveRequestSubmitted){
    savedOfflineMode=null;
    offlineModeSaveError="Offline Test Mode save was not confirmed: "+error.message+" The server may have saved the submitted value. The editor is locked until the saved setting is reloaded; do not assume the previous mode is still active.";
-   try{
+   if(error.status===409){
+    try{
+     const current=await api("/api/v1/settings");
+     if(!current?.settings||typeof current.settings.offline_mode!=="boolean")throw new Error("The settings response did not include a valid offline_mode value.");
+     savedOfflineMode=current.settings.offline_mode;
+     offlineModeSaveError="";
+     updateOfflineModeSaveState("Conflict: saved mode is now "+(savedOfflineMode?"ENABLED":"Disabled")+". Your pending choice was kept; review it before saving again.");
+    }catch(refreshError){
+     offlineModeSaveError="Offline Test Mode save was rejected because another editor changed it. Your pending choice was kept, but the latest saved baseline could not be loaded ("+refreshError.message+"). Refresh before saving again.";
+    }
+   }else try{
     const current=await api("/api/v1/settings");
     if(!current?.settings||typeof current.settings.offline_mode!=="boolean")throw new Error("The settings response did not include a valid offline_mode value.");
     $("offline-mode").checked=current.settings.offline_mode;
