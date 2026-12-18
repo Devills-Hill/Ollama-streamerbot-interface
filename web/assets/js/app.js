@@ -89,7 +89,7 @@ function activateTab(name,targetId){
   const savedPanel=savedId?document.getElementById(savedId):null;
   const nextPanel=requestedPanel&&requestedPanel.hasAttribute("data-workspace-panel")&&requestedPanel.dataset.tabSection===active?requestedPanel:(savedPanel&&savedPanel.hasAttribute("data-workspace-panel")&&savedPanel.dataset.tabSection===active?savedPanel:document.getElementById(defaults[active]));
   if(currentPanel&&nextPanel&&currentPanel!==nextPanel&&typeof pendingConfigurationEditorEdits==="function"){
-    const pending=pendingConfigurationEditorEdits();
+    const pending=pendingConfigurationEditorEdits().filter(item=>currentPanel.id==="prompt-laboratory"||item!=="Prompt laboratory");
     const inProgress=pending.filter(item=>item==="An editor save or configuration import is still in progress");
     if(inProgress.length){window.alert("Wait for the current save or configuration import to finish before changing pages.");return false}
     const signature=pending.join("|");
