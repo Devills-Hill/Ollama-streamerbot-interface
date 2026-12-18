@@ -444,6 +444,7 @@ def settings_inventory() -> list[dict]:
         "stream_events_json": "Events subscribed to from Streamer.bot. Manage these through the event subscription controls, not raw JSON.",
         "event_response_events_json": "Event types the bot is allowed to react to. Manage these through the event reaction selectors, not raw JSON.",
         "event_reaction_guidance_json": "Owner-written per-event reaction guidance. Manage this beneath each event React checkbox, not raw JSON.",
+        "event_reaction_cooldowns_json": "Per-event reaction cooldowns in seconds. Manage these in Stream → Events & reactions beside each event, not as raw JSON.",
         "send_platform": "Platform used for outgoing chat messages.",
         "chat_output_enabled": "Master permission for public chat replies and proactive/event messages.",
         "inference_timeout": "Maximum time allowed for one local model inference request, in seconds.",
@@ -539,7 +540,7 @@ def settings_inventory() -> list[dict]:
         apply_info = setting_apply_info(key)
         result.append({
             "key": key,
-            "label": key.replace("_", " ").replace("top ", "top ").title(),
+            "label": {"obs_websocket_host": "OBS WebSocket host", "obs_websocket_port": "OBS WebSocket port", "event_reaction_cooldowns_json": "Per-event reaction cooldowns", "stream_events_json": "Streamer.bot event subscriptions", "event_response_events_json": "Enabled event reactions", "event_reaction_guidance_json": "Per-event reaction guidance", "action_allowlist_json": "Allowed Streamer.bot actions", "num_ctx": "Model suitability context target"}.get(key, key.replace("_", " ").replace("top ", "top ").title()),
             "description": descriptions.get(key, "Advanced application setting. Values are validated before they are saved."),
             "type": "number" if isinstance(expected, tuple) else expected.__name__,
             "value": value,
