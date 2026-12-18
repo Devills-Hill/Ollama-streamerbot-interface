@@ -2792,22 +2792,36 @@ class Handler(BaseHTTPRequestHandler):
                         base_fingerprint = configuration_fingerprint(
                             current, current_hardware, current_character, current_model_parameters
                         )
+                        profile_fingerprint = hashlib.sha256(
+                            json.dumps(profile, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+                        ).hexdigest()
                         self.send_json(200, {
                             "summary": profile_apply_summary(current, candidate, current_hardware, candidate_hardware, current_character, candidate_character, current_model_parameters, candidate_model_parameters),
                             "profile": {"id": profile_id, "name": profile["name"]},
                             "base_fingerprint": base_fingerprint,
+                            "profile_fingerprint": profile_fingerprint,
                         })
                         return
-                    if action == "apply" and set(payload) == {"action", "profile_id", "confirmation", "base_fingerprint"}:
+                    if action == "apply" and set(payload) == {"action", "profile_id", "confirmation", "base_fingerprint", "profile_fingerprint"}:
                         if payload["confirmation"] != f"APPLY PROFILE {profile_id}":
                             raise PermissionError("Type the exact APPLY PROFILE <id> confirmation.")
                         if not isinstance(payload.get("base_fingerprint"), str) or not re.fullmatch(r"[a-f0-9]{64}", payload["base_fingerprint"]):
                             raise ValueError("Profile apply is missing a valid preview fingerprint. Preview the profile again.")
+                        if not isinstance(payload.get("profile_fingerprint"), str) or not re.fullmatch(r"[a-f0-9]{64}", payload["profile_fingerprint"]):
+                            raise ValueError("Profile apply is missing a valid saved-profile fingerprint. Preview the profile again.")
                         with SETTINGS_LOCK:
                             # Re-read after acquiring the configuration lock so
                             # an overlapping profile edit/delete cannot leave
                             # this apply operating on a stale profile snapshot.
                             profile = read_profile(DATA_DIR, profile_id)
+                            current_profile_fingerprint = hashlib.sha256(
+                                json.dumps(profile, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+                            ).hexdigest()
+                            if payload["profile_fingerprint"] != current_profile_fingerprint:
+                                self.send_json(409, {
+                                    "error": "The saved profile changed after its preview. Nothing was applied. Preview the latest profile again, review its impact, and confirm again."
+                                })
+                                return
                             current = read_settings(strict=True)
                             candidate = validate_settings(profile["settings"], current_settings=current)
                             current_hardware = read_hardware_settings(DATA_DIR)
