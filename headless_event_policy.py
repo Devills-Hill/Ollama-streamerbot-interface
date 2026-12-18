@@ -49,7 +49,8 @@ def event_context_from_data(data: dict | None, event_type: str = "") -> str:
         return "No additional event details were supplied."
     allowed = {
         "username", "user", "displayname", "login", "name", "viewer", "raider",
-        "userlogin", "userdisplayname", "frombroadcaster", "frombroadcasterusername",
+        "userlogin", "userdisplayname", "frombroadcaster", "frombroadcasterusername", "frombroadcasterdisplayname",
+        "tobroadcaster", "tobroadcasterusername", "tobroadcasterdisplayname",
         "gifter", "giftername", "recipient", "recipientname", "receiver", "receivername",
         "amount", "bits", "months", "streakmonths", "cumulativemonths", "tier",
         "subplan", "subscriptiontier", "giftcount", "viewers", "raidviewercount",
@@ -249,8 +250,38 @@ def event_reaction_cooldown_seconds(
     return value if 0 <= value <= 86400 else 0
 
 
-def event_reaction_guidance(source: str, event_type: str) -> str:
-    """Return a contextual instruction for every event supplied by GetEvents."""
+def _raid_identity(data: Any, aliases: set[str]) -> str:
+    """Find a bounded broadcaster identity in a nested Streamer.bot event payload."""
+    if isinstance(data, dict):
+        for key, value in data.items():
+            normalized = re.sub(r"[^a-z0-9]", "", str(key).casefold())
+            if normalized in aliases:
+                if isinstance(value, dict):
+                    nested = _raid_identity(value, {"username", "displayname", "login", "name"})
+                    if nested:
+                        return nested
+                elif isinstance(value, (str, int)) and not isinstance(value, bool):
+                    identity = str(value).strip().lstrip("@").casefold()
+                    if identity:
+                        return identity[:100]
+        for value in data.values():
+            if isinstance(value, (dict, list)):
+                identity = _raid_identity(value, aliases)
+                if identity:
+                    return identity
+    elif isinstance(data, list):
+        for value in data[:10]:
+            identity = _raid_identity(value, aliases)
+            if identity:
+                return identity
+    return ""
+
+
+def event_reaction_guidance(
+    source: str, event_type: str, event_data: dict | None = None,
+    channel_login: str = "",
+) -> str:
+    """Return contextual instructions, resolving raid direction before describing it."""
     name = re.sub(r"[^a-z0-9]", "", str(event_type or "").casefold())
     readable = re.sub(r"([a-z0-9])([A-Z])", lambda match: match.group(1) + " " + match.group(2), str(event_type or "event"))
     readable = re.sub(r"[_-]+", " ", readable).strip().lower() or "event"
@@ -264,7 +295,30 @@ def event_reaction_guidance(source: str, event_type: str) -> str:
     if any(x in name for x in ("subscription", "subscribe", "newsub", "subscribed", "sub")):
         return "For this " + category + " subscription event, thank or welcome the subscriber by name; do not assume paid, gifted, or renewed status."
     if "raid" in name:
-        return "For this " + category + " raid event, welcome the incoming community and thank the identified raider; use only supplied viewer count."
+        sender = _raid_identity(event_data, {"frombroadcaster", "frombroadcasterusername", "frombroadcasterdisplayname"})
+        destination = _raid_identity(event_data, {"tobroadcaster", "tobroadcasterusername", "tobroadcasterdisplayname"})
+        owner = str(channel_login or "").strip().lstrip("@").casefold()
+        if name.startswith("raidstarted") or name.startswith("raidstart") or (
+            sender and destination and owner and sender == owner and destination != owner
+        ):
+            return (
+                "This is an OUTGOING raid: this channel is sending its community to "
+                + (destination if destination else "another channel")
+                + ". Describe the channel as starting/sending a raid; do NOT welcome an incoming raid, "
+                "do NOT say this channel was raided, and do NOT thank the destination as a raider. "
+                "Use only supplied viewer count."
+            )
+        if sender and destination and owner and destination == owner and sender != owner:
+            return (
+                "This is an INCOMING raid from " + sender + " to this channel. Welcome the incoming "
+                "community and thank the raider; do NOT describe this channel as sending a raid. "
+                "Use only supplied viewer count."
+            )
+        return (
+            "Raid direction is UNKNOWN from the supplied event metadata. Do NOT assume this channel "
+            "was raided or that it sent a raid. Describe only the neutral raid activity supported by "
+            "the supplied details; do not invent a raider, destination, or direction."
+        )
     if any(x in name for x in ("cheer", "bits")):
         return "For this " + category + " cheer event, thank the chatter and acknowledge only the supplied Bits amount."
     if any(x in name for x in ("superchat", "supersticker", "donation", "donordrive", "kofi", "tip", "patreon", "fourthwall", "streamlabs", "tipeee", "treatstream")):
