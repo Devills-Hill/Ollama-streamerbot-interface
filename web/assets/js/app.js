@@ -492,8 +492,8 @@ $("dashboard-refresh").onclick=refreshLiveDashboard;
 async function connectRuntimeEvents(){while(hasDashboardSession()){try{const response=await fetch("/api/v1/events",{headers:accessToken?{"Authorization":"Bearer "+accessToken}:{}});if(!response.ok||!response.body)throw new Error("Runtime event stream unavailable");const reader=response.body.getReader();const decoder=new TextDecoder();let buffer="";while(hasDashboardSession()){const {value,done}=await reader.read();if(done)break;buffer+=decoder.decode(value,{stream:true});const frames=buffer.split("\n\n");buffer=frames.pop()||"";for(const frame of frames){const line=frame.split("\n").find(item=>item.startsWith("data: "));if(line){const payload=JSON.parse(line.slice(6));if(payload.runtime)renderRuntime(payload.runtime);if(payload.download)renderModelDownload(payload.download);if(Array.isArray(payload.inference_gpu_uuids))window.dashboardInferenceGpuUuids=payload.inference_gpu_uuids;if(payload.gpu_telemetry)renderDashboardGpuTelemetry(payload.gpu_telemetry,window.dashboardInferenceGpuUuids||[])}}}}catch(e){if(!hasDashboardSession())return;await new Promise(resolve=>window.setTimeout(resolve,3000))}}}
 async function loadSettings(){const {settings}=await api("/api/v1/settings");$("offline-mode").checked=settings.offline_mode??false;acceptOfflineModeState();$("consent-prompts-enabled").checked=settings.consent_prompts_enabled===true;$("preset").value=settings.personality_preset||"Balanced companion";$("state").value=settings.personality_state||"auto";$("intensity").value=settings.personality_intensity??75;$("humour").value=settings.humour_level??60;$("response-length").value=settings.response_length||"concise";for(const key of ["trait_curiosity","trait_humour","trait_enthusiasm","trait_sarcasm","trait_friendliness","trait_eccentricity"])$(key).value=settings[key]??({trait_curiosity:85,trait_humour:65,trait_enthusiasm:80,trait_sarcasm:30,trait_friendliness:90,trait_eccentricity:60}[key]);$("bot-login").value=settings.bot_login||"";$("model-id").value=settings.model||"";$("custom-instructions").value=settings.custom_instructions||"";$("action-allowlist-json").value=settings.action_allowlist_json||"[]";renderActionAllowlist();$("action-cooldown").value=settings.action_cooldown_seconds??60;acceptActionSettings();updateActionSettingsSaveState();$("stream-url").value=settings.stream_url||"ws://host.docker.internal:8080/";$("send-platform").value=settings.send_platform||"twitch";$("inference-timeout").value=settings.inference_timeout??90;$("stream-events-json").value=settings.stream_events_json||'{"Twitch":["ChatMessage","StreamOnline","StreamOffline"]}';$("event-response-events-json").value=settings.event_response_events_json||"{}";$("event-reaction-guidance-json").value=settings.event_reaction_guidance_json||"{}";$("event-reaction-cooldowns-json").value=settings.event_reaction_cooldowns_json||"{}";renderEventSubscriptions();$("temperature").value=settings.temperature??0.75;$("top-p").value=settings.top_p??0.9;$("top-k").value=settings.top_k??40;$("repeat-penalty").value=settings.repeat_penalty??1.1;$("num-ctx").value=settings.num_ctx??4096;$("num-predict").value=settings.num_predict??180;$("context-messages").value=settings.context_messages??20;$("max-pending-replies").value=settings.max_pending_replies??25;$("deduplicate-events").checked=settings.deduplicate_events??true;$("event-dedup-window").value=settings.event_dedup_window_seconds??10;$("stream-memory-max-topics").value=settings.stream_memory_max_topics??12;$("viewer-memory-retention").value=settings.viewer_memory_retention_days??0;savedCharacterGuidance=$("custom-instructions").value;savedViewerRetention=Number($("viewer-memory-retention").value);updateCharacterGuidanceSaveState();updateViewerRetentionSaveState();$("proactive-quiet").value=settings.proactive_quiet_period_seconds??300;$("proactive-cooldown").value=settings.proactive_cooldown_seconds??900;$("proactive-hourly-cap").value=settings.proactive_max_per_hour??2;acceptStreamerBotConnectionState();acceptStreamEventSettings();acceptStreamBehaviourSettings();updateStreamEventSaveState();updateStreamBehaviourSaveState();acceptPersonalityEditorState();acceptLegacyModelControls();}
 
-let savedModelIdentifier=null,modelIdentifierSaving=false;
-let savedInferenceTimeout=null,inferenceTimeoutSaving=false;
+let savedModelIdentifier=null,modelIdentifierSaving=false,modelIdentifierSaveError="";
+let savedInferenceTimeout=null,inferenceTimeoutSaving=false,inferenceTimeoutSaveError="";
 function acceptLegacyModelControls(){
  savedModelIdentifier=$("model-id").value.trim();
  savedInferenceTimeout=Number($("inference-timeout").value);
@@ -504,36 +504,36 @@ function updateModelIdentifierState(message){
  const button=$("model-id-save"),status=$("model-id-status");if(!button||!status)return;
  const value=$("model-id").value.trim(),dirty=savedModelIdentifier!==null&&value!==savedModelIdentifier;
  button.disabled=modelIdentifierSaving||!dirty;
- status.textContent=message||(modelIdentifierSaving?"Saving model identifier…":dirty?"Unsaved model identifier change.":"Model identifier saved.");
+ status.textContent=message||modelIdentifierSaveError||(modelIdentifierSaving?"Saving model identifier…":dirty?"Unsaved model identifier change.":"Model identifier saved.");
 }
 function updateInferenceTimeoutState(message){
  const button=$("inference-timeout-save"),status=$("inference-timeout-status");if(!button||!status)return;
  const value=Number($("inference-timeout").value),dirty=savedInferenceTimeout!==null&&value!==savedInferenceTimeout;
  button.disabled=inferenceTimeoutSaving||!dirty;
- status.textContent=message||(inferenceTimeoutSaving?"Saving inference timeout…":dirty?"Unsaved inference timeout change.":"Inference timeout saved.");
+ status.textContent=message||inferenceTimeoutSaveError||(inferenceTimeoutSaving?"Saving inference timeout…":dirty?"Unsaved inference timeout change.":"Inference timeout saved.");
 }
-$("model-id").addEventListener("input",()=>updateModelIdentifierState());
+$("model-id").addEventListener("input",()=>{modelIdentifierSaveError="";updateModelIdentifierState()});
 $("model-id-save").onclick=async()=>{
  const submitted=$("model-id").value.trim();
  if(submitted.length>200){updateModelIdentifierState("Model identifier must be 200 characters or fewer.");return}
- modelIdentifierSaving=true;updateModelIdentifierState();
+ modelIdentifierSaveError="";modelIdentifierSaving=true;updateModelIdentifierState();
  try{
   await api("/api/v1/settings",{method:"POST",body:JSON.stringify({model:submitted})});
   savedModelIdentifier=submitted;
   updateModelIdentifierState($("model-id").value.trim()===submitted?"Saved model identifier. The selected GGUF remains managed above.":"Saved the submitted identifier; newer edits remain unsaved.");
- }catch(error){updateModelIdentifierState("Could not confirm model identifier save: "+error.message+" Your edit was retained.")}
+ }catch(error){modelIdentifierSaveError="Could not confirm model identifier save: "+error.message+" Your edit was retained."}
  finally{modelIdentifierSaving=false;updateModelIdentifierState()}
 };
-$("inference-timeout").addEventListener("input",()=>updateInferenceTimeoutState());
+$("inference-timeout").addEventListener("input",()=>{inferenceTimeoutSaveError="";updateInferenceTimeoutState()});
 $("inference-timeout-save").onclick=async()=>{
  const submitted=Number($("inference-timeout").value);
  if(!Number.isInteger(submitted)||submitted<5||submitted>120){updateInferenceTimeoutState("Inference timeout must be a whole number from 5 to 120 seconds.");return}
- inferenceTimeoutSaving=true;updateInferenceTimeoutState();
+ inferenceTimeoutSaveError="";inferenceTimeoutSaving=true;updateInferenceTimeoutState();
  try{
   await api("/api/v1/settings",{method:"POST",body:JSON.stringify({inference_timeout:submitted})});
   savedInferenceTimeout=submitted;
   updateInferenceTimeoutState(Number($("inference-timeout").value)===submitted?"Saved. The new timeout applies to subsequent inference requests; no service restart is required.":"Saved the submitted timeout; newer edits remain unsaved.");
- }catch(error){updateInferenceTimeoutState("Could not confirm inference timeout save: "+error.message+" Your edit was retained.")}
+ }catch(error){inferenceTimeoutSaveError="Could not confirm inference timeout save: "+error.message+" Your edit was retained."}
  finally{inferenceTimeoutSaving=false;updateInferenceTimeoutState()}
 };
 
