@@ -1784,6 +1784,21 @@ function acceptPromptLabState(){savedPromptLabState=currentPromptLabState();upda
 promptLabFieldIds.forEach(id=>$(id)?.addEventListener("input",updatePromptLabEditState));
 $("prompt-draft-select").addEventListener("change",updatePromptLabEditState);
 acceptPromptLabState();
+let promptDraftMutationInFlight=false;
+const promptDraftMutationControlIds=["prompt-save","prompt-load","prompt-update","prompt-restore-version","prompt-delete","prompt-draft-select","prompt-version-select"];
+async function runPromptDraftMutation(operation){
+ if(promptDraftMutationInFlight){announceStatus("prompt-status","A prompt-draft operation is already in progress. Wait for it to finish.");return false}
+ promptDraftMutationInFlight=true;
+ promptDraftMutationControlIds.forEach(id=>{const control=$(id);if(!control)return;if(!control.hasAttribute("data-prompt-mutation-disabled"))control.setAttribute("data-prompt-mutation-disabled",control.disabled?"true":"false");control.disabled=true});
+ $("prompt-laboratory")?.setAttribute("aria-busy","true");
+ try{await operation();return true}
+ finally{
+  promptDraftMutationInFlight=false;
+  promptDraftMutationControlIds.forEach(id=>{const control=$(id);if(!control||!control.hasAttribute("data-prompt-mutation-disabled"))return;control.disabled=control.getAttribute("data-prompt-mutation-disabled")==="true";control.removeAttribute("data-prompt-mutation-disabled")});
+  $("prompt-laboratory")?.removeAttribute("aria-busy");
+  updatePromptLabEditState();
+ }
+}
 async function refreshPromptDrafts(){
  try{
   const result=await api("/api/v1/prompt-drafts");if(!result||!Array.isArray(result.drafts)||result.drafts.some(item=>!item||typeof item.id!=="string"||!item.id||typeof item.name!=="string"))throw new Error("The prompt-draft response has an invalid shape.");
@@ -1830,6 +1845,7 @@ $("prompt-compare").onclick=async()=>{
  catch(error){announceStatus("prompt-status","Prompt comparison failed: "+error.message)}
 };
 $("prompt-save").onclick=async()=>{
+ await runPromptDraftMutation(async()=>{
  try{const overrides=promptLabOverrides($("prompt-a").value);const result=await api("/api/v1/prompt-drafts",{method:"POST",body:JSON.stringify({action:"create",name:$("prompt-draft-name").value,overrides})});$("prompt-draft-select").value=result.draft.id;acceptPromptLabState();announceStatus("prompt-status","Prompt draft saved.");await refreshPromptDrafts()}
  catch(error){announceStatus("prompt-status","Could not save prompt draft: "+error.message)}
 };
@@ -1840,9 +1856,10 @@ $("prompt-load").onclick=async({discard=false}={})=>{
  acceptPromptLabState();
  announceStatus("prompt-status","Draft loaded into the laboratory controls; it has not been applied to live settings.")}
  catch(error){announceStatus("prompt-status","Could not load prompt draft: "+error.message)}
+ });
 };
-$("prompt-use-a").onclick=()=>{$("custom-instructions").value=$("prompt-a").value;announceStatus("prompt-status","Candidate A copied into Personality settings. Save personality to persist it.")};
 $("prompt-update").onclick=async()=>{
+ await runPromptDraftMutation(async()=>{
  const id=$("prompt-draft-select").value;if(!id){announceStatus("prompt-status","Select a prompt draft first.");return}
  try{
   const overrides=promptLabOverrides($("prompt-a").value);
@@ -1851,8 +1868,10 @@ $("prompt-update").onclick=async()=>{
   announceStatus("prompt-status","Draft updated to version "+result.draft.version+"; previous version retained.");
   await refreshPromptDrafts();await $("prompt-load").onclick({discard:true});
  }catch(error){announceStatus("prompt-status","Could not update prompt draft: "+error.message)}
+ });
 };
 $("prompt-restore-version").onclick=async()=>{
+ await runPromptDraftMutation(async()=>{
  const id=$("prompt-draft-select").value;const version=Number($("prompt-version-select").value);
  if(!id||!version){announceStatus("prompt-status","Select a draft and one of its previous versions first.");return}
  if(updatePromptLabEditState()&&!await window.LocalCastUI.confirmAction("Restore this saved version? The current unsaved laboratory edits will be replaced when the restored draft is loaded."))return;
@@ -1863,13 +1882,16 @@ $("prompt-restore-version").onclick=async()=>{
   announceStatus("prompt-status","Restored draft content as version "+result.draft.version+".");
   await refreshPromptDrafts();await $("prompt-load").onclick({discard:true});
  }catch(error){announceStatus("prompt-status","Could not restore prompt version: "+error.message)}
+ });
 };
 $("prompt-delete").onclick=async()=>{
+ await runPromptDraftMutation(async()=>{
  const id=$("prompt-draft-select").value;if(!id){announceStatus("prompt-status","Select a prompt draft first.");return}
  const confirmation=window.prompt("Type DELETE PROMPT "+id+" to delete this draft.");
  if(confirmation!=="DELETE PROMPT "+id)return;
  try{await api("/api/v1/prompt-drafts",{method:"POST",body:JSON.stringify({action:"delete",draft_id:id,confirmation})});$("prompt-draft-select").value="";await refreshPromptDrafts();announceStatus("prompt-status","Prompt draft deleted.")}
  catch(error){announceStatus("prompt-status","Could not delete prompt draft: "+error.message)}
+ });
 };
 async function refreshSetup(){
  const panel=$("setup-wizard"),refreshButton=$("setup-refresh"),root=$("setup-steps"),hadPrevious=Boolean(root&&root.childElementCount);
