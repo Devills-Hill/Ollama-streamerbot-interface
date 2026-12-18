@@ -1,5 +1,6 @@
 ## Unreleased — V1.2 development
 
+- Reconciled the settings inventory's Basic-mode description with the expanded list of specialist Advanced workspaces.
 - Updated SETTINGS_INVENTORY.md with the 48-setting help contract, runtime-default caveat and expanded Advanced-mode workspace curation.
 - Refined settings impact guidance to distinguish outgoing chat platform routing from connection endpoints and to group action cooldown with guarded-action safety controls.
 - Hardened dashboard response-shape handling for the new settings-help and service-specific restart metadata so incomplete payloads are not rendered as complete.
