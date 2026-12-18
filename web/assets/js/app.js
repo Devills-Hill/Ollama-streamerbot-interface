@@ -1134,8 +1134,10 @@ $("obs-config-save").onclick=async()=>{
 };
 $("obs-config-clear").onclick=async()=>{
  if(!await window.LocalCastUI.confirmAction("Clear the saved OBS WebSocket password? OBS authentication may then fail if a password is required."))return;
+ const button=$("obs-config-clear");button.dataset.saving="true";button.disabled=true;
  try{await api("/api/v1/obs/credentials",{method:"POST",body:JSON.stringify({clear:true})});await api("/api/v1/obs/reconcile",{method:"POST",body:JSON.stringify({})});$("obs-websocket-password").value="";announceStatus("obs-config-status","Saved OBS password cleared. The deployment environment password, if configured, may still be used as fallback.");await refreshObsConfig({discard:true})}
  catch(error){announceStatus("obs-config-status","Could not confirm password clearing/reconciliation: "+error.message+" Refresh saved settings before retrying.")}
+ finally{button.dataset.saving="false";button.disabled=false}
 };
 $("obs-config-test").onclick=async()=>{
  const host=$("obs-websocket-host").value.trim(),port=Number($("obs-websocket-port").value),password=$("obs-websocket-password").value;
@@ -1261,6 +1263,7 @@ $("config-apply").onclick=async()=>{
    ["Configuration overview",refreshConfigurationOverview()]
   ];
   const settled=await Promise.allSettled(reconciliation.map(([,promise])=>promise));
+  setConfigurationImportBusy(true);
   const failed=reconciliation.filter(([,],index)=>settled[index].status!=="fulfilled"||settled[index].value!==true).map(([label])=>label);
   if(failed.length){
    announceStatus("config-transfer-status","Configuration imported successfully, but some editor refreshes could not be confirmed: "+failed.join(", ")+". The import was not rolled back. Use each listed editor's Refresh control to reconcile its displayed values before further edits. Review diagnostics and any separately required restart.");
@@ -1400,13 +1403,15 @@ $("hardware-mode").onchange=()=>{
  else if($("hardware-mode").value==="cuda"&&Number($("hardware-gpu-layers").value)===0)$("hardware-gpu-layers").value=99;
 };
 $("hardware-save").onclick=async()=>{
+ const button=$("hardware-save");button.dataset.saving="true";button.disabled=true;
  const payload={tuning_mode:$("hardware-tuning").value,backend_mode:$("hardware-mode").value,inference_gpu_uuids:[...$("hardware-gpu-list").querySelectorAll("input[type=checkbox]:checked")].map(item=>item.value),cpu_threads:Number($("hardware-threads").value),gpu_layers:Number($("hardware-gpu-layers").value),context_size:Number($("hardware-context").value),parallel:Number($("hardware-parallel").value)};
  try{const result=await api("/api/v1/hardware",{method:"POST",body:JSON.stringify(payload)});announceStatus("hardware-status","Settings saved. Use Apply inference settings to restart llama.cpp with confirmation.");window.hardwareApplyPending=result.restart_required===true;announceStatus("hardware-apply-status","Desired: "+JSON.stringify(result.desired)+"\nApplied: "+JSON.stringify(result.applied)+"\nRestart required: "+(result.restart_required?"YES":"No")+"\n"+(result.restart_required?"Apply with the button below.":"No apply is needed."));$("hardware-apply-now").disabled=!window.hardwareApplyPending;await refreshHardware({allowPending:true});await refreshConfigurationOverview()}
  catch(error){announceStatus("hardware-status","Could not save hardware settings: "+error.message)}
+ finally{button.dataset.saving="false";button.disabled=false}
 };
 $("hardware-apply-now").onclick=async()=>{
  if(!window.confirm("Apply the saved inference settings now? Only the llama.cpp container will be recreated. The chatbot may be unable to generate replies while it restarts."))return;
- const button=$("hardware-apply-now");button.disabled=true;button.textContent="Applying…";
+ const button=$("hardware-apply-now");button.dataset.saving="true";button.disabled=true;button.textContent="Applying…";
  announceStatus("hardware-status","Applying inference settings on the host. This may take several minutes.");
  try{
   const result=await api("/api/v1/hardware/apply",{timeoutMs:930000,method:"POST",body:JSON.stringify({confirmation:"APPLY INFERENCE SETTINGS"})});
@@ -1414,7 +1419,7 @@ $("hardware-apply-now").onclick=async()=>{
   announceStatus("hardware-apply-status","Applied configuration: "+JSON.stringify(result.applied)+"\nDesired configuration: "+JSON.stringify(result.desired)+"\nRestart required: "+(result.restart_required?"YES":"No")+(result.output?"\n\n"+result.output:""));
   await refreshHardware();await refreshConfigurationOverview();
  }catch(error){announceStatus("hardware-status","Inference apply failed: "+error.message);await refreshHardware()}
- finally{button.textContent="Apply inference settings…";button.disabled=!window.hardwareApplyPending}
+ finally{button.dataset.saving="false";button.textContent="Apply inference settings…";button.disabled=!window.hardwareApplyPending}
 };
 // The former copy-host-command control was removed when inference apply became
 // an in-dashboard, confirmed operation. Do not bind a handler to that retired ID.
@@ -1506,8 +1511,8 @@ $("character-library-delete").onclick=async()=>{const id=$("character-library-se
 $("character-library-export").onclick=async()=>{const id=$("character-library-select").value;if(!id){announceStatus("character-library-status","Choose a saved character to export.");return}try{const exportDocument=await api("/api/v1/character/profiles",{method:"POST",body:JSON.stringify({action:"export",character_id:id})});const blob=new Blob([JSON.stringify(exportDocument,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const link=document.createElement("a");link.href=url;link.download=(exportDocument.profile.name||"character").trim().replace(/[^a-z0-9._-]+/gi,"-").replace(/^-+|-+$/g,"").toLowerCase()+"-character.json";link.click();URL.revokeObjectURL(url);announceStatus("character-library-status","Character exported as a portable JSON file.")}catch(error){announceStatus("character-library-status","Could not export character: "+error.message)}};
 $("character-library-import").onclick=()=> $("character-library-import-file").click();
 $("character-library-import-file").onchange=async event=>{const file=event.target.files&&event.target.files[0];if(!file)return;try{if(file.size>262144)throw new Error("Character import files must be 256 KB or smaller.");const importedDocument=JSON.parse(await file.text());const result=await api("/api/v1/character/profiles",{method:"POST",body:JSON.stringify({action:"import",document:importedDocument})});await refreshNamedCharacters(result.id);announceStatus("character-library-status","Imported "+(importedDocument.profile&&importedDocument.profile.name||"character")+" as a new saved character. The active character was not changed.")}catch(error){announceStatus("character-library-status","Could not import character: "+error.message)}finally{event.target.value=""}};
-$("character-profile-reset").onclick=async()=>{if(!await window.LocalCastUI.confirmAction("Restore the default companion character profile? The current profile will be saved as a previous version."))return;const profile={name:"Companion",short_description:"",description:"",backstory:"",voice_style:"",vocabulary:"",catchphrases:[],avoid_phrases:[],likes:[],dislikes:[],interests:[],boundaries:[],examples:[]};try{await api("/api/v1/character/profile",{method:"POST",body:JSON.stringify(profile)});await refreshCharacterProfile({discard:true});announceStatus("character-profile-status","Default character profile restored; previous version retained.")}catch(error){announceStatus("character-profile-status","Could not restore defaults: "+error.message)}};
-$("character-profile-restore").onclick=async()=>{const id=$("character-profile-versions").value;if(!id){announceStatus("character-profile-status","Select a previous version first.");return}const confirmation=window.prompt("Type RESTORE CHARACTER VERSION "+id+" to restore this version.");if(confirmation!=="RESTORE CHARACTER VERSION "+id)return;try{await api("/api/v1/character/profile/restore",{method:"POST",body:JSON.stringify({version_id:id,confirmation})});await refreshCharacterProfile({discard:true});announceStatus("character-profile-status","Previous character profile restored.")}catch(error){announceStatus("character-profile-status","Restore failed: "+error.message)}};
+$("character-profile-reset").onclick=async()=>{if(!await window.LocalCastUI.confirmAction("Restore the default companion character profile? The current profile will be saved as a previous version."))return;const button=$("character-profile-reset");button.dataset.saving="true";button.disabled=true;const profile={name:"Companion",short_description:"",description:"",backstory:"",voice_style:"",vocabulary:"",catchphrases:[],avoid_phrases:[],likes:[],dislikes:[],interests:[],boundaries:[],examples:[]};try{await api("/api/v1/character/profile",{method:"POST",body:JSON.stringify(profile)});await refreshCharacterProfile({discard:true});announceStatus("character-profile-status","Default character profile restored; previous version retained.")}catch(error){announceStatus("character-profile-status","Could not restore defaults: "+error.message)}finally{button.dataset.saving="false";button.disabled=false}};
+$("character-profile-restore").onclick=async()=>{const id=$("character-profile-versions").value;if(!id){announceStatus("character-profile-status","Select a previous version first.");return}const confirmation=window.prompt("Type RESTORE CHARACTER VERSION "+id+" to restore this version.");if(confirmation!=="RESTORE CHARACTER VERSION "+id)return;const button=$("character-profile-restore");button.dataset.saving="true";button.disabled=true;try{await api("/api/v1/character/profile/restore",{method:"POST",body:JSON.stringify({version_id:id,confirmation})});await refreshCharacterProfile({discard:true});announceStatus("character-profile-status","Previous character profile restored.")}catch(error){announceStatus("character-profile-status","Restore failed: "+error.message)}finally{button.dataset.saving="false";button.disabled=false}};
 const promptLabFieldIds=["prompt-draft-name","prompt-lab-message","prompt-a","prompt-b","state","preset","intensity","humour","trait_curiosity","trait_humour","trait_enthusiasm","trait_sarcasm","trait_friendliness","trait_eccentricity","response-length","temperature","top-p","top-k","repeat-penalty","num-predict" ,"context-messages"];
 let savedPromptLabState=null;
 function currentPromptLabState(){return JSON.stringify(promptLabFieldIds.map(id=>$(id)?.value??""))}
