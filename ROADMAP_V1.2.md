@@ -1,3 +1,5 @@
+> December 18, 2026 V1.2 actionable diagnostics: issue reports now carry optional possible-cause explanations, explicitly rendered as unconfirmed hypotheses and kept separate from observed details and remediation. The expandable technical report includes the same distinction. Existing owner-workspace links and the explicit Run safe self-check retry remain; no recovery is claimed until a new backend report confirms the state.
+
 > December 18, 2026 V1.2 Advanced settings terminology/help: added explicit human-readable labels for all 48 supported settings, with exact keys retained in the descriptions. Every label now has a contextual tooltip, and every setting displays its backend-defined apply timing. Canonical-editor inline help and recommended-default guidance remain separate open work.
 
 > December 18, 2026 V1.2 settings discovery and purpose-help audit: confirmed the shared settings search component is used across desktop and compact/mobile layouts, with a single search index and consistent result filtering/ranking/keyboard activation. All 48 supported settings now have plain-language purpose descriptions in the Advanced inventory; dedicated-owner settings link to their canonical editor rather than duplicating controls.
@@ -269,14 +271,14 @@
 
 - [x] Replace raw errors as the primary user-facing explanation with an actionable error presentation:
   - [x] What failed.
-  - [ ] Likely cause, clearly labelled as a possibility when not certain.
+  - [x] Diagnostic issues now include a separately labelled “Possible cause (not confirmed)” field for uncertain explanations; observed facts remain distinct from hypotheses.
   - [x] Which feature/functionality is affected.
   - [x] Concrete next steps.
   - [x] A direct link to the relevant configuration or diagnostics page.
 - [x] Preserve sanitized technical diagnostic metadata, error types/details and raw report output in an expandable Technical report section with a separate Copy report action.
 - [x] Create a coherent diagnostics workspace for service status, connection checks, recent sanitized errors and safe audit events.
 - [x] Provide a safe, copyable diagnostic report with credentials, tokens, viewer identifiers, chat text and raw exception messages excluded.
-- [ ] Make recovery/retry actions explicit and avoid claiming recovery before the backend confirms it.
+- [x] Diagnostic guidance separates the observed condition, possible cause and explicit next step, and links to the owning workspace. The safe self-check remains an explicit manual retry; the UI does not claim that a condition was recovered until a fresh backend report confirms it.
 
 ## 8. First-time setup and preflight
 
