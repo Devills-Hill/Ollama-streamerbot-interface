@@ -1909,13 +1909,13 @@ async function refreshCharacterProfile({discard=false}={}){
   const result=await api("/api/v1/character/profile"),p=result&&result.profile;
   const listFields=["catchphrases","avoid_phrases","likes","dislikes","interests","boundaries"];
   if(!p||["name","short_description","description","backstory","voice_style","vocabulary"].some(key=>typeof p[key]!=="string")||listFields.some(key=>!Array.isArray(p[key])||p[key].some(value=>typeof value!=="string"))||!Array.isArray(p.examples)||p.examples.some(item=>!item||typeof item.user!=="string"||typeof item.character!=="string")||!Array.isArray(result.versions)||result.versions.some(item=>!item||typeof item.id!=="string"||typeof item.name!=="string"||typeof item.created_at!=="string"))throw new Error("The active character response has an invalid shape.");
-  const select=$("character-profile-versions"),previous=select.value,fragment=document.createDocumentFragment(),empty=document.createElement("option");empty.value="";empty.textContent="Previous versions";fragment.appendChild(empty);
+  const select=$("character-profile-versions"),previous=select.value,fragment=document.createDocumentFragment(),empty=document.createElement("option");empty.value="";empty.textContent=result.versions.length?"Previous versions":"No previous versions available yet";fragment.appendChild(empty);
   result.versions.forEach(item=>{const option=document.createElement("option");option.value=item.id;option.textContent=item.created_at+" · "+item.name;fragment.appendChild(option)});
   select.replaceChildren(fragment);if(result.versions.some(item=>item.id===previous))select.value=previous;
   $("character-name").value=p.name;$("character-short").value=p.short_description;$("character-description").value=p.description;$("character-backstory").value=p.backstory;$("character-voice").value=p.voice_style;$("character-vocabulary").value=p.vocabulary;
   $("character-catchphrases").value=p.catchphrases.join("\n");$("character-avoid").value=p.avoid_phrases.join("\n");$("character-likes").value=p.likes.join("\n");$("character-dislikes").value=p.dislikes.join("\n");$("character-interests").value=p.interests.join("\n");$("character-boundaries").value=p.boundaries.join("\n");renderCharacterExamples(p.examples);
   savedCharacterProfile=JSON.stringify(characterProfileValue());$("character-profile-save").disabled=true;
-  announceStatus("character-profile-status","Active character loaded · "+result.versions.length+" previous version(s).");await refreshNamedCharacters();return true;
+  announceStatus("character-profile-status",result.versions.length?"Active character loaded · "+result.versions.length+" previous version(s).":"Active character loaded. No previous versions are available yet; saving changes to this profile will preserve the current saved profile in version history.");await refreshNamedCharacters();return true;
  }catch(error){announceStatus("character-profile-status","Character profile unavailable: "+error.message+" The previous editor contents remain displayed.");return false}
  finally{updateCharacterProfileEditState()}
 }
