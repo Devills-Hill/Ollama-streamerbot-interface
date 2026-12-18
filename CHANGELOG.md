@@ -1,3 +1,5 @@
+- V1.2: Added accessible guidance to the temporary conversation/stream-context clear action, clarifying its immediate runtime scope and distinguishing it from saved configuration and runtime lifecycle controls. No endpoint or runtime behaviour changed.
+
 ## December 18, 2026
 - V1.2: Added accessible, field-linked guidance for the temporary stream-memory topic limit. Clarifies that it caps short-lived anonymous topic summaries rather than chat messages, viewer profiles or transcripts, and explains the continuity-versus-memory trade-off. No defaults or runtime behaviour changed.
 
