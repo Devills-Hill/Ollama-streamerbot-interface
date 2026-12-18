@@ -1647,9 +1647,15 @@ async function refreshSetup(){
    twitch:"system-connection-settings",
    streamerbot:"system-connection-settings",
    events:"streamerbot-event-settings",
-   memory:"viewer-profile-editor",
+   memory:"system-central-permissions-and-outbound-controls",
+   obs:"system-connection-settings",
    event_preview:"setup-wizard",
    offline:"system-offline-test-mode"
+  };
+  const setupSecondaryOwners={
+   character:[["Open personality defaults","personality-controls"]],
+   events:[["Review event permissions","system-central-permissions-and-outbound-controls"]],
+   memory:[["Open viewer profiles","viewer-profile-editor"]]
   };
   nextSetup.steps.forEach(step=>{
    const card=document.createElement("article");card.className="card setup-step-card";
@@ -1662,6 +1668,11 @@ async function refreshSetup(){
    const open=document.createElement("button");open.className="secondary";open.textContent=target?"Open relevant settings":"Open workspace";
    open.onclick=()=>target&&target.hasAttribute("data-workspace-panel")?activateWorkspacePanel(targetId):activateTab(step.tab);
    card.appendChild(open);
+   (setupSecondaryOwners[step.id]||[]).forEach(([label,secondaryId])=>{
+    const secondary=document.getElementById(secondaryId);if(!secondary)return;
+    const link=document.createElement("button");link.className="secondary";link.textContent=label;
+    link.onclick=()=>activateWorkspacePanel(secondaryId);card.appendChild(link);
+   });
    fragment.appendChild(card);
   });
   setupOverview=nextSetup;
