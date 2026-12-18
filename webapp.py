@@ -845,7 +845,7 @@ def _load_model_download_state() -> None:
     """Restore the last safe snapshot and convert abandoned active jobs to interrupted."""
     if MODEL_DOWNLOAD_STATE_FILE.is_symlink():
         MODEL_DOWNLOAD.update({
-            "status": "recovery_error", "error": "The saved model-download recovery file is a symbolic link and was not trusted. You can start a new download; any previous partial download was left untouched.",
+            "status": "recovery_error", "error": "The saved model-download recovery file is a symbolic link and was not trusted. Remove that symlink from the application data directory before starting another download; its target and any partial download were left untouched.",
         })
         LOG.warning("Ignoring symbolic-link model download state file.")
         return
