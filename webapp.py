@@ -1238,9 +1238,15 @@ def dashboard_activity_snapshot() -> dict:
     with RUNTIME_LOCK:
         runtime = RUNTIME
     try:
-        selected_gpu_uuids = read_hardware_settings(DATA_DIR).get("inference_gpu_uuids", [])
+        inference_settings = read_hardware_settings(DATA_DIR)
+        selected_gpu_uuids = inference_settings.get("inference_gpu_uuids", [])
+        inference_hardware = {
+            "backend_mode": inference_settings.get("backend_mode", "unknown"),
+            "tuning_mode": inference_settings.get("tuning_mode", "unknown"),
+        }
     except (OSError, ValueError, TypeError):
         selected_gpu_uuids = []
+        inference_hardware = {"backend_mode": "unknown", "tuning_mode": "unknown"}
     return {
         "captured_at": datetime.now(timezone.utc).isoformat(),
         "llama": llama_check(),
@@ -1251,6 +1257,7 @@ def dashboard_activity_snapshot() -> dict:
         },
         "gpu_telemetry": read_host_gpu_telemetry(),
         "inference_gpu_uuids": selected_gpu_uuids,
+        "inference_hardware": inference_hardware,
         "audit": read_recent_audit_events(),
     }
 
