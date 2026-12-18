@@ -1,3 +1,8 @@
+## Unreleased — V1.2 viewer digest empty-state guidance
+
+- Explain that long-term viewer digests are created only after saved conversation history exceeds 100 turns, point operators to the recent viewer timeline before that threshold, and disclose that configured retention can expire both recent history and digests.
+- Dashboard app asset cache key: `20261218-137`.
+
 ## Unreleased — V1.2 raid reaction direction
 
 - Raid event reactions now distinguish outgoing raids from incoming raids using from/to broadcaster metadata and the configured channel login. Outgoing raids no longer produce an incoming-raid welcome; unknown direction fails neutral instead of guessing.
