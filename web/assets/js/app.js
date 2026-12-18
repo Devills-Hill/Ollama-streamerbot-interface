@@ -1203,6 +1203,19 @@ $("continuity-reset").onclick=async()=>{
 };
 
 $("viewer-refresh").onclick=refreshViewers;
+function viewerRecordEditorSnapshot(id,record){
+ if(!record||typeof record!=="object"||Array.isArray(record))throw new Error("The saved viewer record is invalid.");
+ const list=key=>{if(!Array.isArray(record[key]??[] )||(record[key]??[]).some(value=>typeof value!=="string"))throw new Error("The saved viewer record contains an invalid "+key+" field.");return (record[key]??[]).join(", ")};
+ if(typeof (record.preferred_name??"")!=="string")throw new Error("The saved viewer record contains an invalid preferred name.");
+ return JSON.stringify([id,record.preferred_name??"",list("interests"),list("community_jokes"),list("preferences"),list("relationship_context"),list("shared_moments")]);
+}
+async function readBackViewerRecord(userId){
+ const result=await api("/api/v1/viewers"),viewers=result&&result.viewers;
+ if(!viewers||typeof viewers!=="object"||Array.isArray(viewers)||!Object.prototype.hasOwnProperty.call(viewers,userId))throw new Error("The saved viewer record was not present in the canonical viewer list.");
+ const record=viewers[userId];
+ const snapshot=viewerRecordEditorSnapshot(userId,record);
+ return {record,snapshot};
+}
 $("viewer-save").onclick=async()=>{
  if(viewerSaveBusy||viewerDeleteBusy)return;
  const id=$("viewer-id").value.trim();
@@ -1216,15 +1229,33 @@ $("viewer-save").onclick=async()=>{
  try{
   saveRequestSubmitted=true;
   const result=await api("/api/v1/viewers",{method:"POST",body:JSON.stringify({user_id:id,record})});
-  if(!result||result.success===false)throw new Error("The server did not confirm the viewer-note save.");
-  savedViewerRecords[id]=record;
-  acceptViewerEditorState(submittedState);
+  if(!result||result.saved!==true||!result.viewers||!Object.prototype.hasOwnProperty.call(result.viewers,id))throw new Error("The server did not confirm the submitted viewer record.");
+  const savedRecord=result.viewers[id];
+  const canonicalSnapshot=viewerRecordEditorSnapshot(id,savedRecord);
+  savedViewerRecords[id]=savedRecord;
+  savedViewerEditorState=submittedState;
   const newerEdits=currentViewerEditorState()!==submittedState;
   announceStatus("viewer-editor-status",newerEdits
    ?"Saved the submitted notes for Twitch user "+id+". Newer editor changes were preserved and remain unsaved."
    :"Saved owner notes for Twitch user "+id+".");
   await refreshViewers({preserveDraft:true});
- }catch(error){updateViewerEditorState();announceStatus("viewer-editor-status",saveRequestSubmitted?"Viewer-note save was not confirmed: "+error.message+" The server may have saved the submitted snapshot before the response failed. The editor contents were retained; refresh saved notes before retrying.":"Viewer-note save was not submitted: "+error.message+" The editor contents were retained; correct the issue before retrying.")}
+ }catch(error){
+  if(saveRequestSubmitted){
+   try{
+    const canonical=await readBackViewerRecord(id);
+    savedViewerRecords[id]=canonical.record;
+    savedViewerEditorState=canonical.snapshot;
+    updateViewerEditorState();
+    const matches=canonical.snapshot===submittedState;
+    announceStatus("viewer-editor-status","Viewer-note save response was unconfirmed: "+error.message+" Canonical saved notes were reloaded. "+(matches?"The saved record matches the submitted snapshot.":"The saved record differs from the submitted snapshot; your editor draft was preserved for review before retrying."));
+    await refreshViewers({preserveDraft:true});
+   }catch(readError){
+    savedViewerEditorState=null;
+    updateViewerEditorState("Viewer-note save outcome unknown — refresh saved viewer notes before retrying.");
+    announceStatus("viewer-editor-status","Viewer-note save outcome is unknown: "+error.message+" Canonical read-back failed: "+readError.message+" Your editor contents were retained; refresh saved notes before retrying.");
+   }
+  }else{updateViewerEditorState();announceStatus("viewer-editor-status","Viewer-note save was not submitted: "+error.message+" The editor contents were retained; correct the issue before retrying.")}
+ }
  finally{$("viewer-save").dataset.saving="false";viewerSaveBusy=false;updateViewerEditorState()}
 };
 $("viewer-delete").onclick=async()=>{
