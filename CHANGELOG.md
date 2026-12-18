@@ -1,3 +1,7 @@
+## Unreleased — V1.2 development
+
+- Dashboard now shows the last successful Streamer.bot WebSocket connection and the last disconnect/reconnect transition, separately from the TCP reachability indicator. Timestamps are UTC runtime metadata; no connection details or credentials are exposed. Static source review only; validation remains deferred.
+
 ## Unreleased — v1.1 stopped-runtime dashboard compatibility
 
 - Live dashboard validation now accepts the valid pre-start backend snapshot where recent activity is omitted, while validating activity entries whenever supplied.
