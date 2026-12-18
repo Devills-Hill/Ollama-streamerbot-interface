@@ -146,7 +146,7 @@ async function refresh(){try{const data=await api("/api/v1/health");renderLlamaS
 function renderModelDownload(download){return window.LocalCastModelManager.renderDownload(download)}
 function renderEventCategoryVisibility(){return window.LocalCastEventSubscriptions.renderCategoryVisibility()}
 function renderEventSubscriptions(){return window.LocalCastEventSubscriptions.renderSubscriptions()}
-let networkAllowlistBaseline=null,networkAllowlistSaveBusy=false,networkAllowlistRefreshBusy=false;
+let networkAllowlistBaseline=null,networkAllowlistSaveBusy=false,networkAllowlistRefreshBusy=false,networkAllowlistSaveError="";
 function readNetworkAllowlistEditor(){return $("network-allowlist").value.split("\n").map(item=>item.trim()).filter(Boolean)}
 function renderNetworkAllowlistState(message){
  const dirty=networkAllowlistBaseline!==null&&JSON.stringify(readNetworkAllowlistEditor())!==JSON.stringify(networkAllowlistBaseline);
@@ -157,14 +157,14 @@ function renderNetworkAllowlistState(message){
  $("network-allowlist-refresh").textContent=dirty?"Discard edits & refresh":"Refresh saved allowlist";
  $("system-security-and-deployment")?.setAttribute("aria-busy",String(busy));
  if(message)announceStatus("network-allowlist-status",message);
+ else if(networkAllowlistSaveError)announceStatus("network-allowlist-status",networkAllowlistSaveError);
  else if(busy)announceStatus("network-allowlist-status",networkAllowlistSaveBusy?"Applying network allowlist…":"Loading saved network allowlist…");
  else if(dirty)announceStatus("network-allowlist-status","Unsaved network allowlist edits. Refresh will ask before discarding them.");
  return dirty;
 }
-$("network-allowlist").addEventListener("input",()=>renderNetworkAllowlistState());
-async function refreshNetworkAllowlist({discard=false,afterSave=false}={}){
- if(networkAllowlistSaveBusy&&!afterSave)return false;
- if(networkAllowlistRefreshBusy)return false;
+$("network-allowlist").addEventListener("input",()=>{networkAllowlistSaveError="";renderNetworkAllowlistState()});
+async function refreshNetworkAllowlist({discard=false}={}){
+ if(networkAllowlistSaveBusy||networkAllowlistRefreshBusy)return false;
  if(renderNetworkAllowlistState()&&!discard&&!await window.LocalCastUI.confirmAction("Discard unsaved network allowlist edits and reload the saved allowlist?"))return false;
  networkAllowlistRefreshBusy=true;renderNetworkAllowlistState();
  try{
@@ -172,9 +172,10 @@ async function refreshNetworkAllowlist({discard=false,afterSave=false}={}){
   if(!result||!Array.isArray(result.networks)||result.networks.some(value=>typeof value!=="string")||typeof result.client_ip!=="string")throw new Error("The network allowlist response has an invalid shape.");
   networkAllowlistBaseline=result.networks.slice();
   $("network-allowlist").value=result.networks.join("\n");
+  networkAllowlistSaveError="";
   renderNetworkAllowlistState("Current client IP: "+result.client_ip+" · "+(result.networks.length?"Restricted by "+result.networks.length+" network(s).":"No app-level network restriction."));
   return true;
- }catch(error){renderNetworkAllowlistState("Network allowlist unavailable: "+error.message+" The previous allowlist editor contents were retained.");return false}
+ }catch(error){announceStatus("network-allowlist-status","Network allowlist unavailable: "+error.message+" The previous allowlist editor contents were retained.");return false}
  finally{networkAllowlistRefreshBusy=false;renderNetworkAllowlistState()}
 }
 $("network-allowlist-refresh").onclick=()=>refreshNetworkAllowlist();
@@ -182,7 +183,7 @@ $("network-allowlist-save").onclick=async()=>{
  if(networkAllowlistSaveBusy||networkAllowlistRefreshBusy)return;
  const networks=readNetworkAllowlistEditor();
  if(networkAllowlistBaseline!==null&&JSON.stringify(networks)===JSON.stringify(networkAllowlistBaseline))return;
- networkAllowlistSaveBusy=true;renderNetworkAllowlistState();
+ networkAllowlistSaveBusy=true;networkAllowlistSaveError="";renderNetworkAllowlistState();
  try{
   const confirmation=window.prompt("Type APPLY NETWORK ALLOWLIST to apply these "+networks.length+" network entries. Your current client IP must be included.");
   if(confirmation!=="APPLY NETWORK ALLOWLIST")return;
@@ -190,10 +191,12 @@ $("network-allowlist-save").onclick=async()=>{
   if(!result||!Array.isArray(result.networks)||result.networks.some(value=>typeof value!=="string")||typeof result.client_ip!=="string")throw new Error("The server response could not confirm the applied allowlist. Refresh before retrying.");
   networkAllowlistBaseline=result.networks.slice();
   const newerEdits=JSON.stringify(readNetworkAllowlistEditor())!==JSON.stringify(networks);
+  networkAllowlistSaveError="";
   renderNetworkAllowlistState("Saved "+result.networks.length+" network entry(s); current client "+result.client_ip+" remains allowed."+(newerEdits?" Newer editor changes remain unsaved.":""));
-  await refreshNetworkAllowlist({discard:true,afterSave:true});
- }catch(error){renderNetworkAllowlistState("Network allowlist save could not be confirmed: "+error.message+" Your editor contents were retained; refresh saved settings before retrying.")}
- finally{networkAllowlistSaveBusy=false;renderNetworkAllowlistState()}
+ }catch(error){
+  networkAllowlistSaveError="Network allowlist save could not be confirmed: "+error.message+" Your editor contents were retained; refresh saved settings before retrying.";
+  announceStatus("network-allowlist-status",networkAllowlistSaveError);
+ }finally{networkAllowlistSaveBusy=false;renderNetworkAllowlistState()}
 };
 let dashboardTokenRotationBusy=false;
 function renderDashboardTokenRotationState(){
