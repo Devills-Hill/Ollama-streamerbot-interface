@@ -1401,7 +1401,8 @@ $("advanced-settings-save").onclick=async()=>{
  announceStatus("advanced-settings-status","Saving settings… Editing is paused until the save is confirmed.");
  try{
   const result=await api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes,reset_keys})});
-  if(!result||!Array.isArray(result.changed_keys)||!Array.isArray(result.reset_keys)||!Array.isArray(result.restart_required))throw new Error("The save response could not be verified. Some changes may have been stored; refresh the inventory before retrying.");
+  const expectedChanged=Object.keys(changes).sort(),expectedReset=[...reset_keys].sort();
+  if(!result||result.saved!==true||!Array.isArray(result.changed_keys)||!Array.isArray(result.reset_keys)||!Array.isArray(result.restart_required)||JSON.stringify([...result.changed_keys].sort())!==JSON.stringify(expectedChanged)||JSON.stringify([...result.reset_keys].sort())!==JSON.stringify(expectedReset))throw new Error("The server did not confirm the exact settings and resets submitted. Some changes may have been stored; refresh the inventory before retrying.");
   announceStatus("advanced-settings-status","Saved "+result.changed_keys.length+" setting(s), reset "+result.reset_keys.length+". Restart required: "+(result.restart_required.join(", ")||"none")+". Apply timing is listed beside each setting.");
   await refreshAdvancedSettings({allowPending:true});
   void Promise.allSettled([refreshPermissions(),refreshProfiles(),refreshHardware(),refreshConfigurationOverview()]);
