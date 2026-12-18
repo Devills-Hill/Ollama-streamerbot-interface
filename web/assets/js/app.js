@@ -2698,6 +2698,7 @@ async function refreshBackups(options={}){
    const restore=document.createElement("button");restore.className="secondary";restore.textContent="Restore…";restore.title="Restore application data from backup "+item.filename+"; requires confirmation";restore.setAttribute("aria-label","Restore application data from backup "+item.filename);restore.dataset.backupRestore="true";restore.disabled=backupRestoreInFlight;
    restore.onclick=async()=>{
     if(backupRestoreInFlight||backupCreateInFlight){announceStatus("backup-status","Another backup operation is already in progress.");return}
+    let restoreRequestStarted=false;
     setBackupRestoreInFlight(true);
     try{
      const info=await api("/api/v1/backups/inspect?filename="+encodeURIComponent(item.filename));
@@ -2708,10 +2709,16 @@ async function refreshBackups(options={}){
      const typed=window.prompt("Type RESTORE BACKUP "+item.filename+" to confirm. No service will be restarted automatically.");
      if(typed!=="RESTORE BACKUP "+item.filename){announceStatus("backup-status","Restore cancelled.");return}
      restore.disabled=true;announceStatus("backup-status","Creating safety checkpoint and restoring…");
+     restoreRequestStarted=true;
      const result=await api("/api/v1/backups/restore",{method:"POST",body:JSON.stringify({filename:item.filename,confirmation:typed})});
      announceStatus("backup-status","Restored "+result.restore.file_count+" files. Safety checkpoint: "+result.restore.safety_checkpoint+". Review settings, then start the chatbot runtime when ready.");
      await refreshBackups({afterMutation:true});
-    }catch(error){announceStatus("backup-status","Restore failed: "+error.message)}
+    }catch(error){
+     if(restoreRequestStarted){
+      await refreshBackups({afterMutation:true});
+      announceStatus("backup-status","Restore outcome is unconfirmed: "+error.message+" The server may have completed the restore before its response was lost. The backup list has been refreshed, but it cannot prove which application data is currently active. Inspect the active settings and runtime state before retrying; do not assume the restore failed.");
+     }else announceStatus("backup-status","Restore could not be started: "+error.message);
+    }
     finally{setBackupRestoreInFlight(false)}
    };
    actions.append(inspect,restore);card.appendChild(actions);fragment.appendChild(card);
