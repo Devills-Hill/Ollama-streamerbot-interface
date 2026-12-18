@@ -557,7 +557,7 @@ $("custom-instructions").addEventListener("change",updateCharacterGuidanceSaveSt
 $("viewer-memory-retention").addEventListener("input",updateViewerRetentionSaveState);
 $("viewer-memory-retention").addEventListener("change",updateViewerRetentionSaveState);
 $("save-character-guidance").onclick=async()=>{
- const button=$("save-character-guidance");const submitted=$("custom-instructions").value;
+ const button=$("save-character-guidance");if(button.dataset.saving==="true")return;const submitted=$("custom-instructions").value;
  button.dataset.saving="true";updateCharacterGuidanceSaveState();
  try{
   await api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes:{custom_instructions:submitted},reset_keys:[]})});
@@ -567,7 +567,7 @@ $("save-character-guidance").onclick=async()=>{
  finally{button.dataset.saving="false";updateCharacterGuidanceSaveState()}
 };
 $("save-viewer-retention").onclick=async()=>{
- const button=$("save-viewer-retention");const submitted=Number($("viewer-memory-retention").value);
+ const button=$("save-viewer-retention");if(button.dataset.saving==="true")return;const submitted=Number($("viewer-memory-retention").value);
  if(!Number.isInteger(submitted)||submitted<0||submitted>3650){$("viewer-retention-status").textContent="Enter a whole number from 0 to 3650.";return}
  button.dataset.saving="true";updateViewerRetentionSaveState();
  try{
@@ -737,6 +737,7 @@ function updateOfflineModeSaveState(message){
 }
 $("offline-mode").addEventListener("change",()=>updateOfflineModeSaveState());
 $("save-offline-mode").onclick=async()=>{
+ if(offlineModeSaving)return;
  if(savedOfflineMode===null){updateOfflineModeSaveState("Load the saved Offline Test Mode setting before saving.");return}
  const button=$("save-offline-mode"),submitted=$("offline-mode").checked;
  offlineModeSaving=true;button.dataset.saving="true";updateOfflineModeSaveState();
