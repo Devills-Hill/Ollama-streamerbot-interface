@@ -269,6 +269,15 @@ async function refreshAnalytics(){
  announceStatus("analytics-status","Loading aggregate analytics…");
  try{
   const period=Number(periodControl?.value||14);const result=await api("/api/v1/analytics?days="+period);if(!result||!result.totals||typeof result.totals!=="object"||Array.isArray(result.totals)||!Array.isArray(result.daily)||result.daily.some(day=>!day||typeof day!=="object"||typeof day.date!=="string"))throw new Error("The analytics response has an invalid shape.");const t=result.totals;const root=$("analytics-totals"),fragment=document.createDocumentFragment();
+  const activityKeys=["inference_requests","generated_responses","delivered_messages","suppressed_messages","delivery_failures","inference_failures","token_count","chat_messages_received","chat_messages_sent","suppressed_outputs","event_reactions_sent","proactive_messages_sent","actions_executed","offline_previews"];
+  const hasActivity=activityKeys.some(key=>Number(t[key]||0)>0);
+  const emptyState=$("analytics-empty-state");
+  if(emptyState){
+   emptyState.hidden=hasActivity;
+   emptyState.textContent=hasActivity?"":result.enabled
+    ?"No activity has been recorded in this reporting window yet. Metrics will appear after the companion processes chat, inference or stream events."
+    :"No activity is available because aggregate analytics are disabled. Enable analytics to begin collecting privacy-safe totals; existing chat text and viewer identities are not collected.";
+  }
   const metrics=[
    ["Inference requests",t.inference_requests],["Generated responses",t.generated_responses],["Delivered messages",t.delivered_messages],["Suppressed messages",t.suppressed_messages],["Delivery failures",t.delivery_failures],["Inference failures",t.inference_failures],
    ["Tokens",t.token_count],["Prompt throughput",t.prompt_tokens_per_second===null?"Not reported":t.prompt_tokens_per_second+" tokens/s"],["Generation throughput",t.completion_tokens_per_second===null?"Not reported":t.completion_tokens_per_second+" tokens/s"],["Average latency",t.inference_ms_average+" ms"],["Maximum latency",t.inference_ms_max+" ms"],["System load average",t.load_average_1m_average===null?"Not reported":t.load_average_1m_average],["Container memory (max)",t.container_memory_percent_max===null?"Not reported":t.container_memory_percent_max+"%"],
