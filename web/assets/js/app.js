@@ -1095,7 +1095,7 @@ async function refreshConfigurationOverview(){
  panel?.setAttribute("aria-busy","true");if(button)button.disabled=true;
  try{
   const result=await api("/api/v1/configuration/overview");
-  if(!result||typeof result!=="object"||Array.isArray(result)||!result.hardware||typeof result.hardware!=="object"||!Array.isArray(result.restart_dependent_settings)||!result.restart_dependency_services||typeof result.restart_dependency_services!=="object"||Array.isArray(result.restart_dependency_services)||!result.model_effective_overrides||typeof result.model_effective_overrides!=="object")throw new Error("The configuration overview response has an invalid shape.");
+  if(!result||typeof result!=="object"||Array.isArray(result)||!result.hardware||typeof result.hardware!=="object"||!Array.isArray(result.restart_dependent_settings)||!result.restart_dependency_services||typeof result.restart_dependency_services!=="object"||Array.isArray(result.restart_dependency_services)||Object.values(result.restart_dependency_services).some(value=>typeof value!=="string")||!result.model_effective_overrides||typeof result.model_effective_overrides!=="object")throw new Error("The configuration overview response has an invalid shape.");
   configurationOverview=result;
   renderConfigurationOverview();
   announceStatus("configuration-overview-status","Overview refreshed.");
@@ -1109,7 +1109,7 @@ async function refreshAdvancedSettings({allowPending=false}={}){
  panel?.setAttribute("aria-busy","true");if(button)button.disabled=true;
  try{
   const [result,compatibility]=await Promise.all([api("/api/v1/settings/inventory"),api("/api/v1/settings/compatibility")]);
-  if(!result||!Array.isArray(result.settings)||result.settings.some(item=>!item||typeof item.key!=="string"||!item.key||typeof item.label!=="string"||typeof item.category!=="string"||typeof item.description!=="string"||typeof item.type!=="string"||(item.options!==undefined&&!Array.isArray(item.options))||(item.options&&item.options.some(value=>typeof value!=="string")))||!compatibility||!Array.isArray(compatibility.warnings))throw new Error("The settings inventory or compatibility response has an invalid shape.");
+  if(!result||!Array.isArray(result.settings)||result.settings.some(item=>!item||typeof item.key!=="string"||!item.key||typeof item.label!=="string"||typeof item.category!=="string"||typeof item.description!=="string"||typeof item.type!=="string"||typeof item.impact!=="string"||typeof item.example!=="string"||typeof item.apply_description!=="string"||typeof item.restart_required!=="boolean"||typeof item.restart_service!=="string"||(item.options!==undefined&&!Array.isArray(item.options))||(item.options&&item.options.some(value=>typeof value!=="string")))||!compatibility||!Array.isArray(compatibility.warnings))throw new Error("The settings inventory or compatibility response has an invalid shape.");
   const warnings=compatibility.warnings;if(warnings.some(item=>!item||typeof item.message!=="string"))throw new Error("The compatibility warning list is malformed.");
   advancedSettings=result.settings;pendingSettingResets.clear();renderAdvancedSettings();$("settings-compatibility").textContent=warnings.length?warnings.map(item=>(item.severity==="info"?"INFO: ":"CHECK: ")+item.message).join("\\n"):"No cross-setting compatibility warnings detected.";
   return true;
