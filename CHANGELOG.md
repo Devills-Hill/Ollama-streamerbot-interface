@@ -1,3 +1,8 @@
+## 2026-12-18 — Network allowlist stale-editor conflict protection
+
+- The allowlist editor now submits the canonical saved list it originally loaded as an expected baseline. The backend compares it with the current saved list under `SETTINGS_LOCK` before writing; a concurrent change is rejected with HTTP 409 and cannot be overwritten by a stale editor.
+- The existing uncertain-save reconciliation remains in place. Stale editors are directed to refresh and review current-client inclusion before reapplying. Bumped the app asset cache key to `20261218-214`. Static source review only; simultaneous administrators, lockout recovery and live CIDR/operator acceptance remain deferred.
+
 ## 2026-12-18 — Network allowlist uncertain-save reconciliation
 
 - When an allowlist save has been submitted but its acknowledgement is missing or invalid, the editor now reads the canonical server allowlist and compares it with the exact submitted network list without overwriting the current editor draft.
