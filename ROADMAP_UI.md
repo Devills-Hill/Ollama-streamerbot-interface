@@ -1,3 +1,9 @@
+### December 18, 2026 — Basic-mode character identity navigation
+
+- [x] Make the Character identity editor available in Basic mode to match its always-visible sidebar link and the everyday character setup workflow.
+- [x] Remove the contradictory Advanced-only marker from the target panel and refresh the frontend cache key to `20261218-55`.
+- [ ] Continue the full Basic-mode curation audit across all workspaces; this targeted fix does not close that item.
+
 ### December 18, 2026 — Reduce host CPU/RAM/GPU monitor polling pressure
 
 - [x] Confirmed host monitor was configured for 500 ms polling; each cycle invokes `nvidia-smi` and reads CPU/RAM counters from host `/proc`.
