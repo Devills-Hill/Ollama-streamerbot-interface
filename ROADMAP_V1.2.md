@@ -1,3 +1,5 @@
+> December 18, 2026 sidebar workspace grouping: completing the navigation repair, `activateTab` now reveals only the sidebar group belonging to the active workspace and hides the others. This prevents unrelated navigation groups from remaining displayed after switching top-level sections. Updated the app.js cache key; browser interaction verification remains outstanding.
+
 > December 18, 2026 sidebar navigation repair: the workspace sidebar buttons had navigation metadata but no click handler. Added delegated click handling for workspace links and tab buttons, routing through the existing unsaved-change guard and panel activation logic. Advanced the app.js cache key. Static syntax verification passed; browser interaction verification remains outstanding.
 
 > December 18, 2026 V1.2 dashboard bootstrap diagnostics: added an early script-error listener before dashboard assets load. Failed asset downloads now identify the script filename, while JavaScript execution errors identify the asset and line, replacing the generic startup fallback with actionable browser/server guidance. This does not mask or recover from script errors; browser verification remains deferred.
