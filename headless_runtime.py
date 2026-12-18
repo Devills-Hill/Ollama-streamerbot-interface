@@ -94,6 +94,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self.reply_queue: queue.Queue[tuple[str, str, dict[str, Any], int, str | None]] = queue.Queue(maxsize=1000)
         self.worker: threading.Thread | None = None
         self._runtime_started_monotonic: float | None = None
+        self._runtime_start_settings: dict[str, Any] | None = None
         self.reply_worker: threading.Thread | None = None
         self.connection: StreamerBotConnection | None = None
         self._connection_generation = 0
@@ -273,6 +274,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     if self.worker and self.worker.is_alive() and self._runtime_started_monotonic is not None
                     else 0.0
                 ),
+                "runtime_start_settings": dict(self._runtime_start_settings) if self._runtime_start_settings is not None else None,
                 "connected": self.connected.is_set(),
                 "streamerbot_last_connected_at": self._streamerbot_connected_at,
                 "streamerbot_last_disconnected_at": self._streamerbot_disconnected_at,
@@ -413,6 +415,13 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self.worker = threading.Thread(target=self._consume_events, name="localcast-headless-chat", daemon=True)
         self.worker.start()
         with self._lock:
+            # Keep only non-secret settings whose active values are fixed at runtime start.
+            # The configuration overview compares this snapshot with the saved settings.
+            self._runtime_start_settings = {
+                key: settings[key]
+                for key in ("bot_login", "stream_url", "stream_events_json")
+                if key in settings
+            }
             self._runtime_started_monotonic = time.monotonic()
             self._last_response_at = ""
             self._last_response_latency_ms = None
