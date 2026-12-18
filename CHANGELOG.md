@@ -1,3 +1,11 @@
+## 2026-12-19 — Configuration transfer draft tracking
+
+- Added the configuration import/export JSON editor to the shared pending-editor tracker so pasted or edited import packages trigger the same navigation and page-exit warning as other unsaved drafts.
+- Generated exports establish a clean editor baseline; confirmed imports and imports reconciled by canonical read-back also establish a clean baseline.
+- The import workflow excludes its own source package from the unrelated-editor guard, so a valid import is not blocked by the package it is intended to apply.
+- Advanced the dashboard app cache key to `20261218-227`.
+- Static source review only; remaining editor coverage and browser/operator acceptance remain open.
+
 ## 2026-12-19 — Cross-workspace responsive layout pass
 
 - Added shared intrinsic-width containment so grids, forms, cards, code and status text cannot force the dashboard wider than its viewport.
