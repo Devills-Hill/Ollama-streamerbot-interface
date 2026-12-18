@@ -135,6 +135,28 @@ class ModelDownloadServiceTests(unittest.TestCase):
         persisted = __import__("json").loads(webapp.MODEL_DOWNLOAD_STATE_FILE.read_text(encoding="utf-8"))
         self.assertEqual(persisted["status"], "interrupted")
 
+    def test_corrupt_download_journal_is_visible_and_does_not_assume_idle(self):
+        webapp.MODEL_DOWNLOAD_STATE_FILE.write_text("{not valid json", encoding="utf-8")
+        webapp._load_model_download_state()
+        snapshot = webapp.model_download_snapshot()
+        self.assertEqual(snapshot["status"], "recovery_error")
+        self.assertIn("could not be read or was invalid", snapshot["error"])
+        self.assertIn("partial file was left untouched", snapshot["error"])
+
+    def test_symlink_download_journal_is_rejected_with_visible_warning(self):
+        target = self.model_dir / "outside-state.json"
+        target.write_text(__import__("json").dumps({
+            "status": "completed", "repo_id": "owner/model",
+            "path": "nested/model.Q4_K_M.gguf", "downloaded": 100,
+            "total": 100, "error": "", "result": "nested/model.Q4_K_M.gguf",
+        }), encoding="utf-8")
+        webapp.MODEL_DOWNLOAD_STATE_FILE.symlink_to(target)
+        webapp._load_model_download_state()
+        snapshot = webapp.model_download_snapshot()
+        self.assertEqual(snapshot["status"], "recovery_error")
+        self.assertIn("symbolic link", snapshot["error"])
+        self.assertEqual(__import__("json").loads(target.read_text(encoding="utf-8"))["status"], "completed")
+
     def test_private_repository_is_rejected(self):
         with patch("webapp.get_model_details", return_value={"access": "gated"}):
             with self.assertRaises(ValueError):
