@@ -3965,3 +3965,6 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 
 
 > December 18, 2026 V1.2 network allowlist editor reliability: manual refresh and apply now share explicit busy state; refresh asks before discarding unsaved edits, and save blocks overlapping refresh/save requests. The editor is locked while requests are in flight, validates the apply response, retains drafts on failure, and performs a post-save read-back to reconcile the authoritative saved list. The save button reflects dirty state and the panel exposes `aria-busy`. Updated app.js cache key to `20261218-81`. Static source review only; network-lockout and browser/API acceptance remain outstanding.
+
+
+> December 18, 2026 V1.2 network allowlist busy-state target correction: attached `aria-busy` to the actual Security and deployment panel containing the allowlist editor (rather than a nonexistent dedicated panel ID). Updated app.js cache key to `20261218-82`. Static DOM/source reference check completed; browser acceptance remains outstanding.
