@@ -1,3 +1,5 @@
+> December 18, 2026 V1.2 settings impact precision: refined Advanced inventory help so outgoing-platform selection is described as delivery routing rather than a connection endpoint, and action cooldown is grouped with safety/action execution controls. This avoids implying that these settings affect the wrong subsystem.
+
 > December 18, 2026 V1.2 metadata contract hardening: the dashboard now rejects malformed Advanced inventory responses that omit impact, example, apply-timing or restart-service metadata, and validates service names in configuration overview responses before rendering them. This is defensive response-shape handling, not a test/validation run.
 
 > December 18, 2026 V1.2 actionable diagnostics: issue reports now carry optional possible-cause explanations, explicitly rendered as unconfirmed hypotheses and kept separate from observed details and remediation. The expandable technical report includes the same distinction. Existing owner-workspace links and the explicit Run safe self-check retry remain; no recovery is claimed until a new backend report confirms the state.
