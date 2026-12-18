@@ -1,3 +1,5 @@
+- V1.2: Aggregate analytics deletion now participates in the shared application-data snapshot lock, aligning its lock order with backup, scheduled backup and restore.
+
 - V1.2: Pre-update safety checkpoints now hold the application-data snapshot lock through creation and verification, matching manual backup/import/restore coordination and preventing mixed-generation recovery points.
 
 - V1.2: Migration and update status reads now use the shared application-data snapshot lock, preventing maintenance views from observing an intermediate migration state or mixing migration and backup generations.
