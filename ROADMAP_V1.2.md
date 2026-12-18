@@ -1,3 +1,5 @@
+> December 18, 2026 V1.2 canonical single-setting save reconciliation: character guidance and viewer-memory retention now reconcile uncertain bulk-save responses through a focused settings read-back. The editor draft is preserved, canonical saved state is updated independently, and failed read-back leaves the baseline unknown rather than implying success or failure. This closes the gap for these two editors only; the wider canonical-editor audit remains open. Static source review only; network failure and concurrent-edit acceptance remain deferred.
+
 > December 18, 2026 V1.2 saved-versus-running connection settings: capture the non-secret Streamer.bot login, WebSocket URL and event-subscription values loaded when the chatbot runtime starts. The configuration overview now compares those startup values with current saved settings and identifies exact stale keys when a running chatbot needs a restart; stopped runtimes and unavailable startup snapshots are reported separately. Inference-model reload state remains represented by the hardware/inference view. This is a focused completion of runtime-start-bound comparison, not completion of the broader all-editor applied-state audit. Static source review only; runtime restart, response and UI acceptance remain deferred.
 
 > December 18, 2026 V1.2 temporary-context clear action guidance: explain that the action immediately clears runtime-held temporary conversation and stream context, when a clean short-term context is useful, and that it does not change saved configuration or stop/restart the companion. Attach the explanation to the control with `aria-describedby`. No endpoint, runtime or persistence behaviour changed. Static source review only; rendered accessibility and live context-clear behaviour validation remain deferred.
@@ -630,6 +632,7 @@
 - [x] Add confirmed group reset-to-runtime-default actions to each Advanced inventory category. Resets are staged, never applied immediately, and can be undone before the normal bulk save.
 - [x] Hardware apply failures now state that desired settings were saved before the apply attempt, distinguish unconfirmed applied state, and direct the operator to refreshed desired-versus-applied values before retrying.
 - [ ] Extend explicit saved-versus-applied failure wording to every canonical settings editor and import/profile workflow.
+  - [x] Character guidance and viewer-memory retention single-setting editors now distinguish pre-submit failures from uncertain submitted saves, read back canonical saved values after uncertain responses, preserve newer drafts, and leave the saved baseline unknown when reconciliation fails.
 
 ## 5. Overview dashboard redesign
 
