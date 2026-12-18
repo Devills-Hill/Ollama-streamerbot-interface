@@ -1,3 +1,5 @@
+> December 18, 2026 V1.2 uptime streaming refinement: runtime `uptime_seconds` is excluded from the SSE change-comparison key, so its monotonic increase does not trigger a full snapshot every 100 ms. The dashboard advances the displayed uptime locally between real SSE snapshots; no additional server polling was introduced. Updated the app.js cache key. Static source review only.
+
 > December 18, 2026 V1.2 dashboard runtime uptime: the chatbot runtime snapshot now includes a monotonic uptime counter that resets on Stop/Start and reports zero while stopped. The dashboard displays uptime alongside runtime activity and updates it on incoming runtime event-stream snapshots, with response validation for non-negative finite values. Static source review only.
 
 > December 18, 2026 V1.2 character-library import race coverage: loading a saved character from the library now exposes an in-flight mutation marker and disables its load action until the active-profile replacement and read-back finish. Configuration import preflight therefore blocks while a character-library load could otherwise race and overwrite the imported active profile. Static source review only.
