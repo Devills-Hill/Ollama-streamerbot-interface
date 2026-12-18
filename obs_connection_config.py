@@ -59,6 +59,19 @@ def save_obs_password(data_dir: Path, password: str | None, *, clear: bool = Fal
         raise
 
 
+def obs_password_revision(data_dir: Path) -> str:
+    """Return a non-secret revision token for compare-and-save credential updates."""
+    path = _secret_path(data_dir)
+    if path.is_symlink():
+        raise ValueError("OBS credential storage must not be a symbolic link.")
+    try:
+        info = path.stat()
+    except FileNotFoundError:
+        return "environment" if os.environ.get("OBS_WEBSOCKET_PASSWORD", "") else "none"
+    if not stat.S_ISREG(info.st_mode) or info.st_size > _MAX_PASSWORD_BYTES:
+        raise ValueError("OBS credential storage is invalid.")
+    return f"dashboard:{info.st_dev}:{info.st_ino}:{info.st_mtime_ns}:{info.st_size}"
+
 def obs_connection_config(settings: dict, data_dir: Path) -> dict:
     host = str(settings.get("obs_websocket_host") or os.environ.get("OBS_WEBSOCKET_HOST", "")).strip()
     raw_port = settings.get("obs_websocket_port", os.environ.get("OBS_WEBSOCKET_PORT", DEFAULT_PORT))
