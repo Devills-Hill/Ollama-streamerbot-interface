@@ -1,3 +1,5 @@
+- V1.2: Data migration application now holds the shared application-data snapshot lock across preflight, safety-checkpoint creation, schema changes and verification. This aligns migration with backup/restore lock ordering and prevents mixed-generation checkpoints.
+
 - V1.2: OBS dashboard password replacement and clear now use a non-secret revision token captured with saved credential status. The backend compares it under `SETTINGS_LOCK` and rejects stale credential mutations with HTTP 409; no password or password-derived hash is exposed.
 
 - V1.2: Character guidance and viewer-memory retention editors now submit exact saved-value baselines, including explicit-versus-default persistence state. Concurrent changes are rejected with HTTP 409; the dashboard refreshes canonical state while preserving pending edits.
