@@ -1,3 +1,8 @@
+## Unreleased — V1.2 migration status detail
+
+- Pending migrations in Updates & Migrations now show their schema version, title and operator-facing description. Validate these fields before rendering the report.
+- Dashboard app asset cache key: `20261218-140`.
+
 ## Unreleased — V1.2 migration apply outcome clarity
 
 - Migration apply failures now report an unconfirmed outcome rather than asserting no changes occurred. Operators are directed to refresh update status and inspect pending migrations and the last verified backup before retrying.
