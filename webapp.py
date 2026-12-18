@@ -2352,7 +2352,12 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/api/v1/migrations/apply":
                 if not isinstance(payload, dict) or set(payload) != {"confirmation"}:
                     raise ValueError("Migration request requires explicit confirmation.")
-                with SETTINGS_LOCK:
+                # Migration checkpoint creation and schema writes must share the
+                # same store -> schedule -> archive lock order as backup/restore.
+                # This keeps the safety checkpoint from capturing a partially
+                # migrated data layout and avoids holding only SETTINGS_LOCK
+                # while waiting for the archive lock.
+                with application_data_snapshot_lock():
                     result = apply_migrations(DATA_DIR, payload["confirmation"])
                 append_audit_event("data_migrations_applied", {"migrations": result["applied"]})
                 self.send_json(200, result)
