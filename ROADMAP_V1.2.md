@@ -612,3 +612,6 @@
 
 
 > December 18, 2026 V1.2 unload-guard consolidation: removed the duplicate early `beforeunload` registration. The final guarded handler remains the single authoritative check for unsaved editor drafts and in-flight configuration work, avoiding repeated full dirty-state scans during one page unload. Updated app.js cache key to `20261218-73`. Static source review only; browser unload-prompt acceptance remains outstanding.
+
+
+> December 18, 2026 V1.2 backup restore single-flight protection: restoring a backup now acquires a dashboard-wide restore lock before inspection/confirmation, preventing a second restore from racing the first. While held, create/refresh and all restore actions are disabled; newly rendered restore buttons inherit the lock, and the lock is released in `finally` on success, failure or cancellation. The backup panel remains busy during the internal post-restore refresh. Updated app.js cache key to `20261218-74`. Static source review only; live restore/slow-response acceptance remains outstanding.
