@@ -45,7 +45,7 @@ from backup_scheduler import (BACKUP_SCHEDULE_LOCK, application_data_snapshot_lo
 from diagnostics import build_diagnostics
 from safety_controls import OUTBOUND_EFFECT_LOCK, emergency_stop_active, set_emergency_stop
 from setup_wizard import build_setup_overview, mark_setup_complete, reopen_setup
-from prompt_lab import (PROMPT_DRAFT_STORE_LOCK, PROMPT_FIELDS, create_prompt_draft, delete_prompt_draft, list_prompt_drafts,
+from prompt_lab import (PROMPT_DRAFT_STORE_LOCK, PROMPT_FIELDS, PromptDraftConflict, create_prompt_draft, delete_prompt_draft, list_prompt_drafts,
                         read_prompt_draft, restore_prompt_draft_version, update_prompt_draft)
 from capability_manager import build_capability_manifest
 from usage_analytics import USAGE_ANALYTICS_LOCK, delete_analytics, read_analytics
@@ -2626,23 +2626,35 @@ class Handler(BaseHTTPRequestHandler):
                     draft = create_prompt_draft(DATA_DIR, payload["name"], clean)
                     self.send_json(201, {"draft": draft})
                     return
-                if payload["action"] == "update" and set(payload) == {"action", "draft_id", "name", "overrides"}:
+                if payload["action"] == "update" and set(payload) == {"action", "draft_id", "name", "overrides", "expected_version"}:
                     overrides = payload["overrides"]
                     if not isinstance(overrides, dict) or set(overrides) - PROMPT_FIELDS:
                         raise ValueError("Prompt draft contains unsupported settings.")
                     validated = validate_settings(overrides, current_settings=safe_settings())
                     clean = {key: validated[key] for key in overrides}
-                    draft = update_prompt_draft(DATA_DIR, payload["draft_id"], payload["name"], clean)
+                    try:
+                        draft = update_prompt_draft(DATA_DIR, payload["draft_id"], payload["name"], clean, payload["expected_version"])
+                    except PromptDraftConflict as exc:
+                        self.send_json(409, {"error": str(exc)})
+                        return
                     self.send_json(200, {"draft": draft})
                     return
-                if payload["action"] == "restore" and set(payload) == {"action", "draft_id", "version", "confirmation"}:
-                    draft = restore_prompt_draft_version(
-                        DATA_DIR, payload["draft_id"], payload["version"], payload["confirmation"]
-                    )
+                if payload["action"] == "restore" and set(payload) == {"action", "draft_id", "version", "confirmation", "expected_version"}:
+                    try:
+                        draft = restore_prompt_draft_version(
+                            DATA_DIR, payload["draft_id"], payload["version"], payload["confirmation"], payload["expected_version"]
+                        )
+                    except PromptDraftConflict as exc:
+                        self.send_json(409, {"error": str(exc)})
+                        return
                     self.send_json(200, {"draft": draft, "restored": True})
                     return
-                if payload["action"] == "delete" and set(payload) == {"action", "draft_id", "confirmation"}:
-                    delete_prompt_draft(DATA_DIR, payload["draft_id"], payload["confirmation"])
+                if payload["action"] == "delete" and set(payload) == {"action", "draft_id", "confirmation", "expected_version"}:
+                    try:
+                        delete_prompt_draft(DATA_DIR, payload["draft_id"], payload["confirmation"], payload["expected_version"])
+                    except PromptDraftConflict as exc:
+                        self.send_json(409, {"error": str(exc)})
+                        return
                     self.send_json(200, {"deleted": True})
                     return
                 raise ValueError("Unsupported prompt draft action or request shape.")
