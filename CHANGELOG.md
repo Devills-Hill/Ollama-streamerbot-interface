@@ -1,5 +1,9 @@
 ## December 18, 2026
 
+- V1.2: corrected permission-save reconciliation after static review confirmed all permission controls are locked during save. A successful save again performs the canonical permissions read, refreshing the full summary and editor state; exact submitted-setting response checks remain in place. Cache key: `20261218-150`. Static source review only; validation remains deferred.
+
+## December 18, 2026
+
 - V1.2: protected concurrent edits in the permissions editor. A successful save now accepts the submitted snapshot as baseline and preserves any newer toggle edits instead of refreshing with discard semantics. Cache key: `20261218-149`. Static source review only; validation remains deferred.
 
 ## December 18, 2026
