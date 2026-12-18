@@ -1082,6 +1082,12 @@ $("save").onclick=async()=>{
 };
 $("preview").onclick=async()=>{if(personalitySaveBusy)return;try{await api("/api/v1/settings",{method:"POST",body:JSON.stringify({personality_preset:$("preset").value,personality_state:$("state").value,personality_intensity:Number($("intensity").value),humour_level:Number($("humour").value),response_length:$("response-length").value,trait_curiosity:Number($("trait_curiosity").value),trait_humour:Number($("trait_humour").value),trait_enthusiasm:Number($("trait_enthusiasm").value),trait_sarcasm:Number($("trait_sarcasm").value),trait_friendliness:Number($("trait_friendliness").value),trait_eccentricity:Number($("trait_eccentricity").value)})});const result=await api("/api/v1/personality/preview",{method:"POST",body:JSON.stringify({message:$("preview-message").value})});$("preview-output").textContent=result.preview+"\n\nModel: "+result.model}catch(e){$("preview-output").textContent=e.message}};
 let detectedHardware=null;
+let hardwareOperationBusy=false;
+function updateHardwareOperationState(){
+ const busy=hardwareOperationBusy;
+ ["hardware-save","hardware-apply-now","hardware-refresh","hardware-recommend","hardware-tuning","hardware-mode","hardware-threads","hardware-gpu-layers","hardware-context","hardware-parallel"].forEach(id=>{const el=$(id);if(el)el.disabled=busy||(id==="hardware-apply-now"?!window.hardwareApplyPending:false)||(id==="hardware-mode"||id==="hardware-threads"||id==="hardware-gpu-layers"||id==="hardware-context"||id==="hardware-parallel"?$("hardware-tuning").value==="automatic":false)});
+ $("hardware-gpu-list").querySelectorAll("input[type=checkbox]").forEach(el=>{el.disabled=busy});
+}
 let advancedSettings=[];
 let advancedSettingsSaving=false;
 const pendingSettingResets=new Set();
@@ -1526,6 +1532,7 @@ function hasPendingHardwareEdits(){
   ||Number($("hardware-parallel").value)!==desired.parallel;
 }
 async function refreshHardware({allowPending=false}={}){
+ if(hardwareOperationBusy&&!allowPending){announceStatus("hardware-status","Hardware refresh paused while an inference operation is in progress.");return false}
  const hadPrevious=Boolean(detectedHardware);
  if(!allowPending&&hasPendingHardwareEdits()){announceStatus("hardware-status","Refresh paused: save the current inference edits first. Your unsaved hardware selections have been preserved.");return false}
  try{
@@ -1567,9 +1574,9 @@ async function refreshHardware({allowPending=false}={}){
   return true;
  }catch(error){announceStatus("hardware-status","Hardware detection failed: "+error.message+(hadPrevious?" The previous hardware configuration remains displayed.":""));if(!hadPrevious)$("hardware-detection").textContent="Configuration unavailable. GPU telemetry remains separate. Retry detection after checking backend logs.";return false}
 }
-$("hardware-refresh").onclick=refreshHardware;
+$("hardware-refresh").onclick=()=>refreshHardware();
 $("hardware-recommend").onclick=()=>{
- if(!detectedHardware)return;
+ if(hardwareOperationBusy||!detectedHardware)return;
  $("hardware-tuning").value="automatic";
  const r=detectedHardware.recommendations;
  $("hardware-mode").value=r.backend_mode;$("hardware-threads").value=r.cpu_threads;
@@ -1602,15 +1609,17 @@ $("hardware-mode").onchange=()=>{
  else if($("hardware-mode").value==="cuda"&&Number($("hardware-gpu-layers").value)===0)$("hardware-gpu-layers").value=99;
 };
 $("hardware-save").onclick=async()=>{
- const button=$("hardware-save");button.dataset.saving="true";button.disabled=true;
+ if(hardwareOperationBusy)return;
+ const button=$("hardware-save");hardwareOperationBusy=true;button.dataset.saving="true";updateHardwareOperationState();
  const payload={tuning_mode:$("hardware-tuning").value,backend_mode:$("hardware-mode").value,inference_gpu_uuids:[...$("hardware-gpu-list").querySelectorAll("input[type=checkbox]:checked")].map(item=>item.value),cpu_threads:Number($("hardware-threads").value),gpu_layers:Number($("hardware-gpu-layers").value),context_size:Number($("hardware-context").value),parallel:Number($("hardware-parallel").value)};
  try{const result=await api("/api/v1/hardware",{method:"POST",body:JSON.stringify(payload)});announceStatus("hardware-status","Settings saved. Use Apply inference settings to restart llama.cpp with confirmation.");window.hardwareApplyPending=result.restart_required===true;announceStatus("hardware-apply-status","Desired: "+JSON.stringify(result.desired)+"\nApplied: "+JSON.stringify(result.applied)+"\nRestart required: "+(result.restart_required?"YES":"No")+"\n"+(result.restart_required?"Apply with the button below.":"No apply is needed."));$("hardware-apply-now").disabled=!window.hardwareApplyPending;await refreshHardware({allowPending:true});await refreshConfigurationOverview()}
  catch(error){announceStatus("hardware-status","Could not save hardware settings: "+error.message)}
- finally{button.dataset.saving="false";button.disabled=false}
+ finally{button.dataset.saving="false";hardwareOperationBusy=false;updateHardwareOperationState()}
 };
 $("hardware-apply-now").onclick=async()=>{
+ if(hardwareOperationBusy||!window.hardwareApplyPending)return;
  if(!window.confirm("Apply the saved inference settings now? Only the llama.cpp container will be recreated. The chatbot may be unable to generate replies while it restarts."))return;
- const button=$("hardware-apply-now");button.dataset.saving="true";button.disabled=true;button.textContent="Applying…";
+ const button=$("hardware-apply-now");hardwareOperationBusy=true;button.dataset.saving="true";button.textContent="Applying…";updateHardwareOperationState();
  announceStatus("hardware-status","Applying inference settings on the host. This may take several minutes.");
  try{
   const result=await api("/api/v1/hardware/apply",{timeoutMs:930000,method:"POST",body:JSON.stringify({confirmation:"APPLY INFERENCE SETTINGS"})});
@@ -1622,7 +1631,7 @@ $("hardware-apply-now").onclick=async()=>{
   await refreshConfigurationOverview();
   announceStatus("hardware-status","Inference apply was not confirmed: "+error.message+" The desired hardware settings were saved before this apply attempt. "+(refreshed?"Review the refreshed desired-versus-applied values before retrying.":"The current applied state could not be refreshed; do not assume llama.cpp was recreated."));
  }
- finally{button.dataset.saving="false";button.textContent="Apply inference settings…";button.disabled=!window.hardwareApplyPending}
+ finally{button.dataset.saving="false";button.textContent="Apply inference settings…";hardwareOperationBusy=false;updateHardwareOperationState()}
 };
 // The former copy-host-command control was removed when inference apply became
 // an in-dashboard, confirmed operation. Do not bind a handler to that retired ID.
