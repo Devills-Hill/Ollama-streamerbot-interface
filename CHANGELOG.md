@@ -2,6 +2,11 @@
 
 ## 2026-12-19
 
+- V1.2: Corrected the default active-character reset workflow to use the protected profile-save contract. It now submits `{profile, expected_profile}` using the exact saved baseline, blocks when that baseline is unavailable, and therefore receives the backend's stale-editor HTTP 409 protection. This also fixes the previous bare-profile request shape, which no longer matched the endpoint schema after stale-save protection was introduced.
+
+
+## 2026-12-19
+
 - V1.2: Protected active character-profile version restores against stale dashboards. Restore requests now include the exact active profile baseline loaded by the editor; the backend compares it under `SETTINGS_LOCK` before restoring and rejects stale requests with HTTP 409 before changing the active profile or version history. The dashboard blocks restores when its saved baseline is unavailable. Static source review only; concurrent restore/save races and operator acceptance remain deferred.
 
 
