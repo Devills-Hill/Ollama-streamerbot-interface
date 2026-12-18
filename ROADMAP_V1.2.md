@@ -1,3 +1,5 @@
+> December 18, 2026 V1.2 empty-state source audit: reviewed model library/repository search, host GPU inventory/telemetry, Streamer.bot event subscriptions and diagnostic guidance. Each no-data state now explains the likely condition and a next step; refresh failures retain prior visible data in the affected model/diagnostic workflows. This closes source-level implementation only; failure-path behaviour remains untested by design.
+
 > December 18, 2026 V1.2 restart dependency clarity: restart-required entries in the Advanced settings inventory now identify the affected service explicitly. Bot identity, Streamer.bot URL and event subscription changes identify the chatbot runtime; model selection identifies the llama.cpp inference service. The broader canonical-editor rollout remains open. Static source review only.
 
 > December 18, 2026 V1.2 Basic-mode curation expansion: specialist per-model inference overrides, guarded Streamer.bot actions, read-only Streamer.bot capability discovery, and long-term viewer digests/timeline now require Advanced mode. Basic retains core downloaded-model management, event subscriptions, everyday personality controls, central permissions and emergency stop. This is presentation/accessibility curation only; it does not change underlying permissions or data. Remaining workspace review stays open.
@@ -311,7 +313,7 @@
 - [ ] Provide clear save feedback and unsaved-change protection throughout.
 - [ ] Add recommended defaults and contextual explanations to complex configuration areas.
 - [x] Improve empty states for the downloaded-model inventory and event subscriptions: missing GGUF files now explain how to search/download a model, and a fully hidden event catalog is distinguished from a disconnected/unavailable catalog with a direct route to visibility preferences.
-- [ ] Extend the empty/loading/error-state audit across hardware inventory and diagnostics, including failure recovery and preservation of previous data.
+- [x] Complete source-level empty-state coverage across model lists, hardware inventory, event lists and diagnostics: missing GGUFs explain how to acquire a model; hardware without detected GPUs explains host discovery/refresh; event subscriptions distinguish disconnected catalogs from hidden categories; diagnostics explain when no actionable issues were reported. Failed refreshes preserve prior model/backup/diagnostic data where implemented. Functional failure-path verification remains deferred.
 - [ ] Add useful keyboard shortcuts only where discoverable and non-conflicting.
 - [ ] Keep terminology consistent across navigation, settings search, help text and documentation.
 
