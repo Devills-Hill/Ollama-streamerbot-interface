@@ -380,18 +380,27 @@ $("analytics-delete").onclick=async()=>{
  panel?.setAttribute("aria-busy","true");
  [enabledControl,periodControl,refreshButton,deleteButton].forEach(control=>{if(control)control.disabled=true});
  announceStatus("analytics-status","Deleting aggregate analytics history…");
- let deleted=false;
+ let requestSubmitted=false,deleted=false,deleteOutcomeUnknown=false,deleteError="";
  try{
-  await api("/api/v1/analytics",{method:"POST",body:JSON.stringify({action:"delete",confirmation})});
+  requestSubmitted=true;
+  const result=await api("/api/v1/analytics",{method:"POST",body:JSON.stringify({action:"delete",confirmation}));
+  if(result?.deleted!==true)throw new Error("The server did not confirm analytics history deletion.");
   deleted=true;
-  announceStatus("analytics-status","Analytics history deleted. Refreshing the report…");
- }catch(error){announceStatus("analytics-status","Could not delete analytics history: "+error.message)}
+  announceStatus("analytics-status","Analytics history deletion confirmed. Refreshing the report…");
+ }catch(error){
+  deleteError=error.message;
+  deleteOutcomeUnknown=requestSubmitted;
+  announceStatus("analytics-status",requestSubmitted?"Analytics history deletion is unconfirmed: "+error.message+" The server may have completed deletion before the response failed. Refreshing the report to inspect the current state…":"Analytics history deletion was not submitted: "+error.message+" No deletion request was sent.");
+ }
  finally{
   analyticsDeleting=false;
   panel?.setAttribute("aria-busy","false");
   [enabledControl,periodControl,refreshButton,deleteButton].forEach(control=>{if(control)control.disabled=false});
  }
- if(deleted)await refreshAnalytics();
+ if(deleted||deleteOutcomeUnknown){
+  const refreshed=await refreshAnalytics();
+  if(deleteOutcomeUnknown)announceStatus("analytics-status",refreshed?"Deletion response was lost or invalid ("+deleteError+"). The analytics report has been refreshed; inspect its current totals and enabled state before retrying.":"Deletion response was lost or invalid ("+deleteError+"), and the follow-up report could not be loaded. The deletion outcome remains unknown; refresh analytics before retrying.");
+ }
 };
 
 function formatDiscoveredEntries(result,field,label){if(!result||result.status!=="ok")return label+" unavailable. "+(result?.error||"Connect to Streamer.bot and refresh capabilities.");const entries=Array.isArray(result[field])?result[field]:[];if(!entries.length)return "0 "+label.toLowerCase()+" discovered.";const heading=entries.length+" "+label.toLowerCase()+" discovered.";return heading+"\\n\\n"+entries.map((item,index)=>{const title=item.name||item.eventName||item.id||("Entry "+(index+1));return title+"\\n"+JSON.stringify(item,null,2)}).join("\\n\\n").slice(0,60000)}
