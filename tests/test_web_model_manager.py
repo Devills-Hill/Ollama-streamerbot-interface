@@ -84,6 +84,20 @@ class ModelDownloadServiceTests(unittest.TestCase):
         self.assertIsNone(webapp.MODEL_DOWNLOAD_THREAD)
         self.assertIsNone(webapp.MODEL_DOWNLOAD_CANCEL)
 
+    def test_unexpected_worker_exit_is_reported_as_failed(self):
+        def abort_worker(*args, **kwargs):
+            raise SystemExit("simulated worker exit")
+
+        with patch("webapp.get_model_details", return_value=self.details()), \
+             patch("webapp.list_gguf_files", return_value=self.catalogue()), \
+             patch("webapp.download_gguf", side_effect=abort_worker):
+            webapp.start_model_download(self.payload())
+            worker = webapp.MODEL_DOWNLOAD_THREAD
+            worker.join(timeout=2)
+        snapshot = webapp.model_download_snapshot()
+        self.assertEqual(snapshot["status"], "failed")
+        self.assertIn("exited before reporting", snapshot["error"])
+
     def test_private_repository_is_rejected(self):
         with patch("webapp.get_model_details", return_value={"access": "gated"}):
             with self.assertRaises(ValueError):
