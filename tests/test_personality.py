@@ -74,6 +74,20 @@ class PersonalityEngineTests(unittest.TestCase):
         self.assertIn("never copy an example verbatim", prompt)
         self.assertIn("respect viewer boundaries", prompt.lower())
 
+    def test_consent_prompts_are_disabled_by_default(self):
+        prompt = PersonalityEngine.build_character_prompt()
+        self.assertIn("CONSENT PROMPTS: Disabled by the channel owner (default)", prompt)
+        self.assertIn("Do not spontaneously ask viewers for consent", prompt)
+
+    def test_consent_prompts_can_be_enabled_explicitly(self):
+        prompt = PersonalityEngine.build_character_prompt(consent_prompts_enabled=True)
+        self.assertIn("CONSENT PROMPTS: Enabled by the channel owner", prompt)
+        self.assertNotIn("CONSENT PROMPTS: Disabled", prompt)
+
+    def test_consent_prompt_setting_rejects_non_boolean_values(self):
+        with self.assertRaises(ValueError):
+            PersonalityEngine.build_character_prompt(consent_prompts_enabled="false")
+
     def test_invalid_personality_configuration_is_rejected(self):
         with self.assertRaises(ValueError):
             PersonalityEngine.choose_personality_state("hello", "furious")
