@@ -212,7 +212,9 @@ $("dashboard-token-rotate").onclick=async()=>{
  if(confirmation!=="ROTATE DASHBOARD TOKEN")return;
  dashboardTokenRotationBusy=true;renderDashboardTokenRotationState();
  announceStatus("dashboard-token-status","Rotating dashboard token… Keep this page open until the new token is displayed.");
+ let rotationRequestSubmitted=false;
  try{
+  rotationRequestSubmitted=true;
   const result=await api("/api/v1/security/token/rotate",{method:"POST",body:JSON.stringify({confirmation})});
   if(!result||result.rotated!==true||typeof result.token!=="string"||result.token.length<32)throw new Error("The server response did not contain a valid replacement token.");
   accessToken=result.token;
@@ -223,7 +225,11 @@ $("dashboard-token-rotate").onclick=async()=>{
   announceStatus("dashboard-token-status",stored
    ?"Token rotated. The previous token is invalid. The new token is displayed once; copy and store it securely. Other dashboard sessions using the old token must authenticate again."
    :"Token rotated, but browser storage could not be updated. Copy the displayed new token now and update the dashboard token field/storage before reloading. The previous token is invalid.");
- }catch(error){announceStatus("dashboard-token-status","Token rotation could not be confirmed: "+error.message+" Do not assume the previous token is still valid; if the request outcome is uncertain, use the displayed token if present or recover access through the deployment's token configuration.");}
+ }catch(error){
+  announceStatus("dashboard-token-status",rotationRequestSubmitted
+   ?"Token rotation outcome is unknown: "+error.message+" The server may already have invalidated the previous token. No replacement token was received, so do not assume the current token works. Recover access using the deployment's token configuration before retrying."
+   :"Token rotation was not submitted: "+error.message+" The existing token has not been changed by this dashboard request.");
+ }
  finally{dashboardTokenRotationBusy=false;renderDashboardTokenRotationState()}
 };
 $("dashboard-token-copy").onclick=async()=>{
