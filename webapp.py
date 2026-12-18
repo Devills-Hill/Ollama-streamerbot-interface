@@ -2464,7 +2464,8 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/api/v1/analytics":
                 if not isinstance(payload, dict) or set(payload) != {"action", "confirmation"} or payload["action"] != "delete":
                     raise ValueError("Analytics request must explicitly request deletion.")
-                delete_analytics(DATA_DIR, payload["confirmation"])
+                with USAGE_ANALYTICS_LOCK:
+                    delete_analytics(DATA_DIR, payload["confirmation"])
                 self.send_json(200, {"deleted": True})
                 return
             if self.path == "/api/v1/settings/bulk":
