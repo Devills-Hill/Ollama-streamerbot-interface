@@ -1,5 +1,9 @@
 ## December 18, 2026
 
+- V1.2: Aggregate analytics preference save handling now distinguishes pre-submission failures from uncertain post-submission responses. A lost response no longer reverts the checkbox while claiming the old value is saved; the submitted value is marked provisional until analytics refresh reconciles persisted state. Cache key: `20261218-162`. Static source review only; validation remains deferred.
+
+## December 18, 2026
+
 - V1.2: Network allowlist save errors now distinguish pre-submission failures from uncertain responses after submission. The editor remains intact; post-submission guidance highlights possible server-side application and verifying the current client IP before retrying. Cache key: `20261218-161`. Static source review only; validation remains deferred.
 
 ## December 18, 2026
