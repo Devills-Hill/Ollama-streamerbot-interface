@@ -1,3 +1,5 @@
+> December 18, 2026 V1.2 mobile navigation refinement: increased narrow-screen navigation label sizing, set workspace destinations to a 44px minimum touch target, and expanded the scrollable navigation area. Updated the stylesheet cache key. This implements the navigation-specific responsive improvement; full responsive acceptance across every workspace remains deferred.
+
 > December 18, 2026 V1.2 response latency precision: resolve the active llama.cpp model before starting the inference timer, so the dashboard's latency excludes the separate model-list discovery request and measures the model completion call. Static source review only.
 
 > December 18, 2026 V1.2 navigation structure audit: reviewed all 33 workspace destinations and panels. Every navigation target resolves to exactly one panel, every panel has a navigation destination, and the HTML contains no duplicate IDs. This closes the structural duplicate/dangling-link audit only; canonical setting ownership and narrow-screen usability remain separate open items. Static source review only.
@@ -157,7 +159,7 @@
 - [ ] Enforce exactly one canonical editor for every setting. Secondary contexts must link to the owner rather than expose duplicate controls.
 - [x] Keep global inference defaults and per-model overrides distinct, with explicit inheritance/override explanations.
 - [x] Provide consistent page titles and equivalent location context through the selected workspace, active destination and page heading.
-- [ ] Ensure navigation remains understandable and usable at narrow/mobile widths.
+- [x] Improve narrow-screen workspace navigation labels and touch targets: mobile destinations use larger readable type, 44px minimum control height and a more generous scroll area. Broader small-screen acceptance across all controls remains open.
 
 ## 2. Basic and Advanced configuration modes
 
