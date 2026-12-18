@@ -1311,7 +1311,7 @@ async function previewConfigImport(){
  const packageData=JSON.parse($("config-transfer-json").value);
  const preview=await api("/api/v1/config/import",{method:"POST",body:JSON.stringify({action:"preview",package:packageData})});
  const summary=preview&&preview.summary;
- if(!summary||!Array.isArray(summary.changed_settings)||!summary.changed_settings.every(value=>typeof value==="string")||!Array.isArray(summary.changed_hardware)||!summary.changed_hardware.every(value=>typeof value==="string")||!Array.isArray(summary.restart_required)||!summary.restart_required.every(value=>typeof value==="string")||typeof summary.requires_runtime_restart!=="boolean"||typeof summary.character_profile_changed!=="boolean"||typeof summary.model_parameters_changed!=="boolean"||preview.secret_fields_excluded!==true)throw new Error("The import preview response is incomplete or invalid.");
+ if(!summary||!Array.isArray(summary.changed_settings)||!summary.changed_settings.every(value=>typeof value==="string")||!Array.isArray(summary.changed_hardware)||!summary.changed_hardware.every(value=>typeof value==="string")||!Array.isArray(summary.restart_required)||!summary.restart_required.every(value=>typeof value==="string")||!summary.restart_dependency_services||typeof summary.restart_dependency_services!=="object"||Array.isArray(summary.restart_dependency_services)||Object.values(summary.restart_dependency_services).some(value=>typeof value!=="string")||typeof summary.requires_runtime_restart!=="boolean"||typeof summary.character_profile_changed!=="boolean"||typeof summary.model_parameters_changed!=="boolean"||preview.secret_fields_excluded!==true)throw new Error("The import preview response is incomplete or invalid.");
  $("config-transfer-summary").textContent=
   "Changed settings: "+(summary.changed_settings.join(", ")||"none")+
   "\\nChanged hardware: "+(summary.changed_hardware.join(", ")||"none")+
@@ -1319,7 +1319,7 @@ async function previewConfigImport(){
   "\\nPer-model inference parameters: "+(summary.model_parameters_changed?"will be replaced":"unchanged")+
   "\\nRestart/apply required: "+(summary.requires_runtime_restart?"YES":"No")+
   "\\nRestart keys: "+(summary.restart_required.join(", ")||"none")+
-  "\\nSecret fields excluded: yes";
+  "\\nAffected services: "+(Object.entries(summary.restart_dependency_services||{}).map(([key,service])=>key+" → "+service).join(", ")||"none")+"\\nSecret fields excluded: yes";
  return {packageData,summary};
 }
 $("config-export").onclick=async()=>{
@@ -1968,8 +1968,8 @@ $("profile-apply").onclick=async()=>{
  try{
   const preview=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"preview",profile_id:id})});
   const summary=preview?.summary;
-  if(!preview?.profile||!summary||!Array.isArray(summary.changed_keys)||!Array.isArray(summary.restart_required_keys))throw new Error("The profile preview response is incomplete.");
-  $("profile-summary").textContent="Profile: "+preview.profile.name+"\nChanged settings: "+(summary.changed_keys.join(", ")||"none")+"\nHardware changes: "+((summary.hardware_changed_keys||[]).join(", ")||"none")+"\nRestart-required: "+(summary.restart_required_keys.join(", ")||"none")+"\nEffect: "+(summary.takes_effect||"Not reported");
+  if(!preview?.profile||!summary||!Array.isArray(summary.changed_keys)||!Array.isArray(summary.restart_required_keys)||!summary.restart_dependency_services||typeof summary.restart_dependency_services!=="object"||Array.isArray(summary.restart_dependency_services)||Object.values(summary.restart_dependency_services).some(value=>typeof value!=="string"))throw new Error("The profile preview response is incomplete.");
+  $("profile-summary").textContent="Profile: "+preview.profile.name+"\nChanged settings: "+(summary.changed_keys.join(", ")||"none")+"\nHardware changes: "+((summary.hardware_changed_keys||[]).join(", ")||"none")+"\nRestart-required: "+(summary.restart_required_keys.join(", ")||"none")+"\nAffected services: "+(Object.entries(summary.restart_dependency_services).map(([key,service])=>key+" → "+service).join(", ")||"none")+"\nEffect: "+(summary.takes_effect||"Not reported");
   if(!await window.LocalCastUI.confirmAction("Apply saved profile "+preview.profile.name+"?\nChanged: "+(summary.changed_keys.join(", ")||"none")+"\nHardware: "+((summary.hardware_changed_keys||[]).join(", ")||"none")+"\nRestart required for: "+(summary.restart_required_keys.join(", ")||"none")+". No services will be restarted automatically."))return;
   const confirmation=window.prompt("Type APPLY PROFILE "+id+" to confirm.");
   if(confirmation!=="APPLY PROFILE "+id){announceStatus("profiles-status","Profile apply cancelled. Current settings were not changed.");return}
