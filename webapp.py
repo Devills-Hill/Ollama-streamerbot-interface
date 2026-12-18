@@ -2347,19 +2347,27 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(200, result)
                 return
             if self.path == "/api/v1/models/parameters":
-                if (not isinstance(payload, dict) or set(payload) != {"model", "parameters"}
-                        or not isinstance(payload.get("model"), str) or not payload["model"]):
-                    raise ValueError("Model parameter update requires the expected active model and a parameters object.")
+                if (not isinstance(payload, dict) or set(payload) != {"model", "parameters", "expected_parameters"}
+                        or not isinstance(payload.get("model"), str) or not payload["model"]
+                        or not isinstance(payload.get("expected_parameters"), dict)):
+                    raise ValueError("Model parameter update requires the expected active model, parameters and saved parameter baseline.")
                 with SETTINGS_LOCK:
                     active_model = selected_model_path(DATA_DIR, os.environ.get("MODEL_FILE", ""))
                     if not active_model:
                         raise ValueError("Select a GGUF model before configuring model-specific parameters.")
                     if payload["model"] != active_model:
-                        raise ValueError("The selected model changed since these overrides were loaded. Refresh model overrides and review the new model before saving.");
+                        raise ValueError("The selected model changed since these overrides were loaded. Refresh model overrides and review the new model before saving.")
                     metadata = inspect_local_model(active_model)
                     model_limit = metadata.get("context_length")
                     server_context = read_hardware_settings(DATA_DIR)["context_size"]
                     effective_limit = min(model_limit, server_context) if isinstance(model_limit, int) else server_context
+                    expected_parameters = validate_model_parameters(payload["expected_parameters"], effective_limit)
+                    current_parameters = read_model_parameters(DATA_DIR, active_model)
+                    if expected_parameters != current_parameters:
+                        self.send_json(409, {
+                            "error": "Model-specific overrides changed after this editor loaded them. The requested save or reset was not applied; refresh the saved overrides and review your draft."
+                        })
+                        return
                     parameters = save_model_parameters(
                         DATA_DIR, active_model, payload["parameters"], effective_limit,
                     )
