@@ -5,7 +5,7 @@ services:
       context: .
       dockerfile: Dockerfile
     container_name: localcast-ai-web
-    restart: unless-stopped
+    restart: always
     healthcheck:
       test:
         - CMD
@@ -60,7 +60,7 @@ services:
       context: .
       dockerfile: Dockerfile.gpu-monitor
     container_name: localcast-ai-gpu-monitor
-    restart: unless-stopped
+    restart: always
     init: true
     read_only: true
     tmpfs:
@@ -92,7 +92,7 @@ services:
     profiles: ["inference"]
     image: ghcr.io/ggml-org/llama.cpp:server-cuda
     container_name: localcast-ai-llama
-    restart: unless-stopped
+    restart: always
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/health"]
       interval: 30s
