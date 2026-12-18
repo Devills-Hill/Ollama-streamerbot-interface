@@ -2665,15 +2665,31 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 raise ValueError("Unsupported prompt draft action or request shape.")
             if self.path == "/api/v1/hardware":
+                desired_keys = {"tuning_mode", "backend_mode", "inference_gpu_uuids", "cpu_threads", "gpu_layers", "context_size", "parallel"}
+                if (not isinstance(payload, dict) or set(payload) != desired_keys | {"expected_desired"}
+                        or not isinstance(payload.get("expected_desired"), dict)
+                        or set(payload["expected_desired"]) != desired_keys):
+                    raise ValueError("Hardware save requires the desired settings and the exact saved desired-state baseline.")
+                desired_payload = {key: payload[key] for key in desired_keys}
                 with SETTINGS_LOCK:
-                    settings = save_hardware_settings(DATA_DIR, validate_hardware_for_selected_model(payload), hardware=hardware_dashboard_snapshot()["hardware"])
+                    current_snapshot = hardware_dashboard_snapshot()
+                    if payload["expected_desired"] != current_snapshot["desired"]:
+                        self.send_json(409, {
+                            "error": "The saved inference hardware configuration changed after this editor loaded it. No changes were saved; refresh the hardware profile and review your draft before trying again."
+                        })
+                        return
+                    settings = save_hardware_settings(
+                        DATA_DIR, validate_hardware_for_selected_model(desired_payload),
+                        hardware=current_snapshot["hardware"],
+                    )
+                    result_snapshot = hardware_dashboard_snapshot()
                 append_audit_event("hardware_settings_saved", {
                     "backend_mode": settings["backend_mode"],
                     "cpu_threads": settings["cpu_threads"],
                     "gpu_layers": settings["gpu_layers"],
                     "context_size": settings["context_size"],
                 })
-                self.send_json(200, {"saved": True, **hardware_dashboard_snapshot()})
+                self.send_json(200, {"saved": True, **result_snapshot})
                 return
             if self.path == "/api/v1/setup":
                 if isinstance(payload, dict) and payload == {"action": "offline_event_preview"}:
