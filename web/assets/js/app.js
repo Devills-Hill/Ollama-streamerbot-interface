@@ -110,6 +110,19 @@ function activateTab(name,targetId){
   return true;
 }
 window.LocalCastSettingsSearch.init({activateTab,activateWorkspacePanel});
+document.addEventListener("click",event=>{
+ const panelLink=event.target.closest("[data-workspace-panel-link]");
+ if(panelLink){
+  event.preventDefault();
+  activateWorkspacePanel(panelLink.dataset.workspacePanelLink);
+  return;
+ }
+ const tabButton=event.target.closest("[data-tab-button]");
+ if(tabButton){
+  event.preventDefault();
+  activateTab(tabButton.dataset.tabButton);
+ }
+});
 
 function status(id,connected){window.LocalCastUI.setStatus(id,connected?"Connected":"Unavailable",connected?"ok":"bad")}
 function announceStatus(id,message){const node=$(id);if(!node)return;if(["model-download-status","hardware-gpu-telemetry-status","dashboard-gpu-status","llama-status"].includes(id)){node.textContent=message;return}window.LocalCastUI.announce(node,message)}
