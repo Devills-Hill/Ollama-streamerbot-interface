@@ -1,3 +1,5 @@
+> December 18, 2026 V1.2 documentation sync: SETTINGS_INVENTORY.md now documents the 48-key Advanced inventory help contract (purpose, impact, examples, apply timing, runtime defaults, bounds/options and restart dependencies), clarifies that runtime defaults are not universal recommendations, and records the expanded Advanced-mode specialist workspace list. Canonical-editor inline help and recommended-default guidance remain open.
+
 > December 18, 2026 V1.2 settings impact precision: refined Advanced inventory help so outgoing-platform selection is described as delivery routing rather than a connection endpoint, and action cooldown is grouped with safety/action execution controls. This avoids implying that these settings affect the wrong subsystem.
 
 > December 18, 2026 V1.2 metadata contract hardening: the dashboard now rejects malformed Advanced inventory responses that omit impact, example, apply-timing or restart-service metadata, and validates service names in configuration overview responses before rendering them. This is defensive response-shape handling, not a test/validation run.
