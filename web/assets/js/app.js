@@ -178,8 +178,11 @@ $("update-backup").onclick=async()=>{
  try{const result=await api("/api/v1/update/prepare",{method:"POST",body:JSON.stringify({confirmation})});announceStatus("update-status","Verified pre-update backup created: "+result.checkpoint.filename);await refreshUpdateStatus();await refreshBackups()}
  catch(error){announceStatus("update-status","Pre-update backup failed: "+error.message)}
 };
+let savedAnalyticsEnabled=null,analyticsLoading=false,analyticsSaving=false;
 async function refreshAnalytics(){
- const panel=$("system-usage-and-performance-analytics"),periodControl=$("analytics-period"),refreshButton=$("analytics-refresh");
+ if(analyticsSaving)return false;
+ const panel=$("system-usage-and-performance-analytics"),periodControl=$("analytics-period"),refreshButton=$("analytics-refresh"),enabledControl=$("analytics-enabled");
+ analyticsLoading=true;enabledControl.disabled=true;
  panel?.setAttribute("aria-busy","true");if(periodControl)periodControl.disabled=true;if(refreshButton)refreshButton.disabled=true;
  announceStatus("analytics-status","Loading aggregate analytics…");
  try{
@@ -192,14 +195,17 @@ async function refreshAnalytics(){
   ];
   metrics.forEach(([name,value])=>{const card=document.createElement("article");card.className="card";const title=document.createElement("strong");title.textContent=String(value);card.appendChild(title);const label=document.createElement("p");label.className="muted";label.textContent=name;card.appendChild(label);fragment.appendChild(card)});
   const dailyText=(result.daily||[]).map(day=>day.date+" · "+day.generated_responses+" generated · "+day.delivered_messages+" delivered · "+day.suppressed_messages+" suppressed · "+day.delivery_failures+" delivery failures · "+day.inference_failures+" inference failures · "+(day.load_average_1m_reports?((day.load_average_1m_milli_total/day.load_average_1m_reports/1000).toFixed(2)+" load avg"):"load unavailable")+" · "+(day.container_memory_percent_reports?((day.container_memory_percent_milli_max/1000).toFixed(1)+"% max memory"):"memory utilisation unavailable")+" · "+(day.prompt_tokens+day.completion_tokens)+" tokens · "+(day.inference_requests?Math.round(day.inference_ms_total/day.inference_requests):0)+" ms avg · "+day.chat_messages_sent+" chat messages").join("\n")||"No usage data recorded yet.";
-  root.replaceChildren(fragment);$("analytics-daily").textContent=dailyText||"No usage data recorded yet.";$("analytics-enabled").checked=result.enabled===true;
+  root.replaceChildren(fragment);$("analytics-daily").textContent=dailyText||"No usage data recorded yet.";$("analytics-enabled").checked=result.enabled===true;savedAnalyticsEnabled=enabledControl.checked;
   lastAnalyticsReport=result;
   announceStatus("analytics-status","Loaded "+result.period_days+"-day aggregate report · "+result.retention_days+"-day retention.");
+  return true;
  }catch(error){
   announceStatus("analytics-status",lastAnalyticsReport
    ?"Refresh failed: "+error.message+" The previous successful report remains displayed."
    :"Analytics unavailable: "+error.message);
+  return false;
  }finally{
+  analyticsLoading=false;enabledControl.disabled=false;
   panel?.setAttribute("aria-busy","false");if(periodControl)periodControl.disabled=false;if(refreshButton)refreshButton.disabled=false;
  }
 }
@@ -214,8 +220,17 @@ $("analytics-export").onclick=()=>{
  announceStatus("analytics-status","Privacy-safe aggregate CSV export created; no viewer or chat content is included.");
 };
 $("analytics-enabled").onchange=async()=>{
- try{await api("/api/v1/settings",{method:"POST",body:JSON.stringify({usage_analytics_enabled:$("analytics-enabled").checked})});announceStatus("analytics-status","Analytics preference saved. New metrics collection is "+($("analytics-enabled").checked?"enabled":"disabled")+". The running runtime reads the current setting.")}
- catch(error){announceStatus("analytics-status","Could not save analytics preference: "+error.message);await refreshAnalytics()}
+ const control=$("analytics-enabled"),submitted=control.checked;
+ analyticsSaving=true;control.dataset.saving="true";control.disabled=true;
+ try{
+  const result=await api("/api/v1/settings",{method:"POST",body:JSON.stringify({usage_analytics_enabled:submitted})});
+  if(!result||!result.settings||result.settings.usage_analytics_enabled!==submitted)throw new Error("The server did not confirm the requested analytics preference.");
+  savedAnalyticsEnabled=submitted;
+  announceStatus("analytics-status","Analytics preference saved. New metrics collection is "+(submitted?"enabled":"disabled")+". The running runtime reads the current setting.");
+ }catch(error){
+  if(savedAnalyticsEnabled!==null)control.checked=savedAnalyticsEnabled;
+  announceStatus("analytics-status","Could not confirm analytics preference: "+error.message+" The previous saved value is retained.");
+ }finally{analyticsSaving=false;control.dataset.saving="false";control.disabled=false}
 };
 $("analytics-delete").onclick=async()=>{
  const confirmation=window.prompt("Type DELETE ANALYTICS to permanently delete the stored aggregate history.");
@@ -343,7 +358,7 @@ function renderDashboardActivity(data){
 async function refreshLiveDashboard(){if(!hasDashboardSession())return;try{const data=await api("/api/v1/dashboard");if(!data||!data.runtime||typeof data.runtime!=="object"||typeof data.runtime.running!=="boolean"||typeof data.runtime.connected!=="boolean"||typeof data.runtime.stream_live!=="boolean"||!Array.isArray(data.runtime.recent_logs)||data.runtime.recent_logs.some(line=>typeof line!=="string")||(data.runtime.recent_activity!==undefined&&(!Array.isArray(data.runtime.recent_activity)||data.runtime.recent_activity.some(item=>!item||typeof item.message!=="string")))||!data.llama||typeof data.llama!=="object"||typeof data.llama.state!=="string"||!Array.isArray(data.llama.models)||data.llama.models.some(model=>typeof model!=="string")||!data.streamerbot||typeof data.streamerbot!=="object"||typeof data.streamerbot.connected!=="boolean"||!data.gpu_telemetry||typeof data.gpu_telemetry!=="object"||!Array.isArray(data.gpu_telemetry.gpus)||!Array.isArray(data.inference_gpu_uuids)||data.inference_gpu_uuids.some(id=>typeof id!=="string"))throw new Error("The live dashboard response has an invalid shape.");renderDashboardActivity(data)}catch(error){$("dashboard-updated").textContent="Dashboard refresh failed: "+error.message+" The previous live snapshot remains displayed."}}
 $("dashboard-refresh").onclick=refreshLiveDashboard;
 async function connectRuntimeEvents(){while(hasDashboardSession()){try{const response=await fetch("/api/v1/events",{headers:accessToken?{"Authorization":"Bearer "+accessToken}:{}});if(!response.ok||!response.body)throw new Error("Runtime event stream unavailable");const reader=response.body.getReader();const decoder=new TextDecoder();let buffer="";while(hasDashboardSession()){const {value,done}=await reader.read();if(done)break;buffer+=decoder.decode(value,{stream:true});const frames=buffer.split("\n\n");buffer=frames.pop()||"";for(const frame of frames){const line=frame.split("\n").find(item=>item.startsWith("data: "));if(line){const payload=JSON.parse(line.slice(6));if(payload.runtime)renderRuntime(payload.runtime);if(payload.download)renderModelDownload(payload.download);if(Array.isArray(payload.inference_gpu_uuids))window.dashboardInferenceGpuUuids=payload.inference_gpu_uuids;if(payload.gpu_telemetry)renderDashboardGpuTelemetry(payload.gpu_telemetry,window.dashboardInferenceGpuUuids||[])}}}}catch(e){if(!hasDashboardSession())return;await new Promise(resolve=>window.setTimeout(resolve,3000))}}}
-async function loadSettings(){const {settings}=await api("/api/v1/settings");$("offline-mode").checked=settings.offline_mode??false;$("preset").value=settings.personality_preset||"Balanced companion";$("state").value=settings.personality_state||"auto";$("intensity").value=settings.personality_intensity??75;$("humour").value=settings.humour_level??60;$("response-length").value=settings.response_length||"concise";for(const key of ["trait_curiosity","trait_humour","trait_enthusiasm","trait_sarcasm","trait_friendliness","trait_eccentricity"])$(key).value=settings[key]??({trait_curiosity:85,trait_humour:65,trait_enthusiasm:80,trait_sarcasm:30,trait_friendliness:90,trait_eccentricity:60}[key]);$("bot-login").value=settings.bot_login||"";$("model-id").value=settings.model||"";$("custom-instructions").value=settings.custom_instructions||"";$("action-allowlist-json").value=settings.action_allowlist_json||"[]";renderActionAllowlist();$("action-cooldown").value=settings.action_cooldown_seconds??60;acceptActionSettings();updateActionSettingsSaveState();$("stream-url").value=settings.stream_url||"ws://host.docker.internal:8080/";$("send-platform").value=settings.send_platform||"twitch";$("inference-timeout").value=settings.inference_timeout??90;$("stream-events-json").value=settings.stream_events_json||'{"Twitch":["ChatMessage","StreamOnline","StreamOffline"]}';$("event-response-events-json").value=settings.event_response_events_json||"{}";$("event-reaction-guidance-json").value=settings.event_reaction_guidance_json||"{}";$("event-reaction-cooldowns-json").value=settings.event_reaction_cooldowns_json||"{}";renderEventSubscriptions();$("temperature").value=settings.temperature??0.75;$("top-p").value=settings.top_p??0.9;$("top-k").value=settings.top_k??40;$("repeat-penalty").value=settings.repeat_penalty??1.1;$("num-ctx").value=settings.num_ctx??4096;$("num-predict").value=settings.num_predict??180;$("context-messages").value=settings.context_messages??20;$("max-pending-replies").value=settings.max_pending_replies??25;$("deduplicate-events").checked=settings.deduplicate_events??true;$("event-dedup-window").value=settings.event_dedup_window_seconds??10;$("stream-memory-max-topics").value=settings.stream_memory_max_topics??12;$("viewer-memory-retention").value=settings.viewer_memory_retention_days??0;savedCharacterGuidance=$("custom-instructions").value;savedViewerRetention=Number($("viewer-memory-retention").value);updateCharacterGuidanceSaveState();updateViewerRetentionSaveState();$("proactive-quiet").value=settings.proactive_quiet_period_seconds??300;$("proactive-cooldown").value=settings.proactive_cooldown_seconds??900;$("proactive-hourly-cap").value=settings.proactive_max_per_hour??2;acceptStreamerBotConnectionState();acceptStreamEventSettings();acceptStreamBehaviourSettings();updateStreamEventSaveState();updateStreamBehaviourSaveState();acceptPersonalityEditorState();acceptLegacyModelControls();}
+async function loadSettings(){const {settings}=await api("/api/v1/settings");$("offline-mode").checked=settings.offline_mode??false;acceptOfflineModeState();$("preset").value=settings.personality_preset||"Balanced companion";$("state").value=settings.personality_state||"auto";$("intensity").value=settings.personality_intensity??75;$("humour").value=settings.humour_level??60;$("response-length").value=settings.response_length||"concise";for(const key of ["trait_curiosity","trait_humour","trait_enthusiasm","trait_sarcasm","trait_friendliness","trait_eccentricity"])$(key).value=settings[key]??({trait_curiosity:85,trait_humour:65,trait_enthusiasm:80,trait_sarcasm:30,trait_friendliness:90,trait_eccentricity:60}[key]);$("bot-login").value=settings.bot_login||"";$("model-id").value=settings.model||"";$("custom-instructions").value=settings.custom_instructions||"";$("action-allowlist-json").value=settings.action_allowlist_json||"[]";renderActionAllowlist();$("action-cooldown").value=settings.action_cooldown_seconds??60;acceptActionSettings();updateActionSettingsSaveState();$("stream-url").value=settings.stream_url||"ws://host.docker.internal:8080/";$("send-platform").value=settings.send_platform||"twitch";$("inference-timeout").value=settings.inference_timeout??90;$("stream-events-json").value=settings.stream_events_json||'{"Twitch":["ChatMessage","StreamOnline","StreamOffline"]}';$("event-response-events-json").value=settings.event_response_events_json||"{}";$("event-reaction-guidance-json").value=settings.event_reaction_guidance_json||"{}";$("event-reaction-cooldowns-json").value=settings.event_reaction_cooldowns_json||"{}";renderEventSubscriptions();$("temperature").value=settings.temperature??0.75;$("top-p").value=settings.top_p??0.9;$("top-k").value=settings.top_k??40;$("repeat-penalty").value=settings.repeat_penalty??1.1;$("num-ctx").value=settings.num_ctx??4096;$("num-predict").value=settings.num_predict??180;$("context-messages").value=settings.context_messages??20;$("max-pending-replies").value=settings.max_pending_replies??25;$("deduplicate-events").checked=settings.deduplicate_events??true;$("event-dedup-window").value=settings.event_dedup_window_seconds??10;$("stream-memory-max-topics").value=settings.stream_memory_max_topics??12;$("viewer-memory-retention").value=settings.viewer_memory_retention_days??0;savedCharacterGuidance=$("custom-instructions").value;savedViewerRetention=Number($("viewer-memory-retention").value);updateCharacterGuidanceSaveState();updateViewerRetentionSaveState();$("proactive-quiet").value=settings.proactive_quiet_period_seconds??300;$("proactive-cooldown").value=settings.proactive_cooldown_seconds??900;$("proactive-hourly-cap").value=settings.proactive_max_per_hour??2;acceptStreamerBotConnectionState();acceptStreamEventSettings();acceptStreamBehaviourSettings();updateStreamEventSaveState();updateStreamBehaviourSaveState();acceptPersonalityEditorState();acceptLegacyModelControls();}
 
 let savedModelIdentifier=null,modelIdentifierSaving=false;
 let savedInferenceTimeout=null,inferenceTimeoutSaving=false;
@@ -578,7 +593,29 @@ $("model-remove").onclick=async()=>{
 };
 $("model-set-active").onclick=setActiveModel;
 $("preset").onchange=()=>{const presets={"Balanced companion":[65,45,55,20,90,35],"Quiet observer":[45,20,30,10,80,15]};const values=presets[$("preset").value];["trait_curiosity","trait_humour","trait_enthusiasm","trait_sarcasm","trait_friendliness","trait_eccentricity"].forEach((id,index)=>$(id).value=values[index])};
-$("save-offline-mode").onclick=async()=>{try{const enabled=$("offline-mode").checked;await api("/api/v1/settings",{method:"POST",body:JSON.stringify({offline_mode:enabled})});announceStatus("offline-mode-status",enabled?"ENABLED · all outbound chat suppressed":"Disabled");$("notice").textContent=enabled?"Offline test mode enabled. Test events can now run without sending chat.":"Offline test mode disabled. Normal live safeguards apply.";await refreshRuntime()}catch(e){announceStatus("offline-mode-status","Save failed: "+e.message)}};
+let savedOfflineMode=null,offlineModeSaving=false;
+function acceptOfflineModeState(){savedOfflineMode=$("offline-mode").checked;updateOfflineModeSaveState()}
+function updateOfflineModeSaveState(message){
+ const button=$("save-offline-mode"),dirty=savedOfflineMode!==null&&$("offline-mode").checked!==savedOfflineMode;
+ button.disabled=offlineModeSaving||savedOfflineMode===null||!dirty;
+ announceStatus("offline-mode-status",message||(offlineModeSaving?"Saving Offline Test Mode…":dirty?"Unsaved Offline Test Mode change.":"Offline Test Mode setting saved."));
+ return dirty;
+}
+$("offline-mode").addEventListener("change",()=>updateOfflineModeSaveState());
+$("save-offline-mode").onclick=async()=>{
+ if(savedOfflineMode===null){updateOfflineModeSaveState("Load the saved Offline Test Mode setting before saving.");return}
+ const button=$("save-offline-mode"),submitted=$("offline-mode").checked;
+ offlineModeSaving=true;button.dataset.saving="true";updateOfflineModeSaveState();
+ try{
+  const result=await api("/api/v1/settings",{method:"POST",body:JSON.stringify({offline_mode:submitted})});
+  if(!result||!result.settings||result.settings.offline_mode!==submitted)throw new Error("The server did not confirm the requested Offline Test Mode value.");
+  savedOfflineMode=submitted;
+  updateOfflineModeSaveState(submitted?"ENABLED · all outbound chat suppressed":"Disabled · normal live safeguards apply");
+  $("notice").textContent=submitted?"Offline test mode enabled. Test events can now run without sending chat.":"Offline test mode disabled. Normal live safeguards apply.";
+  void refreshRuntime();
+ }catch(error){updateOfflineModeSaveState("Could not confirm Offline Test Mode save: "+error.message+" Your selection was retained.");}
+ finally{offlineModeSaving=false;button.dataset.saving="false";updateOfflineModeSaveState($("offline-mode").checked===submitted?(savedOfflineMode===submitted?"Saved.":"Newer edits remain unsaved."):"Newer edits remain unsaved.")}
+};
 $("runtime-start").onclick=async()=>{try{await api("/api/v1/runtime/start",{method:"POST"});await refreshRuntime()}catch(e){$("notice").textContent=e.message}};
 $("runtime-stop").onclick=async()=>{try{await api("/api/v1/runtime/stop",{method:"POST"});await refreshRuntime()}catch(e){$("notice").textContent=e.message}};
 $("clear-stream-context").onclick=async()=>{try{await api("/api/v1/runtime/stream-context/clear",{method:"POST",body:"{}"});$("notice").textContent="Temporary conversation and stream context cleared.";await refreshRuntime()}catch(e){$("notice").textContent=e.message}};
@@ -1171,6 +1208,8 @@ function pendingConfigurationEditorEdits(){
  const pending=[];
  const add=(label,dirty)=>{if(dirty)pending.push(label)};
  add("Personality and response defaults",savedPersonalityEditor!==null&&JSON.stringify(readPersonalityEditor())!==JSON.stringify(savedPersonalityEditor));
+ add("Offline Test Mode",savedOfflineMode!==null&&$("offline-mode").checked!==savedOfflineMode);
+ add("Aggregate analytics preference",savedAnalyticsEnabled!==null&&$("analytics-enabled").checked!==savedAnalyticsEnabled);
  add("Streamer.bot connection",savedStreamerBotConnectionState!==null&&currentStreamerBotConnectionState()!==savedStreamerBotConnectionState);
  add("OBS connection",(()=>{const current=currentObsConfig(),baseline=savedObsConfig||initialObsConfig;return current.host!==baseline.host||current.port!==String(baseline.port)||current.password!==""})());
  add("Character guidance",savedCharacterGuidance!==null&&$("custom-instructions").value!==savedCharacterGuidance);
@@ -1191,7 +1230,7 @@ function pendingConfigurationEditorEdits(){
  add("Per-model inference overrides",window.LocalCastModelManager.hasPendingEdits());
  add("Automatic backup schedule",backupScheduleDirty());
  const activeSaveButtons=Array.from(document.querySelectorAll("[data-saving='true']"));
- add("An editor save or configuration import is still in progress",configurationImportBusy||activeSaveButtons.length>0||modelIdentifierSaving||inferenceTimeoutSaving||personalitySaveBusy||streamEventSaveBusy||streamBehaviourSaveBusy||actionSettingsSaveBusy||profileOperationBusy||backupScheduleLoading||backupScheduleSaving||advancedSettingsSaving);
+ add("An editor save or configuration import is still in progress",configurationImportBusy||offlineModeSaving||analyticsSaving||analyticsLoading||activeSaveButtons.length>0||modelIdentifierSaving||inferenceTimeoutSaving||personalitySaveBusy||streamEventSaveBusy||streamBehaviourSaveBusy||actionSettingsSaveBusy||profileOperationBusy||backupScheduleLoading||backupScheduleSaving||advancedSettingsSaving);
  return pending;
 }
 let configurationImportBusy=false;
@@ -1273,6 +1312,7 @@ $("config-apply").onclick=async()=>{
   const reconciliation=[
    ["Hardware & inference",refreshHardware({allowPending:true})],
    ["OBS connection",refreshObsConfig({discard:true})],
+   ["Aggregate analytics preference",refreshAnalytics()],
    ["Central permissions",refreshPermissions({discard:true})],
    ["Character profile",refreshCharacterProfile({discard:true})],
    ["Per-model inference overrides",refreshModelParameters({discard:true})],
