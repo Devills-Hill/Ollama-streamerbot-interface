@@ -1,4 +1,6 @@
 ## 2026-12-18
+- Improved Streamer.bot connection settings save reconciliation. Pre-submit failures explicitly state that no save was sent; uncertain post-submit outcomes read back the three canonical connection fields without overwriting the editor draft, compare the saved values with the current editor and mark the baseline unknown if reconciliation fails. Successful saves retain next-connection/reconnect apply guidance. Dashboard asset cache key: `20261218-182`.
+
 - Reconciled data-migration apply outcomes. Pre-submission failures now state that no migration was requested; uncertain post-submit outcomes refresh installed migration status and require inspection of pending migrations and the last verified backup before retrying. Confirmed migrations remain confirmed if the follow-up status refresh fails. Dashboard asset cache key: `20261218-181`.
 
 - Clarified aggregate analytics deletion acknowledgement. Confirmed server-side deletion remains confirmed even if the follow-up report refresh fails; uncertain deletion responses separately report whether the report could be refreshed and continue to require inspection before retrying. Dashboard asset cache key: `20261218-180`.
