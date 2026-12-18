@@ -2757,7 +2757,15 @@ class Handler(BaseHTTPRequestHandler):
                     profile_id = payload.get("profile_id")
                     profile = read_profile(DATA_DIR, profile_id)
                     if action == "export" and set(payload) == {"action", "profile_id"}:
-                        self.send_json(200, {"profile": {"name": profile["name"], "settings": profile["settings"], "hardware": profile.get("hardware", {}), "character_profile": profile.get("character_profile", {}), "model_parameters": profile.get("model_parameters", {})}})
+                        # Keep the exported profile generation stable against
+                        # concurrent profile edits and deletes.
+                        with SETTINGS_LOCK:
+                            profile = read_profile(DATA_DIR, profile_id)
+                            exported = {"name": profile["name"], "settings": profile["settings"],
+                                        "hardware": profile.get("hardware", {}),
+                                        "character_profile": profile.get("character_profile", {}),
+                                        "model_parameters": profile.get("model_parameters", {})}
+                        self.send_json(200, {"profile": exported})
                         return
                     if action == "duplicate" and set(payload) == {"action", "profile_id", "name", "expected_updated_at"}:
                         if not isinstance(payload["expected_updated_at"], str) or not payload["expected_updated_at"]:
@@ -2792,33 +2800,36 @@ class Handler(BaseHTTPRequestHandler):
                         self.send_json(200, {"profile": result})
                         return
                     if action == "preview" and set(payload) == {"action", "profile_id"}:
-                        current = read_settings(strict=True)
-                        candidate = validate_settings(profile["settings"], current_settings=current)
-                        current_hardware = read_hardware_settings(DATA_DIR)
-                        candidate_hardware = (
-                            validate_hardware_for_selected_model(profile["hardware"])
-                            if profile.get("hardware") else current_hardware
-                        )
-                        current_character = read_character_profile(DATA_DIR)
-                        candidate_character = (
-                            validate_character_profile(profile["character_profile"])
-                            if profile.get("character_profile") else current_character
-                        )
-                        current_model_parameters = export_all_model_parameters(DATA_DIR)
-                        candidate_model_parameters = validate_model_parameter_bundle(profile["model_parameters"])
-                        base_fingerprint = configuration_fingerprint(
-                            current, current_hardware, current_character, current_model_parameters
-                        )
-                        profile_fingerprint = hashlib.sha256(
-                            json.dumps(profile, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
-                        ).hexdigest()
-                        self.send_json(200, {
-                            "summary": profile_apply_summary(current, candidate, current_hardware, candidate_hardware, current_character, candidate_character, current_model_parameters, candidate_model_parameters),
-                            "profile": {"id": profile_id, "name": profile["name"]},
-                            "base_fingerprint": base_fingerprint,
-                            "profile_fingerprint": profile_fingerprint,
-                        })
-                        return
+                        # Preview all domains from one locked profile/config generation.
+                        with SETTINGS_LOCK:
+                            profile = read_profile(DATA_DIR, profile_id)
+                            current = read_settings(strict=True)
+                            candidate = validate_settings(profile["settings"], current_settings=current)
+                            current_hardware = read_hardware_settings(DATA_DIR)
+                            candidate_hardware = (
+                                validate_hardware_for_selected_model(profile["hardware"])
+                                if profile.get("hardware") else current_hardware
+                            )
+                            current_character = read_character_profile(DATA_DIR)
+                            candidate_character = (
+                                validate_character_profile(profile["character_profile"])
+                                if profile.get("character_profile") else current_character
+                            )
+                            current_model_parameters = export_all_model_parameters(DATA_DIR)
+                            candidate_model_parameters = validate_model_parameter_bundle(profile["model_parameters"])
+                            base_fingerprint = configuration_fingerprint(
+                                current, current_hardware, current_character, current_model_parameters
+                            )
+                            profile_fingerprint = hashlib.sha256(
+                                json.dumps(profile, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+                            ).hexdigest()
+                            self.send_json(200, {
+                                "summary": profile_apply_summary(current, candidate, current_hardware, candidate_hardware, current_character, candidate_character, current_model_parameters, candidate_model_parameters),
+                                "profile": {"id": profile_id, "name": profile["name"]},
+                                "base_fingerprint": base_fingerprint,
+                                "profile_fingerprint": profile_fingerprint,
+                            })
+                            return
                     if action == "apply" and set(payload) == {"action", "profile_id", "confirmation", "base_fingerprint", "profile_fingerprint"}:
                         if payload["confirmation"] != f"APPLY PROFILE {profile_id}":
                             raise PermissionError("Type the exact APPLY PROFILE <id> confirmation.")
