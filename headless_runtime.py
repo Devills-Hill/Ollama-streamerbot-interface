@@ -1645,6 +1645,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         text, reply, chatter = parse_headless_chat_payload(data)
         if not isinstance(chatter, dict) or not text:
             return
+        if self._is_pp_rng_result_echo(text):
+            self._log("Streamer.bot PP-check result announcement ignored as command output; it will not trigger an LLM chat reply.")
+            return
         settings = self.settings_provider()
         with self._lock:
             if generation != self.session_generation:
@@ -1689,6 +1692,16 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             self._queue_reply(display, text, settings, generation, viewer_id)
         else:
             self._record_activity(f"Chat message received from {display}; no reply requested.", "chat")
+
+    @staticmethod
+    def _is_pp_rng_result_echo(message: str) -> bool:
+        """Recognize the public result line emitted by the Streamer.bot !ppcheck action."""
+        text = str(message or "").strip()
+        return bool(re.fullmatch(
+            r".{1,64}\\s+has a\\s+(?:[1-9]|[12][0-9]|30)\\s+cm long pp!",
+            text,
+            re.IGNORECASE,
+        ))
 
     def _model_id(self, settings: dict[str, Any]) -> str:
         response = requests.get(self.llama_url + "/models", timeout=5)
