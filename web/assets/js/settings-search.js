@@ -104,6 +104,13 @@ window.LocalCastSettingsSearch={init:function({activateTab,activateWorkspacePane
   else if(event.key==="Enter"&&!root.hidden&&activeIndex>=0&&items[activeIndex]){event.preventDefault();openResult(items[activeIndex])}
   else if(event.key==="Tab")close();
  });
- input.setAttribute("aria-controls","settings-search-results");input.setAttribute("aria-autocomplete","list");
+ input.setAttribute("aria-controls","settings-search-results");input.setAttribute("aria-autocomplete","list");input.setAttribute("aria-describedby","settings-search-shortcut-hint");
+ document.addEventListener("keydown",event=>{
+  if(event.defaultPrevented||event.isComposing||event.altKey||event.ctrlKey||event.metaKey)return;
+  if(event.key!=="/"||event.shiftKey)return;
+  const target=event.target;
+  if(target instanceof HTMLElement&&(target.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)||target.getAttribute("role")==="textbox"))return;
+  event.preventDefault();input.focus();input.select();
+ });
  document.addEventListener("click",event=>{if(!event.target.closest(".header-search"))close()});
 }}})();
