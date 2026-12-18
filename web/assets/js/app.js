@@ -267,7 +267,12 @@ $("analytics-delete").onclick=async()=>{
 };
 
 function formatDiscoveredEntries(result,field,label){if(!result||result.status!=="ok")return label+" unavailable. "+(result?.error||"Connect to Streamer.bot and refresh capabilities.");const entries=Array.isArray(result[field])?result[field]:[];if(!entries.length)return "0 "+label.toLowerCase()+" discovered.";const heading=entries.length+" "+label.toLowerCase()+" discovered.";return heading+"\\n\\n"+entries.map((item,index)=>{const title=item.name||item.eventName||item.id||("Entry "+(index+1));return title+"\\n"+JSON.stringify(item,null,2)}).join("\\n\\n").slice(0,60000)}
-async function refreshStreamerBotCapabilities(){
+let streamerBotCapabilityRefreshBusy=false;
+function renderStreamerBotCapabilityRefreshState(){const button=$('capability-refresh');if(button)button.disabled=streamerBotCapabilityRefreshBusy}
+async function refreshStreamerBotCapabilities({afterRequest=false}={}){
+ if(streamerBotCapabilityRefreshBusy&&!afterRequest)return false;
+ if(!afterRequest)streamerBotCapabilityRefreshBusy=true;
+ renderStreamerBotCapabilityRefreshState();
  try{
   let result=await api("/api/v1/streamerbot/capabilities");
   let polls=0;
@@ -294,9 +299,11 @@ async function refreshStreamerBotCapabilities(){
   announceStatus("capability-status",result.status==="refreshing"
    ?"Discovery is taking longer than expected. Check the Streamer.bot connection and refresh again."
    :(result.status||"unknown"));
- }catch(error){announceStatus("capability-status","Capability discovery failed: "+error.message+" The previous successful capability details and action options remain displayed.")}
+  return true;
+ }catch(error){announceStatus("capability-status","Capability discovery failed: "+error.message+" The previous successful capability details and action options remain displayed.");return false}
+ finally{if(!afterRequest)streamerBotCapabilityRefreshBusy=false;renderStreamerBotCapabilityRefreshState()}
 }
-async function requestCapabilityRefresh(){try{await api("/api/v1/streamerbot/capabilities/refresh",{method:"POST",body:"{}"});announceStatus("capability-status","Refreshing…");await refreshStreamerBotCapabilities()}catch(e){announceStatus("capability-status",e.message)}}
+async function requestCapabilityRefresh(){if(streamerBotCapabilityRefreshBusy)return false;streamerBotCapabilityRefreshBusy=true;renderStreamerBotCapabilityRefreshState();try{await api("/api/v1/streamerbot/capabilities/refresh",{method:"POST",body:"{}"});announceStatus("capability-status","Refreshing…");return await refreshStreamerBotCapabilities({afterRequest:true})}catch(e){announceStatus("capability-status","Capability refresh failed: "+e.message);return false}finally{streamerBotCapabilityRefreshBusy=false;renderStreamerBotCapabilityRefreshState()}}
 function searchModels(){return window.LocalCastModelManager.searchModels()}
 function startDirectUrlDownload(url){return window.LocalCastModelManager.startDirectUrlDownload(url)}
 function inspectModel(){return window.LocalCastModelManager.inspectModel()}
@@ -2174,7 +2181,12 @@ $("profile-import").onclick=async()=>{
  }catch(error){announceStatus("profiles-status","Profile import failed: "+error.message)}
  finally{setProfileOperationBusy(false)}
 };
-async function refreshCapabilities(){
+let capabilityInventoryBusy=false;
+function renderCapabilityInventoryState(){const busy=capabilityInventoryBusy;$('capabilities-refresh').disabled=busy;$('capabilities-check').disabled=busy;$('system-capability-manager')?.setAttribute('aria-busy',String(busy))}
+async function refreshCapabilities({afterCheck=false}={}){
+ if(capabilityInventoryBusy&&!afterCheck)return false;
+ if(!afterCheck)capabilityInventoryBusy=true;
+ renderCapabilityInventoryState();
  const panel=$("system-capability-manager"),refreshButton=$("capabilities-refresh"),checkButton=$("capabilities-check"),root=$("capabilities-list"),discovered=$("capabilities-discovered");
  const hadPrevious=Boolean(root&&root.childElementCount);
  panel?.setAttribute("aria-busy","true");if(refreshButton)refreshButton.disabled=true;if(checkButton)checkButton.disabled=true;
@@ -2201,13 +2213,15 @@ async function refreshCapabilities(){
   root.replaceChildren(fragment);
   announceStatus("capabilities-status",result.capabilities.length+" capabilities inspected.");
  }catch(error){announceStatus("capabilities-status","Capability inspection failed: "+error.message+(hadPrevious?" The previous capability inventory remains displayed.":""))}
- finally{panel?.setAttribute("aria-busy","false");if(refreshButton)refreshButton.disabled=false;if(checkButton)checkButton.disabled=false}
+ finally{if(!afterCheck)capabilityInventoryBusy=false;renderCapabilityInventoryState()}
 }
 $("capabilities-refresh").onclick=refreshCapabilities;
 $("capabilities-check").onclick=async()=>{
+ if(capabilityInventoryBusy)return;
+ capabilityInventoryBusy=true;renderCapabilityInventoryState();
  announceStatus("capabilities-status","Checking local inference and Streamer.bot reachability…");
- try{const result=await api("/api/v1/diagnostics");await refreshCapabilities();announceStatus("capabilities-status","Safe checks completed: "+result.overall+". No messages or actions were sent.")}
- catch(error){announceStatus("capabilities-status","Safe connection checks failed: "+error.message)}
+ try{const result=await api("/api/v1/diagnostics");await refreshCapabilities({afterCheck:true});announceStatus("capabilities-status","Safe checks completed: "+result.overall+". No messages or actions were sent.")}
+ catch(error){announceStatus("capabilities-status","Safe connection checks failed: "+error.message)}finally{capabilityInventoryBusy=false;renderCapabilityInventoryState()}
 };
 const permissionControlIds=["permission-chat-output","permission-event-reactions","permission-actions","permission-proactive","permission-viewer-memory","permission-stream-memory"];
 let savedPermissionValues=null,permissionSaveBusy=false,permissionRefreshBusy=false;
@@ -2368,7 +2382,10 @@ function renderDiagnosticsGuidance(report){
  if(!items.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="No actionable issues were reported by this self-check. This does not guarantee every external integration is functioning.";fragment.appendChild(empty)}
  root.replaceChildren(fragment);
 }
+let diagnosticsRefreshBusy=false;
 async function refreshDiagnostics(){
+ if(diagnosticsRefreshBusy)return false;
+ diagnosticsRefreshBusy=true;
  const panel=$("system-diagnostics-and-troubleshooting"),refreshButton=$("diagnostics-refresh"),output=$("diagnostics-output");
  const hadPrevious=Boolean(output&&output.textContent&&output.textContent!=="No diagnostic report loaded.");
  panel?.setAttribute("aria-busy","true");if(refreshButton)refreshButton.disabled=true;
@@ -2409,7 +2426,7 @@ async function refreshDiagnostics(){
   output.textContent=lines.join("\n");
   announceStatus("diagnostics-status","Updated "+(report.generated_at&&Number.isFinite(Date.parse(report.generated_at))?new Date(report.generated_at).toLocaleTimeString():"time unavailable")+" · "+report.overall);
  }catch(error){announceStatus("diagnostics-status","Diagnostic check failed: "+error.message+(hadPrevious?" The previous report remains displayed.":""))}
- finally{panel?.setAttribute("aria-busy","false");if(refreshButton)refreshButton.disabled=false}
+ finally{diagnosticsRefreshBusy=false;panel?.setAttribute("aria-busy","false");if(refreshButton)refreshButton.disabled=false}
 }
 $("diagnostics-refresh").onclick=refreshDiagnostics;
 $("diagnostics-copy").onclick=async()=>{
