@@ -693,13 +693,13 @@ function renderActionAllowlist(){
  let ids=[];try{ids=JSON.parse($("action-allowlist-json").value||"[]")}catch(error){$("action-result").textContent="Saved action allowlist is invalid; correct it through a validated import or reset.";announceStatus("action-status","Saved action allowlist is invalid. Correct it through a validated import or reset.")}
  if(!Array.isArray(ids))ids=[];
  if(!ids.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="No actions are allowlisted.";root.appendChild(empty)}
- ids.forEach(id=>{const row=document.createElement("div");row.className="row";const name=document.createElement("code");name.textContent=id;row.appendChild(name);const remove=document.createElement("button");remove.type="button";remove.className="secondary";remove.textContent="Remove";remove.title="Remove "+id+" from the action allowlist";remove.setAttribute("aria-label","Remove Streamer.bot action "+id+" from the allowlist");remove.onclick=()=>{const next=ids.filter(value=>value!==id);$("action-allowlist-json").value=JSON.stringify(next);renderActionAllowlist();announceStatus("action-status","Removed "+id+" from the local allowlist. Save action safety settings to persist the change.")};row.appendChild(remove);root.appendChild(row)});
+ ids.forEach(id=>{const row=document.createElement("div");row.className="row";const name=document.createElement("code");name.textContent=id;row.appendChild(name);const remove=document.createElement("button");remove.type="button";remove.className="secondary";remove.textContent="Remove";remove.title="Remove "+id+" from the action allowlist";remove.setAttribute("aria-label","Remove Streamer.bot action "+id+" from the allowlist");remove.disabled=actionSettingsSaveBusy;remove.onclick=()=>{if(actionSettingsSaveBusy)return;const next=ids.filter(value=>value!==id);$("action-allowlist-json").value=JSON.stringify(next);renderActionAllowlist();announceStatus("action-status","Removed "+id+" from the local allowlist. Save action safety settings to persist the change.")};row.appendChild(remove);root.appendChild(row)});
  updateActionExecuteState();
  updateActionSettingsSaveState();
 }
 $("action-select").addEventListener("change",updateActionExecuteState);
 $("action-confirmation").addEventListener("input",updateActionExecuteState);
-$("action-allow-selected").onclick=()=>{try{const id=$("action-select").value;if(!id)throw new Error("Select a discovered action first.");const ids=JSON.parse($("action-allowlist-json").value||"[]");if(!Array.isArray(ids))throw new Error("Allowlist is invalid.");if(!ids.includes(id))ids.push(id);$("action-allowlist-json").value=JSON.stringify(ids);renderActionAllowlist();announceStatus("action-status","Added "+id+" to the local allowlist. Save action safety settings to persist changes.")}catch(e){$("action-result").textContent=e.message;announceStatus("action-status","Could not add action: "+e.message)}};
+$("action-allow-selected").onclick=()=>{if(actionSettingsSaveBusy)return;try{const id=$("action-select").value;if(!id)throw new Error("Select a discovered action first.");const ids=JSON.parse($("action-allowlist-json").value||"[]");if(!Array.isArray(ids))throw new Error("Allowlist is invalid.");if(!ids.includes(id))ids.push(id);$("action-allowlist-json").value=JSON.stringify(ids);renderActionAllowlist();announceStatus("action-status","Added "+id+" to the local allowlist. Save action safety settings to persist changes.")}catch(e){$("action-result").textContent=e.message;announceStatus("action-status","Could not add action: "+e.message)}};
 let savedActionSettings=null;
 let actionSettingsSaveBusy=false;
 function currentActionSettings(){return JSON.stringify({action_allowlist_json:$("action-allowlist-json").value||"[]",action_cooldown_seconds:Number($("action-cooldown").value)})}
@@ -708,7 +708,11 @@ function updateActionSettingsSaveState(message){
  const dirty=savedActionSettings!==null&&currentActionSettings()!==savedActionSettings;
  const button=$("action-settings-save"),status=$("action-settings-edit-state");
  button.disabled=!dirty||actionSettingsSaveBusy;
- if(status)status.textContent=message||(dirty?"Unsaved action allowlist or cooldown changes.":savedActionSettings===null?"Action safety settings have not loaded yet.":"Action safety settings saved.");
+ $("action-cooldown").disabled=actionSettingsSaveBusy;
+ $("action-select").disabled=actionSettingsSaveBusy;
+ $("action-allow-selected").disabled=actionSettingsSaveBusy;
+ $("action-allowlist-list").querySelectorAll("button").forEach(control=>{control.disabled=actionSettingsSaveBusy});
+ if(status)status.textContent=message||(actionSettingsSaveBusy?"Saving action allowlist and cooldown settings…":dirty?"Unsaved action allowlist or cooldown changes.":savedActionSettings===null?"Action safety settings have not loaded yet.":"Action safety settings saved.");
 }
 $("action-cooldown").addEventListener("input",()=>updateActionSettingsSaveState());
 $("action-cooldown").addEventListener("change",()=>updateActionSettingsSaveState());
