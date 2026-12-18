@@ -1213,3 +1213,6 @@
 
 
 > December 18, 2026 V1.2 PP-check command response correction: clarified the trusted `!pp` command context as an explicitly invoked fictional channel-game result, not analysis or disclosure of real anatomy. The model is instructed not to add a consent lecture or ask for additional consent, while keeping the result clearly fictional, non-graphic and directed at the joke rather than a person's real body. Added prompt-contract assertions. Static source review only; model-output and live Twitch acceptance remain outstanding.
+
+
+> December 18, 2026 V1.2 PP-check refusal fix: the explicit `pp_rng_joke` command now bypasses LLM generation after its measurement has been validated and uses a small deterministic, non-graphic fictional joke template. This removes model-dependent safety refusals and consent lectures from this narrow command path while preserving the existing chat delivery, offline-mode, emergency-stop and session-generation pipeline. Added regression coverage asserting no inference call, a fictional penis joke containing the exact result, and rejection of invalid measurements. Static source review only; Python tests and live Twitch delivery remain outstanding.
