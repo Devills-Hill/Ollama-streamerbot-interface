@@ -144,19 +144,54 @@ async function refresh(){try{const data=await api("/api/v1/health");renderLlamaS
 function renderModelDownload(download){return window.LocalCastModelManager.renderDownload(download)}
 function renderEventCategoryVisibility(){return window.LocalCastEventSubscriptions.renderCategoryVisibility()}
 function renderEventSubscriptions(){return window.LocalCastEventSubscriptions.renderSubscriptions()}
-async function refreshNetworkAllowlist(){
- try{
-  const result=await api("/api/v1/security/network-allowlist");if(!result||!Array.isArray(result.networks)||result.networks.some(value=>typeof value!=="string")||typeof result.client_ip!=="string")throw new Error("The network allowlist response has an invalid shape.");
-  $("network-allowlist").value=result.networks.join("\n");announceStatus("network-allowlist-status","Current client IP: "+result.client_ip+" · "+(result.networks.length?"Restricted by "+result.networks.length+" network(s).":"No app-level network restriction."));
- }catch(error){announceStatus("network-allowlist-status","Network allowlist unavailable: "+error.message+" The previous allowlist editor contents remain displayed.")}
+let networkAllowlistBaseline=null,networkAllowlistSaveBusy=false,networkAllowlistRefreshBusy=false;
+function readNetworkAllowlistEditor(){return $("network-allowlist").value.split("\n").map(item=>item.trim()).filter(Boolean)}
+function renderNetworkAllowlistState(message){
+ const dirty=networkAllowlistBaseline!==null&&JSON.stringify(readNetworkAllowlistEditor())!==JSON.stringify(networkAllowlistBaseline);
+ const busy=networkAllowlistSaveBusy||networkAllowlistRefreshBusy;
+ $("network-allowlist").disabled=busy;
+ $("network-allowlist-save").disabled=busy||!dirty;
+ $("network-allowlist-refresh").disabled=busy;
+ $("network-allowlist-refresh").textContent=dirty?"Discard edits & refresh":"Refresh saved allowlist";
+ $("system-network-allowlist")?.setAttribute("aria-busy",String(busy));
+ if(message)announceStatus("network-allowlist-status",message);
+ else if(busy)announceStatus("network-allowlist-status",networkAllowlistSaveBusy?"Applying network allowlist…":"Loading saved network allowlist…");
+ else if(dirty)announceStatus("network-allowlist-status","Unsaved network allowlist edits. Refresh will ask before discarding them.");
+ return dirty;
 }
-$("network-allowlist-refresh").onclick=refreshNetworkAllowlist;
+$("network-allowlist").addEventListener("input",()=>renderNetworkAllowlistState());
+async function refreshNetworkAllowlist({discard=false,afterSave=false}={}){
+ if(networkAllowlistSaveBusy&&!afterSave)return false;
+ if(networkAllowlistRefreshBusy)return false;
+ if(renderNetworkAllowlistState()&&!discard&&!await window.LocalCastUI.confirmAction("Discard unsaved network allowlist edits and reload the saved allowlist?"))return false;
+ networkAllowlistRefreshBusy=true;renderNetworkAllowlistState();
+ try{
+  const result=await api("/api/v1/security/network-allowlist");
+  if(!result||!Array.isArray(result.networks)||result.networks.some(value=>typeof value!=="string")||typeof result.client_ip!=="string")throw new Error("The network allowlist response has an invalid shape.");
+  networkAllowlistBaseline=result.networks.slice();
+  $("network-allowlist").value=result.networks.join("\n");
+  renderNetworkAllowlistState("Current client IP: "+result.client_ip+" · "+(result.networks.length?"Restricted by "+result.networks.length+" network(s).":"No app-level network restriction."));
+  return true;
+ }catch(error){renderNetworkAllowlistState("Network allowlist unavailable: "+error.message+" The previous allowlist editor contents were retained.");return false}
+ finally{networkAllowlistRefreshBusy=false;renderNetworkAllowlistState()}
+}
+$("network-allowlist-refresh").onclick=()=>refreshNetworkAllowlist();
 $("network-allowlist-save").onclick=async()=>{
- const networks=$("network-allowlist").value.split("\n").map(item=>item.trim()).filter(Boolean);
- const confirmation=window.prompt("Type APPLY NETWORK ALLOWLIST to apply these "+networks.length+" network entries. Your current client IP must be included.");
- if(confirmation!=="APPLY NETWORK ALLOWLIST")return;
- try{const result=await api("/api/v1/security/network-allowlist",{method:"POST",body:JSON.stringify({networks,confirmation})});announceStatus("network-allowlist-status","Saved "+result.networks.length+" network entry(s); current client "+result.client_ip+" remains allowed.")}
- catch(error){announceStatus("network-allowlist-status","Network allowlist not saved: "+error.message)}
+ if(networkAllowlistSaveBusy||networkAllowlistRefreshBusy)return;
+ const networks=readNetworkAllowlistEditor();
+ if(networkAllowlistBaseline!==null&&JSON.stringify(networks)===JSON.stringify(networkAllowlistBaseline))return;
+ networkAllowlistSaveBusy=true;renderNetworkAllowlistState();
+ try{
+  const confirmation=window.prompt("Type APPLY NETWORK ALLOWLIST to apply these "+networks.length+" network entries. Your current client IP must be included.");
+  if(confirmation!=="APPLY NETWORK ALLOWLIST")return;
+  const result=await api("/api/v1/security/network-allowlist",{method:"POST",body:JSON.stringify({networks,confirmation})});
+  if(!result||!Array.isArray(result.networks)||result.networks.some(value=>typeof value!=="string")||typeof result.client_ip!=="string")throw new Error("The server response could not confirm the applied allowlist. Refresh before retrying.");
+  networkAllowlistBaseline=result.networks.slice();
+  const newerEdits=JSON.stringify(readNetworkAllowlistEditor())!==JSON.stringify(networks);
+  renderNetworkAllowlistState("Saved "+result.networks.length+" network entry(s); current client "+result.client_ip+" remains allowed."+(newerEdits?" Newer editor changes remain unsaved.":""));
+  await refreshNetworkAllowlist({discard:true,afterSave:true});
+ }catch(error){renderNetworkAllowlistState("Network allowlist save could not be confirmed: "+error.message+" Your editor contents were retained; refresh saved settings before retrying.")}
+ finally{networkAllowlistSaveBusy=false;renderNetworkAllowlistState()}
 };
 $("dashboard-token-rotate").onclick=async()=>{
  const confirmation=window.prompt("Type ROTATE DASHBOARD TOKEN to invalidate the current dashboard token.");
