@@ -1,5 +1,9 @@
 ## December 18, 2026
 
+- V1.2: locked all guarded-action allowlist and cooldown mutation controls during saves, including generated per-entry Remove buttons; add/remove callbacks also guard against mutation while busy. This closes a submitted-snapshot race in the action safety editor. Cache key: `20261218-151`. Static source review only; validation remains deferred.
+
+## December 18, 2026
+
 - V1.2: corrected permission-save reconciliation after static review confirmed all permission controls are locked during save. A successful save again performs the canonical permissions read, refreshing the full summary and editor state; exact submitted-setting response checks remain in place. Cache key: `20261218-150`. Static source review only; validation remains deferred.
 
 ## December 18, 2026
