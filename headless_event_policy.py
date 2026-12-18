@@ -261,7 +261,7 @@ def _raid_identity(data: Any, aliases: set[str]) -> str:
                     if nested:
                         return nested
                 elif isinstance(value, (str, int)) and not isinstance(value, bool):
-                    identity = str(value).strip().lstrip("@").casefold()
+                    identity = str(value).strip().lstrip("@")
                     if identity:
                         return identity[:100]
         for value in data.values():
@@ -298,8 +298,11 @@ def event_reaction_guidance(
         sender = _raid_identity(event_data, {"frombroadcaster", "frombroadcasterusername", "frombroadcasterdisplayname"})
         destination = _raid_identity(event_data, {"tobroadcaster", "tobroadcasterusername", "tobroadcasterdisplayname"})
         owner = str(channel_login or "").strip().lstrip("@").casefold()
+        sender_login = sender.casefold()
+        destination_login = destination.casefold()
         if name.startswith("raidstarted") or name.startswith("raidstart") or (
-            sender and destination and owner and sender == owner and destination != owner
+            sender_login and destination_login and owner
+            and sender_login == owner and destination_login != owner
         ):
             return (
                 "This is an OUTGOING raid: this channel is sending its community to "
@@ -308,7 +311,7 @@ def event_reaction_guidance(
                 "do NOT say this channel was raided, and do NOT thank the destination as a raider. "
                 "Use only supplied viewer count."
             )
-        if sender and destination and owner and destination == owner and sender != owner:
+        if sender_login and destination_login and owner and destination_login == owner and sender_login != owner:
             return (
                 "This is an INCOMING raid from " + sender + " to this channel. Welcome the incoming "
                 "community and thank the raider; do NOT describe this channel as sending a raid. "
