@@ -1150,6 +1150,41 @@ class WebRuntimeControlTests(unittest.TestCase):
             command_context={"type": "pp_rng_joke", "measurement": 18},
         )
 
+    def test_legacy_pp_payload_without_command_type_still_bypasses_llm(self):
+        base = self._server()
+        runtime = Mock()
+        runtime.snapshot.return_value = {"running": True}
+        runtime.resolve_twitch_user_id.return_value = "123456"
+        runtime.generate_command_reply.return_value = "A deterministic joke"
+        request = urllib.request.Request(
+            base + "/api/v1/runtime/reply",
+            data=json.dumps({
+                "message": "their pp measures out at 18 cm long make a joke!",
+                "viewer_name": "ExampleUser",
+                "pp_measurement": 18,
+            }).encode("utf-8"),
+            method="POST",
+            headers={
+                "Authorization": "Bearer " + webapp.TOKEN,
+                "Content-Type": "application/json",
+            },
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with (
+                patch.object(webapp, "RUNTIME", runtime),
+                patch.object(webapp, "VIEWER_MEMORY_FILE", root / "viewer_memory.json"),
+                patch.object(webapp, "DATA_DIR", root),
+                patch.object(webapp, "append_audit_event"),
+            ):
+                with urllib.request.urlopen(request, timeout=2) as response:
+                    self.assertEqual(json.loads(response.read())["reply"], "A deterministic joke")
+        runtime.generate_command_reply.assert_called_once_with(
+            "their pp measures out at 18 cm long make a joke!",
+            display="ExampleUser", viewer_id="123456",
+            command_context={"type": "pp_rng_joke", "measurement": 18},
+        )
+
     def test_command_reply_still_sends_when_active_viewer_lookup_fails(self):
         base = self._server()
         runtime = Mock()
