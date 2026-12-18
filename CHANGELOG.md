@@ -1,3 +1,9 @@
+## 2026-12-18 — Setup live-readiness preflight
+
+- Separated required setup completion from permission to enable live outbound effects.
+- The setup overview now exposes `go_live_ready` and actionable blockers for incomplete required services, Offline Test Mode, and Emergency Stop.
+- Server-side setup completion preflight uses the same safety-state inputs; protective modes do not prevent marking configuration complete. Static source review only; live-mode and operator acceptance remain deferred.
+
 ## 2026-12-18 — Personality and response-default save reconciliation
 
 - Combined personality, generation-tuning, conversation-context and reply-queue saves now track submission and reconcile uncertain responses against canonical settings.
