@@ -1,3 +1,9 @@
+## 2026-12-18 — Configuration import preview conflict protection
+
+- Import previews now bind review and confirmation to an opaque SHA-256 fingerprint of the saved settings, hardware, character profile and per-model parameter snapshot.
+- Apply checks the fingerprint under the configuration lock before creating a safety checkpoint or writing configuration. A stale preview is rejected with HTTP 409 and actionable re-preview guidance; no import is applied.
+- The fingerprint is a digest only and does not expose configuration values or secrets. Static source review only; concurrent-write and operator acceptance remain deferred.
+
 ## 2026-12-18 — Setup live-readiness preflight
 
 - Separated required setup completion from permission to enable live outbound effects.
