@@ -1,5 +1,7 @@
 ## 2026-12-19 — Configuration transfer draft tracking
 
+- V1.2: Configuration overview now reads saved settings, active profile metadata, hardware desired/applied state and effective model overrides under the shared application-data snapshot lock, preventing mixed-generation dashboard summaries during profile apply/import and backup/restore.
+
 - V1.2: Saved-profile application now holds the shared application-data snapshot lock for the complete fingerprint validation, multi-domain write, active-marker update and rollback transaction. Backup/restore cannot capture or replace data midway through a profile apply, and the established application-store lock order is preserved.
 
 - V1.2: Saved-profile inventory and individual profile reads now share `SETTINGS_LOCK` with profile mutations. The inventory's profile metadata and active marker are read as one consistent generation, and profile detail reads cannot race with edits or deletion.
