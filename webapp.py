@@ -653,16 +653,28 @@ def configuration_overview() -> dict:
     runtime_running = runtime_snapshot.get("running") is True
     runtime_start_settings = runtime_snapshot.get("runtime_start_settings")
     runtime_restart_keys = ("bot_login", "stream_url", "stream_events_json")
+    streamerbot_host = os.environ.get("STREAMERBOT_HOST", "host.docker.internal").strip() or "host.docker.internal"
+    try:
+        streamerbot_port = int(os.environ.get("STREAMERBOT_PORT", "8080"))
+    except (TypeError, ValueError):
+        streamerbot_port = 8080
+    configured_stream_url = str(settings.get("stream_url") or "").strip()
+    default_stream_url = "ws://host.docker.internal:8080/"
+    effective_stream_url = (
+        configured_stream_url
+        if configured_stream_url and configured_stream_url != default_stream_url
+        else f"ws://{streamerbot_host}:{streamerbot_port}/"
+    )
     runtime_start_settings_available = (
         isinstance(runtime_start_settings, dict)
-        and all(key in settings and key in runtime_start_settings for key in runtime_restart_keys)
+        and all(key in settings and key in runtime_start_settings for key in ("bot_login", "stream_events_json"))
+        and isinstance(runtime_start_settings.get("stream_url"), str)
     )
     runtime_restart_pending_settings = (
         sorted(
-            key for key in runtime_restart_keys
-            if key in settings and key in runtime_start_settings
-            and settings[key] != runtime_start_settings[key]
-        )
+            key for key in ("bot_login", "stream_events_json")
+            if settings.get(key) != runtime_start_settings.get(key)
+        ) + (["stream_url"] if effective_stream_url != runtime_start_settings.get("stream_url") else [])
         if runtime_running and runtime_start_settings_available else []
     )
     selected = hardware.get("selected_model") if isinstance(hardware, dict) else None
@@ -684,6 +696,7 @@ def configuration_overview() -> dict:
         },
         "runtime_running": runtime_running,
         "runtime_start_settings_available": runtime_start_settings_available,
+        "runtime_connection_url_source": runtime_snapshot.get("runtime_connection_url_source") if runtime_running else None,
         "runtime_restart_pending_settings": runtime_restart_pending_settings,
         "hardware": hardware,
         "selected_model": selected_model,
