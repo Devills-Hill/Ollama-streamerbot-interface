@@ -622,33 +622,27 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(kwargs["viewer_id"], "123456")
         self.assertFalse(runtime.snapshot()["generation_active"])
 
-    def test_structured_pp_command_context_removes_abbreviation_ambiguity(self):
+    def test_structured_pp_command_uses_deterministic_fictional_joke_without_model(self):
         runtime = self.make_runtime()
         runtime.connected.set()
-        with patch("headless_runtime.llama_chat_completion", return_value={"choices": [{"message": {"content": "A joke"}}]}) as infer, \
-             patch("headless_runtime.llama_response_text", return_value="A joke"), \
-             patch.object(runtime, "_model_id", return_value="localcast-model"):
-            runtime._generate_and_send_inner(
+        with patch.object(runtime, "_llama_inference") as infer:
+            reply = runtime._generate_and_send_inner(
                 "ExampleUser", "their pp measures out at 17 cm long make a joke!",
                 {}, runtime.session_generation, send_to_chat=False,
                 command_context={"type": "pp_rng_joke", "measurement": 17},
             )
-        system_prompt = infer.call_args.args[2][0]["content"]
-        self.assertIn("explicit !pp command", system_prompt)
-        self.assertIn("PP means a fictional penis-size joke", system_prompt)
-        self.assertIn("not a profile picture", system_prompt)
-        self.assertIn("17 cm", system_prompt)
-        self.assertIn("short, cheeky, naturally funny Twitch-chat penis joke", system_prompt)
-        self.assertIn("The punchline MUST explicitly name the penis", system_prompt)
-        self.assertIn("does NOT count as a penis joke", system_prompt)
-        self.assertIn("Do not turn it into a gadget", system_prompt)
-        self.assertIn("Never say", system_prompt)
-        self.assertIn("RNG machine", system_prompt)
-        self.assertIn("Do not ask a follow-up question", system_prompt)
-        self.assertIn("not a real body measurement", system_prompt)
-        self.assertIn("Treat the command invocation as permission for this one fictional joke", system_prompt)
-        self.assertIn("Do not ask for additional consent", system_prompt)
-        self.assertIn("not an observation, diagnosis, estimate or disclosure", system_prompt)
+        infer.assert_not_called()
+        self.assertIn("17 cm", reply)
+        self.assertIn("penis", reply.casefold())
+        self.assertIn("fictional", reply.casefold())
+        self.assertNotIn("consent", reply.casefold())
+        self.assertNotIn("safety protocols", reply.casefold())
+
+    def test_pp_rng_joke_template_rejects_invalid_measurements(self):
+        for measurement in (0, 31, True, "18"):
+            with self.subTest(measurement=measurement):
+                with self.assertRaises(ValueError):
+                    HeadlessChatbotRuntime._pp_rng_joke_reply(measurement)
 
     def test_command_reply_includes_only_its_viewers_fictional_history_when_profile_notes_off(self):
         runtime = self.make_runtime()
