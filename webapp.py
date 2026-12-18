@@ -2500,7 +2500,10 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/api/v1/update/prepare":
                 if not isinstance(payload, dict) or set(payload) != {"confirmation"} or payload["confirmation"] != "CREATE PRE-UPDATE BACKUP":
                     raise PermissionError("Type CREATE PRE-UPDATE BACKUP to confirm.")
-                checkpoint = create_pre_update_checkpoint(DATA_DIR)
+                # Match manual backups: the update checkpoint must capture
+                # one coordinated generation of all application data stores.
+                with application_data_snapshot_lock():
+                    checkpoint = create_pre_update_checkpoint(DATA_DIR)
                 append_audit_event("pre_update_backup_created", {"filename": checkpoint["filename"]})
                 self.send_json(201, {"checkpoint": checkpoint})
                 return
