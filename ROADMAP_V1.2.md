@@ -1,3 +1,5 @@
+> December 18, 2026 V1.2 profile/import restart clarity: profile previews and configuration-import previews now include a key-to-service map, and their confirmation summaries show the affected chatbot runtime or llama.cpp inference service. Imports still create a verified safety backup and never restart services automatically. Canonical editor inline service guidance remains open.
+
 > December 18, 2026 V1.2 hardware apply failure clarity: when llama.cpp recreation/apply is not confirmed, the UI now states that desired hardware settings were already saved, refreshes hardware and configuration overview, and warns not to assume the inference service was recreated if the applied state cannot be re-read.
 
 > December 18, 2026 V1.2 group reset presentation: added a compact secondary-action style for category-level reset controls and refreshed the shared stylesheet cache key. The action remains staged/undoable and confirmed.
@@ -259,6 +261,7 @@
 - [x] Configuration overview separates the saved configuration/profile, unsaved editor drafts, hardware desired-versus-applied state and current runtime state shown on the live dashboard.
 - [ ] Extend applied-versus-saved value comparison beyond hardware to every setting whose saved value is not yet consumed by the running service.
 - [x] Advanced settings inventory identifies the exact affected service for restart-required settings (chatbot runtime versus llama.cpp inference service), rather than showing a generic restart warning.
+- [x] Configuration profile and import previews/confirmations now map each restart-dependent setting or hardware change to the affected service.
 - [ ] Extend the same explicit service-level restart/recreation guidance to every canonical settings editor.
 - [ ] Make apply/restart behaviour predictable and automatic where safe; ask for confirmation only when an operation is disruptive or risks interrupting a live stream.
 - [ ] Provide consistent save success/failure feedback on every settings page.
