@@ -1,5 +1,9 @@
 ## Unreleased — V1.2 development
 
+- Advanced settings cards now show each backend-provided runtime default separately from the saved value and apply timing. Boolean and unspecified defaults are labelled clearly; runtime defaults are not presented as universal recommendations.
+
+## Unreleased — V1.2 development
+
 - Completed description metadata coverage for all 48 supported settings, including read-only per-event cooldowns, and improved human-readable labels for OBS, event JSON, action allowlist and model-suitability fields. Full impact/recommendation help remains open.
 
 ## Unreleased — V1.2 development
