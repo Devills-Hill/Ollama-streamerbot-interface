@@ -2227,7 +2227,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.request_host_is_local():
             self.send_json(421, {"error": "Request Host must be a local address"})
             return
-        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/remove", "/api/v1/models/partials/cleanup", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/backups/schedule", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/hardware/apply", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset", "/api/v1/settings/bulk", "/api/v1/permissions/save", "/api/v1/analytics", "/api/v1/update/prepare", "/api/v1/character/profile", "/api/v1/character/profile/restore", "/api/v1/character/profiles", "/api/v1/security/token/rotate", "/api/v1/security/network-allowlist", "/api/v1/migrations/apply", "/api/v1/models/parameters", "/api/v1/obs/credentials", "/api/v1/obs/test", "/api/v1/obs/reconcile"}:
+        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/remove", "/api/v1/models/partials/cleanup", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/backups/schedule", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/hardware/apply", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset", "/api/v1/settings/bulk", "/api/v1/permissions/save", "/api/v1/offline-mode/save", "/api/v1/analytics", "/api/v1/update/prepare", "/api/v1/character/profile", "/api/v1/character/profile/restore", "/api/v1/character/profiles", "/api/v1/security/token/rotate", "/api/v1/security/network-allowlist", "/api/v1/migrations/apply", "/api/v1/models/parameters", "/api/v1/obs/credentials", "/api/v1/obs/test", "/api/v1/obs/reconcile"}:
             self.send_json(404, {"error": "Unknown API endpoint"})
             return
         if not self.authorized():
@@ -3156,6 +3156,24 @@ class Handler(BaseHTTPRequestHandler):
                     continuity = save_character_continuity({"interests": []})
                 append_audit_event("character_continuity_reset")
                 self.send_json(200, {"reset": True, "continuity": continuity})
+                return
+            if self.path == "/api/v1/offline-mode/save":
+                if (not isinstance(payload, dict) or set(payload) != {"enabled", "expected_enabled"}
+                        or not isinstance(payload["enabled"], bool)
+                        or not isinstance(payload["expected_enabled"], bool)):
+                    raise ValueError("Offline Test Mode save requires the desired boolean and its saved baseline.")
+                with SETTINGS_LOCK:
+                    current = read_settings(strict=True)
+                    canonical = current.get("offline_mode", SAFE_SETTINGS["offline_mode"])
+                    if payload["expected_enabled"] != canonical:
+                        self.send_json(409, {
+                            "error": "Offline Test Mode changed after this dashboard loaded it. Refresh the saved setting and review your pending choice before saving again."
+                        })
+                        return
+                    settings = validate_settings({"offline_mode": payload["enabled"]}, current_settings=current)
+                    atomic_save_settings(settings)
+                append_audit_event("settings_updated", {"keys": ["offline_mode"]})
+                self.send_json(200, {"saved": True, "settings": safe_settings()})
                 return
             if self.path == "/api/v1/permissions/save":
                 permission_keys = {
