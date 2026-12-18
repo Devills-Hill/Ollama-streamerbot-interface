@@ -126,9 +126,9 @@ async function readBackModelParameters(expectedModel){const result=await api("/a
 function modelParametersDirty(){if(!modelParametersBaseline)return false;return JSON.stringify(readModelParameterEditor())!==JSON.stringify(modelParametersBaseline)}
 function renderModelParameterEditState(message){
  const dirty=modelParametersDirty(),save=$("model-parameters-save");
- if(save)save.disabled=modelParametersSaving||modelParametersLoading||!modelParametersBaseline||!dirty;
+ if(save)save.disabled=modelParametersSaving||modelParametersLoading||!modelParametersBaseline||!modelParametersModel||!dirty;
  $("model-parameters-refresh").disabled=modelParametersSaving||modelParametersLoading;
- $("model-parameters-reset").disabled=modelParametersSaving||modelParametersLoading||!modelParametersBaseline;
+ $("model-parameters-reset").disabled=modelParametersSaving||modelParametersLoading||!modelParametersBaseline||!modelParametersModel;
  Object.values(MODEL_PARAMETER_FIELDS).forEach(id=>{$(id).disabled=modelParametersSaving||modelParametersLoading});
  const state=message||(modelParametersSaving?"Saving model overrides…":!modelParametersBaseline?"Saved override state is unknown. Refresh before saving or resetting.":dirty?"Unsaved model override changes.":"Model overrides are saved.");
  announceStatus("model-parameters-status",state);
