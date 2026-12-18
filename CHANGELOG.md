@@ -1,3 +1,9 @@
+## Unreleased — V1.2 character-profile recovery safeguards
+
+- Previous-version restore now explicitly confirms when unsaved active-editor changes will be discarded; default-profile reset confirmation also names that consequence.
+- If a previous-version restore response fails, refresh the active profile and version list and report the result as unconfirmed instead of assuming no change occurred.
+- Dashboard app asset cache key: `20261218-141`.
+
 ## Unreleased — V1.2 migration status detail
 
 - Pending migrations in Updates & Migrations now show their schema version, title and operator-facing description. Validate these fields before rendering the report.
