@@ -105,6 +105,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self._activity: list[dict[str, str]] = []
         self._last_error = ""
         self._last_error_at = ""
+        self._streamerbot_connected_at = ""
+        self._streamerbot_disconnected_at = ""
         self._handled_events = 0
         self._replies_sent = 0
         self._dropped_events = 0
@@ -270,6 +272,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     else 0.0
                 ),
                 "connected": self.connected.is_set(),
+                "streamerbot_last_connected_at": self._streamerbot_connected_at,
+                "streamerbot_last_disconnected_at": self._streamerbot_disconnected_at,
                 "stream_live": self.stream_live.is_set(),
                 "stream_state": self.stream_state,
                 "stream_state_source": self.stream_state_source,
@@ -450,8 +454,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             transition = evaluate_connection_status(status, self.connected.is_set())
             if transition["connected"]:
                 self.connected.set()
+                self._streamerbot_connected_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
             else:
                 self.connected.clear()
+                if transition["disconnected"] or transition["reconnecting"]:
+                    self._streamerbot_disconnected_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
             if transition["invalidate_session"]:
                 self.stream_live.clear()
                 self.stream_state = "unknown"
