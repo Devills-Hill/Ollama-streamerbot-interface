@@ -2547,12 +2547,28 @@ async function runSetupMutation(action){
  const confirmation=window.prompt(promptText);
  if(confirmation!==phrase)return;
  setupMutationBusy=true;renderSetupOperationState();
+ let requestSubmitted=false,confirmed=false;
  try{
+  requestSubmitted=true;
   const result=await api("/api/v1/setup",{method:"POST",body:JSON.stringify({action,confirmation})});
   if(!result||typeof result.completed!=="boolean"||result.completed!==(action==="complete"))throw new Error("The server did not confirm the requested setup state.");
+  confirmed=true;
   const refreshed=await refreshSetup({afterMutation:true});
-  if(!refreshed)announceStatus("setup-status",action==="complete"?"Setup was marked complete, but the follow-up checklist refresh failed. Refresh to confirm the current state.":"Setup was reopened, but the follow-up checklist refresh failed. Refresh to confirm the current state.");
- }catch(error){announceStatus("setup-status","Could not confirm setup change: "+error.message+" Refresh the checklist before retrying if the result is uncertain.")}
+  if(!refreshed)announceStatus("setup-status",action==="complete"?"Setup was marked complete, but the follow-up checklist refresh failed. Refresh to inspect the current state.":"Setup was reopened, but the follow-up checklist refresh failed. Refresh to inspect the current state.");
+ }catch(error){
+  if(!requestSubmitted){
+   announceStatus("setup-status","Setup change was not submitted: "+error.message);
+  }else{
+   const refreshed=await refreshSetup({afterMutation:true});
+   if(!refreshed){
+    announceStatus("setup-status",(confirmed?"Setup change was confirmed, but checklist refresh failed. ":"Setup change outcome is unknown. ")+"The current setup state could not be verified; refresh before retrying.");
+   }else if(setupOverview.completed===(action==="complete")){
+    announceStatus("setup-status",confirmed?(action==="complete"?"Setup completion is confirmed.":"Setup reopening is confirmed."):(action==="complete"?"The response was uncertain, but refreshed setup status confirms completion.":"The response was uncertain, but refreshed setup status confirms setup is reopened."));
+   }else{
+    announceStatus("setup-status","Refreshed setup status does not match the requested change. Current state: "+(setupOverview.completed?"complete":"not complete")+". Review the checklist before retrying.");
+   }
+  }
+ }
  finally{setupMutationBusy=false;renderSetupOperationState()}
 }
 $("setup-complete").onclick=()=>runSetupMutation("complete");
