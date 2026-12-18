@@ -2680,35 +2680,41 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 if not isinstance(payload, dict) or set(payload) != {"action", "confirmation"}:
                     raise ValueError("Setup state request requires an action and confirmation.")
+                action = payload["action"]
+                if action == "complete" and payload["confirmation"] != "COMPLETE SETUP":
+                    raise PermissionError("Type COMPLETE SETUP to confirm.")
+                if action == "reopen" and payload["confirmation"] != "REOPEN SETUP":
+                    raise PermissionError("Type REOPEN SETUP to confirm.")
+                if action not in {"complete", "reopen"}:
+                    raise ValueError("Unsupported setup action.")
                 with RUNTIME_LOCK:
                     runtime = RUNTIME
                 snapshot = runtime.snapshot() if runtime else {"running": False, "connected": False}
                 capabilities = runtime.capability_snapshot() if runtime else {"status": "disconnected", "capabilities": {}}
-                overview = build_setup_overview(
-                    DATA_DIR, safe_settings(), llama_check(),
-                    tcp_check(STREAMERBOT_HOST, STREAMERBOT_PORT), snapshot, capabilities,
-                    hardware=hardware_dashboard_snapshot(),
-                    emergency_stop=emergency_stop_active(DATA_DIR),
-                )
-                if payload["action"] == "complete":
-                    if payload["confirmation"] != "COMPLETE SETUP":
-                        raise PermissionError("Type COMPLETE SETUP to confirm.")
-                    if not overview["required_ready"]:
-                        self.send_json(409, {"error": "Required setup steps are not ready.", "warnings": overview["warnings"]})
-                        return
-                    with SETTINGS_LOCK:
+                # Read persisted readiness and commit the setup-state transition
+                # under the same application snapshot lock. A settings, hardware,
+                # profile or safety change cannot slip between preflight and commit.
+                with application_data_snapshot_lock():
+                    overview = build_setup_overview(
+                        DATA_DIR, safe_settings(), llama_check(),
+                        tcp_check(STREAMERBOT_HOST, STREAMERBOT_PORT), snapshot, capabilities,
+                        hardware=hardware_dashboard_snapshot(),
+                        emergency_stop=emergency_stop_active(DATA_DIR),
+                    )
+                    if action == "complete":
+                        if not overview["required_ready"]:
+                            self.send_json(409, {"error": "Required setup steps are not ready.", "warnings": overview["warnings"]})
+                            return
                         state = mark_setup_complete(DATA_DIR)
+                    else:
+                        reopen_setup(DATA_DIR)
+                if action == "complete":
                     append_audit_event("setup_completed")
                     self.send_json(200, {"completed": True, "state": state})
-                    return
-                if payload["action"] == "reopen":
-                    if payload["confirmation"] != "REOPEN SETUP":
-                        raise PermissionError("Type REOPEN SETUP to confirm.")
-                    with SETTINGS_LOCK:
-                        reopen_setup(DATA_DIR)
+                else:
                     append_audit_event("setup_reopened")
                     self.send_json(200, {"completed": False})
-                    return
+                return
                 raise ValueError("Unsupported setup action.")
             if self.path == "/api/v1/profiles":
                 if not isinstance(payload, dict) or not isinstance(payload.get("action"), str):
