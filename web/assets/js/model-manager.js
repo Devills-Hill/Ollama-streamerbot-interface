@@ -12,6 +12,9 @@ window.LocalCastModelManager = (() => {
  let downloadCancelInFlight = false;
  let searchRequestId = 0;
  let inspectRequestId = 0;
+ let modelFilesRequestId = 0;
+ let modelFilesRefreshing = false;
+ let modelSelectionSaving = false;
  function configure(dependencies) {
   api = dependencies.api;
   $ = dependencies.getElement;
@@ -181,23 +184,41 @@ $("model-parameters-reset").onclick=async()=>{
  }catch(error){renderModelParameterEditState("Could not confirm override reset: "+error.message+" Existing editor values were retained.")}
  finally{modelParametersSaving=false;renderModelParameterEditState()}
 };
+function renderModelSelectionBusy(){
+ const busy=modelFilesRefreshing||modelSelectionSaving;
+ $("model-library").disabled=busy;
+ $("model-library-refresh").disabled=busy;
+ $("model-set-active").disabled=busy;
+ $("model-remove").disabled=busy;
+}
 async function refreshModelFiles(){
+ if(modelSelectionSaving)return false;
+ const requestId=++modelFilesRequestId;
+ modelFilesRefreshing=true;renderModelSelectionBusy();
  try{
   const result=await api("/api/v1/models/files");
+  if(requestId!==modelFilesRequestId)return false;
   if(!result||!Array.isArray(result.models)||result.models.some(model=>!model||typeof model.path!=="string"||!model.path||!Number.isFinite(model.size)||model.size<0)||(result.selection!==null&&result.selection!==undefined&&typeof result.selection!=="string"))throw new Error("The downloaded-model inventory response has an invalid shape.");
   const select=$("model-library"),previous=select.value,fragment=document.createDocumentFragment(),fallback=document.createElement("option");fallback.value="";fallback.textContent="Use MODEL_FILE from .env";fragment.appendChild(fallback);
   result.models.forEach(model=>{const option=document.createElement("option");option.value=model.path;option.textContent=model.path+" · "+(model.size/1073741824).toFixed(2)+" GiB";fragment.appendChild(option)});
   select.replaceChildren(fragment);select.value=result.selection||((result.models.some(model=>model.path===previous))?previous:"");
   announceStatus("model-selection-status",select.value?(result.selection===select.value?"Selected for next startup: "+select.value:"Unsaved selection in the model picker: "+select.value+". Click Set as active model to save it."):result.models.length?"No dashboard selection. docker-up.sh will use MODEL_FILE from .env.":"No downloaded GGUF model files found. Search a public repository or enter a direct GGUF URL above; downloads are stored in the models volume.");
   if(result.selection&&!Array.from(select.options).some(option=>option.value===result.selection))$("model-selection-status").textContent+="\nThe saved selection is not currently present in the models volume; choose another file or clear the selection.";
- }catch(e){announceStatus("model-selection-status","Could not refresh downloaded models: "+e.message+" The previous model inventory and selection remain displayed.")}
+  return true;
+ }catch(e){if(requestId===modelFilesRequestId)announceStatus("model-selection-status","Could not refresh downloaded models: "+e.message+" The previous model inventory and selection remain displayed.");return false}
+ finally{if(requestId===modelFilesRequestId){modelFilesRefreshing=false;renderModelSelectionBusy()}}
 }
 async function setActiveModel(){
+ if(modelSelectionSaving||modelFilesRefreshing)return;
+ const submittedPath=$("model-library").value;
+ modelSelectionSaving=true;renderModelSelectionBusy();
  try{
-  const result=await api("/api/v1/models/select",{method:"POST",body:JSON.stringify({path:$("model-library").value})});
+  const result=await api("/api/v1/models/select",{method:"POST",body:JSON.stringify({path:submittedPath})});
+  if(!result||((result.selection||"")!==submittedPath))throw new Error("The server did not confirm the requested model selection. Refresh the model list before retrying.");
   announceStatus("model-selection-status",result.selection?"Selected for next startup: "+result.selection+"\nRun bash docker-up.sh to load it. The current model is not interrupted.":"Selection cleared. The next startup will use MODEL_FILE from .env.");
   await refreshModelParameters();
- }catch(e){announceStatus("model-selection-status",e.message)}
+ }catch(e){announceStatus("model-selection-status","Could not confirm model selection: "+e.message+" The existing active model has not been restarted.")}
+ finally{modelSelectionSaving=false;renderModelSelectionBusy()}
 }
  return Object.freeze({
   configure, renderDownload: renderModelDownload, searchModels, startDirectUrlDownload,
