@@ -1,5 +1,9 @@
 ## Unreleased — V1.2 development
 
+- Completed the static canonical-owner audit: all 48 supported application settings map to one existing owner panel, and the Advanced inventory treats dedicated-owner settings as read-only. The settings reference matches the backend's supported key set. Functional owner-routing validation remains deferred.
+
+## Unreleased — V1.2 development
+
 - Removed obsolete global event-reaction cooldown and hourly-limit entries from the supported-settings reference and Advanced inventory metadata. Current event throttling remains managed by the per-event cooldown editor.
 
 ## Unreleased — V1.2 development
