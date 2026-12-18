@@ -2846,8 +2846,8 @@ class Handler(BaseHTTPRequestHandler):
                             raise ValueError("Profile apply is missing a valid preview fingerprint. Preview the profile again.")
                         if not isinstance(payload.get("profile_fingerprint"), str) or not re.fullmatch(r"[a-f0-9]{64}", payload["profile_fingerprint"]):
                             raise ValueError("Profile apply is missing a valid saved-profile fingerprint. Preview the profile again.")
-                        with SETTINGS_LOCK:
-                            # Re-read after acquiring the configuration lock so
+                        with application_data_snapshot_lock():
+                            # Re-read after acquiring the application snapshot lock so
                             # an overlapping profile edit/delete cannot leave
                             # this apply operating on a stale profile snapshot.
                             profile = read_profile(DATA_DIR, profile_id)
