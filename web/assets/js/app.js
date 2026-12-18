@@ -195,7 +195,7 @@ async function refreshAnalytics(){
   ];
   metrics.forEach(([name,value])=>{const card=document.createElement("article");card.className="card";const title=document.createElement("strong");title.textContent=String(value);card.appendChild(title);const label=document.createElement("p");label.className="muted";label.textContent=name;card.appendChild(label);fragment.appendChild(card)});
   const dailyText=(result.daily||[]).map(day=>day.date+" · "+day.generated_responses+" generated · "+day.delivered_messages+" delivered · "+day.suppressed_messages+" suppressed · "+day.delivery_failures+" delivery failures · "+day.inference_failures+" inference failures · "+(day.load_average_1m_reports?((day.load_average_1m_milli_total/day.load_average_1m_reports/1000).toFixed(2)+" load avg"):"load unavailable")+" · "+(day.container_memory_percent_reports?((day.container_memory_percent_milli_max/1000).toFixed(1)+"% max memory"):"memory utilisation unavailable")+" · "+(day.prompt_tokens+day.completion_tokens)+" tokens · "+(day.inference_requests?Math.round(day.inference_ms_total/day.inference_requests):0)+" ms avg · "+day.chat_messages_sent+" chat messages").join("\n")||"No usage data recorded yet.";
-  root.replaceChildren(fragment);$("analytics-daily").textContent=dailyText||"No usage data recorded yet.";$("analytics-enabled").checked=result.enabled===true;savedAnalyticsEnabled=enabledControl.checked;
+  root.replaceChildren(fragment);$("analytics-daily").textContent=dailyText||"No usage data recorded in this period yet. Keep privacy-safe analytics enabled and select a longer reporting window after the companion has processed activity.";$("analytics-enabled").checked=result.enabled===true;savedAnalyticsEnabled=enabledControl.checked;
   lastAnalyticsReport=result;
   announceStatus("analytics-status","Loaded "+result.period_days+"-day aggregate report · "+result.retention_days+"-day retention.");
   return true;
@@ -1876,7 +1876,7 @@ async function refreshProfiles({discard=false,preserveDraft=false}={}){
  try{
   const result=await api("/api/v1/profiles");
   if(!result||!Array.isArray(result.profiles)||result.profiles.some(item=>!item||typeof item.id!=="string"||!item.id||typeof item.name!=="string"))throw new Error("The profile response has an invalid shape.");
-  const fragment=document.createDocumentFragment(),empty=document.createElement("option");empty.value="";empty.textContent="Choose a profile";fragment.appendChild(empty);
+  const fragment=document.createDocumentFragment(),empty=document.createElement("option");empty.value="";empty.textContent=result.profiles.length?"Choose a profile":"No saved profiles yet — save current settings as a new profile";fragment.appendChild(empty);
   result.profiles.forEach(item=>{const option=document.createElement("option");option.value=item.id;option.textContent=item.name+(item.active?" · active":"");fragment.appendChild(option)});
   select.replaceChildren(fragment);
   if(result.profiles.some(item=>item.id===previous))select.value=previous;
@@ -2242,7 +2242,7 @@ async function refreshBackups(){
  try{
   const data=await api("/api/v1/backups");
   if(!data||!Array.isArray(data.backups)||data.backups.some(item=>!item||typeof item.filename!=="string"||!item.filename||!Number.isFinite(item.file_count)||!Number.isFinite(item.size_bytes)))throw new Error("The verified-backup response has an invalid shape.");
-  if(!data.backups.length){root.replaceChildren();announceStatus("backup-status","No verified backups yet.");return}
+  if(!data.backups.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="No verified backups yet. Create an application-data backup before changing settings, applying migrations or restoring older state. Model files are stored separately and are not included.";root.replaceChildren(empty);announceStatus("backup-status","No verified backups yet. Use Create application-data backup to establish a recovery point.");return}
   data.backups.forEach(item=>{
    const card=document.createElement("article");card.className="card";
    const title=document.createElement("strong");title.textContent=item.filename;card.appendChild(title);
