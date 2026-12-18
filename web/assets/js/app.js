@@ -1504,7 +1504,9 @@ $("save").onclick=async()=>{
  for(const [id,min,max] of numeric){const value=snapshot[id];if(!Number.isFinite(value)||value<min||value>max){updatePersonalityEditorState("Cannot save: "+id+" must be between "+min+" and "+max+".");$(id).focus();return;}}
  if(!Number.isInteger(snapshot["top-k"])||!Number.isInteger(snapshot["num-ctx"])||!Number.isInteger(snapshot["num-predict"])||!Number.isInteger(snapshot["context-messages"])||!Number.isInteger(snapshot["max-pending-replies"])){updatePersonalityEditorState("Cannot save: Top K, model context target, maximum reply tokens, conversation context and pending-reply limit must be whole numbers.");return;}
  personalitySaveError="";personalitySaveBusy=true;updatePersonalityEditorState();
+ let saveRequestSubmitted=false;
  try{
+  saveRequestSubmitted=true;
   const result=await api("/api/v1/settings",{method:"POST",body:JSON.stringify(payload)});
   if(!result||result.saved!==true||!result.settings||!Object.entries(payload).every(([key,value])=>result.settings[key]===value))throw new Error("The server did not confirm every submitted personality and response setting.");
   savedPersonalityEditor=snapshot;
@@ -1512,8 +1514,31 @@ $("save").onclick=async()=>{
   updatePersonalityEditorState(newerEdits
    ?"Submitted personality and response settings saved. Newer edits made during the save remain unsaved; review the editor and save again when ready. Per-model overrides remain separate."
    :"Saved personality, global response defaults, conversation context and reply queue limits. Per-model overrides remain separate.");
- }catch(error){personalitySaveError="Save failed: "+error.message+" Your edits were retained.";}
- finally{personalitySaveBusy=false;updatePersonalityEditorState();}
+ }catch(error){
+  if(!saveRequestSubmitted){
+   personalitySaveError="Save was not submitted: "+error.message+" Your edits were retained.";
+  }else{
+   try{
+    const readback=await api("/api/v1/settings");
+    const settings=readback&&readback.settings;
+    const fields={"consent-prompts-enabled":"consent_prompts_enabled",preset:"personality_preset",state:"personality_state",intensity:"personality_intensity",humour:"humour_level","response-length":"response_length",trait_curiosity:"trait_curiosity",trait_humour:"trait_humour",trait_enthusiasm:"trait_enthusiasm",trait_sarcasm:"trait_sarcasm",trait_friendliness:"trait_friendliness",trait_eccentricity:"trait_eccentricity",temperature:"temperature","top-p":"top_p","top-k":"top_k","repeat-penalty":"repeat_penalty","num-ctx":"num_ctx","num-predict":"num_predict","context-messages":"context_messages","max-pending-replies":"max_pending_replies"};
+    const canonical={};
+    for(const [field,key] of Object.entries(fields)){
+     if(!settings||typeof settings[key]!==typeof payload[key])throw new Error("Canonical settings are missing or have an invalid type for "+key+".");
+     canonical[field]=settings[key];
+    }
+    savedPersonalityEditor=canonical;
+    const matches=Object.entries(payload).every(([key,value])=>settings[key]===value);
+    personalitySaveError=matches
+     ?"Save response was uncertain, but canonical read-back confirms the submitted personality and response settings are saved."
+     :"Save response was uncertain. Canonical read-back found different saved settings; your editor draft was preserved. Review before retrying.";
+   }catch(readError){
+    savedPersonalityEditor=null;
+    personalitySaveError="Save outcome is unknown: "+error.message+" Canonical settings read-back failed: "+readError.message+" Refresh saved settings before saving again.";
+   }
+  }
+ }
+ finally{personalitySaveBusy=false;updatePersonalityEditorState(personalitySaveError||undefined);}
 };
 $("preview").onclick=async()=>{
  const button=$("preview");if(personalitySaveBusy||personalityPreviewBusy)return;
