@@ -735,6 +735,7 @@ async function refreshViewers({discard=false,preserveDraft=false}={}){
 
 let viewerDigestLoadRequest=0;
 async function refreshViewerDigests(){
+ if(viewerDigestMutationInFlight){announceStatus("digest-status","A viewer-digest change is being saved; refresh will be available when it finishes.");return}
  const requestId=++viewerDigestLoadRequest;
  const root=$("digest-list"),fragment=document.createDocumentFragment(),hadPrevious=Boolean(root.childElementCount),openViewers=new Set(Array.from(root.querySelectorAll("details[data-viewer-id][open]"),item=>item.dataset.viewerId));root.setAttribute("aria-busy","true");announceStatus("digest-status","Loading…");
  try{
@@ -763,9 +764,10 @@ let viewerDigestMutationInFlight=false;
 async function updateDigestItem(userId,index,action,content){
  if(viewerDigestMutationInFlight){announceStatus("digest-status","A viewer-digest change is already being saved. Wait for it to finish before making another change.");return}
  viewerDigestMutationInFlight=true;
- const root=$("viewer-digests"),refresh=$("digest-refresh"),refreshWasDisabled=refresh.disabled;
+ const root=$("digest-list"),refresh=$("digest-refresh"),refreshWasDisabled=refresh.disabled;
+ const previousButtons=Array.from(root.querySelectorAll("button"),button=>({button,disabled:button.disabled}));
  root.setAttribute("aria-busy","true");
- root.querySelectorAll("button").forEach(button=>{button.disabled=true});
+ previousButtons.forEach(item=>{item.button.disabled=true});
  refresh.disabled=true;
  try{
   const payload={user_id:userId,index,action};if(content!==undefined)payload.content=content;
@@ -775,7 +777,7 @@ async function updateDigestItem(userId,index,action,content){
  finally{
   viewerDigestMutationInFlight=false;
   root.removeAttribute("aria-busy");
-  root.querySelectorAll("button").forEach(button=>{button.disabled=false});
+  if(root.childElementCount===0)previousButtons.forEach(item=>{item.button.disabled=item.disabled});
   refresh.disabled=refreshWasDisabled;
  }
 }
