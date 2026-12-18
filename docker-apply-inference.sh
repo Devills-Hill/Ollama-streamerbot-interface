@@ -21,6 +21,29 @@ read_env() {
   printf '%s' "$value"
 }
 
+# Refresh inventory immediately before resolving saved inference settings.
+# A stale inventory must not silently turn an explicit GPU assignment into CPU-only inference.
+info "Refreshing host GPU inventory before validating saved inference assignment..."
+bash docker-detect-gpus.sh || fail "Could not refresh host GPU inventory; inference settings were not changed."
+docker compose exec -T backend python -c '
+import json
+from pathlib import Path
+from hardware_detection import detect_hardware
+path = Path("/data/inference-hardware.json")
+try:
+    stored = json.loads(path.read_text(encoding="utf-8"))
+except FileNotFoundError:
+    stored = {}
+settings = stored.get("settings", {}) if isinstance(stored, dict) else {}
+selected = settings.get("inference_gpu_uuids", []) if isinstance(settings, dict) else []
+if not isinstance(selected, list):
+    raise SystemExit("Saved inference GPU assignment is malformed; refusing to apply fallback settings.")
+if selected:
+    detected = {item.get("uuid") for item in detect_hardware().get("gpus", [])}
+    missing = [uuid for uuid in selected if uuid not in detected]
+    if missing:
+        raise SystemExit("Saved inference GPU assignment is not present in the refreshed host inventory: " + ", ".join(str(uuid) for uuid in missing) + ". No CPU fallback was applied.")
+' || fail "Saved GPU assignment could not be verified against the refreshed host inventory; no inference container was recreated."
 HARDWARE_SETTINGS="$(docker compose exec -T backend python -c '
 from pathlib import Path
 from hardware_detection import read_hardware_settings
