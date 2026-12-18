@@ -3240,9 +3240,44 @@ class Handler(BaseHTTPRequestHandler):
         if not match:
             self.send_json(404, {"error": "Unknown API endpoint"})
             return
+        if self.headers.get("Content-Type", "").split(";", 1)[0].strip().casefold() != "application/json":
+            self.send_json(415, {"error": "Content-Type must be application/json"})
+            return
         try:
-            viewers = delete_viewer_memory(match.group(1))
-            append_audit_event("viewer_memory_deleted", {"viewer_id_hash": hashlib.sha256(match.group(1).encode()).hexdigest()[:16]})
+            length = int(self.headers.get("Content-Length", "0"))
+            if length <= 0 or length > MAX_BODY:
+                raise ValueError("Request body is empty or too large")
+            payload = json.loads(self.rfile.read(length))
+            baseline_keys = {
+                "preferred_name", "interests", "community_jokes", "preferences",
+                "relationship_context", "shared_moments",
+            }
+            if (not isinstance(payload, dict) or set(payload) != {"expected_record"}
+                    or not isinstance(payload["expected_record"], dict)
+                    or set(payload["expected_record"]) != baseline_keys
+                    or not isinstance(payload["expected_record"]["preferred_name"], str)
+                    or any(not isinstance(payload["expected_record"][key], list)
+                           or any(not isinstance(item, str) for item in payload["expected_record"][key])
+                           for key in baseline_keys - {"preferred_name"})):
+                raise ValueError("Viewer deletion requires the exact saved owner-note baseline.")
+            user_id = match.group(1)
+            with VIEWER_MEMORY_LOCK:
+                current_record = read_viewer_memory().get(user_id, {})
+                current_baseline = {
+                    "preferred_name": current_record.get("preferred_name", ""),
+                    "interests": current_record.get("interests", []),
+                    "community_jokes": current_record.get("community_jokes", []),
+                    "preferences": current_record.get("preferences", []),
+                    "relationship_context": current_record.get("relationship_context", []),
+                    "shared_moments": current_record.get("shared_moments", []),
+                }
+                if payload["expected_record"] != current_baseline:
+                    self.send_json(409, {
+                        "error": "This viewer's saved notes changed after the delete dialog was opened. Reload and review the current profile before deleting it."
+                    })
+                    return
+                viewers = delete_viewer_memory(user_id)
+            append_audit_event("viewer_memory_deleted", {"viewer_id_hash": hashlib.sha256(user_id.encode()).hexdigest()[:16]})
             self.send_json(200, {"deleted": True, "viewers": viewers})
         except (ValueError, TypeError) as exc:
             self.send_json(400, {"error": str(exc)[:240]})
