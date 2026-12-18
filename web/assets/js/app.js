@@ -735,7 +735,7 @@ async function refreshViewers({discard=false,preserveDraft=false,afterDelete=fal
   else if(discard)clearViewerEditor();
   const count=ids.length;announceStatus("viewer-list-status","Loaded "+count+" viewer profile(s). Select a record to edit its owner-only notes.");return true;
  }catch(e){announceStatus("viewer-list-status","Viewer notes unavailable: "+e.message+(previous?" The previous viewer list remains displayed.":""));return false}
- finally{output.setAttribute("aria-busy","false");$("viewer-refresh").disabled=false}
+ finally{output.setAttribute("aria-busy","false");$("viewer-refresh").disabled=viewerSaveBusy||viewerDeleteBusy}
 }
 
 let viewerDigestLoadRequest=0;
