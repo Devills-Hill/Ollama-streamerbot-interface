@@ -1464,7 +1464,10 @@ function applyHardwareTuningMode(){
 $("hardware-gpu-list").addEventListener("change",()=>{
  if($("hardware-tuning").value==="automatic")applyHardwareTuningMode();
 });
-$("hardware-tuning").onchange=applyHardwareTuningMode;
+$("hardware-tuning").onchange=()=>{
+ if($("hardware-tuning").value==="manual"&&document.documentElement.dataset.configurationMode!=="advanced")document.dispatchEvent(new CustomEvent("localcast:reveal-advanced-settings"));
+ applyHardwareTuningMode();
+};
 $("hardware-mode").onchange=()=>{
  if($("hardware-mode").value==="cpu")$("hardware-gpu-layers").value=0;
  else if($("hardware-mode").value==="cuda"&&Number($("hardware-gpu-layers").value)===0)$("hardware-gpu-layers").value=99;
