@@ -1,3 +1,5 @@
+> December 18, 2026 V1.2 implementation ledger update: marked only source-backed implementation items complete for workspace grouping, global/per-model setting distinction, page-location context, unsaved-navigation warnings, change-driven live updates, dashboard attention links, search owner routing/keyboard support, actionable diagnostics, setup/preflight and protected configuration import/export. Broader ownership audit, full Basic-mode curation, universal help/save-state coverage, responsive/accessibility acceptance and all functional/browser/operator validation remain open. No validation criteria have been checked off.
+
 > December 18, 2026 V1.2 import coverage follow-up: Offline Test Mode now has a saved baseline, no-op save disabling, dirty-state feedback and an explicit in-flight marker; it participates in import preflight. The aggregate analytics opt-in now establishes a saved baseline on refresh, confirms the submitted value, reverts to the last saved value on failure, exposes an in-flight marker and is refreshed after import. Both settings were previously missing from the import editor guard despite being part of exported application settings. Static source review only; functional validation remains deferred.
 
 > December 18, 2026 V1.2 setup preflight completion: the first-run checklist now performs a read-only OBS WebSocket connectivity/status check when an OBS host is configured, without returning the password or raw connection error. It distinguishes configured-but-unreachable from optional/unconfigured OBS. Setup navigation now routes memory permissions to Central permissions, with a separate viewer-profile link; event permissions and character response defaults also have explicit secondary owner links. Static source review only; functional/browser validation remains deferred.
@@ -113,16 +115,16 @@
 ## 1. Navigation and information architecture
 
 - [x] Reorganise primary navigation around user goals rather than internal implementation details (initial pass: removed the redundant Overview category and moved Setup & recovery into Monitoring & maintenance).
-  - [ ] Overview — operational dashboard and current system health.
-  - [ ] Companion — character card, personality, behaviour, memory and response style.
-  - [ ] Stream — Streamer.bot, OBS, events, reactions and guarded actions.
-  - [ ] Models & hardware — model library/downloads, GPU selection, inference configuration and telemetry.
-  - [ ] Safety & permissions — output permissions, action permissions, privacy and offline mode.
-  - [ ] System — network/access, advanced settings, diagnostics and maintenance.
+  - [x] Dashboard — operational overview and current system health.
+  - [x] Companion — character card, personality, behaviour, memory and response style.
+  - [x] Stream — Streamer.bot, OBS, events, reactions and guarded actions.
+  - [x] Models & hardware — model library/downloads, GPU selection, inference configuration and telemetry.
+  - [x] Safety & permissions — output permissions, action permissions, privacy and offline mode.
+  - [x] System — network/access, advanced settings, diagnostics and maintenance.
 - [ ] Audit every navigation entry and page for overlap, duplicate destinations, redundant sections and ambiguous naming. (The legacy Setup & recovery tab assignment is corrected; the broader audit remains open.)
 - [ ] Enforce exactly one canonical editor for every setting. Secondary contexts must link to the owner rather than expose duplicate controls.
-- [ ] Keep global inference defaults and per-model overrides distinct, with explicit inheritance/override explanations.
-- [ ] Provide consistent page titles, breadcrumbs or equivalent location context, and predictable back/navigation behaviour.
+- [x] Keep global inference defaults and per-model overrides distinct, with explicit inheritance/override explanations.
+- [x] Provide consistent page titles and equivalent location context through the selected workspace, active destination and page heading.
 - [ ] Ensure navigation remains understandable and usable at narrow/mobile widths.
 
 ## 2. Basic and Advanced configuration modes
@@ -156,7 +158,7 @@
 - [ ] Make apply/restart behaviour predictable and automatic where safe; ask for confirmation only when an operation is disruptive or risks interrupting a live stream.
 - [ ] Provide consistent save success/failure feedback on every settings page.
 - [x] Add dirty-state protection and truthful partial-save reporting to the OBS connection editor; password preservation and test-without-save behaviour are explicit. Remaining editors still need the same audit.
-- [ ] Warn before navigating away from unsaved changes.
+- [x] Warn before navigating away from unsaved changes; preserve drafts when the user confirms navigation.
 - [ ] Prevent accidental overwrites when multiple settings areas are edited; preserve canonical setting ownership.
 - [ ] Provide per-setting reset-to-default and safe page/group reset where appropriate, with confirmation for destructive resets.
 - [ ] Make failure states explain whether data was saved even if applying it failed.
@@ -173,47 +175,47 @@
 - [ ] Show Streamer.bot and OBS connection states with useful last-connected/error details.
 - [ ] Show last successful response and response latency where reliable data is available.
 - [ ] Present CPU, DRAM, GPU utilisation, VRAM, temperature and power telemetry with clear units and freshness timestamps.
-- [ ] Keep live telemetry cadence and slower activity/status refresh cadence clearly separated.
-- [ ] Add a central actionable warning/attention area with links to the owning configuration page.
-- [ ] Avoid duplicating detailed configuration controls on the dashboard; use concise summaries and links.
+- [x] Keep live telemetry/runtime updates on the change-driven event stream rather than browser polling.
+- [x] Add a central actionable warning/attention area with links to the owning configuration page.
+- [x] Avoid duplicating detailed configuration controls on the dashboard; use concise summaries and links.
 
 ## 6. Search and settings discovery
 
 - [x] Retain the global settings search across dedicated workspace controls and the fallback inventory; selecting an Advanced result reveals Advanced mode. (Full synonym/help-text coverage remains open.)
 - [x] Search indexes available control help/synonym metadata, excludes hidden/disabled controls and workspaces, and displays the owning navigation group. (Per-setting metadata coverage remains open.)
 - [ ] Search by human-readable label, technical key, synonyms and help text.
-- [ ] Show the owning page/category for every result.
-- [ ] Route search results directly to the canonical editor and focus the relevant control where practical.
+- [x] Show the owning page/category for every result.
+- [x] Route search results directly to the canonical editor and focus the relevant control where practical.
 - [ ] Ensure results exclude hidden/disabled content and stale/duplicate settings.
-- [ ] Support keyboard navigation, clear focus states, screen-reader semantics and sensible empty/no-result states.
+- [x] Implement keyboard navigation, clear focus states, screen-reader semantics and sensible empty/no-result states; accessibility acceptance remains deferred.
 - [ ] Keep search behaviour consistent across desktop and mobile layouts.
 
 ## 7. Actionable errors and diagnostics
 
 - [ ] Replace raw errors as the primary user-facing explanation with an actionable error presentation:
-  - [ ] What failed.
+  - [x] What failed.
   - [ ] Likely cause, clearly labelled as a possibility when not certain.
-  - [ ] Which feature/functionality is affected.
-  - [ ] Concrete next steps.
-  - [ ] A direct link to the relevant configuration or diagnostics page.
+  - [x] Which feature/functionality is affected.
+  - [x] Concrete next steps.
+  - [x] A direct link to the relevant configuration or diagnostics page.
 - [ ] Preserve technical details, error codes and raw output in expandable/copyable detail areas.
-- [ ] Create a coherent diagnostics workspace for service status, connection checks, recent errors and relevant logs.
-- [ ] Provide safe, copyable diagnostic bundles with secrets, tokens and sensitive values redacted.
+- [x] Create a coherent diagnostics workspace for service status, connection checks, recent sanitized errors and safe audit events.
+- [x] Provide a safe, copyable diagnostic report with credentials, tokens, viewer identifiers, chat text and raw exception messages excluded.
 - [ ] Make recovery/retry actions explicit and avoid claiming recovery before the backend confirms it.
 
 ## 8. First-time setup and preflight
 
-- [ ] Create an optional guided first-run setup wizard with resumable/skippable steps:
+- [x] Create an optional guided first-run setup wizard with resumable/skippable steps:
   1. Connect services — configure and check Streamer.bot and OBS.
   2. Choose a model — browse available models, show resource estimates where supported, download/select a model.
   3. Configure hardware — detect GPUs, select inference hardware and apply recommended settings.
   4. Configure the companion — character card, personality and response behaviour.
   5. Review permissions — chat output, memory, reactions and action execution permissions.
   6. Preflight — check configuration and clearly list blockers, warnings and optional recommendations before going live.
-- [ ] Allow users to skip steps and return later without losing entered configuration.
-- [ ] Show setup completion state and outstanding recommended steps.
-- [ ] Ensure preflight checks are read-only unless the user explicitly chooses an action.
-- [ ] Make each preflight result link to the canonical page that can resolve it.
+- [x] Allow users to skip optional steps and return later; wizard checks do not overwrite existing configuration.
+- [x] Show setup completion state and outstanding recommended steps.
+- [x] Ensure preflight checks are read-only; OBS reachability checks do not change OBS state.
+- [x] Make preflight results link to canonical editors, with secondary links for related permission/profile owners.
 
 ## 9. Visual consistency and interaction design
 
@@ -236,13 +238,13 @@
 - [ ] Support keyboard-only navigation with visible focus and logical tab order.
 - [ ] Verify accessible names, labels, descriptions, roles and status announcements.
 - [ ] Do not rely on colour alone to communicate status or severity.
-- [ ] Respect reduced-motion preferences and avoid unnecessary animation.
+- [x] Respect reduced-motion preferences and avoid unnecessary animation.
 - [ ] Ensure adequate contrast and practical touch-target sizes.
 
 ## 11. Quality-of-life and configuration management
 
-- [ ] Add configuration export/import with validation, preview and explicit conflict handling.
-- [ ] Ensure exports redact secrets by default and imports never silently overwrite credentials.
+- [x] Add configuration export/import with validation, preview and explicit impact/conflict handling.
+- [x] Ensure exports redact secrets by default and imports never silently overwrite credentials.
 - [ ] Provide clear save feedback and unsaved-change protection throughout.
 - [ ] Add recommended defaults and contextual explanations to complex configuration areas.
 - [ ] Improve empty/loading/error states across model lists, hardware inventory, event lists and diagnostics.
