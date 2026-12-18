@@ -81,7 +81,7 @@ function activateTab(name,targetId){
   const currentTab=sessionStorage.getItem("nr5-active-tab")||"dashboard";
   const currentPanel=document.getElementById(sessionStorage.getItem("nr5-active-workspace-panel-"+currentTab)||"");
   const requestedPanel=targetId?document.getElementById(targetId):null;
-  const defaults={dashboard:"live-dashboard",companion:"personality-controls",stream:"system-connection-settings",models:"model-download-url",safety:"system-central-permissions-and-outbound-controls",system:"system-configuration-overview"};
+  const defaults={dashboard:"live-dashboard",companion:"personality-controls",stream:"system-connection-settings",models:"model-library-workspace",safety:"system-central-permissions-and-outbound-controls",system:"system-configuration-overview"};
   const savedId=sessionStorage.getItem("nr5-active-workspace-panel-"+active);
   const savedPanel=savedId?document.getElementById(savedId):null;
   const nextPanel=requestedPanel&&requestedPanel.hasAttribute("data-workspace-panel")&&requestedPanel.dataset.tabSection===active?requestedPanel:(savedPanel&&savedPanel.hasAttribute("data-workspace-panel")&&savedPanel.dataset.tabSection===active?savedPanel:document.getElementById(defaults[active]));
