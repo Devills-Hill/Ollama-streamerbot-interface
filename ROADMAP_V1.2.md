@@ -771,6 +771,8 @@
 
   - [x] Added a cross-workspace responsive CSS pass for intrinsic-width containment, compact navigation, stacked small-screen cards/forms, touch-friendly controls and horizontally scrollable technical/data regions. This is implementation evidence only; viewport/browser and assistive-technology acceptance remains open.
 ## 11. Quality-of-life and configuration management
+- [x] Saved Character Library JSON imports now run through the shared mutation lifecycle: the file input is disabled during processing, imports participate in the global in-progress navigation guard, and the file selection is cleared after completion or failure. This closes a previously untracked import path; the broader editor audit remains open.
+
 
 - [x] Add configuration export/import with validation, preview and explicit impact/conflict handling.
 - [x] Ensure exports redact secrets by default and imports never silently overwrite credentials.
