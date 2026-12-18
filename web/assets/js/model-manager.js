@@ -196,8 +196,8 @@ function renderModelSelectionBusy(){
   modelSelectionPriorDisabled=null;
  }
 }
-async function refreshModelFiles(){
- if(modelSelectionSaving)return false;
+async function refreshModelFiles({duringMutation=false}={}){
+ if(modelSelectionSaving&&!duringMutation)return false;
  const requestId=++modelFilesRequestId;
  modelFilesRefreshing=true;renderModelSelectionBusy();
  try{
@@ -212,6 +212,19 @@ async function refreshModelFiles(){
   return true;
  }catch(e){if(requestId===modelFilesRequestId)announceStatus("model-selection-status","Could not refresh downloaded models: "+e.message+" The previous model inventory and selection remain displayed.");return false}
  finally{if(requestId===modelFilesRequestId){modelFilesRefreshing=false;renderModelSelectionBusy()}}
+}
+async function removeModel(path,confirmation){
+ if(modelSelectionSaving||modelFilesRefreshing)return false;
+ if(typeof path!=="string"||!path||typeof confirmation!=="string"||confirmation!=="DELETE MODEL "+path)throw new Error("The model removal confirmation does not match the selected file.");
+ if(!$("model-library").querySelector('option[value="'+CSS.escape(path)+'"]'))throw new Error("The selected model is no longer in the refreshed inventory. Refresh the list before removing anything.");
+ modelSelectionSaving=true;renderModelSelectionBusy();
+ try{
+  const result=await api("/api/v1/models/remove",{method:"POST",body:JSON.stringify({path,confirmation})});
+  if(!result||result.removed!==path)throw new Error("The server did not confirm removal of the exact selected model path. Refresh the model list before retrying.");
+  announceStatus("model-selection-status","Removed "+path+". Refreshing the downloaded model inventory…");
+  await refreshModelFiles({duringMutation:true});
+  return true;
+ }finally{modelSelectionSaving=false;renderModelSelectionBusy()}
 }
 async function setActiveModel(){
  if(modelSelectionSaving||modelFilesRefreshing)return;
@@ -228,6 +241,6 @@ async function setActiveModel(){
  return Object.freeze({
   configure, renderDownload: renderModelDownload, searchModels, startDirectUrlDownload,
   inspectModel, showSelectedModel, beginModelDownload, cancelModelDownload,
-  refreshModelParameters, updateEditorState:()=>renderModelParameterEditState($("model-parameters-status").textContent), hasPendingEdits:()=>modelParametersDirty()||modelParametersSaving||modelParametersLoading, refreshModelFiles, setActiveModel
+  refreshModelParameters, removeModel, updateEditorState:()=>renderModelParameterEditState($("model-parameters-status").textContent), hasPendingEdits:()=>modelParametersDirty()||modelParametersSaving||modelParametersLoading, refreshModelFiles, setActiveModel
  });
 })();
