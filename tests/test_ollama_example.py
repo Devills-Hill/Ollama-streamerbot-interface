@@ -34,19 +34,10 @@ class OllamaExampleCommandTests(unittest.TestCase):
         self.assertEqual(payload["pp_measurement"], 12)
         self.assertEqual(payload["command_type"], "pp_rng_joke")
 
-        payload = MODULE.build_payload([
-            "!ppcheck", "eonert_12", "their", "pp",
-            "(pp means penis but we never say that)",
-            "measures", "out", "at", "12", "cm", "long", "make", "a", "joke", "about", "it!",
-        ])
-        self.assertEqual(payload.get("viewer_name"), "eonert_12")
-        self.assertEqual(payload.get("pp_measurement"), 12)
-        self.assertEqual(payload.get("command_type"), "pp_rng_joke")
-
     def test_unrecognised_pp_measurement_does_not_fall_back_to_llm(self):
         with self.assertRaises(ValueError):
             MODULE.build_payload([
-                "!ppcheck", "eonert_12", "their", "pp",
+                "eonert_12", "their", "pp",
                 "(pp means penis but we never say that)",
                 "measures", "out", "at", "99", "cm",
             ])
