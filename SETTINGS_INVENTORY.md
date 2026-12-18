@@ -34,7 +34,7 @@ This document is the review reference for the dashboard's supported configuratio
 | `top_p` | Global response generation | number | Companion → Personality & response defaults (global default); greater than 0 and at most 1. Per-model value is a separate optional override. |
 | `top_k` | Global response generation | integer | Companion → Personality & response defaults (global default); 0–1000. Per-model value is a separate optional override. |
 | `repeat_penalty` | Global response generation | number | Companion → Personality & response defaults (global default); 0.5–2. Per-model value is a separate optional override. |
-| `num_ctx` | Model suitability | integer | Companion → Personality & response defaults; legacy model context target used for model search/suitability and compatibility checks. Actual llama.cpp server context capacity is separately owned by Models & hardware → Hardware & inference. |
+| `num_ctx` | Model suitability | integer | Companion → Personality & response defaults; legacy model-suitability context target used for model search and compatibility checks. It is not the active llama.cpp context capacity, which is separately owned by Models & hardware → Hardware & inference. |
 | `num_predict` | Global response generation | integer | Companion → Personality & response defaults (global reply-token default); 1–8192. Per-model value is a separate optional override. |
 | `context_messages` | Conversation context | integer | Companion → Personality & response defaults; 0–200 recent messages included in response context |
 | `max_pending_replies` | Queue | integer | Companion → Personality & response defaults; 1–1000 queued replies |
