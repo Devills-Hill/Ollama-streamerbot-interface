@@ -1324,11 +1324,21 @@ function updateObsConfigEditState(){
 }
 $("obs-config-save").disabled=true;
 ["obs-websocket-host","obs-websocket-port","obs-websocket-password"].forEach(id=>$(id).addEventListener("input",updateObsConfigEditState));
-async function refreshObsConfig({discard=false}={}){
- if(updateObsConfigEditState()&&!discard){
+let obsConfigOperationBusy=false;
+function renderObsConfigOperationState(){
+ const busy=obsConfigOperationBusy;
+ ["obs-websocket-host","obs-websocket-port","obs-websocket-password"].forEach(id=>$(id).disabled=busy);
+ ["obs-config-refresh","obs-config-save","obs-config-clear","obs-config-test"].forEach(id=>$(id).disabled=busy);
+ $("system-obs-configuration")?.setAttribute("aria-busy",String(busy));
+ if(!busy)updateObsConfigEditState();
+}
+async function refreshObsConfig({discard=false,afterOperation=false}={}){
+ if(obsConfigOperationBusy&&!afterOperation)return false;
+ if(!afterOperation&&updateObsConfigEditState()&&!discard){
   if(!await window.LocalCastUI.confirmAction("Discard the unsaved OBS host, port or password entry and reload the saved settings?"))return false;
  }
- const refreshButton=$("obs-config-refresh");refreshButton.disabled=true;
+ if(!afterOperation)obsConfigOperationBusy=true;
+ renderObsConfigOperationState();
  try{
   const result=await api("/api/v1/obs/status");
   if(!result||typeof result.host!=="string"||!Number.isInteger(result.port)||result.port<1||result.port>65535||typeof result.password_configured!=="boolean"||typeof result.password_source!=="string"||typeof result.source!=="string")throw new Error("The OBS configuration response has an invalid shape.");
@@ -1336,53 +1346,64 @@ async function refreshObsConfig({discard=false}={}){
   $("obs-websocket-port").value=String(result.port||4455);
   $("obs-websocket-password").value="";
   savedObsConfig={host:result.host||"",port:result.port||4455,password_configured:result.password_configured,password_source:result.password_source,source:result.source};
-  $("obs-config-save").disabled=true;
   announceStatus("obs-config-status","Saved OBS settings loaded · "+(result.password_source==="dashboard"&&result.password_configured?"dashboard password stored securely":result.password_source==="environment"?"environment password fallback configured":"no password stored")+". Source: "+result.source+".");
   return true;
  }catch(error){announceStatus("obs-config-status","OBS settings unavailable: "+error.message+" Your current editor contents were retained.");return false}
- finally{refreshButton.disabled=false;updateObsConfigEditState()}
+ finally{if(!afterOperation)obsConfigOperationBusy=false;renderObsConfigOperationState()}
 }
 $("obs-config-refresh").onclick=()=>refreshObsConfig();
 $("obs-config-save").onclick=async()=>{
- const button=$("obs-config-save");button.disabled=true;button.dataset.saving="true";
- const host=$("obs-websocket-host").value.trim();
- const port=Number($("obs-websocket-port").value);
+ if(obsConfigOperationBusy)return;
+ const host=$("obs-websocket-host").value.trim(),port=Number($("obs-websocket-port").value),password=$("obs-websocket-password").value;
  if(!Number.isInteger(port)||port<1||port>65535){announceStatus("obs-config-status","OBS port must be a whole number from 1 to 65535.");updateObsConfigEditState();return}
- const password=$("obs-websocket-password").value;
+ obsConfigOperationBusy=true;renderObsConfigOperationState();
  let hostPortSaved=false,credentialSaved=false;
  try{
   await api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes:{obs_websocket_host:host,obs_websocket_port:port},reset_keys:[]})});
   hostPortSaved=true;
   if(password!==""){
    const result=await api("/api/v1/obs/credentials",{method:"POST",body:JSON.stringify({password})});
+   if(!result||result.saved!==true||result.password_configured!==true)throw new Error("The credential endpoint did not confirm that a password is configured.");
    credentialSaved=true;
-   if(!result.password_configured)throw new Error("The credential endpoint did not confirm that a password is configured.");
   }else credentialSaved=true;
   const reconciliation=await api("/api/v1/obs/reconcile",{method:"POST",body:JSON.stringify({})});
+  if(!reconciliation||typeof reconciliation.scheduled!=="boolean"||typeof reconciliation.detail!=="string")throw new Error("The OBS reconciliation response could not be verified.");
   announceStatus("obs-config-status","OBS host and port saved. "+(password!==""?"New password stored securely.":"Existing saved password was kept.")+" "+reconciliation.detail);
-  await refreshObsConfig({discard:true});await refreshAdvancedSettings();
+  await refreshObsConfig({discard:true,afterOperation:true});await refreshAdvancedSettings();
  }catch(error){
   const progress=hostPortSaved?(credentialSaved?"OBS settings were saved, but reconciliation or read-back failed.":"OBS host and port were saved, but the password step did not complete."):"No OBS host/port changes were confirmed saved.";
   announceStatus("obs-config-status",progress+" "+error.message+" Review the fields and refresh saved settings before retrying.");
- }finally{button.dataset.saving="false";button.disabled=false;updateObsConfigEditState()}
+ }finally{obsConfigOperationBusy=false;renderObsConfigOperationState()}
 };
 $("obs-config-clear").onclick=async()=>{
+ if(obsConfigOperationBusy)return;
  if(!await window.LocalCastUI.confirmAction("Clear the saved OBS WebSocket password? OBS authentication may then fail if a password is required."))return;
- const button=$("obs-config-clear");button.dataset.saving="true";button.disabled=true;
- try{await api("/api/v1/obs/credentials",{method:"POST",body:JSON.stringify({clear:true})});await api("/api/v1/obs/reconcile",{method:"POST",body:JSON.stringify({})});$("obs-websocket-password").value="";announceStatus("obs-config-status","Saved OBS password cleared. The deployment environment password, if configured, may still be used as fallback.");await refreshObsConfig({discard:true})}
- catch(error){announceStatus("obs-config-status","Could not confirm password clearing/reconciliation: "+error.message+" Refresh saved settings before retrying.")}
- finally{button.dataset.saving="false";button.disabled=false}
+ obsConfigOperationBusy=true;renderObsConfigOperationState();
+ try{
+  const result=await api("/api/v1/obs/credentials",{method:"POST",body:JSON.stringify({clear:true})});
+  if(!result||result.saved!==true||typeof result.password_configured!=="boolean")throw new Error("The server did not confirm the credential update.");
+  const reconciliation=await api("/api/v1/obs/reconcile",{method:"POST",body:JSON.stringify({})});
+  if(!reconciliation||typeof reconciliation.scheduled!=="boolean"||typeof reconciliation.detail!=="string")throw new Error("OBS reconciliation could not be confirmed.");
+  $("obs-websocket-password").value="";
+  announceStatus("obs-config-status","Saved OBS password cleared. "+reconciliation.detail+" The deployment environment password, if configured, may still be used as fallback.");
+  await refreshObsConfig({discard:true,afterOperation:true});
+ }catch(error){announceStatus("obs-config-status","Could not confirm password clearing/reconciliation: "+error.message+" Refresh saved settings before retrying.")}
+ finally{obsConfigOperationBusy=false;renderObsConfigOperationState()}
 };
 $("obs-config-test").onclick=async()=>{
+ if(obsConfigOperationBusy)return;
  const host=$("obs-websocket-host").value.trim(),port=Number($("obs-websocket-port").value),password=$("obs-websocket-password").value;
  if(!host){announceStatus("obs-config-status","Enter the OBS host or IP address before testing.");return}
  if(!Number.isInteger(port)||port<1||port>65535){announceStatus("obs-config-status","OBS port must be a whole number from 1 to 65535.");return}
+ obsConfigOperationBusy=true;renderObsConfigOperationState();
  announceStatus("obs-config-status","Connecting to OBS WebSocket and requesting stream status…");
  try{
   const payload={host,port};if(password!=="")payload.password=password;
   const result=await api("/api/v1/obs/test",{method:"POST",body:JSON.stringify(payload)});
+  if(!result||typeof result.stream_state!=="string")throw new Error("The OBS test response could not be verified.");
   announceStatus("obs-config-status","OBS WebSocket connected successfully · stream is "+result.stream_state+". The test did not change OBS or stream state. "+(updateObsConfigEditState()?"Unsaved editor changes remain; save them separately.":""));
  }catch(error){announceStatus("obs-config-status","OBS connection failed: "+error.message+(updateObsConfigEditState()?" Unsaved editor changes remain.":""))}
+ finally{obsConfigOperationBusy=false;renderObsConfigOperationState()}
 };
 function pendingConfigurationEditorEdits(){
  const pending=[];
