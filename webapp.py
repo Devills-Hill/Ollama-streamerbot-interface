@@ -2792,14 +2792,26 @@ class Handler(BaseHTTPRequestHandler):
                         return
                 raise ValueError("Unsupported profile action or request shape.")
             if self.path == "/api/v1/emergency-stop":
-                if (not isinstance(payload, dict) or set(payload) != {"enabled", "confirmation"}
-                        or not isinstance(payload.get("enabled"), bool)):
-                    raise ValueError("Emergency-stop request requires enabled and confirmation.")
+                if (not isinstance(payload, dict)
+                        or set(payload) != {"enabled", "confirmation", "expected_enabled"}
+                        or not isinstance(payload.get("enabled"), bool)
+                        or not isinstance(payload.get("expected_enabled"), bool)):
+                    raise ValueError("Emergency-stop request requires enabled, expected_enabled and confirmation.")
                 enabled = payload["enabled"]
                 expected = "ENABLE EMERGENCY STOP" if enabled else "CLEAR EMERGENCY STOP"
                 if payload["confirmation"] != expected:
                     raise PermissionError("Emergency-stop change requires the exact typed confirmation.")
-                result = set_emergency_stop(DATA_DIR, enabled)
+                # Serialize the compare-and-write with every outbound effect and
+                # emergency-stop transition. The safety lock is re-entrant because
+                # set_emergency_stop also acquires it while persisting the state.
+                with OUTBOUND_EFFECT_LOCK:
+                    current_enabled = emergency_stop_active(DATA_DIR)
+                    if payload["expected_enabled"] != current_enabled:
+                        self.send_json(409, {
+                            "error": "Emergency-stop state changed after this dashboard loaded it. Refresh status and review the current state before trying again."
+                        })
+                        return
+                    result = set_emergency_stop(DATA_DIR, enabled)
                 if enabled:
                     with RUNTIME_LOCK:
                         runtime = RUNTIME
