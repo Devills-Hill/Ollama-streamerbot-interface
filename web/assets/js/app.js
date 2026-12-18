@@ -2887,7 +2887,13 @@ $("profile-apply").onclick=async()=>{
     if(!matches){
      announceStatus("profiles-status","The profile apply request was submitted but its outcome remains uncertain. Canonical configuration still differs from the saved profile: settings "+(state.changed_keys.join(", ")||"none")+", hardware "+(state.hardware_changed_keys.join(", ")||"none")+", character profile "+(state.character_profile_changed?"differs":"matches")+", per-model parameters "+(state.model_parameters_changed?"differ":"match")+". Do not retry blindly; inspect configuration and preview the profile again. Running services are not restarted automatically.");
     }else{
-     let refreshFailed=[];
+     let refreshFailed=[],activeMarkerStatus="unknown";
+     try{
+      const inventory=await api("/api/v1/profiles");
+      if(!inventory||!Array.isArray(inventory.profiles)||inventory.profiles.some(item=>!item||typeof item.id!=="string"||typeof item.active!=="boolean"))throw new Error("The profile inventory response is incomplete.");
+      const activeProfiles=inventory.profiles.filter(item=>item.active);
+      activeMarkerStatus=activeProfiles.length===1&&activeProfiles[0].id===id?"confirmed":activeProfiles.length===0?"not active":activeProfiles.length===1?"points to another profile":"inconsistent: multiple active profiles";
+     }catch(markerError){activeMarkerStatus="unavailable: "+markerError.message}
      try{await loadSettings()}catch(refreshError){refreshFailed.push("global settings")}
      if(!refreshFailed.length){
       const reconciliation=[
@@ -2904,8 +2910,9 @@ $("profile-apply").onclick=async()=>{
       const settled=await Promise.allSettled(reconciliation.map(([,promise])=>promise));
       refreshFailed=reconciliation.filter(([,],index)=>settled[index].status!=="fulfilled"||settled[index].value!==true).map(([label])=>label);
      }
-     announceStatus("profiles-status","The submitted profile response was not confirmed, but canonical read-back now matches the saved profile across settings, hardware, character profile and per-model parameters. This reconciles the desired configuration; it does not prove which request changed it or confirm the active-profile marker. "+(refreshFailed.length?"Some editor refreshes remain unconfirmed: "+refreshFailed.join(", ")+".":"Affected editor refreshes were confirmed.")+" Running services were not restarted. Review diagnostics and separately required manual apply/restarts.");
-     $("profile-summary").textContent="Canonical configuration matches the selected saved profile. The apply transaction acknowledgement and active-profile marker were not confirmed. Refresh status: "+(refreshFailed.join(", ")||"all affected editors refreshed")+".";
+     const markerGuidance=activeMarkerStatus==="confirmed"?" The active-profile marker also identifies this profile.":activeMarkerStatus==="not active"?" The active-profile marker identifies no active profile.":activeMarkerStatus==="points to another profile"?" The active-profile marker identifies a different saved profile.":" The active-profile marker could not be confirmed ("+activeMarkerStatus+").";
+     announceStatus("profiles-status","The submitted profile response was not confirmed, but canonical read-back now matches the saved profile across settings, hardware, character profile and per-model parameters. This reconciles the desired configuration; it does not prove which request changed it."+markerGuidance+" "+(refreshFailed.length?"Some editor refreshes remain unconfirmed: "+refreshFailed.join(", ")+".":"Affected editor refreshes were confirmed.")+" Running services were not restarted. Review diagnostics and separately required manual apply/restarts.");
+     $("profile-summary").textContent="Canonical configuration matches the selected saved profile. Apply transaction acknowledgement was not confirmed. Active-profile marker: "+activeMarkerStatus+". Refresh status: "+(refreshFailed.join(", ")||"all affected editors refreshed")+".";
     }
    }catch(reconcileError){
     announceStatus("profiles-status","The profile apply request was submitted but its outcome remains unknown; canonical read-back failed: "+reconcileError.message+". Do not retry until configuration and the profile list have been inspected.");
