@@ -1,4 +1,6 @@
 ## 2026-12-18
+- Improved backup creation and restore acknowledgements. Backup inventory refresh now returns an explicit success result, so confirmed server-side operations remain confirmed when a follow-up refresh fails. Uncertain post-submit outcomes report whether inventory reconciliation succeeded; restore acknowledgement validates the restored file count and safety-checkpoint filename. Dashboard asset cache key: `20261218-179`.
+
 - Fixed viewer-digest mutation reconciliation: the digest list can now refresh from within a locked mutation workflow, and refresh reports success/failure explicitly. Confirmed mutations are distinguished from refresh failures; pre-submit failures and uncertain post-submit outcomes receive separate guidance, with uncertain outcomes reconciled against the refreshed digest list. Dashboard asset cache key: `20261218-178`.
 
 ## 2026-12-18
