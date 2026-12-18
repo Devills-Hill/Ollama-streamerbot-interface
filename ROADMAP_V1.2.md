@@ -654,3 +654,6 @@
 
 
 > December 18, 2026 V1.2 dashboard-token rotation reliability: rotation now has a single-flight lock, disables conflicting token actions while the request is pending, validates the backend's `rotated` acknowledgement and replacement token, and updates the in-memory token before attempting browser storage. If localStorage is unavailable after server rotation, the new token remains displayed with explicit recovery guidance rather than reporting a generic failure. Copy is blocked until a replacement token exists. Updated app.js cache key to `20261218-85`. Static client/API contract review only; browser storage-denial and multi-session acceptance remain outstanding.
+
+
+> December 18, 2026 V1.2 PP-check command response correction: clarified the trusted `!pp` command context as an explicitly invoked fictional channel-game result, not analysis or disclosure of real anatomy. The model is instructed not to add a consent lecture or ask for additional consent, while keeping the result clearly fictional, non-graphic and directed at the joke rather than a person's real body. Added prompt-contract assertions. Static source review only; model-output and live Twitch acceptance remain outstanding.
