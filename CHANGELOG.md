@@ -1,4 +1,7 @@
 ## 2026-12-18
+- Fixed viewer-digest mutation reconciliation: the digest list can now refresh from within a locked mutation workflow, and refresh reports success/failure explicitly. Confirmed mutations are distinguished from refresh failures; pre-submit failures and uncertain post-submit outcomes receive separate guidance, with uncertain outcomes reconciled against the refreshed digest list. Dashboard asset cache key: `20261218-178`.
+
+## 2026-12-18
 - Improved viewer-profile deletion failure handling. Pre-submission failures explicitly state that no DELETE request was sent; uncertain post-submission outcomes refresh the viewer list without discarding editor drafts and distinguish profile-list absence from continued presence. List absence is not presented as proof that associated viewer-memory deletion or separate conversation/digest retention was completed. Dashboard asset cache key: `20261218-177`.
 
 ## 2026-12-18
