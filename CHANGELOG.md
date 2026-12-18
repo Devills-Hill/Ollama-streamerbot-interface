@@ -1,3 +1,5 @@
+- V1.2: Per-model inference override saves and resets now compare the exact saved parameter map and write atomically under the model-parameter store lock. Stale editors receive HTTP 409; the dashboard refreshes the saved baseline without discarding current editor values.
+
 - V1.2: Per-model inference override saves and resets now include the exact saved parameter map loaded by the editor. The backend compares it with canonical overrides under `SETTINGS_LOCK` and rejects stale writes with HTTP 409; the dashboard refreshes the saved baseline without discarding current editor values.
 
 - V1.2: Legacy Model Identifier and Inference Timeout saves now include their exact loaded saved-value baselines. The shared settings endpoint compares each baseline under `SETTINGS_LOCK` and rejects stale writes with HTTP 409; the editors retain canonical read-back and draft-preservation behaviour.
