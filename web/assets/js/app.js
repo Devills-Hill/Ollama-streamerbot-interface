@@ -2008,8 +2008,10 @@ async function refreshPromptDrafts(){
   const select=$("prompt-draft-select"),previous=select.value,fragment=document.createDocumentFragment(),empty=document.createElement("option");empty.value="";empty.textContent=result.drafts.length?"Choose a draft":"No saved prompt drafts yet — save Candidate A or create a draft";fragment.appendChild(empty);
   result.drafts.forEach(item=>{const option=document.createElement("option");option.value=item.id;option.textContent=item.name+" · v"+(item.version||1);fragment.appendChild(option)});
   select.replaceChildren(fragment);if(result.drafts.some(item=>item.id===previous))select.value=previous;
+  const emptyState=$("prompt-drafts-empty-state");
+  if(emptyState){emptyState.hidden=result.drafts.length>0;emptyState.replaceChildren();if(!result.drafts.length){const message=document.createElement("p");message.className="muted";message.textContent="No saved prompt drafts yet. Enter a draft name, edit Candidate A, optionally preview it locally, then choose Save A as draft. Saving creates a reusable draft only; it does not change the active personality or send anything to chat.";const focus=document.createElement("button");focus.type="button";focus.className="secondary";focus.textContent="Name your first draft";focus.setAttribute("aria-describedby","prompt-drafts-empty-state");focus.addEventListener("click",()=> $("prompt-draft-name")?.focus());emptyState.append(message,focus)}}
   updatePromptLabEditState();
-  announceStatus("prompt-status",result.drafts.length+" saved prompt draft(s).");
+  announceStatus("prompt-status",result.drafts.length?result.drafts.length+" saved prompt draft(s).":"No saved prompt drafts yet. Name a draft and save Candidate A to create the first reusable draft.");
  }catch(error){announceStatus("prompt-status","Could not refresh prompt drafts: "+error.message+" The previous draft list and selection remain displayed.")}
 }
 function promptLabOverrides(instructions){
