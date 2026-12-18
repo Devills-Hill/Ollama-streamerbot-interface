@@ -2419,7 +2419,7 @@ async function refreshProfileTemplates(){
   const result=await api("/api/v1/profiles/templates");if(!result||!Array.isArray(result.templates)||result.templates.some(item=>!item||typeof item.name!=="string"||typeof item.description!=="string"))throw new Error("The profile-template response has an invalid shape.");
   const select=$("profile-template"),previous=select.value,fragment=document.createDocumentFragment(),empty=document.createElement("option");empty.value="";empty.textContent=result.templates.length?"Choose a starting profile":"No built-in templates are currently available";fragment.appendChild(empty);
   result.templates.forEach(item=>{const option=document.createElement("option");option.value=item.name;option.textContent=item.name+" — "+item.description;fragment.appendChild(option)});
-  select.replaceChildren(fragment);if(result.templates.some(item=>item.name===previous))select.value=previous;renderProfileEditorState();
+  select.replaceChildren(fragment);if(result.templates.some(item=>item.name===previous))select.value=previous;renderProfilesEmptyState(Math.max(0,$("profile-select").options.length-1));renderProfileEditorState();
  }catch(error){announceStatus("profiles-status","Could not refresh profile templates: "+error.message+" The previous template list remains displayed.");renderProfileEditorState()}
 }
 $("profile-create-template").onclick=async()=>{
@@ -2860,6 +2860,31 @@ function renderProfilePayload(profile){
  $("profile-json").value=JSON.stringify({name:profile.name,settings:profile.settings,hardware:profile.hardware||{},character_profile:profile.character_profile||{},model_parameters:profile.model_parameters||{}},null,2);
  acceptProfileEditorState();
 }
+function renderProfilesEmptyState(profileCount){
+ const emptyState=$("profiles-empty-state");
+ if(!emptyState)return;
+ const hasTemplates=$("profile-template").options.length>1;
+ emptyState.hidden=profileCount>0;
+ emptyState.replaceChildren();
+ if(profileCount>0)return;
+ const explanation=document.createElement("span");
+ explanation.textContent="No saved profiles yet. Save the current configuration as a named profile"+(hasTemplates?", create one from a built-in template":"")+", or import a profile JSON file. Saving a profile creates a reusable snapshot; it does not apply or restart services.";
+ emptyState.appendChild(explanation);
+ if(hasTemplates){
+  const templateAction=document.createElement("button");
+  templateAction.type="button";templateAction.className="secondary";templateAction.textContent="Choose a built-in template";
+  templateAction.setAttribute("aria-describedby","profiles-empty-state");
+  templateAction.addEventListener("click",()=>$("profile-template")?.focus());
+  emptyState.appendChild(document.createTextNode(" "));
+  emptyState.appendChild(templateAction);
+ }
+ const importAction=document.createElement("button");
+ importAction.type="button";importAction.className="secondary";importAction.textContent="Import profile JSON";
+ importAction.setAttribute("aria-describedby","profiles-empty-state");
+ importAction.addEventListener("click",()=>$("profile-import")?.click());
+ emptyState.appendChild(document.createTextNode(" "));
+ emptyState.appendChild(importAction);
+}
 async function refreshProfiles({discard=false,preserveDraft=false}={}){
  if(profileOperationBusy){announceStatus("profiles-status","Profile refresh is paused while a profile operation is in progress.");return false}
  const requestId=++profileRefreshRequest;
@@ -2878,28 +2903,7 @@ async function refreshProfiles({discard=false,preserveDraft=false}={}){
   const fragment=document.createDocumentFragment(),empty=document.createElement("option");empty.value="";empty.textContent=result.profiles.length?"Choose a profile":"No saved profiles yet — save current settings as a new profile";fragment.appendChild(empty);
   result.profiles.forEach(item=>{const option=document.createElement("option");option.value=item.id;option.textContent=item.name+(item.active?" · active":"");fragment.appendChild(option)});
   select.replaceChildren(fragment);
-  const emptyState=$("profiles-empty-state");
-  if(emptyState){
-   emptyState.hidden=result.profiles.length>0;
-   emptyState.replaceChildren();
-   if(!result.profiles.length){
-    const explanation=document.createElement("span");
-    explanation.textContent="No saved profiles yet. Save the current configuration as a named profile, create one from a built-in template, or import a profile JSON file. Saving a profile creates a reusable snapshot; it does not apply or restart services.";
-    emptyState.appendChild(explanation);
-    const templateAction=document.createElement("button");
-    templateAction.type="button";templateAction.className="secondary";templateAction.textContent="Choose a built-in template";
-    templateAction.setAttribute("aria-describedby","profiles-empty-state");
-    templateAction.addEventListener("click",()=>$("profile-template")?.focus());
-    const importAction=document.createElement("button");
-    importAction.type="button";importAction.className="secondary";importAction.textContent="Import profile JSON";
-    importAction.setAttribute("aria-describedby","profiles-empty-state");
-    importAction.addEventListener("click",()=>$("profile-import")?.click());
-    emptyState.appendChild(document.createTextNode(" "));
-    emptyState.appendChild(templateAction);
-    emptyState.appendChild(document.createTextNode(" "));
-    emptyState.appendChild(importAction);
-   }
-  }
+  renderProfilesEmptyState(result.profiles.length);
   if(result.profiles.some(item=>item.id===previous))select.value=previous;
   else if(previous){
    select.value="";profileEditorSelectedId="";
