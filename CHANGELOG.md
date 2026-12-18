@@ -1,4 +1,7 @@
 ## December 18, 2026
+- V1.2: Added visible help to the viewer-profile identity fields. The numeric Twitch user ID is the stable account key; preferred name is a readability-only label and does not change profile identity. No storage or matching behaviour changed.
+
+## December 18, 2026
 - V1.2: Added inline guidance for Conversation context messages, including the zero-value behaviour, separation from persistent viewer memory, and the token/time trade-off of larger context windows. No defaults or runtime behaviour changed.
 
 - **V1.2 pending-reply queue guidance:** clarify that the queue limit is a backlog ceiling rather than a throughput target, with the trade-off between burst absorption and stale replies. No queue defaults or processing behaviour changed. Static source review only; burst and queue-freshness validation remains deferred.
