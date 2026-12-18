@@ -195,7 +195,7 @@ $("network-allowlist-save").onclick=async()=>{
   const confirmation=window.prompt("Type APPLY NETWORK ALLOWLIST to apply these "+networks.length+" network entries. Your current client IP must be included.");
   if(confirmation!=="APPLY NETWORK ALLOWLIST")return;
   saveRequestSubmitted=true;
-  const result=await api("/api/v1/security/network-allowlist",{method:"POST",body:JSON.stringify({networks,confirmation})});
+  const result=await api("/api/v1/security/network-allowlist",{method:"POST",body:JSON.stringify({networks,expected_networks:networkAllowlistBaseline===null?null:networkAllowlistBaseline.slice(),confirmation})});
   if(!result||!Array.isArray(result.networks)||result.networks.some(value=>typeof value!=="string")||typeof result.client_ip!=="string")throw new Error("The server response could not confirm the applied allowlist. Refresh before retrying.");
   networkAllowlistBaseline=result.networks.slice();
   const newerEdits=JSON.stringify(readNetworkAllowlistEditor())!==JSON.stringify(networks);
