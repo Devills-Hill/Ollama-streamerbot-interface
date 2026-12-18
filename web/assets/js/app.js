@@ -672,7 +672,7 @@ function updateActionSettingsSaveState(message){
 $("action-cooldown").addEventListener("input",()=>updateActionSettingsSaveState());
 $("action-cooldown").addEventListener("change",()=>updateActionSettingsSaveState());
 $("action-settings-save").onclick=async()=>{
- if(savedActionSettings===null||currentActionSettings()===savedActionSettings)return;
+ if(actionSettingsSaveBusy||savedActionSettings===null||currentActionSettings()===savedActionSettings)return;
  const submitted=currentActionSettings(),snapshot=JSON.parse(submitted);let allowlist=[];
  try{allowlist=JSON.parse(snapshot.action_allowlist_json)}catch(error){updateActionSettingsSaveState("The action allowlist JSON is invalid: "+error.message);return}
  if(!Array.isArray(allowlist)||allowlist.some(id=>typeof id!=="string"||!id.trim())){updateActionSettingsSaveState("The action allowlist must contain only non-empty action IDs.");return}
