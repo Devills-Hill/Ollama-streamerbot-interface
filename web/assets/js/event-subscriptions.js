@@ -27,7 +27,7 @@ function renderCategoryVisibility(){
   const label=document.createElement("label");label.className="card";label.style.cssText="display:flex;align-items:center;gap:10px;margin:0;padding:12px";
   const checkbox=document.createElement("input");checkbox.type="checkbox";checkbox.style.cssText="width:auto;margin:0";checkbox.checked=!hidden.has(category);
   const name=document.createElement("span");name.textContent=category+" — "+(checkbox.checked?"Shown":"Hidden");
-  checkbox.addEventListener("change",function(){const next=getHiddenEventCategories();if(checkbox.checked)next.delete(category);else next.add(category);try{localStorage.setItem(EVENT_CATEGORY_VISIBILITY_KEY,JSON.stringify(Array.from(next)))}catch(e){}name.textContent=category+" — "+(checkbox.checked?"Shown":"Hidden");renderSubscriptions();});
+  checkbox.addEventListener("change",function(){const wasChecked=!hidden.has(category);const next=getHiddenEventCategories();if(checkbox.checked)next.delete(category);else next.add(category);try{localStorage.setItem(EVENT_CATEGORY_VISIBILITY_KEY,JSON.stringify(Array.from(next)))}catch(error){checkbox.checked=wasChecked;name.textContent=category+" — "+(wasChecked?"Shown":"Hidden");announceStatus("event-category-visibility-status","Could not save this browser preference. The previous visibility setting was restored; check browser storage permissions or available space and try again.");return}name.textContent=category+" — "+(checkbox.checked?"Shown":"Hidden");renderSubscriptions();announceStatus("event-category-visibility-status",category+" is now "+(checkbox.checked?"shown":"hidden")+" in this browser’s event subscription selector.");});
   label.append(checkbox,name);fragment.appendChild(label);
  });
  root.replaceChildren(fragment);
