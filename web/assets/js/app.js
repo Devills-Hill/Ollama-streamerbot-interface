@@ -2285,34 +2285,49 @@ $("permissions-save").onclick=async()=>{
  }catch(error){updatePermissionEditState("Save failed: "+error.message+" Your edits were retained; refresh before retrying if the server outcome is uncertain.")}
  finally{permissionSaveBusy=false;panel?.setAttribute("aria-busy","false");const status=$("permissions-status").textContent;updatePermissionEditState(status)}
 };
-let emergencyStopEnabled=false;
-async function refreshEmergencyStop(){
+let emergencyStopEnabled=false,emergencyStopRefreshBusy=false,emergencyStopMutationBusy=false;
+function renderEmergencyStopState(){
+ const toggle=$("emergency-stop-toggle"),refreshButton=$("emergency-stop-refresh"),panel=$("system-central-permissions-and-outbound-controls");
+ $("emergency-stop-banner").hidden=!emergencyStopEnabled;
+ $("emergency-stop-status").className=emergencyStopEnabled?"bad":"ok";
+ toggle.textContent=emergencyStopEnabled?"Clear emergency stop…":"Activate emergency stop…";
+ toggle.disabled=emergencyStopMutationBusy||emergencyStopRefreshBusy;
+ refreshButton.disabled=emergencyStopMutationBusy||emergencyStopRefreshBusy;
+ panel?.setAttribute("aria-busy",String(emergencyStopMutationBusy||emergencyStopRefreshBusy));
+}
+async function refreshEmergencyStop({afterMutation=false}={}){
+ if(emergencyStopMutationBusy&&!afterMutation)return false;
+ if(emergencyStopRefreshBusy)return false;
+ emergencyStopRefreshBusy=true;renderEmergencyStopState();
  try{
   const state=await api("/api/v1/emergency-stop");
   if(!state||typeof state.enabled!=="boolean")throw new Error("The emergency-stop status response has an invalid shape.");
   emergencyStopEnabled=state.enabled;
   announceStatus("emergency-stop-status",emergencyStopEnabled?"ACTIVE — outbound effects blocked":"Inactive — normal permissions apply");
-  $("emergency-stop-banner").hidden=!emergencyStopEnabled;
-  $("emergency-stop-status").className=emergencyStopEnabled?"bad":"ok";
-  $("emergency-stop-toggle").textContent=emergencyStopEnabled?"Clear emergency stop…":"Activate emergency stop…";
   $("emergency-stop-help").textContent=emergencyStopEnabled?"The stop is persisted in the application data volume and survives reconnects, runtime restarts and configuration changes.":"Emergency stop is not active.";
- }catch(error){announceStatus("emergency-stop-status","Status unavailable: "+error.message+" The previous emergency-stop state remains displayed.")}
+  return true;
+ }catch(error){announceStatus("emergency-stop-status","Status unavailable: "+error.message+" The previous emergency-stop state remains displayed.");return false}
+ finally{emergencyStopRefreshBusy=false;renderEmergencyStopState()}
 }
-$("emergency-stop-refresh").onclick=refreshEmergencyStop;
+$("emergency-stop-refresh").onclick=()=>refreshEmergencyStop();
 $("emergency-stop-open").onclick=()=>activateTab("safety");
 $("emergency-stop-toggle").onclick=async()=>{
- const enabled=!emergencyStopEnabled;
- const phrase=enabled?"ENABLE EMERGENCY STOP":"CLEAR EMERGENCY STOP";
- if(!await window.LocalCastUI.confirmAction(enabled?"Immediately block all outbound messages and external actions?":"Clearing the stop re-enables normal outbound permissions for future events. Continue?"))return;
- const typed=window.prompt("Type "+phrase+" to confirm.");
- if(typed!==phrase){$("emergency-stop-help").textContent="No change made; confirmation did not match.";return}
- const button=$("emergency-stop-toggle");button.disabled=true;
+ if(emergencyStopMutationBusy||emergencyStopRefreshBusy)return;
+ emergencyStopMutationBusy=true;renderEmergencyStopState();
  try{
-  await api("/api/v1/emergency-stop",{method:"POST",body:JSON.stringify({enabled,confirmation:phrase})});
-  await refreshEmergencyStop();
+  const enabled=!emergencyStopEnabled;
+  const phrase=enabled?"ENABLE EMERGENCY STOP":"CLEAR EMERGENCY STOP";
+  if(!await window.LocalCastUI.confirmAction(enabled?"Immediately block all outbound messages and external actions?":"Clearing the stop re-enables normal outbound permissions for future events. Continue?"))return;
+  const typed=window.prompt("Type "+phrase+" to confirm.");
+  if(typed!==phrase){$("emergency-stop-help").textContent="No change made; confirmation did not match.";return}
+  const result=await api("/api/v1/emergency-stop",{method:"POST",body:JSON.stringify({enabled,confirmation:phrase})});
+  if(!result||!result.emergency_stop||typeof result.emergency_stop.enabled!=="boolean"||result.emergency_stop.enabled!==enabled)throw new Error("The server did not confirm the requested emergency-stop state.");
+  emergencyStopEnabled=result.emergency_stop.enabled;
+  announceStatus("emergency-stop-status",enabled?"ACTIVE — outbound effects blocked":"Inactive — normal permissions apply");
   $("emergency-stop-help").textContent=enabled?"Emergency stop is active. Queued work was discarded; pending external effects are blocked.":"Emergency stop cleared. No queued messages were replayed.";
- }catch(error){$("emergency-stop-help").textContent="Could not change emergency stop: "+error.message}
- finally{button.disabled=false}
+  await refreshEmergencyStop({afterMutation:true});
+ }catch(error){$("emergency-stop-help").textContent="Could not confirm the emergency-stop change: "+error.message+" Refresh status before attempting another change."}
+ finally{emergencyStopMutationBusy=false;renderEmergencyStopState()}
 };
 function diagnosticsOwner(component){
  const name=String(component||"").toLowerCase();
