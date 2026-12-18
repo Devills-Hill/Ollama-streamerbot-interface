@@ -1,3 +1,8 @@
+## Unreleased — V1.2 character recovery confirmation
+
+- Character reset and version restore now make unsaved-edit discard consequences explicit. Restore failures trigger a best-effort refresh of the active profile and version history and retain uncertain-outcome wording.
+- Dashboard app asset cache key: `20261218-141`.
+
 ## Unreleased — V1.2 character-profile recovery safeguards
 
 - Previous-version restore now explicitly confirms when unsaved active-editor changes will be discarded; default-profile reset confirmation also names that consequence.
