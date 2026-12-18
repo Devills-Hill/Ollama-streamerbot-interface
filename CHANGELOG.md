@@ -1,5 +1,7 @@
 ## Unreleased — V1.2 development
 
+- Advanced settings now show structured impact and practical examples explaining when to change each setting; help text is included in settings search. Apply timing and runtime defaults remain separately identified.
+
 - Last-response telemetry resets when a new chatbot runtime session starts, preventing stale response timestamps and latency from carrying over between runs.
 
 - Diagnostics retains sanitized technical report output in an expandable section with a separate Copy report action; concise recovery guidance remains separate from technical details.
