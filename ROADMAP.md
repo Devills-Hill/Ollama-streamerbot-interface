@@ -1,3 +1,5 @@
+> December 18, 2026 sidebar navigation repair: wired the left-hand workspace buttons to the existing panel navigation and unsaved-draft confirmation flow. Tab buttons are also handled through delegated click events. Updated the app.js cache key; browser verification remains outstanding.
+
 > December 18, 2026 dashboard bootstrap diagnostics: the HTML shell now listens for dashboard JavaScript asset download failures and execution errors before loading the application modules. The login fallback identifies the failed asset and, for execution errors, its line number, distinguishing server/network delivery problems from browser parse/runtime failures. Static source review only; browser verification remains deferred.
 
 > December 18, 2026 dashboard bootstrap repair: a malformed diagnostics-response validation expression prevented `app.js` from parsing, so the browser retained the dashboard's script-loading fallback. The validation is now split into explicit checks, all seven dashboard JavaScript assets pass parser checks, and the app cache key has been advanced. Browser/runtime verification remains outstanding.
