@@ -1,3 +1,10 @@
+### December 18, 2026 — Restore missing primary workspace navigation
+
+- [x] Root cause: the sidebar retained workspace-specific sub-navigation groups but had lost the primary workspace navigation list. CSS and `activateTab()` already supported `.primary-tab-list` and `[data-tab-button]`; no such buttons existed in the HTML.
+- [x] Restored Dashboard, Companion, Stream, Models, Safety and System navigation buttons with accessible selected state and existing delegated click handling.
+- [x] Advanced app.js cache key to `20261218-52`.
+- [ ] Browser acceptance of switching all six workspaces and confirming each matching sub-navigation group appears remains outstanding.
+
 ### December 18, 2026 — Fix first-visit Advanced mode regression
 
 - [x] Root cause: the initializer's fallback expression treated every missing or invalid localStorage preference as `basic`, overriding the intended Advanced default. This hid Advanced-only workspaces and settings on first visit.
