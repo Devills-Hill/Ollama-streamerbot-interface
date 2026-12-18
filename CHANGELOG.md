@@ -1,5 +1,6 @@
 ## Unreleased — V1.2 development
 
+- Configuration overview now identifies the exact affected service beside every saved restart-dependent setting, distinguishing chatbot runtime from llama.cpp inference service recreation.
 - Completed source-level empty-state coverage for model inventory/search, GPU hardware inventory, event subscriptions and diagnostics, with actionable next steps and preservation of prior data on supported refresh failures. Functional failure-path verification remains deferred.
 - Advanced settings inventory now names the exact service affected by restart-required changes: chatbot runtime or llama.cpp inference service. Other canonical editors still need the same service-level guidance.
 - Expanded Advanced-mode curation to specialist model overrides, guarded actions, capability discovery and long-term viewer digests/timeline; core model selection and safety controls remain available in Basic mode.
