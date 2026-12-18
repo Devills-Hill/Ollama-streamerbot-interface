@@ -878,12 +878,12 @@ async function refreshViewers({discard=false,preserveDraft=false,afterDelete=fal
   const viewers=result.viewers;
   savedViewerRecords=Array.isArray(viewers)?Object.fromEntries(viewers.filter(v=>v&&v.user_id!==undefined).map(v=>[String(v.user_id),v])):viewers;
   const ids=Object.keys(savedViewerRecords).sort();
-  const select=$("viewer-record-select");select.replaceChildren(new Option("Choose a saved viewer profile", ""));
+  const select=$("viewer-record-select");select.replaceChildren(new Option(ids.length?"Choose a saved viewer profile":"No saved viewer profiles yet — enter a Twitch user ID below", ""));
   ids.forEach(id=>select.add(new Option((savedViewerRecords[id].preferred_name||"Viewer")+" · "+id,id)));
-  output.textContent=JSON.stringify(viewers,null,2);
+  output.textContent=ids.length?JSON.stringify(viewers,null,2):"No saved viewer profiles yet. Enter the viewer’s numeric Twitch user ID and preferred name, add appropriate notes, then choose Save viewer notes to create the first record.";
   if(!preserveDraft&&$("viewer-id").value&&savedViewerRecords[$("viewer-id").value])loadViewerRecord($("viewer-id").value);
   else if(discard)clearViewerEditor();
-  const count=ids.length;announceStatus("viewer-list-status","Loaded "+count+" viewer profile(s). Select a record to edit its owner-only notes.");return true;
+  const count=ids.length;announceStatus("viewer-list-status",count?"Loaded "+count+" viewer profile(s). Select a record to edit its owner-only notes.":"No saved viewer profiles yet. Enter a numeric Twitch user ID and save viewer notes to create a profile.");return true;
  }catch(e){announceStatus("viewer-list-status","Viewer notes unavailable: "+e.message+(previous?" The previous viewer list remains displayed.":""));return false}
  finally{output.setAttribute("aria-busy","false");$("viewer-refresh").disabled=viewerSaveBusy||viewerDeleteBusy}
 }
