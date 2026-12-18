@@ -1,5 +1,9 @@
 ## Unreleased — V1.2 development
 
+- OBS dashboard card now includes the runtime's last stream-state check detail and timestamp, including safe error-type/configuration context when OBS cannot be confirmed. It does not imply a continuously live socket connection.
+
+## Unreleased — V1.2 development
+
 - Moved the technical Capability manager into Advanced mode while retaining safety permissions and emergency-stop controls in Basic mode. The change affects presentation only.
 
 ## Unreleased — V1.2 development
