@@ -1527,8 +1527,8 @@ def save_viewer_memory(records: dict) -> dict:
 
 
 def update_viewer_memory(payload: object) -> dict:
-    if not isinstance(payload, dict) or set(payload) != {"user_id", "record"}:
-        raise ValueError("Viewer memory update requires exactly user_id and record.")
+    if not isinstance(payload, dict) or set(payload) != {"user_id", "record", "expected_record"}:
+        raise ValueError("Viewer memory update requires user_id, record and the saved editor baseline.")
     user_id = payload["user_id"]
     record = payload["record"]
     if not isinstance(user_id, str) or not user_id.isdigit() or not 1 <= len(user_id) <= 32:
@@ -3090,7 +3090,37 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(200, {"cancel_requested": True})
                 return
             if self.path == "/api/v1/viewers":
-                viewers = update_viewer_memory(payload)
+                if not isinstance(payload, dict) or set(payload) != {"user_id", "record", "expected_record"}:
+                    raise ValueError("Viewer memory update requires user_id, record and the saved editor baseline.")
+                expected = payload["expected_record"]
+                baseline_keys = {
+                    "preferred_name", "interests", "community_jokes", "preferences",
+                    "relationship_context", "shared_moments",
+                }
+                if (not isinstance(expected, dict) or set(expected) != baseline_keys
+                        or not isinstance(expected["preferred_name"], str)
+                        or any(not isinstance(expected[key], list) or any(not isinstance(item, str) for item in expected[key])
+                               for key in baseline_keys - {"preferred_name"})):
+                    raise ValueError("Viewer saved baseline has an invalid shape.")
+                user_id = payload["user_id"]
+                if not isinstance(user_id, str) or not user_id.isdigit() or not 1 <= len(user_id) <= 32:
+                    raise ValueError("A numeric stable Twitch user ID is required.")
+                with VIEWER_MEMORY_LOCK:
+                    current_record = read_viewer_memory().get(user_id, {})
+                    current_baseline = {
+                        "preferred_name": current_record.get("preferred_name", ""),
+                        "interests": current_record.get("interests", []),
+                        "community_jokes": current_record.get("community_jokes", []),
+                        "preferences": current_record.get("preferences", []),
+                        "relationship_context": current_record.get("relationship_context", []),
+                        "shared_moments": current_record.get("shared_moments", []),
+                    }
+                    if expected != current_baseline:
+                        self.send_json(409, {
+                            "error": "This viewer's saved notes changed after the editor loaded them. Reload the latest profile and review your draft before saving again."
+                        })
+                        return
+                    viewers = update_viewer_memory(payload)
                 append_audit_event("viewer_memory_saved", {"viewer_id_hash": hashlib.sha256(payload["user_id"].encode()).hexdigest()[:16]})
                 self.send_json(200, {"saved": True, "viewers": viewers})
                 return
