@@ -679,11 +679,15 @@ const viewerFieldIds=["viewer-id","viewer-name","viewer-interests","viewer-jokes
 let savedViewerEditorState=JSON.stringify(viewerFieldIds.map(id=>$(id).value));
 let savedViewerRecords={};
 let viewerSaveBusy=false;
+let viewerDeleteBusy=false;
 function currentViewerEditorState(){return JSON.stringify(viewerFieldIds.map(id=>$(id).value))}
 function updateViewerEditorState(message){
  const dirty=currentViewerEditorState()!==savedViewerEditorState;
- $("viewer-save").disabled=viewerSaveBusy||!dirty;
- $("viewer-refresh").disabled=viewerSaveBusy;
+ $("viewer-save").disabled=viewerSaveBusy||viewerDeleteBusy||!dirty;
+ $("viewer-refresh").disabled=viewerSaveBusy||viewerDeleteBusy;
+ $("viewer-delete").disabled=viewerSaveBusy||viewerDeleteBusy;
+ $("viewer-record-select").disabled=viewerSaveBusy||viewerDeleteBusy;
+ $("viewer-delete-id").disabled=viewerSaveBusy||viewerDeleteBusy;
  $("viewer-edit-state").textContent=message||(viewerSaveBusy?"Saving viewer notes…":dirty?"Unsaved viewer-note changes. Loading another profile or refreshing asks before replacing them.":"Viewer-note editor is saved.");
  return dirty;
 }
@@ -712,7 +716,8 @@ $("viewer-record-select").addEventListener("change",async()=>{
  if(updateViewerEditorState()&&!await window.LocalCastUI.confirmAction("Load another viewer profile and discard the unsaved edits?")){$("viewer-record-select").value=$("viewer-id").value;return}
  loadViewerRecord(id);
 });
-async function refreshViewers({discard=false,preserveDraft=false}={}){
+async function refreshViewers({discard=false,preserveDraft=false,afterDelete=false}={}){
+ if(viewerDeleteBusy&&!afterDelete){announceStatus("viewer-list-status","Refresh paused while a viewer record is being deleted.");return false}
  if(viewerSaveBusy&&!preserveDraft){announceStatus("viewer-list-status","Refresh paused while viewer notes are being saved.");return false}
  const output=$("viewer-list"),previous=Boolean(output.textContent.trim());
  if(!preserveDraft&&updateViewerEditorState()&&!discard&&!await window.LocalCastUI.confirmAction("Refresh the saved viewer list and discard unsaved edits in the viewer editor?"))return false;
@@ -892,7 +897,7 @@ $("continuity-reset").onclick=async()=>{
 
 $("viewer-refresh").onclick=refreshViewers;
 $("viewer-save").onclick=async()=>{
- if(viewerSaveBusy)return;
+ if(viewerSaveBusy||viewerDeleteBusy)return;
  const id=$("viewer-id").value.trim();
  if(!/^[0-9]{1,32}$/.test(id)){announceStatus("viewer-editor-status","Enter a numeric Twitch user ID (1–32 digits).");return}
  const split=fieldId=>$(fieldId).value.split(",").map(x=>x.trim()).filter(Boolean);
@@ -914,21 +919,23 @@ $("viewer-save").onclick=async()=>{
  finally{$("viewer-save").dataset.saving="false";viewerSaveBusy=false;updateViewerEditorState()}
 };
 $("viewer-delete").onclick=async()=>{
+ if(viewerSaveBusy||viewerDeleteBusy)return;
  const id=$("viewer-delete-id").value.trim();
  if(!/^[0-9]{1,32}$/.test(id)){announceStatus("viewer-list-status","Enter a numeric Twitch user ID before deleting a viewer record.");return}
  if(!await window.LocalCastUI.confirmAction("Permanently delete the owner-managed viewer profile and its associated viewer-memory record for Twitch user "+id+"? This cannot be undone. Separate retained conversation timeline and digest history are not the same record and may remain subject to their own retention or removal controls.",{title:"Delete viewer profile and memory",confirmText:"Delete viewer record",danger:true}))return;
- const button=$("viewer-delete");button.disabled=true;
+ viewerDeleteBusy=true;updateViewerEditorState("Deleting viewer profile and associated viewer memory…");
  try{
-  await api("/api/v1/viewers/"+encodeURIComponent(id),{method:"DELETE"});
+  const result=await api("/api/v1/viewers/"+encodeURIComponent(id),{method:"DELETE"});
+  if(!result||result.success===false)throw new Error("The server did not confirm the deletion.");
   delete savedViewerRecords[id];
   const selector=$("viewer-record-select");
   Array.from(selector.options).filter(option=>option.value===id).forEach(option=>option.remove());
   if($("viewer-id").value===id)clearViewerEditor();
   $("viewer-delete-id").value="";
   announceStatus("viewer-list-status","Deleted the owner-managed viewer profile and associated viewer-memory record for Twitch user "+id+". Separate conversation timeline and digest history may still be retained.");
-  await refreshViewers({discard:true});
+  await refreshViewers({discard:true,afterDelete:true});
  }catch(error){announceStatus("viewer-list-status","Viewer record was not confirmed deleted: "+error.message)}
- finally{button.disabled=false}
+ finally{viewerDeleteBusy=false;updateViewerEditorState()}
 };
 
 const streamEventSettingIds=["stream-events-json","event-response-events-json","event-reaction-guidance-json","event-reaction-cooldowns-json"];
