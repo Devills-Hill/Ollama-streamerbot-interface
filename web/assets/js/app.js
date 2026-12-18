@@ -1957,6 +1957,7 @@ $("config-preview").onclick=async()=>{
  catch(error){announceStatus("config-transfer-status","Import preview failed: "+error.message)}
 };
 $("config-apply").onclick=async()=>{
+ let importRequestSubmitted=false;
  try{
   const pending=pendingConfigurationEditorEdits();
   if(pending.length){
@@ -1975,6 +1976,7 @@ $("config-apply").onclick=async()=>{
    return;
   }
   setConfigurationImportBusy(true);
+  importRequestSubmitted=true;
   const result=await api("/api/v1/config/import",{method:"POST",body:JSON.stringify({action:"apply",package:preview.packageData,confirmation,base_fingerprint:preview.baseFingerprint})});
   if(!result||result.imported!==true||typeof result.safety_checkpoint!=="string"||!result.safety_checkpoint||typeof result.restart_required!=="boolean"||!result.summary||!Array.isArray(result.summary.changed_settings)||!Array.isArray(result.summary.changed_hardware)||typeof result.summary.character_profile_changed!=="boolean"||typeof result.summary.model_parameters_changed!=="boolean"||!result.summary.restart_dependency_services||typeof result.summary.restart_dependency_services!=="object"||Array.isArray(result.summary.restart_dependency_services)||Object.values(result.summary.restart_dependency_services).some(value=>typeof value!=="string"))throw new Error("The server response did not confirm a complete configuration import. Refresh configuration state before retrying.");
   announceStatus("config-transfer-status","Configuration imported. Safety backup: "+result.safety_checkpoint+". "+(result.restart_required?"Some changes require a separate manual apply/restart; no service was restarted automatically.":"No service restart is required."));
@@ -2011,7 +2013,42 @@ $("config-apply").onclick=async()=>{
   }else{
    announceStatus("config-transfer-status","Configuration imported and all affected editor refreshes were confirmed. Review hardware, model overrides and diagnostics before applying any separately required restart.");
   }
- }catch(error){announceStatus("config-transfer-status","Import failed or could not be confirmed: "+error.message)}
+ }catch(error){
+  if(!importRequestSubmitted){
+   announceStatus("config-transfer-status","Import was not submitted: "+error.message);
+  }else{
+   try{
+    const reconciled=await previewConfigImport();
+    const summary=reconciled.summary;
+    const matches=summary.changed_settings.length===0&&summary.changed_hardware.length===0
+     &&summary.character_profile_changed===false&&summary.model_parameters_changed===false;
+    if(!matches){
+     announceStatus("config-transfer-status","The import request was submitted but its result is uncertain. Canonical read-back still differs from the package: settings "+(summary.changed_settings.join(", ")||"none")+", hardware "+(summary.changed_hardware.join(", ")||"none")+", character profile "+(summary.character_profile_changed?"differs":"matches")+", per-model parameters "+(summary.model_parameters_changed?"differ":"match")+". Do not retry yet; inspect configuration and backup history, then preview again.");
+    }else{
+     let refreshFailed=[];
+     try{await loadSettings()}catch(refreshError){refreshFailed.push("global settings");}
+     if(!refreshFailed.length){
+      const reconciliation=[
+       ["Hardware & inference",refreshHardware({allowPending:true})],
+       ["OBS connection",refreshObsConfig({discard:true})],
+       ["Aggregate analytics preference",refreshAnalytics()],
+       ["Central permissions",refreshPermissions({discard:true})],
+       ["Character profile",refreshCharacterProfile({discard:true})],
+       ["Per-model inference overrides",refreshModelParameters({discard:true})],
+       ["Saved configuration profiles",refreshProfiles()],
+       ["Advanced settings inventory",refreshAdvancedSettings({allowPending:true})],
+       ["Configuration overview",refreshConfigurationOverview()]
+      ];
+      const settled=await Promise.allSettled(reconciliation.map(([,promise])=>promise));
+      refreshFailed=reconciliation.filter(([,],index)=>settled[index].status!=="fulfilled"||settled[index].value!==true).map(([label])=>label);
+     }
+     announceStatus("config-transfer-status","The submitted import response was lost, but canonical read-back now matches the package across settings, hardware, character profile and per-model parameters. The imported state is reconciled, but the safety-checkpoint filename and transaction acknowledgement are unavailable. "+(refreshFailed.length?"Some editor refreshes remain unconfirmed: "+refreshFailed.join(", ")+".":"Editor refreshes were confirmed.")+" Inspect backup history before any retry; review separately required manual apply/restarts.");
+    }
+   }catch(reconcileError){
+    announceStatus("config-transfer-status","The import request was submitted but its outcome remains unknown; canonical read-back failed: "+reconcileError.message+". Do not retry until configuration and backup history have been inspected.");
+   }
+  }
+ }
  finally{setConfigurationImportBusy(false)}
 };
 async function refreshGpuTelemetry(){
