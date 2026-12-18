@@ -2097,6 +2097,7 @@ function renderSetupOperationState(){
  $("setup-refresh").disabled=busy;
  $("setup-complete").disabled=busy||!setupOverview||!setupOverview.required_ready||setupOverview.completed;
  $("setup-reopen").disabled=busy||!setupOverview||!setupOverview.completed;
+ const emptyRetry=$("setup-empty-retry");if(emptyRetry)emptyRetry.disabled=busy;
 }
 async function refreshSetup({afterMutation=false}={}){
  if(setupMutationBusy&&!afterMutation)return false;
@@ -2110,7 +2111,7 @@ async function refreshSetup({afterMutation=false}={}){
   const fragment=document.createDocumentFragment();
   const setupOwners={hardware:"system-hardware-and-inference-settings",inference:"model-library-workspace",character:"character-identity",twitch:"system-connection-settings",streamerbot:"system-connection-settings",events:"streamerbot-event-settings",memory:"system-central-permissions-and-outbound-controls",obs:"system-connection-settings",event_preview:"setup-wizard",offline:"system-offline-test-mode"};
   const setupSecondaryOwners={character:[["Open personality defaults","personality-controls"]],events:[["Review event permissions","system-central-permissions-and-outbound-controls"]],memory:[["Open viewer profiles","viewer-profile-editor"]]};
-  if(!nextSetup.steps.length){const empty=document.createElement("div");empty.className="empty-state";const message=document.createElement("p");message.className="muted";message.textContent="The setup preflight returned no checklist steps. This is not confirmation that setup is complete; refresh the preflight to retrieve the required and optional checks.";const retry=document.createElement("button");retry.type="button";retry.className="secondary";retry.textContent="Refresh setup checklist";retry.setAttribute("aria-describedby","setup-status");retry.disabled=setupRefreshBusy||setupMutationBusy;retry.addEventListener("click",()=> $("setup-refresh")?.click());empty.append(message,retry);fragment.appendChild(empty)}
+  if(!nextSetup.steps.length){const empty=document.createElement("div");empty.className="empty-state";const message=document.createElement("p");message.className="muted";message.textContent="The setup preflight returned no checklist steps. This is not confirmation that setup is complete; refresh the preflight to retrieve the required and optional checks.";const retry=document.createElement("button");retry.type="button";retry.className="secondary";retry.id="setup-empty-retry";retry.textContent="Refresh setup checklist";retry.setAttribute("aria-describedby","setup-status");retry.disabled=setupRefreshBusy||setupMutationBusy;retry.addEventListener("click",()=> $("setup-refresh")?.click());empty.append(message,retry);fragment.appendChild(empty)}
   nextSetup.steps.forEach(step=>{
    const card=document.createElement("article");card.className="card setup-step-card";
    const state=String(step.state).toLowerCase(),stateLabels={ready:"Ready",attention:"Needs attention",optional:"Optional"};
