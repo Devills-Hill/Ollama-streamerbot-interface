@@ -1,3 +1,5 @@
+- V1.2: Saved Character Library loads now compare the active character profile against the editor's expected snapshot under lock, rejecting stale replacements with HTTP 409 and preserving the editor draft during conflict refresh.
+
 - V1.2: Aggregate analytics deletion now participates in the shared application-data snapshot lock, aligning its lock order with backup, scheduled backup and restore.
 
 - V1.2: Pre-update safety checkpoints now hold the application-data snapshot lock through creation and verification, matching manual backup/import/restore coordination and preventing mixed-generation recovery points.
