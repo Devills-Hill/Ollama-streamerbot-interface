@@ -1156,7 +1156,9 @@ $("save-connection-settings").onclick=async()=>{
  button.dataset.saving="true";button.disabled=true;
  announceStatus("connection-settings-status","Saving Streamer.bot connection settings…");
  try{
-  await api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes,reset_keys:[]})});
+  const result=await api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes,reset_keys:[]})});
+  const expectedKeys=Object.keys(changes).sort();
+  if(!result||result.saved!==true||!Array.isArray(result.changed_keys)||JSON.stringify([...result.changed_keys].sort())!==JSON.stringify(expectedKeys))throw new Error("The server did not confirm the exact Streamer.bot connection settings submitted.");
   acceptStreamerBotConnectionState(submittedState);
   announceStatus("connection-settings-status","Streamer.bot connection settings saved. The runtime will use them on its next connection/reconnect.");
   void refresh();
