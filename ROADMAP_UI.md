@@ -1,3 +1,9 @@
+### December 18, 2026 — Existing-user visibility and GPU incident review
+
+- [ ] Review the current Basic/Advanced persistence behaviour: existing saved Basic preferences remain active, so changing only the first-visit default does not restore hidden options for existing users. Make the intended visibility behaviour explicit and ensure users can reach every setting without losing the simplified view.
+- [ ] The attached GPU diagnostics show CUDA assignment is present but llama.cpp exited 137. Confirm Docker OOMKilled/kernel evidence and distinguish stopped inference from live GPU telemetry in the dashboard before closing the incident.
+- [ ] Browser and operator acceptance remain outstanding.
+
 ### December 18, 2026 — Full configuration visibility and GPU assignment safety
 
 - [x] Make Advanced the first-visit configuration view so specialist options are visible by default; retain Basic as an explicit user choice and preserve saved preferences.
