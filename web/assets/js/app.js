@@ -2579,19 +2579,30 @@ $("emergency-stop-open").onclick=()=>activateTab("safety");
 $("emergency-stop-toggle").onclick=async()=>{
  if(emergencyStopMutationBusy||emergencyStopRefreshBusy)return;
  emergencyStopMutationBusy=true;renderEmergencyStopState();
+ let mutationRequestSubmitted=false;
  try{
   const enabled=!emergencyStopEnabled;
   const phrase=enabled?"ENABLE EMERGENCY STOP":"CLEAR EMERGENCY STOP";
   if(!await window.LocalCastUI.confirmAction(enabled?"Immediately block all outbound messages and external actions?":"Clearing the stop re-enables normal outbound permissions for future events. Continue?"))return;
   const typed=window.prompt("Type "+phrase+" to confirm.");
   if(typed!==phrase){$("emergency-stop-help").textContent="No change made; confirmation did not match.";return}
+  mutationRequestSubmitted=true;
   const result=await api("/api/v1/emergency-stop",{method:"POST",body:JSON.stringify({enabled,confirmation:phrase})});
   if(!result||!result.emergency_stop||typeof result.emergency_stop.enabled!=="boolean"||result.emergency_stop.enabled!==enabled)throw new Error("The server did not confirm the requested emergency-stop state.");
   emergencyStopEnabled=result.emergency_stop.enabled;
   announceStatus("emergency-stop-status",enabled?"ACTIVE — outbound effects blocked":"Inactive — normal permissions apply");
   $("emergency-stop-help").textContent=enabled?"Emergency stop is active. Queued work was discarded; pending external effects are blocked.":"Emergency stop cleared. No queued messages were replayed.";
   await refreshEmergencyStop({afterMutation:true});
- }catch(error){$("emergency-stop-help").textContent="Could not confirm the emergency-stop change: "+error.message+" Refresh status before attempting another change."}
+ }catch(error){
+  if(!mutationRequestSubmitted){
+   $("emergency-stop-help").textContent="Emergency-stop change was not submitted: "+error.message+" No state change was requested.";
+  }else{
+   $("emergency-stop-help").textContent="Emergency-stop change is unconfirmed: "+error.message+" The server may have applied it. Checking the persisted state now; do not retry until that state is known.";
+   const reconciled=await refreshEmergencyStop({afterMutation:true});
+   if(reconciled)$("emergency-stop-help").textContent="Persisted emergency-stop state refreshed after an unconfirmed change. "+(emergencyStopEnabled?"Emergency stop is ACTIVE; outbound effects are blocked.":"Emergency stop is INACTIVE; normal permissions apply. No queued messages are replayed automatically.");
+   else $("emergency-stop-help").textContent="Emergency-stop state remains unknown because the change response and follow-up status read could not be confirmed. Keep the current displayed state as unverified and use Refresh status before attempting another change.";
+  }
+ }
  finally{emergencyStopMutationBusy=false;renderEmergencyStopState()}
 };
 function diagnosticsOwner(component){
