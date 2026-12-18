@@ -257,7 +257,7 @@ $("migration-apply").onclick=async()=>{
  const confirmation=window.prompt("Type APPLY DATA MIGRATIONS to create a safety checkpoint and apply pending additive data migrations.");
  if(confirmation!=="APPLY DATA MIGRATIONS")return;
  try{const result=await api("/api/v1/migrations/apply",{method:"POST",body:JSON.stringify({confirmation})});announceStatus("update-status","Applied "+result.applied.length+" migration(s). Safety checkpoint: "+(result.safety_checkpoint||"not required"));await refreshUpdateStatus()}
- catch(error){announceStatus("update-status","Migration was not applied: "+error.message)}
+ catch(error){announceStatus("update-status","Migration outcome was not confirmed: "+error.message+" The server may have completed the migration before the response failed. Refresh update status and check the pending-migration list and last verified backup before retrying. A successful migration creates a safety checkpoint before applying the additive data-layout change; do not assume the migration is still pending until status has been refreshed.")}
 };
 $("update-backup").onclick=async()=>{
  const confirmation=window.prompt("Type CREATE PRE-UPDATE BACKUP to create and verify a pre-update checkpoint.");
