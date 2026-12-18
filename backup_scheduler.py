@@ -11,6 +11,7 @@ import os
 import re
 import tempfile
 import threading
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -141,25 +142,48 @@ def _prune(data_dir: Path, retention_count: int) -> int:
     return removed
 
 
+
+
+@contextmanager
+def application_data_snapshot_lock():
+    """Freeze every application-data writer while a consistent backup is captured.
+
+    Import the web control-plane locks lazily: webapp imports this scheduler, but
+    backup work only starts after module initialization has completed.
+    """
+    from webapp import (
+        SETTINGS_LOCK, VIEWER_MEMORY_LOCK, VIEWER_CONVERSATION_MEMORY_LOCK,
+        CHANNEL_CONVERSATION_MEMORY_LOCK, CHARACTER_CONTINUITY_LOCK,
+        PROMPT_DRAFT_STORE_LOCK, USAGE_ANALYTICS_LOCK, BACKUP_SCHEDULE_LOCK,
+    )
+    with (SETTINGS_LOCK, VIEWER_MEMORY_LOCK, VIEWER_CONVERSATION_MEMORY_LOCK,
+          CHANNEL_CONVERSATION_MEMORY_LOCK, CHARACTER_CONTINUITY_LOCK,
+          PROMPT_DRAFT_STORE_LOCK, USAGE_ANALYTICS_LOCK, BACKUP_SCHEDULE_LOCK):
+        yield
+
+
 def run_scheduled_backup_if_due(data_dir: Path, *, now: datetime | None = None) -> dict:
     now = now or datetime.now(timezone.utc)
     if now.tzinfo is None:
         raise ValueError("Scheduler time must be timezone-aware.")
-    with _LOCK:
-        schedule = read_backup_schedule(data_dir)
-        if not schedule["enabled"]:
-            return {"ran": False, "reason": "disabled"}
-        last = schedule["last_run_at"]
-        if last:
-            last_time = datetime.fromisoformat(last)
-            if now < last_time + timedelta(hours=schedule["interval_hours"]):
-                return {"ran": False, "reason": "not_due"}
-        result = create_backup(data_dir)
-        schedule["last_run_at"] = now.astimezone(timezone.utc).isoformat(timespec="seconds")
-        schedule["last_filename"] = result["filename"]
-        _write(_path(data_dir), schedule)
-        removed = _prune(data_dir, schedule["retention_count"])
-        return {"ran": True, "backup": result, "pruned": removed}
+    # Use the same lock order as restore: application stores first, scheduler
+    # metadata last. This avoids mixed snapshots and lock-order deadlocks.
+    with application_data_snapshot_lock():
+        with _LOCK:
+            schedule = read_backup_schedule(data_dir)
+            if not schedule["enabled"]:
+                return {"ran": False, "reason": "disabled"}
+            last = schedule["last_run_at"]
+            if last:
+                last_time = datetime.fromisoformat(last)
+                if now < last_time + timedelta(hours=schedule["interval_hours"]):
+                    return {"ran": False, "reason": "not_due"}
+            result = create_backup(data_dir)
+            schedule["last_run_at"] = now.astimezone(timezone.utc).isoformat(timespec="seconds")
+            schedule["last_filename"] = result["filename"]
+            _write(_path(data_dir), schedule)
+            removed = _prune(data_dir, schedule["retention_count"])
+            return {"ran": True, "backup": result, "pruned": removed}
 
 
 def _worker(data_dir: Path) -> None:
