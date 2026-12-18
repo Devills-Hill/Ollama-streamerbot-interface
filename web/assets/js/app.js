@@ -1477,7 +1477,7 @@ async function refreshObsConfig({discard=false,afterOperation=false}={}){
   $("obs-websocket-port").value=String(result.port||4455);
   $("obs-websocket-password").value="";
   savedObsConfig={host:result.host||"",port:result.port||4455,password_configured:result.password_configured,password_source:result.password_source,source:result.source};
-  announceStatus("obs-config-status","Saved OBS settings loaded · "+(result.password_source==="dashboard"&&result.password_configured?"dashboard password stored securely":result.password_source==="environment"?"environment password fallback configured":"no password stored")+". Source: "+result.source+".");
+  announceStatus("obs-config-status","Saved OBS settings loaded · "+(result.password_source==="dashboard"&&result.password_configured?"dashboard password stored securely":result.password_source==="environment"?"environment password fallback configured":"no password stored")+". Source: "+result.source+". Saved host/port credentials do not prove OBS is currently reachable; use Test OBS connection to verify the live WebSocket connection.");
   return true;
  }catch(error){announceStatus("obs-config-status","OBS settings unavailable: "+error.message+" Your current editor contents were retained.");return false}
  finally{if(!afterOperation)obsConfigOperationBusy=false;renderObsConfigOperationState()}
@@ -1500,7 +1500,7 @@ $("obs-config-save").onclick=async()=>{
   }else credentialSaved=true;
   const reconciliation=await api("/api/v1/obs/reconcile",{method:"POST",body:JSON.stringify({})});
   if(!reconciliation||typeof reconciliation.scheduled!=="boolean"||typeof reconciliation.detail!=="string")throw new Error("The OBS reconciliation response could not be verified.");
-  announceStatus("obs-config-status","OBS host and port saved. "+(password!==""?"New password stored securely.":"Existing saved password was kept.")+" "+reconciliation.detail);
+  announceStatus("obs-config-status","OBS host and port saved. "+(password!==""?"New password stored securely.":"Existing saved password was kept.")+" "+reconciliation.detail+" Saving/reconciling configuration is separate from a successful live connection test; use Test OBS connection to confirm reachability.");
   await refreshObsConfig({discard:true,afterOperation:true});await refreshAdvancedSettings();
  }catch(error){
   const progress=hostPortSaved?(credentialSaved?"OBS settings were saved, but reconciliation or read-back failed.":"OBS host and port were saved, but the password step did not complete."):"No OBS host/port changes were confirmed saved.";
