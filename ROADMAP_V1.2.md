@@ -682,6 +682,7 @@
 - [x] Warn before navigating away from unsaved changes; preserve drafts when the user confirms navigation.
 - [x] Block configuration import while editor drafts are pending, warn before leaving a workspace with unsaved drafts, and warn before browser reload/close for tracked drafts or in-progress saves. Canonical settings ownership remains one-editor-per-key.
 - [ ] Audit submitted-snapshot and concurrent-save protection across every canonical editor.
+  - [x] Saved configuration-profile apply now binds confirmation to both the live-configuration fingerprint and a canonical content fingerprint of the exact profile previewed. The backend re-reads and compares the profile under `SETTINGS_LOCK` before any configuration writes; an intervening profile edit is rejected with HTTP 409 and requires a fresh preview/confirmation.
   - [x] Saved configuration-profile deletion now carries the selected profile's `updated_at` revision from the canonical inventory. The backend compares it under `SETTINGS_LOCK` before deletion and rejects stale targets with HTTP 409; the client blocks deletion when the revision is unavailable. Remaining mutation paths and operator acceptance stay open.
   - [x] Default active-character reset now submits the exact saved profile baseline through the protected profile-save endpoint. The dashboard blocks reset when its baseline is unknown and receives the same HTTP 409 stale-editor protection as ordinary profile saves; this also aligns the reset payload with the endpoint's required schema.
 
