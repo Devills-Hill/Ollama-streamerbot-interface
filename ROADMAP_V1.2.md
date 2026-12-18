@@ -1,3 +1,5 @@
+> December 18, 2026 V1.2 unsaved-draft protection: added a browser beforeunload guard backed by the shared pending-editor tracker. Reloading or closing the dashboard now triggers the browser's native leave warning when tracked configuration drafts are dirty or an editor save/import is still in progress. Existing workspace navigation warnings and import blocking are retained. Coverage of every editor remains an open audit item.
+
 > December 18, 2026 V1.2 configuration overview restart dependencies: the read-only overview now lists each persisted restart-dependent setting with its affected service (chatbot runtime or llama.cpp inference service). Hardware apply remains separately identified as llama.cpp-only recreation. The remaining rollout is to expose the same exact service guidance beside every canonical editor's save controls.
 
 > December 18, 2026 V1.2 empty-state source audit: reviewed model library/repository search, host GPU inventory/telemetry, Streamer.bot event subscriptions and diagnostic guidance. Each no-data state now explains the likely condition and a next step; refresh failures retain prior visible data in the affected model/diagnostic workflows. This closes source-level implementation only; failure-path behaviour remains untested by design.
@@ -312,7 +314,8 @@
 
 - [x] Add configuration export/import with validation, preview and explicit impact/conflict handling.
 - [x] Ensure exports redact secrets by default and imports never silently overwrite credentials.
-- [ ] Provide clear save feedback and unsaved-change protection throughout.
+- [x] Warn before browser reload/close when any tracked configuration editor has unsaved drafts or an in-progress save; existing workspace navigation prompts and import blocking remain in place.
+- [ ] Complete the unsaved-change/save-feedback audit for every editor, including any controls not yet represented by the shared pending-editor tracker.
 - [ ] Add recommended defaults and contextual explanations to complex configuration areas.
 - [x] Improve empty states for the downloaded-model inventory and event subscriptions: missing GGUF files now explain how to search/download a model, and a fully hidden event catalog is distinguished from a disconnected/unavailable catalog with a direct route to visibility preferences.
 - [x] Complete source-level empty-state coverage across model lists, hardware inventory, event lists and diagnostics: missing GGUFs explain how to acquire a model; hardware without detected GPUs explains host discovery/refresh; event subscriptions distinguish disconnected catalogs from hidden categories; diagnostics explain when no actionable issues were reported. Failed refreshes preserve prior model/backup/diagnostic data where implemented. Functional failure-path verification remains deferred.
