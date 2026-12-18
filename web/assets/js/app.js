@@ -399,7 +399,8 @@ $("analytics-delete").onclick=async()=>{
  }
  if(deleted||deleteOutcomeUnknown){
   const refreshed=await refreshAnalytics();
-  if(deleteOutcomeUnknown)announceStatus("analytics-status",refreshed?"Deletion response was lost or invalid ("+deleteError+"). The analytics report has been refreshed; inspect its current totals and enabled state before retrying.":"Deletion response was lost or invalid ("+deleteError+"), and the follow-up report could not be loaded. The deletion outcome remains unknown; refresh analytics before retrying.");
+  if(deleted)announceStatus("analytics-status",refreshed?"Analytics history deletion confirmed. The report has been refreshed; review the current totals and enabled preference.":"Analytics history deletion confirmed by the server, but the follow-up report could not be loaded. The deletion remains confirmed; refresh analytics to inspect the current totals and enabled preference.");
+  else announceStatus("analytics-status",refreshed?"Deletion response was lost or invalid ("+deleteError+"). The analytics report has been refreshed; inspect its current totals and enabled state before retrying.":"Deletion response was lost or invalid ("+deleteError+"), and the follow-up report could not be loaded. The deletion outcome remains unknown; refresh analytics before retrying.");
  }
 };
 
