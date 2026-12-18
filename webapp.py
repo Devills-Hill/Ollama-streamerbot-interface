@@ -495,7 +495,7 @@ def settings_inventory() -> list[dict]:
         )},
         **{key: ("streamerbot-event-settings", "Events & reactions") for key in (
             "stream_events_json", "event_response_events_json", "event_reaction_guidance_json",
-            "deduplicate_events", "event_dedup_window_seconds", "stream_memory_max_topics",
+            "event_reaction_cooldowns_json", "deduplicate_events", "event_dedup_window_seconds", "stream_memory_max_topics",
             "proactive_quiet_period_seconds", "proactive_cooldown_seconds", "proactive_max_per_hour",
             "event_reaction_cooldown_seconds", "event_reaction_max_per_hour"
         )},
