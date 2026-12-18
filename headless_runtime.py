@@ -414,6 +414,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self.worker.start()
         with self._lock:
             self._runtime_started_monotonic = time.monotonic()
+            self._last_response_at = ""
+            self._last_response_latency_ms = None
         self._reset_stream_context()
         self._ensure_background_workers()
         self.connection.start()
