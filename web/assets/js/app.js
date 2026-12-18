@@ -2354,6 +2354,7 @@ $("profile-duplicate").onclick=async()=>{
 };
 $("profile-apply").onclick=async()=>{
  const id=$("profile-select").value;if(!id){announceStatus("profiles-status","Select a saved profile first.");return}
+ let applyRequestSubmitted=false;
  setProfileOperationBusy(true);
  try{
   const preview=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"preview",profile_id:id})});
@@ -2363,6 +2364,7 @@ $("profile-apply").onclick=async()=>{
   if(!await window.LocalCastUI.confirmAction("Apply saved profile "+preview.profile.name+"?\nChanged: "+(summary.changed_keys.join(", ")||"none")+"\nHardware: "+((summary.hardware_changed_keys||[]).join(", ")||"none")+"\nRestart required for: "+(summary.restart_required_keys.join(", ")||"none")+"\nAffected services: "+(Object.entries(summary.restart_dependency_services).map(([key,service])=>key+" → "+service).join(", ")||"none")+". No services will be restarted automatically."))return;
   const confirmation=window.prompt("Type APPLY PROFILE "+id+" to confirm.");
   if(confirmation!=="APPLY PROFILE "+id){announceStatus("profiles-status","Profile apply cancelled. Current settings were not changed.");return}
+  applyRequestSubmitted=true;
   const applied=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"apply",profile_id:id,confirmation})});
   if(applied?.applied!==true||!applied.summary)throw new Error("The server did not confirm that the profile was applied.");
   $("profile-summary").textContent=JSON.stringify(applied.summary,null,2);
@@ -2375,7 +2377,7 @@ $("profile-apply").onclick=async()=>{
    announceStatus("profiles-status","Profile values are now saved as the desired configuration. Running services were not restarted."+restartGuidance+serviceGuidance+(profileEditorDirty()?" Your separate unsaved name/JSON draft remains in the editor.":""));
   await refreshProfiles({preserveDraft:true});
   void refreshConfigurationOverview().catch(error=>console.warn("Configuration overview refresh failed after profile apply:",error));
- }catch(error){announceStatus("profiles-status","Profile apply was not confirmed: "+error.message+" If the request reached the server before the response failed, the desired settings may already have been saved. Running services are not restarted automatically. Refresh the configuration overview and profile list before retrying; do not assume the running configuration matches the saved profile.")}
+ }catch(error){if(applyRequestSubmitted)announceStatus("profiles-status","Profile apply was not confirmed: "+error.message+" The server may have saved the desired settings before the response failed. Running services are not restarted automatically. Refresh the configuration overview and profile list before retrying; do not assume the running configuration matches the saved profile.");else announceStatus("profiles-status","Profile apply was not submitted: "+error.message+" The saved profile was not sent for application. Review the profile and preview again before retrying.")}
  finally{setProfileOperationBusy(false)}
 };
 $("profile-delete").onclick=async()=>{
