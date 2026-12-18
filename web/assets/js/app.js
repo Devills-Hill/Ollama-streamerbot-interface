@@ -587,7 +587,7 @@ $("save-viewer-retention").onclick=async()=>{
  finally{button.dataset.saving="false";updateViewerRetentionSaveState()}
 };
 const streamerBotConnectionFieldIds=["bot-login","stream-url","send-platform"];
-let savedStreamerBotConnectionState=null;
+let savedStreamerBotConnectionState=null,streamerBotConnectionSaveError="";
 function currentStreamerBotConnectionState(){
  return JSON.stringify({
   bot_login:$("bot-login").value.trim(),
@@ -600,7 +600,7 @@ function updateStreamerBotConnectionEditState(){
  const button=$("save-connection-settings");
  if(button)button.disabled=!dirty||button.dataset.saving==="true";
  const state=$("connection-settings-edit-state");
- if(state)state.textContent=dirty?"Unsaved changes — save before leaving this page.":"All connection settings saved.";
+ if(state)state.textContent=streamerBotConnectionSaveError||(dirty?"Unsaved changes — save before leaving this page.":"All connection settings saved.");
  return dirty;
 }
 function acceptStreamerBotConnectionState(state=currentStreamerBotConnectionState()){
@@ -608,8 +608,8 @@ function acceptStreamerBotConnectionState(state=currentStreamerBotConnectionStat
  updateStreamerBotConnectionEditState();
 }
 streamerBotConnectionFieldIds.forEach(id=>{
- $(id).addEventListener("input",updateStreamerBotConnectionEditState);
- $(id).addEventListener("change",updateStreamerBotConnectionEditState);
+ $(id).addEventListener("input",()=>{streamerBotConnectionSaveError="";updateStreamerBotConnectionEditState()});
+ $(id).addEventListener("change",()=>{streamerBotConnectionSaveError="";updateStreamerBotConnectionEditState()});
 });
 async function unlockDashboard(){
  const button=$("unlock");const token=$("token").value.trim();
@@ -1131,6 +1131,7 @@ $("save-connection-settings").onclick=async()=>{
  if(!updateStreamerBotConnectionEditState())return;
  const submittedState=currentStreamerBotConnectionState();
  const changes=JSON.parse(submittedState);
+ streamerBotConnectionSaveError="";
  button.dataset.saving="true";button.disabled=true;
  announceStatus("connection-settings-status","Saving Streamer.bot connection settings…");
  try{
@@ -1139,7 +1140,8 @@ $("save-connection-settings").onclick=async()=>{
   announceStatus("connection-settings-status","Streamer.bot connection settings saved. The runtime will use them on its next connection/reconnect.");
   void refresh();
  }catch(error){
-  announceStatus("connection-settings-status","Streamer.bot settings could not be confirmed as saved: "+error.message+" Your editor values have been retained.");
+  streamerBotConnectionSaveError="Streamer.bot settings could not be confirmed as saved: "+error.message+" Your editor values have been retained.";
+  announceStatus("connection-settings-status",streamerBotConnectionSaveError);
  }finally{
   button.dataset.saving="false";
   updateStreamerBotConnectionEditState();
