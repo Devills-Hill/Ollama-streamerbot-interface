@@ -2654,18 +2654,19 @@ $("diagnostics-copy").onclick=async()=>{
  try{await navigator.clipboard.writeText($("diagnostics-output").textContent);announceStatus("diagnostics-status","Diagnostic report copied.")}
  catch(error){announceStatus("diagnostics-status","Clipboard unavailable; select and copy the report manually.")}
 };
-let backupRestoreInFlight=false,backupCreateInFlight=false;
+let backupRestoreInFlight=false,backupCreateInFlight=false,backupInspectInFlight=false;
 function renderBackupMutationState(){
- const busy=backupRestoreInFlight||backupCreateInFlight;
+ const busy=backupRestoreInFlight||backupCreateInFlight||backupInspectInFlight;
  const create=$("backup-create"),refresh=$("backup-refresh"),panel=$("system-backup-centre");
  if(create)create.disabled=busy;
  if(refresh)refresh.disabled=busy;
- document.querySelectorAll("[data-backup-restore]").forEach(button=>{button.disabled=busy});
+ document.querySelectorAll("[data-backup-restore],[data-backup-inspect]").forEach(button=>{button.disabled=busy});
  panel?.setAttribute("aria-busy",busy?"true":"false");
 }
 function setBackupRestoreInFlight(value){backupRestoreInFlight=Boolean(value);renderBackupMutationState()}
+function setBackupInspectInFlight(value){backupInspectInFlight=Boolean(value);renderBackupMutationState()}
 async function refreshBackups(options={}){
- if((backupRestoreInFlight||backupCreateInFlight)&&!options.afterMutation)return;
+ if((backupRestoreInFlight||backupCreateInFlight||backupInspectInFlight)&&!options.afterMutation)return;
  const root=$("backup-list"),panel=$("system-backup-centre"),refreshButton=$("backup-refresh");
  const hadPrevious=Boolean(root&&root.childElementCount),fragment=document.createDocumentFragment();
  panel?.setAttribute("aria-busy","true");if(refreshButton)refreshButton.disabled=true;
@@ -2673,7 +2674,7 @@ async function refreshBackups(options={}){
  try{
   const data=await api("/api/v1/backups");
   if(!data||!Array.isArray(data.backups)||data.backups.some(item=>!item||typeof item.filename!=="string"||!item.filename||!Number.isFinite(item.file_count)||!Number.isFinite(item.size_bytes)))throw new Error("The verified-backup response has an invalid shape.");
-  if(!data.backups.length){const empty=document.createElement("div");empty.className="empty-state";const message=document.createElement("p");message.className="muted";message.textContent="No verified backups yet. Create an application-data backup before changing settings, applying migrations or restoring older state. Model files are stored separately and are not included.";const create=document.createElement("button");create.type="button";create.textContent="Create application-data backup";create.setAttribute("aria-describedby","backup-status");create.disabled=backupCreateInFlight||backupRestoreInFlight;create.addEventListener("click",()=> $("backup-create")?.click());empty.append(message,create);root.replaceChildren(empty);announceStatus("backup-status","No verified backups yet. Create an application-data backup to establish your first recovery point.");return}
+  if(!data.backups.length){const empty=document.createElement("div");empty.className="empty-state";const message=document.createElement("p");message.className="muted";message.textContent="No verified backups yet. Create an application-data backup before changing settings, applying migrations or restoring older state. Model files are stored separately and are not included.";const create=document.createElement("button");create.type="button";create.textContent="Create application-data backup";create.setAttribute("aria-describedby","backup-status");create.disabled=backupCreateInFlight||backupRestoreInFlight||backupInspectInFlight;create.addEventListener("click",()=> $("backup-create")?.click());empty.append(message,create);root.replaceChildren(empty);announceStatus("backup-status","No verified backups yet. Create an application-data backup to establish your first recovery point.");return}
   data.backups.forEach(item=>{
    const card=document.createElement("article");card.className="card";
    const title=document.createElement("strong");title.textContent=item.filename;card.appendChild(title);
@@ -2681,8 +2682,19 @@ async function refreshBackups(options={}){
    detail.textContent=(item.created_at?new Date(item.created_at).toLocaleString():"Date unavailable")+" · "+item.file_count+" files · "+(item.size_bytes/1024/1024).toFixed(2)+" MB · application data only · models excluded";
    card.appendChild(detail);
    const actions=document.createElement("div");actions.className="row";
-   const inspect=document.createElement("button");inspect.className="secondary";inspect.textContent="Inspect";inspect.title="Inspect the verified contents of backup "+item.filename;inspect.setAttribute("aria-label","Inspect backup "+item.filename);
-   inspect.onclick=async()=>{try{const info=await api("/api/v1/backups/inspect?filename="+encodeURIComponent(item.filename));const b=info.backup;const lines=b.files.map(file=>file.path+" ("+file.size_bytes+" bytes)").join("\n");announceStatus("backup-status","Verified "+b.file_count+" files in "+b.filename+".\n"+lines)}catch(error){announceStatus("backup-status","Inspection failed: "+error.message)}};
+   const inspect=document.createElement("button");inspect.className="secondary";inspect.textContent="Inspect";inspect.title="Inspect the verified contents of backup "+item.filename;inspect.setAttribute("aria-label","Inspect backup "+item.filename);inspect.dataset.backupInspect="true";
+   inspect.onclick=async()=>{
+    if(backupRestoreInFlight||backupCreateInFlight||backupInspectInFlight){announceStatus("backup-status","Another backup operation is already in progress.");return}
+    setBackupInspectInFlight(true);announceStatus("backup-status","Inspecting and verifying "+item.filename+"…");
+    try{
+     const info=await api("/api/v1/backups/inspect?filename="+encodeURIComponent(item.filename));
+     const b=info?.backup;
+     if(!b||b.filename!==item.filename||!Array.isArray(b.files)||!Number.isFinite(b.file_count)||b.file_count!==b.files.length||b.files.some(file=>!file||typeof file.path!=="string"||!Number.isFinite(file.size_bytes)))throw new Error("The backup inspection response has an invalid shape.");
+     const lines=b.files.map(file=>file.path+" ("+file.size_bytes+" bytes)").join("\n");
+     announceStatus("backup-status","Verified "+b.file_count+" files in "+b.filename+".\n"+(lines||"The verified backup contains no file entries."));
+    }catch(error){announceStatus("backup-status","Inspection failed: "+error.message)}
+    finally{setBackupInspectInFlight(false)}
+   };
    const restore=document.createElement("button");restore.className="secondary";restore.textContent="Restore…";restore.title="Restore application data from backup "+item.filename+"; requires confirmation";restore.setAttribute("aria-label","Restore application data from backup "+item.filename);restore.dataset.backupRestore="true";restore.disabled=backupRestoreInFlight;
    restore.onclick=async()=>{
     if(backupRestoreInFlight||backupCreateInFlight){announceStatus("backup-status","Another backup operation is already in progress.");return}
@@ -2707,7 +2719,7 @@ async function refreshBackups(options={}){
   root.replaceChildren(fragment);
   announceStatus("backup-status",data.backups.length+" verified backup(s).");
  }catch(error){announceStatus("backup-status",error.message+(hadPrevious?" The previous verified backup list remains displayed.":""))}
- finally{panel?.setAttribute("aria-busy",backupRestoreInFlight?"true":"false");if(refreshButton)refreshButton.disabled=backupRestoreInFlight||backupCreateInFlight}
+ finally{panel?.setAttribute("aria-busy",(backupRestoreInFlight||backupCreateInFlight||backupInspectInFlight)?"true":"false");if(refreshButton)refreshButton.disabled=backupRestoreInFlight||backupCreateInFlight||backupInspectInFlight}
 }
 const BACKUP_SCHEDULE_FIELDS={enabled:"backup-schedule-enabled",interval_hours:"backup-schedule-interval",retention_count:"backup-schedule-retention"};
 let backupScheduleBaseline=null,backupScheduleLoading=false,backupScheduleSaving=false;
