@@ -1,3 +1,9 @@
+## 2026-12-18 — Per-model override target-conflict protection
+
+- Per-model override saves and resets now include the model identity captured when the editor was loaded. The backend compares that expected identity with the currently selected model while holding `SETTINGS_LOCK`, before validating or persisting any override values.
+- If model selection changed in the meantime, the mutation is rejected before writing and the operator is directed to refresh the editor. This prevents a stale editor from accidentally changing overrides for a newly selected model.
+- Bumped the model-manager asset cache key to `20261218-16`. Static source review only; simultaneous model-selection/override requests and live inference acceptance remain deferred.
+
 ## 2026-12-18 — Downloaded-model mutation outcome reconciliation
 
 - Model selection now tracks submission separately from acknowledgement and reads back the canonical downloaded-model inventory after an uncertain response. Matching, differing and unavailable saved-selection states are reported distinctly; a failed read-back blocks another selection until a successful refresh.
