@@ -106,8 +106,8 @@ class ModelDownloadServiceTests(unittest.TestCase):
             progress(100, 100)
             return Path(destination) / path
 
-        with patch("webapp.get_model_details", return_value=self.details()), \\
-             patch("webapp.list_gguf_files", return_value=self.catalogue()), \\
+        with patch("webapp.get_model_details", return_value=self.details()), \
+             patch("webapp.list_gguf_files", return_value=self.catalogue()), \
              patch("webapp.download_gguf", side_effect=fake_download):
             webapp.start_model_download(self.payload())
             webapp.MODEL_DOWNLOAD_THREAD.join(timeout=2)
