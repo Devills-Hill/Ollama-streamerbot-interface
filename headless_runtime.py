@@ -1009,7 +1009,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             "For advertisements/ad breaks, do not praise the ads or act excited that commercials "
             "are coming; make a light, context-aware aside only if it genuinely fits. If there is "
             "no worthwhile thing to say, output exactly [SKIP].\n"
-            "EVENT-SPECIFIC SOCIAL INTENT: " + self._event_reaction_guidance(\n                source, event_type, event_data, str(settings.get("bot_login", ""))\n            ) + "\n"
+            "EVENT-SPECIFIC SOCIAL INTENT: " + self._event_reaction_guidance(
+                source, event_type, event_data, str(settings.get("bot_login", ""))
+            ) + "\n"
             + owner_guidance
             + "For support events, thank the person responsible using their supplied display name. "
             "If a name is missing, acknowledge the event without inventing one. Never thank the wrong participant.\n"
