@@ -615,7 +615,14 @@ $("model-id-save").onclick=async()=>{
   savedModelIdentifier=submitted;
   updateModelIdentifierState($("model-id").value.trim()===submitted?"Saved model identifier. The selected GGUF remains managed above.":"Saved the submitted identifier; newer edits remain unsaved.");
  }catch(error){
-  if(saveRequestSubmitted){savedModelIdentifier=null;modelIdentifierSaveError="Model identifier save is unconfirmed: "+error.message+" The server may have stored the submitted value. Your edit was retained, but its saved baseline is unknown; refresh saved settings before editing or retrying."}
+  if(saveRequestSubmitted){
+   try{
+    const canonical=await readBackSavedSetting("model",value=>typeof value==="string");
+    savedModelIdentifier=canonical;
+    if(canonical===submitted)modelIdentifierSaveError=$("model-id").value.trim()===submitted?"Save response was lost; settings read-back confirms the model identifier is saved.":"Submitted model identifier is saved; newer editor changes remain unsaved.";
+    else modelIdentifierSaveError="Model identifier save response was unconfirmed, and settings read-back shows a different saved value. Your editor draft was preserved; review before retrying.";
+   }catch(readError){savedModelIdentifier=null;modelIdentifierSaveError="Model identifier save outcome is unknown: "+error.message+" Settings read-back also failed: "+readError.message+" Your edit was retained; refresh saved settings before retrying."}
+  }
   else modelIdentifierSaveError="Model identifier save was not submitted: "+error.message+" Your edit and previously verified saved value were retained.";
  }
  finally{modelIdentifierSaving=false;updateModelIdentifierState()}
@@ -634,7 +641,14 @@ $("inference-timeout-save").onclick=async()=>{
   savedInferenceTimeout=submitted;
   updateInferenceTimeoutState(Number($("inference-timeout").value)===submitted?"Saved. The new timeout applies to subsequent inference requests; no service restart is required.":"Saved the submitted timeout; newer edits remain unsaved.");
  }catch(error){
-  if(saveRequestSubmitted){savedInferenceTimeout=null;inferenceTimeoutSaveError="Inference timeout save is unconfirmed: "+error.message+" The server may have stored the submitted value. Your edit was retained, but its saved baseline is unknown; refresh saved settings before editing or retrying."}
+  if(saveRequestSubmitted){
+   try{
+    const canonical=await readBackSavedSetting("inference_timeout",value=>Number.isInteger(value)&&value>=5&&value<=120);
+    savedInferenceTimeout=canonical;
+    if(canonical===submitted)inferenceTimeoutSaveError=Number($("inference-timeout").value)===submitted?"Save response was lost; settings read-back confirms the inference timeout is saved.":"Submitted inference timeout is saved; newer editor changes remain unsaved.";
+    else inferenceTimeoutSaveError="Inference timeout save response was unconfirmed, and settings read-back shows a different saved value. Your editor draft was preserved; review before retrying.";
+   }catch(readError){savedInferenceTimeout=null;inferenceTimeoutSaveError="Inference timeout save outcome is unknown: "+error.message+" Settings read-back also failed: "+readError.message+" Your edit was retained; refresh saved settings before retrying."}
+  }
   else inferenceTimeoutSaveError="Inference timeout save was not submitted: "+error.message+" Your edit and previously verified saved value were retained.";
  }
  finally{inferenceTimeoutSaving=false;updateInferenceTimeoutState()}
