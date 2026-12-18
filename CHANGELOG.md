@@ -1,5 +1,9 @@
 ## Unreleased — V1.2 development
 
+- Completed description metadata coverage for all 48 supported settings, including read-only per-event cooldowns, and improved human-readable labels for OBS, event JSON, action allowlist and model-suitability fields. Full impact/recommendation help remains open.
+
+## Unreleased — V1.2 development
+
 - OBS dashboard card now includes the runtime's last stream-state check detail and timestamp, including safe error-type/configuration context when OBS cannot be confirmed. It does not imply a continuously live socket connection.
 
 ## Unreleased — V1.2 development
