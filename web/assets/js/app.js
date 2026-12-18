@@ -1105,7 +1105,7 @@ async function refreshViewerDigests({afterMutation=false}={}){
  const requestId=++viewerDigestLoadRequest;
  const root=$("digest-list"),fragment=document.createDocumentFragment(),hadPrevious=Boolean(root.childElementCount),openViewers=new Set(Array.from(root.querySelectorAll("details[data-viewer-id][open]"),item=>item.dataset.viewerId));root.setAttribute("aria-busy","true");announceStatus("digest-status","Loading…");
  try{
-  const result=await api("/api/v1/viewer-digests");if(requestId!==viewerDigestLoadRequest)return;const digests=result&&result.digests;if(!digests||typeof digests!=="object"||Array.isArray(digests)||Object.values(digests).some(items=>!Array.isArray(items))||Object.values(digests).some(items=>items.some(item=>!item||typeof item.content!=="string")))throw new Error("The viewer-digest response has an invalid shape.");let count=0;
+  const result=await api("/api/v1/viewer-digests");if(requestId!==viewerDigestLoadRequest)return;const digests=result&&result.digests;if(!digests||typeof digests!=="object"||Array.isArray(digests)||Object.values(digests).some(items=>!Array.isArray(items))||Object.values(digests).some(items=>items.some(item=>!item||typeof item.content!=="string"||typeof item.role!=="string"||typeof item.display!=="string"||typeof item.timestamp!=="number"||typeof item.pinned!=="boolean")))throw new Error("The viewer-digest response has an invalid shape.");let count=0;
   const viewerIds=Object.keys(digests).sort();
   if(!viewerIds.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="No long-term conversation digests yet. Digests are created automatically when a viewer’s saved conversation history grows beyond 100 turns; older turns are then condensed into a small set of excerpts. Until that threshold is reached, recent turns remain in the viewer timeline rather than this list. The configured viewer-history retention period can also expire both recent history and digests.";fragment.appendChild(empty)}
   viewerIds.forEach(userId=>{
@@ -1116,9 +1116,9 @@ async function refreshViewerDigests({afterMutation=false}={}){
     const meta=document.createElement("small");meta.textContent=(item.role==="assistant"?"Companion":"Viewer")+" · "+(item.timestamp?new Date(item.timestamp*1000).toLocaleString():"timestamp unavailable")+(item.pinned?" · PINNED":"");entry.appendChild(meta);
     const body=document.createElement("p");body.textContent=item.content;entry.appendChild(body);
     const actions=document.createElement("div");actions.className="row";
-    const pin=document.createElement("button");pin.className="secondary";pin.textContent=item.pinned?"Unpin":"Pin";pin.title=(item.pinned?"Remove pin from":"Pin")+" this excerpt for Twitch user "+userId;pin.setAttribute("aria-label",(item.pinned?"Unpin":"Pin")+" conversation excerpt "+(index+1)+" for Twitch user "+userId);pin.onclick=()=>updateDigestItem(userId,index,item.pinned?"unpin":"pin");
-    const edit=document.createElement("button");edit.className="secondary";edit.textContent="Edit excerpt";edit.title="Edit saved conversation excerpt "+(index+1)+" for Twitch user "+userId;edit.setAttribute("aria-label","Edit conversation excerpt "+(index+1)+" for Twitch user "+userId);edit.onclick=()=>{const revised=window.prompt("Edit this saved historical excerpt (max 180 characters):",item.content);if(revised!==null&&revised.trim()!==item.content)updateDigestItem(userId,index,"edit",revised)};
-    const remove=document.createElement("button");remove.className="secondary";remove.textContent="Remove excerpt";remove.title="Permanently remove saved conversation excerpt "+(index+1)+" for Twitch user "+userId;remove.setAttribute("aria-label","Remove conversation excerpt "+(index+1)+" for Twitch user "+userId);remove.onclick=async()=>{if(await window.LocalCastUI.confirmAction("Remove this historical excerpt for user "+userId+"?"))updateDigestItem(userId,index,"delete")};
+    const pin=document.createElement("button");pin.className="secondary";pin.textContent=item.pinned?"Unpin":"Pin";pin.title=(item.pinned?"Remove pin from":"Pin")+" this excerpt for Twitch user "+userId;pin.setAttribute("aria-label",(item.pinned?"Unpin":"Pin")+" conversation excerpt "+(index+1)+" for Twitch user "+userId);pin.onclick=()=>updateDigestItem(userId,index,item.pinned?"unpin":"pin",undefined,item);
+    const edit=document.createElement("button");edit.className="secondary";edit.textContent="Edit excerpt";edit.title="Edit saved conversation excerpt "+(index+1)+" for Twitch user "+userId;edit.setAttribute("aria-label","Edit conversation excerpt "+(index+1)+" for Twitch user "+userId);edit.onclick=()=>{const revised=window.prompt("Edit this saved historical excerpt (max 180 characters):",item.content);if(revised!==null&&revised.trim()!==item.content)updateDigestItem(userId,index,"edit",revised,item)};
+    const remove=document.createElement("button");remove.className="secondary";remove.textContent="Remove excerpt";remove.title="Permanently remove saved conversation excerpt "+(index+1)+" for Twitch user "+userId;remove.setAttribute("aria-label","Remove conversation excerpt "+(index+1)+" for Twitch user "+userId);remove.onclick=async()=>{if(await window.LocalCastUI.confirmAction("Remove this historical excerpt for user "+userId+"?"))updateDigestItem(userId,index,"delete",undefined,item)};
     actions.append(pin,edit,remove);entry.appendChild(actions);card.appendChild(entry);
    });fragment.appendChild(card);
   });
@@ -1127,7 +1127,7 @@ async function refreshViewerDigests({afterMutation=false}={}){
  }catch(e){if(requestId===viewerDigestLoadRequest)announceStatus("digest-status",e.message+(hadPrevious?" The previous digest list remains displayed.":""));return false}finally{if(requestId===viewerDigestLoadRequest)root.setAttribute("aria-busy","false")}
 }
 let viewerDigestMutationInFlight=false;
-async function updateDigestItem(userId,index,action,content){
+async function updateDigestItem(userId,index,action,content,expectedItem){
  if(viewerDigestMutationInFlight){announceStatus("digest-status","A viewer-digest change is already being saved. Wait for it to finish before making another change.");return}
  viewerDigestMutationInFlight=true;
  const root=$("digest-list"),refresh=$("digest-refresh"),refreshWasDisabled=refresh.disabled;
@@ -1137,13 +1137,17 @@ async function updateDigestItem(userId,index,action,content){
  refresh.disabled=true;
  let mutationRequestSubmitted=false;
  try{
-  const payload={user_id:userId,index,action};if(content!==undefined)payload.content=content;
+  if(!expectedItem){announceStatus("digest-status","The selected excerpt has no saved baseline. Refresh the viewer digest before changing it.");return}
+  const payload={user_id:userId,index,action,expected_item:{role:expectedItem.role,display:expectedItem.display,content:expectedItem.content,timestamp:expectedItem.timestamp,pinned:expectedItem.pinned}};if(content!==undefined)payload.content=content;
   mutationRequestSubmitted=true;
   await api("/api/v1/viewer-digests/item",{method:"POST",body:JSON.stringify(payload)});
   if(await refreshViewerDigests({afterMutation:true}))announceStatus("digest-status","Viewer-digest change was confirmed and the refreshed digest list is current.");
   else announceStatus("digest-status","Viewer-digest change was confirmed by the server, but the digest list could not be refreshed. Refresh the list before making another change.");
  }catch(e){
-  if(!mutationRequestSubmitted)announceStatus("digest-status","Viewer-digest change was not submitted: "+e.message);
+  if(e.status===409){
+   const refreshed=await refreshViewerDigests({afterMutation:true});
+   announceStatus("digest-status","This excerpt changed after it was loaded. The stale action was rejected; "+(refreshed?"the latest digest is displayed. Review the excerpt before trying again.":"the digest could not be refreshed. Refresh before making another change."));
+  }else if(!mutationRequestSubmitted)announceStatus("digest-status","Viewer-digest change was not submitted: "+e.message);
   else{
    const refreshed=await refreshViewerDigests({afterMutation:true});
    announceStatus("digest-status","Viewer-digest change outcome is uncertain: "+e.message+(refreshed?" The digest list was refreshed; inspect the affected viewer’s excerpt before retrying.":" The digest list could not be refreshed; do not assume the change did or did not complete."));
