@@ -490,31 +490,34 @@ def settings_inventory() -> list[dict]:
     # A setting has one canonical editor. The advanced inventory remains a
     # fallback for settings without a dedicated workspace, never a second editor.
     setting_owners = {
-        **{key: ("system-connection-settings", "Connection settings") for key in (
+        **{key: ("system-connection-settings", "Connections") for key in (
             "bot_login", "obs_websocket_host", "obs_websocket_port", "stream_url", "send_platform"
         )},
         **{key: ("streamerbot-event-settings", "Events & reactions") for key in (
             "stream_events_json", "event_response_events_json", "event_reaction_guidance_json",
-            "custom_instructions", "deduplicate_events", "event_dedup_window_seconds",
-            "stream_memory_max_topics", "viewer_memory_retention_days",
+            "deduplicate_events", "event_dedup_window_seconds", "stream_memory_max_topics",
             "proactive_quiet_period_seconds", "proactive_cooldown_seconds", "proactive_max_per_hour",
             "event_reaction_cooldown_seconds", "event_reaction_max_per_hour"
         )},
+        "custom_instructions": ("character-identity", "Character identity"),
+        "viewer_memory_retention_days": ("viewer-profile-editor", "Viewer profile & retention"),
         **{key: ("streamerbot-guarded-actions", "Guarded actions") for key in (
             "action_allowlist_json", "action_cooldown_seconds"
         )},
-        **{key: ("system-central-permissions-and-outbound-controls", "Permissions & outbound") for key in (
+        **{key: ("system-central-permissions-and-outbound-controls", "Central permissions") for key in (
             "chat_output_enabled", "event_reactions_enabled", "action_execution_enabled",
             "proactive_enabled", "viewer_memory_enabled", "stream_memory_enabled"
         )},
         "offline_mode": ("system-offline-test-mode", "Offline test mode"),
         "usage_analytics_enabled": ("system-usage-and-performance-analytics", "Usage & analytics"),
-        **{key: ("personality-controls", "Personality & global inference") for key in (
+        "model": ("model-library-workspace", "Downloaded models"),
+        "inference_timeout": ("system-hardware-and-inference-settings", "Hardware & inference"),
+        **{key: ("personality-controls", "Personality & response defaults") for key in (
             "personality_state", "personality_preset", "personality_intensity",
             "trait_curiosity", "trait_humour", "trait_enthusiasm", "trait_sarcasm",
             "trait_friendliness", "trait_eccentricity", "response_length", "humour_level",
-            "model", "inference_timeout", "temperature", "top_p", "top_k", "repeat_penalty",
-            "num_ctx", "num_predict", "context_messages", "max_pending_replies"
+            "temperature", "top_p", "top_k", "repeat_penalty", "num_ctx", "num_predict",
+            "context_messages", "max_pending_replies"
         )},
     }
     result = []
