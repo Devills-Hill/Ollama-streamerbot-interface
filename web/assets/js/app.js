@@ -643,8 +643,8 @@ $("model-remove").onclick=async()=>{
  const path=$("model-library").value;if(!path){announceStatus("model-selection-status","Select a downloaded model first.");return}
  const confirmation=window.prompt("Type DELETE MODEL "+path+" to remove this inactive GGUF file.");
  if(confirmation!=="DELETE MODEL "+path)return;
- try{await api("/api/v1/models/remove",{method:"POST",body:JSON.stringify({path,confirmation})});announceStatus("model-selection-status","Removed "+path+".");await refreshModelFiles()}
- catch(error){announceStatus("model-selection-status","Model was not removed: "+error.message)}
+ try{await window.LocalCastModelManager.removeModel(path,confirmation)}
+ catch(error){announceStatus("model-selection-status","Model was not removed or could not be confirmed: "+error.message+" Refresh the model list before retrying.")}
 };
 $("model-set-active").onclick=setActiveModel;
 $("preset").onchange=()=>{const presets={"Balanced companion":[65,45,55,20,90,35],"Quiet observer":[45,20,30,10,80,15]};const values=presets[$("preset").value];["trait_curiosity","trait_humour","trait_enthusiasm","trait_sarcasm","trait_friendliness","trait_eccentricity"].forEach((id,index)=>$(id).value=values[index])};
