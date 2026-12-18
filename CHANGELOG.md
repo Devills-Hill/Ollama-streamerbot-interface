@@ -1,5 +1,6 @@
 ## Unreleased — V1.2 development
 
+- Hardened dashboard response-shape handling for the new settings-help and service-specific restart metadata so incomplete payloads are not rendered as complete.
 - Diagnostics now distinguishes observed conditions from unconfirmed possible causes and explicit next steps; the technical report retains the same details, and recovery is not claimed until a fresh self-check confirms it.
 - Humanized labels for all 48 supported settings, retained exact keys for reference, added contextual label tooltips and exposed per-setting apply timing in the Advanced inventory.
 - Confirmed one shared settings-search component and index across desktop/mobile layouts, and completed plain-language purpose descriptions for all 48 supported settings in the Advanced inventory.
