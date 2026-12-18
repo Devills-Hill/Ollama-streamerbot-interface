@@ -546,3 +546,93 @@ button:disabled{transform:none}
  #dashboard>.tabs>.primary-tab-list>.primary-tab-group:has(>.workspace-subnav:not([hidden])){grid-column:1/-1}
  #dashboard>.tabs>.primary-tab-list>.primary-tab-group>.workspace-subnav{grid-column:1/-1;width:100%;min-width:0;margin:0;padding:9px 7px;border:1px solid #292929;border-radius:8px;background:#191919}
 }
+
+
+/* V1.2 responsive workspace pass: constrain intrinsic widths before adding breakpoints. */
+:where(main,#dashboard,.system-panel,.card,.configuration-overview-card,.setting-card,.grid,.row){min-width:0}
+:where(input:not([type=checkbox]):not([type=radio]),select,textarea){max-width:100%;min-width:0}
+:where(pre,code,.log-output,.diagnostics-technical-details){max-width:100%;overflow-wrap:anywhere}
+:where(pre,.log-output,.table-scroll,.table-responsive){overflow:auto;overscroll-behavior:contain}
+:where(table){max-width:100%;border-collapse:collapse}
+:where(th,td){overflow-wrap:anywhere}
+img,svg,video,canvas{max-width:100%}
+.configuration-overview-grid,.live-dashboard-activity-grid,.live-dashboard-status-grid,
+.connection-settings-grid,.settings-category-grid{min-width:0}
+:where(.row,.form-actions,.action-confirmation-actions){min-width:0}
+:where(.row)>:where(input,select,textarea){flex:1 1 220px}
+:where(.row)>button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+#dashboard>.tabs{min-width:0}
+#dashboard>.tabs .primary-tab-list{min-width:0}
+#dashboard>.tabs .primary-tab-group{min-width:0}
+#dashboard>.tabs .workspace-subnav{min-width:0}
+#dashboard>.tabs .system-nav-group{min-width:0}
+#dashboard>.tabs .system-nav-group>button{white-space:normal;overflow-wrap:anywhere}
+#system-page-intro,.live-dashboard-heading{min-width:0}
+#system-page-intro>*{min-width:0;max-width:100%}
+.configuration-overview-application-group,.configuration-overview-subsection{min-width:0}
+.configuration-overview-application-group>p{overflow-wrap:anywhere}
+#viewer-list,#timeline-list,#facts-list{max-width:100%;overscroll-behavior-x:contain}
+
+@media(max-width:1100px){
+ main{padding-inline:18px}
+ #dashboard:has(#system-page-intro:not([hidden])){column-gap:13px}
+ #dashboard:has(#system-page-intro:not([hidden]))>.system-panel{padding:19px}
+ .configuration-overview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .configuration-overview-hardware-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:860px){
+ main{margin:18px auto;padding:0 14px 36px}
+ header{padding:20px 16px}
+ .brand-lockup{gap:12px}
+ .brand-mark{width:46px;height:46px;flex:0 0 46px}
+ .header-status{font-size:.62rem;letter-spacing:.06em}
+ #dashboard>.tabs{position:relative;top:auto;max-height:none;overflow:visible;padding:10px;margin-bottom:16px}
+ #dashboard>.tabs>.primary-tab-list{display:flex;flex-direction:row;flex-wrap:nowrap;align-items:stretch;gap:6px;width:100%;overflow-x:auto;overflow-y:hidden;padding:2px 1px 8px;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}
+ #dashboard>.tabs>.primary-tab-list>.primary-tab-group{display:contents}
+ #dashboard>.tabs>.primary-tab-list>.primary-tab-group>button{flex:0 0 auto;width:auto;min-width:0;max-width:78vw;min-height:44px;padding:9px 12px;scroll-snap-align:start}
+ #dashboard>.tabs>.primary-tab-list>.primary-tab-group:has(>.workspace-subnav:not([hidden])){display:contents}
+ #dashboard>.tabs .workspace-subnav{flex:1 0 100%;width:100%;margin:0;padding:9px 7px;border:1px solid rgba(126,160,205,.2);border-radius:10px}
+ #dashboard>.tabs .system-nav-group>button{min-height:44px}
+ .system-panel .grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
+ .live-dashboard-status-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .configuration-overview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:640px){
+ main{margin:12px auto;padding:0 10px 28px}
+ header{padding:16px 12px}
+ .brand-lockup{align-items:flex-start}
+ .brand-mark{width:40px;height:40px;flex-basis:40px;border-radius:12px;font-size:1.35rem}
+ header h1{font-size:1.18rem;line-height:1.25}
+ .brand-subtitle{font-size:.76rem;line-height:1.4}
+ .header-status{margin-left:auto;max-width:112px;align-self:center;line-height:1.4;text-align:right}
+ .card{padding:15px;margin-bottom:12px;border-radius:13px}
+ .tabs{gap:6px;padding:8px;margin-bottom:14px}
+ .tabs button{padding:9px 11px;font-size:.8rem}
+ .grid,.configuration-overview-grid,.configuration-overview-hardware-grid,
+ .live-dashboard-status-grid,.live-dashboard-activity-grid{grid-template-columns:minmax(0,1fr)}
+ .configuration-overview-card{padding:15px}
+ .live-dashboard-heading{flex-direction:column;align-items:stretch}
+ .live-dashboard-heading .row{width:100%;justify-content:stretch}
+ .live-dashboard-heading .row>*{flex:1 1 100%;min-width:0}
+ .system-panel .row,.system-panel .form-actions{align-items:stretch}
+ .system-panel .row>button,.system-panel .form-actions>button{flex:1 1 100%;width:100%}
+ :where(.system-panel,.card) :where(input:not([type=checkbox]):not([type=radio]),select,textarea){width:100%;min-width:0}
+ .configuration-overview-list{gap:5px}
+ .configuration-overview-list li{max-width:100%;overflow-wrap:anywhere}
+ .event-control-head{grid-template-columns:20px 20px minmax(0,1fr);gap:7px}
+ .event-option{grid-template-columns:20px 20px minmax(0,1fr);gap:7px}
+ #notice{top:8px;max-width:100%;overflow-wrap:anywhere}
+ #login{margin:24px auto}
+}
+@media(max-width:420px){
+ main{padding-inline:8px}
+ header h1{font-size:1.05rem}
+ .brand-kicker{font-size:.58rem}
+ .brand-subtitle{font-size:.7rem}
+ .header-status{max-width:88px;font-size:.56rem}
+ .card{padding:12px}
+ #dashboard>.tabs>.primary-tab-list>.primary-tab-group>button{padding:8px 10px;font-size:.76rem}
+ .system-panel .grid{grid-template-columns:minmax(0,1fr)}
+ .configuration-overview-metric{padding:9px}
+ .row>button{width:100%}
+}
