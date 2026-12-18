@@ -1156,3 +1156,5 @@
 
 
 > December 17, 2026 documentation follow-through: `CHANGELOG.md` now records the dashboard module boundaries and stylesheet cleanup and points to the canonical System → Hardware & inference settings workspace. This remains a development changelog, not release approval.
+
+> December 18, 2026 V1.2 Prompt Laboratory false-positive navigation warning fix: corrected dirty-state ownership. The Prompt Laboratory tracker previously included personality controls owned by the separate Personality & response defaults editor, so loading/changing ordinary personality settings could make navigation report a phantom unsaved Prompt Laboratory draft. It now tracks only its own draft name, sample message and candidate instruction fields. The personality editor retains its independent dirty-state protection. Updated app.js cache key to `20261218-69`. Static source review only; browser navigation acceptance remains outstanding.
