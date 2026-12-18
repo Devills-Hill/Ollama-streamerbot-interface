@@ -1,3 +1,9 @@
+## Unreleased — V1.2 analytics deletion/navigation coordination
+
+- The shared unsaved-change/in-progress operation guard now includes the analytics history deletion lock, preventing workspace navigation while destructive deletion and its cleanup are active.
+- Dashboard script cache key: `20261218-135`.
+- Static source review only; deletion/navigation race acceptance remains deferred.
+
 ## Unreleased — V1.2 backup inspection lifecycle hardening\n\n- Backup inspection now shares the backup single-flight lifecycle with create/restore/refresh, disables conflicting controls and rejects overlapping invocations. Inspection payloads are validated before the UI reports verified contents.\n- Static source review only; backup API/concurrency validation remains deferred.\n\n## Unreleased — V1.2 recursive configuration-transfer secret filtering\n\n- Configuration export now recursively redacts sensitive keys from every structured section, including nested character-profile and model-parameter data. Import rejects secret-bearing keys anywhere in the package, not only in settings.\n- Static source review only; configuration import/export and compatibility validation remain deferred.\n\n### Changed
 
 December 18, 2026 V1.2 shared workspace typography and status treatment: aligned workspace heading/body/label rhythm and introduced shared compact semantic status pills for existing healthy, unavailable and in-progress runtime/connection states. Status wording remains visible, so state is not conveyed by colour alone. Static source review only; contrast, responsive and screen-reader acceptance remains deferred.
