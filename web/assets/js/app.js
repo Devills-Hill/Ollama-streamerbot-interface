@@ -1494,6 +1494,7 @@ function pendingConfigurationEditorEdits(){
  add("Aggregate analytics preference",savedAnalyticsEnabled!==null&&$("analytics-enabled").checked!==savedAnalyticsEnabled);
  add("Streamer.bot connection",savedStreamerBotConnectionState!==null&&currentStreamerBotConnectionState()!==savedStreamerBotConnectionState);
  add("OBS connection",(()=>{const current=currentObsConfig(),baseline=savedObsConfig||initialObsConfig;return current.host!==baseline.host||current.port!==String(baseline.port)||current.password!==""})());
+  add("Network allowlist",networkAllowlistBaseline!==null&&JSON.stringify(readNetworkAllowlistEditor())!==JSON.stringify(networkAllowlistBaseline));
  add("Character guidance",savedCharacterGuidance!==null&&$("custom-instructions").value!==savedCharacterGuidance);
  add("Viewer retention",savedViewerRetention!==null&&Number($("viewer-memory-retention").value)!==savedViewerRetention);
  add("Model identifier",savedModelIdentifier!==null&&$("model-id").value.trim()!==savedModelIdentifier);
@@ -1512,7 +1513,7 @@ function pendingConfigurationEditorEdits(){
  add("Per-model inference overrides",window.LocalCastModelManager.hasPendingEdits());
  add("Automatic backup schedule",backupScheduleDirty());
  const activeSaveButtons=Array.from(document.querySelectorAll("[data-saving='true']"));
- add("An editor save or configuration import is still in progress",configurationImportBusy||offlineModeSaving||analyticsSaving||analyticsLoading||activeSaveButtons.length>0||modelIdentifierSaving||inferenceTimeoutSaving||personalitySaveBusy||streamEventSaveBusy||streamBehaviourSaveBusy||actionSettingsSaveBusy||profileOperationBusy||backupScheduleLoading||backupScheduleSaving||advancedSettingsSaving);
+ add("An editor save or configuration import is still in progress",configurationImportBusy||networkAllowlistSaveBusy||obsConfigOperationBusy||offlineModeSaving||analyticsSaving||analyticsLoading||activeSaveButtons.length>0||modelIdentifierSaving||inferenceTimeoutSaving||personalitySaveBusy||streamEventSaveBusy||streamBehaviourSaveBusy||actionSettingsSaveBusy||viewerSaveBusy||viewerDeleteBusy||continuitySaveBusy||hardwareOperationBusy||permissionSaveBusy||profileOperationBusy||backupScheduleLoading||backupScheduleSaving||backupCreateInFlight||backupRestoreInFlight||setupMutationBusy||advancedSettingsSaving);
  return pending;
 }
 let configurationImportBusy=false;
