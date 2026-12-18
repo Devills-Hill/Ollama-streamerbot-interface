@@ -163,17 +163,23 @@ function renderNetworkAllowlistState(message){
  return dirty;
 }
 $("network-allowlist").addEventListener("input",()=>{networkAllowlistSaveError="";renderNetworkAllowlistState()});
+async function readNetworkAllowlistSnapshot(){
+ const result=await api("/api/v1/security/network-allowlist");
+ if(!result||!Array.isArray(result.networks)||result.networks.some(value=>typeof value!=="string")||typeof result.client_ip!=="string")throw new Error("The network allowlist response has an invalid shape.");
+ return {networks:result.networks.slice(),client_ip:result.client_ip};
+}
 async function refreshNetworkAllowlist({discard=false}={}){
  if(networkAllowlistSaveBusy||networkAllowlistRefreshBusy)return false;
- if(renderNetworkAllowlistState()&&!discard&&!await window.LocalCastUI.confirmAction("Discard unsaved network allowlist edits and reload the saved allowlist?"))return false;
+ const dirty=renderNetworkAllowlistState();
+ const unverifiedDraft=networkAllowlistBaseline===null&&Boolean($("network-allowlist").value.trim());
+ if((dirty||unverifiedDraft)&&!discard&&!await window.LocalCastUI.confirmAction("Discard unsaved or unverified network allowlist edits and reload the saved allowlist?"))return false;
  networkAllowlistRefreshBusy=true;renderNetworkAllowlistState();
  try{
-  const result=await api("/api/v1/security/network-allowlist");
-  if(!result||!Array.isArray(result.networks)||result.networks.some(value=>typeof value!=="string")||typeof result.client_ip!=="string")throw new Error("The network allowlist response has an invalid shape.");
-  networkAllowlistBaseline=result.networks.slice();
-  $("network-allowlist").value=result.networks.join("\n");
+  const snapshot=await readNetworkAllowlistSnapshot();
+  networkAllowlistBaseline=snapshot.networks.slice();
+  $("network-allowlist").value=snapshot.networks.join("\n");
   networkAllowlistSaveError="";
-  renderNetworkAllowlistState("Current client IP: "+result.client_ip+" · "+(result.networks.length?"Restricted by "+result.networks.length+" network(s).":"No app-level network restriction."));
+  renderNetworkAllowlistState("Current client IP: "+snapshot.client_ip+" · "+(snapshot.networks.length?"Restricted by "+snapshot.networks.length+" network(s).":"No app-level network restriction."));
   return true;
  }catch(error){announceStatus("network-allowlist-status","Network allowlist unavailable: "+error.message+" The previous allowlist editor contents were retained.");return false}
  finally{networkAllowlistRefreshBusy=false;renderNetworkAllowlistState()}
@@ -196,7 +202,19 @@ $("network-allowlist-save").onclick=async()=>{
   networkAllowlistSaveError="";
   renderNetworkAllowlistState("Saved "+result.networks.length+" network entry(s); current client "+result.client_ip+" remains allowed."+(newerEdits?" Newer editor changes remain unsaved.":""));
  }catch(error){
-  networkAllowlistSaveError=saveRequestSubmitted?"Network allowlist save was not confirmed: "+error.message+" The server may have applied the submitted network list before the response failed. Your editor contents were retained; refresh saved settings and verify the current client remains allowed before retrying.":"Network allowlist save was not submitted: "+error.message+" Your editor contents were retained; correct the issue before retrying.";
+  if(saveRequestSubmitted){
+   try{
+    const snapshot=await readNetworkAllowlistSnapshot();
+    networkAllowlistBaseline=snapshot.networks.slice();
+    const matchesSubmitted=JSON.stringify(snapshot.networks)===JSON.stringify(networks);
+    networkAllowlistSaveError=matchesSubmitted
+     ?"Save response was uncertain, but canonical read-back matches the submitted network list. Current editor contents were preserved; current client IP: "+snapshot.client_ip+"."
+     :"Save response was uncertain and canonical read-back differs from the submitted network list. Current editor contents were preserved; review the saved list before retrying. Current client IP: "+snapshot.client_ip+".";
+   }catch(readError){
+    networkAllowlistBaseline=null;
+    networkAllowlistSaveError="Network allowlist save outcome is unknown: "+error.message+" Canonical read-back also failed: "+readError.message+" Your editor contents were retained, and saving is locked until Refresh saved allowlist succeeds.";
+   }
+  }else networkAllowlistSaveError="Network allowlist save was not submitted: "+error.message+" Your editor contents were retained; correct the issue before retrying.";
   announceStatus("network-allowlist-status",networkAllowlistSaveError);
  }finally{networkAllowlistSaveBusy=false;renderNetworkAllowlistState()}
 };
