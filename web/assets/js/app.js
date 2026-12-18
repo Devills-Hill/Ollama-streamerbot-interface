@@ -2399,16 +2399,18 @@ $("diagnostics-copy").onclick=async()=>{
  try{await navigator.clipboard.writeText($("diagnostics-output").textContent);announceStatus("diagnostics-status","Diagnostic report copied.")}
  catch(error){announceStatus("diagnostics-status","Clipboard unavailable; select and copy the report manually.")}
 };
-let backupRestoreInFlight=false;
-function setBackupRestoreInFlight(value){
- backupRestoreInFlight=Boolean(value);
+let backupRestoreInFlight=false,backupCreateInFlight=false;
+function renderBackupMutationState(){
+ const busy=backupRestoreInFlight||backupCreateInFlight;
  const create=$("backup-create"),refresh=$("backup-refresh"),panel=$("system-backup-centre");
- if(create)create.disabled=backupRestoreInFlight;
- if(refresh)refresh.disabled=backupRestoreInFlight;
- document.querySelectorAll("[data-backup-restore]").forEach(button=>{button.disabled=backupRestoreInFlight});
- panel?.setAttribute("aria-busy",backupRestoreInFlight?"true":"false");
+ if(create)create.disabled=busy;
+ if(refresh)refresh.disabled=busy;
+ document.querySelectorAll("[data-backup-restore]").forEach(button=>{button.disabled=busy});
+ panel?.setAttribute("aria-busy",busy?"true":"false");
 }
-async function refreshBackups(){
+function setBackupRestoreInFlight(value){backupRestoreInFlight=Boolean(value);renderBackupMutationState()}
+async function refreshBackups(options={}){
+ if((backupRestoreInFlight||backupCreateInFlight)&&!options.afterMutation)return;
  const root=$("backup-list"),panel=$("system-backup-centre"),refreshButton=$("backup-refresh");
  const hadPrevious=Boolean(root&&root.childElementCount),fragment=document.createDocumentFragment();
  panel?.setAttribute("aria-busy","true");if(refreshButton)refreshButton.disabled=true;
@@ -2428,7 +2430,7 @@ async function refreshBackups(){
    inspect.onclick=async()=>{try{const info=await api("/api/v1/backups/inspect?filename="+encodeURIComponent(item.filename));const b=info.backup;const lines=b.files.map(file=>file.path+" ("+file.size_bytes+" bytes)").join("\n");announceStatus("backup-status","Verified "+b.file_count+" files in "+b.filename+".\n"+lines)}catch(error){announceStatus("backup-status","Inspection failed: "+error.message)}};
    const restore=document.createElement("button");restore.className="secondary";restore.textContent="Restore…";restore.dataset.backupRestore="true";restore.disabled=backupRestoreInFlight;
    restore.onclick=async()=>{
-    if(backupRestoreInFlight)return;
+    if(backupRestoreInFlight||backupCreateInFlight){announceStatus("backup-status","Another backup operation is already in progress.");return}
     setBackupRestoreInFlight(true);
     try{
      const info=await api("/api/v1/backups/inspect?filename="+encodeURIComponent(item.filename));
@@ -2441,7 +2443,7 @@ async function refreshBackups(){
      restore.disabled=true;announceStatus("backup-status","Creating safety checkpoint and restoring…");
      const result=await api("/api/v1/backups/restore",{method:"POST",body:JSON.stringify({filename:item.filename,confirmation:typed})});
      announceStatus("backup-status","Restored "+result.restore.file_count+" files. Safety checkpoint: "+result.restore.safety_checkpoint+". Review settings, then start the chatbot runtime when ready.");
-     await refreshBackups();
+     await refreshBackups({afterMutation:true});
     }catch(error){announceStatus("backup-status","Restore failed: "+error.message)}
     finally{setBackupRestoreInFlight(false)}
    };
@@ -2450,7 +2452,7 @@ async function refreshBackups(){
   root.replaceChildren(fragment);
   announceStatus("backup-status",data.backups.length+" verified backup(s).");
  }catch(error){announceStatus("backup-status",error.message+(hadPrevious?" The previous verified backup list remains displayed.":""))}
- finally{panel?.setAttribute("aria-busy",backupRestoreInFlight?"true":"false");if(refreshButton)refreshButton.disabled=backupRestoreInFlight}
+ finally{panel?.setAttribute("aria-busy",backupRestoreInFlight?"true":"false");if(refreshButton)refreshButton.disabled=backupRestoreInFlight||backupCreateInFlight}
 }
 const BACKUP_SCHEDULE_FIELDS={enabled:"backup-schedule-enabled",interval_hours:"backup-schedule-interval",retention_count:"backup-schedule-retention"};
 let backupScheduleBaseline=null,backupScheduleLoading=false,backupScheduleSaving=false;
@@ -2508,13 +2510,15 @@ $("backup-schedule-save").onclick=async()=>{
 };
 $("backup-refresh").onclick=refreshBackups;
 $("backup-create").onclick=async()=>{
- const button=$("backup-create");button.disabled=true;announceStatus("backup-status","Creating and verifying backup…");
+ if(backupRestoreInFlight||backupCreateInFlight){announceStatus("backup-status","Another backup operation is already in progress.");return}
+ backupCreateInFlight=true;renderBackupMutationState();
+ const button=$("backup-create");announceStatus("backup-status","Creating and verifying backup…");
  try{
   const result=await api("/api/v1/backups",{method:"POST",body:"{}"});
   announceStatus("backup-status","Backup created: "+result.backup.filename);
-  await refreshBackups();
+  await refreshBackups({afterMutation:true});
  }catch(error){announceStatus("backup-status","Backup failed: "+error.message)}
- finally{button.disabled=false}
+ finally{backupCreateInFlight=false;renderBackupMutationState()}
 };
 async function initialiseDashboardAccess(){
  const login=$("login");
