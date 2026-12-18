@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import hashlib
+import json
 
 SCHEMA_VERSION = 1
 SENSITIVE_FRAGMENTS = ("password", "token", "secret", "authorization", "stream_url")
@@ -38,6 +40,20 @@ def _contains_sensitive_key(value) -> bool:
     if isinstance(value, (list, tuple)):
         return any(_contains_sensitive_key(item) for item in value)
     return False
+
+
+
+def configuration_fingerprint(settings: dict, hardware: dict, character_profile: dict,
+                              model_parameters: dict) -> str:
+    """Return an opaque digest for the exact saved configuration reviewed by an import preview."""
+    snapshot = {
+        "settings": settings,
+        "hardware": hardware,
+        "character_profile": character_profile,
+        "model_parameters": model_parameters,
+    }
+    encoded = json.dumps(snapshot, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
 
 
 def export_configuration(settings: dict, hardware: dict, character_profile: dict, model_parameters: dict | None = None) -> dict:
