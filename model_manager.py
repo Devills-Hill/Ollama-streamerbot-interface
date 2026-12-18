@@ -585,6 +585,94 @@ def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
 
 
 
+_PARTIAL_DOWNLOAD_NAME = re.compile(r"^\\..+\\.gguf\\.[0-9a-f]{24}\\.part$", re.IGNORECASE)
+
+
+def list_stale_partial_downloads(models_dir: str | Path, *,
+                                 older_than_seconds: int = 7 * 24 * 60 * 60,
+                                 now: float | None = None) -> list[dict]:
+    """List old, recognisable resumable GGUF partials without following symlinks."""
+    root = Path(models_dir)
+    if root.is_symlink():
+        raise ValueError("Model directory must not be a symbolic link.")
+    root = root.resolve(strict=True)
+    if not root.is_dir():
+        raise ValueError("Model directory is not a directory.")
+    if (not isinstance(older_than_seconds, int) or isinstance(older_than_seconds, bool)
+            or older_than_seconds < 60):
+        raise ValueError("Partial retention age must be at least 60 seconds.")
+    current_time = time.time() if now is None else float(now)
+    cutoff = current_time - older_than_seconds
+    results = []
+    for candidate in root.rglob(".*.part"):
+        try:
+            if candidate.is_symlink() or not candidate.is_file():
+                continue
+            relative = candidate.relative_to(root)
+            if any(part.is_symlink() for part in candidate.parents if part != root):
+                continue
+            if not _PARTIAL_DOWNLOAD_NAME.fullmatch(candidate.name):
+                continue
+            info = candidate.stat(follow_symlinks=False)
+            if info.st_mtime > cutoff or info.st_size < 4:
+                continue
+            with candidate.open("rb") as handle:
+                if handle.read(4) != b"GGUF":
+                    continue
+            results.append({
+                "path": relative.as_posix(), "size_bytes": info.st_size,
+                "modified_at": int(info.st_mtime),
+                "age_seconds": max(0, int(current_time - info.st_mtime)),
+            })
+        except (OSError, ValueError):
+            continue
+    return sorted(results, key=lambda item: (item["modified_at"], item["path"]))
+
+
+def remove_stale_partial_download(models_dir: str | Path, relative_path: str, *,
+                                  confirmation: str,
+                                  older_than_seconds: int = 7 * 24 * 60 * 60,
+                                  now: float | None = None) -> dict:
+    """Delete one explicitly confirmed stale GGUF partial; never touch model files."""
+    if not isinstance(relative_path, str) or not relative_path or "\\\\" in relative_path:
+        raise ValueError("Partial-download path is invalid.")
+    root = Path(models_dir)
+    if root.is_symlink():
+        raise ValueError("Model directory must not be a symbolic link.")
+    root = root.resolve(strict=True)
+    relative = PurePosixPath(relative_path)
+    if (relative.is_absolute() or not relative.parts or ".." in relative.parts
+            or not _PARTIAL_DOWNLOAD_NAME.fullmatch(relative.name)):
+        raise ValueError("Partial-download path is invalid.")
+    normalized = relative.as_posix()
+    if confirmation != f"DELETE PARTIAL {normalized}":
+        raise PermissionError("Type the exact DELETE PARTIAL <path> confirmation.")
+    candidate = root / normalized
+    parent = root
+    for part in relative.parts[:-1]:
+        parent = parent / part
+        if parent.is_symlink():
+            raise ValueError("Symbolic-link partial directories cannot be traversed.")
+    if candidate.is_symlink():
+        raise ValueError("Symbolic-link partial files cannot be removed.")
+    resolved = candidate.resolve(strict=True)
+    if not resolved.is_relative_to(root) or not resolved.is_file():
+        raise ValueError("Partial path is not a regular file inside the model directory.")
+    info = resolved.stat()
+    current_time = time.time() if now is None else float(now)
+    if (not isinstance(older_than_seconds, int) or isinstance(older_than_seconds, bool)
+            or older_than_seconds < 60 or info.st_mtime > current_time - older_than_seconds):
+        raise PermissionError("Partial download is not old enough for cleanup.")
+    if info.st_size < 4:
+        raise ValueError("Partial file is too small to be a retained GGUF download.")
+    with resolved.open("rb") as handle:
+        if handle.read(4) != b"GGUF":
+            raise ValueError("Partial file does not have a valid GGUF signature.")
+    size = info.st_size
+    resolved.unlink()
+    return {"path": normalized, "size_bytes": size, "removed": True}
+
+
 def remove_downloaded_model(models_dir: str | Path, relative_path: str, *,
                             active_model: str = "", confirmation: str) -> dict:
     """Remove one inactive GGUF file only; never remove directories or active models."""
