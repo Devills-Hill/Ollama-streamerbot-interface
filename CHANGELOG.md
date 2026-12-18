@@ -1,5 +1,6 @@
 ## Unreleased — V1.2 development
 
+- Added contextual guidance to character identity/guidance fields and viewer interest/preference fields, clarifying durable profile data versus temporary instructions and application safety permissions.
 - Declared explicit `type="button"` on all 105 dashboard controls that previously relied on implicit button behaviour, preventing accidental form submission if markup is later wrapped or extended.
 - Improved empty states for saved profiles, verified backups and aggregate analytics with clear next steps and backup-scope guidance.
 - Added contextual purpose/impact tooltips to 28 complex canonical-editor controls spanning event handling, proactive limits, inference, OBS, hardware, profiles, analytics, backups and network access.
