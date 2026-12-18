@@ -1,3 +1,9 @@
+## 2026-12-18 — Saved-profile active-marker read-back
+
+- Uncertain profile apply reconciliation now separately reads the saved-profile inventory after matching canonical configuration domains.
+- The UI distinguishes the selected profile being marked active, no active profile, another profile being active, inconsistent multiple-active markers, and unavailable marker read-back. Matching configuration is not presented as proof of activation or transaction identity.
+- Cache key advanced to `20261218-202`. Static source review only; concurrency and operator acceptance remain deferred.
+
 ## 2026-12-18 — Saved-profile uncertain-outcome reconciliation
 
 - Profile apply now distinguishes pre-submit failures from uncertain responses after submission. An uncertain result triggers a fresh preview against canonical configuration across settings, hardware, character profile and per-model parameters.
