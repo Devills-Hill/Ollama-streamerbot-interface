@@ -1,3 +1,8 @@
+## 2026-12-18 — Viewer deletion stale-target protection
+
+- Destructive viewer-profile deletion now submits the six owner-editable fields displayed by the saved profile when the operator confirms deletion. The backend validates and compares that snapshot under `VIEWER_MEMORY_LOCK`, holding the lock through deletion of the profile and associated viewer-memory record. A changed profile receives HTTP 409 before deletion.
+- The dashboard reloads the latest list and distinguishes a confirmed stale-target rejection from an uncertain deletion response. Runtime-generated measurement history and server-owned provenance are excluded from the target comparison. Cache key advanced to `20261218-219`. Static source review only; response-loss, retention interactions, concurrent runtime owner-field writes and operator acceptance remain deferred.
+
 ## 2026-12-18 — Viewer-note stale-editor protection
 
 - Owner-curated viewer-note saves now carry the six-field saved baseline loaded by the editor. The backend validates and compares it with canonical owner-editable fields under `VIEWER_MEMORY_LOCK`, holding the lock through the write and returning HTTP 409 before mutation when another editor has changed the profile.
