@@ -3412,11 +3412,12 @@ $("backup-schedule-save").onclick=async()=>{
    try{
     const current=await api("/api/v1/backups/schedule"),schedule=current&&current.schedule;
     if(!schedule||typeof schedule.enabled!=="boolean"||!Number.isInteger(schedule.interval_hours)||![6,12,24,48,168].includes(schedule.interval_hours)||!Number.isInteger(schedule.retention_count)||![3,7,14,30,60].includes(schedule.retention_count)||(schedule.last_run_at!==null&&schedule.last_run_at!==undefined&&typeof schedule.last_run_at!=="string"))throw new Error("The schedule response did not contain valid saved values.");
-    backupScheduleBaseline={enabled:schedule.enabled,interval_hours:schedule.interval_hours,retention_count:schedule.retention_count};
-    $("backup-schedule-enabled").checked=schedule.enabled;
-    $("backup-schedule-interval").value=String(schedule.interval_hours);
-    $("backup-schedule-retention").value=String(schedule.retention_count);
-    renderBackupScheduleState("Reconciled from saved schedule: "+backupScheduleSummary(schedule));
+    const canonical={enabled:schedule.enabled,interval_hours:schedule.interval_hours,retention_count:schedule.retention_count};
+    backupScheduleBaseline=canonical;
+    const matchesSubmitted=JSON.stringify(canonical)===submitted;
+    renderBackupScheduleState(matchesSubmitted
+     ?"Save response was uncertain, but canonical read-back matches the submitted schedule. Current editor contents were preserved."
+     :"Save response was uncertain. Canonical read-back differs from the submitted schedule; current editor contents were preserved. Review the saved schedule before retrying.");
    }catch(refreshError){
     renderBackupScheduleState("Backup schedule outcome remains unknown. Refresh the saved schedule before editing or retrying ("+refreshError.message+").");
    }
