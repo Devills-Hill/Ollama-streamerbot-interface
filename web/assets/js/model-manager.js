@@ -15,6 +15,7 @@ window.LocalCastModelManager = (() => {
  let modelFilesRequestId = 0;
  let modelFilesRefreshing = false;
  let modelSelectionSaving = false;
+ let modelSelectionPriorDisabled = null;
  function configure(dependencies) {
   api = dependencies.api;
   $ = dependencies.getElement;
@@ -186,10 +187,14 @@ $("model-parameters-reset").onclick=async()=>{
 };
 function renderModelSelectionBusy(){
  const busy=modelFilesRefreshing||modelSelectionSaving;
- $("model-library").disabled=busy;
- $("model-library-refresh").disabled=busy;
- $("model-set-active").disabled=busy;
- $("model-remove").disabled=busy;
+ const controls=["model-library","model-library-refresh","model-set-active","model-remove"];
+ if(busy){
+  if(!modelSelectionPriorDisabled)modelSelectionPriorDisabled=Object.fromEntries(controls.map(id=>[id,$(id).disabled]));
+  controls.forEach(id=>{$(id).disabled=true});
+ }else if(modelSelectionPriorDisabled){
+  controls.forEach(id=>{$(id).disabled=modelSelectionPriorDisabled[id]});
+  modelSelectionPriorDisabled=null;
+ }
 }
 async function refreshModelFiles(){
  if(modelSelectionSaving)return false;
