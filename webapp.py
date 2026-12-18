@@ -2755,8 +2755,15 @@ class Handler(BaseHTTPRequestHandler):
                     if action == "export" and set(payload) == {"action", "profile_id"}:
                         self.send_json(200, {"profile": {"name": profile["name"], "settings": profile["settings"], "hardware": profile.get("hardware", {}), "character_profile": profile.get("character_profile", {}), "model_parameters": profile.get("model_parameters", {})}})
                         return
-                    if action == "duplicate" and set(payload) == {"action", "profile_id", "name"}:
-                        result = duplicate_profile(DATA_DIR, profile_id, payload["name"], validator)
+                    if action == "duplicate" and set(payload) == {"action", "profile_id", "name", "expected_updated_at"}:
+                        if not isinstance(payload["expected_updated_at"], str) or not payload["expected_updated_at"]:
+                            raise ValueError("Profile duplication requires the saved source-profile revision.")
+                        with SETTINGS_LOCK:
+                            current_profile = read_profile(DATA_DIR, profile_id)
+                            if current_profile.get("updated_at") != payload["expected_updated_at"]:
+                                self.send_json(409, {"error": "The source profile changed after this list was loaded. It was not duplicated; refresh profiles and review the latest version before trying again."})
+                                return
+                            result = duplicate_profile(DATA_DIR, profile_id, payload["name"], validator)
                         self.send_json(201, {"profile": result})
                         return
                     if action == "update" and set(payload) == {"action", "profile_id", "name", "expected_updated_at"}:
