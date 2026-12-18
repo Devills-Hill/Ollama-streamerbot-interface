@@ -2,6 +2,11 @@
 
 ## 2026-12-19
 
+- V1.2: Added stale-target protection to saved configuration-profile deletion. The profile list now validates and retains each profile's `updated_at` revision; delete requests submit that exact revision, and the backend compares it under `SETTINGS_LOCK` before deleting. A stale target is rejected with HTTP 409 without deleting the profile. The client requires a known revision before allowing deletion.
+
+
+## 2026-12-19
+
 - V1.2: Corrected the default active-character reset workflow to use the protected profile-save contract. It now submits `{profile, expected_profile}` using the exact saved baseline, blocks when that baseline is unavailable, and therefore receives the backend's stale-editor HTTP 409 protection. This also fixes the previous bare-profile request shape, which no longer matched the endpoint schema after stale-save protection was introduced.
 
 
