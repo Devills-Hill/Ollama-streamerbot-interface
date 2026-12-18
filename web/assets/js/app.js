@@ -1262,6 +1262,7 @@ function pendingConfigurationEditorEdits(){
  add("An editor save or configuration import is still in progress",configurationImportBusy||offlineModeSaving||analyticsSaving||analyticsLoading||activeSaveButtons.length>0||modelIdentifierSaving||inferenceTimeoutSaving||personalitySaveBusy||streamEventSaveBusy||streamBehaviourSaveBusy||actionSettingsSaveBusy||profileOperationBusy||backupScheduleLoading||backupScheduleSaving||advancedSettingsSaving);
  return pending;
 }
+window.addEventListener("beforeunload",event=>{if(pendingConfigurationEditorEdits().length){event.preventDefault();event.returnValue="";}});
 let configurationImportBusy=false;
 function setConfigurationImportBusy(busy){
  const wasBusy=configurationImportBusy;
