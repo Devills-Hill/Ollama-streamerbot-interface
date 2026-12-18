@@ -86,6 +86,8 @@ class ModelDownloadServiceTests(unittest.TestCase):
         self.assertIn("thread limit reached", snapshot["error"])
         self.assertIsNone(webapp.MODEL_DOWNLOAD_THREAD)
         self.assertIsNone(webapp.MODEL_DOWNLOAD_CANCEL)
+        persisted = __import__("json").loads(webapp.MODEL_DOWNLOAD_STATE_FILE.read_text(encoding="utf-8"))
+        self.assertEqual(persisted["status"], "failed")
 
     def test_unexpected_worker_exit_is_reported_as_failed(self):
         def abort_worker(*args, **kwargs):
