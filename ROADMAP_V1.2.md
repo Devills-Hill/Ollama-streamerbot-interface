@@ -134,7 +134,7 @@
 ## 2. Basic and Advanced configuration modes
 
 - [x] Introduce a clear Basic/Advanced configuration distinction (persistent browser presentation preference; Basic is default).
-- [ ] Complete the Basic-mode curation of common streamer-facing controls and safe defaults; this first pass preserves dedicated feature workspaces and hides only the fallback inventory.
+- [ ] Complete Basic-mode curation across all workspaces. Implemented so far: Basic keeps everyday personality/response controls, event subscriptions and automatic/recommended hardware controls visible while hiding advanced response sampling/queue tuning, Stream safeguards/proactive limits and manual hardware tuning. Remaining workspace curation and safe-default review are still open.
 - [x] Advanced mode exposes the full existing fallback settings inventory; switching modes does not change saved settings or capabilities.
 - [x] Make the current mode visible; switching modes changes presentation only and does not touch form values or pending edits.
 - [x] Keep the Advanced inventory searchable and categorised; mark its navigation destination as Advanced. (Per-setting technical classification remains open.)
