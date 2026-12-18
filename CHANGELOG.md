@@ -1,4 +1,7 @@
 ## December 18, 2026
+- V1.2: Added accessible inline help to scheduled-backup controls, distinguishing manual backups from scheduling, interval timing from immediate creation, and scheduled retention/pruning from manual archive management. No backup runtime behaviour changed.
+
+## December 18, 2026
 - V1.2: Added accessible help to aggregate analytics controls. Separates collection preference from deletion of existing history and report look-back period from collection frequency/retention. Existing analytics and backup behaviour unchanged.
 
 ## December 18, 2026
