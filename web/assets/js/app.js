@@ -98,6 +98,7 @@ function activateTab(name,targetId){
   document.querySelectorAll("[data-tab-section]").forEach(section=>{section.hidden=section.dataset.tabSection!==active});
   const dashboard=document.getElementById("dashboard");
   if(dashboard)dashboard.classList.toggle("system-nav-active",active==="system");
+  document.querySelectorAll("[data-workspace-subnav]").forEach(nav=>{nav.hidden=nav.dataset.workspaceSubnav!==active});
   document.querySelectorAll("[data-tab-button]").forEach(button=>{
    const selected=button.dataset.tabButton===active;
    button.classList.toggle("active",selected);
