@@ -238,11 +238,11 @@ async function refreshUpdateStatus(){
   const requiredUpdateStrings=["version","branch","commit","release_check","release_source_note","update_method","deployment_boundary","recovery_method","release_notes"];
   if(requiredUpdateStrings.some(key=>typeof result[key]!=="string"))throw new Error("The update-status response is missing required text fields.");
   if(typeof result.automatic_deployment!=="boolean"||!(typeof result.configuration_schema==="string"||typeof result.configuration_schema==="number"))throw new Error("The update-status response has invalid deployment or schema metadata.");
-  if(!result.migrations||!Array.isArray(result.migrations.pending)||result.migrations.pending.some(item=>!item||typeof item.title!=="string"))throw new Error("The update-status response has invalid migration data.");
+  if(!result.migrations||!Array.isArray(result.migrations.pending)||result.migrations.pending.some(item=>!item||typeof item.title!=="string"||typeof item.description!=="string"||!Number.isInteger(item.version)))throw new Error("The update-status response has invalid migration data.");
   const backup=result.last_backup;
   if(backup!==null&&backup!==undefined&&(!backup||typeof backup.filename!=="string"||!Number.isFinite(backup.file_count)))throw new Error("The update-status response has an invalid backup record.");
   const backupSummary=backup?backup.filename+" · "+backup.file_count+" files":"none";
-  const migrationSummary=result.migrations.pending.length?result.migrations.pending.map(item=>item.title).join(", "):"none";
+  const migrationSummary=result.migrations.pending.length?result.migrations.pending.map(item=>"v"+item.version+" · "+item.title+" — "+item.description).join("\n"):"none";
   const maintenanceGuidance=[];
   if(!backup)maintenanceGuidance.push("No verified application-data backup is recorded. Create a pre-update backup before applying migrations or other recovery-sensitive changes; model files are stored separately.");
   if(!result.migrations.pending.length)maintenanceGuidance.push("No pending data migrations are reported for this installation. No migration action is needed.");
