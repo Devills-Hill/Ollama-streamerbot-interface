@@ -184,7 +184,7 @@ def create_profile(data_dir: Path, name: str, settings: dict,
     path = directory / f"{identifier}.json"
     if path.exists() or path.is_symlink():
         raise FileExistsError("Profile ID already exists.")
-    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    now = datetime.now(timezone.utc).isoformat(timespec="microseconds")
     profile = {
         "schema_version": SCHEMA_VERSION, "id": identifier, "name": clean_name,
         "created_at": now, "updated_at": now, "settings": clean_settings,
@@ -277,7 +277,7 @@ def save_profile(data_dir: Path, profile_id: str, name: str, settings: dict,
         **existing, "name": _clean_name(name), "settings": clean_settings,
         "hardware": clean_hardware, "character_profile": clean_character,
         "model_parameters": clean_model_parameters,
-        "updated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "updated_at": datetime.now(timezone.utc).isoformat(timespec="microseconds"),
     }
     _atomic_json(directory / f"{existing['id']}.json", updated)
     return updated
@@ -328,7 +328,7 @@ def set_active_profile(data_dir: Path, profile_id: str) -> None:
     read_profile(data_dir, identifier)
     _atomic_json(marker, {
         "schema_version": SCHEMA_VERSION, "profile_id": identifier,
-        "updated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "updated_at": datetime.now(timezone.utc).isoformat(timespec="microseconds"),
     })
 
 
