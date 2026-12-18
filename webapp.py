@@ -343,6 +343,30 @@ def setting_apply_info(key: str) -> dict:
 
 
 
+def setting_user_help_info(key: str) -> dict:
+    """Return practical impact and change examples for the Advanced settings inventory."""
+    groups = {
+        "privacy": {"viewer_memory_enabled", "viewer_memory_retention_days", "usage_analytics_enabled"},
+        "safety": {"chat_output_enabled", "event_reactions_enabled", "action_execution_enabled", "action_allowlist_json", "offline_mode", "proactive_enabled"},
+        "events": {"stream_events_json", "event_response_events_json", "event_reaction_guidance_json", "event_reaction_cooldowns_json", "deduplicate_events", "event_dedup_window_seconds", "max_pending_replies", "stream_memory_enabled", "stream_memory_max_topics"},
+        "inference": {"inference_timeout", "temperature", "top_p", "top_k", "repeat_penalty", "num_predict", "context_messages", "num_ctx", "model"},
+        "personality": {"custom_instructions", "personality_state", "personality_preset", "personality_intensity", "trait_curiosity", "trait_humour", "trait_enthusiasm", "trait_sarcasm", "trait_friendliness", "trait_eccentricity", "response_length", "humour_level"},
+        "proactive": {"proactive_quiet_period_seconds", "proactive_cooldown_seconds", "proactive_max_per_hour"},
+        "connections": {"bot_login", "stream_url", "send_platform", "obs_websocket_host", "obs_websocket_port"},
+    }
+    help_text = {
+        "privacy": ("Changes what local usage or viewer information is retained. Viewer-memory retention affects stored profile lifetime; analytics is opt-in and does not retroactively erase existing records.", "Change this when enabling/disabling a privacy feature or shortening the period for which viewer information is retained."),
+        "safety": ("Changes whether public messages, proactive output or external Streamer.bot actions are permitted. These controls affect live-stream behaviour; Offline Test Mode continues to suppress outbound effects.", "Change this when intentionally enabling an output capability or keeping public output/actions disabled during setup."),
+        "events": ("Changes which Streamer.bot events are received or allowed to trigger work, how duplicates are handled, and how much event-related work or temporary stream context is retained.", "Change this when an event should no longer trigger a reaction, repeats too often, or event processing needs a smaller queue/context limit."),
+        "inference": ("Changes model selection, prompt context, generation behaviour or request limits. Larger context/output limits can increase memory use and inference time; sampling changes affect response variation.", "Change this when responses need a different length or style, inference is timing out, or the model needs a different suitability target."),
+        "personality": ("Changes the companion's prompt and response style, not the protected core identity or safety rules. More pronounced traits can make the style more noticeable in every generated reply.", "Change this when the companion should sound warmer, more concise, more curious or use a different character profile."),
+        "proactive": ("Changes how frequently the runtime may consider unsolicited messages. More restrictive quiet periods and cooldowns reduce interruptions; the hourly limit caps volume.", "Change this when proactive messages interrupt conversation too often or should be limited to fewer messages per hour."),
+        "connections": ("Changes which account or service the application connects to and where connection checks are sent. Incorrect values can prevent the related integration from connecting.", "Change this when moving to a different bot account, Streamer.bot host or OBS WebSocket endpoint."),
+    }
+    group = next((name for name, keys in groups.items() if key in keys), None)
+    impact, example = help_text.get(group, ("Changes the related application behaviour. Keep the current value unless you have a specific operational reason to adjust it.", "Change this when the behaviour described above does not match the way you want the companion to operate."))
+    return {"impact": impact, "example": example}
+
 def settings_compatibility_warnings(
     settings: dict | None = None, hardware_snapshot: dict | None = None
 ) -> list[dict]:
@@ -538,6 +562,7 @@ def settings_inventory() -> list[dict]:
             "Other"
         )
         apply_info = setting_apply_info(key)
+        user_help = setting_user_help_info(key)
         result.append({
             "key": key,
             "label": {"obs_websocket_host": "OBS WebSocket host", "obs_websocket_port": "OBS WebSocket port", "event_reaction_cooldowns_json": "Per-event reaction cooldowns", "stream_events_json": "Streamer.bot event subscriptions", "event_response_events_json": "Enabled event reactions", "event_reaction_guidance_json": "Per-event reaction guidance", "action_allowlist_json": "Allowed Streamer.bot actions", "num_ctx": "Model suitability context target"}.get(key, key.replace("_", " ").replace("top ", "top ").title()),
@@ -552,6 +577,8 @@ def settings_inventory() -> list[dict]:
             "restart_required": key in SETTING_RESTART_KEYS,
             "apply_mode": apply_info["mode"],
             "apply_description": apply_info["description"],
+            "impact": user_help["impact"],
+            "example": user_help["example"],
             "read_only": key in setting_owners,
             "dedicated_tab": setting_owners.get(key, ("", ""))[0],
             "dedicated_label": setting_owners.get(key, ("", ""))[1],
