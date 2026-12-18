@@ -1224,6 +1224,7 @@ $("viewer-save").onclick=async()=>{
  const submittedValues=viewerFieldIds.map(fieldId=>$(fieldId).value);
  const submittedState=JSON.stringify(submittedValues);
  const record={preferred_name:$("viewer-name").value.trim(),interests:split("viewer-interests"),community_jokes:split("viewer-jokes"),preferences:split("viewer-preferences"),relationship_context:split("viewer-relationship"),shared_moments:split("viewer-moments")};
+ const submittedCanonicalSnapshot=viewerRecordEditorSnapshot(id,record);
  let saveRequestSubmitted=false;
  viewerSaveBusy=true;$("viewer-save").dataset.saving="true";updateViewerEditorState("Saving the submitted viewer-note snapshot… New edits will remain unsaved.");
  try{
@@ -1233,7 +1234,7 @@ $("viewer-save").onclick=async()=>{
   const savedRecord=result.viewers[id];
   const canonicalSnapshot=viewerRecordEditorSnapshot(id,savedRecord);
   savedViewerRecords[id]=savedRecord;
-  savedViewerEditorState=submittedState;
+  savedViewerEditorState=canonicalSnapshot;
   const newerEdits=currentViewerEditorState()!==submittedState;
   announceStatus("viewer-editor-status",newerEdits
    ?"Saved the submitted notes for Twitch user "+id+". Newer editor changes were preserved and remain unsaved."
@@ -1246,7 +1247,7 @@ $("viewer-save").onclick=async()=>{
     savedViewerRecords[id]=canonical.record;
     savedViewerEditorState=canonical.snapshot;
     updateViewerEditorState();
-    const matches=canonical.snapshot===submittedState;
+    const matches=canonical.snapshot===submittedCanonicalSnapshot;
     announceStatus("viewer-editor-status","Viewer-note save response was unconfirmed: "+error.message+" Canonical saved notes were reloaded. "+(matches?"The saved record matches the submitted snapshot.":"The saved record differs from the submitted snapshot; your editor draft was preserved for review before retrying."));
     await refreshViewers({preserveDraft:true});
    }catch(readError){
