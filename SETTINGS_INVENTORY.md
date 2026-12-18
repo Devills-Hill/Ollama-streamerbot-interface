@@ -17,42 +17,42 @@ This document is the review reference for the dashboard's supported configuratio
 | `inference_timeout` | Inference | number | Models & hardware → Hardware & inference settings; 5–120 seconds |
 | `model` | Model | text | Models & hardware → Downloaded models / selected llama.cpp model |
 | `custom_instructions` | Character guidance | text | Companion → Character identity; additional owner-written guidance alongside the character profile. Core identity and safety rules remain protected. |
-| `personality_state` | Personality | enum | Companion → Personality controls |
-| `personality_preset` | Personality | enum | Companion → Personality controls |
-| `personality_intensity` | Personality | integer | Companion → Personality controls; 0–100 |
-| `trait_curiosity` | Personality | integer | Companion → Personality controls; 0–100 |
-| `trait_humour` | Personality | integer | Companion → Personality controls; 0–100 |
-| `trait_enthusiasm` | Personality | integer | Companion → Personality controls; 0–100 |
-| `trait_sarcasm` | Personality | integer | Companion → Personality controls; 0–100 |
-| `trait_friendliness` | Personality | integer | Companion → Personality controls; 0–100 |
-| `trait_eccentricity` | Personality | integer | Companion → Personality controls; 0–100 |
-| `response_length` | Personality | enum | Companion → Personality controls |
-| `humour_level` | Personality | integer | Companion → Personality controls; 0–100 |
-| `temperature` | Global response generation | number | Companion → Personality controls (global default); 0–2. Per-model value is a separate optional override. |
-| `top_p` | Global response generation | number | Companion → Personality controls (global default); greater than 0 and at most 1. Per-model value is a separate optional override. |
-| `top_k` | Global response generation | integer | Companion → Personality controls (global default); 0–1000. Per-model value is a separate optional override. |
-| `repeat_penalty` | Global response generation | number | Companion → Personality controls (global default); 0.5–2. Per-model value is a separate optional override. |
-| `num_ctx` | Model suitability | integer | Companion → Personality controls; legacy model context target used for model search/suitability and compatibility checks. Actual llama.cpp server context capacity is separately owned by Models & hardware → Hardware & inference. |
-| `num_predict` | Global response generation | integer | Companion → Personality controls (global reply-token default); 1–8192. Per-model value is a separate optional override. |
-| `context_messages` | Conversation context | integer | System → Advanced settings; 0–200 |
-| `max_pending_replies` | Queue | integer | System → Advanced settings; 1–1000 |
-| `deduplicate_events` | Streamer.bot events | boolean | Event controls |
+| `personality_state` | Personality | enum | Companion → Personality & response defaults |
+| `personality_preset` | Personality | enum | Companion → Personality & response defaults |
+| `personality_intensity` | Personality | integer | Companion → Personality & response defaults; 0–100 |
+| `trait_curiosity` | Personality | integer | Companion → Personality & response defaults; 0–100 |
+| `trait_humour` | Personality | integer | Companion → Personality & response defaults; 0–100 |
+| `trait_enthusiasm` | Personality | integer | Companion → Personality & response defaults; 0–100 |
+| `trait_sarcasm` | Personality | integer | Companion → Personality & response defaults; 0–100 |
+| `trait_friendliness` | Personality | integer | Companion → Personality & response defaults; 0–100 |
+| `trait_eccentricity` | Personality | integer | Companion → Personality & response defaults; 0–100 |
+| `response_length` | Personality | enum | Companion → Personality & response defaults |
+| `humour_level` | Personality | integer | Companion → Personality & response defaults; 0–100 |
+| `temperature` | Global response generation | number | Companion → Personality & response defaults (global default); 0–2. Per-model value is a separate optional override. |
+| `top_p` | Global response generation | number | Companion → Personality & response defaults (global default); greater than 0 and at most 1. Per-model value is a separate optional override. |
+| `top_k` | Global response generation | integer | Companion → Personality & response defaults (global default); 0–1000. Per-model value is a separate optional override. |
+| `repeat_penalty` | Global response generation | number | Companion → Personality & response defaults (global default); 0.5–2. Per-model value is a separate optional override. |
+| `num_ctx` | Model suitability | integer | Companion → Personality & response defaults; legacy model context target used for model search/suitability and compatibility checks. Actual llama.cpp server context capacity is separately owned by Models & hardware → Hardware & inference. |
+| `num_predict` | Global response generation | integer | Companion → Personality & response defaults (global reply-token default); 1–8192. Per-model value is a separate optional override. |
+| `context_messages` | Conversation context | integer | Companion → Personality & response defaults; 0–200 recent messages included in response context |
+| `max_pending_replies` | Queue | integer | Companion → Personality & response defaults; 1–1000 queued replies |
+| `deduplicate_events` | Streamer.bot events | boolean | Stream → Events & reactions; repeated-event filtering |
 | `event_dedup_window_seconds` | Event deduplication | integer | Stream → Events & reactions; 1–3600. |
-| `stream_memory_enabled` | Stream memory | boolean | Companion → Viewer memory |
+| `stream_memory_enabled` | Stream memory permission | boolean | Safety & permissions → Central permissions; master permission for temporary stream memory |
 | `stream_memory_max_topics` | Stream memory | integer | Stream → Events & reactions; 1–50 temporary topic summaries for the current stream. |
-| `event_reactions_enabled` | Event reactions | boolean | Central Permissions is the canonical master enable/disable control; Stream → Events & reactions configures individual event subscriptions |
+| `event_reactions_enabled` | Event reactions | boolean | Safety & permissions → Central permissions is the canonical master enable/disable control; Stream → Events & reactions configures individual event subscriptions |
 | `offline_mode` | Offline testing | boolean | Safety & permissions → Offline Test Mode; suppresses outbound chat/actions while retaining local preview |
 | `event_reaction_cooldown_seconds` | Event reactions | integer | Stream → Events & reactions; 1–86400. |
 | `event_reaction_max_per_hour` | Event reactions | integer | Stream → Events & reactions; 0–60. |
 | `proactive_quiet_period_seconds` | Proactive behaviour | integer | Stream → Events & reactions; 60–86400. |
 | `proactive_cooldown_seconds` | Proactive behaviour | integer | Stream → Events & reactions; 60–86400. |
 | `proactive_max_per_hour` | Proactive behaviour | integer | Stream → Events & reactions; 0–12. |
-| `viewer_memory_enabled` | Viewer memory | boolean | Companion → Viewer memory |
+| `viewer_memory_enabled` | Viewer memory permission | boolean | Safety & permissions → Central permissions; master permission for viewer-memory writes |
 | `viewer_memory_retention_days` | Viewer memory retention | integer | Companion → Viewer profile editor; inactivity expiry for owner-managed viewer profiles and conversation context. |
 | `action_execution_enabled` | External actions | boolean | Central Permissions; disabled by default |
 | `action_allowlist_json` | External actions | JSON string | Read-only in advanced inventory; managed through discovered-action add/remove controls in Stream → Guarded actions |
 | `action_cooldown_seconds` | External actions | integer | Stream → Guarded actions; 1–3600. |
-| `proactive_enabled` | Proactive behaviour | boolean | Central Permissions is the canonical enable/disable control; Companion → Personality controls behaviour style only |
+| `proactive_enabled` | Proactive behaviour | boolean | Safety & permissions → Central permissions is the canonical enable/disable control; Companion → Personality controls behaviour style only |
 | `usage_analytics_enabled` | Analytics/privacy | boolean | System analytics; opt-in and off by default |
 
 Types, effective defaults and supported enum values are served from the backend schema at runtime. The API validates values on write and again when persisted settings are loaded. The generic editor compares against the effective default, preserves unrelated settings, supports reset-to-runtime-default, and reports the exact apply timing (next inference/event/message/memory/action, model reload, llama-only apply or chatbot runtime restart). The event-subscription JSON fields are intentionally not raw-editable in the inventory.
@@ -290,6 +290,10 @@ Companion → Personality & response defaults is also the canonical editor for `
 - `inference_timeout` (5–120 seconds) is now saved only in Models & hardware → Hardware & inference settings. It governs backend request wait time and applies to subsequent inference requests; it does not alter llama.cpp hardware allocation or require a llama-server restart.
 - Both controls have dedicated save actions and independent dirty-state feedback. The Companion personality editor no longer visually groups these global model/service controls with personality and response-generation defaults. Prompt Laboratory no longer edits or persists these global controls; previews use the saved global model identifier and request timeout.
 
+
+### V1.2 canonical ownership reconciliation — December 18, 2026
+
+The inventory now matches the active editor implementation: `context_messages` and `max_pending_replies` belong to Companion → Personality & response defaults, not Advanced settings; `stream_memory_enabled`, `viewer_memory_enabled`, `event_reactions_enabled` and `proactive_enabled` are master permission switches owned by Safety & permissions → Central permissions; `deduplicate_events` belongs to Stream → Events & reactions. Personality setting destinations use the current Personality & response defaults page name. This is a source-backed correction of the inventory, not completion of the full setting-by-setting ownership audit.
 
 ### V1.2 advanced settings save lifecycle
 
