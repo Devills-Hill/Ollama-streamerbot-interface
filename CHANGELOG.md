@@ -1,5 +1,7 @@
 ## 2026-12-19 — Configuration transfer draft tracking
 
+- V1.2: Removed the unconditional unlocked saved-profile pre-read from the profile action dispatcher. Every supported operation now obtains its canonical profile inside its own lock-protected branch, avoiding a redundant check-then-read race before export/update/duplicate/preview/apply/delete.
+
 - V1.2: Configuration overview now reads saved settings, active profile metadata, hardware desired/applied state and effective model overrides under the shared application-data snapshot lock, preventing mixed-generation dashboard summaries during profile apply/import and backup/restore.
 
 - V1.2: Saved-profile application now holds the shared application-data snapshot lock for the complete fingerprint validation, multi-domain write, active-marker update and rollback transaction. Backup/restore cannot capture or replace data midway through a profile apply, and the established application-store lock order is preserved.
