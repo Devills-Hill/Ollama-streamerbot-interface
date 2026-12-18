@@ -8,6 +8,10 @@ window.LocalCastModelManager = (() => {
  let selectedModelDetails = null;
  let lastCompletedDownload = "";
  let downloadInProgress = false;
+ let downloadStartInFlight = false;
+ let downloadCancelInFlight = false;
+ let searchRequestId = 0;
+ let inspectRequestId = 0;
  function configure(dependencies) {
   api = dependencies.api;
   $ = dependencies.getElement;
@@ -15,6 +19,7 @@ window.LocalCastModelManager = (() => {
  }
  function renderModelDownload(download){if(!download||typeof download!=="object"||!["idle","downloading","cancelling","completed","failed","cancelled"].includes(download.status)||!Number.isFinite(download.downloaded)||download.downloaded<0||(download.total!==null&&download.total!==undefined&&(!Number.isFinite(download.total)||download.total<0))||["path","error","result"].some(key=>download[key]!==undefined&&typeof download[key]!=="string")){announceStatus("model-download-status","Download status unavailable: the server returned an invalid status snapshot. The previous download state remains displayed.");return}const total=download.total||0;const done=download.downloaded||0;downloadInProgress=download.status==="downloading"||download.status==="cancelling";const active=downloadInProgress;$("model-progress").value=total?Math.min(100,done/total*100):0;announceStatus("model-download-status",download.status==="downloading"?`Downloading ${download.path} · ${(done/1048576).toFixed(1)} MiB / ${total?(total/1048576).toFixed(1)+" MiB":"unknown"}`:download.status==="cancelling"?`Cancelling ${download.path}… Waiting for the partial file to close safely.`:download.status==="completed"?`Completed: ${download.result}\nThe GGUF is ready below. Select it under Downloaded models and click Set as active model.`:download.status==="failed"?download.error:download.status==="cancelled"?"Download cancelled; a valid partial file is retained for resume.":download.status);$("model-cancel").disabled=download.status!=="downloading";$("model-cancel-help").textContent=download.status==="downloading"?"Cancel stops the active download safely; a valid partial file is retained for resume.":download.status==="cancelling"?"Cancellation is already in progress. Wait for the partial file to close safely.":"No active download to cancel. This control becomes available while a download is running.";$("hf-direct-download").disabled=active;$("hf-direct-download-help").textContent=active?"A model download is already active. Wait for it to finish or cancel it before starting another direct download.":"Enter a direct public GGUF URL to start a download. This does not change the currently loaded model.";$("model-download").disabled=active||!selectedModelDetails||selectedModelDetails.access!=="public"||!modelFiles.length;const downloadHelp=active?"A download is already in progress. Wait for it to finish or cancel it before starting another.":!selectedModelDetails?"Inspect a public repository and select a GGUF file to enable downloading.":selectedModelDetails.access!=="public"?"This repository is not public. The dashboard downloader only downloads public GGUF repositories.":!modelFiles.length?"Choose a GGUF file from this public repository before downloading.":"A GGUF file is selected from a public repository. You can start the download.";$("model-download-help").textContent=downloadHelp;if(download.status==="completed"&&download.result&&download.result!==lastCompletedDownload){lastCompletedDownload=download.result;refreshModelFiles()}}
  async function searchModels(){
+ const requestId=++searchRequestId;
  const status=$("model-search-status"),root=$("model-repository-browser");
  if(root)root.setAttribute("aria-busy","true");
  if(status)announceStatus("model-search-status","Searching public GGUF repositories… The current inspection remains available until valid results arrive.");
@@ -22,6 +27,7 @@ window.LocalCastModelManager = (() => {
   const query=$("model-search").value.trim();
   if(!query)throw new Error("Enter a model name or Hugging Face repository URL.");
   const result=await api("/api/v1/models/search?q="+encodeURIComponent(query));
+  if(requestId!==searchRequestId)return;
   if(!result||!Array.isArray(result.models))throw new Error("The model search returned an invalid result list. Your current inspection has been kept.");
   const nextResults=result.models.filter(item=>item&&typeof item.id==="string"&&item.id.trim());
   const options=document.createDocumentFragment();
@@ -36,21 +42,25 @@ window.LocalCastModelManager = (() => {
   $("model-details").textContent=nextResults.length?"Choose a repository and inspect it.":"No GGUF repositories found.";
   if(status)announceStatus("model-search-status",nextResults.length+" public GGUF repository result(s) found. Select one and inspect it.");
  }catch(e){
+  if(requestId!==searchRequestId)return;
   if(status)announceStatus("model-search-status","Model search failed: "+e.message+(selectedModelDetails||modelFiles.length?" The previous inspected repository and selected files have been kept.":""));
   if(!selectedModelDetails&&!modelFiles.length)$("model-details").textContent="Search unavailable. Review the status above and try again.";
- }finally{if(root)root.setAttribute("aria-busy","false")}
+ }finally{if(requestId===searchRequestId&&root)root.setAttribute("aria-busy","false")}
 }
 async function startDirectUrlDownload(url){
  const reference=(url||$("hf-direct-url").value).trim();
- if(downloadInProgress){announceStatus("model-search-status","A model download is already active. Wait for it to finish or cancel it before starting another.");return}
+ if(downloadInProgress||downloadStartInFlight||downloadCancelInFlight){announceStatus("model-search-status","A model download is already active or starting. Wait for it to finish or cancel it before starting another.");return}
  if(!reference){announceStatus("model-search-status","Paste a direct Hugging Face .gguf URL first.");return}
+ downloadStartInFlight=true;showSelectedModel();
  announceStatus("model-search-status","Starting direct GGUF download…");
  try{
   const result=await api("/api/v1/models/download-url",{method:"POST",body:JSON.stringify({url:reference})});
   renderModelDownload(result.download);
  }catch(e){announceStatus("model-search-status","Direct GGUF download failed: "+e.message)}
+ finally{downloadStartInFlight=false;showSelectedModel()}
 }
 async function inspectModel(){
+ const requestId=++inspectRequestId;
  const reference=$("model-search").value.trim();
  if(/^https:\/\/huggingface\.co\//i.test(reference)){
   try{
@@ -76,6 +86,7 @@ async function inspectModel(){
   else {const selected=modelResults[Number($("model-results").value)];repoReference=selected&&selected.id||""}
   if(!repoReference)throw new Error("Paste a Hugging Face model URL or choose a search result.");
   const result=await api("/api/v1/models/details",{method:"POST",body:JSON.stringify({repo_id:repoReference})});
+  if(requestId!==inspectRequestId)return;
   const nextDetails=result&&result.details,nextFiles=result&&result.files;if(!nextDetails||typeof nextDetails!=="object"||typeof nextDetails.id!=="string"||!nextDetails.id||typeof nextDetails.access!=="string"||!Array.isArray(nextFiles)||nextFiles.some(file=>!file||typeof file.path!=="string"||!file.path||typeof file.revision!=="string"||(file.size!==null&&file.size!==undefined&&(!Number.isFinite(file.size)||file.size<0))||!file.suitability||typeof file.suitability!=="object"))throw new Error("The repository inspection returned malformed metadata or GGUF files. The previous inspection has been kept.");
   let selectedIndex=0;
   if(fileHint){selectedIndex=nextFiles.findIndex(file=>file.path===fileHint);if(selectedIndex<0)throw new Error("That GGUF path was not found in the repository's current file listing. The previous inspection has been kept; choose a listed file or inspect the repository page instead.");}
@@ -90,13 +101,14 @@ async function inspectModel(){
   announceStatus("model-search-status",modelFiles.length?("Repository "+(nextDetails.id||repoReference)+" inspected · "+modelFiles.length+" GGUF file(s) available."):("Repository "+(nextDetails.id||repoReference)+" inspected, but no GGUF files were found."));
   try{renderModelDownload(await api("/api/v1/models/download").then(x=>x.download))}catch(downloadError){announceStatus("model-download-status","Repository is ready, but the current download status could not be loaded: "+downloadError.message)}
  }catch(e){
+  if(requestId!==inspectRequestId)return;
   const retained=Boolean(selectedModelDetails||modelFiles.length);
   announceStatus("model-search-status","Repository inspection failed: "+e.message+(retained?" The previous successful inspection and GGUF selection remain available.":""));
- }finally{if(root)root.setAttribute("aria-busy","false")}
+ }finally{if(requestId===inspectRequestId&&root)root.setAttribute("aria-busy","false")}
 }
 function showSelectedModel(){const file=modelFiles[Number($("gguf-files").value)];if(!file){$("model-suitability").textContent="No GGUF files available.";$("model-download").disabled=true;$("model-download-help").textContent="Choose a repository and a GGUF file before downloading.";return}const fit=file.suitability;$("model-suitability").textContent=JSON.stringify(fit,null,2);const publicRepository=selectedModelDetails&&selectedModelDetails.access==="public";$("model-download").disabled=downloadInProgress||!publicRepository;$("model-download-help").textContent=downloadInProgress?"A model download is already active. Wait for it to finish or cancel it before starting another.":!publicRepository?"This repository is not public. The dashboard downloader only downloads public GGUF repositories.":"A GGUF file is selected from a public repository. You can start the download."}
-async function beginModelDownload(){if(downloadInProgress){announceStatus("model-download-status","A model download is already active. Wait for it to finish or cancel it before starting another.");return}try{const file=modelFiles[Number($("gguf-files").value)];if(!file||!selectedModelDetails)throw new Error("Inspect a repository and choose a GGUF file.");const result=await api("/api/v1/models/download",{method:"POST",body:JSON.stringify({repo_id:selectedModelDetails.id,path:file.path,revision:file.revision,size:file.size,sha256:file.sha256})});renderModelDownload(result.download)}catch(e){announceStatus("model-download-status",e.message)}}
-async function cancelModelDownload(){try{await api("/api/v1/models/cancel",{method:"POST",body:"{}"})}catch(e){announceStatus("model-download-status",e.message)}}
+async function beginModelDownload(){if(downloadInProgress||downloadStartInFlight||downloadCancelInFlight){announceStatus("model-download-status","A model download is already active or starting. Wait for it to finish or cancel it before starting another.");return}downloadStartInFlight=true;showSelectedModel();try{const file=modelFiles[Number($("gguf-files").value)];if(!file||!selectedModelDetails)throw new Error("Inspect a repository and choose a GGUF file.");const result=await api("/api/v1/models/download",{method:"POST",body:JSON.stringify({repo_id:selectedModelDetails.id,path:file.path,revision:file.revision,size:file.size,sha256:file.sha256})});renderModelDownload(result.download)}catch(e){announceStatus("model-download-status",e.message)}finally{downloadStartInFlight=false;showSelectedModel()}}
+async function cancelModelDownload(){if(downloadCancelInFlight||!downloadInProgress)return;downloadCancelInFlight=true;try{await api("/api/v1/models/cancel",{method:"POST",body:"{}"})}catch(e){announceStatus("model-download-status",e.message)}finally{downloadCancelInFlight=false}}
 const MODEL_PARAMETER_FIELDS={temperature:"model-param-temperature",top_p:"model-param-top-p",top_k:"model-param-top-k",repeat_penalty:"model-param-repeat-penalty",num_ctx:"model-param-num-ctx",num_predict:"model-param-num-predict",inference_timeout:"model-param-timeout"};
 let modelParametersBaseline=null,modelParametersSaving=false,modelParametersLoading=false;
 function readModelParameterEditor(){const values={};Object.entries(MODEL_PARAMETER_FIELDS).forEach(([key,id])=>{const value=$(id).value;if(value!=="")values[key]=Number(value)});return values}
