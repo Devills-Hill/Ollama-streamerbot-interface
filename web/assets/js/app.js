@@ -745,12 +745,18 @@ $("save-character-guidance").onclick=async()=>{
  let requestSubmitted=false;
  try{
   requestSubmitted=true;
-  const result=await api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes:{custom_instructions:submitted},reset_keys:[]})});
+  if(savedCharacterGuidance===null)throw new Error("The saved character-guidance baseline is unavailable. Refresh settings before saving.");
+  const result=await api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes:{custom_instructions:submitted},reset_keys:[],expected_values:{custom_instructions:{is_set:true,value:savedCharacterGuidance}}})});
   if(!result||result.saved!==true||!Array.isArray(result.changed_keys)||JSON.stringify([...result.changed_keys].sort())!==JSON.stringify(["custom_instructions"]))throw new Error("The server did not confirm that only the submitted character-guidance setting was saved.");
   savedCharacterGuidance=submitted;
   $("character-guidance-status").textContent=$("custom-instructions").value===submitted?"Character guidance saved.":"Submitted guidance saved; newer edits remain unsaved.";
  }catch(error){
-  if(requestSubmitted){
+  if(error.status===409){
+   try{
+    savedCharacterGuidance=await readBackSavedSetting("custom_instructions",value=>typeof value==="string");
+    characterGuidanceSaveError="Character guidance changed in another editor. The latest saved baseline was refreshed; your draft was preserved. Review before saving again.";
+   }catch(readError){savedCharacterGuidance=null;characterGuidanceSaveError="Character guidance changed in another editor, but the latest saved baseline could not be loaded. Your draft was preserved; refresh settings before saving."}
+  }else if(requestSubmitted){
    try{
     const canonical=await readBackSavedSetting("custom_instructions",value=>typeof value==="string");
     savedCharacterGuidance=canonical;
@@ -768,12 +774,18 @@ $("save-viewer-retention").onclick=async()=>{
  let requestSubmitted=false;
  try{
   requestSubmitted=true;
-  const result=await api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes:{viewer_memory_retention_days:submitted},reset_keys:[]})});
+  if(savedViewerRetention===null)throw new Error("The saved viewer-retention baseline is unavailable. Refresh settings before saving.");
+  const result=await api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes:{viewer_memory_retention_days:submitted},reset_keys:[],expected_values:{viewer_memory_retention_days:{is_set:true,value:savedViewerRetention}}})});
   if(!result||result.saved!==true||!Array.isArray(result.changed_keys)||JSON.stringify([...result.changed_keys].sort())!==JSON.stringify(["viewer_memory_retention_days"]))throw new Error("The server did not confirm that only the submitted viewer-retention setting was saved.");
   savedViewerRetention=submitted;
   $("viewer-retention-status").textContent=Number($("viewer-memory-retention").value)===submitted?"Viewer retention policy saved.":"Submitted policy saved; newer edits remain unsaved.";
  }catch(error){
-  if(requestSubmitted){
+  if(error.status===409){
+   try{
+    savedViewerRetention=await readBackSavedSetting("viewer_memory_retention_days",value=>Number.isInteger(value)&&value>=0&&value<=3650);
+    viewerRetentionSaveError="Viewer retention changed in another editor. The latest saved baseline was refreshed; your draft was preserved. Review before saving again.";
+   }catch(readError){savedViewerRetention=null;viewerRetentionSaveError="Viewer retention changed in another editor, but the latest saved baseline could not be loaded. Your draft was preserved; refresh settings before saving."}
+  }else if(requestSubmitted){
    try{
     const canonical=await readBackSavedSetting("viewer_memory_retention_days",value=>Number.isInteger(value)&&value>=0&&value<=3650);
     savedViewerRetention=canonical;
