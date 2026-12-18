@@ -1,5 +1,9 @@
 ## December 18, 2026
 
+- V1.2: diagnostic reports now explicitly label empty actionable-issue, recent-error, safe-event and warning sections as having no entries in the report. Wording avoids treating an empty section as a system-health guarantee. Cache key: `20261218-155`. Static source review only; validation remains deferred.
+
+## December 18, 2026
+
 - V1.2: improved the saved-character library empty state with explicit create/import next steps and a clarification that creating a reusable library entry does not replace the active character until it is explicitly loaded. Reused the existing create/import controls. Cache key: `20261218-154`. Static source review only; validation remains deferred.
 
 ## December 18, 2026
