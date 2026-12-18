@@ -1,3 +1,9 @@
+## 2026-12-18 — Configuration import uncertain-outcome reconciliation
+
+- Import UI now distinguishes failures before submission from uncertain responses after the apply request was sent.
+- An uncertain outcome triggers a canonical re-preview of the same package across settings, hardware, character profile and per-model parameters. Matching state is reported as reconciled without claiming a transaction acknowledgement or inventing the safety-checkpoint filename; affected editors are refreshed and backup history still requires inspection.
+- Remaining differences or failed read-back leave the outcome explicitly unknown and warn against blind retries. Cache key advanced to `20261218-199`. Static source review only; lost-response and operator acceptance remain deferred.
+
 ## 2026-12-18 — Configuration import preview conflict protection
 
 - Import previews now bind review and confirmation to an opaque SHA-256 fingerprint of the saved settings, hardware, character profile and per-model parameter snapshot.
