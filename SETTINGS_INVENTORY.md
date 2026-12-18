@@ -12,6 +12,8 @@ This document is the review reference for the dashboard's supported configuratio
 | `stream_url` | Streamer.bot | text | Stream → Connections; validated URL; reconnect required |
 | `stream_events_json` | Streamer.bot events | JSON string | Read-only in advanced inventory; managed by event subscription selectors |
 | `event_response_events_json` | Streamer.bot events | JSON string | Read-only in advanced inventory; managed by event reaction selectors |
+| `event_reaction_guidance_json` | Event reaction guidance | JSON string | Read-only in advanced inventory; managed by Stream → Events & reactions selectors and guidance editor |
+| `event_reaction_cooldowns_json` | Event reaction cooldowns | JSON string | Read-only in advanced inventory; managed by Stream → Events & reactions per-event cooldown editor |
 | `send_platform` | Chat output | enum | Stream → Connections; Twitch, YouTube or Kick |
 | `chat_output_enabled` | Permissions | boolean | Central permissions |
 | `inference_timeout` | Inference | number | Models & hardware → Hardware & inference settings; 5–120 seconds |
