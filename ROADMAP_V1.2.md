@@ -1,3 +1,5 @@
+> December 18, 2026 V1.2 contextual help and empty-state scope split: marked Advanced inventory tooltips and the four core operational empty-state areas complete, while explicitly retaining the broader canonical-editor tooltip and remaining profile/backup/analytics/maintenance empty-state work as open.
+
 > December 18, 2026 V1.2 search help discoverability: global settings search now indexes each Advanced inventory control's purpose, impact, practical change example and apply timing through its contextual label metadata, not just its raw key and label.
 
 > December 18, 2026 V1.2 Basic-mode documentation reconciliation: updated the older Basic-mode inventory paragraph to include the newly curated specialist Advanced workspaces, removing the previous partial list so the reference has one consistent current description.
@@ -231,10 +233,12 @@
   - [x] When or why a user would change it is now supplied as structured, category-specific guidance with practical examples on Advanced settings cards.
   - [x] Its impact (performance, VRAM/RAM, privacy, output, safety or behaviour) is now supplied as structured metadata and displayed on each Advanced settings card.
   - [x] Provide apply timing for all 48 supported settings in the Advanced inventory, distinguishing next inference/event/message, runtime reconnect, model selection and other apply boundaries.
-- [ ] Add contextual help/tooltips for technical terms and abbreviations.
+- [x] Advanced inventory setting labels provide contextual tooltips combining purpose, impact, practical example and apply timing.
+- [ ] Extend contextual tooltips to every canonical editor and technical term outside the Advanced inventory.
 - [x] Replace raw key-derived labels with human-readable names for all 48 supported settings in the Advanced inventory while retaining exact keys in the card detail for reference.
 - [ ] Add recommended defaults and explain what they optimise for; never imply recommendations are universal.
-- [ ] Standardise empty states so they explain why a list is empty and what the user can do next.
+- [x] Provide actionable empty states for model inventory/search, host GPU inventory, event subscriptions and diagnostics.
+- [ ] Extend the same empty-state pattern to remaining profile, backup, analytics and maintenance lists.
 
 ## 4. Save, apply and runtime state clarity
 
