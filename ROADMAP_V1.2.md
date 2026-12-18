@@ -1,3 +1,5 @@
+> December 18, 2026 V1.2 settings terminology correction: corrected the Advanced inventory descriptions for owner-written character guidance and the legacy `num_ctx` model-suitability target. The latter now explicitly distinguishes its compatibility/search purpose from actual llama.cpp context capacity. Updated the settings inventory reference; universal help-text coverage remains open. Static source review only.
+
 > December 18, 2026 V1.2 mobile navigation refinement: increased narrow-screen navigation label sizing, set workspace destinations to a 44px minimum touch target, and expanded the scrollable navigation area. Updated the stylesheet cache key. This implements the navigation-specific responsive improvement; full responsive acceptance across every workspace remains deferred.
 
 > December 18, 2026 V1.2 response latency precision: resolve the active llama.cpp model before starting the inference timer, so the dashboard's latency excludes the separate model-list discovery request and measures the model completion call. Static source review only.
