@@ -517,3 +517,6 @@ button:disabled{transform:none}
  #dashboard>.tabs .system-nav-group>span{font-size:.7rem;line-height:1.35;letter-spacing:.055em}
  #dashboard>.tabs .system-nav-group>button{min-height:44px;padding:8px 7px;font-size:.78rem;line-height:1.3;overflow-wrap:anywhere}
 }
+
+/* Advanced inventory category-level reset action. */
+.settings-group-reset{display:block;min-height:34px;margin:0 0 12px;padding:7px 10px;font-size:.78rem}
