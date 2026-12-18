@@ -2702,53 +2702,56 @@ class Handler(BaseHTTPRequestHandler):
                 action = payload["action"]
                 validator = lambda candidate: validate_settings(candidate, current_settings={})
                 if action == "template" and set(payload) == {"action", "name"}:
-                    template = BUILTIN_PROFILE_TEMPLATES.get(payload["name"])
-                    if template is None:
-                        raise ValueError("Unknown built-in profile template.")
-                    current_hardware = read_hardware_settings(DATA_DIR)
-                    result = create_profile(
-                        DATA_DIR, payload["name"], template["settings"], validator,
-                        hardware_settings=template_hardware_settings(payload["name"], current_hardware),
-                        hardware_validator=validate_hardware_for_selected_model,
-                        character_profile=read_character_profile(DATA_DIR),
-                        character_validator=validate_character_profile,
-                        model_parameters=export_all_model_parameters(DATA_DIR),
-                        model_parameters_validator=validate_model_parameter_bundle,
-                    )
-                    self.send_json(201, {"profile": result})
-                    return
+                    with SETTINGS_LOCK:
+                        template = BUILTIN_PROFILE_TEMPLATES.get(payload["name"])
+                        if template is None:
+                            raise ValueError("Unknown built-in profile template.")
+                        current_hardware = read_hardware_settings(DATA_DIR)
+                        result = create_profile(
+                            DATA_DIR, payload["name"], template["settings"], validator,
+                            hardware_settings=template_hardware_settings(payload["name"], current_hardware),
+                            hardware_validator=validate_hardware_for_selected_model,
+                            character_profile=read_character_profile(DATA_DIR),
+                            character_validator=validate_character_profile,
+                            model_parameters=export_all_model_parameters(DATA_DIR),
+                            model_parameters_validator=validate_model_parameter_bundle,
+                        )
+                        self.send_json(201, {"profile": result})
+                        return
                 if action == "create" and set(payload) == {"action", "name"}:
-                    current = safe_settings()
-                    profile_settings = {key: value for key, value in current.items() if key in PROFILE_FIELDS}
-                    result = create_profile(
-                        DATA_DIR, payload["name"], profile_settings, validator,
-                        hardware_settings=read_hardware_settings(DATA_DIR),
-                        hardware_validator=validate_hardware_for_selected_model,
-                        character_profile=read_character_profile(DATA_DIR),
-                        character_validator=validate_character_profile,
-                        model_parameters=export_all_model_parameters(DATA_DIR),
-                        model_parameters_validator=validate_model_parameter_bundle,
-                    )
-                    self.send_json(201, {"profile": result})
-                    return
+                    with SETTINGS_LOCK:
+                        current = safe_settings()
+                        profile_settings = {key: value for key, value in current.items() if key in PROFILE_FIELDS}
+                        result = create_profile(
+                            DATA_DIR, payload["name"], profile_settings, validator,
+                            hardware_settings=read_hardware_settings(DATA_DIR),
+                            hardware_validator=validate_hardware_for_selected_model,
+                            character_profile=read_character_profile(DATA_DIR),
+                            character_validator=validate_character_profile,
+                            model_parameters=export_all_model_parameters(DATA_DIR),
+                            model_parameters_validator=validate_model_parameter_bundle,
+                        )
+                        self.send_json(201, {"profile": result})
+                        return
                 if action == "import" and set(payload) == {"action", "profile"}:
-                    imported = payload["profile"]
-                    if not isinstance(imported, dict) or not {"name", "settings"} <= set(imported) or set(imported) - {"name", "settings", "hardware", "character_profile", "model_parameters"}:
-                        raise ValueError("Import requires profile name/settings and optional hardware/character profile.")
-                    hardware = imported.get("hardware", read_hardware_settings(DATA_DIR))
-                    character = imported.get("character_profile", read_character_profile(DATA_DIR))
-                    model_parameters = imported.get("model_parameters", export_all_model_parameters(DATA_DIR))
-                    result = create_profile(
-                        DATA_DIR, imported["name"], imported["settings"], validator,
-                        hardware_settings=hardware,
-                        hardware_validator=validate_hardware_for_selected_model,
-                        character_profile=character,
-                        character_validator=validate_character_profile,
-                        model_parameters=model_parameters,
-                        model_parameters_validator=validate_model_parameter_bundle,
-                    )
-                    self.send_json(201, {"profile": result})
-                    return
+                    with SETTINGS_LOCK:
+                        imported = payload["profile"]
+                        if not isinstance(imported, dict) or not {"name", "settings"} <= set(imported) or set(imported) - {"name", "settings", "hardware", "character_profile", "model_parameters"}:
+                            raise ValueError("Import requires profile name/settings and optional hardware/character profile.")
+                        hardware = imported.get("hardware", read_hardware_settings(DATA_DIR))
+                        character = imported.get("character_profile", read_character_profile(DATA_DIR))
+                        model_parameters = imported.get("model_parameters", export_all_model_parameters(DATA_DIR))
+                        result = create_profile(
+                            DATA_DIR, imported["name"], imported["settings"], validator,
+                            hardware_settings=hardware,
+                            hardware_validator=validate_hardware_for_selected_model,
+                            character_profile=character,
+                            character_validator=validate_character_profile,
+                            model_parameters=model_parameters,
+                            model_parameters_validator=validate_model_parameter_bundle,
+                        )
+                        self.send_json(201, {"profile": result})
+                        return
                 if action in {"update", "duplicate", "preview", "apply", "export", "delete"}:
                     profile_id = payload.get("profile_id")
                     profile = read_profile(DATA_DIR, profile_id)
