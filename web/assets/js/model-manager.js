@@ -15,6 +15,7 @@ window.LocalCastModelManager = (() => {
  let modelFilesRequestId = 0;
  let modelFilesRefreshing = false;
  let modelSelectionSaving = false;
+ let modelSelectionBaseline = null;
  let modelSelectionPriorDisabled = null;
  let modelFilesRefreshPending = false;
  let partialDownloadsRequestId = 0;
@@ -295,11 +296,11 @@ async function refreshModelFiles({duringMutation=false}={}){
   if(!result||!Array.isArray(result.models)||result.models.some(model=>!model||typeof model.path!=="string"||!model.path||!Number.isFinite(model.size)||model.size<0)||(result.selection!==null&&result.selection!==undefined&&typeof result.selection!=="string"))throw new Error("The downloaded-model inventory response has an invalid shape.");
   const select=$("model-library"),previous=select.value,fragment=document.createDocumentFragment(),fallback=document.createElement("option");fallback.value="";fallback.textContent="Use MODEL_FILE from .env";fragment.appendChild(fallback);
   result.models.forEach(model=>{const option=document.createElement("option");option.value=model.path;option.textContent=model.path+" · "+(model.size/1073741824).toFixed(2)+" GiB";fragment.appendChild(option)});
-  select.replaceChildren(fragment);select.value=result.selection||((result.models.some(model=>model.path===previous))?previous:"");
+  select.replaceChildren(fragment);modelSelectionBaseline=result.selection||"";select.value=result.selection||((result.models.some(model=>model.path===previous))?previous:"");
   announceStatus("model-selection-status",select.value?(result.selection===select.value?"Selected for next startup: "+select.value:"Unsaved selection in the model picker: "+select.value+". Click Set as active model to save it."):result.models.length?"No dashboard selection. docker-up.sh will use MODEL_FILE from .env.":"No downloaded GGUF model files found. Search a public repository or enter a direct GGUF URL above; downloads are stored in the models volume.");
   if(result.selection&&!Array.from(select.options).some(option=>option.value===result.selection))$("model-selection-status").textContent+="\nThe saved selection is not currently present in the models volume; choose another file or clear the selection.";
   return true;
- }catch(e){if(requestId===modelFilesRequestId)announceStatus("model-selection-status","Could not refresh downloaded models: "+e.message+" The previous model inventory and selection remain displayed.");return false}
+ }catch(e){if(requestId===modelFilesRequestId){modelSelectionBaseline=null;announceStatus("model-selection-status","Could not refresh downloaded models: "+e.message+" The previous model inventory and selection remain displayed, but the saved selection is no longer verified. Refresh before saving or removing a model.");}return false}
  finally{if(requestId===modelFilesRequestId){modelFilesRefreshing=false;renderModelSelectionBusy()}}
 }
 async function removeModel(path,confirmation){
@@ -308,11 +309,28 @@ async function removeModel(path,confirmation){
  if(!Array.from($("model-library").options).some(option=>option.value===path))throw new Error("The selected model is no longer in the refreshed inventory. Refresh the list before removing anything.");
  modelSelectionSaving=true;renderModelSelectionBusy();
  try{
-  const result=await api("/api/v1/models/remove",{method:"POST",body:JSON.stringify({path,confirmation})});
-  if(!result||result.removed!==true||result.path!==path)throw new Error("The server did not confirm removal of the exact selected model path. Refresh the model list before retrying.");
-  announceStatus("model-selection-status","Removed "+path+". Refreshing the downloaded model inventory…");
-  await refreshModelFiles({duringMutation:true});
-  return true;
+  let requestSubmitted=false,removeConfirmed=false;
+  try{
+   requestSubmitted=true;
+   const result=await api("/api/v1/models/remove",{method:"POST",body:JSON.stringify({path,confirmation})});
+   if(!result||result.removed!==true||result.path!==path)throw new Error("The server did not confirm removal of the exact selected model path.");
+   removeConfirmed=true;
+   announceStatus("model-selection-status","Removed "+path+". Refreshing the downloaded model inventory…");
+   const refreshed=await refreshModelFiles({duringMutation:true});
+   if(!refreshed)announceStatus("model-selection-status","Removal of "+path+" was confirmed, but the model inventory refresh failed. Refresh before further model changes.");
+   return true;
+  }catch(error){
+   if(removeConfirmed)throw error;
+   if(!requestSubmitted)throw error;
+   announceStatus("model-selection-status","Model removal acknowledgement is uncertain. Reading back the downloaded-model inventory before advising a retry…");
+   const refreshed=await refreshModelFiles({duringMutation:true});
+   if(!refreshed){modelSelectionBaseline=null;announceStatus("model-selection-status","Removal outcome remains unknown: "+error.message+" The inventory could not be verified. Do not retry until a successful refresh confirms whether "+path+" remains.");return false}
+   const stillPresent=Array.from($("model-library").options).some(option=>option.value===path);
+   announceStatus("model-selection-status",stillPresent
+    ?"Removal was submitted but canonical inventory still contains "+path+". The saved selection was refreshed; inspect the inventory before retrying."
+    :"Removal acknowledgement was not confirmed, but canonical inventory no longer contains "+path+". The file is absent from the current inventory.");
+   return !stillPresent;
+  }
  }finally{
   modelSelectionSaving=false;renderModelSelectionBusy();
   if(modelFilesRefreshPending){modelFilesRefreshPending=false;void refreshModelFiles()}
@@ -320,14 +338,31 @@ async function removeModel(path,confirmation){
 }
 async function setActiveModel(){
  if(modelSelectionSaving||modelFilesRefreshing)return;
+ if(modelSelectionBaseline===null){announceStatus("model-selection-status","The saved model selection is not verified. Refresh the downloaded-model inventory before saving a selection.");return}
  const submittedPath=$("model-library").value;
+ if(submittedPath&& !Array.from($("model-library").options).some(option=>option.value===submittedPath)){announceStatus("model-selection-status","The selected GGUF is no longer in the verified inventory. Refresh before saving.");return}
  modelSelectionSaving=true;renderModelSelectionBusy();
+ let requestSubmitted=false,selectionConfirmed=false;
  try{
+  requestSubmitted=true;
   const result=await api("/api/v1/models/select",{method:"POST",body:JSON.stringify({path:submittedPath})});
-  if(!result||((result.selection||"")!==submittedPath))throw new Error("The server did not confirm the requested model selection. Refresh the model list before retrying.");
+  if(!result||((result.selection||"")!==submittedPath))throw new Error("The server response did not confirm the requested model selection.");
+  selectionConfirmed=true;modelSelectionBaseline=submittedPath;
   announceStatus("model-selection-status",result.selection?"Selected for next startup: "+result.selection+"\nRun bash docker-up.sh to load it. The current model is not interrupted.":"Selection cleared. The next startup will use MODEL_FILE from .env.");
-  await refreshModelParameters();
- }catch(e){announceStatus("model-selection-status","Could not confirm model selection: "+e.message+" The existing active model has not been restarted.")}
+  const parametersRefreshed=await refreshModelParameters();
+  if(parametersRefreshed===false)announceStatus("model-selection-status","The model selection was saved for next startup, but model-specific overrides could not be refreshed. The currently running model was not restarted.");
+ }catch(error){
+  if(selectionConfirmed){announceStatus("model-selection-status","The model selection was saved for next startup, but a follow-up refresh failed: "+error.message+". The currently running model was not restarted.");return}
+  if(!requestSubmitted){announceStatus("model-selection-status","Model selection was not submitted: "+error.message);return}
+  announceStatus("model-selection-status","Model selection acknowledgement is uncertain. Reading back the canonical selection before advising a retry…");
+  modelSelectionBaseline=null;
+  const refreshed=await refreshModelFiles({duringMutation:true});
+  if(!refreshed||modelSelectionBaseline===null){modelSelectionBaseline=null;announceStatus("model-selection-status","Model selection outcome remains unknown: "+error.message+" Canonical read-back failed. Do not retry until a successful inventory refresh verifies the saved selection.");return}
+  const matches=modelSelectionBaseline===submittedPath;
+  announceStatus("model-selection-status",matches
+   ?"The selection acknowledgement was not confirmed, but canonical read-back matches the requested next-startup model: "+(submittedPath||"MODEL_FILE from .env")+". The running model was not restarted."
+   :"The selection was submitted, but canonical read-back differs from the requested value. The saved selection is now verified as "+(modelSelectionBaseline||"MODEL_FILE from .env")+". Review before retrying; the running model was not restarted.");
+ }
  finally{
   modelSelectionSaving=false;renderModelSelectionBusy();
   if(modelFilesRefreshPending){modelFilesRefreshPending=false;void refreshModelFiles()}
