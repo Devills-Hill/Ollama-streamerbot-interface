@@ -571,12 +571,17 @@ $("model-id-save").onclick=async()=>{
  const submitted=$("model-id").value.trim();
  if(submitted.length>200){updateModelIdentifierState("Model identifier must be 200 characters or fewer.");return}
  modelIdentifierSaveError="";modelIdentifierSaving=true;updateModelIdentifierState();
+ let saveRequestSubmitted=false;
  try{
+  saveRequestSubmitted=true;
   const result=await api("/api/v1/settings",{method:"POST",body:JSON.stringify({model:submitted})});
   if(!result||result.saved!==true||!result.settings||result.settings.model!==submitted)throw new Error("The server did not confirm the requested model identifier.");
   savedModelIdentifier=submitted;
   updateModelIdentifierState($("model-id").value.trim()===submitted?"Saved model identifier. The selected GGUF remains managed above.":"Saved the submitted identifier; newer edits remain unsaved.");
- }catch(error){modelIdentifierSaveError="Could not confirm model identifier save: "+error.message+" Your edit was retained."}
+ }catch(error){
+  if(saveRequestSubmitted){savedModelIdentifier=null;modelIdentifierSaveError="Model identifier save is unconfirmed: "+error.message+" The server may have stored the submitted value. Your edit was retained, but its saved baseline is unknown; refresh saved settings before editing or retrying."}
+  else modelIdentifierSaveError="Model identifier save was not submitted: "+error.message+" Your edit and previously verified saved value were retained.";
+ }
  finally{modelIdentifierSaving=false;updateModelIdentifierState()}
 };
 $("inference-timeout").addEventListener("input",()=>{inferenceTimeoutSaveError="";updateInferenceTimeoutState()});
@@ -585,12 +590,17 @@ $("inference-timeout-save").onclick=async()=>{
  const submitted=Number($("inference-timeout").value);
  if(!Number.isInteger(submitted)||submitted<5||submitted>120){updateInferenceTimeoutState("Inference timeout must be a whole number from 5 to 120 seconds.");return}
  inferenceTimeoutSaveError="";inferenceTimeoutSaving=true;updateInferenceTimeoutState();
+ let saveRequestSubmitted=false;
  try{
+  saveRequestSubmitted=true;
   const result=await api("/api/v1/settings",{method:"POST",body:JSON.stringify({inference_timeout:submitted})});
   if(!result||result.saved!==true||!result.settings||result.settings.inference_timeout!==submitted)throw new Error("The server did not confirm the requested inference timeout.");
   savedInferenceTimeout=submitted;
   updateInferenceTimeoutState(Number($("inference-timeout").value)===submitted?"Saved. The new timeout applies to subsequent inference requests; no service restart is required.":"Saved the submitted timeout; newer edits remain unsaved.");
- }catch(error){inferenceTimeoutSaveError="Could not confirm inference timeout save: "+error.message+" Your edit was retained."}
+ }catch(error){
+  if(saveRequestSubmitted){savedInferenceTimeout=null;inferenceTimeoutSaveError="Inference timeout save is unconfirmed: "+error.message+" The server may have stored the submitted value. Your edit was retained, but its saved baseline is unknown; refresh saved settings before editing or retrying."}
+  else inferenceTimeoutSaveError="Inference timeout save was not submitted: "+error.message+" Your edit and previously verified saved value were retained.";
+ }
  finally{inferenceTimeoutSaving=false;updateInferenceTimeoutState()}
 };
 
