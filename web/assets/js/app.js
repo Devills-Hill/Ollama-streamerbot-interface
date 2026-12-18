@@ -1108,7 +1108,7 @@ async function refreshObsConfig({discard=false}={}){
 }
 $("obs-config-refresh").onclick=()=>refreshObsConfig();
 $("obs-config-save").onclick=async()=>{
- const button=$("obs-config-save");button.disabled=true;
+ const button=$("obs-config-save");button.disabled=true;button.dataset.saving="true";
  const host=$("obs-websocket-host").value.trim();
  const port=Number($("obs-websocket-port").value);
  if(!Number.isInteger(port)||port<1||port>65535){announceStatus("obs-config-status","OBS port must be a whole number from 1 to 65535.");updateObsConfigEditState();return}
@@ -1128,7 +1128,7 @@ $("obs-config-save").onclick=async()=>{
  }catch(error){
   const progress=hostPortSaved?(credentialSaved?"OBS settings were saved, but reconciliation or read-back failed.":"OBS host and port were saved, but the password step did not complete."):"No OBS host/port changes were confirmed saved.";
   announceStatus("obs-config-status",progress+" "+error.message+" Review the fields and refresh saved settings before retrying.");
- }finally{button.disabled=false;updateObsConfigEditState()}
+ }finally{button.dataset.saving="false";button.disabled=false;updateObsConfigEditState()}
 };
 $("obs-config-clear").onclick=async()=>{
  if(!await window.LocalCastUI.confirmAction("Clear the saved OBS WebSocket password? OBS authentication may then fail if a password is required."))return;
@@ -1169,7 +1169,8 @@ function pendingConfigurationEditorEdits(){
  add("Advanced settings",pendingAdvancedSettingChanges().length>0);
  add("Per-model inference overrides",window.LocalCastModelManager.hasPendingEdits());
  add("Automatic backup schedule",backupScheduleDirty());
- add("An editor save is still in progress",modelIdentifierSaving||inferenceTimeoutSaving||personalitySaveBusy||streamEventSaveBusy||streamBehaviourSaveBusy||actionSettingsSaveBusy||profileOperationBusy||backupScheduleLoading||backupScheduleSaving||advancedSettingsSaving);
+ const activeSaveButtons=Array.from(document.querySelectorAll("[data-saving='true']"));
+ add("An editor save is still in progress",activeSaveButtons.length>0||modelIdentifierSaving||inferenceTimeoutSaving||personalitySaveBusy||streamEventSaveBusy||streamBehaviourSaveBusy||actionSettingsSaveBusy||profileOperationBusy||backupScheduleLoading||backupScheduleSaving||advancedSettingsSaving);
  return pending;
 }
 async function previewConfigImport(){
