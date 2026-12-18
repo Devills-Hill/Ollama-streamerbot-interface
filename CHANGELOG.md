@@ -1,5 +1,7 @@
 ## 2026-12-19 — Configuration transfer draft tracking
 
+- V1.2: Saved-profile inventory and individual profile reads now share `SETTINGS_LOCK` with profile mutations. The inventory's profile metadata and active marker are read as one consistent generation, and profile detail reads cannot race with edits or deletion.
+
 - V1.2: Configuration JSON export now holds the shared application-data snapshot lock while reading all four exported domains (settings, hardware, character profile and per-model parameters). Concurrent configuration writes/imports can no longer yield a mixed-generation export; secret filtering and read-only behaviour are unchanged.
 
 - V1.2: Saved configuration-profile export and preview now take a stable canonical read under `SETTINGS_LOCK`. Export copies one profile revision; preview captures the profile and all current configuration domains from one serialized generation, avoiding mixed/stale snapshots during concurrent profile edits or settings saves.
