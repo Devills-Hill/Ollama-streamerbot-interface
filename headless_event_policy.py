@@ -96,27 +96,32 @@ def event_context_from_data(data: dict | None, event_type: str = "") -> str:
     event_name = re.sub(r"[^a-z0-9]", "", str(event_type).casefold())
     if any(token in event_name for token in ("ban", "timeout", "unban", "moderation")):
         def find_value(keys: tuple[str, ...]) -> str:
-            wanted = {re.sub(r"[^a-z0-9]", "", key.casefold()) for key in keys}
-            found = ""
-            def search(item: object, depth: int = 0) -> None:
-                nonlocal found
-                if found or depth > 2:
-                    return
-                if isinstance(item, dict):
-                    for key, value in item.items():
-                        normalized = re.sub(r"[^a-z0-9]", "", str(key).casefold())
-                        if normalized in wanted and isinstance(value, (str, int)) and not isinstance(value, bool):
-                            candidate = clean_value(value)
-                            if candidate:
-                                found = candidate
-                                return
-                        if isinstance(value, (dict, list)):
+            # Search each alias across the complete bounded payload in priority
+            # order, so an earlier generic userName cannot beat targetUserName.
+            for alias in keys:
+                wanted = re.sub(r"[^a-z0-9]", "", alias.casefold())
+                found = ""
+                def search(item: object, depth: int = 0) -> None:
+                    nonlocal found
+                    if found or depth > 2:
+                        return
+                    if isinstance(item, dict):
+                        for key, value in item.items():
+                            normalized = re.sub(r"[^a-z0-9]", "", str(key).casefold())
+                            if normalized == wanted and isinstance(value, (str, int)) and not isinstance(value, bool):
+                                candidate = clean_value(value)
+                                if candidate:
+                                    found = candidate
+                                    return
+                            if isinstance(value, (dict, list)):
+                                search(value, depth + 1)
+                    elif isinstance(item, list):
+                        for value in item[:5]:
                             search(value, depth + 1)
-                elif isinstance(item, list):
-                    for value in item[:5]:
-                        search(value, depth + 1)
-            search(data)
-            return found
+                search(data)
+                if found:
+                    return found
+            return ""
 
         target = find_value((
             "bannedUserName", "bannedUsername", "targetUserName", "targetUsername",
