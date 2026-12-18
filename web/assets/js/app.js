@@ -265,12 +265,12 @@ $("update-backup").onclick=async()=>{
  try{const result=await api("/api/v1/update/prepare",{method:"POST",body:JSON.stringify({confirmation})});announceStatus("update-status","Verified pre-update backup created: "+result.checkpoint.filename);await refreshUpdateStatus();await refreshBackups()}
  catch(error){announceStatus("update-status","Pre-update backup failed: "+error.message)}
 };
-let savedAnalyticsEnabled=null,analyticsLoading=false,analyticsSaving=false;
+let savedAnalyticsEnabled=null,analyticsLoading=false,analyticsSaving=false,analyticsDeleting=false;
 async function refreshAnalytics(){
- if(analyticsSaving)return false;
+ if(analyticsSaving||analyticsDeleting)return false;
  const panel=$("system-usage-and-performance-analytics"),periodControl=$("analytics-period"),refreshButton=$("analytics-refresh"),enabledControl=$("analytics-enabled");
  analyticsLoading=true;enabledControl.disabled=true;
- panel?.setAttribute("aria-busy","true");if(periodControl)periodControl.disabled=true;if(refreshButton)refreshButton.disabled=true;
+ panel?.setAttribute("aria-busy","true");if(periodControl)periodControl.disabled=true;if(refreshButton)refreshButton.disabled=true;const deleteButton=$("analytics-delete");if(deleteButton)deleteButton.disabled=true;
  announceStatus("analytics-status","Loading aggregate analytics…");
  try{
   const period=Number(periodControl?.value||14);const result=await api("/api/v1/analytics?days="+period);if(!result||!result.totals||typeof result.totals!=="object"||Array.isArray(result.totals)||!Array.isArray(result.daily)||result.daily.some(day=>!day||typeof day!=="object"||typeof day.date!=="string"))throw new Error("The analytics response has an invalid shape.");const t=result.totals;const root=$("analytics-totals"),fragment=document.createDocumentFragment();
@@ -303,8 +303,8 @@ async function refreshAnalytics(){
    :"Analytics unavailable: "+error.message);
   return false;
  }finally{
-  analyticsLoading=false;enabledControl.disabled=false;
-  panel?.setAttribute("aria-busy","false");if(periodControl)periodControl.disabled=false;if(refreshButton)refreshButton.disabled=false;
+  analyticsLoading=false;enabledControl.disabled=analyticsDeleting;
+  panel?.setAttribute("aria-busy",analyticsDeleting?"true":"false");if(periodControl)periodControl.disabled=analyticsDeleting;if(refreshButton)refreshButton.disabled=analyticsDeleting;if(deleteButton)deleteButton.disabled=analyticsDeleting;
  }
 }
 $("analytics-refresh").onclick=refreshAnalytics;
@@ -319,7 +319,7 @@ $("analytics-export").onclick=()=>{
 };
 $("analytics-enabled").onchange=async()=>{
  const control=$("analytics-enabled"),submitted=control.checked;
- if(analyticsSaving||analyticsLoading){if(savedAnalyticsEnabled!==null)control.checked=savedAnalyticsEnabled;return}
+ if(analyticsSaving||analyticsLoading||analyticsDeleting){if(savedAnalyticsEnabled!==null)control.checked=savedAnalyticsEnabled;return}
  analyticsSaving=true;control.dataset.saving="true";control.disabled=true;
  try{
   const result=await api("/api/v1/settings",{method:"POST",body:JSON.stringify({usage_analytics_enabled:submitted})});
@@ -332,10 +332,26 @@ $("analytics-enabled").onchange=async()=>{
  }finally{analyticsSaving=false;control.dataset.saving="false";control.disabled=false}
 };
 $("analytics-delete").onclick=async()=>{
+ if(analyticsDeleting||analyticsLoading||analyticsSaving)return;
  const confirmation=window.prompt("Type DELETE ANALYTICS to permanently delete the stored aggregate history.");
  if(confirmation!=="DELETE ANALYTICS")return;
- try{await api("/api/v1/analytics",{method:"POST",body:JSON.stringify({action:"delete",confirmation})});announceStatus("analytics-status","Analytics history deleted.");await refreshAnalytics()}
- catch(error){announceStatus("analytics-status","Could not delete analytics history: "+error.message)}
+ analyticsDeleting=true;
+ const panel=$("system-usage-and-performance-analytics"),enabledControl=$("analytics-enabled"),periodControl=$("analytics-period"),refreshButton=$("analytics-refresh"),deleteButton=$("analytics-delete");
+ panel?.setAttribute("aria-busy","true");
+ [enabledControl,periodControl,refreshButton,deleteButton].forEach(control=>{if(control)control.disabled=true});
+ announceStatus("analytics-status","Deleting aggregate analytics history…");
+ let deleted=false;
+ try{
+  await api("/api/v1/analytics",{method:"POST",body:JSON.stringify({action:"delete",confirmation})});
+  deleted=true;
+  announceStatus("analytics-status","Analytics history deleted. Refreshing the report…");
+ }catch(error){announceStatus("analytics-status","Could not delete analytics history: "+error.message)}
+ finally{
+  analyticsDeleting=false;
+  panel?.setAttribute("aria-busy","false");
+  [enabledControl,periodControl,refreshButton,deleteButton].forEach(control=>{if(control)control.disabled=false});
+ }
+ if(deleted)await refreshAnalytics();
 };
 
 function formatDiscoveredEntries(result,field,label){if(!result||result.status!=="ok")return label+" unavailable. "+(result?.error||"Connect to Streamer.bot and refresh capabilities.");const entries=Array.isArray(result[field])?result[field]:[];if(!entries.length)return "0 "+label.toLowerCase()+" discovered.";const heading=entries.length+" "+label.toLowerCase()+" discovered.";return heading+"\\n\\n"+entries.map((item,index)=>{const title=item.name||item.eventName||item.id||("Entry "+(index+1));return title+"\\n"+JSON.stringify(item,null,2)}).join("\\n\\n").slice(0,60000)}
