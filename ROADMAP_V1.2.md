@@ -1,3 +1,5 @@
+> December 18, 2026 V1.2 configuration lifecycle scope: recorded the existing configuration overview's saved/pending/desired/applied/running distinctions; per-setting Advanced inventory resets; and layered unsaved-draft protections (workspace navigation, import blocking and browser exit). Broader per-setting applied-value comparisons, page/group resets and concurrent-save audit remain open.
+
 > December 18, 2026 V1.2 contextual help and empty-state scope split: marked Advanced inventory tooltips and the four core operational empty-state areas complete, while explicitly retaining the broader canonical-editor tooltip and remaining profile/backup/analytics/maintenance empty-state work as open.
 
 > December 18, 2026 V1.2 search help discoverability: global settings search now indexes each Advanced inventory control's purpose, impact, practical change example and apply timing through its contextual label metadata, not just its raw key and label.
@@ -242,16 +244,18 @@
 
 ## 4. Save, apply and runtime state clarity
 
-- [ ] Establish a consistent distinction between saved, pending, applied and currently running configuration.
-- [ ] Show the difference between the current applied value and a newly saved/pending value when relevant.
+- [x] Configuration overview separates the saved configuration/profile, unsaved editor drafts, hardware desired-versus-applied state and current runtime state shown on the live dashboard.
+- [ ] Extend applied-versus-saved value comparison beyond hardware to every setting whose saved value is not yet consumed by the running service.
 - [x] Advanced settings inventory identifies the exact affected service for restart-required settings (chatbot runtime versus llama.cpp inference service), rather than showing a generic restart warning.
 - [ ] Extend the same explicit service-level restart/recreation guidance to every canonical settings editor.
 - [ ] Make apply/restart behaviour predictable and automatic where safe; ask for confirmation only when an operation is disruptive or risks interrupting a live stream.
 - [ ] Provide consistent save success/failure feedback on every settings page.
 - [x] Add dirty-state protection and truthful partial-save reporting to the OBS connection editor; password preservation and test-without-save behaviour are explicit. Remaining editors still need the same audit.
 - [x] Warn before navigating away from unsaved changes; preserve drafts when the user confirms navigation.
-- [ ] Prevent accidental overwrites when multiple settings areas are edited; preserve canonical setting ownership.
-- [ ] Provide per-setting reset-to-default and safe page/group reset where appropriate, with confirmation for destructive resets.
+- [x] Block configuration import while editor drafts are pending, warn before leaving a workspace with unsaved drafts, and warn before browser reload/close for tracked drafts or in-progress saves. Canonical settings ownership remains one-editor-per-key.
+- [ ] Audit submitted-snapshot and concurrent-save protection across every canonical editor.
+- [x] Provide per-setting reset-to-runtime-default in the Advanced inventory with pending-reset feedback and save confirmation through the normal bulk-save response.
+- [ ] Add safe page/group reset where appropriate, with explicit confirmation for destructive or broad resets.
 - [ ] Make failure states explain whether data was saved even if applying it failed.
 
 ## 5. Overview dashboard redesign
