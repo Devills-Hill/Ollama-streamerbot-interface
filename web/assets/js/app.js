@@ -1048,8 +1048,8 @@ $("viewer-delete").onclick=async()=>{
 const streamEventSettingIds=["stream-events-json","event-response-events-json","event-reaction-guidance-json","event-reaction-cooldowns-json"];
 let savedStreamEventSettings=null;
 let savedStreamBehaviourSettings=null;
-let streamEventSaveBusy=false;
-let streamBehaviourSaveBusy=false;
+let streamEventSaveBusy=false,streamEventSaveError="";
+let streamBehaviourSaveBusy=false,streamBehaviourSaveError="";
 function currentStreamEventSettings(){
  const snapshot={};
  for(const id of streamEventSettingIds)snapshot[id]=$(id).value|| (id==="event-reaction-cooldowns-json"?"{}":"{}");
@@ -1071,25 +1071,25 @@ function updateStreamEventSaveState(message){
  const dirty=savedStreamEventSettings!==null&&currentStreamEventSettings()!==savedStreamEventSettings;
  const button=$("save-streamerbot-event-settings"),status=$("event-settings-save-status");
  button.disabled=!dirty||streamEventSaveBusy;
- if(status)status.textContent=message||(dirty?"Unsaved event subscription or reaction changes.":savedStreamEventSettings===null?"Event settings have not loaded yet.":"Event subscriptions and reactions saved.");
+ if(status)status.textContent=message||streamEventSaveError||(dirty?"Unsaved event subscription or reaction changes.":savedStreamEventSettings===null?"Event settings have not loaded yet.":"Event subscriptions and reactions saved.");
 }
 function updateStreamBehaviourSaveState(message){
  const dirty=savedStreamBehaviourSettings!==null&&currentStreamBehaviourSettings()!==savedStreamBehaviourSettings;
  const button=$("save-stream-behaviour"),status=$("stream-behaviour-save-status");
  button.disabled=!dirty||streamBehaviourSaveBusy;
- if(status)status.textContent=message||(dirty?"Unsaved stream safeguard or proactive behaviour changes.":savedStreamBehaviourSettings===null?"Stream behaviour settings have not loaded yet.":"Stream safeguards and proactive limits saved.");
+ if(status)status.textContent=message||streamBehaviourSaveError||(dirty?"Unsaved stream safeguard or proactive behaviour changes.":savedStreamBehaviourSettings===null?"Stream behaviour settings have not loaded yet.":"Stream safeguards and proactive limits saved.");
 }
-document.addEventListener("localcast-event-settings-changed",()=>updateStreamEventSaveState());
+document.addEventListener("localcast-event-settings-changed",()=>{streamEventSaveError="";updateStreamEventSaveState()});
 for(const id of ["deduplicate-events","event-dedup-window","stream-memory-max-topics","proactive-quiet","proactive-cooldown","proactive-hourly-cap"]){
- $(id).addEventListener("input",()=>updateStreamBehaviourSaveState());
- $(id).addEventListener("change",()=>updateStreamBehaviourSaveState());
+ $(id).addEventListener("input",()=>{streamBehaviourSaveError="";updateStreamBehaviourSaveState()});
+ $(id).addEventListener("change",()=>{streamBehaviourSaveError="";updateStreamBehaviourSaveState()});
 }
 $("save-streamerbot-event-settings").onclick=async()=>{
  if(streamEventSaveBusy)return;
  const button=$("save-streamerbot-event-settings");
  if(savedStreamEventSettings===null||currentStreamEventSettings()===savedStreamEventSettings)return;
  const submitted=currentStreamEventSettings(),snapshot=JSON.parse(submitted);
- streamEventSaveBusy=true;let eventSaveError=null;updateStreamEventSaveState("Saving event subscriptions and reactions…");
+ streamEventSaveError="";streamEventSaveBusy=true;updateStreamEventSaveState("Saving event subscriptions and reactions…");
  try{
   await api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes:{
    stream_events_json:snapshot["stream-events-json"],
@@ -1099,8 +1099,8 @@ $("save-streamerbot-event-settings").onclick=async()=>{
   },reset_keys:[]})});
   acceptStreamEventSettings(submitted);
   updateStreamEventSaveState(currentStreamEventSettings()===submitted?"Event subscriptions and reactions saved. Subscription changes apply after runtime reconnect.":"Submitted event settings saved; newer edits remain unsaved.");
- }catch(error){eventSaveError="Could not confirm event settings were saved: "+error.message}
- finally{streamEventSaveBusy=false;updateStreamEventSaveState(eventSaveError||undefined)}
+ }catch(error){streamEventSaveError="Could not confirm event settings were saved: "+error.message}
+ finally{streamEventSaveBusy=false;updateStreamEventSaveState()}
 };
 $("save-stream-behaviour").onclick=async()=>{
  if(streamBehaviourSaveBusy)return;
@@ -1117,13 +1117,13 @@ $("save-stream-behaviour").onclick=async()=>{
    updateStreamBehaviourSaveState(key.replaceAll("_"," ")+" must be a whole number from "+min+" to "+max+".");return;
   }
  }
- streamBehaviourSaveBusy=true;let behaviourSaveError=null;updateStreamBehaviourSaveState("Saving stream safeguards and proactive limits…");
+ streamBehaviourSaveError="";streamBehaviourSaveBusy=true;updateStreamBehaviourSaveState("Saving stream safeguards and proactive limits…");
  try{
   await api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes:snapshot,reset_keys:[]})});
   acceptStreamBehaviourSettings(submitted);
   updateStreamBehaviourSaveState(currentStreamBehaviourSettings()===submitted?"Stream safeguards and proactive limits saved.":"Submitted behaviour settings saved; newer edits remain unsaved.");
- }catch(error){behaviourSaveError="Could not confirm stream behaviour was saved: "+error.message}
- finally{streamBehaviourSaveBusy=false;updateStreamBehaviourSaveState(behaviourSaveError||undefined)}
+ }catch(error){streamBehaviourSaveError="Could not confirm stream behaviour was saved: "+error.message}
+ finally{streamBehaviourSaveBusy=false;updateStreamBehaviourSaveState()}
 };
 $("save-connection-settings").onclick=async()=>{
  const button=$("save-connection-settings");
