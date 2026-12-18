@@ -271,6 +271,7 @@
 - [ ] Add recommended defaults and explain what they optimise for; never imply recommendations are universal.
 - [x] Provide actionable empty states for model inventory/search, host GPU inventory, event subscriptions and diagnostics.
 - [ ] Extend the same empty-state pattern to remaining profile, backup, analytics and maintenance lists.
+  - [x] Update & migrations now explain the no-pending-migrations and no-verified-backup states, including the appropriate next step and model-volume boundary; other maintenance-list empty states remain open.
 
 ## 4. Save, apply and runtime state clarity
 
