@@ -1991,7 +1991,32 @@ async function refreshCharacterProfile({discard=false}={}){
  finally{updateCharacterProfileEditState()}
 }
 $("character-profile-refresh").onclick=()=>refreshCharacterProfile();
-$("character-profile-save").onclick=async()=>{const button=$("character-profile-save");if(button.dataset.saving==="true")return;const profile=characterProfileValue(),submittedSnapshot=JSON.stringify(profile);button.dataset.saving="true";updateCharacterProfileEditState();let activeSaved=false;try{const result=await api("/api/v1/character/profile",{method:"POST",body:JSON.stringify(profile)});activeSaved=true;savedCharacterProfile=submittedSnapshot;const selected=$("character-library-select").value;if(selected){try{await api("/api/v1/character/profiles",{method:"POST",body:JSON.stringify({action:"save",character_id:selected,profile})});await refreshNamedCharacters(selected)}catch(error){announceStatus("character-profile-status","Active character profile was saved, but updating the selected library entry failed: "+error.message);return}}announceStatus("character-profile-status","Active character profile saved. Previous versions retained: "+result.versions.length+".");}catch(error){announceStatus("character-profile-status",(activeSaved?"Active profile saved, but a follow-up step failed: ":"Character profile was not saved: ")+error.message)}finally{button.dataset.saving="false";updateCharacterProfileEditState()}};
+$("character-profile-save").onclick=async()=>{
+ const button=$("character-profile-save");if(button.dataset.saving==="true")return;
+ const profile=characterProfileValue(),submittedSnapshot=JSON.stringify(profile);button.dataset.saving="true";updateCharacterProfileEditState();
+ let requestSubmitted=false,activeSaved=false;
+ try{
+  requestSubmitted=true;
+  const result=await api("/api/v1/character/profile",{method:"POST",body:JSON.stringify(profile)});
+  if(!result||!Array.isArray(result.versions))throw new Error("The server response did not confirm the saved profile version history.");
+  activeSaved=true;savedCharacterProfile=submittedSnapshot;
+  const selected=$("character-library-select").value;
+  if(selected){
+   try{
+    await api("/api/v1/character/profiles",{method:"POST",body:JSON.stringify({action:"save",character_id:selected,profile})});
+    const refreshed=await refreshNamedCharacters(selected);
+    if(!refreshed){announceStatus("character-profile-status","Active character profile was saved, but the selected library entry could not be refreshed. Inspect the library before retrying its update.");return}
+   }catch(error){announceStatus("character-profile-status","Active character profile was saved, but the selected library-entry update was not confirmed: "+error.message+" Refresh and inspect the library entry before retrying.");return}
+  }
+  announceStatus("character-profile-status","Active character profile saved. Previous versions retained: "+result.versions.length+".");
+ }catch(error){
+  if(activeSaved)announceStatus("character-profile-status","Active profile was saved, but a follow-up step failed: "+error.message);
+  else if(requestSubmitted){
+   savedCharacterProfile="__save_outcome_unknown__";
+   announceStatus("character-profile-status","The profile save request was submitted, but its outcome could not be confirmed: "+error.message+" Your editor draft has been preserved. Reload the active profile to reconcile the saved version before retrying; do not assume the save failed.");
+  }else announceStatus("character-profile-status","Character profile was not saved; no save request was submitted: "+error.message);
+ }finally{button.dataset.saving="false";updateCharacterProfileEditState()}
+};
 let characterLibraryMutationInFlight=false;
 async function runCharacterLibraryMutation(button,operation){
  if(characterLibraryMutationInFlight)return false;
