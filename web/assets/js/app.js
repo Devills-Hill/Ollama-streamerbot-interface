@@ -728,13 +728,14 @@ async function refreshCharacterContinuity({discard=false}={}){
 $("continuity-refresh").onclick=()=>refreshCharacterContinuity();
 $("continuity-save").onclick=async()=>{
  const data={interests:currentContinuityState().split("\n").map(x=>x.trim()).filter(Boolean)};
- $("continuity-save").disabled=true;
+ $("continuity-save").disabled=true;$("continuity-save").dataset.saving="true";
  try{
   const result=await api("/api/v1/character/continuity",{method:"POST",body:JSON.stringify(data)}),continuity=result&&result.continuity;
   if(!continuity||!Array.isArray(continuity.interests)||continuity.interests.some(item=>typeof item!=="string"))throw new Error("The save request returned an invalid response. The server may have saved the submitted interests; reload to reconcile before retrying.");
   $("character-continuity-text").value=continuity.interests.join("\n");acceptContinuityState();
   announceStatus("continuity-status","Saved "+continuity.interests.length+" validated card(s).");
  }catch(error){updateContinuityEditState();announceStatus("continuity-status",error.message)}
+ finally{$("continuity-save").dataset.saving="false";updateContinuityEditState()}
 };
 $("continuity-reset").onclick=async()=>{
  if(updateContinuityEditState()&&!await window.LocalCastUI.confirmAction("Reset saved curiosity cards and discard the unsaved edits in this editor?"))return;
@@ -754,7 +755,7 @@ $("viewer-save").onclick=async()=>{
  if(!/^[0-9]{1,32}$/.test(id)){announceStatus("viewer-editor-status","Enter a numeric Twitch user ID (1–32 digits).");return}
  const split=id=>$(id).value.split(",").map(x=>x.trim()).filter(Boolean);
  const record={preferred_name:$("viewer-name").value.trim(),interests:split("viewer-interests"),community_jokes:split("viewer-jokes"),preferences:split("viewer-preferences"),relationship_context:split("viewer-relationship"),shared_moments:split("viewer-moments")};
- $("viewer-save").disabled=true;
+ $("viewer-save").disabled=true;$("viewer-save").dataset.saving="true";
  try{
   const result=await api("/api/v1/viewers",{method:"POST",body:JSON.stringify({user_id:id,record})});
   if(!result||result.success===false)throw new Error("The server did not confirm the viewer-note save.");
@@ -762,6 +763,7 @@ $("viewer-save").onclick=async()=>{
   announceStatus("viewer-editor-status","Saved owner notes for Twitch user "+id+".");
   await refreshViewers();
  }catch(error){updateViewerEditorState();announceStatus("viewer-editor-status","Viewer-note save failed or could not be confirmed: "+error.message)}
+ finally{$("viewer-save").dataset.saving="false";updateViewerEditorState()}
 };
 $("viewer-delete").onclick=async()=>{
  const id=$("viewer-delete-id").value.trim();
@@ -1474,7 +1476,7 @@ async function refreshCharacterProfile({discard=false}={}){
  finally{updateCharacterProfileEditState()}
 }
 $("character-profile-refresh").onclick=()=>refreshCharacterProfile();
-$("character-profile-save").onclick=async()=>{const button=$("character-profile-save");button.disabled=true;const profile=characterProfileValue();let activeSaved=false;try{const result=await api("/api/v1/character/profile",{method:"POST",body:JSON.stringify(profile)});activeSaved=true;savedCharacterProfile=JSON.stringify(profile);const selected=$("character-library-select").value;if(selected){try{await api("/api/v1/character/profiles",{method:"POST",body:JSON.stringify({action:"save",character_id:selected,profile})});await refreshNamedCharacters(selected)}catch(error){announceStatus("character-profile-status","Active character profile was saved, but updating the selected library entry failed: "+error.message);updateCharacterProfileEditState();return}}announceStatus("character-profile-status","Active character profile saved. Previous versions retained: "+result.versions.length+".");}catch(error){announceStatus("character-profile-status",(activeSaved?"Active profile saved, but a follow-up step failed: ":"Character profile was not saved: ")+error.message)}finally{button.disabled=false;updateCharacterProfileEditState()}};
+$("character-profile-save").onclick=async()=>{const button=$("character-profile-save");button.disabled=true;button.dataset.saving="true";const profile=characterProfileValue();let activeSaved=false;try{const result=await api("/api/v1/character/profile",{method:"POST",body:JSON.stringify(profile)});activeSaved=true;savedCharacterProfile=JSON.stringify(profile);const selected=$("character-library-select").value;if(selected){try{await api("/api/v1/character/profiles",{method:"POST",body:JSON.stringify({action:"save",character_id:selected,profile})});await refreshNamedCharacters(selected)}catch(error){announceStatus("character-profile-status","Active character profile was saved, but updating the selected library entry failed: "+error.message);updateCharacterProfileEditState();return}}announceStatus("character-profile-status","Active character profile saved. Previous versions retained: "+result.versions.length+".");}catch(error){announceStatus("character-profile-status",(activeSaved?"Active profile saved, but a follow-up step failed: ":"Character profile was not saved: ")+error.message)}finally{button.dataset.saving="false";button.disabled=false;updateCharacterProfileEditState()}};
 $("character-library-create").onclick=async()=>{try{const profile=characterProfileValue();const result=await api("/api/v1/character/profiles",{method:"POST",body:JSON.stringify({action:"create",profile})});await refreshNamedCharacters(result.id);announceStatus("character-library-status","Saved new character: "+profile.name+".")}catch(error){announceStatus("character-library-status","Could not create character: "+error.message)}};
 $("character-library-save").onclick=async()=>{const id=$("character-library-select").value;if(!id){announceStatus("character-library-status","Choose a saved character to update.");return}try{await api("/api/v1/character/profiles",{method:"POST",body:JSON.stringify({action:"save",character_id:id,profile:characterProfileValue()})});await refreshNamedCharacters(id);announceStatus("character-library-status","Saved character updated.")}catch(error){announceStatus("character-library-status","Could not update character: "+error.message)}};
 $("character-library-load").onclick=async()=>{const id=$("character-library-select").value;if(!id){announceStatus("character-library-status","Choose a saved character to load.");return}if(characterProfileIsDirty()&&!await window.LocalCastUI.confirmAction("Loading a saved character replaces the unsaved active profile edits. Continue?"))return;try{const result=await api("/api/v1/character/profiles",{method:"POST",body:JSON.stringify({action:"load",character_id:id})});await refreshCharacterProfile({discard:true});$("character-library-select").value=id;announceStatus("character-library-status","Loaded "+result.profile.name+" as active. Previous active profile retained in version history.")}catch(error){announceStatus("character-library-status","Could not load character: "+error.message)}};
