@@ -1,3 +1,9 @@
+## 2026-12-18 — Saved-profile uncertain-outcome reconciliation
+
+- Profile apply now distinguishes pre-submit failures from uncertain responses after submission. An uncertain result triggers a fresh preview against canonical configuration across settings, hardware, character profile and per-model parameters.
+- If all four domains match, affected editors are refreshed and the UI reports desired-state reconciliation without claiming transaction acknowledgement or active-profile marker confirmation. Differences/read-back failures remain explicitly unknown and warn against blind retries.
+- Running services are not represented as restarted. Cache key advanced to `20261218-201`. Static source review only; concurrency and operator acceptance remain deferred.
+
 ## 2026-12-18 — Saved-profile preview conflict protection
 
 - Profile previews now bind operator review to an opaque SHA-256 fingerprint of the current settings, hardware, character profile and per-model parameter snapshot.
