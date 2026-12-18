@@ -1,3 +1,5 @@
+> December 18, 2026 V1.2 hardware apply failure clarity: when llama.cpp recreation/apply is not confirmed, the UI now states that desired hardware settings were already saved, refreshes hardware and configuration overview, and warns not to assume the inference service was recreated if the applied state cannot be re-read.
+
 > December 18, 2026 V1.2 group reset presentation: added a compact secondary-action style for category-level reset controls and refreshed the shared stylesheet cache key. The action remains staged/undoable and confirmed.
 
 > December 18, 2026 V1.2 group reset implementation: Advanced settings categories now offer a confirmed “Reset editable settings in group” action. It stages runtime-default resets for editable settings only, excludes canonical-owner read-only settings, and provides an undo action before the regular Save changes and resets submission. No reset is applied immediately.
@@ -266,7 +268,8 @@
 - [ ] Audit submitted-snapshot and concurrent-save protection across every canonical editor.
 - [x] Provide per-setting reset-to-runtime-default in the Advanced inventory with pending-reset feedback and save confirmation through the normal bulk-save response.
 - [x] Add confirmed group reset-to-runtime-default actions to each Advanced inventory category. Resets are staged, never applied immediately, and can be undone before the normal bulk save.
-- [ ] Make failure states explain whether data was saved even if applying it failed.
+- [x] Hardware apply failures now state that desired settings were saved before the apply attempt, distinguish unconfirmed applied state, and direct the operator to refreshed desired-versus-applied values before retrying.
+- [ ] Extend explicit saved-versus-applied failure wording to every canonical settings editor and import/profile workflow.
 
 ## 5. Overview dashboard redesign
 
