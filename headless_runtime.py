@@ -1682,7 +1682,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         # Streamer.bot command invocations are handled by their own command actions/API path.
         # Never let a command message (especially !ppcheck) also trigger an LLM chat reply,
         # including when Twitch attaches reply metadata pointing at the bot.
-        is_command_invocation = bool(re.match(r"^\\s*![a-z0-9_]+(?:\\s|$)", text, re.IGNORECASE))
+        is_command_invocation = bool(re.match(r"^\s*![a-z0-9_]+(?:\s|$)", text, re.IGNORECASE))
         trigger = {"should_trigger": False} if is_command_invocation else evaluate_chat_trigger(text, bot_login, reply)
         if trigger["should_trigger"]:
             self._record_activity(f"{display} addressed the bot; queued a chat reply.", "chat")
