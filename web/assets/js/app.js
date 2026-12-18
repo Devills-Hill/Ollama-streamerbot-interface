@@ -2856,13 +2856,13 @@ $("profile-apply").onclick=async()=>{
  try{
   const preview=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"preview",profile_id:id})});
   const summary=preview?.summary;
-  if(!preview?.profile||!summary||!Array.isArray(summary.changed_keys)||!Array.isArray(summary.restart_required_keys)||!summary.restart_dependency_services||typeof summary.restart_dependency_services!=="object"||Array.isArray(summary.restart_dependency_services)||Object.values(summary.restart_dependency_services).some(value=>typeof value!=="string"))throw new Error("The profile preview response is incomplete.");
+  if(!preview?.profile||typeof preview.base_fingerprint!=="string"||!/^[a-f0-9]{64}$/.test(preview.base_fingerprint)||!summary||!Array.isArray(summary.changed_keys)||!Array.isArray(summary.restart_required_keys)||!summary.restart_dependency_services||typeof summary.restart_dependency_services!=="object"||Array.isArray(summary.restart_dependency_services)||Object.values(summary.restart_dependency_services).some(value=>typeof value!=="string"))throw new Error("The profile preview response is incomplete or has no valid configuration fingerprint.");
   $("profile-summary").textContent="Profile: "+preview.profile.name+"\nChanged settings: "+(summary.changed_keys.join(", ")||"none")+"\nHardware changes: "+((summary.hardware_changed_keys||[]).join(", ")||"none")+"\nRestart-required: "+(summary.restart_required_keys.join(", ")||"none")+"\nAffected services: "+(Object.entries(summary.restart_dependency_services).map(([key,service])=>key+" → "+service).join(", ")||"none")+"\nEffect: "+(summary.takes_effect||"Not reported");
   if(!await window.LocalCastUI.confirmAction("Apply saved profile "+preview.profile.name+"?\nChanged: "+(summary.changed_keys.join(", ")||"none")+"\nHardware: "+((summary.hardware_changed_keys||[]).join(", ")||"none")+"\nRestart required for: "+(summary.restart_required_keys.join(", ")||"none")+"\nAffected services: "+(Object.entries(summary.restart_dependency_services).map(([key,service])=>key+" → "+service).join(", ")||"none")+". No services will be restarted automatically."))return;
   const confirmation=window.prompt("Type APPLY PROFILE "+id+" to confirm.");
   if(confirmation!=="APPLY PROFILE "+id){announceStatus("profiles-status","Profile apply cancelled. Current settings were not changed.");return}
   applyRequestSubmitted=true;
-  const applied=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"apply",profile_id:id,confirmation})});
+  const applied=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"apply",profile_id:id,confirmation,base_fingerprint:preview.base_fingerprint})});
   if(applied?.applied!==true||!applied.summary)throw new Error("The server did not confirm that the profile was applied.");
   $("profile-summary").textContent=JSON.stringify(applied.summary,null,2);
   const appliedSummary=applied.summary;
