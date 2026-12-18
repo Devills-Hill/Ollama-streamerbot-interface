@@ -147,7 +147,7 @@ def _snapshot_current(data_dir: Path) -> None:
     version_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + os.urandom(3).hex()
     payload = {
         "schema_version": 1,
-        "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "created_at": datetime.now(timezone.utc).isoformat(timespec="microseconds"),
         "profile": current,
     }
     _atomic_json(directory / f"{version_id}.json", payload)
