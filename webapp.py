@@ -49,7 +49,7 @@ from prompt_lab import (PROMPT_DRAFT_STORE_LOCK, PROMPT_FIELDS, create_prompt_dr
                         read_prompt_draft, restore_prompt_draft_version, update_prompt_draft)
 from capability_manager import build_capability_manifest
 from usage_analytics import USAGE_ANALYTICS_LOCK, delete_analytics, read_analytics
-from config_transfer import export_configuration, import_summary, validate_configuration_import
+from config_transfer import configuration_fingerprint, export_configuration, import_summary, validate_configuration_import
 from update_manager import create_pre_update_checkpoint, update_status
 from character_profile import (build_character_guidance, delete_named_character, export_named_character, import_named_character, list_named_characters,
                                list_character_profile_versions, read_character_profile, read_named_character,
@@ -2440,12 +2440,15 @@ class Handler(BaseHTTPRequestHandler):
                                      "apply_info": {key: setting_apply_info(key) for key in keys}})
                 return
             if self.path == "/api/v1/config/import":
-                if not isinstance(payload, dict) or set(payload) not in ({"action", "package"}, {"action", "package", "confirmation"}):
-                    raise ValueError("Configuration import requires an action and package.")
+                if not isinstance(payload, dict) or (payload.get("action") == "preview" and set(payload) != {"action", "package"}) or (payload.get("action") == "apply" and set(payload) != {"action", "package", "confirmation", "base_fingerprint"}):
+                    raise ValueError("Configuration import requires an action, package and (for apply) the preview fingerprint and confirmation.")
                 if payload["action"] not in {"preview", "apply"}:
                     raise ValueError("Unsupported configuration import action.")
-                if payload["action"] == "apply" and payload.get("confirmation") != "IMPORT CONFIGURATION":
-                    raise PermissionError("Type IMPORT CONFIGURATION to confirm.")
+                if payload["action"] == "apply":
+                    if payload.get("confirmation") != "IMPORT CONFIGURATION":
+                        raise PermissionError("Type IMPORT CONFIGURATION to confirm.")
+                    if not isinstance(payload.get("base_fingerprint"), str) or not re.fullmatch(r"[a-f0-9]{64}", payload["base_fingerprint"]):
+                        raise ValueError("Configuration import is missing a valid preview fingerprint. Preview the package again.")
                 # Snapshot, validate, summarize and (for apply) commit against one
                 # configuration generation. Otherwise an ordinary settings save
                 # between validation and this lock could be silently overwritten.
@@ -2466,8 +2469,19 @@ class Handler(BaseHTTPRequestHandler):
                         current_character_profile, validated["character_profile"],
                         current_model_parameters, validated["model_parameters"],
                     )
+                    current_fingerprint = configuration_fingerprint(
+                        current_settings, current_hardware, current_character_profile, current_model_parameters
+                    )
                     if payload["action"] == "preview":
-                        self.send_json(200, {"summary": summary, "secret_fields_excluded": True})
+                        self.send_json(200, {
+                            "summary": summary, "secret_fields_excluded": True,
+                            "base_fingerprint": current_fingerprint,
+                        })
+                        return
+                    if payload["base_fingerprint"] != current_fingerprint:
+                        self.send_json(409, {
+                            "error": "Saved configuration changed after the import preview. Nothing was imported and no safety backup was created. Preview the package again, review the updated impact, and confirm again."
+                        })
                         return
                     checkpoint = create_backup(DATA_DIR)
                     try:
