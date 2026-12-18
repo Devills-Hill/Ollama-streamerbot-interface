@@ -1,3 +1,5 @@
+> December 18, 2026 V1.2 Basic-mode navigation consistency follow-up: the Prompt Laboratory sidebar link was correctly marked Advanced-only, but its destination panel was not. Basic mode therefore hid the link but left the panel eligible as a restored/default destination, creating inconsistent visibility. Marked the panel Advanced-only to match its navigation item and the existing V1.2 scope that reserves Prompt Laboratory for Advanced mode. Frontend cache key advanced to `20261218-56`. Static source audit only; browser acceptance remains deferred.
+
 ### December 18, 2026 — Basic-mode character identity navigation
 
 - [x] Make the Character identity editor available in Basic mode to match its always-visible sidebar link and the everyday character setup workflow.
