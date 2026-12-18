@@ -1,3 +1,5 @@
+> December 18, 2026 V1.2 Offline Test Mode load safety: the Offline Test Mode toggle is now disabled until its saved baseline has loaded and while its save is in flight. This prevents a user from changing the toggle before import preflight can determine whether it is dirty, and prevents overlapping toggle saves. Static source review only.
+
 > December 18, 2026 V1.2 import reconciliation completeness: configuration import clears the active named-profile marker on the backend, so post-import reconciliation now also refreshes the saved profile list and active indicator. This keeps the profile selector from displaying a stale active-profile state after import. The profile editor is covered by the existing import preflight and lock. Static source review only.
 
 > December 18, 2026 V1.2 navigation fallback correction: fixed the Models & hardware workspace's default panel destination to the existing Downloaded models panel ID. This only affected a first-time/default workspace selection when no previously selected panel was stored; explicit owner links and saved destinations were unaffected. Static source review only.
