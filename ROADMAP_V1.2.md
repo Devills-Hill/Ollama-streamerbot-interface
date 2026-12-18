@@ -680,6 +680,7 @@
 - [x] Replace raw key-derived labels with human-readable names for all 48 supported settings in the Advanced inventory while retaining exact keys in the card detail for reference.
 - [ ] Add recommended defaults and explain what they optimise for; never imply recommendations are universal.
 - [x] Provide actionable empty states for model inventory/search, host GPU inventory, event subscriptions and diagnostics.
+  - [x] Capability Manager now distinguishes an empty registered-capability manifest from successful Streamer.bot discovery: when discovery returns names but no registered entries exist, the empty state lists those names and directs the operator to manifest/compatibility checks instead of implying that discovery found nothing.
 - [ ] Extend the same empty-state pattern to remaining profile, backup, analytics and maintenance lists.
   - [x] Update & migrations now explain the no-pending-migrations, no-verified-backup and no-installed-release-notes states, including appropriate next steps and the model-volume boundary; other maintenance-list empty states remain open.
   - [x] Saved configuration profiles now tailor their empty-state actions to the actual template inventory: the template path is offered only when built-in templates exist, while profile creation and JSON import remain available. Template refresh also re-renders the empty state so it cannot advertise an unavailable action.
