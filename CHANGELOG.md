@@ -1,5 +1,9 @@
 ## Unreleased — V1.2 development
 
+- Diagnostics retains sanitized technical report output in an expandable section with a separate Copy report action; concise recovery guidance remains separate from technical details.
+
+## Unreleased — V1.2 development
+
 - Advanced settings cards now show each backend-provided runtime default separately from the saved value and apply timing. Boolean and unspecified defaults are labelled clearly; runtime defaults are not presented as universal recommendations.
 
 ## Unreleased — V1.2 development
