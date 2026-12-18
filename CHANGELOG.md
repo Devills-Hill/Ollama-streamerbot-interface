@@ -1,4 +1,10 @@
 ## Unreleased — V1.2 backup inspection lifecycle hardening\n\n- Backup inspection now shares the backup single-flight lifecycle with create/restore/refresh, disables conflicting controls and rejects overlapping invocations. Inspection payloads are validated before the UI reports verified contents.\n- Static source review only; backup API/concurrency validation remains deferred.\n\n## Unreleased — V1.2 recursive configuration-transfer secret filtering\n\n- Configuration export now recursively redacts sensitive keys from every structured section, including nested character-profile and model-parameter data. Import rejects secret-bearing keys anywhere in the package, not only in settings.\n- Static source review only; configuration import/export and compatibility validation remain deferred.\n\n### Changed
+
+### December 18, 2026 — V1.2 settings-search keyboard shortcut roadmap reconciliation
+
+- Recorded completion of the discoverable `/` shortcut for global settings search. The hint is visible beside the search label and associated with the input; the handler avoids stealing keystrokes from editable controls, modified shortcuts and IME composition.
+- This closes the implementation checkbox only. Keyboard, browser and screen-reader acceptance remains deferred under the development-only phase.
+
 - V1.2: Curiosity-card editor saves now preserve edits made during an in-flight request and prevent overlapping save, refresh and reset operations.
 
 ### Changed
