@@ -1,5 +1,9 @@
 ## Unreleased — V1.2 development
 
+- Dashboard now reports the last successful non-empty model response timestamp and measured inference latency. These are explicitly generation metrics, not confirmation of chat delivery; offline previews and suppressed outputs are not presented as sent messages. Static source review only; validation remains deferred.
+
+## Unreleased — V1.2 development
+
 - Dashboard now shows the last successful Streamer.bot WebSocket connection and the last disconnect/reconnect transition, separately from the TCP reachability indicator. Timestamps are UTC runtime metadata; no connection details or credentials are exposed. Static source review only; validation remains deferred.
 
 ## Unreleased — v1.1 stopped-runtime dashboard compatibility
