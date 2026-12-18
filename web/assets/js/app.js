@@ -2012,8 +2012,8 @@ $("obs-config-clear").onclick=async()=>{
   if(clearSubmitted){
    try{
     const canonical=await api("/api/v1/obs/status");
-    if(!canonical||typeof canonical.host!=="string"||!Number.isInteger(canonical.port)||canonical.port<1||canonical.port>65535||typeof canonical.password_configured!=="boolean"||typeof canonical.password_source!=="string"||typeof canonical.source!=="string")throw new Error("The OBS status response has an invalid shape.");
-    savedObsConfig={host:canonical.host,port:canonical.port,password_configured:canonical.password_configured,password_source:canonical.password_source,source:canonical.source};
+    if(!canonical||typeof canonical.host!=="string"||!Number.isInteger(canonical.port)||canonical.port<1||canonical.port>65535||typeof canonical.password_configured!=="boolean"||typeof canonical.password_source!=="string"||typeof canonical.source!=="string"||typeof canonical.credential_revision!=="string"||!canonical.credential_revision)throw new Error("The OBS status response has an invalid shape.");
+    savedObsConfig={host:canonical.host,port:canonical.port,password_configured:canonical.password_configured,password_source:canonical.password_source,source:canonical.source,credential_revision:canonical.credential_revision};
     if(canonical.password_source==="dashboard"){
      outcome="Canonical read-back reports a dashboard-stored password is still present; the clear operation is not reflected in saved status. Do not retry until you have reviewed the credential state.";
     }else if(canonical.password_source==="environment"){
