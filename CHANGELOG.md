@@ -2,52 +2,40 @@
 
 - Diagnostics retains sanitized technical report output in an expandable section with a separate Copy report action; concise recovery guidance remains separate from technical details.
 
-## Unreleased — V1.2 development
 
 - Advanced settings cards now show each backend-provided runtime default separately from the saved value and apply timing. Boolean and unspecified defaults are labelled clearly; runtime defaults are not presented as universal recommendations.
 
-## Unreleased — V1.2 development
 
 - Completed description metadata coverage for all 48 supported settings, including read-only per-event cooldowns, and improved human-readable labels for OBS, event JSON, action allowlist and model-suitability fields. Full impact/recommendation help remains open.
 
-## Unreleased — V1.2 development
 
 - OBS dashboard card now includes the runtime's last stream-state check detail and timestamp, including safe error-type/configuration context when OBS cannot be confirmed. It does not imply a continuously live socket connection.
 
-## Unreleased — V1.2 development
 
 - Moved the technical Capability manager into Advanced mode while retaining safety permissions and emergency-stop controls in Basic mode. The change affects presentation only.
 
-## Unreleased — V1.2 development
 
 - Response latency measures the llama.cpp model completion request only; model-list discovery is excluded from the timing.
 - Audited settings search source filtering and inventory consistency: hidden/disabled controls are excluded, result identity is deduplicated, the supported-settings reference matches all 48 backend keys, and navigation contains no stale/duplicate destinations. Cross-device search acceptance remains deferred.
 
-## Unreleased — V1.2 development
 
 - Completed the static canonical-owner audit: all 48 supported application settings map to one existing owner panel, and the Advanced inventory treats dedicated-owner settings as read-only. The settings reference matches the backend's supported key set. Functional owner-routing validation remains deferred.
 
-## Unreleased — V1.2 development
 
 - Removed obsolete global event-reaction cooldown and hourly-limit entries from the supported-settings reference and Advanced inventory metadata. Current event throttling remains managed by the per-event cooldown editor.
 
-## Unreleased — V1.2 development
 
 - Clarified Advanced settings help for owner-written character guidance and the legacy model-suitability context target, explicitly distinguishing it from active llama.cpp context capacity. Updated the settings inventory reference. Universal help coverage remains open.
 
-## Unreleased — V1.2 development
 
 - Improved mobile workspace navigation readability and touch usability with larger labels, 44px minimum destinations and a more generous scroll area. Full responsive acceptance remains deferred.
 
-## Unreleased — V1.2 development
 
 - Audited all 33 workspace navigation destinations and panels: all targets resolve, all panels are linked, and no duplicate navigation targets or HTML IDs remain. Canonical settings ownership and narrow-screen usability remain separate work items. Static source review only.
 
-## Unreleased — V1.2 development
 
 - Dashboard now reports the last successful non-empty model response timestamp and measured inference latency. These are explicitly generation metrics, not confirmation of chat delivery; offline previews and suppressed outputs are not presented as sent messages. Static source review only; validation remains deferred.
 
-## Unreleased — V1.2 development
 
 - Dashboard now shows the last successful Streamer.bot WebSocket connection and the last disconnect/reconnect transition, separately from the TCP reachability indicator. Timestamps are UTC runtime metadata; no connection details or credentials are exposed. Static source review only; validation remains deferred.
 
