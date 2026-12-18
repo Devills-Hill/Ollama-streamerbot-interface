@@ -1121,7 +1121,7 @@ $("save-connection-settings").onclick=async()=>{
 };
  
 const PERSONALITY_EDITOR_FIELDS=["consent-prompts-enabled","preset","state","intensity","humour","response-length","trait_curiosity","trait_humour","trait_enthusiasm","trait_sarcasm","trait_friendliness","trait_eccentricity","temperature","top-p","top-k","repeat-penalty","num-ctx","num-predict","context-messages","max-pending-replies"];
-let savedPersonalityEditor=null,personalitySaveBusy=false;
+let savedPersonalityEditor=null,personalitySaveBusy=false,personalitySaveError="";
 function readPersonalityEditor(){
  const value={};
  PERSONALITY_EDITOR_FIELDS.forEach(id=>{const el=$(id);value[id]=el.type==="checkbox"?el.checked:el.tagName==="SELECT"?el.value:Number(el.value)});
@@ -1132,10 +1132,10 @@ function updatePersonalityEditorState(message){
  if(!button||!status)return;
  const dirty=savedPersonalityEditor!==null&&JSON.stringify(readPersonalityEditor())!==JSON.stringify(savedPersonalityEditor);
  button.disabled=personalitySaveBusy||!savedPersonalityEditor||!dirty;
- status.textContent=message||(personalitySaveBusy?"Saving personality, response defaults and conversation behaviour…":!savedPersonalityEditor?"Load saved settings before editing.":dirty?"Unsaved personality or response-default changes.":"Personality, response defaults and conversation behaviour are saved.");
+ status.textContent=message||personalitySaveError||(personalitySaveBusy?"Saving personality, response defaults and conversation behaviour…":!savedPersonalityEditor?"Load saved settings before editing.":dirty?"Unsaved personality or response-default changes.":"Personality, response defaults and conversation behaviour are saved.");
 }
 function acceptPersonalityEditorState(){savedPersonalityEditor=readPersonalityEditor();updatePersonalityEditorState();}
-PERSONALITY_EDITOR_FIELDS.forEach(id=>{const el=$(id);el.addEventListener("input",()=>updatePersonalityEditorState());el.addEventListener("change",()=>updatePersonalityEditorState());});
+PERSONALITY_EDITOR_FIELDS.forEach(id=>{const el=$(id);const changed=()=>{personalitySaveError="";updatePersonalityEditorState()};el.addEventListener("input",changed);el.addEventListener("change",changed)});
 $("save").onclick=async()=>{
  if(personalitySaveBusy)return;
  const snapshot=readPersonalityEditor();
@@ -1154,13 +1154,13 @@ $("save").onclick=async()=>{
  const numeric=[["intensity",0,100],["humour",0,100],["trait_curiosity",0,100],["trait_humour",0,100],["trait_enthusiasm",0,100],["trait_sarcasm",0,100],["trait_friendliness",0,100],["trait_eccentricity",0,100],["temperature",0,2],["top-p",0.000001,1],["top-k",0,1000],["repeat-penalty",0.5,2],["num-ctx",256,131072],["num-predict",1,8192],["context-messages",0,200],["max-pending-replies",1,1000]];
  for(const [id,min,max] of numeric){const value=snapshot[id];if(!Number.isFinite(value)||value<min||value>max){updatePersonalityEditorState("Cannot save: "+id+" must be between "+min+" and "+max+".");$(id).focus();return;}}
  if(!Number.isInteger(snapshot["top-k"])||!Number.isInteger(snapshot["num-ctx"])||!Number.isInteger(snapshot["num-predict"])||!Number.isInteger(snapshot["context-messages"])||!Number.isInteger(snapshot["max-pending-replies"])){updatePersonalityEditorState("Cannot save: Top K, model context target, maximum reply tokens, conversation context and pending-reply limit must be whole numbers.");return;}
- personalitySaveBusy=true;updatePersonalityEditorState();
+ personalitySaveError="";personalitySaveBusy=true;updatePersonalityEditorState();
  try{
   await api("/api/v1/settings",{method:"POST",body:JSON.stringify(payload)});
   savedPersonalityEditor=snapshot;
   updatePersonalityEditorState("Saved personality, global response defaults, conversation context and reply queue limits. Per-model overrides remain separate.");
- }catch(error){updatePersonalityEditorState("Save failed: "+error.message+" Your edits were retained.");}
- finally{personalitySaveBusy=false;updatePersonalityEditorState($("personality-edit-state").textContent);}
+ }catch(error){personalitySaveError="Save failed: "+error.message+" Your edits were retained.";}
+ finally{personalitySaveBusy=false;updatePersonalityEditorState();}
 };
 let personalityPreviewBusy=false;
 $("preview").onclick=async()=>{
