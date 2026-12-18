@@ -75,6 +75,19 @@ function activateTab(name,targetId){
   const requested=aliases[name]||name;
   const allowed=["dashboard","companion","stream","models","safety","system"];
   const active=allowed.includes(requested)?requested:"dashboard";
+  const currentTab=sessionStorage.getItem("nr5-active-tab")||"dashboard";
+  const currentPanel=document.getElementById(sessionStorage.getItem("nr5-active-workspace-panel-"+currentTab)||"");
+  const requestedPanel=targetId?document.getElementById(targetId):null;
+  const defaults={dashboard:"live-dashboard",companion:"personality-controls",stream:"system-connection-settings",models:"model-download-url",safety:"system-central-permissions-and-outbound-controls",system:"system-configuration-overview"};
+  const savedId=sessionStorage.getItem("nr5-active-workspace-panel-"+active);
+  const savedPanel=savedId?document.getElementById(savedId):null;
+  const nextPanel=requestedPanel&&requestedPanel.hasAttribute("data-workspace-panel")&&requestedPanel.dataset.tabSection===active?requestedPanel:(savedPanel&&savedPanel.hasAttribute("data-workspace-panel")&&savedPanel.dataset.tabSection===active?savedPanel:document.getElementById(defaults[active]));
+  if(currentPanel&&nextPanel&&currentPanel!==nextPanel&&typeof pendingConfigurationEditorEdits==="function"){
+    const pending=pendingConfigurationEditorEdits();
+    const inProgress=pending.filter(item=>item==="An editor save or configuration import is still in progress");
+    if(inProgress.length){window.alert("Wait for the current save or configuration import to finish before changing pages.");return}
+    if(pending.length&&!window.confirm("You have unsaved changes in: "+pending.join(", ")+". Leaving this page will keep those drafts in memory, but they will not be saved. Continue?"))return;
+  }
   document.querySelectorAll("[data-tab-section]").forEach(section=>{section.hidden=section.dataset.tabSection!==active});
   const dashboard=document.getElementById("dashboard");
   if(dashboard)dashboard.classList.toggle("system-nav-active",active==="system");
@@ -84,11 +97,7 @@ function activateTab(name,targetId){
    button.setAttribute("aria-selected",String(selected));
    button.tabIndex=selected?0:-1;
   });
-  const defaults={dashboard:"live-dashboard",companion:"personality-controls",stream:"system-connection-settings",models:"model-download-url",safety:"system-central-permissions-and-outbound-controls",system:"system-configuration-overview"};
-  const requestedPanel=targetId?document.getElementById(targetId):null;
-  const saved=sessionStorage.getItem("nr5-active-workspace-panel-"+active);
-  const savedPanel=saved?document.getElementById(saved):null;
-  const restored=requestedPanel&&requestedPanel.hasAttribute("data-workspace-panel")&&requestedPanel.dataset.tabSection===active?targetId:(savedPanel&&savedPanel.hasAttribute("data-workspace-panel")&&savedPanel.dataset.tabSection===active?saved:defaults[active]);
+  const restored=nextPanel?nextPanel.id:defaults[active];
   showWorkspacePanel(document.getElementById(restored));
   sessionStorage.setItem("nr5-active-tab",active);
 }
@@ -2243,5 +2252,13 @@ async function initialiseDashboardAccess(){
   $("login-error").textContent=error.message||"Could not initialise dashboard access.";
  }
 }
+
+window.addEventListener("beforeunload",event=>{
+ if(typeof pendingConfigurationEditorEdits!=="function")return;
+ const pending=pendingConfigurationEditorEdits();
+ if(!pending.length)return;
+ event.preventDefault();
+ event.returnValue="";
+});
 initialiseConfigurationMode();
 void initialiseDashboardAccess();
