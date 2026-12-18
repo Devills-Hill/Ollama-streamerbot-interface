@@ -2,6 +2,11 @@
 
 ## 2026-12-19
 
+- V1.2: Protected active character-profile version restores against stale dashboards. Restore requests now include the exact active profile baseline loaded by the editor; the backend compares it under `SETTINGS_LOCK` before restoring and rejects stale requests with HTTP 409 before changing the active profile or version history. The dashboard blocks restores when its saved baseline is unavailable. Static source review only; concurrent restore/save races and operator acceptance remain deferred.
+
+
+## 2026-12-19
+
 - V1.2: Routed Saved Character Library JSON imports through the shared mutation lifecycle. Import processing now participates in the global unsaved-change/navigation guard, disables the file input while the operation is active, and clears the selected file on completion or failure. This prevents navigation from silently abandoning an in-flight import and prevents duplicate file submissions.
 
 
