@@ -1,3 +1,10 @@
+### December 18, 2026 — CPU/RAM monitor polling reliability
+
+- [ ] Investigate repeated CPU/RAM monitor request timeouts reported by the operator.
+- [ ] Inspect actual poll cadence, backend sampling latency, request timeout and whether slow requests can overlap or queue.
+- [ ] Evaluate a polling interval of at least 500 ms (or slower if collection latency requires it); do not treat cadence as the confirmed root cause before inspecting measurements.
+- [ ] Confirm monitor stability and useful update frequency in the running dashboard.
+
 ### December 18, 2026 — Improve dynamically generated settings help
 
 - [x] Generated Advanced Settings controls now reference persistent purpose, impact, change-guidance and apply-timing descriptions through `aria-describedby` and expose the same combined information in native control help.
