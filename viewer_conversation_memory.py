@@ -330,8 +330,8 @@ def list_viewer_digests(directory: str | Path, retention_days: int = 0) -> dict[
 
 
 def update_viewer_digest_item(
-    directory: str | Path, user_id: str, index: int, action: str, content: str = "",
-    retention_days: int = 0,
+    directory: str | Path, user_id: str, index: int, action: str, expected_item: dict,
+    content: str = "", retention_days: int = 0,
 ) -> list[dict[str, Any]]:
     """Owner-only caller may pin/unpin or remove one exact digest excerpt."""
     identity = _identity(user_id)
@@ -339,6 +339,15 @@ def update_viewer_digest_item(
         raise ValueError("Digest item index must be a non-negative integer.")
     if action not in {"pin", "unpin", "delete", "edit"}:
         raise ValueError("Unsupported digest item action.")
+    expected_keys = {"role", "display", "content", "timestamp", "pinned"}
+    if (not isinstance(expected_item, dict) or set(expected_item) != expected_keys
+            or expected_item.get("role") not in {"user", "assistant"}
+            or not isinstance(expected_item.get("display"), str)
+            or not isinstance(expected_item.get("content"), str)
+            or isinstance(expected_item.get("timestamp"), bool)
+            or not isinstance(expected_item.get("timestamp"), (int, float))
+            or not isinstance(expected_item.get("pinned"), bool)):
+        raise ValueError("Digest mutation requires the exact saved excerpt baseline.")
     if action == "edit":
         content = str(content or "").strip()
         if not content or len(content) > _MAX_SUMMARY_ITEM_CHARS or not _summary_text_is_safe(content):
@@ -349,6 +358,8 @@ def update_viewer_digest_item(
         items = _read_summary(path, identity, retention_days)
         if index >= len(items):
             raise ValueError("Digest item no longer exists; refresh the viewer digest.")
+        if items[index] != expected_item:
+            raise LookupError("This conversation excerpt changed after the digest was loaded. Refresh the viewer digest and review the current excerpt before trying again.")
         if action == "delete":
             items.pop(index)
         elif action == "edit":
