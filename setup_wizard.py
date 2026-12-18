@@ -63,6 +63,7 @@ def reopen_setup(data_dir: Path) -> None:
 def build_setup_overview(
     data_dir: Path, settings: dict, llama: dict, streamerbot: dict,
     runtime: dict, capabilities: dict, hardware: dict | None = None,
+    obs: dict | None = None,
 ) -> dict:
     data_dir = Path(data_dir)
     state = read_setup_state(data_dir)
@@ -81,6 +82,9 @@ def build_setup_overview(
     selected_events = sum(len(items) for items in events.values() if isinstance(items, list)) if isinstance(events, dict) else 0
     model_ready = llama.get("connected") is True
     streamerbot_ready = runtime.get("connected") is True
+    obs = obs if isinstance(obs, dict) else {}
+    obs_configured = obs.get("configured") is True
+    obs_connected = obs.get("connected") is True
     hardware_info = hardware.get("hardware", {}) if isinstance(hardware, dict) else {}
     cpu_info = hardware_info.get("cpu", {}) if isinstance(hardware_info, dict) else {}
     gpu_info = hardware_info.get("gpu", {}) if isinstance(hardware_info, dict) else {}
@@ -106,6 +110,9 @@ def build_setup_overview(
         {"id": "streamerbot", "title": "Streamer.bot connection", "state": "ready" if streamerbot_ready else ("attention" if streamerbot.get("connected") is False else "optional"),
          "detail": "Authenticated WebSocket connected and subscriptions acknowledged." if streamerbot_ready else "Connect Streamer.bot and complete authentication/subscription setup.",
          "tab": "streamerbot", "required": True},
+        {"id": "obs", "title": "OBS WebSocket connection", "state": "ready" if obs_connected else ("attention" if obs_configured else "optional"),
+         "detail": "OBS WebSocket is reachable; stream status was read without changing OBS state." if obs_connected else ("OBS host and port are configured, but the WebSocket check failed. Open Connections and use Test connection to review the endpoint and password." if obs_configured else "Optional; configure the OBS WebSocket host and port if you want OBS stream-state integration."),
+         "tab": "streamerbot", "required": False},
         {"id": "events", "title": "Event reactions", "state": "ready" if settings.get("event_reactions_enabled") and selected_events else "optional",
          "detail": f"{selected_events} response event(s) selected." if selected_events else "Optional; choose event subscriptions and response events if desired.",
          "tab": "streamerbot", "required": False},
