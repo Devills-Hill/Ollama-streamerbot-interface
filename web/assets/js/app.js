@@ -785,7 +785,7 @@ $("unlock").onclick=unlockDashboard;
 $("token").addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();unlockDashboard()}});
 $("refresh").onclick=refresh;
 $("capability-refresh").onclick=requestCapabilityRefresh;
-function updateActionExecuteState(){const button=$("action-execute"),help=$("action-execute-help");if(!button||!help)return;const id=$("action-select").value;let allowed=[];try{allowed=JSON.parse($("action-allowlist-json").value||"[]")}catch{}const option=$("action-select").selectedOptions[0];const isEnabled=Boolean(id&&option&&!option.disabled);const isAllowed=Array.isArray(allowed)&&allowed.includes(id);const confirmation=$("action-confirmation").value.trim();const ready=isEnabled&&isAllowed&&confirmation==="RUN "+id;button.disabled=!ready;help.textContent=!id?"Select a discovered Streamer.bot action first.":!isEnabled?"This action is disabled in Streamer.bot; enable it there before use.":!isAllowed?"Add this exact action ID to the allowlist and save action safety settings.":confirmation!=="RUN "+id?"Type RUN followed by the exact action ID: RUN "+id+".":"Ready to submit. The backend still enforces global permissions, emergency stop and cooldowns."}
+function updateActionExecuteState(){const button=$("action-execute"),help=$("action-execute-help");if(!button||!help)return;const id=$("action-select").value;let allowed=[];try{if(savedActionSettings!==null)allowed=JSON.parse(JSON.parse(savedActionSettings).action_allowlist_json||"[]")}catch{}const option=$("action-select").selectedOptions[0];const isEnabled=Boolean(id&&option&&!option.disabled);const isAllowed=Array.isArray(allowed)&&allowed.includes(id);const confirmation=$("action-confirmation").value.trim();const ready=savedActionSettings!==null&&isEnabled&&isAllowed&&confirmation==="RUN "+id;button.disabled=!ready;help.textContent=!id?"Select a discovered Streamer.bot action first.":!isEnabled?"This action is disabled in Streamer.bot; enable it there before use.":savedActionSettings===null?"Refresh saved action settings before executing an action.":!isAllowed?"This exact action ID is not in the saved allowlist. Save the allowlist change before execution.":confirmation!=="RUN "+id?"Type RUN followed by the exact action ID: RUN "+id+".":"Ready to submit. The backend still enforces global permissions, emergency stop and cooldowns."}
 function renderActionAllowlist(){
  const root=$("action-allowlist-list");root.replaceChildren();
  let ids=[];try{ids=JSON.parse($("action-allowlist-json").value||"[]")}catch(error){$("action-result").textContent="Saved action allowlist is invalid; correct it through a validated import or reset.";announceStatus("action-status","Saved action allowlist is invalid. Correct it through a validated import or reset.")}
@@ -814,6 +814,13 @@ function updateActionSettingsSaveState(message){
 }
 $("action-cooldown").addEventListener("input",()=>updateActionSettingsSaveState());
 $("action-cooldown").addEventListener("change",()=>updateActionSettingsSaveState());
+async function readBackActionSettings(){
+ const result=await api("/api/v1/settings");
+ if(!result||!result.settings||typeof result.settings.action_allowlist_json!=="string"||!Number.isInteger(result.settings.action_cooldown_seconds)||result.settings.action_cooldown_seconds<1||result.settings.action_cooldown_seconds>3600)throw new Error("The saved action settings response is incomplete or invalid.");
+ let ids;try{ids=JSON.parse(result.settings.action_allowlist_json)}catch(error){throw new Error("The saved action allowlist is not valid JSON.")}
+ if(!Array.isArray(ids)||ids.length>100||ids.some(id=>typeof id!=="string"||!id.trim()||id.length>128)||new Set(ids).size!==ids.length)throw new Error("The saved action allowlist contains invalid or duplicate IDs.");
+ return JSON.stringify({action_allowlist_json:result.settings.action_allowlist_json,action_cooldown_seconds:result.settings.action_cooldown_seconds});
+}
 $("action-settings-save").onclick=async()=>{
  if(actionSettingsSaveBusy||savedActionSettings===null||currentActionSettings()===savedActionSettings)return;
  const submitted=currentActionSettings(),snapshot=JSON.parse(submitted);let allowlist=[];
@@ -821,15 +828,32 @@ $("action-settings-save").onclick=async()=>{
  if(!Array.isArray(allowlist)||allowlist.some(id=>typeof id!=="string"||!id.trim())){updateActionSettingsSaveState("The action allowlist must contain only non-empty action IDs.");return}
  if(!Number.isInteger(snapshot.action_cooldown_seconds)||snapshot.action_cooldown_seconds<1||snapshot.action_cooldown_seconds>3600){updateActionSettingsSaveState("Action cooldown must be a whole number from 1 to 3600 seconds.");return}
  actionSettingsSaveBusy=true;updateActionSettingsSaveState("Saving action allowlist and cooldown settings…");
- let saveError=null;
+ let saveError=null,saveRequestSubmitted=false;
  try{
   const changes={action_allowlist_json:JSON.stringify(allowlist),action_cooldown_seconds:snapshot.action_cooldown_seconds};
+  saveRequestSubmitted=true;
   const result=await api("/api/v1/settings",{method:"POST",body:JSON.stringify(changes)});
   if(!result||result.saved!==true||!result.settings||!Object.entries(changes).every(([key,value])=>result.settings[key]===value))throw new Error("The server did not confirm the submitted action allowlist and cooldown values.");
   acceptActionSettings(submitted);
   $("action-result").textContent="Action allowlist and cooldown settings saved. The global switch remains off unless explicitly enabled.";announceStatus("action-status","Action allowlist and cooldown settings saved. The global switch remains off unless explicitly enabled.");
- }catch(error){saveError="Action safety settings were not saved: "+error.message;$("action-result").textContent=error.message;announceStatus("action-status",saveError)}
- finally{actionSettingsSaveBusy=false;updateActionSettingsSaveState(saveError||undefined)}
+ }catch(error){
+  if(!saveRequestSubmitted){
+   saveError="Action safety settings were not submitted: "+error.message;
+   $("action-result").textContent=saveError;announceStatus("action-status",saveError);
+  }else{
+   try{
+    const canonical=await readBackActionSettings();savedActionSettings=canonical;
+    const matches=canonical===submitted;
+    saveError=matches?"Save response was uncertain, but canonical read-back confirms the submitted action allowlist and cooldown are saved.": "Save response was uncertain. Canonical read-back found different saved action settings; your current editor draft was preserved. Review before retrying.";
+    $("action-result").textContent=saveError;announceStatus("action-status",saveError);
+   }catch(readError){
+    savedActionSettings=null;
+    saveError="Action settings save outcome is unknown: "+error.message+" Canonical read-back failed: "+readError.message+" Refresh saved settings before another save or action execution.";
+    $("action-result").textContent=saveError;announceStatus("action-status",saveError);
+   }
+  }
+ }
+ finally{actionSettingsSaveBusy=false;updateActionSettingsSaveState(saveError||undefined);updateActionExecuteState()}
 };
 $("action-execute").onclick=async()=>{if($("action-execute").disabled)return;const button=$("action-execute");button.disabled=true;announceStatus("action-status","Submitting the explicitly confirmed Streamer.bot action request…");try{const result=await api("/api/v1/actions/execute",{method:"POST",body:JSON.stringify({action_id:$("action-select").value,confirmation:$("action-confirmation").value})});$("action-result").textContent=JSON.stringify(result,null,2);$("action-confirmation").value="";announceStatus("action-status","Streamer.bot action request completed. Review the returned result below.")}catch(e){$("action-result").textContent=e.message;announceStatus("action-status","Streamer.bot action request failed: "+e.message)}finally{updateActionExecuteState()}};
 $("hf-direct-download").onclick=()=>startDirectUrlDownload();
