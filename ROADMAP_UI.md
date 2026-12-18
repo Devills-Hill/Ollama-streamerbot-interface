@@ -1,3 +1,10 @@
+### December 18, 2026 — Fix first-visit Advanced mode regression
+
+- [x] Root cause: the initializer's fallback expression treated every missing or invalid localStorage preference as `basic`, overriding the intended Advanced default. This hid Advanced-only workspaces and settings on first visit.
+- [x] Default to Advanced when no valid preference exists; preserve only explicit saved `basic`/`advanced` choices.
+- [x] Refresh `app.js` cache key to `20261218-51`.
+- [ ] Browser acceptance of first visit, explicit Basic/Advanced switching, and restored specialist workspace visibility remains outstanding.
+
 ### December 18, 2026 — Service restart behaviour
 
 - [x] Corrected backend, llama.cpp and GPU-monitor Compose restart policies from `unless-stopped` to `always`. Manual stops now survive only until Docker daemon/host restart, after which previously started services are brought back automatically.
