@@ -1,4 +1,7 @@
 ## December 18, 2026
+- V1.2: Added accessible inline help for viewer-memory inactivity retention. Clarifies the zero-value behaviour, what expires under a positive period, and which separate data stores are not governed by this control. No retention defaults or runtime behaviour changed.
+
+## December 18, 2026
 - V1.2: Added field-linked guidance to the viewer-memory editor for interests, community jokes, preferences, confirmed relationship context and shared moments. Guidance reinforces concise, owner-confirmed, non-sensitive and public-community-appropriate notes. No memory schema or runtime behaviour changed.
 
 ## December 18, 2026
