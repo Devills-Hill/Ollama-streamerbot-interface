@@ -2,6 +2,11 @@
 
 ## 2026-12-19
 
+- V1.2: Added stale-editor protection to saved configuration-profile updates. The dashboard submits the selected profile's `updated_at` inventory revision; the backend re-reads and compares it under `SETTINGS_LOCK` before replacing the saved snapshot. Stale requests return HTTP 409 without updating the profile. The client blocks updates when the revision is unavailable and retains its existing draft-preserving reconciliation path.
+
+
+## 2026-12-19
+
 - V1.2: Closed a stale-preview gap in saved configuration-profile apply. Preview now returns a SHA-256 fingerprint of the complete canonical saved profile as well as the existing live-configuration fingerprint. Apply requires both fingerprints and compares the saved-profile fingerprint after re-reading under `SETTINGS_LOCK`, before any configuration mutation. If another editor changes the profile after preview, apply returns HTTP 409 and requires a new preview and confirmation.
 
 
