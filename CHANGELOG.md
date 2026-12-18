@@ -1,4 +1,7 @@
 ## 2026-12-18
+- Improved character-profile reset and previous-version restore failure handling. Both workflows distinguish pre-submission failures from uncertain post-submission outcomes, refresh the active profile/version history after uncertain responses, and separate confirmed mutations from follow-up refresh failures. Existing destructive-action confirmations remain intact. Dashboard asset cache key: `20261218-176`.
+
+## 2026-12-18
 - Improved active character-profile save reconciliation. Pre-submission failures explicitly state that no save request was sent; uncertain post-submission outcomes preserve the editor draft, invalidate the saved baseline and require an active-profile reload before retrying. Successful saves validate version-history acknowledgement, and follow-up saved-library update failures are reported separately from the confirmed active-profile save. Dashboard asset cache key: `20261218-175`.
 
 ## 2026-12-18
