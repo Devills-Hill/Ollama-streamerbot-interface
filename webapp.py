@@ -2759,8 +2759,14 @@ class Handler(BaseHTTPRequestHandler):
                         result = duplicate_profile(DATA_DIR, profile_id, payload["name"], validator)
                         self.send_json(201, {"profile": result})
                         return
-                    if action == "update" and set(payload) == {"action", "profile_id", "name"}:
+                    if action == "update" and set(payload) == {"action", "profile_id", "name", "expected_updated_at"}:
+                        if not isinstance(payload["expected_updated_at"], str) or not payload["expected_updated_at"]:
+                            raise ValueError("Profile update requires the saved profile revision.")
                         with SETTINGS_LOCK:
+                            current_profile = read_profile(DATA_DIR, profile_id)
+                            if current_profile.get("updated_at") != payload["expected_updated_at"]:
+                                self.send_json(409, {"error": "The selected saved profile changed after this list was loaded. It was not updated; refresh profiles and review the latest version before trying again."})
+                                return
                             current = safe_settings()
                             profile_settings = {key: value for key, value in current.items() if key in PROFILE_FIELDS}
                             result = save_profile(
