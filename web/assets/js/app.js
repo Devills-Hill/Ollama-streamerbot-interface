@@ -1937,6 +1937,9 @@ function profileEditorDirty(){return profileEditorBaseline!==null&&profileEditor
 function profileJsonDraftDirty(){if(!$("profile-json").value)return false;try{return JSON.parse(profileEditorBaseline||"{}").json!==$("profile-json").value}catch{return true}}
 function renderProfileEditorState(){
  const dirty=profileEditorDirty();
+ $("profile-select").disabled=profileOperationBusy;
+ $("profile-name").disabled=profileOperationBusy;
+ $("profile-json").disabled=profileOperationBusy;
  $("profiles-refresh").disabled=profileOperationBusy;
  $("profile-load").disabled=profileOperationBusy||!$("profile-select").value;
  $("profile-create").disabled=profileOperationBusy;
