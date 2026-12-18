@@ -60,7 +60,7 @@ from hardware_detection import (detect_hardware, hardware_snapshot, read_hardwar
 from config_profiles import (BUILTIN_PROFILE_TEMPLATES, PROFILE_FIELDS, clear_active_profile, create_profile, delete_profile, duplicate_profile,
                              list_profiles, profile_apply_summary, read_profile,
                              save_profile, set_active_profile)
-from model_manager import (DownloadCancelled, download_gguf, estimate_model_suitability, get_model_details, list_gguf_files, normalize_hf_repo_reference, remove_downloaded_model, search_gguf_models, inspect_gguf_file, validate_repo_path)
+from model_manager import (DownloadCancelled, download_gguf, estimate_model_suitability, get_model_details, list_gguf_files, list_stale_partial_downloads, normalize_hf_repo_reference, remove_downloaded_model, remove_stale_partial_download, search_gguf_models, inspect_gguf_file, validate_repo_path)
 from network_access import client_allowed, read_allowed_networks, save_allowed_networks
 from model_parameters import (apply_model_parameters, export_all_model_parameters, read_model_parameters, replace_all_model_parameters, save_model_parameters, selected_model_path, validate_model_parameter_bundle)
 from migration_manager import apply_migrations, migration_status
@@ -2141,6 +2141,16 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(200, {"download": model_download_snapshot()})
         elif self.path == "/api/v1/models/files":
             self.send_json(200, {"models": list_downloaded_models(), "selection": current_model_selection()})
+        elif self.path == "/api/v1/models/partials":
+            try:
+                partials = list_stale_partial_downloads(MODEL_DIR)
+                disk = shutil.disk_usage(MODEL_DIR)
+                self.send_json(200, {
+                    "partials": partials, "retention_days": 7,
+                    "disk": {"total_bytes": disk.total, "free_bytes": disk.free},
+                })
+            except (OSError, ValueError) as exc:
+                self.send_json(503, {"error": str(exc)[:240]})
         elif self.path == "/api/v1/streamerbot/capabilities":
             with RUNTIME_LOCK:
                 runtime = RUNTIME
@@ -2163,7 +2173,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.request_host_is_local():
             self.send_json(421, {"error": "Request Host must be a local address"})
             return
-        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/remove", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/backups/schedule", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/hardware/apply", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset", "/api/v1/settings/bulk", "/api/v1/analytics", "/api/v1/update/prepare", "/api/v1/character/profile", "/api/v1/character/profile/restore", "/api/v1/character/profiles", "/api/v1/security/token/rotate", "/api/v1/security/network-allowlist", "/api/v1/migrations/apply", "/api/v1/models/parameters", "/api/v1/obs/credentials", "/api/v1/obs/test", "/api/v1/obs/reconcile"}:
+        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/remove", "/api/v1/models/partials/cleanup", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/backups/schedule", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/hardware/apply", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset", "/api/v1/settings/bulk", "/api/v1/analytics", "/api/v1/update/prepare", "/api/v1/character/profile", "/api/v1/character/profile/restore", "/api/v1/character/profiles", "/api/v1/security/token/rotate", "/api/v1/security/network-allowlist", "/api/v1/migrations/apply", "/api/v1/models/parameters", "/api/v1/obs/credentials", "/api/v1/obs/test", "/api/v1/obs/reconcile"}:
             self.send_json(404, {"error": "Unknown API endpoint"})
             return
         if not self.authorized():
@@ -2872,6 +2882,20 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/api/v1/models/download-url":
                 start_model_download_url(payload)
                 self.send_json(202, {"started": True, "download": model_download_snapshot()})
+                return
+            if self.path == "/api/v1/models/partials/cleanup":
+                if not isinstance(payload, dict) or set(payload) != {"path", "confirmation"}:
+                    raise ValueError("Partial cleanup requires a relative path and exact confirmation.")
+                with MODEL_DOWNLOAD_LOCK:
+                    if MODEL_DOWNLOAD["status"] in {"downloading", "cancelling"}:
+                        raise RuntimeError("Cannot clean partial downloads while a model download is active.")
+                    result = remove_stale_partial_download(
+                        MODEL_DIR, payload["path"], confirmation=payload["confirmation"],
+                    )
+                append_audit_event("model_partial_removed", {
+                    "path": result["path"], "size_bytes": result["size_bytes"],
+                })
+                self.send_json(200, result)
                 return
             if self.path == "/api/v1/models/remove":
                 if not isinstance(payload, dict) or set(payload) != {"path", "confirmation"}:
