@@ -512,3 +512,6 @@ This release is under development on `develop`. It is not a production release u
 - Added the visible explanation element associated with the GGUF download button and synchronised its reason text with download eligibility.
 
 - Suppressed repeated unchanged connection-state announcements as well as unchanged workspace status updates.
+
+## December 18, 2026
+- Added visible contextual help to the OBS WebSocket password label, distinguishing replace, retain and clear behaviour and explaining that saved secrets are never displayed back in the editor. No password workflow or persistence behaviour changed.
