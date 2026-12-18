@@ -661,27 +661,54 @@ $("custom-instructions").addEventListener("input",()=>{characterGuidanceSaveErro
 $("custom-instructions").addEventListener("change",()=>{characterGuidanceSaveError="";updateCharacterGuidanceSaveState()});
 $("viewer-memory-retention").addEventListener("input",()=>{viewerRetentionSaveError="";updateViewerRetentionSaveState()});
 $("viewer-memory-retention").addEventListener("change",()=>{viewerRetentionSaveError="";updateViewerRetentionSaveState()});
+async function readBackSavedSetting(key,validateValue){
+ const response=await api("/api/v1/settings");
+ if(!response||!response.settings||!Object.prototype.hasOwnProperty.call(response.settings,key)||!validateValue(response.settings[key]))throw new Error("The settings read-back did not return a valid saved value for "+key+".");
+ return response.settings[key];
+}
 $("save-character-guidance").onclick=async()=>{
  const button=$("save-character-guidance");if(button.dataset.saving==="true")return;const submitted=$("custom-instructions").value;
  characterGuidanceSaveError="";button.dataset.saving="true";updateCharacterGuidanceSaveState();
+ let requestSubmitted=false;
  try{
+  requestSubmitted=true;
   const result=await api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes:{custom_instructions:submitted},reset_keys:[]})});
   if(!result||result.saved!==true||!Array.isArray(result.changed_keys)||JSON.stringify([...result.changed_keys].sort())!==JSON.stringify(["custom_instructions"]))throw new Error("The server did not confirm that only the submitted character-guidance setting was saved.");
   savedCharacterGuidance=submitted;
-  $("character-guidance-status").textContent=$("custom-instructions").value===submitted?"Character guidance saved.": "Submitted guidance saved; newer edits remain unsaved.";
- }catch(error){characterGuidanceSaveError="Could not confirm character guidance was saved: "+error.message}
+  $("character-guidance-status").textContent=$("custom-instructions").value===submitted?"Character guidance saved.":"Submitted guidance saved; newer edits remain unsaved.";
+ }catch(error){
+  if(requestSubmitted){
+   try{
+    const canonical=await readBackSavedSetting("custom_instructions",value=>typeof value==="string");
+    savedCharacterGuidance=canonical;
+    if(canonical===submitted)$("character-guidance-status").textContent=$("custom-instructions").value===submitted?"Character guidance save confirmed by settings read-back.":"Submitted guidance is saved; newer editor changes remain unsaved.";
+    else characterGuidanceSaveError="The save response was not confirmed, and read-back shows a different saved value. Your editor draft was preserved; the saved value was reconciled. Review before retrying.";
+   }catch(readError){savedCharacterGuidance=null;characterGuidanceSaveError="Character guidance save outcome is unknown: "+error.message+" A settings read-back also failed: "+readError.message+" Your draft was preserved; refresh saved settings before retrying."}
+  }else characterGuidanceSaveError="Character guidance was not saved; no request was submitted: "+error.message;
+ }
  finally{button.dataset.saving="false";updateCharacterGuidanceSaveState()}
 };
 $("save-viewer-retention").onclick=async()=>{
  const button=$("save-viewer-retention");if(button.dataset.saving==="true")return;const submitted=Number($("viewer-memory-retention").value);
  if(!Number.isInteger(submitted)||submitted<0||submitted>3650){$("viewer-retention-status").textContent="Enter a whole number from 0 to 3650.";return}
  viewerRetentionSaveError="";button.dataset.saving="true";updateViewerRetentionSaveState();
+ let requestSubmitted=false;
  try{
+  requestSubmitted=true;
   const result=await api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes:{viewer_memory_retention_days:submitted},reset_keys:[]})});
   if(!result||result.saved!==true||!Array.isArray(result.changed_keys)||JSON.stringify([...result.changed_keys].sort())!==JSON.stringify(["viewer_memory_retention_days"]))throw new Error("The server did not confirm that only the submitted viewer-retention setting was saved.");
   savedViewerRetention=submitted;
   $("viewer-retention-status").textContent=Number($("viewer-memory-retention").value)===submitted?"Viewer retention policy saved.":"Submitted policy saved; newer edits remain unsaved.";
- }catch(error){viewerRetentionSaveError="Could not confirm viewer retention was saved: "+error.message}
+ }catch(error){
+  if(requestSubmitted){
+   try{
+    const canonical=await readBackSavedSetting("viewer_memory_retention_days",value=>Number.isInteger(value)&&value>=0&&value<=3650);
+    savedViewerRetention=canonical;
+    if(canonical===submitted)$("viewer-retention-status").textContent=Number($("viewer-memory-retention").value)===submitted?"Viewer retention save confirmed by settings read-back.":"Submitted retention policy is saved; newer editor changes remain unsaved.";
+    else viewerRetentionSaveError="The save response was not confirmed, and read-back shows a different saved retention value. Your editor draft was preserved; the saved value was reconciled. Review before retrying.";
+   }catch(readError){savedViewerRetention=null;viewerRetentionSaveError="Viewer retention save outcome is unknown: "+error.message+" A settings read-back also failed: "+readError.message+" Your draft was preserved; refresh saved settings before retrying."}
+  }else viewerRetentionSaveError="Viewer retention was not saved; no request was submitted: "+error.message;
+ }
  finally{button.dataset.saving="false";updateViewerRetentionSaveState()}
 };
 const streamerBotConnectionFieldIds=["bot-login","stream-url","send-platform"];
