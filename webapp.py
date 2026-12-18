@@ -2698,14 +2698,20 @@ class Handler(BaseHTTPRequestHandler):
                         )
                         current_model_parameters = export_all_model_parameters(DATA_DIR)
                         candidate_model_parameters = validate_model_parameter_bundle(profile["model_parameters"])
+                        base_fingerprint = configuration_fingerprint(
+                            current, current_hardware, current_character, current_model_parameters
+                        )
                         self.send_json(200, {
                             "summary": profile_apply_summary(current, candidate, current_hardware, candidate_hardware, current_character, candidate_character, current_model_parameters, candidate_model_parameters),
                             "profile": {"id": profile_id, "name": profile["name"]},
+                            "base_fingerprint": base_fingerprint,
                         })
                         return
-                    if action == "apply" and set(payload) == {"action", "profile_id", "confirmation"}:
+                    if action == "apply" and set(payload) == {"action", "profile_id", "confirmation", "base_fingerprint"}:
                         if payload["confirmation"] != f"APPLY PROFILE {profile_id}":
                             raise PermissionError("Type the exact APPLY PROFILE <id> confirmation.")
+                        if not isinstance(payload.get("base_fingerprint"), str) or not re.fullmatch(r"[a-f0-9]{64}", payload["base_fingerprint"]):
+                            raise ValueError("Profile apply is missing a valid preview fingerprint. Preview the profile again.")
                         with SETTINGS_LOCK:
                             # Re-read after acquiring the configuration lock so
                             # an overlapping profile edit/delete cannot leave
@@ -2725,6 +2731,14 @@ class Handler(BaseHTTPRequestHandler):
                             )
                             current_model_parameters = export_all_model_parameters(DATA_DIR)
                             candidate_model_parameters = validate_model_parameter_bundle(profile["model_parameters"])
+                            current_fingerprint = configuration_fingerprint(
+                                current, current_hardware, current_character, current_model_parameters
+                            )
+                            if payload["base_fingerprint"] != current_fingerprint:
+                                self.send_json(409, {
+                                    "error": "Saved configuration changed after the profile preview. Nothing was applied. Preview the profile again, review the updated impact, and confirm again."
+                                })
+                                return
                             summary = profile_apply_summary(current, candidate, current_hardware, candidate_hardware, current_character, candidate_character, current_model_parameters, candidate_model_parameters)
                             atomic_save_settings(candidate)
                             try:
