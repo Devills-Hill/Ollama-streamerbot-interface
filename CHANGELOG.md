@@ -1,5 +1,7 @@
 ## 2026-12-19 — Configuration transfer draft tracking
 
+- V1.2: Saved configuration-profile export and preview now take a stable canonical read under `SETTINGS_LOCK`. Export copies one profile revision; preview captures the profile and all current configuration domains from one serialized generation, avoiding mixed/stale snapshots during concurrent profile edits or settings saves.
+
 - V1.2: Configuration import now holds the shared application-data snapshot lock across canonical snapshot capture, validation, fingerprint comparison, safety-checkpoint creation and multi-domain commit/rollback. This prevents backups from observing a partially imported configuration and coordinates import with other application-store writers using the established lock order.
 
 - V1.2: Coordinated backup readers with retention pruning. Backup listing and inspection now validate/read archive metadata under the archive lock, and scheduled pruning holds that lock across inventory and deletion. This prevents archive inspection/listing from racing with retention removal while preserving the global lock order.
