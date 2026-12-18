@@ -1,3 +1,9 @@
+## 2026-12-18 — Network allowlist uncertain-save reconciliation
+
+- When an allowlist save has been submitted but its acknowledgement is missing or invalid, the editor now reads the canonical server allowlist and compares it with the exact submitted network list without overwriting the current editor draft.
+- Matching and differing saved states are reported separately. If canonical read-back fails, the saved baseline is invalidated and saving stays locked until a successful refresh; refresh asks before discarding an unverified draft.
+- Existing server-side current-client protection remains authoritative. Bumped the app asset cache key to `20261218-213`. Static source review only; lost-response, concurrent allowlist changes, CIDR edge cases, lockout recovery and browser/operator acceptance remain deferred.
+
 ## 2026-12-18 — Per-model override target-conflict protection
 
 - Per-model override saves and resets now include the model identity captured when the editor was loaded. The backend compares that expected identity with the currently selected model while holding `SETTINGS_LOCK`, before validating or persisting any override values.
