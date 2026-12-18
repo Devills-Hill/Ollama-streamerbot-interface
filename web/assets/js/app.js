@@ -15,7 +15,7 @@ function applyConfigurationMode(mode,{persist=true}={}){
  if(!advanced&&activePanel?.dataset.configAdvanced==="true")activateWorkspacePanel("system-configuration-overview");
 }
 function initialiseConfigurationMode(){
- let mode="basic";
+ let mode="advanced";
  try{mode=localStorage.getItem(CONFIGURATION_MODE_KEY)==="advanced"?"advanced":"basic"}catch{}
  applyConfigurationMode(mode,{persist:false});
  $("configuration-mode-basic")?.addEventListener("click",()=>applyConfigurationMode("basic"));
