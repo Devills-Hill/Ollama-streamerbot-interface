@@ -1,5 +1,9 @@
 ## Unreleased — V1.2 development
 
+- Clarified Advanced settings help for owner-written character guidance and the legacy model-suitability context target, explicitly distinguishing it from active llama.cpp context capacity. Updated the settings inventory reference. Universal help coverage remains open.
+
+## Unreleased — V1.2 development
+
 - Improved mobile workspace navigation readability and touch usability with larger labels, 44px minimum destinations and a more generous scroll area. Full responsive acceptance remains deferred.
 
 ## Unreleased — V1.2 development
