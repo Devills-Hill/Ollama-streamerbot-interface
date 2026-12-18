@@ -341,15 +341,17 @@ $("analytics-export").onclick=()=>{
 $("analytics-enabled").onchange=async()=>{
  const control=$("analytics-enabled"),submitted=control.checked;
  if(analyticsSaving||analyticsLoading||analyticsDeleting){if(savedAnalyticsEnabled!==null)control.checked=savedAnalyticsEnabled;return}
+ let saveRequestSubmitted=false;
  analyticsSaving=true;control.dataset.saving="true";control.disabled=true;
  try{
+  saveRequestSubmitted=true;
   const result=await api("/api/v1/settings",{method:"POST",body:JSON.stringify({usage_analytics_enabled:submitted})});
   if(!result||result.saved!==true||!result.settings||result.settings.usage_analytics_enabled!==submitted)throw new Error("The server did not confirm the requested analytics preference.");
   savedAnalyticsEnabled=submitted;
   announceStatus("analytics-status","Analytics preference saved. New metrics collection is "+(submitted?"enabled":"disabled")+". The running runtime reads the current setting.");
  }catch(error){
-  if(savedAnalyticsEnabled!==null)control.checked=savedAnalyticsEnabled;
-  announceStatus("analytics-status","Could not confirm analytics preference: "+error.message+" The previous saved value is retained.");
+  if(saveRequestSubmitted){savedAnalyticsEnabled=null;control.checked=submitted;announceStatus("analytics-status","Analytics preference save was not confirmed: "+error.message+" The server may have saved the requested value before the response failed. The checkbox shows the submitted value, not a verified saved value. Refresh analytics to reconcile the saved preference before changing it again.")}
+  else{if(savedAnalyticsEnabled!==null)control.checked=savedAnalyticsEnabled;announceStatus("analytics-status","Analytics preference save was not submitted: "+error.message+" The previous saved value is retained.")}
  }finally{analyticsSaving=false;control.dataset.saving="false";control.disabled=false}
 };
 $("analytics-delete").onclick=async()=>{
