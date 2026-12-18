@@ -1,3 +1,8 @@
+## Unreleased — V1.2 profile apply outcome clarity
+
+- When a profile apply request fails or its response cannot be confirmed, explain that desired settings may already have been saved, running services are not restarted automatically, and the operator should refresh the configuration overview and profile list before retrying.
+- Dashboard app asset cache key: `20261218-138`.
+
 ## Unreleased — V1.2 viewer digest empty-state guidance
 
 - Explain that long-term viewer digests are created only after saved conversation history exceeds 100 turns, point operators to the recent viewer timeline before that threshold, and disclose that configured retention can expire both recent history and digests.
