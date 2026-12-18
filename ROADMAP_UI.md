@@ -1201,3 +1201,6 @@
 
 
 > December 18, 2026 V1.2 network allowlist busy-state target correction: attached `aria-busy` to the actual Security and deployment panel containing the allowlist editor (rather than a nonexistent dedicated panel ID). Updated app.js cache key to `20261218-82`. Static DOM/source reference check completed; browser acceptance remains outstanding.
+
+
+> December 18, 2026 V1.2 OBS configuration operation serialization: host/port save, credential save/clear, saved-config refresh and connection test now share one operation lock. The editor fields and all action buttons are disabled during an operation; refresh cannot race a write, and the internal post-save read-back is explicitly permitted while holding the lock. Credential and reconciliation acknowledgements are validated against the actual API response contract. Partial-save messaging distinguishes host/port persistence from credential and reconciliation outcomes. Updated app.js cache key to `20261218-83`. Static client/API contract review only; OBS service, browser and partial-failure acceptance remain outstanding.
