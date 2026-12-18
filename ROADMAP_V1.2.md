@@ -1,3 +1,5 @@
+> December 18, 2026 V1.2 visual interaction source audit: confirmed the shared workspace button hierarchy uses primary and secondary treatments, while destructive confirmations use a distinct danger treatment in the common confirmation dialog with separate Cancel and Continue actions. Other visual consistency tasks remain open.
+
 > December 18, 2026 V1.2 documentation maintenance: consolidated the Unreleased changelog into a single heading and normalized spacing; no implementation scope or validation status changed.
 
 > December 18, 2026 V1.2 configuration lifecycle scope: recorded the existing configuration overview's saved/pending/desired/applied/running distinctions; per-setting Advanced inventory resets; and layered unsaved-draft protections (workspace navigation, import blocking and browser exit). Broader per-setting applied-value comparisons, page/group resets and concurrent-save audit remain open.
@@ -317,12 +319,12 @@
 ## 9. Visual consistency and interaction design
 
 - [ ] Establish and apply a consistent visual system across every workspace:
-  - [ ] Predictable primary/secondary/destructive button hierarchy.
+  - [x] Establish a shared primary/secondary button hierarchy and a distinct destructive confirmation treatment for modal confirmation actions.
   - [ ] Consistent card, section and form spacing.
   - [ ] Consistent typography, headings and terminology.
   - [ ] Consistent status badges, connection states and warning treatments.
   - [ ] Consistent placement and wording of save/apply actions.
-  - [ ] Clear separation of destructive actions from routine controls.
+  - [x] Keep destructive confirmation visually separate from routine controls through the shared confirmation dialog, explicit Cancel/Continue actions and destructive styling.
 - [ ] Remove redundant headings, repeated descriptions, decorative clutter and unexplained icons.
 - [ ] Ensure controls have clear labels, descriptions, disabled states and feedback.
 - [ ] Keep dense technical information visually structured without overwhelming the default view.
