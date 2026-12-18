@@ -1,3 +1,5 @@
+> December 18, 2026 V1.2 response telemetry session scope: reset last-response timestamp and inference latency when the chatbot runtime starts, so the dashboard's “No successful model response recorded this runtime” state is accurate and stale metrics from a prior run are not carried into a new session.
+
 > December 18, 2026 V1.2 diagnostics technical detail: confirmed the Diagnostics workspace retains sanitized raw report output in an expandable Technical report section and exposes a separate Copy report action. The concise recovery guidance remains separate from technical detail, and sensitive credentials/viewer/chat content are excluded. Static source review only.
 
 > December 18, 2026 V1.2 Advanced settings defaults clarity: each supported-setting card now displays its backend-provided runtime default separately from the current saved value and apply timing. Boolean defaults are rendered as Enabled/Disabled; unspecified defaults are identified rather than guessed. These are runtime defaults, not universal recommendations. Frontend cache key refreshed.
