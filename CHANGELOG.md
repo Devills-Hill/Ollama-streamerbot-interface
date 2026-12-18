@@ -1,3 +1,8 @@
+## Unreleased — V1.2 migration apply outcome clarity
+
+- Migration apply failures now report an unconfirmed outcome rather than asserting no changes occurred. Operators are directed to refresh update status and inspect pending migrations and the last verified backup before retrying.
+- Dashboard app asset cache key: `20261218-139`.
+
 ## Unreleased — V1.2 profile apply outcome clarity
 
 - When a profile apply request fails or its response cannot be confirmed, explain that desired settings may already have been saved, running services are not restarted automatically, and the operator should refresh the configuration overview and profile list before retrying.
