@@ -1,5 +1,9 @@
 ## December 18, 2026
 
+- V1.2: Create from template is now disabled when no built-in templates are available, and its title explains that saving current settings or importing JSON remain available alternatives. State follows template refresh results and preserves prior catalogue state on refresh failure. Cache key: `20261218-158`. Static source review only; validation remains deferred.
+
+## December 18, 2026
+
 - V1.2: maintenance/update report now uses explicit empty-state wording for missing verified backups, no pending migrations and absent bundled release notes. This avoids ambiguous "none" values and blank report sections without inferring system health. Cache key: `20261218-157`. Static source review only; validation remains deferred.
 
 ## December 18, 2026
