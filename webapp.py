@@ -2809,7 +2809,28 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(200, {"emergency_stop": result})
                 return
             if self.path == "/api/v1/backups/schedule":
-                schedule = save_backup_schedule(DATA_DIR, payload)
+                if (not isinstance(payload, dict)
+                        or set(payload) != {"enabled", "interval_hours", "retention_count", "expected_schedule"}):
+                    raise ValueError("Schedule update requires the three desired values and the saved schedule baseline.")
+                expected = payload["expected_schedule"]
+                expected_keys = {"enabled", "interval_hours", "retention_count"}
+                if (not isinstance(expected, dict) or set(expected) != expected_keys
+                        or not isinstance(expected.get("enabled"), bool)
+                        or isinstance(expected.get("interval_hours"), bool)
+                        or not isinstance(expected.get("interval_hours"), int)
+                        or isinstance(expected.get("retention_count"), bool)
+                        or not isinstance(expected.get("retention_count"), int)):
+                    raise ValueError("Expected backup schedule baseline is invalid.")
+                with BACKUP_SCHEDULE_LOCK:
+                    current = read_backup_schedule(DATA_DIR)
+                    canonical = {key: current[key] for key in expected_keys}
+                    if expected != canonical:
+                        self.send_json(409, {
+                            "error": "The saved backup schedule changed after this editor loaded it. Refresh the saved schedule and review your draft before saving again."
+                        })
+                        return
+                    desired = {key: payload[key] for key in expected_keys}
+                    schedule = save_backup_schedule(DATA_DIR, desired)
                 append_audit_event("backup_schedule_updated", {
                     "enabled": schedule["enabled"],
                     "interval_hours": schedule["interval_hours"],
