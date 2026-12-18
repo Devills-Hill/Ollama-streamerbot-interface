@@ -1930,6 +1930,8 @@ $("setup-reopen").onclick=async()=>{
 let profileEditorBaseline=null;
 let profileEditorHasLoaded=false;
 let profileLoadRequest=0;
+let profileRefreshRequest=0;
+let profileRefreshBusy=false;
 let profileOperationBusy=false;
 function profileEditorValue(){return JSON.stringify({name:$("profile-name").value,json:$("profile-json").value})}
 profileEditorBaseline=profileEditorValue();
@@ -1937,11 +1939,11 @@ function profileEditorDirty(){return profileEditorBaseline!==null&&profileEditor
 function profileJsonDraftDirty(){if(!$("profile-json").value)return false;try{return JSON.parse(profileEditorBaseline||"{}").json!==$("profile-json").value}catch{return true}}
 function renderProfileEditorState(){
  const dirty=profileEditorDirty();
- $("profile-select").disabled=profileOperationBusy;
+ $("profile-select").disabled=profileOperationBusy||profileRefreshBusy;
  $("profile-name").disabled=profileOperationBusy;
  $("profile-json").disabled=profileOperationBusy;
  $("profiles-refresh").disabled=profileOperationBusy;
- $("profile-load").disabled=profileOperationBusy||!$("profile-select").value;
+ $("profile-load").disabled=profileOperationBusy||profileRefreshBusy||!$("profile-select").value;
  $("profile-create").disabled=profileOperationBusy;
  $("profile-update").disabled=profileOperationBusy||!$("profile-select").value;
  $("profile-duplicate").disabled=profileOperationBusy||!$("profile-select").value;
@@ -1973,6 +1975,10 @@ function renderProfilePayload(profile){
  acceptProfileEditorState();
 }
 async function refreshProfiles({discard=false,preserveDraft=false}={}){
+ if(profileOperationBusy){announceStatus("profiles-status","Profile refresh is paused while a profile operation is in progress.");return false}
+ const requestId=++profileRefreshRequest;
+ profileLoadRequest++;
+ profileRefreshBusy=true;renderProfileEditorState();
  const select=$("profile-select"),previous=select.value,shouldReloadDraft=profileEditorDirty()&&!discard&&!preserveDraft;
  if(shouldReloadDraft){
   const confirmed=await confirmProfileEditorDiscard("Refresh the saved profile list");
@@ -1980,6 +1986,7 @@ async function refreshProfiles({discard=false,preserveDraft=false}={}){
  }
  try{
   const result=await api("/api/v1/profiles");
+  if(requestId!==profileRefreshRequest)return false;
   if(!result||!Array.isArray(result.profiles)||result.profiles.some(item=>!item||typeof item.id!=="string"||!item.id||typeof item.name!=="string"))throw new Error("The profile response has an invalid shape.");
   const fragment=document.createDocumentFragment(),empty=document.createElement("option");empty.value="";empty.textContent=result.profiles.length?"Choose a profile":"No saved profiles yet — save current settings as a new profile";fragment.appendChild(empty);
   result.profiles.forEach(item=>{const option=document.createElement("option");option.value=item.id;option.textContent=item.name+(item.active?" · active":"");fragment.appendChild(option)});
@@ -1990,14 +1997,16 @@ async function refreshProfiles({discard=false,preserveDraft=false}={}){
    if(discard||!profileEditorDirty()){$("profile-name").value="";$("profile-json").value="";profileEditorBaseline=profileEditorValue();profileEditorHasLoaded=false}
    announceStatus("profiles-status","The selected profile no longer exists. Choose another profile; the local draft was "+(profileEditorDirty()?"preserved.":"cleared."));
   }
-  if(shouldReloadDraft&&select.value){profileEditorSelectedId=select.value;await loadSelectedProfile({discard:true})}
+  if(shouldReloadDraft&&select.value){profileEditorSelectedId=select.value;profileRefreshBusy=false;renderProfileEditorState();await loadSelectedProfile({discard:true})}
   else if(shouldReloadDraft&&!select.value){$("profile-name").value="";$("profile-json").value="";profileEditorBaseline=profileEditorValue();profileEditorHasLoaded=false}
   renderProfileEditorState();
   if(!previous||select.value)announceStatus("profiles-status",result.profiles.length+" saved profile(s) available."+(profileEditorDirty()?" Unsaved local draft preserved.":""));
   return true;
- }catch(error){announceStatus("profiles-status","Could not refresh profiles: "+error.message+" The previous profile list and editor remain available.");return false}
+ }catch(error){if(requestId===profileRefreshRequest)announceStatus("profiles-status","Could not refresh profiles: "+error.message+" The previous profile list and editor remain available.");return false}
+ finally{if(requestId===profileRefreshRequest){profileRefreshBusy=false;renderProfileEditorState()}}
 }
 async function loadSelectedProfile({discard=false}={}){
+ if(profileOperationBusy||profileRefreshBusy)return false;
  const id=$("profile-select").value;if(!id)return false;
  if(profileEditorDirty()&&!discard&&!await confirmProfileEditorDiscard("Reload the selected saved profile"))return false;
  const requestId=++profileLoadRequest;
