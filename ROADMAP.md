@@ -3932,3 +3932,6 @@ Rewrote README.md into a readable public-facing guide with a contents list, clea
 
 
 > December 18, 2026 V1.2 primary workspace navigation hierarchy: moved each workspace submenu into the same navigation group as its Dashboard, Companion, Stream, Models, Safety or System button. The active submenu now expands immediately beneath its owning primary item instead of appearing after the entire primary list. Responsive layout keeps the submenu attached to its selected item. Updated app.css cache key to `20261218-05`. Static markup/CSS review only; browser, keyboard and responsive acceptance remain outstanding.
+
+
+> December 18, 2026 V1.2 unload-guard consolidation: removed the duplicate early `beforeunload` registration. The final guarded handler remains the single authoritative check for unsaved editor drafts and in-flight configuration work, avoiding repeated full dirty-state scans during one page unload. Updated app.js cache key to `20261218-73`. Static source review only; browser unload-prompt acceptance remains outstanding.
