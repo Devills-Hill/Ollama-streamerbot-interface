@@ -1,3 +1,8 @@
+## 2026-12-18 — Offline Test Mode stale-editor protection
+
+- Offline Test Mode now saves through a dedicated compare-and-write endpoint carrying the boolean value originally loaded by the editor. The backend compares that baseline under `SETTINGS_LOCK` and holds the lock through validation and atomic persistence; stale tabs receive HTTP 409 before changing the safety mode.
+- On a conflict, the dashboard refreshes the saved baseline while preserving the operator's pending choice for review. Bumped the app asset cache key to `20261218-220`. Static source review only; mixed-version clients, concurrent safety-mode transitions and operator acceptance remain deferred.
+
 ## 2026-12-18 — Viewer deletion stale-target protection
 
 - Destructive viewer-profile deletion now submits the six owner-editable fields displayed by the saved profile when the operator confirms deletion. The backend validates and compares that snapshot under `VIEWER_MEMORY_LOCK`, holding the lock through deletion of the profile and associated viewer-memory record. A changed profile receives HTTP 409 before deletion.
