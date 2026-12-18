@@ -967,6 +967,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             intensity=int(settings.get("personality_intensity", 75)),
             response_length="concise",
             humour_level=int(settings.get("humour_level", 60)),
+            consent_prompts_enabled=bool(settings.get("consent_prompts_enabled", False)),
         )
         guidance = ""
         try:
@@ -1455,6 +1456,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             intensity=int(settings.get("personality_intensity", 75)),
             response_length="concise",
             humour_level=int(settings.get("humour_level", 60)),
+            consent_prompts_enabled=bool(settings.get("consent_prompts_enabled", False)),
         )
         messages = [
             {"role": "system", "content": system},
@@ -1854,6 +1856,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             intensity=int(settings.get("personality_intensity", 75)),
             response_length=str(settings.get("response_length", "concise")),
             humour_level=int(settings.get("humour_level", 60)),
+            consent_prompts_enabled=bool(settings.get("consent_prompts_enabled", False)),
         )
         # Supply the current speaker separately from the message body. The display
         # name is untrusted Twitch metadata, but it lets the model distinguish the
