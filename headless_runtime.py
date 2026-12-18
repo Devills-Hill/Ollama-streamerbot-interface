@@ -1679,7 +1679,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             except (OSError, ValueError, TypeError) as exc:
                 self._log(f"Automatic viewer profile update was skipped: {type(exc).__name__}.")
         self._record_chat_message("user", display, login, text, generation, persist=not offline_mode)
-        trigger = evaluate_chat_trigger(text, bot_login, reply)
+        # Streamer.bot command invocations are handled by their own command actions/API path.
+        # Never let a command message (especially !ppcheck) also trigger an LLM chat reply,
+        # including when Twitch attaches reply metadata pointing at the bot.
+        is_command_invocation = bool(re.match(r"^\\s*![a-z0-9_]+(?:\\s|$)", text, re.IGNORECASE))
+        trigger = {"should_trigger": False} if is_command_invocation else evaluate_chat_trigger(text, bot_login, reply)
         if trigger["should_trigger"]:
             self._record_activity(f"{display} addressed the bot; queued a chat reply.", "chat")
             self._queue_reply(display, text, settings, generation, viewer_id)
