@@ -1,3 +1,5 @@
+> December 18, 2026 V1.2 contextual settings help: the Advanced settings inventory now includes structured impact and practical “when to change” guidance for every supported setting. The help is grouped by privacy, safety/output, event handling, inference, personality, proactive behaviour and connections. Search indexes these help fields too, so users can find settings by purpose or impact. Existing apply-timing descriptions and runtime defaults remain separate.
+
 > December 18, 2026 V1.2 response telemetry session scope: reset last-response timestamp and inference latency when the chatbot runtime starts, so the dashboard's “No successful model response recorded this runtime” state is accurate and stale metrics from a prior run are not carried into a new session.
 
 > December 18, 2026 V1.2 diagnostics technical detail: confirmed the Diagnostics workspace retains sanitized raw report output in an expandable Technical report section and exposes a separate Copy report action. The concise recovery guidance remains separate from technical detail, and sensitive credentials/viewer/chat content are excluded. Static source review only.
@@ -196,8 +198,8 @@
 - [x] Add contextual explanations and search synonyms to all per-model inference override controls, including explicit blank/inherit and next-inference behaviour. Remaining settings still need coverage.
 - [ ] Standardise help text for every user-facing setting:
   - [ ] What the setting does, in plain language.
-  - [ ] When or why a user would change it, with a practical example where useful.
-  - [ ] Its impact (performance, VRAM/RAM, privacy, output, safety or behaviour).
+  - [x] When or why a user would change it is now supplied as structured, category-specific guidance with practical examples on Advanced settings cards.
+  - [x] Its impact (performance, VRAM/RAM, privacy, output, safety or behaviour) is now supplied as structured metadata and displayed on each Advanced settings card.
   - [ ] When the change takes effect: immediately, next response, chatbot restart, inference-service recreation or full service restart.
 - [ ] Add contextual help/tooltips for technical terms and abbreviations.
 - [ ] Replace unexplained technical labels with human-readable names while retaining exact technical values where needed.
