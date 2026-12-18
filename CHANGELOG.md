@@ -2,6 +2,11 @@
 
 ## 2026-12-19
 
+- V1.2: Closed a stale-preview gap in saved configuration-profile apply. Preview now returns a SHA-256 fingerprint of the complete canonical saved profile as well as the existing live-configuration fingerprint. Apply requires both fingerprints and compares the saved-profile fingerprint after re-reading under `SETTINGS_LOCK`, before any configuration mutation. If another editor changes the profile after preview, apply returns HTTP 409 and requires a new preview and confirmation.
+
+
+## 2026-12-19
+
 - V1.2: Added stale-target protection to saved configuration-profile deletion. The profile list now validates and retains each profile's `updated_at` revision; delete requests submit that exact revision, and the backend compares it under `SETTINGS_LOCK` before deleting. A stale target is rejected with HTTP 409 without deleting the profile. The client requires a known revision before allowing deletion.
 
 
