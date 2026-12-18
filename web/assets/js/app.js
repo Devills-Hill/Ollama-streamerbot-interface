@@ -528,7 +528,7 @@ function dashboardEventLabel(event){const labels={runtime_started:"Bot runtime s
 function renderDashboardGpuTelemetry(telemetry,selectedUuids=[]){
  window.LocalCastDashboardLive.renderGpuTelemetry(telemetry,selectedUuids,$,announceStatus);
 }
-function renderDashboardAttention(runtime,llama,streamerbot,telemetry){
+function renderDashboardAttention(runtime,llama,streamerbot,telemetry,selectedGpuUuids=[]){
  const items=[];
  const add=(level,title,detail,target,label)=>{
   items.push({level,title,detail,target,label});
@@ -551,6 +551,25 @@ function renderDashboardAttention(runtime,llama,streamerbot,telemetry){
    add(metric.status==="stale"?"warning":"info",label+" telemetry "+metric.status,
     metric.status==="stale"?"The last valid reading is being retained; check host telemetry freshness.":"No valid host reading is currently available.",
     "system-hardware-and-inference-settings","Open hardware settings");
+  }
+ }
+ const gpuInventory=Array.isArray(telemetry?.gpus)?telemetry.gpus:[];
+ const gpuById=new Map(gpuInventory.filter(gpu=>gpu&&typeof gpu.uuid==="string").map(gpu=>[gpu.uuid,gpu]));
+ const selectedIds=Array.isArray(selectedGpuUuids)?selectedGpuUuids.filter(id=>typeof id==="string"):[];
+ if(selectedIds.length&&!gpuInventory.length){
+  add("warning","Assigned inference GPU inventory unavailable","The saved inference configuration selects GPU(s), but the dashboard has no host GPU inventory to confirm their presence or telemetry.","system-hardware-and-inference-settings","Inspect GPU settings");
+ }else{
+  selectedIds.forEach(id=>{
+   if(!gpuById.has(id))add("warning","Selected inference GPU not detected","A GPU selected for llama.cpp ("+id+") is absent from the current host inventory. Check device visibility and the inference GPU assignment.","system-hardware-and-inference-settings","Inspect GPU settings");
+  });
+ }
+ gpuInventory.forEach(gpu=>{
+  const status=String(gpu.telemetry_status||telemetry?.status||"").toLowerCase();
+  if(status==="stale"||status==="unavailable"||status==="error"){
+   const selected=selectedIds.includes(gpu.uuid);
+   add(status==="stale"||selected?"warning":"info",(selected?"Inference GPU":"Host GPU")+" telemetry "+status,
+    status==="stale"?"The last GPU reading is retained and may no longer reflect current utilisation, temperature or VRAM.":selected?"The selected inference GPU has no current telemetry reading.":"This GPU has no current telemetry reading.",
+    "system-hardware-and-inference-settings","Inspect GPU telemetry");
   }
  }
  const root=$("dashboard-attention-list"),count=$("dashboard-attention-count");
@@ -589,7 +608,7 @@ function renderDashboardActivity(data){
  const obsDetail=typeof runtime.stream_state_detail==="string"?runtime.stream_state_detail:"";const obsChecked=runtime.stream_state_checked_at?" · Last check "+runtime.stream_state_checked_at:"";$("dashboard-obs-detail").textContent=obsVerified?(obsDetail||"OBS supplied the current stream state.")+obsChecked:(runtime.stream_state_source==="streamerbot_event"?"Stream state is currently sourced from Streamer.bot events. Configure and test OBS WebSocket in Stream → Connections to verify OBS directly."+(obsChecked):(obsDetail||"No successful OBS WebSocket stream-state check has been reported. Configure and test it in Stream → Connections.")+obsChecked);
  const streamLive=runtime.stream_live===true;const streamState=runtime.stream_state||"unknown";dashboardStatus("dashboard-stream-status",streamLive,streamLive?"Live":streamState==="offline"?"Offline":running?(runtime.stream_state_detail||"Waiting for stream status"):"Not running");const streamSource=runtime.stream_state_source==="obs_websocket"?"OBS WebSocket":runtime.stream_state_source==="streamerbot_event"?"Streamer.bot event":"";$("dashboard-stream-detail").textContent=[streamSource,runtime.stream_state_checked_at?"Checked "+runtime.stream_state_checked_at:""].filter(Boolean).join(" · ")||"Stream state is not yet confirmed.";
  renderDashboardGpuTelemetry(data.gpu_telemetry,data.inference_gpu_uuids||[]);
- renderDashboardAttention(runtime,llama,streamerbot,data.gpu_telemetry);
+ renderDashboardAttention(runtime,llama,streamerbot,data.gpu_telemetry,data.inference_gpu_uuids||[]);
  const logs=Array.isArray(runtime.recent_logs)?runtime.recent_logs:[];$("dashboard-runtime-log").textContent=logs.slice(-60).join("\n")||"No runtime activity recorded yet.";
  const activityRoot=$("dashboard-bot-activity");activityRoot.replaceChildren();const activity=Array.isArray(runtime.recent_activity)?runtime.recent_activity:[];
  activity.slice(-80).reverse().forEach(item=>{const row=document.createElement("div");row.className="live-dashboard-audit-item";const label=document.createElement("strong");label.textContent=String(item.message||"Bot activity") ;const time=document.createElement("time");const parsed=Date.parse(item.timestamp||"");time.textContent=Number.isFinite(parsed)?new Date(parsed).toLocaleString():"Time unavailable";row.append(label,time);activityRoot.appendChild(row)});
