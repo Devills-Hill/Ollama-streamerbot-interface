@@ -1,3 +1,7 @@
+## 2026-12-18 — OBS endpoint stale-editor protection
+
+- OBS host/port saves now submit the exact per-key saved baseline from the Advanced settings inventory (`is_set` plus value) to the shared bulk-settings endpoint. The backend's existing compare-and-write guard rejects stale endpoint edits with HTTP 409 before mutation. The client distinguishes this conflict, refreshes the canonical inventory and preserves current host/port/password editor values. Password storage remains a separate operation and is not included in the endpoint baseline. Cache key `20261218-224`. Static source review only; simultaneous endpoint/credential changes and operator acceptance remain deferred.
+
 ## 2026-12-18 — Active Character Profile stale-editor protection
 
 - Active character profile saves now submit both the desired profile and the exact saved profile loaded by the editor. The backend compares the baseline with canonical active-profile state under `SETTINGS_LOCK` and rejects stale dashboards with HTTP 409 before creating a version or changing the active profile. The client preserves its current draft and requires an explicit reload/review before reapplying after conflict; uncertain non-409 outcomes retain the existing reconciliation warning. Cache key `20261218-223`. Static source review only; profile-library interaction, concurrent runtime writes and operator acceptance remain deferred.
