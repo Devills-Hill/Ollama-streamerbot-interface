@@ -260,24 +260,33 @@ def build_diagnostics(
         bottlenecks.append("At least 10% of recorded inference requests failed; review model readiness, memory pressure and recent runtime errors.")
     generated_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
     issues = []
-    def add_issue(component: str, severity: str, title: str, detail: str, remediation: str, observed_at: str | None = None) -> None:
-        issues.append({
-            "observed_at": observed_at if isinstance(observed_at, str) and len(observed_at) <= 64 else generated_at, "component": component,
-            "severity": severity, "title": title,
+    def add_issue(
+        component: str, severity: str, title: str, detail: str, remediation: str,
+        observed_at: str | None = None, possible_cause: str | None = None,
+    ) -> None:
+        issue = {
+            "observed_at": observed_at if isinstance(observed_at, str) and len(observed_at) <= 64 else generated_at,
+            "component": component, "severity": severity, "title": title,
             "detail": detail, "remediation": remediation,
-        })
+        }
+        if isinstance(possible_cause, str) and possible_cause.strip():
+            issue["possible_cause"] = possible_cause.strip()[:500]
+        issues.append(issue)
     if not llama_ready:
         add_issue("llama.cpp", "error", "Inference model is not ready",
                   "The local inference endpoint is not reporting a loaded model.",
-                  "Check the selected GGUF, model volume availability and llama.cpp readiness before starting the chatbot runtime.")
+                  "Check the selected GGUF, model volume availability and llama.cpp readiness before starting the chatbot runtime.",
+                  possible_cause="The model may not have been loaded, the selected file may be unavailable, or the inference service may not be ready.")
     if not streamerbot_reachable:
         add_issue("Streamer.bot", "warning", "WebSocket is unreachable",
                   "The backend cannot establish a TCP connection to the configured Streamer.bot host and port.",
-                  "Check the Streamer.bot WebSocket server, URL, host/container routing and port. The password is supplied separately through the server environment.")
+                  "Check the Streamer.bot WebSocket server, URL, host/container routing and port. The password is supplied separately through the server environment.",
+                  possible_cause="The configured host or port may be incorrect, Streamer.bot may be stopped, or network routing/firewall rules may block the backend.")
     if runtime_running and not runtime_connected:
         add_issue("Chatbot runtime", "warning", "Runtime is disconnected",
                   "The chatbot runtime is running but has not completed its Streamer.bot connection.",
-                  "Review connection/authentication status and reconnect after confirming the WebSocket endpoint.")
+                  "Review connection/authentication status and reconnect after confirming the WebSocket endpoint.",
+                  possible_cause="The endpoint may be reachable while authentication, subscription negotiation or the runtime's connection session is failing.")
     if not runtime_running:
         add_issue("Chatbot runtime", "info", "Runtime is stopped",
                   "No event processing is currently active.",
@@ -289,7 +298,8 @@ def build_diagnostics(
         add_issue("Chatbot runtime", "warning", "Recent runtime error observed",
                   "The runtime reports error type: " + error_type + ". Raw exception text is intentionally withheld.",
                   "Review the component status and recent audit events. If it persists, capture a fresh diagnostic report.",
-                  observed_at=error_timestamp)
+                  observed_at=error_timestamp,
+                  possible_cause="A transient dependency failure, connection interruption or malformed runtime event may have triggered the exception; raw exception text is intentionally withheld.")
         recent_errors.append({
             "observed_at": error_timestamp if isinstance(error_timestamp, str) and len(error_timestamp) <= 64 else generated_at,
             "component": "Chatbot runtime",
@@ -302,13 +312,15 @@ def build_diagnostics(
     if isinstance(data_disk, dict) and data_disk.get("free_bytes", 0) < 5 * 1024**3:
         add_issue("Application storage", "warning", "Low application-data disk space",
                   "Less than 5 GiB is free on the application-data filesystem.",
-                  "Review backup retention and host storage capacity. Do not delete model or data volumes as a quick fix.")
+                  "Review backup retention and host storage capacity. Do not delete model or data volumes as a quick fix.",
+                  possible_cause="Verified backups or other application data may be consuming available filesystem space; inspect usage before removing anything.")
     memory_limit = resources.get("container_memory_limit_bytes")
     memory_current = resources.get("container_memory_current_bytes")
     if isinstance(memory_limit, int) and memory_limit > 0 and isinstance(memory_current, int) and memory_current / memory_limit > 0.9:
         add_issue("Backend resources", "warning", "Container memory pressure",
                   "Backend container memory use is above 90% of its visible limit.",
-                  "Review model/context settings and recent workload. Avoid increasing context or parallel inference until memory headroom is restored.")
+                  "Review model/context settings and recent workload. Avoid increasing context or parallel inference until memory headroom is restored.",
+                  possible_cause="The active workload, model/context settings or queued requests may be consuming most of the backend container's memory limit.")
     overall = "healthy" if llama_ready and streamerbot_reachable and runtime_running and runtime_connected else "degraded"
     return {
         "generated_at": generated_at,
