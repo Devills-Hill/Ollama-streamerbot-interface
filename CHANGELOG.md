@@ -1,5 +1,6 @@
 ## Unreleased — V1.2 development
 
+- Humanized labels for all 48 supported settings, retained exact keys for reference, added contextual label tooltips and exposed per-setting apply timing in the Advanced inventory.
 - Confirmed one shared settings-search component and index across desktop/mobile layouts, and completed plain-language purpose descriptions for all 48 supported settings in the Advanced inventory.
 - Completed the live dashboard operational overview for runtime, model readiness/response telemetry, Streamer.bot, OBS verification and host/GPU health/freshness, with actionable attention links to owning workspaces.
 - Added a browser leave warning for tracked unsaved configuration drafts and in-progress saves/imports; workspace navigation protection and import blocking remain active. Full editor coverage is still being audited.
