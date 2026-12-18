@@ -2360,7 +2360,7 @@ $("profile-apply").onclick=async()=>{
    announceStatus("profiles-status","Profile values are now saved as the desired configuration. Running services were not restarted."+restartGuidance+serviceGuidance+(profileEditorDirty()?" Your separate unsaved name/JSON draft remains in the editor.":""));
   await refreshProfiles({preserveDraft:true});
   void refreshConfigurationOverview().catch(error=>console.warn("Configuration overview refresh failed after profile apply:",error));
- }catch(error){announceStatus("profiles-status","Profile apply did not complete successfully: "+error.message)}
+ }catch(error){announceStatus("profiles-status","Profile apply was not confirmed: "+error.message+" If the request reached the server before the response failed, the desired settings may already have been saved. Running services are not restarted automatically. Refresh the configuration overview and profile list before retrying; do not assume the running configuration matches the saved profile.")}
  finally{setProfileOperationBusy(false)}
 };
 $("profile-delete").onclick=async()=>{
