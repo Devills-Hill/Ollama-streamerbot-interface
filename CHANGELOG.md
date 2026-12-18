@@ -1,3 +1,5 @@
+- V1.2: Migration and update status reads now use the shared application-data snapshot lock, preventing maintenance views from observing an intermediate migration state or mixing migration and backup generations.
+
 - V1.2: Data migration application now holds the shared application-data snapshot lock across preflight, safety-checkpoint creation, schema changes and verification. This aligns migration with backup/restore lock ordering and prevents mixed-generation checkpoints.
 
 - V1.2: OBS dashboard password replacement and clear now use a non-secret revision token captured with saved credential status. The backend compares it under `SETTINGS_LOCK` and rejects stale credential mutations with HTTP 409; no password or password-derived hash is exposed.
