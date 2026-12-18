@@ -3095,14 +3095,35 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(200, {"saved": True, "viewers": viewers})
                 return
             if self.path == "/api/v1/character/continuity":
-                continuity = save_character_continuity(payload)
+                expected_keys = {"interests", "expected_interests"}
+                if (not isinstance(payload, dict) or set(payload) != expected_keys
+                        or not isinstance(payload["expected_interests"], list)
+                        or any(not isinstance(item, str) for item in payload["expected_interests"])):
+                    raise ValueError("Continuity save requires the desired cards and their saved baseline.")
+                with CHARACTER_CONTINUITY_LOCK:
+                    current = read_curiosity_store_file(CHARACTER_CONTINUITY_FILE)
+                    if payload["expected_interests"] != current["interests"]:
+                        self.send_json(409, {
+                            "error": "Saved curiosity cards changed after this editor loaded them. Refresh the saved cards and review your draft before saving again."
+                        })
+                        return
+                    continuity = save_character_continuity({"interests": payload["interests"]})
                 append_audit_event("character_continuity_saved", {"card_count": len(continuity["interests"])})
                 self.send_json(200, {"saved": True, "continuity": continuity})
                 return
             if self.path == "/api/v1/character/continuity/reset":
-                if payload != {}:
-                    raise ValueError("Continuity reset request body must be an empty object.")
-                continuity = save_character_continuity({"interests": []})
+                if (not isinstance(payload, dict) or set(payload) != {"expected_interests"}
+                        or not isinstance(payload["expected_interests"], list)
+                        or any(not isinstance(item, str) for item in payload["expected_interests"])):
+                    raise ValueError("Continuity reset requires the saved curiosity-card baseline.")
+                with CHARACTER_CONTINUITY_LOCK:
+                    current = read_curiosity_store_file(CHARACTER_CONTINUITY_FILE)
+                    if payload["expected_interests"] != current["interests"]:
+                        self.send_json(409, {
+                            "error": "Saved curiosity cards changed after this editor loaded them. Refresh and review the current cards before resetting again."
+                        })
+                        return
+                    continuity = save_character_continuity({"interests": []})
                 append_audit_event("character_continuity_reset")
                 self.send_json(200, {"reset": True, "continuity": continuity})
                 return
