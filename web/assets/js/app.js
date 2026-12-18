@@ -2467,7 +2467,8 @@ $("permissions-save").onclick=async()=>{
  };
  permissionSaveBusy=true;const panel=$("system-central-permissions-and-outbound-controls");panel?.setAttribute("aria-busy","true");updatePermissionEditState();
  try{
-  await api("/api/v1/settings",{method:"POST",body:JSON.stringify(payload)});
+  const result=await api("/api/v1/settings",{method:"POST",body:JSON.stringify(payload)});
+  if(!result||result.saved!==true||!result.settings||!Object.entries(payload).every(([key,value])=>result.settings[key]===value))throw new Error("The server did not confirm every submitted permission setting.");
   savedPermissionValues=submitted;
   const refreshed=await refreshPermissions({discard:true,afterSave:true});
   updatePermissionEditState(refreshed?"Permission changes saved and confirmed by a fresh read.":"Permission changes were saved, but the follow-up read failed. Use Refresh permissions to verify the effective state.");
