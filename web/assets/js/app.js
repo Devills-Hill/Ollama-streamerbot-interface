@@ -70,6 +70,9 @@ function activateWorkspacePanel(id){
   if(!target||!target.hasAttribute("data-workspace-panel"))return;
   activateTab(target.dataset.tabSection,id);
 }
+let acknowledgedNavigationDraftSignature="";
+document.addEventListener("input",()=>{acknowledgedNavigationDraftSignature=""});
+document.addEventListener("change",()=>{acknowledgedNavigationDraftSignature=""});
 function activateTab(name,targetId){
   const aliases={personality:"companion",memory:"companion",streamerbot:"stream"};
   const requested=aliases[name]||name;
@@ -86,7 +89,11 @@ function activateTab(name,targetId){
     const pending=pendingConfigurationEditorEdits();
     const inProgress=pending.filter(item=>item==="An editor save or configuration import is still in progress");
     if(inProgress.length){window.alert("Wait for the current save or configuration import to finish before changing pages.");return}
-    if(pending.length&&!window.confirm("You have unsaved changes in: "+pending.join(", ")+". Leaving this page will keep those drafts in memory, but they will not be saved. Continue?"))return;
+    const signature=pending.join("|");
+    if(pending.length&&signature!==acknowledgedNavigationDraftSignature){
+      if(!window.confirm("You have unsaved changes in: "+pending.join(", ")+". Leaving this page will keep those drafts in memory, but they will not be saved. Continue?"))return;
+      acknowledgedNavigationDraftSignature=signature;
+    }
   }
   document.querySelectorAll("[data-tab-section]").forEach(section=>{section.hidden=section.dataset.tabSection!==active});
   const dashboard=document.getElementById("dashboard");
