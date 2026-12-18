@@ -1,3 +1,5 @@
+> December 18, 2026 V1.2 diagnostics technical detail: confirmed the Diagnostics workspace retains sanitized raw report output in an expandable Technical report section and exposes a separate Copy report action. The concise recovery guidance remains separate from technical detail, and sensitive credentials/viewer/chat content are excluded. Static source review only.
+
 > December 18, 2026 V1.2 Advanced settings defaults clarity: each supported-setting card now displays its backend-provided runtime default separately from the current saved value and apply timing. Boolean defaults are rendered as Enabled/Disabled; unspecified defaults are identified rather than guessed. These are runtime defaults, not universal recommendations. Frontend cache key refreshed.
 
 > December 18, 2026 V1.2 Advanced inventory help coverage: added the missing per-event cooldown description and clearer human-readable labels for OBS WebSocket fields, event JSON owners, action allowlists and the legacy model-suitability target. All 48 supported settings now have explicit description metadata (including read-only dedicated-owner entries); full purpose/impact/recommended-default help remains an open wider task.
@@ -248,7 +250,7 @@
   - [x] Which feature/functionality is affected.
   - [x] Concrete next steps.
   - [x] A direct link to the relevant configuration or diagnostics page.
-- [ ] Preserve technical details, error codes and raw output in expandable/copyable detail areas.
+- [x] Preserve sanitized technical diagnostic metadata, error types/details and raw report output in an expandable Technical report section with a separate Copy report action.
 - [x] Create a coherent diagnostics workspace for service status, connection checks, recent sanitized errors and safe audit events.
 - [x] Provide a safe, copyable diagnostic report with credentials, tokens, viewer identifiers, chat text and raw exception messages excluded.
 - [ ] Make recovery/retry actions explicit and avoid claiming recovery before the backend confirms it.
