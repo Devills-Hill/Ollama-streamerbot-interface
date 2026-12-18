@@ -1112,12 +1112,14 @@ $("save-streamerbot-event-settings").onclick=async()=>{
  const submitted=currentStreamEventSettings(),snapshot=JSON.parse(submitted);
  streamEventSaveError="";streamEventSaveBusy=true;updateStreamEventSaveState("Saving event subscriptions and reactions…");
  try{
-  await api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes:{
+  const changes={
    stream_events_json:snapshot["stream-events-json"],
    event_response_events_json:snapshot["event-response-events-json"],
    event_reaction_guidance_json:snapshot["event-reaction-guidance-json"],
    event_reaction_cooldowns_json:snapshot["event-reaction-cooldowns-json"]
-  },reset_keys:[]})});
+  };
+  const result=await api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes,reset_keys:[]})});
+  if(!result||result.saved!==true||!Array.isArray(result.changed_keys)||JSON.stringify([...result.changed_keys].sort())!==JSON.stringify(Object.keys(changes).sort()))throw new Error("The server did not confirm the exact event subscription and reaction settings submitted.");
   acceptStreamEventSettings(submitted);
   updateStreamEventSaveState(currentStreamEventSettings()===submitted?"Event subscriptions and reactions saved. Subscription changes apply after runtime reconnect.":"Submitted event settings saved; newer edits remain unsaved.");
  }catch(error){streamEventSaveError="Could not confirm event settings were saved: "+error.message}
@@ -1140,7 +1142,8 @@ $("save-stream-behaviour").onclick=async()=>{
  }
  streamBehaviourSaveError="";streamBehaviourSaveBusy=true;updateStreamBehaviourSaveState("Saving stream safeguards and proactive limits…");
  try{
-  await api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes:snapshot,reset_keys:[]})});
+  const result=await api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes:snapshot,reset_keys:[]})});
+  if(!result||result.saved!==true||!Array.isArray(result.changed_keys)||JSON.stringify([...result.changed_keys].sort())!==JSON.stringify(Object.keys(snapshot).sort()))throw new Error("The server did not confirm the exact stream safeguard and proactive settings submitted.");
   acceptStreamBehaviourSettings(submitted);
   updateStreamBehaviourSaveState(currentStreamBehaviourSettings()===submitted?"Stream safeguards and proactive limits saved.":"Submitted behaviour settings saved; newer edits remain unsaved.");
  }catch(error){streamBehaviourSaveError="Could not confirm stream behaviour was saved: "+error.message}
