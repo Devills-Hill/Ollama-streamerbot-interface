@@ -474,8 +474,6 @@ def settings_inventory() -> list[dict]:
         "stream_memory_max_topics": "Maximum number of temporary stream topics retained.",
         "event_reactions_enabled": "Master permission for configured event-triggered reactions.",
         "offline_mode": "Capture local previews and suppress public chat output and external actions.",
-        "event_reaction_cooldown_seconds": "Minimum delay between event reactions.",
-        "event_reaction_max_per_hour": "Maximum number of event reactions allowed per hour.",
         "proactive_quiet_period_seconds": "Minimum quiet period before a proactive message may be considered.",
         "proactive_cooldown_seconds": "Minimum delay between proactive messages.",
         "proactive_max_per_hour": "Maximum number of proactive messages allowed per hour.",
@@ -497,7 +495,6 @@ def settings_inventory() -> list[dict]:
             "stream_events_json", "event_response_events_json", "event_reaction_guidance_json",
             "event_reaction_cooldowns_json", "deduplicate_events", "event_dedup_window_seconds", "stream_memory_max_topics",
             "proactive_quiet_period_seconds", "proactive_cooldown_seconds", "proactive_max_per_hour",
-            "event_reaction_cooldown_seconds", "event_reaction_max_per_hour"
         )},
         "custom_instructions": ("character-identity", "Character identity"),
         "viewer_memory_retention_days": ("viewer-profile-editor", "Viewer profile & retention"),
