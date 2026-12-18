@@ -1,4 +1,6 @@
 ## 2026-12-18
+- Reconciled data-migration apply outcomes. Pre-submission failures now state that no migration was requested; uncertain post-submit outcomes refresh installed migration status and require inspection of pending migrations and the last verified backup before retrying. Confirmed migrations remain confirmed if the follow-up status refresh fails. Dashboard asset cache key: `20261218-181`.
+
 - Clarified aggregate analytics deletion acknowledgement. Confirmed server-side deletion remains confirmed even if the follow-up report refresh fails; uncertain deletion responses separately report whether the report could be refreshed and continue to require inspection before retrying. Dashboard asset cache key: `20261218-180`.
 
 - Improved backup creation and restore acknowledgements. Backup inventory refresh now returns an explicit success result, so confirmed server-side operations remain confirmed when a follow-up refresh fails. Uncertain post-submit outcomes report whether inventory reconciliation succeeded; restore acknowledgement validates the restored file count and safety-checkpoint filename. Dashboard asset cache key: `20261218-179`.
