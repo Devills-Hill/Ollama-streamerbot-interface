@@ -1,5 +1,6 @@
 ## Unreleased — V1.2 development
 
+- Completed the live dashboard operational overview for runtime, model readiness/response telemetry, Streamer.bot, OBS verification and host/GPU health/freshness, with actionable attention links to owning workspaces.
 - Added a browser leave warning for tracked unsaved configuration drafts and in-progress saves/imports; workspace navigation protection and import blocking remain active. Full editor coverage is still being audited.
 - Configuration overview now identifies the exact affected service beside every saved restart-dependent setting, distinguishing chatbot runtime from llama.cpp inference service recreation.
 - Completed source-level empty-state coverage for model inventory/search, GPU hardware inventory, event subscriptions and diagnostics, with actionable next steps and preservation of prior data on supported refresh failures. Functional failure-path verification remains deferred.
