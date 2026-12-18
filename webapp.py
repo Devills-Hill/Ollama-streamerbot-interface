@@ -1553,7 +1553,7 @@ def preview_personality(payload: object) -> dict:
     settings = apply_model_parameters(safe_settings(), DATA_DIR, os.environ.get("MODEL_FILE", ""))
     if "overrides" in payload:
         overrides = payload["overrides"]
-        if not isinstance(overrides, dict) or set(overrides) - PROMPT_FIELDS:
+        if not isinstance(overrides, dict) or set(overrides) - (PROMPT_FIELDS | {"consent_prompts_enabled"}):
             raise ValueError("Preview overrides contain unsupported or secret settings.")
         settings = validate_settings(overrides, current_settings=settings)
     traits = {
@@ -1574,6 +1574,7 @@ def preview_personality(payload: object) -> dict:
         intensity=settings.get("personality_intensity", 75),
         response_length=settings.get("response_length", "concise"),
         humour_level=settings.get("humour_level", 60),
+        consent_prompts_enabled=settings.get("consent_prompts_enabled", False) is True,
     )
     models = llama_check().get("models", [])
     model = select_loaded_model_id(
