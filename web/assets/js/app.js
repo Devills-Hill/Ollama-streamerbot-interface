@@ -2138,7 +2138,7 @@ function renderDiagnosticsGuidance(report){
  issues.slice(0,20).forEach(issue=>{
   const owner=diagnosticsOwner(issue.component);
   const title=typeof issue.title==="string"&&issue.title.trim()?issue.title:[issue.component,issue.severity].filter(Boolean).join(" · ")||"Diagnostic issue";
-  const detail=[issue.detail,issue.remediation].filter(value=>typeof value==="string"&&value.trim()).join(" Next step: ");
+  const detail=[issue.detail,typeof issue.possible_cause==="string"&&issue.possible_cause.trim()?"Possible cause (not confirmed): "+issue.possible_cause:"",typeof issue.remediation==="string"&&issue.remediation.trim()?"Next step: "+issue.remediation:""].filter(Boolean).join(" ");
   items.push({title,detail:detail||owner.reason,severity:issue.severity,...owner});
  });
  if(!issues.length)(report.recent_errors||[]).slice(0,8).forEach(error=>{
@@ -2170,7 +2170,7 @@ async function refreshDiagnostics(){
  announceStatus("diagnostics-status","Checking…");
  try{
   const report=await api("/api/v1/diagnostics");
-  if(!report||typeof report.overall!=="string"||!report.components||typeof report.components!=="object"||Array.isArray(report.components)||Object.values(report.components).some(item=>!item||typeof item.state!=="string")||!Array.isArray(report.bottlenecks)||report.bottlenecks.some(item=>typeof item!=="string")||!Array.isArray(report.recent_errors)||report.recent_errors.some(item=>!item||typeof item!=="object"||Array.isArray(item))||!Array.isArray(report.recent_events)||report.recent_events.some(item=>!item||typeof item.event!=="string")||!Array.isArray(report.warnings)||report.warnings.some(item=>typeof item!=="string")||(report.issues!==undefined&&(!Array.isArray(report.issues)||report.issues.some(item=>!item||typeof item!=="object"||Array.isArray(item)||typeof item.component!=="string"||typeof item.title!=="string"||typeof item.detail!=="string"||typeof item.remediation!=="string"))))throw new Error("The diagnostics response has an invalid shape.");
+  if(!report||typeof report.overall!=="string"||!report.components||typeof report.components!=="object"||Array.isArray(report.components)||Object.values(report.components).some(item=>!item||typeof item.state!=="string")||!Array.isArray(report.bottlenecks)||report.bottlenecks.some(item=>typeof item!=="string")||!Array.isArray(report.recent_errors)||report.recent_errors.some(item=>!item||typeof item!=="object"||Array.isArray(item))||!Array.isArray(report.recent_events)||report.recent_events.some(item=>!item||typeof item.event!=="string")||!Array.isArray(report.warnings)||report.warnings.some(item=>typeof item!=="string")||(report.issues!==undefined&&(!Array.isArray(report.issues)||report.issues.some(item=>!item||typeof item!=="object"||Array.isArray(item)||typeof item.component!=="string"||typeof item.title!=="string"||typeof item.detail!=="string"||typeof item.remediation!=="string"||(item.possible_cause!==undefined&&typeof item.possible_cause!=="string"))))throw new Error("The diagnostics response has an invalid shape.");
   const lines=[
    "Overall: "+report.overall,
    "",
@@ -2187,7 +2187,7 @@ async function refreshDiagnostics(){
    ...(report.bottlenecks||[]).map(item=>"Bottleneck: "+item),
    "",
    "Actionable issues (sanitized):",
-   ...(report.issues||[]).map(item=>(item.observed_at||"time unavailable")+" · "+item.severity+" · "+item.component+" · "+item.title+" · "+item.detail+" Next step: "+item.remediation),
+   ...(report.issues||[]).map(item=>(item.observed_at||"time unavailable")+" · "+item.severity+" · "+item.component+" · "+item.title+" · "+item.detail+(item.possible_cause?" Possible cause (not confirmed): "+item.possible_cause:"")+" Next step: "+item.remediation),
    "",
    "Recent errors (sanitized):",
    ...(report.recent_errors||[]).map(item=>(item.observed_at||"time unavailable")+" · "+item.severity+" · "+item.component+" · "+item.error_type+" · "+item.remediation),
