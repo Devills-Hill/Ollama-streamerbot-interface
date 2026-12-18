@@ -184,9 +184,11 @@ $("network-allowlist-save").onclick=async()=>{
  const networks=readNetworkAllowlistEditor();
  if(networkAllowlistBaseline!==null&&JSON.stringify(networks)===JSON.stringify(networkAllowlistBaseline))return;
  networkAllowlistSaveBusy=true;networkAllowlistSaveError="";renderNetworkAllowlistState();
+ let saveRequestSubmitted=false;
  try{
   const confirmation=window.prompt("Type APPLY NETWORK ALLOWLIST to apply these "+networks.length+" network entries. Your current client IP must be included.");
   if(confirmation!=="APPLY NETWORK ALLOWLIST")return;
+  saveRequestSubmitted=true;
   const result=await api("/api/v1/security/network-allowlist",{method:"POST",body:JSON.stringify({networks,confirmation})});
   if(!result||!Array.isArray(result.networks)||result.networks.some(value=>typeof value!=="string")||typeof result.client_ip!=="string")throw new Error("The server response could not confirm the applied allowlist. Refresh before retrying.");
   networkAllowlistBaseline=result.networks.slice();
@@ -194,7 +196,7 @@ $("network-allowlist-save").onclick=async()=>{
   networkAllowlistSaveError="";
   renderNetworkAllowlistState("Saved "+result.networks.length+" network entry(s); current client "+result.client_ip+" remains allowed."+(newerEdits?" Newer editor changes remain unsaved.":""));
  }catch(error){
-  networkAllowlistSaveError="Network allowlist save could not be confirmed: "+error.message+" Your editor contents were retained; refresh saved settings before retrying.";
+  networkAllowlistSaveError=saveRequestSubmitted?"Network allowlist save was not confirmed: "+error.message+" The server may have applied the submitted network list before the response failed. Your editor contents were retained; refresh saved settings and verify the current client remains allowed before retrying.":"Network allowlist save was not submitted: "+error.message+" Your editor contents were retained; correct the issue before retrying.";
   announceStatus("network-allowlist-status",networkAllowlistSaveError);
  }finally{networkAllowlistSaveBusy=false;renderNetworkAllowlistState()}
 };
