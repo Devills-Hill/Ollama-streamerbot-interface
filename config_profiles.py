@@ -354,6 +354,10 @@ def profile_apply_summary(current: dict, candidate: dict,
                                     and candidate_model_parameters != current_model_parameters),
         "model_reload_required": "model" in changed,
         "restart_required_keys": restart,
+        "restart_dependency_services": {
+            key: ("llama.cpp inference service" if key == "model" or key in changed_hardware else "chatbot runtime")
+            for key in restart
+        },
         "takes_effect": ("after llama.cpp/chatbot runtime restart" if restart else
                          "after the selected model is reloaded" if "model" in changed else
                          "on subsequent runtime operations"),
