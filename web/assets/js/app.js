@@ -1596,6 +1596,7 @@ function applyHardwareTuningMode(){
   $("hardware-gpu-layers").value=selected.length?(Number(r.gpu_layers)>0?r.gpu_layers:99):0;$("hardware-context").value=r.context_size;
   $("hardware-parallel").value=r.parallel;
  }
+ updateHardwareOperationState();
 }
 $("hardware-gpu-list").addEventListener("change",()=>{
  if($("hardware-tuning").value==="automatic")applyHardwareTuningMode();
