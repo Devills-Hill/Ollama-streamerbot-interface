@@ -1,3 +1,5 @@
+> December 18, 2026 V1.2 restart-map contract: profile and import preview/apply responses are now shape-checked for their service dependency map before the UI presents restart guidance. The import confirmation, applied summary and profile confirmation all identify affected services; no services are restarted automatically.
+
 > December 18, 2026 V1.2 profile/import restart clarity: profile previews and configuration-import previews now include a key-to-service map, and their confirmation summaries show the affected chatbot runtime or llama.cpp inference service. Imports still create a verified safety backup and never restart services automatically. Canonical editor inline service guidance remains open.
 
 > December 18, 2026 V1.2 hardware apply failure clarity: when llama.cpp recreation/apply is not confirmed, the UI now states that desired hardware settings were already saved, refreshes hardware and configuration overview, and warns not to assume the inference service was recreated if the applied state cannot be re-read.
