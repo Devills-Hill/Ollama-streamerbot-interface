@@ -712,6 +712,13 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime._queue_reply.assert_not_called()
         self.assertIn("PP-check result announcement ignored", "\\n".join(runtime._logs))
 
+    def test_pp_rng_joke_never_spells_out_the_abbreviation(self):
+        for measurement in (1, 12, 30):
+            reply = HeadlessRuntime._pp_rng_joke_reply(measurement)
+            self.assertIn(f"{measurement} cm", reply)
+            self.assertIn("PP", reply)
+            self.assertNotIn("penis", reply.casefold())
+
     def test_command_invocation_never_triggers_llm_even_when_replying_to_bot(self):
         runtime = self.make_runtime()
         runtime.connected.set()
