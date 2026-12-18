@@ -1,3 +1,9 @@
+## 2026-12-18 — Effective Streamer.bot endpoint runtime comparison
+
+- Runtime startup snapshot now records the effective WebSocket URL actually passed to the Streamer.bot connection, not merely the raw saved URL, and records whether it came from a saved custom URL or Docker host/port environment overrides.
+- Configuration overview resolves the current expected endpoint using the same precedence rules and reports a restart-required difference when the effective endpoint changes. This prevents a false up-to-date status when environment overrides differ from the shipped placeholder.
+- Cache key advanced to `20261218-203`. Static source review only; runtime environment transitions and operator acceptance remain deferred.
+
 ## 2026-12-18 — Saved-profile active-marker read-back
 
 - Uncertain profile apply reconciliation now separately reads the saved-profile inventory after matching canonical configuration domains.
