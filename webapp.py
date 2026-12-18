@@ -2544,7 +2544,7 @@ class Handler(BaseHTTPRequestHandler):
                 # Snapshot, validate, summarize and (for apply) commit against one
                 # configuration generation. Otherwise an ordinary settings save
                 # between validation and this lock could be silently overwritten.
-                with SETTINGS_LOCK:
+                with application_data_snapshot_lock():
                     current_settings = read_settings(strict=True)
                     current_hardware = read_hardware_settings(DATA_DIR)
                     current_character_profile = read_character_profile(DATA_DIR)
