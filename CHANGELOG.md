@@ -1,5 +1,6 @@
 ## Unreleased — V1.2 development
 
+- Extended global settings search metadata to include setting purpose, impact, practical change examples and apply timing.
 - Reconciled the settings inventory's Basic-mode description with the expanded list of specialist Advanced workspaces.
 - Updated SETTINGS_INVENTORY.md with the 48-setting help contract, runtime-default caveat and expanded Advanced-mode workspace curation.
 - Refined settings impact guidance to distinguish outgoing chat platform routing from connection endpoints and to group action cooldown with guarded-action safety controls.
