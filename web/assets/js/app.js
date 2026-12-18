@@ -1943,7 +1943,7 @@ $("obs-config-save").onclick=async()=>{
     savedObsConfig={host:canonical.host,port:canonical.port,password_configured:canonical.password_configured,password_source:canonical.password_source,source:canonical.source};
     const endpointMatches=canonical.host===host&&canonical.port===port;
     outcome=error.status===409?"The host/port save was rejected because another editor changed the saved OBS endpoint after this editor loaded it. No host/port values from this request were applied.":endpointMatches?"Canonical read-back confirms the submitted OBS host and port are saved.":"Canonical read-back differs from the submitted OBS host and port; inspect the saved endpoint before retrying.";
-    if(error.status===409)await refreshAdvancedSettings({allowPending:true});
+    if(error.status===409)advancedSettingsBaselineKnown=false;
     if(credentialSubmitted)outcome+=" The password endpoint was submitted, but status exposes only whether a password is configured—not whether it matches the new secret, so credential persistence remains unverified"+(canonical.password_configured?". A password is configured.":". No password is currently reported as configured.")+".";
     else if(password==="")outcome+=" No password change was submitted; the existing credential was left untouched.";
    }catch(readError){outcome=" Canonical OBS read-back also failed ("+readError.message+"); the saved endpoint/credential outcome remains unknown. Do not retry until saved status can be refreshed."}
