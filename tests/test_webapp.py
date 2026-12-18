@@ -1323,6 +1323,23 @@ class WebPersonalityPreviewTests(unittest.TestCase):
         self.assertIn("Current personality state:", completion.call_args.args[2][0]["content"])
         self.assertEqual(completion.call_args.kwargs["timeout"], 90)
 
+    def test_preview_uses_unsaved_overrides_without_persisting_them(self):
+        overrides = {
+            "personality_state": "playful",
+            "personality_intensity": 42,
+            "consent_prompts_enabled": True,
+        }
+        with patch("webapp.safe_settings", return_value={}), \
+             patch("webapp.PersonalityEngine.build_character_prompt", return_value="preview system prompt") as prompt_builder, \
+             patch("webapp.llama_check", return_value={"models": ["nr5-local"]}), \
+             patch("webapp.llama_chat_completion", return_value={"choices": [{"message": {"content": "Preview"}}]}), \
+             patch("webapp.llama_response_text", return_value="Preview"):
+            result = webapp.preview_personality({"message": "Say hello.", "overrides": overrides})
+        self.assertEqual(result["preview"], "Preview")
+        self.assertEqual(prompt_builder.call_args.kwargs["configured_state"], "playful")
+        self.assertEqual(prompt_builder.call_args.kwargs["intensity"], 42)
+        self.assertIs(prompt_builder.call_args.kwargs["consent_prompts_enabled"], True)
+
     def test_preview_uses_configured_inference_timeout(self):
         with patch("webapp.safe_settings", return_value={"inference_timeout": 110}), \
              patch("webapp.llama_check", return_value={"models": ["nr5-local"]}), \
