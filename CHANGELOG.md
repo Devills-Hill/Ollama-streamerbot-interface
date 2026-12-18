@@ -1,5 +1,9 @@
 ## December 18, 2026
 
+- V1.2: Profile apply errors now distinguish failures before submission from uncertain responses after submission. The uncertainty warning and refresh-before-retry guidance appear only when the apply request was sent. Cache key: `20261218-159`. Static source review only; validation remains deferred.
+
+## December 18, 2026
+
 - V1.2: Create from template is now disabled when no built-in templates are available, and its title explains that saving current settings or importing JSON remain available alternatives. State follows template refresh results and preserves prior catalogue state on refresh failure. Cache key: `20261218-158`. Static source review only; validation remains deferred.
 
 ## December 18, 2026
