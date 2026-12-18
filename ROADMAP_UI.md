@@ -1,3 +1,10 @@
+### December 18, 2026 — Full configuration visibility and GPU assignment safety
+
+- [x] Make Advanced the first-visit configuration view so specialist options are visible by default; retain Basic as an explicit user choice and preserve saved preferences.
+- [x] Refresh host GPU inventory before controlled inference apply and refuse to silently apply CPU-only settings when the saved GPU UUID is absent from the refreshed inventory.
+- [x] Apply the same saved-GPU preflight to host startup so stale inventory cannot silently mask an assigned CUDA device.
+- [ ] Browser acceptance of first-visit mode and operator acceptance of the GPU recovery path remain outstanding. This does not claim successful CUDA model offload; inspect llama.cpp startup logs and host VRAM after updating.
+
 ### December 17, 2026 — Accept valid pre-start dashboard snapshots
 
 - [x] Keep the live dashboard refresh compatible with the backend's valid stopped-runtime payload, where recent activity is not yet present; validate the field when supplied.
