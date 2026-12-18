@@ -1521,6 +1521,7 @@ function updateHardwareOperationState(){
 }
 let advancedSettings=[];
 let advancedSettingsSaving=false;
+let advancedSettingsBaselineKnown=false;
 const pendingSettingResets=new Set();
 function renderAdvancedSettings(){
  const query=$("advanced-settings-search").value.trim().toLowerCase();
@@ -1650,7 +1651,7 @@ async function refreshAdvancedSettings({allowPending=false}={}){
   const [result,compatibility]=await Promise.all([api("/api/v1/settings/inventory"),api("/api/v1/settings/compatibility")]);
   if(!result||!Array.isArray(result.settings)||result.settings.some(item=>!item||typeof item.key!=="string"||!item.key||typeof item.label!=="string"||typeof item.category!=="string"||typeof item.description!=="string"||typeof item.type!=="string"||typeof item.impact!=="string"||typeof item.example!=="string"||typeof item.apply_description!=="string"||typeof item.restart_required!=="boolean"||typeof item.restart_service!=="string"||(item.options!==undefined&&!Array.isArray(item.options))||(item.options&&item.options.some(value=>typeof value!=="string")))||!compatibility||!Array.isArray(compatibility.warnings))throw new Error("The settings inventory or compatibility response has an invalid shape.");
   const warnings=compatibility.warnings;if(warnings.some(item=>!item||typeof item.message!=="string"))throw new Error("The compatibility warning list is malformed.");
-  advancedSettings=result.settings;pendingSettingResets.clear();renderAdvancedSettings();$("settings-compatibility").textContent=warnings.length?warnings.map(item=>(item.severity==="info"?"INFO: ":"CHECK: ")+item.message).join("\\n"):"No cross-setting compatibility warnings detected.";
+  advancedSettings=result.settings;advancedSettingsBaselineKnown=true;pendingSettingResets.clear();renderAdvancedSettings();$("settings-compatibility").textContent=warnings.length?warnings.map(item=>(item.severity==="info"?"INFO: ":"CHECK: ")+item.message).join("\\n"):"No cross-setting compatibility warnings detected.";
   return true;
  }catch(error){announceStatus("advanced-settings-status","Settings inventory unavailable: "+error.message+" The previous inventory and pending edits remain available.");$("settings-compatibility").textContent="Compatibility refresh failed: "+error.message+" The previous compatibility report remains displayed.";return false}finally{panel?.setAttribute("aria-busy","false");if(button)button.disabled=false}
 }
@@ -1659,7 +1660,7 @@ $("advanced-settings-search").oninput=renderAdvancedSettings;
 function setAdvancedSettingsSaving(saving){
  advancedSettingsSaving=saving;
  const save=$("advanced-settings-save"),refresh=$("advanced-settings-refresh"),search=$("advanced-settings-search");
- if(save)save.disabled=saving;
+ if(save)save.disabled=saving||!advancedSettingsBaselineKnown;
  if(refresh)refresh.disabled=saving;
  if(search)search.disabled=saving;
  $("advanced-settings-list").querySelectorAll("input,select,textarea,button").forEach(control=>{
@@ -1669,7 +1670,7 @@ function setAdvancedSettingsSaving(saving){
  });
 }
 $("advanced-settings-save").onclick=async()=>{
- if(advancedSettingsSaving)return;
+ if(advancedSettingsSaving||!advancedSettingsBaselineKnown)return;
  const changes={};
  for(const item of advancedSettings){
   if(pendingSettingResets.has(item.key)||item.read_only)continue;
@@ -1682,17 +1683,47 @@ $("advanced-settings-save").onclick=async()=>{
  }
  const reset_keys=Array.from(pendingSettingResets);
  if(!Object.keys(changes).length&&!reset_keys.length){announceStatus("advanced-settings-status","No changes to save.");return}
+ const submittedChanges=JSON.parse(JSON.stringify(changes)),submittedResets=[...reset_keys];
  setAdvancedSettingsSaving(true);
  announceStatus("advanced-settings-status","Saving settings… Editing is paused until the save is confirmed.");
+ let requestSubmitted=false,saveConfirmed=false;
  try{
+  requestSubmitted=true;
   const result=await api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes,reset_keys})});
   const expectedChanged=Object.keys(changes).sort(),expectedReset=[...reset_keys].sort();
-  if(!result||result.saved!==true||!Array.isArray(result.changed_keys)||!Array.isArray(result.reset_keys)||!Array.isArray(result.restart_required)||JSON.stringify([...result.changed_keys].sort())!==JSON.stringify(expectedChanged)||JSON.stringify([...result.reset_keys].sort())!==JSON.stringify(expectedReset))throw new Error("The server did not confirm the exact settings and resets submitted. Some changes may have been stored; refresh the inventory before retrying.");
+  if(!result||result.saved!==true||!Array.isArray(result.changed_keys)||!Array.isArray(result.reset_keys)||!Array.isArray(result.restart_required)||JSON.stringify([...result.changed_keys].sort())!==JSON.stringify(expectedChanged)||JSON.stringify([...result.reset_keys].sort())!==JSON.stringify(expectedReset))throw new Error("The server did not confirm the exact settings and resets submitted.");
+  saveConfirmed=true;
   announceStatus("advanced-settings-status","Saved "+result.changed_keys.length+" setting(s), reset "+result.reset_keys.length+". Restart required: "+(result.restart_required.join(", ")||"none")+". Apply timing is listed beside each setting.");
-  await refreshAdvancedSettings({allowPending:true});
+  if(!await refreshAdvancedSettings({allowPending:true})){
+   advancedSettingsBaselineKnown=false;
+   announceStatus("advanced-settings-status","The server confirmed the settings save, but the follow-up inventory refresh failed. Your editor values remain visible; refresh the inventory before another save.");
+  }
   void Promise.allSettled([refreshPermissions(),refreshProfiles(),refreshHardware(),refreshConfigurationOverview()]);
  }catch(error){
-  announceStatus("advanced-settings-status","Could not confirm the settings save: "+error.message+" Your editor values have been retained. Refresh the inventory before retrying.");
+  if(requestSubmitted){
+   advancedSettingsBaselineKnown=false;setAdvancedSettingsSaving(true);
+   announceStatus("advanced-settings-status","Settings save outcome is uncertain: "+error.message+" Reading back the canonical inventory before allowing another save.");
+   try{
+    const readback=await api("/api/v1/settings/inventory");
+    if(!readback||!Array.isArray(readback.settings)||readback.settings.some(item=>!item||typeof item.key!=="string"||!item.key||typeof item.is_set!=="boolean"))throw new Error("The canonical settings inventory is malformed.");
+    const byKey=new Map(readback.settings.map(item=>[item.key,item]));
+    if(byKey.size!==readback.settings.length)throw new Error("The canonical settings inventory contains duplicate keys.");
+    const changedMatch=Object.entries(submittedChanges).every(([key,value])=>byKey.has(key)&&byKey.get(key).is_set===true&&JSON.stringify(byKey.get(key).value)===JSON.stringify(value));
+    const resetMatch=submittedResets.every(key=>byKey.has(key)&&byKey.get(key).is_set===false);
+    advancedSettings=readback.settings;
+    advancedSettingsBaselineKnown=true;
+    const matched=changedMatch&&resetMatch;
+    announceStatus("advanced-settings-status",matched?"The canonical inventory confirms all submitted settings and runtime-default resets. Your current editor values were preserved; newer edits, if any, remain visible.":"The canonical inventory was refreshed, but one or more submitted values differ from the server's saved state. The saved baseline is updated and your editor draft is preserved; review before retrying.");
+    setAdvancedSettingsSaving(false);
+    void Promise.allSettled([refreshPermissions(),refreshProfiles(),refreshHardware(),refreshConfigurationOverview()]);
+   }catch(readError){
+    advancedSettingsBaselineKnown=false;
+    setAdvancedSettingsSaving(false);
+    announceStatus("advanced-settings-status","Settings save outcome remains unknown: "+error.message+" Canonical inventory read-back failed: "+readError.message+" Your editor values and pending reset selections were preserved. Refresh the inventory before another save.");
+   }
+  }else{
+   announceStatus("advanced-settings-status","Settings save failed before submission: "+error.message+" No save request was sent; the previous saved baseline is unchanged.");
+  }
  }finally{
   setAdvancedSettingsSaving(false);
  }
