@@ -2016,9 +2016,11 @@ $("obs-config-test").onclick=async()=>{
  }catch(error){announceStatus("obs-config-status","OBS connection failed: "+error.message+(updateObsConfigEditState()?" Unsaved editor changes remain.":""))}
  finally{obsConfigOperationBusy=false;renderObsConfigOperationState()}
 };
-function pendingConfigurationEditorEdits(){
+let savedConfigTransferDraft="";
+function pendingConfigurationEditorEdits({includeTransferDraft=true}={}){
  const pending=[];
  const add=(label,dirty)=>{if(dirty)pending.push(label)};
+ if(includeTransferDraft)add("Configuration import/export JSON draft",$("config-transfer-json").value.trim()!==""&&$("config-transfer-json").value!==savedConfigTransferDraft);
  add("Personality and response defaults",savedPersonalityEditor!==null&&JSON.stringify(readPersonalityEditor())!==JSON.stringify(savedPersonalityEditor));
  add("Offline Test Mode",savedOfflineMode!==null&&$("offline-mode").checked!==savedOfflineMode);
  add("Aggregate analytics preference",savedAnalyticsEnabled!==null&&$("analytics-enabled").checked!==savedAnalyticsEnabled);
@@ -2086,7 +2088,7 @@ async function previewConfigImport(){
  return {packageData,summary,baseFingerprint:preview.base_fingerprint};
 }
 $("config-export").onclick=async()=>{
- try{const result=await api("/api/v1/config/export");if(!result||result.schema_version!==1||!result.settings||typeof result.settings!=="object"||!result.hardware||typeof result.hardware!=="object"||!result.character_profile||typeof result.character_profile!=="object"||!result.model_parameters||typeof result.model_parameters!=="object")throw new Error("The configuration export response is incomplete or invalid.");$("config-transfer-json").value=JSON.stringify(result,null,2);announceStatus("config-transfer-status","Secret-filtered configuration export ready.")}
+ try{const result=await api("/api/v1/config/export");if(!result||result.schema_version!==1||!result.settings||typeof result.settings!=="object"||!result.hardware||typeof result.hardware!=="object"||!result.character_profile||typeof result.character_profile!=="object"||!result.model_parameters||typeof result.model_parameters!=="object")throw new Error("The configuration export response is incomplete or invalid.");$("config-transfer-json").value=JSON.stringify(result,null,2);savedConfigTransferDraft=$("config-transfer-json").value;announceStatus("config-transfer-status","Secret-filtered configuration export ready.")}
  catch(error){announceStatus("config-transfer-status","Export failed: "+error.message)}
 };
 $("config-copy").onclick=async()=>{
@@ -2100,7 +2102,7 @@ $("config-preview").onclick=async()=>{
 $("config-apply").onclick=async()=>{
  let importRequestSubmitted=false;
  try{
-  const pending=pendingConfigurationEditorEdits();
+  const pending=pendingConfigurationEditorEdits({includeTransferDraft:false});
   if(pending.length){
    announceStatus("config-transfer-status","Import blocked: save or discard these unsaved editors first: "+pending.join(", ")+". No configuration was changed.");
    return;
@@ -2111,7 +2113,7 @@ $("config-apply").onclick=async()=>{
   if(!await window.LocalCastUI.confirmAction(impact))return;
   const confirmation=window.prompt("Type IMPORT CONFIGURATION to confirm.");
   if(confirmation!=="IMPORT CONFIGURATION")return;
-  const finalPending=pendingConfigurationEditorEdits();
+  const finalPending=pendingConfigurationEditorEdits({includeTransferDraft:false});
   if(finalPending.length){
    announceStatus("config-transfer-status","Import cancelled because editor state changed during confirmation: "+finalPending.join(", ")+". Save or discard those changes, then preview again. No configuration was changed.");
    return;
@@ -2120,6 +2122,7 @@ $("config-apply").onclick=async()=>{
   importRequestSubmitted=true;
   const result=await api("/api/v1/config/import",{method:"POST",body:JSON.stringify({action:"apply",package:preview.packageData,confirmation,base_fingerprint:preview.baseFingerprint})});
   if(!result||result.imported!==true||typeof result.safety_checkpoint!=="string"||!result.safety_checkpoint||typeof result.restart_required!=="boolean"||!result.summary||!Array.isArray(result.summary.changed_settings)||!Array.isArray(result.summary.changed_hardware)||typeof result.summary.character_profile_changed!=="boolean"||typeof result.summary.model_parameters_changed!=="boolean"||!result.summary.restart_dependency_services||typeof result.summary.restart_dependency_services!=="object"||Array.isArray(result.summary.restart_dependency_services)||Object.values(result.summary.restart_dependency_services).some(value=>typeof value!=="string"))throw new Error("The server response did not confirm a complete configuration import. Refresh configuration state before retrying.");
+  savedConfigTransferDraft=$("config-transfer-json").value;
   announceStatus("config-transfer-status","Configuration imported. Safety backup: "+result.safety_checkpoint+". "+(result.restart_required?"Some changes require a separate manual apply/restart; no service was restarted automatically.":"No service restart is required."));
   $("config-transfer-summary").textContent=
    "Imported settings: "+(result.summary.changed_settings.join(", ")||"none")+
@@ -2166,6 +2169,7 @@ $("config-apply").onclick=async()=>{
     if(!matches){
      announceStatus("config-transfer-status","The import request was submitted but its result is uncertain. Canonical read-back still differs from the package: settings "+(summary.changed_settings.join(", ")||"none")+", hardware "+(summary.changed_hardware.join(", ")||"none")+", character profile "+(summary.character_profile_changed?"differs":"matches")+", per-model parameters "+(summary.model_parameters_changed?"differ":"match")+". Do not retry yet; inspect configuration and backup history, then preview again.");
     }else{
+     savedConfigTransferDraft=$("config-transfer-json").value;
      let refreshFailed=[];
      try{await loadSettings()}catch(refreshError){refreshFailed.push("global settings");}
      if(!refreshFailed.length){
