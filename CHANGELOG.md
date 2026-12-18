@@ -1,5 +1,9 @@
 ## December 18, 2026
 
+- V1.2: personality/response settings save feedback now compares the live editor against the submitted snapshot and explicitly identifies newer edits as unsaved rather than showing an unqualified saved message. Cache key: `20261218-152`. Static source review only; validation remains deferred.
+
+## December 18, 2026
+
 - V1.2: locked all guarded-action allowlist and cooldown mutation controls during saves, including generated per-entry Remove buttons; add/remove callbacks also guard against mutation while busy. This closes a submitted-snapshot race in the action safety editor. Cache key: `20261218-151`. Static source review only; validation remains deferred.
 
 ## December 18, 2026
