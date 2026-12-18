@@ -1,3 +1,9 @@
+### December 18, 2026 — Distinguish backend-only updates from inference startup
+
+- [x] Identified operational cause of dashboard's llama.cpp `Starting` state: the supplied backend-only rebuild command did not include the Compose `inference` profile.
+- [x] Recorded safe recovery through `bash docker-apply-inference.sh`; it validates saved model/GPU assignment and recreates only the inference container.
+- [ ] Operator execution and dashboard confirmation of a loaded model remain outstanding.
+
 ### December 18, 2026 — Restore missing primary workspace navigation
 
 - [x] Root cause: the sidebar retained workspace-specific sub-navigation groups but had lost the primary workspace navigation list. CSS and `activateTab()` already supported `.primary-tab-list` and `[data-tab-button]`; no such buttons existed in the HTML.
