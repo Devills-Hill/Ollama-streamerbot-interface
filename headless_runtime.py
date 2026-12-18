@@ -95,6 +95,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self.worker: threading.Thread | None = None
         self._runtime_started_monotonic: float | None = None
         self._runtime_start_settings: dict[str, Any] | None = None
+        self._runtime_connection_url_source = ""
         self.reply_worker: threading.Thread | None = None
         self.connection: StreamerBotConnection | None = None
         self._connection_generation = 0
@@ -275,6 +276,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     else 0.0
                 ),
                 "runtime_start_settings": dict(self._runtime_start_settings) if self._runtime_start_settings is not None else None,
+                "runtime_connection_url_source": self._runtime_connection_url_source,
                 "connected": self.connected.is_set(),
                 "streamerbot_last_connected_at": self._streamerbot_connected_at,
                 "streamerbot_last_disconnected_at": self._streamerbot_disconnected_at,
@@ -418,10 +420,15 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             # Keep only non-secret settings whose active values are fixed at runtime start.
             # The configuration overview compares this snapshot with the saved settings.
             self._runtime_start_settings = {
-                key: settings[key]
+                key: (url if key == "stream_url" else settings[key])
                 for key in ("bot_login", "stream_url", "stream_events_json")
                 if key in settings
             }
+            self._runtime_connection_url_source = (
+                "saved custom WebSocket URL"
+                if configured_url and configured_url != default_url
+                else "STREAMERBOT_HOST / STREAMERBOT_PORT environment override"
+            )
             self._runtime_started_monotonic = time.monotonic()
             self._last_response_at = ""
             self._last_response_latency_ms = None
