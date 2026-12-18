@@ -300,3 +300,8 @@ The inventory now matches the active editor implementation: `context_messages` a
 ### V1.2 advanced settings save lifecycle
 
 System → Advanced settings is the fallback editor only for settings without a dedicated owner. During a bulk save, its editable controls, search, refresh and save actions are disabled so the submitted snapshot cannot be overwritten by in-flight edits. A save response is shape-checked before being described as confirmed. A failed or unverifiable save retains the current draft and pending reset selections; the operator is instructed to refresh before retrying. After confirmed persistence, inventory refresh establishes the new saved baseline, while ancillary permission/profile/hardware/overview refreshes cannot turn a successful settings save into a reported failure. Dedicated-owner settings remain read-only with links to their canonical editors.
+
+
+### V1.2 Basic-mode curation
+
+The default Basic presentation retains everyday personality and response-style controls while hiding advanced response sampling, the legacy model-suitability context target and reply-queue tuning. These settings remain available in Advanced mode and through global search, which reveals Advanced when an advanced-only result is selected. Actual llama.cpp context capacity remains owned by Models & hardware → Hardware & inference. This is presentation-only; the setting keys and canonical Companion save owner are unchanged.
