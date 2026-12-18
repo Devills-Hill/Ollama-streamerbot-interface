@@ -1,5 +1,6 @@
 ## Unreleased — V1.2 development
 
+- Expanded Advanced-mode curation to specialist model overrides, guarded actions, capability discovery and long-term viewer digests/timeline; core model selection and safety controls remain available in Basic mode.
 - Improved model-library and event-subscription empty states with actionable next steps and a distinction between an unavailable event catalog and categories hidden by browser preferences.
 - Advanced settings now show structured impact and practical examples explaining when to change each setting; help text is included in settings search. Apply timing and runtime defaults remain separately identified.
 
