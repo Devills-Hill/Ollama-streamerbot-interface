@@ -1,3 +1,5 @@
+> December 18, 2026 V1.2 empty-state improvements: the model library now distinguishes an empty models volume and explains how to search or download a GGUF. Event subscriptions now distinguish an unavailable catalog from a valid catalog whose categories are all hidden by browser preferences, and explain how to restore visibility. Script cache keys refreshed. Hardware and diagnostics empty/error-state coverage remains open.
+
 > December 18, 2026 V1.2 contextual settings help: the Advanced settings inventory now includes structured impact and practical “when to change” guidance for every supported setting. The help is grouped by privacy, safety/output, event handling, inference, personality, proactive behaviour and connections. Search indexes these help fields too, so users can find settings by purpose or impact. Existing apply-timing descriptions and runtime defaults remain separate.
 
 > December 18, 2026 V1.2 response telemetry session scope: reset last-response timestamp and inference latency when the chatbot runtime starts, so the dashboard's “No successful model response recorded this runtime” state is accurate and stale metrics from a prior run are not carried into a new session.
@@ -303,7 +305,8 @@
 - [x] Ensure exports redact secrets by default and imports never silently overwrite credentials.
 - [ ] Provide clear save feedback and unsaved-change protection throughout.
 - [ ] Add recommended defaults and contextual explanations to complex configuration areas.
-- [ ] Improve empty/loading/error states across model lists, hardware inventory, event lists and diagnostics.
+- [x] Improve empty states for the downloaded-model inventory and event subscriptions: missing GGUF files now explain how to search/download a model, and a fully hidden event catalog is distinguished from a disconnected/unavailable catalog with a direct route to visibility preferences.
+- [ ] Extend the empty/loading/error-state audit across hardware inventory and diagnostics, including failure recovery and preservation of previous data.
 - [ ] Add useful keyboard shortcuts only where discoverable and non-conflicting.
 - [ ] Keep terminology consistent across navigation, settings search, help text and documentation.
 
