@@ -951,13 +951,14 @@ let viewerSaveBusy=false;
 let viewerDeleteBusy=false;
 function currentViewerEditorState(){return JSON.stringify(viewerFieldIds.map(id=>$(id).value))}
 function updateViewerEditorState(message){
- const dirty=currentViewerEditorState()!==savedViewerEditorState;
- $("viewer-save").disabled=viewerSaveBusy||viewerDeleteBusy||!dirty;
+ const baselineKnown=savedViewerEditorState!==null;
+ const dirty=!baselineKnown||currentViewerEditorState()!==savedViewerEditorState;
+ $("viewer-save").disabled=viewerSaveBusy||viewerDeleteBusy||!baselineKnown||!dirty;
  $("viewer-refresh").disabled=viewerSaveBusy||viewerDeleteBusy;
  $("viewer-delete").disabled=viewerSaveBusy||viewerDeleteBusy;
  $("viewer-record-select").disabled=viewerSaveBusy||viewerDeleteBusy;
  $("viewer-delete-id").disabled=viewerSaveBusy||viewerDeleteBusy;
- $("viewer-edit-state").textContent=message||(viewerSaveBusy?"Saving viewer notes…":dirty?"Unsaved viewer-note changes. Loading another profile or refreshing asks before replacing them.":"Viewer-note editor is saved.");
+ $("viewer-edit-state").textContent=message||(viewerSaveBusy?"Saving viewer notes…":!baselineKnown?"Saved viewer notes must be refreshed before another save.":dirty?"Unsaved viewer-note changes. Loading another profile or refreshing asks before replacing them.":"Viewer-note editor is saved.");
  return dirty;
 }
 function acceptViewerEditorState(snapshot=currentViewerEditorState()){savedViewerEditorState=snapshot;updateViewerEditorState()}
