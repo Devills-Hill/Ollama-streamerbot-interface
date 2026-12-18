@@ -844,6 +844,9 @@ def _persist_model_download_locked() -> None:
 def _load_model_download_state() -> None:
     """Restore the last safe snapshot and convert abandoned active jobs to interrupted."""
     if MODEL_DOWNLOAD_STATE_FILE.is_symlink():
+        MODEL_DOWNLOAD.update({
+            "status": "recovery_error", "error": "The saved model-download recovery file is a symbolic link and was not trusted. You can start a new download; any previous partial download was left untouched.",
+        })
         LOG.warning("Ignoring symbolic-link model download state file.")
         return
     try:
@@ -872,6 +875,10 @@ def _load_model_download_state() -> None:
     except FileNotFoundError:
         return
     except (OSError, ValueError, TypeError, json.JSONDecodeError) as exc:
+        MODEL_DOWNLOAD.update({
+            "status": "recovery_error",
+            "error": "The saved model-download recovery file could not be read or was invalid (" + type(exc).__name__ + "). No previous download state was assumed. You can start a new download; any partial file was left untouched.",
+        })
         LOG.warning("Could not restore model download state: %s", type(exc).__name__)
 
 
