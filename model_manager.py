@@ -585,7 +585,7 @@ def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
 
 
 
-_PARTIAL_DOWNLOAD_NAME = re.compile(r"^\\..+\\.gguf\\.[0-9a-f]{24}\\.part$", re.IGNORECASE)
+_PARTIAL_DOWNLOAD_NAME = re.compile(r"^\..+\.gguf\.[0-9a-f]{24}\.part$", re.IGNORECASE)
 
 
 def list_stale_partial_downloads(models_dir: str | Path, *,
