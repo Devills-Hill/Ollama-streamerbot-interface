@@ -1,4 +1,7 @@
 ## December 18, 2026
+- V1.2: Made event-category visibility preference writes failure-aware. A rejected browser-storage write restores the previous checkbox state and announces recovery guidance; successful changes announce the local selector effect. No server subscription behaviour changed.
+
+## December 18, 2026
 - V1.2: Added accessible Offline Test Mode guidance distinguishing a pending checkbox edit from the confirmed saved/active mode. Clarifies dry-run output capture, blocked Streamer.bot actions and reload requirements after uncertain saves. No runtime or save behaviour changed.
 
 ## December 18, 2026
