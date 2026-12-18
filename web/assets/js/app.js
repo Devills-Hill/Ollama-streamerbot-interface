@@ -2341,8 +2341,9 @@ $("hardware-mode").onchange=()=>{
 $("hardware-save").onclick=async()=>{
  if(hardwareOperationBusy||!hardwareConfigurationKnown)return;
  const button=$("hardware-save");hardwareOperationBusy=true;button.dataset.saving="true";updateHardwareOperationState();
- const payload={tuning_mode:$("hardware-tuning").value,backend_mode:$("hardware-mode").value,inference_gpu_uuids:[...$("hardware-gpu-list").querySelectorAll("input[type=checkbox]:checked")].map(item=>item.value),cpu_threads:Number($("hardware-threads").value),gpu_layers:Number($("hardware-gpu-layers").value),context_size:Number($("hardware-context").value),parallel:Number($("hardware-parallel").value)};
+ const payload={tuning_mode:$("hardware-tuning").value,backend_mode:$("hardware-mode").value,inference_gpu_uuids:[...$("hardware-gpu-list").querySelectorAll("input[type=checkbox]:checked")].map(item=>item.value),cpu_threads:Number($("hardware-threads").value),gpu_layers:Number($("hardware-gpu-layers").value),context_size:Number($("hardware-context").value),parallel:Number($("hardware-parallel").value),expected_desired:detectedHardware?.desired?{...detectedHardware.desired,inference_gpu_uuids:[...detectedHardware.desired.inference_gpu_uuids]}:null};
  let saveRequestSubmitted=false,saveConfirmed=false;
+ if(!payload.expected_desired){hardwareOperationBusy=false;button.dataset.saving="false";hardwareConfigurationKnown=false;updateHardwareOperationState();announceStatus("hardware-status","Saved hardware baseline is unavailable. Refresh hardware before saving.");return}
  try{
   saveRequestSubmitted=true;
   const result=await api("/api/v1/hardware",{method:"POST",body:JSON.stringify(payload)});
@@ -2358,6 +2359,25 @@ $("hardware-save").onclick=async()=>{
   if(saveConfirmed){
    hardwareConfigurationKnown=false;updateHardwareOperationState();
    announceStatus("hardware-status","Hardware settings were confirmed saved, but follow-up reconciliation failed: "+error.message+" Refresh hardware before making further changes.");
+  }else if(saveRequestSubmitted&&error.status===409){
+   announceStatus("hardware-status","Another editor changed the saved inference hardware configuration. Refreshing the saved baseline while preserving your draft.");
+   const draft={...payload,inference_gpu_uuids:[...payload.inference_gpu_uuids]};
+   const refreshed=await refreshHardware({allowPending:true});
+   if(refreshed){
+    $("hardware-tuning").value=draft.tuning_mode;
+    $("hardware-mode").value=draft.backend_mode;
+    $("hardware-threads").value=String(draft.cpu_threads);
+    $("hardware-gpu-layers").value=String(draft.gpu_layers);
+    $("hardware-context").value=String(draft.context_size);
+    $("hardware-parallel").value=String(draft.parallel);
+    $("hardware-gpu-list").querySelectorAll("input[type=checkbox]").forEach(input=>{input.checked=draft.inference_gpu_uuids.includes(input.value)});
+    applyHardwareTuningMode();
+    updateHardwareOperationState();
+    announceStatus("hardware-status","The save was rejected because the saved hardware profile changed elsewhere. The latest saved baseline is loaded and your draft was preserved; review it before saving again.");
+   }else{
+    hardwareConfigurationKnown=false;updateHardwareOperationState();
+    announceStatus("hardware-status","The save was rejected because the saved hardware profile changed elsewhere, but the latest baseline could not be loaded. Your draft was preserved; refresh hardware before saving.");
+   }
   }else if(saveRequestSubmitted){
    hardwareConfigurationKnown=false;updateHardwareOperationState();
    announceStatus("hardware-status","Hardware save outcome is uncertain: "+error.message+" Reading back the canonical desired/applied hardware configuration before allowing another save.");
