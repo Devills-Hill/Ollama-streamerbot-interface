@@ -1170,7 +1170,7 @@ $("save-connection-settings").onclick=async()=>{
 };
  
 const PERSONALITY_EDITOR_FIELDS=["consent-prompts-enabled","preset","state","intensity","humour","response-length","trait_curiosity","trait_humour","trait_enthusiasm","trait_sarcasm","trait_friendliness","trait_eccentricity","temperature","top-p","top-k","repeat-penalty","num-ctx","num-predict","context-messages","max-pending-replies"];
-let savedPersonalityEditor=null,personalitySaveBusy=false,personalitySaveError="";
+let savedPersonalityEditor=null,personalitySaveBusy=false,personalitySaveError="",personalityPreviewBusy=false;
 function readPersonalityEditor(){
  const value={};
  PERSONALITY_EDITOR_FIELDS.forEach(id=>{const el=$(id);value[id]=el.type==="checkbox"?el.checked:el.tagName==="SELECT"?el.value:Number(el.value)});
@@ -1180,8 +1180,8 @@ function updatePersonalityEditorState(message){
  const button=$("save"),status=$("personality-edit-state");
  if(!button||!status)return;
  const dirty=savedPersonalityEditor!==null&&JSON.stringify(readPersonalityEditor())!==JSON.stringify(savedPersonalityEditor);
- button.disabled=personalitySaveBusy||!savedPersonalityEditor||!dirty;
- status.textContent=message||personalitySaveError||(personalitySaveBusy?"Saving personality, response defaults and conversation behaviour…":!savedPersonalityEditor?"Load saved settings before editing.":dirty?"Unsaved personality or response-default changes.":"Personality, response defaults and conversation behaviour are saved.");
+ button.disabled=personalitySaveBusy||personalityPreviewBusy||!savedPersonalityEditor||!dirty;
+ status.textContent=message||personalitySaveError||(personalitySaveBusy?"Saving personality, response defaults and conversation behaviour…":personalityPreviewBusy?"Generating a preview · saving is temporarily unavailable…":!savedPersonalityEditor?"Load saved settings before editing.":dirty?"Unsaved personality or response-default changes.":"Personality, response defaults and conversation behaviour are saved.");
 }
 function acceptPersonalityEditorState(){savedPersonalityEditor=readPersonalityEditor();updatePersonalityEditorState();}
 PERSONALITY_EDITOR_FIELDS.forEach(id=>{const el=$(id);const changed=()=>{personalitySaveError="";updatePersonalityEditorState()};el.addEventListener("input",changed);el.addEventListener("change",changed)});
@@ -1213,7 +1213,6 @@ $("save").onclick=async()=>{
  }catch(error){personalitySaveError="Save failed: "+error.message+" Your edits were retained.";}
  finally{personalitySaveBusy=false;updatePersonalityEditorState();}
 };
-let personalityPreviewBusy=false;
 $("preview").onclick=async()=>{
  const button=$("preview");if(personalitySaveBusy||personalityPreviewBusy)return;
  const snapshot=readPersonalityEditor();
@@ -1226,13 +1225,13 @@ $("preview").onclick=async()=>{
   trait_enthusiasm:snapshot.trait_enthusiasm,trait_sarcasm:snapshot.trait_sarcasm,
   trait_friendliness:snapshot.trait_friendliness,trait_eccentricity:snapshot.trait_eccentricity
  };
- personalityPreviewBusy=true;button.disabled=true;button.setAttribute("aria-busy","true");
+ personalityPreviewBusy=true;button.disabled=true;button.setAttribute("aria-busy","true");updatePersonalityEditorState();
  $("preview-output").textContent="Generating a preview with the current editor values. Settings will not be saved.";
  try{
   const result=await api("/api/v1/personality/preview",{method:"POST",body:JSON.stringify({message:$("preview-message").value,overrides})});
   $("preview-output").textContent=result.preview+"\n\nModel: "+result.model+"\n\nPreview only — settings were not saved.";
  }catch(error){$("preview-output").textContent="Preview failed: "+error.message}
- finally{personalityPreviewBusy=false;button.disabled=false;button.removeAttribute("aria-busy")}
+ finally{personalityPreviewBusy=false;button.disabled=false;button.removeAttribute("aria-busy");updatePersonalityEditorState()}
 };
 let detectedHardware=null;
 let hardwareOperationBusy=false;
