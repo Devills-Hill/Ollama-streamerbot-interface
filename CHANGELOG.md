@@ -1,3 +1,5 @@
+- V1.2: Prompt Laboratory saved-draft update, version restore and deletion now require the exact draft version loaded by the editor. The store compares the revision under its shared lock and rejects stale mutations with HTTP 409; the dashboard refreshes revision metadata while preserving current laboratory edits for explicit review.
+
 - V1.2: Capability Manager empty-state guidance now distinguishes successful Streamer.bot name discovery from the absence of registered capability manifests. Discovered names are shown with a targeted manifest/compatibility next step; an actually empty discovery result retains safe connection-check guidance.
 
 - V1.2: Saved-profile empty states now offer the built-in-template route only when templates are actually available. The explanation and actions refresh with the template inventory, while save-current-settings and JSON import remain usable when no templates are installed.
