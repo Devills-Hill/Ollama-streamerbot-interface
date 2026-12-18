@@ -1177,3 +1177,6 @@
 
 
 > December 18, 2026 V1.2 moderation reaction identity fix: moderation event context now explicitly separates the affected user from the moderator/actor. Target-specific payload fields take precedence over generic user fields; moderator/broadcaster identity is labelled as the actor and can never be used as a fallback target. If no target is present, the prompt is told not to name anyone. Reaction instructions distinguish ban, timeout and unban and explicitly prohibit substituting a kick for a ban. Added regression contracts for target/actor separation, missing targets and target-field precedence. Python tests are added but have not been executed; live Streamer.bot payload verification remains outstanding.
+
+
+> December 18, 2026 V1.2 moderation integration correction: aligned the production runtime's event-context wrapper with the new event-type-aware policy signature. Without this forwarding argument, moderation reaction generation would raise a positional-argument `TypeError` before inference. The wrapper now forwards the event type while retaining an empty default for existing callers. Static call/signature inspection completed; Python tests remain unexecuted.
