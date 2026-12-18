@@ -2,6 +2,11 @@
 
 ## 2026-12-19
 
+- V1.2: Coordinated aggregate analytics deletion with the analytics read/write lock. The delete endpoint now holds `USAGE_ANALYTICS_LOCK` through file removal, so concurrent metric updates cannot race the deletion, recreate the file unexpectedly or be silently discarded.
+
+
+## 2026-12-19
+
 - V1.2: Increased saved configuration-profile creation, update and active-marker `updated_at` timestamp precision to microseconds. This strengthens the revision tokens used by stale profile update, deletion and duplication checks, avoiding collisions between rapid changes within one second. Existing profile files remain compatible because their timestamps are retained until the next mutation.
 
 
