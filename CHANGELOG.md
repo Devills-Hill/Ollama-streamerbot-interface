@@ -1,5 +1,8 @@
 ## Unreleased — V1.2 backup inspection lifecycle hardening\n\n- Backup inspection now shares the backup single-flight lifecycle with create/restore/refresh, disables conflicting controls and rejects overlapping invocations. Inspection payloads are validated before the UI reports verified contents.\n- Static source review only; backup API/concurrency validation remains deferred.\n\n## Unreleased — V1.2 recursive configuration-transfer secret filtering\n\n- Configuration export now recursively redacts sensitive keys from every structured section, including nested character-profile and model-parameter data. Import rejects secret-bearing keys anywhere in the package, not only in settings.\n- Static source review only; configuration import/export and compatibility validation remain deferred.\n\n### Changed
 
+December 18, 2026 V1.2 configuration-import/backup-inspection coordination: the shared import preflight now treats an in-flight backup inspection as an active system operation. Import therefore cannot begin its safety-checkpoint/create sequence while an inspection holds the backup single-flight lock. This closes a gap where import was serialized against backup create/restore but not inspection. Frontend cache key advanced to `20261218-134`. Static source review only; import/backup concurrency acceptance remains deferred.
+
+\n
 ### December 18, 2026 — V1.2 settings-search keyboard shortcut roadmap reconciliation
 
 - Recorded completion of the discoverable `/` shortcut for global settings search. The hint is visible beside the search label and associated with the input; the handler avoids stealing keystrokes from editable controls, modified shortcuts and IME composition.
