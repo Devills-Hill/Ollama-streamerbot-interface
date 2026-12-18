@@ -1,3 +1,5 @@
+- **V1.2 per-event reaction cooldown guidance:** distinguish the per-event reaction spacing control from event intake, React selection and proactive-message cooldowns; clarify the zero value and absence of a separate hourly reaction cap. No defaults or runtime behaviour changed. Static source review only; event-timing validation remains deferred.
+
 - **V1.2 event-deduplication guidance:** explain the stable-event-ID requirement, matching-ID window and trade-off when IDs are reused. No filtering logic or defaults changed. Static source review only; event-source compatibility and timing validation remain deferred.
 
 - **V1.2 central-permissions guidance:** documented the master-gate relationships for chat replies, event reactions, proactive messages and guarded actions, distinguished viewer-memory permission, and reiterated the emergency-stop override and refresh-to-verify workflow. No permission defaults or enforcement changed. Static source review only; rendered guidance and permission-combination validation remain deferred.
