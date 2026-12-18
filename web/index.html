@@ -176,6 +176,31 @@
   </div>
  </div>
 </dialog>
+<script>
+(function(){
+ function report(message){
+  var status=document.getElementById("login-error");
+  if(status)status.textContent=message;
+ }
+ function assetName(url){
+  try{return new URL(url,window.location.href).pathname.split("/").pop()||"dashboard script";}
+  catch(error){return "dashboard script";}
+ }
+ window.addEventListener("error",function(event){
+  var source=event.filename||"";
+  if(source.indexOf("/assets/js/")!==-1){
+   var location=assetName(source)+(event.lineno?":"+event.lineno:"");
+   report("The dashboard could not execute "+location+". Refresh the page; if the problem continues, share this filename and line with the administrator.");
+  }
+ },true);
+ document.addEventListener("error",function(event){
+  var target=event.target;
+  if(target&&target.tagName==="SCRIPT"&&target.src&&target.src.indexOf("/assets/js/")!==-1){
+   report("The browser could not download "+assetName(target.src)+". Check the server's web container and browser network access, then refresh the page.");
+  }
+ },true);
+})();
+</script>
 <script src="/assets/js/ui-core.js?v=20261217-73"></script>
 <script src="/assets/js/event-guidance.js?v=20261217-73"></script>
 <script src="/assets/js/settings-search.js?v=20261218-02"></script>
