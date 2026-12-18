@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 
 from chat_routing import is_eligible_chat_message, reply_target_login
 from event_policy import increment_event_type_count, parse_event_reaction_categories
+from headless_event_policy import event_reaction_guidance
 from stream_context import classify_stream_event, event_context_summary
 from streamerbot_protocol import NormalizedEvent
 
@@ -79,6 +80,38 @@ class StreamEventTests(unittest.TestCase):
         for source, name, expected in cases:
             with self.subTest(name=name):
                 self.assertEqual(classify_stream_event(event(source, name)), expected)
+
+    def test_outgoing_raid_is_not_described_as_incoming(self):
+        guidance = event_reaction_guidance(
+            "Twitch", "Raid",
+            {
+                "fromBroadcaster": {"userName": "Devills_Hill"},
+                "toBroadcaster": {"userName": "MarineMammalRescue"},
+                "viewers": 17,
+            },
+            "Devills_Hill",
+        )
+        self.assertIn("OUTGOING raid", guidance)
+        self.assertIn("MarineMammalRescue", guidance)
+        self.assertNotIn("welcome an incoming raid", guidance)
+
+    def test_incoming_raid_is_described_as_incoming(self):
+        guidance = event_reaction_guidance(
+            "Twitch", "Raid",
+            {
+                "fromBroadcasterUserName": "MarineMammalRescue",
+                "toBroadcasterUserName": "Devills_Hill",
+            },
+            "Devills_Hill",
+        )
+        self.assertIn("INCOMING raid", guidance)
+        self.assertIn("MarineMammalRescue", guidance)
+        self.assertNotIn("sending a raid", guidance)
+
+    def test_raid_with_unknown_direction_does_not_assume_incoming(self):
+        guidance = event_reaction_guidance("Twitch", "Raid", {"viewers": 17}, "Devills_Hill")
+        self.assertIn("direction is UNKNOWN", guidance)
+        self.assertNotIn("welcome the incoming community", guidance)
 
     def test_summary_excludes_free_text_and_raw_payload(self):
         summary = event_context_summary(event(
