@@ -1850,7 +1850,7 @@ $("hardware-apply-now").onclick=async()=>{
 async function refreshProfileTemplates(){
  try{
   const result=await api("/api/v1/profiles/templates");if(!result||!Array.isArray(result.templates)||result.templates.some(item=>!item||typeof item.name!=="string"||typeof item.description!=="string"))throw new Error("The profile-template response has an invalid shape.");
-  const select=$("profile-template"),previous=select.value,fragment=document.createDocumentFragment(),empty=document.createElement("option");empty.value="";empty.textContent="Choose a starting profile";fragment.appendChild(empty);
+  const select=$("profile-template"),previous=select.value,fragment=document.createDocumentFragment(),empty=document.createElement("option");empty.value="";empty.textContent=result.templates.length?"Choose a starting profile":"No built-in templates are currently available";fragment.appendChild(empty);
   result.templates.forEach(item=>{const option=document.createElement("option");option.value=item.name;option.textContent=item.name+" — "+item.description;fragment.appendChild(option)});
   select.replaceChildren(fragment);if(result.templates.some(item=>item.name===previous))select.value=previous;
  }catch(error){announceStatus("profiles-status","Could not refresh profile templates: "+error.message+" The previous template list remains displayed.")}
