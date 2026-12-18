@@ -1,5 +1,6 @@
 ## Unreleased — V1.2 development
 
+- Improved empty states for saved profiles, verified backups and aggregate analytics with clear next steps and backup-scope guidance.
 - Added contextual purpose/impact tooltips to 28 complex canonical-editor controls spanning event handling, proactive limits, inference, OBS, hardware, profiles, analytics, backups and network access.
 - Moved Prompt Laboratory, Usage & analytics and Offline Test Mode into Advanced mode in both navigation and workspace visibility; Basic mode retains core setup, safety and recovery workflows.
 - Profile and import response handling now validates service dependency metadata before showing restart guidance in previews, confirmations and applied summaries.
