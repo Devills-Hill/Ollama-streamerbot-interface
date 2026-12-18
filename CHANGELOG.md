@@ -1,4 +1,7 @@
 ## December 18, 2026
+- V1.2: Added accessible Offline Test Mode guidance distinguishing a pending checkbox edit from the confirmed saved/active mode. Clarifies dry-run output capture, blocked Streamer.bot actions and reload requirements after uncertain saves. No runtime or save behaviour changed.
+
+## December 18, 2026
 - V1.2: Added accessible inline help to scheduled-backup controls, distinguishing manual backups from scheduling, interval timing from immediate creation, and scheduled retention/pruning from manual archive management. No backup runtime behaviour changed.
 
 ## December 18, 2026
