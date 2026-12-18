@@ -1,5 +1,5 @@
 
-let accessToken="";let lanAccess=false;const hasDashboardSession=()=>Boolean(accessToken)||lanAccess;let configurationOverview=null;let lastAnalyticsReport=null;let runtimePoll=null;let gpuTelemetryPoll=null;let lastCapabilityStatus="";
+let accessToken="";let lanAccess=false;const hasDashboardSession=()=>Boolean(accessToken)||lanAccess;let configurationOverview=null;let lastAnalyticsReport=null;let runtimePoll=null;let gpuTelemetryPoll=null;let gpuTelemetryRefreshInFlight=false;let lastCapabilityStatus="";
 const $=id=>document.getElementById(id);
 const CONFIGURATION_MODE_KEY="localcast-config-mode";
 function applyConfigurationMode(mode,{persist=true}={}){
@@ -1440,7 +1440,8 @@ $("config-apply").onclick=async()=>{
  finally{setConfigurationImportBusy(false)}
 };
 async function refreshGpuTelemetry(){
- if(!hasDashboardSession()||$("dashboard").classList.contains("hidden"))return;
+ if(!hasDashboardSession()||$("dashboard").classList.contains("hidden")||gpuTelemetryRefreshInFlight)return;
+ gpuTelemetryRefreshInFlight=true;
  const root=$("hardware-gpu-telemetry");
  try{
   const result=await api("/api/v1/hardware/telemetry");
@@ -1480,7 +1481,7 @@ async function refreshGpuTelemetry(){
    " · live stream updates"+(result.error?" · "+result.error:""));
  }catch(error){
   announceStatus("hardware-gpu-telemetry-status","GPU telemetry unavailable: "+error.message+(root.childElementCount?" The previous telemetry snapshot remains displayed.":""));
- }
+ }finally{gpuTelemetryRefreshInFlight=false}
 }
 function hasPendingHardwareEdits(){
  if(!detectedHardware||!detectedHardware.desired)return false;
