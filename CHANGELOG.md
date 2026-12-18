@@ -1,4 +1,4 @@
-### Changed
+## Unreleased — V1.2 recursive configuration-transfer secret filtering\n\n- Configuration export now recursively redacts sensitive keys from every structured section, including nested character-profile and model-parameter data. Import rejects secret-bearing keys anywhere in the package, not only in settings.\n- Static source review only; configuration import/export and compatibility validation remain deferred.\n\n### Changed
 - V1.2: Curiosity-card editor saves now preserve edits made during an in-flight request and prevent overlapping save, refresh and reset operations.
 
 ### Changed
