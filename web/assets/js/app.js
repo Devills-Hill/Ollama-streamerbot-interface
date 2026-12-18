@@ -651,15 +651,16 @@ $("clear-stream-context").onclick=async()=>{try{await api("/api/v1/runtime/strea
 const viewerFieldIds=["viewer-id","viewer-name","viewer-interests","viewer-jokes","viewer-preferences","viewer-relationship","viewer-moments"];
 let savedViewerEditorState=JSON.stringify(viewerFieldIds.map(id=>$(id).value));
 let savedViewerRecords={};
+let viewerSaveBusy=false;
 function currentViewerEditorState(){return JSON.stringify(viewerFieldIds.map(id=>$(id).value))}
-function updateViewerEditorState(){
+function updateViewerEditorState(message){
  const dirty=currentViewerEditorState()!==savedViewerEditorState;
- $("viewer-save").disabled=!dirty;
- $("viewer-refresh").textContent=dirty?"Discard changes & refresh":"Refresh notes";
- $("viewer-edit-state").textContent=dirty?"Unsaved viewer-note changes. Loading another profile or refreshing asks before replacing them.":"Viewer-note editor is saved.";
+ $("viewer-save").disabled=viewerSaveBusy||!dirty;
+ $("viewer-refresh").disabled=viewerSaveBusy;
+ $("viewer-edit-state").textContent=message||(viewerSaveBusy?"Saving viewer notes…":dirty?"Unsaved viewer-note changes. Loading another profile or refreshing asks before replacing them.":"Viewer-note editor is saved.");
  return dirty;
 }
-function acceptViewerEditorState(){savedViewerEditorState=currentViewerEditorState();updateViewerEditorState()}
+function acceptViewerEditorState(snapshot=currentViewerEditorState()){savedViewerEditorState=snapshot;updateViewerEditorState()}
 function clearViewerEditor(){
  viewerFieldIds.forEach(id=>$(id).value="");
  acceptViewerEditorState();
@@ -684,9 +685,10 @@ $("viewer-record-select").addEventListener("change",async()=>{
  if(updateViewerEditorState()&&!await window.LocalCastUI.confirmAction("Load another viewer profile and discard the unsaved edits?")){$("viewer-record-select").value=$("viewer-id").value;return}
  loadViewerRecord(id);
 });
-async function refreshViewers({discard=false}={}){
+async function refreshViewers({discard=false,preserveDraft=false}={}){
+ if(viewerSaveBusy&&!preserveDraft){announceStatus("viewer-list-status","Refresh paused while viewer notes are being saved.");return false}
  const output=$("viewer-list"),previous=Boolean(output.textContent.trim());
- if(updateViewerEditorState()&&!discard&&!await window.LocalCastUI.confirmAction("Refresh the saved viewer list and discard unsaved edits in the viewer editor?"))return false;
+ if(!preserveDraft&&updateViewerEditorState()&&!discard&&!await window.LocalCastUI.confirmAction("Refresh the saved viewer list and discard unsaved edits in the viewer editor?"))return false;
  output.setAttribute("aria-busy","true");$("viewer-refresh").disabled=true;announceStatus("viewer-list-status","Loading viewer notes…");
  try{
   const result=await api("/api/v1/viewers");
@@ -697,7 +699,7 @@ async function refreshViewers({discard=false}={}){
   const select=$("viewer-record-select");select.replaceChildren(new Option("Choose a saved viewer profile", ""));
   ids.forEach(id=>select.add(new Option((savedViewerRecords[id].preferred_name||"Viewer")+" · "+id,id)));
   output.textContent=JSON.stringify(viewers,null,2);
-  if($("viewer-id").value&&savedViewerRecords[$("viewer-id").value])loadViewerRecord($("viewer-id").value);
+  if(!preserveDraft&&$("viewer-id").value&&savedViewerRecords[$("viewer-id").value])loadViewerRecord($("viewer-id").value);
   else if(discard)clearViewerEditor();
   const count=ids.length;announceStatus("viewer-list-status","Loaded "+count+" viewer profile(s). Select a record to edit its owner-only notes.");return true;
  }catch(e){announceStatus("viewer-list-status","Viewer notes unavailable: "+e.message+(previous?" The previous viewer list remains displayed.":""));return false}
@@ -834,19 +836,26 @@ $("continuity-reset").onclick=async()=>{
 
 $("viewer-refresh").onclick=refreshViewers;
 $("viewer-save").onclick=async()=>{
+ if(viewerSaveBusy)return;
  const id=$("viewer-id").value.trim();
  if(!/^[0-9]{1,32}$/.test(id)){announceStatus("viewer-editor-status","Enter a numeric Twitch user ID (1–32 digits).");return}
- const split=id=>$(id).value.split(",").map(x=>x.trim()).filter(Boolean);
+ const split=fieldId=>$(fieldId).value.split(",").map(x=>x.trim()).filter(Boolean);
+ const submittedValues=viewerFieldIds.map(fieldId=>$(fieldId).value);
+ const submittedState=JSON.stringify(submittedValues);
  const record={preferred_name:$("viewer-name").value.trim(),interests:split("viewer-interests"),community_jokes:split("viewer-jokes"),preferences:split("viewer-preferences"),relationship_context:split("viewer-relationship"),shared_moments:split("viewer-moments")};
- $("viewer-save").disabled=true;$("viewer-save").dataset.saving="true";
+ viewerSaveBusy=true;$("viewer-save").dataset.saving="true";updateViewerEditorState("Saving the submitted viewer-note snapshot… New edits will remain unsaved.");
  try{
   const result=await api("/api/v1/viewers",{method:"POST",body:JSON.stringify({user_id:id,record})});
   if(!result||result.success===false)throw new Error("The server did not confirm the viewer-note save.");
-  savedViewerRecords[id]=record;$("viewer-id").value=id;acceptViewerEditorState();
-  announceStatus("viewer-editor-status","Saved owner notes for Twitch user "+id+".");
-  await refreshViewers();
- }catch(error){updateViewerEditorState();announceStatus("viewer-editor-status","Viewer-note save failed or could not be confirmed: "+error.message)}
- finally{$("viewer-save").dataset.saving="false";updateViewerEditorState()}
+  savedViewerRecords[id]=record;
+  acceptViewerEditorState(submittedState);
+  const newerEdits=currentViewerEditorState()!==submittedState;
+  announceStatus("viewer-editor-status",newerEdits
+   ?"Saved the submitted notes for Twitch user "+id+". Newer editor changes were preserved and remain unsaved."
+   :"Saved owner notes for Twitch user "+id+".");
+  await refreshViewers({preserveDraft:true});
+ }catch(error){updateViewerEditorState();announceStatus("viewer-editor-status","Viewer-note save failed or could not be confirmed: "+error.message+" The editor contents were retained; refresh saved notes before retrying.")}
+ finally{$("viewer-save").dataset.saving="false";viewerSaveBusy=false;updateViewerEditorState()}
 };
 $("viewer-delete").onclick=async()=>{
  const id=$("viewer-delete-id").value.trim();
