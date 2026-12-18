@@ -319,6 +319,7 @@ $("analytics-export").onclick=()=>{
 };
 $("analytics-enabled").onchange=async()=>{
  const control=$("analytics-enabled"),submitted=control.checked;
+ if(analyticsSaving||analyticsLoading){if(savedAnalyticsEnabled!==null)control.checked=savedAnalyticsEnabled;return}
  analyticsSaving=true;control.dataset.saving="true";control.disabled=true;
  try{
   const result=await api("/api/v1/settings",{method:"POST",body:JSON.stringify({usage_analytics_enabled:submitted})});
