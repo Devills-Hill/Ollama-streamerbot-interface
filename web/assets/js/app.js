@@ -597,6 +597,7 @@ let savedOfflineMode=null,offlineModeSaving=false;
 function acceptOfflineModeState(){savedOfflineMode=$("offline-mode").checked;updateOfflineModeSaveState()}
 function updateOfflineModeSaveState(message){
  const button=$("save-offline-mode"),dirty=savedOfflineMode!==null&&$("offline-mode").checked!==savedOfflineMode;
+ $("offline-mode").disabled=offlineModeSaving||savedOfflineMode===null;
  button.disabled=offlineModeSaving||savedOfflineMode===null||!dirty;
  announceStatus("offline-mode-status",message||(offlineModeSaving?"Saving Offline Test Mode…":dirty?"Unsaved Offline Test Mode change.":"Offline Test Mode setting saved."));
  return dirty;
