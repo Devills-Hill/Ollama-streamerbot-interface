@@ -789,12 +789,13 @@ async function loadViewerFacts(){
 $("facts-load").onclick=loadViewerFacts;
 
 function currentContinuityState(){return $("character-continuity-text").value}
-let savedContinuityState=currentContinuityState();
-function updateContinuityEditState(){
+let savedContinuityState=currentContinuityState(),continuitySaveBusy=false;
+function updateContinuityEditState(message){
  const dirty=savedContinuityState!==null&&currentContinuityState()!==savedContinuityState;
- $("continuity-save").disabled=!dirty;
- $("continuity-refresh").textContent=dirty?"Discard changes & reload":"Load saved interests";
- $("continuity-edit-state").textContent=dirty?"Unsaved changes — save or discard before reloading/resetting.":"All changes saved.";
+ $("continuity-save").disabled=continuitySaveBusy||!dirty;
+ $("continuity-refresh").disabled=continuitySaveBusy;
+ $("continuity-reset").disabled=continuitySaveBusy;
+ $("continuity-edit-state").textContent=message||(continuitySaveBusy?"Saving the submitted curiosity-card snapshot…":dirty?"Unsaved changes — save or discard before reloading/resetting.":"All changes saved.");
  return dirty;
 }
 function acceptContinuityState(){savedContinuityState=currentContinuityState();updateContinuityEditState()}
@@ -812,15 +813,25 @@ async function refreshCharacterContinuity({discard=false}={}){
 }
 $("continuity-refresh").onclick=()=>refreshCharacterContinuity();
 $("continuity-save").onclick=async()=>{
- const data={interests:currentContinuityState().split("\n").map(x=>x.trim()).filter(Boolean)};
- $("continuity-save").disabled=true;$("continuity-save").dataset.saving="true";
+ if(continuitySaveBusy)return;
+ const submittedText=currentContinuityState();
+ const data={interests:submittedText.split("\n").map(x=>x.trim()).filter(Boolean)};
+ continuitySaveBusy=true;$("continuity-save").dataset.saving="true";updateContinuityEditState();
  try{
   const result=await api("/api/v1/character/continuity",{method:"POST",body:JSON.stringify(data)}),continuity=result&&result.continuity;
   if(!continuity||!Array.isArray(continuity.interests)||continuity.interests.some(item=>typeof item!=="string"))throw new Error("The save request returned an invalid response. The server may have saved the submitted interests; reload to reconcile before retrying.");
-  $("character-continuity-text").value=continuity.interests.join("\n");acceptContinuityState();
-  announceStatus("continuity-status","Saved "+continuity.interests.length+" validated card(s).");
- }catch(error){updateContinuityEditState();announceStatus("continuity-status",error.message)}
- finally{$("continuity-save").dataset.saving="false";updateContinuityEditState()}
+  const savedText=continuity.interests.join("\n");
+  savedContinuityState=savedText;
+  if(currentContinuityState()===submittedText){
+   $("character-continuity-text").value=savedText;
+   acceptContinuityState();
+   announceStatus("continuity-status","Saved "+continuity.interests.length+" validated card(s).");
+  }else{
+   updateContinuityEditState();
+   announceStatus("continuity-status","Saved the submitted "+continuity.interests.length+" curiosity card(s). Newer edits made during the save were preserved and remain unsaved.");
+  }
+ }catch(error){updateContinuityEditState();announceStatus("continuity-status",error.message+" The editor contents were retained.")}
+ finally{$("continuity-save").dataset.saving="false";continuitySaveBusy=false;updateContinuityEditState()}
 };
 $("continuity-reset").onclick=async()=>{
  if(updateContinuityEditState()&&!await window.LocalCastUI.confirmAction("Reset saved curiosity cards and discard the unsaved edits in this editor?"))return;
