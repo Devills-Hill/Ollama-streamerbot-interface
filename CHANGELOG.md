@@ -1,3 +1,8 @@
+## 2026-12-18 — Viewer-note stale-editor protection
+
+- Owner-curated viewer-note saves now carry the six-field saved baseline loaded by the editor. The backend validates and compares it with canonical owner-editable fields under `VIEWER_MEMORY_LOCK`, holding the lock through the write and returning HTTP 409 before mutation when another editor has changed the profile.
+- Runtime-generated measurement history and server-owned provenance are intentionally excluded from the comparison. The dashboard reloads the canonical record after a conflict while preserving the in-progress draft. Cache key advanced to `20261218-218`. Static source review only; runtime writes to owner-curated fields, retention, legacy-client compatibility and operator acceptance remain deferred.
+
 ## 2026-12-18 — Character continuity stale-editor protection
 
 - Curiosity-card save and reset now carry the exact saved card list originally loaded by the editor. The backend validates the baseline and compares it with canonical continuity under `CHARACTER_CONTINUITY_LOCK`, holding the lock through the save/reset. A stale save or destructive reset receives HTTP 409 before mutation.
