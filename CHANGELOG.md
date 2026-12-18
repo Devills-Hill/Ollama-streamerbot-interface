@@ -2,6 +2,11 @@
 
 ## 2026-12-19
 
+- V1.2: Increased saved configuration-profile creation, update and active-marker `updated_at` timestamp precision to microseconds. This strengthens the revision tokens used by stale profile update, deletion and duplication checks, avoiding collisions between rapid changes within one second. Existing profile files remain compatible because their timestamps are retained until the next mutation.
+
+
+## 2026-12-19
+
 - V1.2: Made saved configuration-profile creation, built-in template creation and import capture their complete current-configuration fallback snapshot under `SETTINGS_LOCK`. Concurrent setting writes can no longer produce a profile assembled from mismatched snapshots across settings, hardware, character profile and model parameters.
 
 
