@@ -44,8 +44,6 @@ This document is the review reference for the dashboard's supported configuratio
 | `stream_memory_max_topics` | Stream memory | integer | Stream → Events & reactions; 1–50 temporary topic summaries for the current stream. |
 | `event_reactions_enabled` | Event reactions | boolean | Safety & permissions → Central permissions is the canonical master enable/disable control; Stream → Events & reactions configures individual event subscriptions |
 | `offline_mode` | Offline testing | boolean | Safety & permissions → Offline Test Mode; suppresses outbound chat/actions while retaining local preview |
-| `event_reaction_cooldown_seconds` | Event reactions | integer | Stream → Events & reactions; 1–86400. |
-| `event_reaction_max_per_hour` | Event reactions | integer | Stream → Events & reactions; 0–60. |
 | `proactive_quiet_period_seconds` | Proactive behaviour | integer | Stream → Events & reactions; 60–86400. |
 | `proactive_cooldown_seconds` | Proactive behaviour | integer | Stream → Events & reactions; 60–86400. |
 | `proactive_max_per_hour` | Proactive behaviour | integer | Stream → Events & reactions; 0–12. |
