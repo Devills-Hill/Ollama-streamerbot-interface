@@ -1295,6 +1295,12 @@ function viewerRecordEditorSnapshot(id,record){
  if(typeof (record.preferred_name??"")!=="string")throw new Error("The saved viewer record contains an invalid preferred name.");
  return JSON.stringify([id,record.preferred_name??"",list("interests"),list("community_jokes"),list("preferences"),list("relationship_context"),list("shared_moments")]);
 }
+function viewerRecordConflictBaseline(record){
+ const source=record&&typeof record==="object"&&!Array.isArray(record)?record:{};
+ const baseline={preferred_name:source.preferred_name??"",interests:source.interests??[],community_jokes:source.community_jokes??[],preferences:source.preferences??[],relationship_context:source.relationship_context??[],shared_moments:source.shared_moments??[]};
+ if(typeof baseline.preferred_name!=="string"||Object.entries(baseline).some(([key,value])=>key!=="preferred_name"&&(!Array.isArray(value)||value.some(item=>typeof item!=="string"))))throw new Error("The saved viewer baseline is invalid; refresh the viewer list before saving.");
+ return baseline;
+}
 async function readBackViewerRecord(userId){
  const result=await api("/api/v1/viewers"),viewers=result&&result.viewers;
  if(!viewers||typeof viewers!=="object"||Array.isArray(viewers)||!Object.prototype.hasOwnProperty.call(viewers,userId))throw new Error("The saved viewer record was not present in the canonical viewer list.");
@@ -1315,7 +1321,8 @@ $("viewer-save").onclick=async()=>{
  viewerSaveBusy=true;$("viewer-save").dataset.saving="true";updateViewerEditorState("Saving the submitted viewer-note snapshot… New edits will remain unsaved.");
  try{
   saveRequestSubmitted=true;
-  const result=await api("/api/v1/viewers",{method:"POST",body:JSON.stringify({user_id:id,record})});
+  const expected_record=viewerRecordConflictBaseline(savedViewerRecords[id]);
+  const result=await api("/api/v1/viewers",{method:"POST",body:JSON.stringify({user_id:id,record,expected_record})});
   if(!result||result.saved!==true||!result.viewers||!Object.prototype.hasOwnProperty.call(result.viewers,id))throw new Error("The server did not confirm the submitted viewer record.");
   const savedRecord=result.viewers[id];
   const canonicalSnapshot=viewerRecordEditorSnapshot(id,savedRecord);
@@ -1334,7 +1341,7 @@ $("viewer-save").onclick=async()=>{
     savedViewerEditorState=canonical.snapshot;
     updateViewerEditorState();
     const matches=canonical.snapshot===submittedCanonicalSnapshot;
-    announceStatus("viewer-editor-status","Viewer-note save response was unconfirmed: "+error.message+" Canonical saved notes were reloaded. "+(matches?"The saved record matches the submitted snapshot.":"The saved record differs from the submitted snapshot; your editor draft was preserved for review before retrying."));
+    announceStatus("viewer-editor-status",error.status===409?"This viewer's saved notes changed in another editor. The latest canonical record was reloaded; your draft was preserved for review.":"Viewer-note save response was unconfirmed: "+error.message+" Canonical saved notes were reloaded. "+(matches?"The saved record matches the submitted snapshot.":"The saved record differs from the submitted snapshot; your editor draft was preserved for review before retrying."));
     await refreshViewers({preserveDraft:true});
    }catch(readError){
     savedViewerEditorState=null;
