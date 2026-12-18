@@ -17,7 +17,7 @@ window.LocalCastEventSubscriptions = (() => {
  }
  const EVENT_CATEGORY_VISIBILITY_KEY="nr5-event-category-visibility-v1";
 /* Compact, native disclosure controls for the Streamer.bot tab. */
-function getHiddenEventCategories(){try{const value=JSON.parse(localStorage.getItem(EVENT_CATEGORY_VISIBILITY_KEY)||"[]");return new Set(Array.isArray(value)?value.filter(item=>typeof item==="string"):[])}catch(e){return new Set()}}
+function getHiddenEventCategories(){try{const stored=localStorage.getItem(EVENT_CATEGORY_VISIBILITY_KEY);if(stored===null)return new Set();const value=JSON.parse(stored);if(!Array.isArray(value)||value.some(item=>typeof item!=="string")){announceStatus("event-category-visibility-status","Saved category visibility data is invalid. Categories are shown by default; clear the browser preference for this dashboard and set visibility again.");return new Set()}return new Set(value)}catch(error){announceStatus("event-category-visibility-status","Could not read this browser’s category visibility preference. Categories are shown by default; check browser storage permissions and reload before changing visibility.");return new Set()}}
 function renderCategoryVisibility(){
  const root=$("event-category-visibility");if(!root)return;const fragment=document.createDocumentFragment();
  const categories=Object.keys(streamerBotEventCatalog||{}).sort((a,b)=>a.localeCompare(b));
