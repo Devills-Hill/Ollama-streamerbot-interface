@@ -323,7 +323,7 @@ $("analytics-enabled").onchange=async()=>{
  analyticsSaving=true;control.dataset.saving="true";control.disabled=true;
  try{
   const result=await api("/api/v1/settings",{method:"POST",body:JSON.stringify({usage_analytics_enabled:submitted})});
-  if(!result||!result.settings||result.settings.usage_analytics_enabled!==submitted)throw new Error("The server did not confirm the requested analytics preference.");
+  if(!result||result.saved!==true||!result.settings||result.settings.usage_analytics_enabled!==submitted)throw new Error("The server did not confirm the requested analytics preference.");
   savedAnalyticsEnabled=submitted;
   announceStatus("analytics-status","Analytics preference saved. New metrics collection is "+(submitted?"enabled":"disabled")+". The running runtime reads the current setting.");
  }catch(error){
@@ -777,7 +777,7 @@ $("save-offline-mode").onclick=async()=>{
  offlineModeSaveError="";offlineModeSaving=true;button.dataset.saving="true";updateOfflineModeSaveState();
  try{
   const result=await api("/api/v1/settings",{method:"POST",body:JSON.stringify({offline_mode:submitted})});
-  if(!result||!result.settings||result.settings.offline_mode!==submitted)throw new Error("The server did not confirm the requested Offline Test Mode value.");
+  if(!result||result.saved!==true||!result.settings||result.settings.offline_mode!==submitted)throw new Error("The server did not confirm the requested Offline Test Mode value.");
   savedOfflineMode=submitted;
   updateOfflineModeSaveState(submitted?"ENABLED · all outbound chat suppressed":"Disabled · normal live safeguards apply");
   $("notice").textContent=submitted?"Offline test mode enabled. Test events can now run without sending chat.":"Offline test mode disabled. Normal live safeguards apply.";
