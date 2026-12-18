@@ -1,5 +1,9 @@
 ## Unreleased — V1.2 development
 
+- Audited settings search source filtering and inventory consistency: hidden/disabled controls are excluded, result identity is deduplicated, the supported-settings reference matches all 48 backend keys, and navigation contains no stale/duplicate destinations. Cross-device search acceptance remains deferred.
+
+## Unreleased — V1.2 development
+
 - Completed the static canonical-owner audit: all 48 supported application settings map to one existing owner panel, and the Advanced inventory treats dedicated-owner settings as read-only. The settings reference matches the backend's supported key set. Functional owner-routing validation remains deferred.
 
 ## Unreleased — V1.2 development
