@@ -639,3 +639,6 @@
 
 
 > December 18, 2026 V1.2 capability and diagnostics refresh coordination: capability inventory refresh/check actions now share a single-flight lock, and diagnostics refresh rejects overlapping requests. Streamer.bot capability discovery refresh also has its own single-flight lock spanning the refresh POST and the subsequent bounded status polling; automatic runtime-triggered discovery cannot race a manual refresh. Buttons expose busy/disabled state and locks are released in `finally`. Existing inventory and diagnostic content is retained on request failure. Updated app.js cache key to `20261218-80`. Static source review only; slow-response/browser/API concurrency acceptance remains outstanding.
+
+
+> December 18, 2026 V1.2 network allowlist editor reliability: manual refresh and apply now share explicit busy state; refresh asks before discarding unsaved edits, and save blocks overlapping refresh/save requests. The editor is locked while requests are in flight, validates the apply response, retains drafts on failure, and performs a post-save read-back to reconcile the authoritative saved list. The save button reflects dirty state and the panel exposes `aria-busy`. Updated app.js cache key to `20261218-81`. Static source review only; network-lockout and browser/API acceptance remain outstanding.
