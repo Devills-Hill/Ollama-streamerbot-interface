@@ -1978,11 +1978,16 @@ class Handler(BaseHTTPRequestHandler):
                 for name, item in BUILTIN_PROFILE_TEMPLATES.items()
             ]})
         elif self.path == "/api/v1/profiles":
-            self.send_json(200, {"profiles": list_profiles(DATA_DIR)})
+            # Keep inventory metadata and the active marker from one profile generation.
+            with SETTINGS_LOCK:
+                profiles = list_profiles(DATA_DIR)
+            self.send_json(200, {"profiles": profiles})
         elif re.fullmatch(r"/api/v1/profiles/[a-f0-9]{12}", self.path):
             try:
                 profile_id = self.path.rsplit("/", 1)[1]
-                self.send_json(200, {"profile": read_profile(DATA_DIR, profile_id)})
+                with SETTINGS_LOCK:
+                    profile = read_profile(DATA_DIR, profile_id)
+                self.send_json(200, {"profile": profile})
             except (OSError, ValueError, TypeError, json.JSONDecodeError):
                 self.send_json(404, {"error": "Profile not found or invalid."})
         elif self.path == "/api/v1/permissions":
