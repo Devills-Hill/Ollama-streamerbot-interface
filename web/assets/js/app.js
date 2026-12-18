@@ -1892,63 +1892,47 @@ $("prompt-delete").onclick=async()=>{
  catch(error){announceStatus("prompt-status","Could not delete prompt draft: "+error.message)}
  });
 };
-async function refreshSetup(){
- const panel=$("setup-wizard"),refreshButton=$("setup-refresh"),root=$("setup-steps"),hadPrevious=Boolean(root&&root.childElementCount);
- panel?.setAttribute("aria-busy","true");if(refreshButton)refreshButton.disabled=true;
+let setupRefreshBusy=false,setupMutationBusy=false;
+function renderSetupOperationState(){
+ const busy=setupRefreshBusy||setupMutationBusy;
+ const panel=$("setup-wizard");
+ panel?.setAttribute("aria-busy",String(busy));
+ $("setup-refresh").disabled=busy;
+ $("setup-complete").disabled=busy||!setupOverview||!setupOverview.required_ready||setupOverview.completed;
+ $("setup-reopen").disabled=busy||!setupOverview||!setupOverview.completed;
+}
+async function refreshSetup({afterMutation=false}={}){
+ if(setupMutationBusy&&!afterMutation)return false;
+ if(setupRefreshBusy)return false;
+ setupRefreshBusy=true;renderSetupOperationState();
+ const panel=$("setup-wizard"),root=$("setup-steps"),hadPrevious=Boolean(root&&root.childElementCount);
  announceStatus("setup-status","Checking setup…");
  try{
   const result=await api("/api/v1/setup"),nextSetup=result&&result.setup;
   if(!nextSetup||!Array.isArray(nextSetup.steps)||nextSetup.steps.some(step=>!step||typeof step.id!=="string"||typeof step.title!=="string"||typeof step.state!=="string"||typeof step.detail!=="string"||typeof step.tab!=="string")||!Array.isArray(nextSetup.warnings)||nextSetup.warnings.some(item=>typeof item!=="string")||typeof nextSetup.note!=="string"||typeof nextSetup.required_ready!=="boolean"||typeof nextSetup.completed!=="boolean")throw new Error("The setup preflight response has an invalid shape.");
   const fragment=document.createDocumentFragment();
-  const setupOwners={
-   hardware:"system-hardware-and-inference-settings",
-   inference:"model-library-workspace",
-   character:"character-identity",
-   twitch:"system-connection-settings",
-   streamerbot:"system-connection-settings",
-   events:"streamerbot-event-settings",
-   memory:"system-central-permissions-and-outbound-controls",
-   obs:"system-connection-settings",
-   event_preview:"setup-wizard",
-   offline:"system-offline-test-mode"
-  };
-  const setupSecondaryOwners={
-   character:[["Open personality defaults","personality-controls"]],
-   events:[["Review event permissions","system-central-permissions-and-outbound-controls"]],
-   memory:[["Open viewer profiles","viewer-profile-editor"]]
-  };
+  const setupOwners={hardware:"system-hardware-and-inference-settings",inference:"model-library-workspace",character:"character-identity",twitch:"system-connection-settings",streamerbot:"system-connection-settings",events:"streamerbot-event-settings",memory:"system-central-permissions-and-outbound-controls",obs:"system-connection-settings",event_preview:"setup-wizard",offline:"system-offline-test-mode"};
+  const setupSecondaryOwners={character:[["Open personality defaults","personality-controls"]],events:[["Review event permissions","system-central-permissions-and-outbound-controls"]],memory:[["Open viewer profiles","viewer-profile-editor"]]};
   nextSetup.steps.forEach(step=>{
    const card=document.createElement("article");card.className="card setup-step-card";
-   const state=String(step.state).toLowerCase();
-   const stateLabels={ready:"Ready",attention:"Needs attention",optional:"Optional"};
+   const state=String(step.state).toLowerCase(),stateLabels={ready:"Ready",attention:"Needs attention",optional:"Optional"};
    const title=document.createElement("strong");title.textContent=step.title+" · "+(stateLabels[state]||"Status: "+state);card.appendChild(title);
    const detail=document.createElement("p");detail.className="muted";detail.textContent=step.detail;card.appendChild(detail);
-   const targetId=setupOwners[step.id];
-   const target=targetId?document.getElementById(targetId):null;
+   const targetId=setupOwners[step.id],target=targetId?document.getElementById(targetId):null;
    const open=document.createElement("button");open.className="secondary";open.textContent=target?"Open relevant settings":"Open workspace";
-   open.onclick=()=>target&&target.hasAttribute("data-workspace-panel")?activateWorkspacePanel(targetId):activateTab(step.tab);
-   card.appendChild(open);
-   (setupSecondaryOwners[step.id]||[]).forEach(([label,secondaryId])=>{
-    const secondary=document.getElementById(secondaryId);if(!secondary)return;
-    const link=document.createElement("button");link.className="secondary";link.textContent=label;
-    link.onclick=()=>activateWorkspacePanel(secondaryId);card.appendChild(link);
-   });
+   open.onclick=()=>target&&target.hasAttribute("data-workspace-panel")?activateWorkspacePanel(targetId):activateTab(step.tab);card.appendChild(open);
+   (setupSecondaryOwners[step.id]||[]).forEach(([label,secondaryId])=>{const secondary=document.getElementById(secondaryId);if(!secondary)return;const link=document.createElement("button");link.className="secondary";link.textContent=label;link.onclick=()=>activateWorkspacePanel(secondaryId);card.appendChild(link)});
    fragment.appendChild(card);
   });
   setupOverview=nextSetup;
-  $("setup-warnings").textContent=(setupOverview.existing_installation?"Existing installation detected. Current settings and data will not be overwritten.\n":"New installation detected.\n")+
-   (setupOverview.completed?"Setup was marked complete "+(setupOverview.completed_at||"")+".\n":"Setup is not marked complete.\n")+
-   (setupOverview.warnings.length?setupOverview.warnings.map(item=>"- "+item).join("\n"):"All required setup steps are ready.")+
-   "\n\n"+setupOverview.note;
-  $("setup-complete").disabled=!setupOverview.required_ready||setupOverview.completed;
-  $("setup-reopen").disabled=!setupOverview.completed;
-  $("setup-complete-help").textContent=setupOverview.completed?"Setup is already marked complete. Reopen the wizard if you need to change its status.":setupOverview.required_ready?"All required steps are ready; optional steps may be skipped.":"Unavailable until every required setup step is ready. Review the checklist and warnings below.";
-  $("setup-reopen-help").textContent=setupOverview.completed?"Available because setup is marked complete.":"Unavailable until setup has been marked complete.";
+  $("setup-warnings").textContent=(setupOverview.existing_installation?"Existing installation detected. Current settings and data will not be overwritten.\n":"New installation detected.\n")+(setupOverview.completed?"Setup was marked complete "+(setupOverview.completed_at||"")+".\n":"Setup is not marked complete.\n")+(setupOverview.warnings.length?setupOverview.warnings.map(item=>"- "+item).join("\n"):"All required setup steps are ready.")+"\n\n"+setupOverview.note;
   root.replaceChildren(fragment);
   announceStatus("setup-status",setupOverview.completed?"Setup complete":setupOverview.required_ready?"Required steps ready · optional steps may be skipped":"Some required steps need attention");
- }catch(error){announceStatus("setup-status","Setup preflight failed: "+error.message+(hadPrevious?" The previous setup checklist remains displayed.":""))}finally{panel?.setAttribute("aria-busy","false");if(refreshButton)refreshButton.disabled=false}
+  return true;
+ }catch(error){announceStatus("setup-status","Setup preflight failed: "+error.message+(hadPrevious?" The previous setup checklist remains displayed.":""));return false}
+ finally{setupRefreshBusy=false;renderSetupOperationState()}
 }
-$("setup-refresh").onclick=refreshSetup;
+$("setup-refresh").onclick=()=>refreshSetup();
 $("setup-inference-test").onclick=async()=>{
  $("setup-inference-result").textContent="Generating a local-only preview; nothing will be sent to chat…";announceStatus("setup-inference-status","Generating a local-only inference preview…");
  try{const result=await api("/api/v1/personality/preview",{method:"POST",body:JSON.stringify({message:"For the setup check, introduce yourself in one short, friendly sentence."})});$("setup-inference-result").textContent=result.preview+"\n\nModel: "+result.model;announceStatus("setup-inference-status","Local inference preview completed. Nothing was sent to chat.")}
@@ -1963,19 +1947,26 @@ $("setup-event-preview").onclick=async()=>{
  }catch(error){$("setup-event-preview-result").textContent="Offline event-reaction preview failed: "+error.message;announceStatus("setup-event-preview-status","Offline event-reaction preview failed: "+error.message)}
 };
 
-$("setup-complete").onclick=async()=>{
- if(!setupOverview||!setupOverview.required_ready)return;
- const confirmation=window.prompt("Type COMPLETE SETUP to mark this installation configured.");
- if(confirmation!=="COMPLETE SETUP")return;
- try{await api("/api/v1/setup",{method:"POST",body:JSON.stringify({action:"complete",confirmation})});await refreshSetup()}
- catch(error){announceStatus("setup-status","Could not complete setup: "+error.message)}
-};
-$("setup-reopen").onclick=async()=>{
- const confirmation=window.prompt("Type REOPEN SETUP to resume the wizard.");
- if(confirmation!=="REOPEN SETUP")return;
- try{await api("/api/v1/setup",{method:"POST",body:JSON.stringify({action:"reopen",confirmation})});await refreshSetup()}
- catch(error){announceStatus("setup-status","Could not reopen setup: "+error.message)}
-};
+async function runSetupMutation(action){
+ if(setupMutationBusy||setupRefreshBusy)return;
+ if(action==="complete"&&(!setupOverview||!setupOverview.required_ready||setupOverview.completed))return;
+ if(action==="reopen"&&(!setupOverview||!setupOverview.completed))return;
+ const phrase=action==="complete"?"COMPLETE SETUP":"REOPEN SETUP";
+ const promptText=action==="complete"?"Type COMPLETE SETUP to mark this installation configured.":"Type REOPEN SETUP to resume the wizard.";
+ const confirmation=window.prompt(promptText);
+ if(confirmation!==phrase)return;
+ setupMutationBusy=true;renderSetupOperationState();
+ try{
+  const result=await api("/api/v1/setup",{method:"POST",body:JSON.stringify({action,confirmation})});
+  const expected=action==="complete"?"completed":"reopened";
+  if(!result||result[expected]!==true)throw new Error("The server did not confirm the requested setup change.");
+  const refreshed=await refreshSetup({afterMutation:true});
+  if(!refreshed)announceStatus("setup-status",action==="complete"?"Setup was marked complete, but the follow-up checklist refresh failed. Refresh to confirm the current state.":"Setup was reopened, but the follow-up checklist refresh failed. Refresh to confirm the current state.");
+ }catch(error){announceStatus("setup-status","Could not confirm setup change: "+error.message+" Refresh the checklist before retrying if the result is uncertain.")}
+ finally{setupMutationBusy=false;renderSetupOperationState()}
+}
+$("setup-complete").onclick=()=>runSetupMutation("complete");
+$("setup-reopen").onclick=()=>runSetupMutation("reopen");
 let profileEditorBaseline=null;
 let profileEditorHasLoaded=false;
 let profileLoadRequest=0;
