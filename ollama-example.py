@@ -18,7 +18,7 @@ from urllib.request import Request, urlopen
 
 
 PP_COMMAND_PATTERN = re.compile(
-    r"^(?P<viewer>[A-Za-z0-9_]{1,25})\s+"
+    r"^(?:!ppcheck\s+)?(?P<viewer>[A-Za-z0-9_]{1,25})\s+"
     r"(?P<message>.*?\b(?:their|your)\s+pp(?:\s*\([^)]{1,100}\))?\s+"
     r"(?:measures?\s+out\s+at|is)\s+"
     r"(?P<measurement>\d{1,2})\s*cm\b.*)$",
@@ -44,6 +44,10 @@ def build_payload(arguments: list[str]) -> dict[str, object]:
                 "pp_measurement": value,
                 "command_type": "pp_rng_joke",
             }
+    # Never downgrade a recognisable PP-check template to ordinary LLM text.
+    # A parser mismatch must fail visibly rather than reintroduce the consent refusal.
+    if re.search(r"\bpp\b.*\b(?:measures?\s+out\s+at|is)\s+\d{1,2}\s*cm\b", expanded, re.IGNORECASE):
+        raise ValueError("PP-check command format was not recognised; expected a viewer name and a 1-30 cm result.")
     # Non-PP commands remain compatible with the original plain-message route.
     return {"message": expanded}
 
