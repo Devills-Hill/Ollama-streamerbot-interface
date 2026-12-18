@@ -1,3 +1,9 @@
+## 2026-12-18 — Personality and response-default save reconciliation
+
+- Combined personality, generation-tuning, conversation-context and reply-queue saves now track submission and reconcile uncertain responses against canonical settings.
+- Canonical read-back validates all editor fields and updates the saved baseline without overwriting newer draft edits; failed read-back invalidates the baseline until refresh.
+- Per-model overrides remain separate. Static source review only; live response-loss and concurrent-edit acceptance remain deferred.
+
 ## 2026-12-18 — Setup completion and reopen reconciliation
 
 - Setup completion/reopen now distinguish pre-submit failures from uncertain submitted mutations.
