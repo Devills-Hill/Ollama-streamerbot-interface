@@ -1698,7 +1698,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         """Recognize the public result line emitted by the Streamer.bot !ppcheck action."""
         text = str(message or "").strip()
         return bool(re.fullmatch(
-            r".{1,64}\\s+has a\\s+(?:[1-9]|[12][0-9]|30)\\s+cm long pp!",
+            r".{1,64}\s+has a\s+(?:[1-9]|[12][0-9]|30)\s+cm long pp!",
             text,
             re.IGNORECASE,
         ))
