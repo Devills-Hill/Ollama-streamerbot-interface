@@ -225,7 +225,10 @@ async function removeModel(path,confirmation){
   announceStatus("model-selection-status","Removed "+path+". Refreshing the downloaded model inventory…");
   await refreshModelFiles({duringMutation:true});
   return true;
- }finally{modelSelectionSaving=false;renderModelSelectionBusy()}
+ }finally{
+  modelSelectionSaving=false;renderModelSelectionBusy();
+  if(modelFilesRefreshPending){modelFilesRefreshPending=false;void refreshModelFiles()}
+ }
 }
 async function setActiveModel(){
  if(modelSelectionSaving||modelFilesRefreshing)return;
