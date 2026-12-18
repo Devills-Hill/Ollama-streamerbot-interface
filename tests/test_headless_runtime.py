@@ -695,6 +695,22 @@ class HeadlessRuntimeTests(unittest.TestCase):
         }, 0)
         runtime._queue_reply.assert_called_once()
 
+    def test_command_invocation_never_triggers_llm_even_when_replying_to_bot(self):
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        runtime.stream_live.set()
+        runtime._queue_reply = Mock()
+        runtime._handle_event({
+            "source": "Twitch",
+            "type": "ChatMessage",
+            "data": {
+                "user": {"login": "viewer", "name": "Viewer"},
+                "message": {"text": "!ppcheck eonert_12"},
+                "reply": {"userLogin": "localcastbot"},
+            },
+        }, 0)
+        runtime._queue_reply.assert_not_called()
+
     def test_reply_to_bot_without_explicit_mention_does_not_trigger_response(self):
         runtime = self.make_runtime()
         runtime.connected.set()
