@@ -2402,15 +2402,26 @@ $("profile-update").onclick=async()=>{
  const id=$("profile-select").value;if(!id){announceStatus("profiles-status","Select a profile first.");return}
  if(profileEditorDirty()&&!await confirmProfileEditorDiscard("Update the selected saved profile from current settings"))return;
  setProfileOperationBusy(true);
+ let requestSubmitted=false,updateConfirmed=false,updateError="";
  try{
+  requestSubmitted=true;
   const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"update",profile_id:id,name:$("profile-name").value})});
   if(!result?.profile||result.profile.id!==id)throw new Error("The server did not confirm the selected profile update.");
-  await refreshProfiles({discard:true});$("profile-select").value=id;profileEditorSelectedId=id;
-  const loaded=await loadSelectedProfile({discard:true});
-  if(!loaded)throw new Error("The profile was updated, but its saved contents could not be reloaded.");
-  announceStatus("profiles-status","Selected profile updated from current settings. The JSON editor is an import/export view; editing it alone does not change the stored profile.");
- }catch(error){announceStatus("profiles-status","Could not update profile: "+error.message)}
+  updateConfirmed=true;
+ }catch(error){updateError=error.message}
  finally{setProfileOperationBusy(false)}
+ if(!requestSubmitted){announceStatus("profiles-status","Profile update was not submitted: "+updateError+" No update request was sent.");return}
+ if(!updateConfirmed){
+  const refreshed=await refreshProfiles({preserveDraft:true});
+  announceStatus("profiles-status",refreshed?"Profile update outcome is unconfirmed: "+updateError+" The saved-profile list was refreshed and the selected profile remains listed, but the list cannot confirm whether its contents or name were updated. The editor draft was preserved; inspect/reload the saved profile before retrying.":"Profile update outcome is unknown: "+updateError+" The follow-up profile-list refresh also failed. The editor draft was preserved; refresh the list and inspect the saved profile before retrying.");
+  return;
+ }
+ const refreshed=await refreshProfiles({discard:true});
+ if(!refreshed){announceStatus("profiles-status","The server confirmed the selected profile update, but the saved-profile list could not be refreshed. Refresh profiles before continuing.");return}
+ $("profile-select").value=id;profileEditorSelectedId=id;
+ const loaded=await loadSelectedProfile({discard:true});
+ if(!loaded){announceStatus("profiles-status","The server confirmed the profile update, but its saved contents could not be reloaded. Refresh the list and load the profile manually.");return}
+ announceStatus("profiles-status","Selected profile updated from current settings. The JSON editor is an import/export view; editing it alone does not change the stored profile.");
 };
 $("profile-duplicate").onclick=async()=>{
  const id=$("profile-select").value;if(!id){announceStatus("profiles-status","Select a profile first.");return}
