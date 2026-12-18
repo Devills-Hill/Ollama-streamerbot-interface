@@ -1025,7 +1025,7 @@ function renderAdvancedSettings(){
    const card=document.createElement("article");card.className="setting-card";
    const label=document.createElement("label");label.htmlFor="advanced-setting-"+item.key;label.textContent=item.label+(item.restart_required?" · restart required":"");card.appendChild(label);
    const desc=document.createElement("p");desc.className="muted";desc.textContent=item.description+" · "+item.key;card.appendChild(desc);
-   const apply=document.createElement("p");apply.className="muted";apply.textContent="Apply timing: "+(item.apply_description||"Next runtime operation.");card.appendChild(apply);
+   const apply=document.createElement("p");apply.className="muted";apply.textContent="Apply timing: "+(item.apply_description||"Next runtime operation.");card.appendChild(apply);const defaultInfo=document.createElement("small");defaultInfo.className="muted";const defaultLabel=item.default===true?"Enabled":item.default===false?"Disabled":item.default===null||item.default===undefined?"Not defined":String(item.default);defaultInfo.textContent="Runtime default: "+defaultLabel;card.appendChild(defaultInfo);
    let control;
    if(item.type==="bool"){control=document.createElement("input");control.type="checkbox";control.checked=item.value===true;control.style.width="auto"}
    else if(item.options&&item.options.length){control=document.createElement("select");const empty=document.createElement("option");empty.value="";empty.textContent=item.is_set?"Choose a value":"Use runtime default";control.appendChild(empty);item.options.forEach(value=>{const option=document.createElement("option");option.value=value;option.textContent=value;control.appendChild(option)});control.value=item.is_set?String(item.value):""}
