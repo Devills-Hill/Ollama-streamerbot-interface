@@ -2874,7 +2874,44 @@ $("profile-apply").onclick=async()=>{
    announceStatus("profiles-status","Profile values are now saved as the desired configuration. Running services were not restarted."+restartGuidance+serviceGuidance+(profileEditorDirty()?" Your separate unsaved name/JSON draft remains in the editor.":""));
   await refreshProfiles({preserveDraft:true});
   void refreshConfigurationOverview().catch(error=>console.warn("Configuration overview refresh failed after profile apply:",error));
- }catch(error){if(applyRequestSubmitted)announceStatus("profiles-status","Profile apply was not confirmed: "+error.message+" The server may have saved the desired settings before the response failed. Running services are not restarted automatically. Refresh the configuration overview and profile list before retrying; do not assume the running configuration matches the saved profile.");else announceStatus("profiles-status","Profile apply was not submitted: "+error.message+" The saved profile was not sent for application. Review the profile and preview again before retrying.")}
+ }catch(error){
+  if(!applyRequestSubmitted){
+   announceStatus("profiles-status","Profile apply was not submitted: "+error.message+" The saved profile was not sent for application. Review the profile and preview again before retrying.");
+  }else{
+   try{
+    const reconciled=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"preview",profile_id:id})});
+    const state=reconciled?.summary;
+    if(!reconciled?.profile||!state||!Array.isArray(state.changed_keys)||!Array.isArray(state.hardware_changed_keys)||typeof state.character_profile_changed!=="boolean"||typeof state.model_parameters_changed!=="boolean")throw new Error("The profile preview read-back response is incomplete.");
+    const matches=state.changed_keys.length===0&&state.hardware_changed_keys.length===0
+     &&state.character_profile_changed===false&&state.model_parameters_changed===false;
+    if(!matches){
+     announceStatus("profiles-status","The profile apply request was submitted but its outcome remains uncertain. Canonical configuration still differs from the saved profile: settings "+(state.changed_keys.join(", ")||"none")+", hardware "+(state.hardware_changed_keys.join(", ")||"none")+", character profile "+(state.character_profile_changed?"differs":"matches")+", per-model parameters "+(state.model_parameters_changed?"differ":"match")+". Do not retry blindly; inspect configuration and preview the profile again. Running services are not restarted automatically.");
+    }else{
+     let refreshFailed=[];
+     try{await loadSettings()}catch(refreshError){refreshFailed.push("global settings")}
+     if(!refreshFailed.length){
+      const reconciliation=[
+       ["Hardware & inference",refreshHardware({allowPending:true})],
+       ["OBS connection",refreshObsConfig({discard:true})],
+       ["Aggregate analytics preference",refreshAnalytics()],
+       ["Central permissions",refreshPermissions({discard:true})],
+       ["Character profile",refreshCharacterProfile({discard:true})],
+       ["Per-model inference overrides",refreshModelParameters({discard:true})],
+       ["Saved configuration profiles",refreshProfiles()],
+       ["Advanced settings inventory",refreshAdvancedSettings({allowPending:true})],
+       ["Configuration overview",refreshConfigurationOverview()]
+      ];
+      const settled=await Promise.allSettled(reconciliation.map(([,promise])=>promise));
+      refreshFailed=reconciliation.filter(([,],index)=>settled[index].status!=="fulfilled"||settled[index].value!==true).map(([label])=>label);
+     }
+     announceStatus("profiles-status","The submitted profile response was not confirmed, but canonical read-back now matches the saved profile across settings, hardware, character profile and per-model parameters. This reconciles the desired configuration; it does not prove which request changed it or confirm the active-profile marker. "+(refreshFailed.length?"Some editor refreshes remain unconfirmed: "+refreshFailed.join(", ")+".":"Affected editor refreshes were confirmed.")+" Running services were not restarted. Review diagnostics and separately required manual apply/restarts.");
+     $("profile-summary").textContent="Canonical configuration matches the selected saved profile. The apply transaction acknowledgement and active-profile marker were not confirmed. Refresh status: "+(refreshFailed.join(", ")||"all affected editors refreshed")+".";
+    }
+   }catch(reconcileError){
+    announceStatus("profiles-status","The profile apply request was submitted but its outcome remains unknown; canonical read-back failed: "+reconcileError.message+". Do not retry until configuration and the profile list have been inspected.");
+   }
+  }
+ }
  finally{setProfileOperationBusy(false)}
 };
 $("profile-delete").onclick=async()=>{
