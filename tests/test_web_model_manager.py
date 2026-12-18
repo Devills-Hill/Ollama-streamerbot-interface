@@ -28,6 +28,9 @@ class ModelDownloadServiceTests(unittest.TestCase):
         self.model_dir_patch = patch.object(webapp, "MODEL_DIR", self.model_dir)
         self.model_dir_patch.start()
         self.addCleanup(self.model_dir_patch.stop)
+        self.state_file_patch = patch.object(webapp, "MODEL_DOWNLOAD_STATE_FILE", self.model_dir / "download-state.json")
+        self.state_file_patch.start()
+        self.addCleanup(self.state_file_patch.stop)
         self.addCleanup(self.temp.cleanup)
 
     def tearDown(self):
@@ -97,6 +100,38 @@ class ModelDownloadServiceTests(unittest.TestCase):
         snapshot = webapp.model_download_snapshot()
         self.assertEqual(snapshot["status"], "failed")
         self.assertIn("exited before reporting", snapshot["error"])
+
+    def test_download_state_is_persisted_after_worker_completion(self):
+        def fake_download(repo_id, path, destination, progress, **kwargs):
+            progress(100, 100)
+            return Path(destination) / path
+
+        with patch("webapp.get_model_details", return_value=self.details()), \\
+             patch("webapp.list_gguf_files", return_value=self.catalogue()), \\
+             patch("webapp.download_gguf", side_effect=fake_download):
+            webapp.start_model_download(self.payload())
+            webapp.MODEL_DOWNLOAD_THREAD.join(timeout=2)
+        persisted = __import__("json").loads(webapp.MODEL_DOWNLOAD_STATE_FILE.read_text(encoding="utf-8"))
+        self.assertEqual(persisted["status"], "completed")
+        self.assertEqual(persisted["result"], "nested/model.Q4_K_M.gguf")
+        self.assertNotIn("token", persisted)
+
+    def test_active_download_state_restores_as_interrupted(self):
+        webapp.MODEL_DOWNLOAD_STATE_FILE.write_text(
+            __import__("json").dumps({
+                "status": "downloading", "repo_id": "owner/model",
+                "path": "nested/model.Q4_K_M.gguf", "downloaded": 40,
+                "total": 100, "error": "", "result": "",
+            }),
+            encoding="utf-8",
+        )
+        webapp._load_model_download_state()
+        snapshot = webapp.model_download_snapshot()
+        self.assertEqual(snapshot["status"], "interrupted")
+        self.assertEqual(snapshot["downloaded"], 40)
+        self.assertIn("start the same download again to resume", snapshot["error"])
+        persisted = __import__("json").loads(webapp.MODEL_DOWNLOAD_STATE_FILE.read_text(encoding="utf-8"))
+        self.assertEqual(persisted["status"], "interrupted")
 
     def test_private_repository_is_rejected(self):
         with patch("webapp.get_model_details", return_value={"access": "gated"}):
