@@ -190,7 +190,7 @@
   - [ ] Is the selected model loaded and responding?
   - [ ] Are Streamer.bot and OBS connected?
   - [ ] Is inference hardware healthy and performing as expected?
-- [ ] Present a clear chatbot/runtime state and uptime.
+- [x] Present a clear chatbot/runtime state and uptime; uptime is sourced from the runtime's monotonic start counter.
 - [ ] Show the active model, inference backend/mode and selected GPU(s).
 - [ ] Show Streamer.bot and OBS connection states with useful last-connected/error details.
 - [ ] Show last successful response and response latency where reliable data is available.
