@@ -1187,6 +1187,7 @@ function acceptPersonalityEditorState(){savedPersonalityEditor=readPersonalityEd
 PERSONALITY_EDITOR_FIELDS.forEach(id=>{const el=$(id);const changed=()=>{personalitySaveError="";updatePersonalityEditorState()};el.addEventListener("input",changed);el.addEventListener("change",changed)});
 $("save").onclick=async()=>{
  if(personalitySaveBusy)return;
+ if(personalityPreviewBusy){updatePersonalityEditorState("Wait for the unsaved personality preview to finish before saving.");return}
  const snapshot=readPersonalityEditor();
  const payload={
   consent_prompts_enabled:snapshot["consent-prompts-enabled"],
