@@ -1,3 +1,5 @@
+> December 18, 2026 V1.2 search help discoverability: global settings search now indexes each Advanced inventory control's purpose, impact, practical change example and apply timing through its contextual label metadata, not just its raw key and label.
+
 > December 18, 2026 V1.2 Basic-mode documentation reconciliation: updated the older Basic-mode inventory paragraph to include the newly curated specialist Advanced workspaces, removing the previous partial list so the reference has one consistent current description.
 
 > December 18, 2026 V1.2 documentation sync: SETTINGS_INVENTORY.md now documents the 48-key Advanced inventory help contract (purpose, impact, examples, apply timing, runtime defaults, bounds/options and restart dependencies), clarifies that runtime defaults are not universal recommendations, and records the expanded Advanced-mode specialist workspace list. Canonical-editor inline help and recommended-default guidance remain open.
