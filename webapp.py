@@ -3659,7 +3659,18 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 viewers = delete_viewer_memory(user_id)
             append_audit_event("viewer_memory_deleted", {"viewer_id_hash": hashlib.sha256(user_id.encode()).hexdigest()[:16]})
-            self.send_json(200, {"deleted": True, "viewers": viewers})
+            self.send_json(200, {
+                "deleted": True,
+                "viewers": viewers,
+                "apply_info": {
+                    "viewer_memory": {
+                        "mode": "next_inference",
+                        "description": "Deleted viewer notes are excluded when building the next inference context for this viewer; an inference already in progress is unaffected and no chatbot restart is required.",
+                    },
+                },
+                "restart_required": [],
+                "restart_dependency_services": {},
+            })
         except (ValueError, TypeError) as exc:
             self.send_json(400, {"error": str(exc)[:240]})
 
