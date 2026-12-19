@@ -400,6 +400,6 @@ async function setActiveModel(){
  return Object.freeze({
   configure, renderDownload: renderModelDownload, searchModels, startDirectUrlDownload,
   inspectModel, showSelectedModel, beginModelDownload, cancelModelDownload,
-  refreshModelParameters, refreshPartialDownloads, removeModel, updateEditorState:()=>renderModelParameterEditState($("model-parameters-status").textContent), hasPendingEdits:()=>modelParametersDirty()||modelParametersSaving||modelParametersLoading, refreshModelFiles, setActiveModel
+  refreshModelParameters, refreshPartialDownloads, removeModel, updateEditorState:()=>renderModelParameterEditState($("model-parameters-status").textContent), hasPendingEdits:()=>modelParametersDirty()||modelParametersSaving||modelParametersLoading, hasPendingSelectionEdits:()=>modelSelectionBaseline!==null&&$("model-library").value!==modelSelectionBaseline, hasPendingOperation:()=>modelSelectionSaving||modelFilesRefreshing||partialDownloadsBusy, refreshModelFiles, setActiveModel
  });
 })();
