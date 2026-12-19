@@ -1,4 +1,7 @@
 ## December 20, 2026
+- Fixed backup-schedule save error handling to preserve the confirmed request-submission flag through later response-validation/read-back errors, ensuring uncertain submitted saves reconcile against canonical saved state instead of being reported as never submitted. Dashboard app cache key advanced to `20261220-157`. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
+## December 20, 2026
 - Continued the retired-inference naming audit across the dashboard HTML, stylesheet and all seven frontend JavaScript assets. No retired Ollama naming or active runtime/client dependency was found in the frontend presentation layer. Repository-wide tracked-file coverage remains open. Static text inspection only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
 
 ## December 20, 2026
