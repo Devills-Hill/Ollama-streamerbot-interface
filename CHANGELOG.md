@@ -1,3 +1,11 @@
+## 2026-12-19 — V1.2 nested configuration-import curation
+
+- Kept configuration export and import preview in Basic mode while moving the operation that applies an imported package into Advanced mode; applying a package replaces included saved settings and profile data.
+- Added Basic-mode impact guidance and Advanced-mode instructions to review the complete preview and rely on the existing verified safety-backup workflow before applying.
+- Preserved package validation, preview/conflict handling, backup-before-mutation and no-automatic-service-restart behaviour. Mode switching does not alter saved settings or profile data.
+- Updated `ROADMAP_V1.2.md`; broader nested-control and safe-default review remains open.
+- Static source review only; browser mode-switch and import-recovery acceptance remain deferred. No tests, builds, deployments or GitHub Actions used.
+
 ## 2026-12-19 — V1.2 nested maintenance-control curation
 
 - Moved the pending data-migration apply action into Advanced mode because it is an administrator-level schema operation, while keeping update status, refresh and verified pre-update backup creation available in Basic mode.
