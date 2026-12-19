@@ -1,3 +1,7 @@
+## Unreleased — v1.2 cross-method mutation feedback
+
+- The shared dashboard request layer now handles apply metadata and persistent mutation-failure feedback for POST, PUT, PATCH and DELETE requests. Successful non-POST mutations can surface their declared consumption boundary, while stale-editor conflicts, explicit rejections and unconfirmed outcomes receive the same recovery guidance across all mutation methods. The shared script cache key was advanced.
+
 ## Unreleased — v1.2 network allowlist apply feedback
 
 - Network allowlist updates now return the shared apply-feedback contract. The dashboard identifies the next dashboard request as the enforcement boundary and warns that excluded clients may lose access on their next request; no service restart is implied.
