@@ -1,3 +1,11 @@
+## Unreleased — v1.2 nested viewer-memory curation
+
+- Moved the durable character-wide curiosity/open-interest editor into Advanced mode. It is a persistent cross-conversation context-tuning control rather than an everyday viewer-profile task.
+- Basic mode retains viewer profile editing, retention policy and per-viewer fact inspection, with an explanation that existing curiosity notes remain saved and unchanged.
+- The change is presentation-only; no stored notes, retention values or runtime behaviour are altered by mode switching.
+- Updated the V1.2 roadmap; broader nested-control and safe-default review remains open.
+- No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ## Unreleased — v1.2 nested hardware-control curation
 
 - Moved the inference backend override (Automatic, CPU-only or CUDA) into Advanced mode. It is a specialist execution-policy choice; Basic mode retains hardware detection, read-only GPU telemetry and GPU assignment for routine setup.
