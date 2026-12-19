@@ -310,7 +310,7 @@ _SETTING_NEXT_ACTION = {"action_execution_enabled", "action_allowlist_json", "ac
 def setting_apply_info(key: str) -> dict:
     """Describe when a persisted setting is consumed; never trigger a restart."""
     if key in {"obs_websocket_host", "obs_websocket_port"}:
-        return {"mode": "next_obs_reconciliation", "description": "Saving OBS connection settings requests a fresh OBS status query immediately when Streamer.bot is connected; otherwise they are used on the next connection."}
+        return {"mode": "next_obs_reconciliation", "description": "OBS connection settings are read during stream-state reconciliation after a Streamer.bot connection or reconnection. Saving them does not trigger an immediate query; if the runtime is already connected, the new endpoint is used at its next connection/reconnection."}
     if key in {"bot_login", "stream_url", "stream_events_json"}:
         return {
             "mode": "runtime_restart",
