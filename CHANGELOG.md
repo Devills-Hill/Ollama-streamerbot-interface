@@ -1,3 +1,7 @@
+## Unreleased — v1.2 backup restore apply feedback
+
+- Successful application-data restores now return the shared apply metadata contract for all supported settings in the restored snapshot. Persistent dashboard feedback can identify next-consumption timing and exact services requiring manual restart/reload, without implying that restore automatically restarts services. Existing restore locking, safety checkpoint and rollback behaviour are preserved.
+
 ## Unreleased — v1.2 saved profile apply feedback
 
 - Applying a saved configuration profile now returns the shared apply metadata contract. Persistent dashboard feedback identifies the saved profile activation, summarizes changed configuration domains, distinguishes normal consumption from manual apply/restart requirements, and names affected services. The preview fingerprints, atomic snapshot apply and no-automatic-restart behaviour are preserved.
