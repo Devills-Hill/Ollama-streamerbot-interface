@@ -1,3 +1,8 @@
+## 2026-12-19 — V1.2 destructive stream-history control curation
+
+- Moved the clear-conversation/stream-context operation out of Basic mode and into Advanced mode. Basic now explains that the operation removes the persisted channel transcript and digest, clears temporary context and invalidates queued replies.
+- The existing clear handler, confirmation, cleanup reporting and runtime-state behaviour are unchanged. Static source review only; mode-switch and history-recovery acceptance remain deferred. No tests, builds, browser checks, deployments or GitHub Actions used.
+
 ## 2026-12-19 — V1.2 narrow-screen metadata wrapping
 
 - Event-catalog enable labels, event-source metadata and live-dashboard audit timestamps now wrap within their available width on screens up to 640px instead of retaining desktop `nowrap` behaviour.
