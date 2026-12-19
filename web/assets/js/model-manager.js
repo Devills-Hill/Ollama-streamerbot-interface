@@ -71,6 +71,7 @@ async function startDirectUrlDownload(url){
 async function inspectModel(){
  const requestId=++inspectRequestId;
  const reference=$("model-search").value.trim();
+ const selectedResult=$("model-results").value;
  if(/^https:\/\/huggingface\.co\//i.test(reference)){
   try{
    const parts=new URL(reference).pathname.split("/").filter(Boolean);
@@ -109,7 +110,7 @@ async function inspectModel(){
   showSelectedModel();
   if(fileHint)$("model-details").textContent+="\n\nDirect GGUF link recognized. Matching file selected: "+fileHint;
   announceStatus("model-search-status",modelFiles.length?("Repository "+(nextDetails.id||repoReference)+" inspected · "+modelFiles.length+" GGUF file(s) available."):("Repository "+(nextDetails.id||repoReference)+" inspected, but no GGUF files were found."));
-  try{renderModelDownload(await api("/api/v1/models/download").then(x=>x.download))}catch(downloadError){announceStatus("model-download-status","Repository is ready, but the current download status could not be loaded: "+downloadError.message)}
+  try{const download=await api("/api/v1/models/download");if(requestId===inspectRequestId)renderModelDownload(download.download)}catch(downloadError){if(requestId===inspectRequestId)announceStatus("model-download-status","Repository is ready, but the current download status could not be loaded: "+downloadError.message)}
  }catch(e){
   if(requestId!==inspectRequestId)return;
   const retained=Boolean(selectedModelDetails||modelFiles.length);
