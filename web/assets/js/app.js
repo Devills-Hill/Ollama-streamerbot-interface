@@ -3817,11 +3817,13 @@ $("profile-import").onclick=async()=>{
  setProfileOperationBusy(true);
  let requestSubmitted=false,importedId="",importError="",draftChanged=false;
  try{
-  const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"import",profile})});
+  const importPromise=api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"import",profile})});
+  requestSubmitted=true;
+  const result=await importPromise;
   draftChanged=$("profile-json").value!==sourceText;
   if(!result?.profile?.id)throw new Error("The server did not confirm the imported profile ID.");
   importedId=result.profile.id;
- }catch(error){importError=error.message;requestSubmitted=error.requestSubmitted===true;draftChanged=$("profile-json").value!==sourceText}
+ }catch(error){importError=error.message;requestSubmitted=requestSubmitted||error.requestSubmitted===true;draftChanged=$("profile-json").value!==sourceText}
  finally{setProfileOperationBusy(false)}
  if(!requestSubmitted){announceStatus("profiles-status","Profile import was not submitted: "+importError+" No import request was sent.");return}
  if(!importedId){
