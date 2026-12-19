@@ -4,7 +4,7 @@ This document is the review reference for the dashboard's supported configuratio
 
 ## Advanced inventory help contract
 
-The live inventory is generated from all 48 supported application-setting keys. Each entry supplies a human-readable label, exact key, plain-language purpose, category-specific impact explanation, a practical example of when to change it, backend-defined apply timing, runtime default, value bounds/options, and restart dependency where applicable. Dedicated-owner settings remain read-only in this fallback editor and link to their canonical workspace. Runtime defaults describe application behaviour; they are not universal recommendations. The UI intentionally keeps these concepts separate so an operator can distinguish the stored default, current saved value, expected impact and apply boundary.
+The live inventory is generated from all 49 supported application-setting keys. Each entry supplies a human-readable label, exact key, plain-language purpose, category-specific impact explanation, a practical example of when to change it, backend-defined apply timing, runtime default, value bounds/options, and restart dependency where applicable. Dedicated-owner settings remain read-only in this fallback editor and link to their canonical workspace. Runtime defaults describe application behaviour; they are not universal recommendations. The UI intentionally keeps these concepts separate so an operator can distinguish the stored default, current saved value, expected impact and apply boundary.
 
 The help metadata is grouped by privacy, safety/output, event handling, inference, personality, proactive behaviour, connections and chat-output routing. Search indexes purpose and impact text in addition to setting names, allowing discovery by task or expected effect.
 
@@ -22,6 +22,7 @@ The help metadata is grouped by privacy, safety/output, event handling, inferenc
 | `event_reaction_cooldowns_json` | Event reaction cooldowns | JSON string | Read-only in advanced inventory; managed by Stream → Events & reactions per-event cooldown editor |
 | `send_platform` | Chat output | enum | Stream → Connections; Twitch, YouTube or Kick |
 | `chat_output_enabled` | Permissions | boolean | Central permissions |
+| `consent_prompts_enabled` | Consent and privacy | boolean | Companion → Personality & response defaults; controls unsolicited consent reminders across chat replies, event reactions and proactive messages; off by default and does not disable privacy protections or safety boundaries. |
 | `inference_timeout` | Inference | number | Models & hardware → Hardware & inference settings; 5–120 seconds |
 | `model` | Model | text | Models & hardware → Downloaded models / selected llama.cpp model |
 | `custom_instructions` | Character guidance | text | Companion → Character identity; additional owner-written guidance alongside the character profile. Core identity and safety rules remain protected. |
