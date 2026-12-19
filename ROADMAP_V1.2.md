@@ -870,6 +870,7 @@
 - [ ] Remove redundant headings, repeated descriptions, decorative clutter and unexplained icons.
 - [ ] Ensure controls have clear labels, descriptions, disabled states and feedback.
   - [x] Static form-semantics audit: all 121 form controls have stable IDs and an accessible name source; all 66 user-facing form controls have explicit associated labels, while five hidden JSON textareas are internal state only. All 158 buttons declare `type`; the Streamer.bot WebSocket URL now advertises URL autocomplete, and the one-time generated dashboard token disables autocomplete and references its live status. Remaining disabled-state and per-editor feedback coverage stays open.
+  - [x] Runtime start/stop controls now remain disabled until a valid runtime snapshot is known, and their enabled state is preserved after an operation finishes: Start is unavailable while already running, Stop while stopped. The shared busy-state renderer no longer overwrites runtime readiness with a blanket enable. Failed initial status reads therefore fail closed instead of exposing an action against unknown state. Runtime/browser acceptance remains deferred.
 - [ ] Keep dense technical information visually structured without overwhelming the default view.
 - [ ] Use confirmation and undo/recovery patterns for destructive or disruptive actions where feasible.
 
