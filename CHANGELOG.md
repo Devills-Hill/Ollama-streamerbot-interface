@@ -1,3 +1,8 @@
+## 2026-12-19 — V1.2 narrow-screen metadata wrapping
+
+- Event-catalog enable labels, event-source metadata and live-dashboard audit timestamps now wrap within their available width on screens up to 640px instead of retaining desktop `nowrap` behaviour.
+- Desktop layout remains unchanged; checkbox alignment is preserved. This is a targeted responsive source correction, not viewport acceptance. No tests, builds, browser checks, deployments or GitHub Actions used.
+
 ## 2026-12-19 — V1.2 targeted text contrast improvements
 
 - Input and textarea placeholder text now uses the shared muted-text token instead of a darker hard-coded blue that fell below 4.5:1 against the input surface.
