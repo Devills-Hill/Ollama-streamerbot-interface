@@ -931,6 +931,7 @@
   - [x] Runtime start/stop controls now remain disabled until a valid runtime snapshot is known, and their enabled state is preserved after an operation finishes: Start is unavailable while already running, Stop while stopped. The shared busy-state renderer no longer overwrites runtime readiness with a blanket enable. Failed initial status reads therefore fail closed instead of exposing an action against unknown state. Runtime/browser acceptance remains deferred.
   - [x] Runtime snapshot rendering now delegates button availability to the same busy-aware control-state renderer. A status refresh during a start/stop/context operation can no longer re-enable a control before the operation lifecycle finishes; the validated running/stopped state and in-flight lock are both respected.
 - [ ] Keep dense technical information visually structured without overwhelming the default view.
+  - [x] Backup centre now keeps the destructive restore workflow and recovery sequence available in a labelled, collapsed-by-default disclosure; removed the duplicate schedule-interval/retention recap because those behaviours are already explained beside their controls. All restore requirements and safety boundaries remain available on demand. Static source review only; browser/disclosure acceptance remains deferred.
 - [ ] Use confirmation and undo/recovery patterns for destructive or disruptive actions where feasible.
 
 ## 10. Responsive design and accessibility
