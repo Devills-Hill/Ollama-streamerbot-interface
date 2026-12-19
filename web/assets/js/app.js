@@ -481,10 +481,17 @@ $("update-backup").onclick=async()=>{
  }
 };
 let savedAnalyticsEnabled=null,analyticsLoading=false,analyticsSaving=false,analyticsDeleting=false;
+function renderAnalyticsControlState(){
+ const locked=analyticsLoading||analyticsSaving||analyticsDeleting;
+ const enabledControl=$("analytics-enabled"),periodControl=$("analytics-period"),refreshButton=$("analytics-refresh"),deleteButton=$("analytics-delete");
+ if(enabledControl)enabledControl.disabled=locked||savedAnalyticsEnabled===null;
+ [periodControl,refreshButton,deleteButton].forEach(control=>{if(control)control.disabled=locked});
+ $("system-usage-and-performance-analytics")?.setAttribute("aria-busy",String(locked));
+}
 async function refreshAnalytics(){
- if(analyticsSaving||analyticsDeleting)return false;
+ if(analyticsSaving||analyticsDeleting||analyticsLoading)return false;
  const panel=$("system-usage-and-performance-analytics"),periodControl=$("analytics-period"),refreshButton=$("analytics-refresh"),enabledControl=$("analytics-enabled"),deleteButton=$("analytics-delete");
- analyticsLoading=true;enabledControl.disabled=true;
+ analyticsLoading=true;renderAnalyticsControlState();
  panel?.setAttribute("aria-busy","true");if(periodControl)periodControl.disabled=true;if(refreshButton)refreshButton.disabled=true;if(deleteButton)deleteButton.disabled=true;
  announceStatus("analytics-status","Loading aggregate analytics…");
  try{
@@ -536,8 +543,7 @@ async function refreshAnalytics(){
    :"Analytics unavailable: "+error.message);
   return false;
  }finally{
-  analyticsLoading=false;enabledControl.disabled=analyticsDeleting;
-  panel?.setAttribute("aria-busy",analyticsDeleting?"true":"false");if(periodControl)periodControl.disabled=analyticsDeleting;if(refreshButton)refreshButton.disabled=analyticsDeleting;if(deleteButton)deleteButton.disabled=analyticsDeleting;
+  analyticsLoading=false;renderAnalyticsControlState();
  }
 }
 $("analytics-refresh").onclick=refreshAnalytics;
@@ -554,7 +560,7 @@ $("analytics-enabled").onchange=async()=>{
  const control=$("analytics-enabled"),submitted=control.checked;
  if(analyticsSaving||analyticsLoading||analyticsDeleting){if(savedAnalyticsEnabled!==null)control.checked=savedAnalyticsEnabled;return}
  let saveRequestSubmitted=false,needsReadBack=false;
- analyticsSaving=true;control.dataset.saving="true";control.disabled=true;
+ analyticsSaving=true;control.dataset.saving="true";renderAnalyticsControlState();
  try{
   if(savedAnalyticsEnabled===null){throw new Error("The saved analytics preference baseline is unavailable. Refresh analytics before changing this setting.");}
   saveRequestSubmitted=true;
@@ -574,7 +580,7 @@ $("analytics-enabled").onchange=async()=>{
    announceStatus("analytics-status","Analytics preference save was not submitted: "+error.message+" The previous saved value is retained.");
   }
  }finally{
-  analyticsSaving=false;control.dataset.saving="false";control.disabled=false;
+  analyticsSaving=false;control.dataset.saving="false";renderAnalyticsControlState();
  }
  if(needsReadBack){
   const refreshed=await refreshAnalytics();
@@ -594,9 +600,8 @@ $("analytics-delete").onclick=async()=>{
  const confirmation=window.prompt("Type DELETE ANALYTICS to permanently delete the stored aggregate history.");
  if(confirmation!=="DELETE ANALYTICS")return;
  analyticsDeleting=true;
- const panel=$("system-usage-and-performance-analytics"),enabledControl=$("analytics-enabled"),periodControl=$("analytics-period"),refreshButton=$("analytics-refresh"),deleteButton=$("analytics-delete");
- panel?.setAttribute("aria-busy","true");
- [enabledControl,periodControl,refreshButton,deleteButton].forEach(control=>{if(control)control.disabled=true});
+ const panel=$("system-usage-and-performance-analytics");
+ renderAnalyticsControlState();
  announceStatus("analytics-status","Deleting aggregate analytics history…");
  let requestSubmitted=false,deleted=false,deleteOutcomeUnknown=false,deleteError="";
  try{
@@ -611,9 +616,7 @@ $("analytics-delete").onclick=async()=>{
   announceStatus("analytics-status",requestSubmitted?"Analytics history deletion is unconfirmed: "+error.message+" The server may have completed deletion before the response failed. Refreshing the report to inspect the current state…":"Analytics history deletion was not submitted: "+error.message+" No deletion request was sent.");
  }
  finally{
-  analyticsDeleting=false;
-  panel?.setAttribute("aria-busy","false");
-  [enabledControl,periodControl,refreshButton,deleteButton].forEach(control=>{if(control)control.disabled=false});
+  analyticsDeleting=false;renderAnalyticsControlState();
  }
  if(deleted||deleteOutcomeUnknown){
   const refreshed=await refreshAnalytics();
