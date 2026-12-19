@@ -1,3 +1,7 @@
+## Unreleased — v1.2 shared mutation lifecycle feedback
+
+- The persistent accessible cross-workspace status now announces mutation submission, confirms completion for operations without setting-apply metadata, and ignores stale responses from older overlapping requests. Detailed setting-consumption and restart guidance remains unchanged for apply-aware saves.
+
 ## Unreleased — v1.2 restart metadata consistency
 
 - Shared save/apply feedback now cross-checks every declared restart-required setting against its affected-service mapping. Missing, partial, unexpected or contradictory mappings produce an explicit consistency warning and preserve the known details; the dashboard no longer presents an incomplete service map as complete guidance.
