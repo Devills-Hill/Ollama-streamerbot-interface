@@ -1533,3 +1533,6 @@
 
 
 > December 19, 2026 V1.2 OBS editor action guidance: added contextual help to Refresh saved settings, Save OBS settings and Test connection. The guidance distinguishes refreshing the editor (including its unsaved-change confirmation), saving host/port and optional password replacement semantics, and testing current unsaved values without persisting them. It also clarifies that a successful connection test is not end-to-end stream-state acceptance. This advances the canonical-editor tooltip/help objective for these three actions; full settings-wide coverage and browser/accessibility validation remain open. Static markup review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
+
+> December 19, 2026 V1.2 mutation acknowledgement recovery: inference-timeout saves and curiosity-card resets now record request submission immediately after dispatch and before awaiting the response. A malformed success payload or other post-response validation failure therefore enters canonical saved-value read-back instead of being misreported as definitely unsubmitted. Existing conflict handling and draft preservation remain intact. Static source-flow review only; failure-injection/browser acceptance remains deferred.
