@@ -1,3 +1,7 @@
+## Unreleased — v1.2 explicit no-restart save feedback
+
+- Shared mutation success feedback now explicitly states when the returned apply metadata declares no service restart/recreation, rather than leaving an empty affected-service list ambiguous. Consumption timing remains authoritative; no service action is triggered.
+
 ## Unreleased — v1.2 backup schedule apply feedback
 
 - Automatic backup schedule saves now return shared apply metadata describing when the scheduler consumes enablement, interval and retention changes. Feedback clarifies that an in-progress backup is unaffected and no backup is triggered immediately; no service restart is required.
