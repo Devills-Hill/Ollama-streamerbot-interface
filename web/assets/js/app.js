@@ -3830,7 +3830,7 @@ $("profile-delete").onclick=async()=>{
   if(result?.deleted!==true||result.profile_id!==id)throw new Error("The server did not confirm deletion of the selected profile.");
   deleted=true;
   profileEditorSelectedId="";$("profile-select").value="";$("profile-name").value="";$("profile-json").value="";profileEditorBaseline=profileEditorValue();profileEditorHasLoaded=false;
- }catch(error){deleteError=error.message;requestSubmitted=error.requestSubmitted===true}
+ }catch(error){deleteError=error.message;requestSubmitted=requestSubmitted||error.requestSubmitted===true}
  finally{setProfileOperationBusy(false)}
  if(deleted){
   const refreshed=await refreshProfiles({discard:true});
@@ -4425,12 +4425,14 @@ $("backup-create").onclick=async()=>{
  announceStatus("backup-status","Creating and verifying backup…");
  try{
   
-  const result=await api("/api/v1/backups",{method:"POST",body:"{}"});
+  const createPromise=api("/api/v1/backups",{method:"POST",body:"{}"});
+  requestSubmitted=true;
+  const result=await createPromise;
   if(!result?.backup||typeof result.backup.filename!=="string"||!result.backup.filename)throw new Error("The server did not confirm the verified backup filename.");
   const inventoryRefreshed=await refreshBackups({afterMutation:true});
   announceStatus("backup-status","Backup creation confirmed: "+result.backup.filename+". "+(inventoryRefreshed?"The verified-backup inventory is current.":"The backup was confirmed, but the inventory could not be refreshed; refresh before inspecting or relying on it."));
  }catch(error){
-   requestSubmitted=error.requestSubmitted===true;
+   requestSubmitted=requestSubmitted||error.requestSubmitted===true;
   if(requestSubmitted){
    const inventoryRefreshed=await refreshBackups({afterMutation:true});
    announceStatus("backup-status","Backup creation outcome is unconfirmed: "+error.message+" The server may have created and verified a backup before the response failed. "+(inventoryRefreshed?"The verified-backup inventory was refreshed; ":"The verified-backup inventory could not be refreshed; ")+"inspect any candidate backup before relying on it or retrying.");
