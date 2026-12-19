@@ -1,3 +1,7 @@
+## Unreleased — v1.2 restart-feedback accuracy
+
+- Shared save/apply feedback now checks explicit `restart_required` keys separately from the affected-service map. If restart is required but the service mapping is missing, the dashboard warns that the mapping is incomplete instead of incorrectly saying no restart is declared. A no-restart assurance is shown only when the response explicitly includes an empty restart requirement list.
+
 ## Unreleased — v1.2 canonical-editor restart guidance
 
 - Closed the service-identification guidance item: every canonical settings workspace now receives the shared inventory-backed reference, which names the affected service for restart-dependent settings. This is guidance only; it does not restart services. Shared save/apply feedback coverage and operator acceptance remain open.
