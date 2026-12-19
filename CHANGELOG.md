@@ -1,3 +1,7 @@
+## December 19, 2026 — Queue and proactive safeguard guidance
+
+- Associated the pending-reply queue limit with its existing backlog/freshness guidance. Added stable help IDs and `aria-describedby` associations for the proactive quiet period, cooldown and hourly cap, so each control exposes its own explanation directly to assistive technology. The copy preserves distinctions between proactive messages, ordinary replies and event reactions, including the zero-cap disable behaviour and separate master permission. No defaults, queue policy or proactive runtime behaviour changed. Dashboard asset cache key advanced to `20261219-79`. Static source review only; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ## December 19, 2026 — Event deduplication control guidance
 
 - Associated the existing stable-event-ID and duplicate-window explanation with both the event deduplication checkbox and its time-window input using `aria-describedby`. This makes the qualification and warning about suppressing legitimate repeated events available directly to keyboard and assistive-technology users. No filtering behaviour, defaults or persistence changed. Dashboard asset cache key advanced to `20261219-78`. Static source review only; no tests, builds, browser checks, deployments or GitHub Actions were run.
