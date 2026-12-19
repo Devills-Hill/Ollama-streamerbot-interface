@@ -16,6 +16,7 @@ function applyConfigurationMode(mode,{persist=true}={}){
    "system-hardware-and-inference-settings":["Hardware and inference allocation"],
    "system-backup-centre":["Automatic backup schedule"],
    "viewer-profile-editor":["Viewer deletion target (Advanced privacy operation)"],
+   "model-library-workspace":[],
   };
   const hidesEntireWorkspace=activePanel.dataset.configAdvanced==="true";
   const hiddenDraftLabels=hidesEntireWorkspace?pending:pending.filter(item=>(advancedOnlyDrafts[activePanel.id]||[]).includes(item));
