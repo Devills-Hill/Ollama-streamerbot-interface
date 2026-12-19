@@ -1,3 +1,5 @@
+- Protected Streamer.bot source-level Listen to all / Stop all actions against stale asynchronous confirmations. The bulk action now verifies that its request is still current, every captured event control remains connected, and all captured checked states are unchanged before applying; concurrent edits or catalog re-rendering cancel the bulk change with clear feedback. Cache key advanced to `20261219-5`. Static source review only; no tests, builds, browser checks, runtime validation, deployments or GitHub Actions were run.
+
 - Improved settings-search privacy by removing live control values from the indexed search corpus. Matching remains based on labels, accessible descriptions, help/search metadata, names and IDs, so populated credentials, tokens, private URLs and other configuration values are not examined. Cache key advanced to `20261219-03`. Static source review only; no tests, builds, browser checks, runtime validation, deployments or GitHub Actions were run.
 
 ## December 19, 2026
