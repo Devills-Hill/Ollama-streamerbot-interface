@@ -2061,6 +2061,7 @@ function updateHardwareOperationState(){
 let advancedSettings=[];
 let advancedSettingsSaving=false;
 let advancedSettingsBaselineKnown=false;
+let advancedSettingsRefreshRequest=0;
 const pendingSettingResets=new Set();
 function renderAdvancedSettings(){
  const query=$("advanced-settings-search").value.trim().toLowerCase();
@@ -2209,14 +2210,26 @@ $("configuration-overview-refresh").onclick=refreshConfigurationOverview;
 async function refreshAdvancedSettings({allowPending=false}={}){
  const panel=$("system-complete-supported-settings-inventory"),button=$("advanced-settings-refresh");
  if(!allowPending&&pendingAdvancedSettingChanges().length){announceStatus("advanced-settings-status","Refresh paused: save or discard the current unsaved setting edits first. Your edits have been preserved.");return false}
+ const requestId=++advancedSettingsRefreshRequest;
+ const draftAtDispatch=JSON.stringify(pendingAdvancedSettingChanges());
  panel?.setAttribute("aria-busy","true");if(button)button.disabled=true;
  try{
   const [result,compatibility]=await Promise.all([api("/api/v1/settings/inventory"),api("/api/v1/settings/compatibility")]);
+  if(requestId!==advancedSettingsRefreshRequest)return false;
   if(!result||!Array.isArray(result.settings)||result.settings.some(item=>!item||typeof item.key!=="string"||!item.key||typeof item.label!=="string"||typeof item.category!=="string"||typeof item.description!=="string"||typeof item.type!=="string"||typeof item.impact!=="string"||typeof item.example!=="string"||typeof item.apply_description!=="string"||typeof item.restart_required!=="boolean"||typeof item.restart_service!=="string"||(item.options!==undefined&&!Array.isArray(item.options))||(item.options&&item.options.some(value=>typeof value!=="string")))||!compatibility||!Array.isArray(compatibility.warnings))throw new Error("The settings inventory or compatibility response has an invalid shape.");
   const warnings=compatibility.warnings;if(warnings.some(item=>!item||typeof item.message!=="string"))throw new Error("The compatibility warning list is malformed.");
+  if(JSON.stringify(pendingAdvancedSettingChanges())!==draftAtDispatch){
+   announceStatus("advanced-settings-status","Refresh completed, but the settings editor changed while the request was in flight. Your newer draft was preserved; save or discard it before refreshing again.");
+   return false;
+  }
   advancedSettings=result.settings;advancedSettingsBaselineKnown=true;pendingSettingResets.clear();renderAdvancedSettings();$("settings-compatibility").textContent=warnings.length?warnings.map(item=>(item.severity==="info"?"INFO: ":"CHECK: ")+item.message).join("\\n"):"No cross-setting compatibility warnings detected.";
   return true;
- }catch(error){announceStatus("advanced-settings-status","Settings inventory unavailable: "+error.message+" The previous inventory and pending edits remain available.");$("settings-compatibility").textContent="Compatibility refresh failed: "+error.message+" The previous compatibility report remains displayed.";return false}finally{panel?.setAttribute("aria-busy","false");if(button)button.disabled=false}
+ }catch(error){
+  if(requestId!==advancedSettingsRefreshRequest)return false;
+  announceStatus("advanced-settings-status","Settings inventory unavailable: "+error.message+" The previous inventory and pending edits remain available.");$("settings-compatibility").textContent="Compatibility refresh failed: "+error.message+" The previous compatibility report remains displayed.";return false;
+ }finally{
+  if(requestId===advancedSettingsRefreshRequest){panel?.setAttribute("aria-busy","false");if(button)button.disabled=advancedSettingsSaving}
+ }
 }
 $("advanced-settings-refresh").onclick=refreshAdvancedSettings;
 $("advanced-settings-search").oninput=renderAdvancedSettings;
