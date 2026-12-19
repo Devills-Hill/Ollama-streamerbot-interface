@@ -87,7 +87,7 @@ h1,h2,h3,h4{ text-wrap:balance }
 [data-workspace-panel] button.secondary{background:rgba(47,64,88,.78);border:1px solid rgba(132,158,192,.25);color:#d8e5f7;box-shadow:none}
 [data-workspace-panel] button.secondary:hover:not(:disabled){background:rgba(62,83,112,.9);border-color:rgba(132,174,216,.38)}
 [role="status"]{overflow-wrap:anywhere}
-button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--ui-color-focus);outline-offset:2px}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid var(--ui-color-focus);outline-offset:3px}
 .event-catalog-toolbar{display:grid;grid-template-columns:minmax(220px,2fr) minmax(180px,1fr) auto;gap:12px;align-items:end;margin:0 0 16px;padding:14px;border:1px solid rgba(126,160,205,.17);border-radius:13px;background:rgba(7,14,24,.55)}
 .event-catalog-toolbar label{display:grid;gap:6px;min-width:0;font-size:.78rem}
 .event-catalog-toolbar input[type="search"],.event-catalog-toolbar select{width:100%;min-width:0;margin:0}
@@ -470,7 +470,7 @@ hr{border-color:#2b2b2b}
 
 
 /* Disabled controls remain legible instead of relying on low-opacity text. */
-button:disabled,input:disabled,select:disabled,textarea:disabled{opacity:1;color:#a6a6a6;background:#292929;border-color:#444;box-shadow:none;filter:none;cursor:not-allowed}
+button:disabled,input:disabled,select:disabled,textarea:disabled{opacity:1;color:var(--ui-color-disabled-text);background:var(--ui-color-disabled-surface);border-color:var(--ui-color-disabled-border);box-shadow:none;filter:none;cursor:not-allowed}
 button:disabled{transform:none}
 
 /* Viewer digests: keep long per-viewer histories collapsed until requested. */
@@ -482,7 +482,7 @@ button:disabled{transform:none}
 #viewer-list:focus-visible,#timeline-list:focus-visible,#facts-list:focus-visible{outline:2px solid var(--ui-color-focus);outline-offset:3px}
 
 /* Installed version label in the sidebar brand. */
-.sidebar-brand-copy{display:flex;min-width:0;flex-direction:column;gap:3px}.sidebar-brand-copy>strong{line-height:1.2}.sidebar-brand-copy>small{line-height:1.3}.sidebar-brand-copy .sidebar-app-version{color:#8f8f8f;font-size:.66rem;font-weight:650;letter-spacing:.035em}
+.sidebar-brand-copy{display:flex;min-width:0;flex-direction:column;gap:3px}.sidebar-brand-copy>strong{line-height:1.2}.sidebar-brand-copy>small{line-height:1.3}.sidebar-brand-copy .sidebar-app-version{color:var(--ui-color-text-muted);font-size:.66rem;font-weight:650;letter-spacing:.035em}
 
 
 /* Diagnostics: present recovery guidance before optional technical detail. */
