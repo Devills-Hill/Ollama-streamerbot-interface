@@ -3076,7 +3076,7 @@ function updatePromptLabEditState(){
  $("prompt-restore-version").disabled=!hasDraft||!hasVersion||promptDraftMutationInFlight;
  return dirty;
 }
-function acceptPromptLabState(){savedPromptLabState=currentPromptLabState();updatePromptLabEditState()}
+function acceptPromptLabState(snapshot=currentPromptLabState()){savedPromptLabState=snapshot;updatePromptLabEditState()}
 promptLabFieldIds.forEach(id=>$(id)?.addEventListener("input",updatePromptLabEditState));
 $("prompt-draft-select").addEventListener("change",updatePromptLabEditState);
 $("prompt-version-select").addEventListener("change",updatePromptLabEditState);
@@ -3146,7 +3146,8 @@ $("prompt-compare").onclick=async()=>{
 };
 $("prompt-save").onclick=async()=>{
  await runPromptDraftMutation(async()=>{
- try{const overrides=promptLabOverrides($("prompt-a").value);const result=await api("/api/v1/prompt-drafts",{method:"POST",body:JSON.stringify({action:"create",name:$("prompt-draft-name").value,overrides})});$("prompt-draft-select").value=result.draft.id;acceptPromptLabState();announceStatus("prompt-status","Prompt draft saved.");await refreshPromptDrafts()}
+ const submittedLabState=currentPromptLabState(),submittedName=$("prompt-draft-name").value,overrides=promptLabOverrides($("prompt-a").value);
+ try{const result=await api("/api/v1/prompt-drafts",{method:"POST",body:JSON.stringify({action:"create",name:submittedName,overrides})});$("prompt-draft-select").value=result.draft.id;acceptPromptLabState(submittedLabState);announceStatus("prompt-status",currentPromptLabState()===submittedLabState?"Prompt draft saved.":"Prompt draft saved from the submitted snapshot. Edits made while saving remain unsaved.");await refreshPromptDrafts()}
  catch(error){announceStatus("prompt-status","Could not save prompt draft: "+error.message)}
  });
 };
@@ -3162,11 +3163,11 @@ $("prompt-update").onclick=async()=>{
  await runPromptDraftMutation(async()=>{
  const id=$("prompt-draft-select").value;if(!id){announceStatus("prompt-status","Select a prompt draft first.");return}
  try{
-  const overrides=promptLabOverrides($("prompt-a").value);
-  const result=await api("/api/v1/prompt-drafts",{method:"POST",body:JSON.stringify({action:"update",draft_id:id,name:$("prompt-draft-name").value,overrides,expected_version:promptDraftRevisions.get(id)})});
-  acceptPromptLabState();
-  announceStatus("prompt-status","Draft updated to version "+result.draft.version+"; previous version retained.");
-  await refreshPromptDrafts();await $("prompt-load").onclick({discard:true});
+  const submittedLabState=currentPromptLabState(),submittedName=$("prompt-draft-name").value,overrides=promptLabOverrides($("prompt-a").value),expectedVersion=promptDraftRevisions.get(id);
+  const result=await api("/api/v1/prompt-drafts",{method:"POST",body:JSON.stringify({action:"update",draft_id:id,name:submittedName,overrides,expected_version:expectedVersion})});
+  acceptPromptLabState(submittedLabState);
+  announceStatus("prompt-status",currentPromptLabState()===submittedLabState?"Draft updated to version "+result.draft.version+"; previous version retained.":"Draft updated to version "+result.draft.version+" from the submitted snapshot. Edits made while saving remain unsaved.");
+  await refreshPromptDrafts();
  }catch(error){if(error.status===409){await refreshPromptDrafts();announceStatus("prompt-status","This prompt draft changed in another editor. Your current laboratory edits were preserved; reload the saved draft and review before updating again.")}else announceStatus("prompt-status","Could not update prompt draft: "+error.message)}
  });
 };
