@@ -93,7 +93,7 @@ async function api(path,options={}){
  const {timeoutMs=15000,feedback=true,...requestOptions}=options;const mutationMethod=String(requestOptions.method||"GET").toUpperCase();const isMutation=["POST","PUT","PATCH","DELETE"].includes(mutationMethod);const trackMutationFeedback=isMutation&&feedback!==false;const feedbackSequence=trackMutationFeedback?++mutationFeedbackSequence:0;const feedbackNode=trackMutationFeedback?$("setting-apply-feedback"):null;if(feedbackNode){feedbackNode.textContent="Submitting change… Waiting for the backend to confirm the result.";feedbackNode.hidden=false}const controller=new AbortController();const timeout=window.setTimeout(()=>controller.abort(),timeoutMs);let requestSubmitted=false;
  try{
   const pendingRequest=fetch(path,{...requestOptions,signal:controller.signal,headers:{...(accessToken?{"Authorization":"Bearer "+accessToken}:{}),"Content-Type":"application/json",...(options.headers||{})}});
-  
+  requestSubmitted=true;
   const response=await pendingRequest;
   let data={};try{data=await response.json()}catch{if(!response.ok){const error=new Error("Server returned HTTP "+response.status+" without a readable error response.");error.status=response.status;throw error}throw new Error("Server returned an invalid response. Check the backend container logs.")}
   if(!response.ok){const error=new Error(data.error||("HTTP "+response.status+" "+response.statusText));error.status=response.status;error.responseData=data;throw error}
@@ -963,12 +963,12 @@ $("model-id-save").onclick=async()=>{
  modelIdentifierSaveError="";modelIdentifierSaving=true;updateModelIdentifierState();
  let saveRequestSubmitted=false;
  try{
-  saveRequestSubmitted=true;
   const result=await api("/api/v1/settings",{method:"POST",body:JSON.stringify({model:submitted,expected_values:{model:savedModelIdentifier}})});
   if(!result||result.saved!==true||!result.settings||result.settings.model!==submitted)throw new Error("The server did not confirm the requested model identifier.");
   savedModelIdentifier=submitted;
   updateModelIdentifierState($("model-id").value.trim()===submitted?"Saved model identifier. The selected GGUF remains managed above.":"Saved the submitted identifier; newer edits remain unsaved.");
  }catch(error){
+  saveRequestSubmitted=error.requestSubmitted===true;
   if(error.status===409){
    try{
     savedModelIdentifier=await readBackSavedSetting("model",value=>typeof value==="string");
@@ -995,12 +995,12 @@ $("inference-timeout-save").onclick=async()=>{
  inferenceTimeoutSaveError="";inferenceTimeoutSaving=true;updateInferenceTimeoutState();
  let saveRequestSubmitted=false;
  try{
-  saveRequestSubmitted=true;
   const result=await api("/api/v1/settings",{method:"POST",body:JSON.stringify({inference_timeout:submitted,expected_values:{inference_timeout:savedInferenceTimeout}})});
   if(!result||result.saved!==true||!result.settings||result.settings.inference_timeout!==submitted)throw new Error("The server did not confirm the requested inference timeout.");
   savedInferenceTimeout=submitted;
   updateInferenceTimeoutState(Number($("inference-timeout").value)===submitted?"Saved. The new timeout applies to subsequent inference requests; no service restart is required.":"Saved the submitted timeout; newer edits remain unsaved.");
  }catch(error){
+  saveRequestSubmitted=error.requestSubmitted===true;
   if(error.status===409){
    try{
     savedInferenceTimeout=await readBackSavedSetting("inference_timeout",value=>Number.isInteger(value)&&value>=5&&value<=120);
