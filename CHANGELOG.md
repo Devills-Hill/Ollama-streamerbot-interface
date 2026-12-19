@@ -1,3 +1,10 @@
+## Unreleased — v1.2 explicit settings-domain classification
+
+- Replaced broad keyword-derived settings categories and the vague “Other” bucket with explicit operator-facing domain assignments for all 49 supported settings. Connections, OBS, chat delivery, safety/permissions, event handling/stream context, character/consent, model selection, inference generation, model suitability/context, runtime queue, proactive behaviour, viewer privacy/memory and analytics now have distinct inventory groups.
+- Added a visible “Unclassified” fallback for future or newly introduced keys so category coverage gaps cannot silently blend into an unrelated group.
+- Updated the V1.2 roadmap classification item. This is inventory organisation only; it does not change setting values, validation, apply timing or runtime behaviour.
+- No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ## Unreleased — v1.2 mode-aware workspace search
 
 - Workspace-level settings search now excludes nested Advanced-only content while Basic mode is active. This prevents a panel result matched only by specialist content from appearing as a Basic result without a mode-change disclosure.
