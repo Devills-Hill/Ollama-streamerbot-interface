@@ -1719,3 +1719,6 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 19, 2026
 - Completed a static inventory audit of the V1.2 empty-state objective. Saved profiles, verified backups, aggregate analytics, pending migrations, installed release notes and maintenance recovery checkpoints each expose an explicit empty state; no further dynamic maintenance list/inventory was found in the current workspace markup. Future maintenance collections must add the same pattern when introduced. This closes the implementation inventory item only; browser/functional validation remains deferred.
+
+## December 19, 2026
+- Protected the Advanced character-continuity editor against overlapping refresh/save/reset operations and stale refresh responses. Refresh now verifies the editor snapshot after discard confirmation, advances only the canonical saved baseline, and leaves edits made during the request visible as unsaved. Save/reset are blocked while a refresh is active, and reset confirmation is bound to the exact editor snapshot. Static source review only; no tests/builds/browser checks/runtime validation.
