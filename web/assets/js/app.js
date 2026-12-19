@@ -247,7 +247,7 @@ function activateTab(name,targetId){
   document.querySelectorAll("[data-tab-button]").forEach(button=>{
    const selected=button.dataset.tabButton===active;
    button.classList.toggle("active",selected);
-   button.setAttribute("aria-selected",String(selected));
+   button.setAttribute("aria-pressed",String(selected));
    button.tabIndex=selected?0:-1;
   });
   const restored=nextPanel?nextPanel.id:defaults[active];
