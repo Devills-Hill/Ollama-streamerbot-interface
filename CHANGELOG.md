@@ -1567,3 +1567,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 19, 2026
 - Corrected curiosity-card save recovery to honour `error.requestSubmitted` from the shared API helper. Dispatched requests that fail before a response arrives now use canonical read-back to resolve the save outcome, rather than being reported as definitely unsubmitted. Pre-submission validation failures remain distinct, and editor snapshot preservation is unchanged. Static source review only; no tests/builds/browser checks/runtime validation.
+
+
+## December 19, 2026
+- Corrected OBS host/port and optional credential request-submission tracking. The editor now marks each mutation submitted only after the shared API helper creates the fetch promise, and merges helper submission metadata when a dispatched request fails before its response arrives. Pre-submission failures no longer trigger misleading canonical read-back, while an uncertain credential write remains separate from an already-confirmed endpoint save. Static source review only; no tests/builds/browser checks/runtime validation.
