@@ -2478,8 +2478,10 @@ function setConfigurationImportBusy(busy){
  }
 }
 async function previewConfigImport(){
- const packageData=JSON.parse($("config-transfer-json").value);
+ const sourceText=$("config-transfer-json").value;
+ const packageData=JSON.parse(sourceText);
  const preview=await api("/api/v1/config/import",{feedback:false,method:"POST",body:JSON.stringify({action:"preview",package:packageData})});
+ if($("config-transfer-json").value!==sourceText)throw new Error("The import JSON changed while its preview was being checked. Review the current draft and preview it again.");
  const summary=preview&&preview.summary;
  if(!summary||!Array.isArray(summary.changed_settings)||!summary.changed_settings.every(value=>typeof value==="string")||!Array.isArray(summary.changed_hardware)||!summary.changed_hardware.every(value=>typeof value==="string")||!Array.isArray(summary.restart_required)||!summary.restart_required.every(value=>typeof value==="string")||!summary.restart_dependency_services||typeof summary.restart_dependency_services!=="object"||Array.isArray(summary.restart_dependency_services)||Object.values(summary.restart_dependency_services).some(value=>typeof value!=="string")||typeof summary.requires_runtime_restart!=="boolean"||typeof summary.character_profile_changed!=="boolean"||typeof summary.model_parameters_changed!=="boolean"||preview.secret_fields_excluded!==true||typeof preview.base_fingerprint!=="string"||!/^[a-f0-9]{64}$/.test(preview.base_fingerprint))throw new Error("The import preview response is incomplete or invalid.");
  $("config-transfer-summary").textContent=
@@ -2490,10 +2492,10 @@ async function previewConfigImport(){
   "\\nRestart/apply required: "+(summary.requires_runtime_restart?"YES":"No")+
   "\\nRestart keys: "+(summary.restart_required.join(", ")||"none")+
   "\\nAffected services: "+(Object.entries(summary.restart_dependency_services||{}).map(([key,service])=>key+" → "+service).join(", ")||"none")+"\\nSecret fields excluded: yes";
- return {packageData,summary,baseFingerprint:preview.base_fingerprint};
+ return {packageData,summary,baseFingerprint:preview.base_fingerprint,sourceText};
 }
 $("config-export").onclick=async()=>{
- try{const result=await api("/api/v1/config/export");if(!result||result.schema_version!==1||!result.settings||typeof result.settings!=="object"||!result.hardware||typeof result.hardware!=="object"||!result.character_profile||typeof result.character_profile!=="object"||!result.model_parameters||typeof result.model_parameters!=="object")throw new Error("The configuration export response is incomplete or invalid.");$("config-transfer-json").value=JSON.stringify(result,null,2);savedConfigTransferDraft=$("config-transfer-json").value;announceStatus("config-transfer-status","Secret-filtered configuration export ready.")}
+ try{const originalDraft=$("config-transfer-json").value;const result=await api("/api/v1/config/export");if(!result||result.schema_version!==1||!result.settings||typeof result.settings!=="object"||!result.hardware||typeof result.hardware!=="object"||!result.character_profile||typeof result.character_profile!=="object"||!result.model_parameters||typeof result.model_parameters!=="object")throw new Error("The configuration export response is incomplete or invalid.");if($("config-transfer-json").value!==originalDraft){announceStatus("config-transfer-status","Export is ready, but the JSON editor changed while the request was in progress. Your draft was preserved; export again when ready to replace it.");return;}const exportedText=JSON.stringify(result,null,2);$("config-transfer-json").value=exportedText;savedConfigTransferDraft=exportedText;announceStatus("config-transfer-status","Secret-filtered configuration export ready.")}
  catch(error){announceStatus("config-transfer-status","Export failed: "+error.message)}
 };
 $("config-copy").onclick=async()=>{
@@ -2518,6 +2520,10 @@ $("config-apply").onclick=async()=>{
   if(!await window.LocalCastUI.confirmAction(impact))return;
   const confirmation=window.prompt("Type IMPORT CONFIGURATION to confirm.");
   if(confirmation!=="IMPORT CONFIGURATION")return;
+  if($("config-transfer-json").value!==preview.sourceText){
+   announceStatus("config-transfer-status","Import cancelled because the JSON draft changed during confirmation. Review the current draft and preview it again. No configuration was changed.");
+   return;
+  }
   const finalPending=pendingConfigurationEditorEdits({includeTransferDraft:false});
   if(finalPending.length){
    announceStatus("config-transfer-status","Import cancelled because editor state changed during confirmation: "+finalPending.join(", ")+". Save or discard those changes, then preview again. No configuration was changed.");
