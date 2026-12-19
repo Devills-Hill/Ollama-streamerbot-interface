@@ -1,3 +1,5 @@
+- V1.2: Model-specific inference override saves now return HTTP 409 when the active GGUF changed after the editor loaded. The stale model-target write is rejected before mutation and the client invalidates the no-longer-applicable baseline.
+
 - V1.2: All settings-save paths now return a shared apply-metadata contract: per-setting consumption timing, restart-required keys and the exact affected service. This covers ordinary saves, Offline Test Mode, central permissions, Advanced bulk saves and runtime-default resets.
 
 - V1.2: Next-startup GGUF selection now uses an expected-selection baseline. Concurrent stale model-picker writes are rejected with HTTP 409, and the dashboard preserves the operator's draft while refreshing the canonical selection.
