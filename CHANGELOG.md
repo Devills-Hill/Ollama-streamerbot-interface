@@ -1,3 +1,7 @@
+## Unreleased — v1.2 network allowlist apply feedback
+
+- Network allowlist updates now return the shared apply-feedback contract. The dashboard identifies the next dashboard request as the enforcement boundary and warns that excluded clients may lose access on their next request; no service restart is implied.
+
 ## Unreleased — v1.2 shared mutation failure feedback
 
 - The shared dashboard request layer now reports POST failures through the persistent accessible status region. It distinguishes HTTP 409 stale-editor conflicts, other explicit client rejections and server/network outcomes that cannot be confirmed, and directs operators to refresh canonical saved state before retrying when the outcome is uncertain. Existing page-specific recovery and draft-preservation flows remain in place.
