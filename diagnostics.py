@@ -132,11 +132,19 @@ def _recent_audit_events(audit_file: Path, limit: int = 20, max_bytes: int = 256
                 continue
             event = record.get("event")
             timestamp = record.get("timestamp")
-            if isinstance(event, str) and len(event) <= 80:
-                events.append({
-                    "timestamp": timestamp if isinstance(timestamp, str) and len(timestamp) <= 64 else "",
-                    "event": event,
-                })
+            # Audit event names are identifiers, not a free-form metadata channel.
+            # Reject arbitrary text so private values cannot enter the safe report.
+            if not isinstance(event, str) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_.-]{0,79}", event):
+                continue
+            safe_timestamp = ""
+            if isinstance(timestamp, str) and len(timestamp) <= 64:
+                try:
+                    parsed_timestamp = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+                    if parsed_timestamp.tzinfo is not None:
+                        safe_timestamp = timestamp
+                except ValueError:
+                    pass
+            events.append({"timestamp": safe_timestamp, "event": event})
     except (OSError, ValueError):
         return []
     finally:
