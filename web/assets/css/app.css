@@ -693,3 +693,10 @@ html[data-configuration-mode="basic"] [data-config-advanced="true"]{display:none
  .event-source-heading small{max-width:100%;white-space:normal;overflow-wrap:anywhere}
  .live-dashboard-audit-item time{max-width:100%;white-space:normal;overflow-wrap:anywhere}
 }
+
+/* Final cascade guard: later responsive navigation rules must not shrink coarse-pointer controls below 44px. */
+@media(hover:none) and (pointer:coarse){
+ :where(button,[role="button"],[role="tab"],summary){min-height:44px}
+ :where(input:not([type="checkbox"]):not([type="radio"]),select,textarea){min-height:44px}
+ :where(input[type="checkbox"],input[type="radio"]){width:24px!important;height:24px;min-height:24px}
+}
