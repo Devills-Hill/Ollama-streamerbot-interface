@@ -672,3 +672,9 @@ img,svg,video,canvas{max-width:100%}
  label:has(>input[type="checkbox"]),label:has(>input[type="radio"]){min-height:44px;align-items:center}
  .tabs button{padding-block:11px}
 }
+
+/* Canonical editor save/apply rows share a predictable action and feedback layout. */
+.editor-action-row{margin-top:14px;align-items:center;row-gap:8px}
+.editor-action-row>button{flex:0 0 auto}
+.editor-action-row>[role="status"],.editor-action-row>.muted{flex:1 1 260px;min-width:min(100%,220px);margin:0;line-height:1.45}
+@media(max-width:640px){.editor-action-row{align-items:stretch}.editor-action-row>button{flex:1 1 100%;width:100%}.editor-action-row>[role="status"],.editor-action-row>.muted{flex:1 1 100%;min-width:0}}
