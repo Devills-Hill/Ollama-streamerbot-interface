@@ -1,6 +1,10 @@
 
 
 ## December 20, 2026
+- Associated all six Central Permissions checkboxes with the persistent master-gate guidance using `aria-describedby`, making each control's combined permission prerequisites available to assistive technology. Updated app.js cache key to `20261220-154`. Static markup review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
+
+## December 20, 2026
 - Added single-flight lifecycle tracking for installed-version and migration-status refreshes. Overlapping refresh requests are rejected, and the active refresh participates in shared workspace-navigation, import and Basic-mode operation protection. Updated app.js cache key to `20261220-153`. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
 
 
