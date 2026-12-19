@@ -1,4 +1,7 @@
 ## December 20, 2026
+- Continued the retired-inference naming audit across README, three roadmap documents, two developer references and the settings inventory. Found no active Ollama runtime/client dependency; retained only repository identity, legacy Compose volume and migration-input references that remain compatibility contracts. Full tracked-file audit remains open. Static text inspection only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
+## December 20, 2026
 - Restored `configurationImportBusy` to the shared in-progress operation tracker. Active configuration-import mutations now remain visible to navigation, browser-exit and other shared guards after the import phase begins, without affecting import preflight. Updated app.js cache key to `20261220-156`. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
 
 ## December 20, 2026
