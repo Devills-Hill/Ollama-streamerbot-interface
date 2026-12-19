@@ -1,3 +1,5 @@
+- V1.2: Next-startup GGUF model selection now returns the shared apply metadata, so dashboard feedback identifies the llama.cpp inference service and clarifies that selection is a saved next-startup preference rather than an immediate live model load.
+
 - V1.2: OBS credential replacement and clear responses now include the shared per-setting apply metadata, so the accessible dashboard feedback explains that the saved credential is consumed by the next OBS reconciliation or connection. This remains distinct from a successful live connection test.
 
 - V1.2: Settings-save responses carrying the shared apply metadata contract now produce a persistent accessible dashboard status with per-setting consumption timing and exact affected restart services. Editors using separate mutation APIs and full per-page failure-feedback consistency remain open.
