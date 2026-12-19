@@ -4289,7 +4289,7 @@ async function refreshBackups(options={}){
    const restore=document.createElement("button");restore.className="secondary";restore.textContent="Restore…";restore.title="Restore application data from backup "+item.filename+"; requires confirmation";restore.setAttribute("aria-label","Restore application data from backup "+item.filename);restore.dataset.backupRestore="true";restore.dataset.configAdvanced="true";restore.hidden=document.documentElement.dataset.configurationMode!=="advanced";restore.disabled=backupRestoreInFlight;
    restore.onclick=async()=>{
     if(backupRestoreInFlight||backupCreateInFlight){announceStatus("backup-status","Another backup operation is already in progress.");return}
-    const pendingDrafts=pendingConfigurationEditorEdits();
+    const pendingDrafts=pendingConfigurationEditorEdits({includeTransferDraft:false});
     if(pendingDrafts.includes("An editor save, refresh, preview, import or system operation is still in progress")){
      announceStatus("backup-status","Restore blocked because an editor or system operation is still in progress. Wait for it to finish, then inspect the selected backup again.");
      return;
@@ -4346,12 +4346,12 @@ function backupScheduleSummary(schedule){
   ?"Enabled · every "+schedule.interval_hours+" hours · last run: "+(schedule.last_run_at?new Date(schedule.last_run_at).toLocaleString():"not yet")
   :"Disabled · no automatic backups will run"+(schedule.last_run_at?" · last run: "+new Date(schedule.last_run_at).toLocaleString():"");
 }
-async function refreshBackupSchedule(){
+async function refreshBackupSchedule({discard=false}={}){
  if(backupScheduleLoading||backupScheduleSaving)return;
  const requestId=++backupScheduleRefreshRequest;
  const before=JSON.stringify(readBackupScheduleEditor());
  const baselineBefore=JSON.stringify(backupScheduleBaseline);
- if(backupScheduleDirty()){
+ if(backupScheduleDirty()&&!discard){
   backupScheduleConfirmingRefresh=true;renderBackupScheduleState();
   let confirmed=false;
   try{confirmed=await window.LocalCastUI.confirmAction("Discard unsaved automatic-backup schedule changes and reload the saved schedule?")}
