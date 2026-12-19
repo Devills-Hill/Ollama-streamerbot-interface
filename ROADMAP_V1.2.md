@@ -932,6 +932,7 @@
   - [x] Runtime snapshot rendering now delegates button availability to the same busy-aware control-state renderer. A status refresh during a start/stop/context operation can no longer re-enable a control before the operation lifecycle finishes; the validated running/stopped state and in-flight lock are both respected.
 - [ ] Keep dense technical information visually structured without overwhelming the default view.
   - [x] Backup centre now keeps the destructive restore workflow and recovery sequence available in a labelled, collapsed-by-default disclosure; removed the duplicate schedule-interval/retention recap because those behaviours are already explained beside their controls. All restore requirements and safety boundaries remain available on demand. Static source review only; browser/disclosure acceptance remains deferred.
+  - [x] Usage analytics now presents aggregate summary cards as the primary view and places the raw daily breakdown in a labelled, collapsed-by-default technical disclosure. The existing `analytics-daily` target remains intact for refresh/export logic; no metrics, collection, retention or privacy behaviour changed. Static source review only; disclosure and responsive acceptance remains deferred.
 - [ ] Use confirmation and undo/recovery patterns for destructive or disruptive actions where feasible.
 
 ## 10. Responsive design and accessibility
