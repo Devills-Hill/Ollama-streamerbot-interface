@@ -1,3 +1,9 @@
+### December 19, 2026 — V1.2 runtime control readiness
+
+- Fixed a shared busy-state regression that could re-enable both Start and Stop after a runtime operation, overriding the actual running/stopped state. The controls now preserve the last validated runtime state when the operation busy flag clears.
+- Both controls start disabled until a valid runtime snapshot is received; if the initial status read fails, the UI fails closed. Start remains unavailable while running and Stop remains unavailable while stopped.
+- Bumped the app.js cache key. Static source review only; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 19, 2026 — V1.2 form semantics and credential-field handling
 
 - Audited the dashboard's 121 form controls and 158 buttons. Every form control has a stable ID and an accessible-name source; all 66 user-facing form controls have explicit associated labels, while five hidden JSON textareas are internal state only. All buttons declare an explicit type.
