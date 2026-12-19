@@ -1,3 +1,11 @@
+## Unreleased — v1.2 maintenance recovery-point empty state
+
+- Added an actionable first-run state to Updates & migrations when a successful status read confirms that no verified application-data backup is recorded.
+- The action delegates to the existing confirmed pre-update checkpoint control, preserving its validation, mutation lifecycle, uncertainty reconciliation and backup refresh; no alternate backup request path was introduced.
+- The state is hidden when a verified backup is present and is not changed by failed status reads, which retain the previous report.
+- Updated the dashboard script cache key and V1.2 maintenance empty-state roadmap.
+- No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ## Unreleased — v1.2 explicit settings-domain classification
 
 - Replaced broad keyword-derived settings categories and the vague “Other” bucket with explicit operator-facing domain assignments for all 49 supported settings. Connections, OBS, chat delivery, safety/permissions, event handling/stream context, character/consent, model selection, inference generation, model suitability/context, runtime queue, proactive behaviour, viewer privacy/memory and analytics now have distinct inventory groups.
