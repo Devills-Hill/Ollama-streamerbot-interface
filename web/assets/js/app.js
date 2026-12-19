@@ -556,8 +556,8 @@ $("analytics-enabled").onchange=async()=>{
  let saveRequestSubmitted=false,needsReadBack=false;
  analyticsSaving=true;control.dataset.saving="true";control.disabled=true;
  try{
-  saveRequestSubmitted=true;
   if(savedAnalyticsEnabled===null){throw new Error("The saved analytics preference baseline is unavailable. Refresh analytics before changing this setting.");}
+  saveRequestSubmitted=true;
   const result=await api("/api/v1/settings",{method:"POST",body:JSON.stringify({usage_analytics_enabled:submitted,expected_values:{usage_analytics_enabled:savedAnalyticsEnabled}})});
   if(!result||result.saved!==true||!result.settings||result.settings.usage_analytics_enabled!==submitted)throw new Error("The server did not confirm the requested analytics preference.");
   savedAnalyticsEnabled=submitted;
@@ -1440,9 +1440,9 @@ $("continuity-save").onclick=async()=>{
  continuitySaveBusy=true;$("continuity-save").dataset.saving="true";updateContinuityEditState();
  let saveRequestSubmitted=false;
  try{
-  saveRequestSubmitted=true;
   const expectedInterests=(savedContinuityState??"").split("\n").map(item=>item.trim()).filter(Boolean);
   if(savedContinuityState===null)throw new Error("Refresh saved curiosity cards before saving because the saved baseline is unavailable.");
+  saveRequestSubmitted=true;
   const result=await api("/api/v1/character/continuity",{method:"POST",body:JSON.stringify({...data,expected_interests:expectedInterests})}),continuity=result&&result.continuity;
   if(!result||result.saved!==true||!continuity||!Array.isArray(continuity.interests)||continuity.interests.some(item=>typeof item!=="string"))throw new Error("The server did not confirm the submitted curiosity-card snapshot.");
   const savedText=continuity.interests.join("\n");
@@ -1526,8 +1526,8 @@ $("viewer-save").onclick=async()=>{
  let saveRequestSubmitted=false;
  viewerSaveBusy=true;$("viewer-save").dataset.saving="true";updateViewerEditorState("Saving the submitted viewer-note snapshot… New edits will remain unsaved.");
  try{
-  saveRequestSubmitted=true;
   const expected_record=viewerRecordConflictBaseline(savedViewerRecords[id]);
+  saveRequestSubmitted=true;
   const result=await api("/api/v1/viewers",{method:"POST",body:JSON.stringify({user_id:id,record,expected_record})});
   if(!result||result.saved!==true||!result.viewers||!Object.prototype.hasOwnProperty.call(result.viewers,id))throw new Error("The server did not confirm the submitted viewer record.");
   const savedRecord=result.viewers[id];
