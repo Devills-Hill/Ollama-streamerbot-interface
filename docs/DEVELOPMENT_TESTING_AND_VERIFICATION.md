@@ -1,6 +1,6 @@
 # Development, Update, Testing and Verification Guide
 
-This guide is the operating procedure for making changes to **Ollama-streamerbot-interface** and proving that each change works. It covers the developer workflow, local tests, Docker deployment, model/inference checks, Streamer.bot checks, Windows-VM command bridge checks, data safety and recovery.
+This guide is the operating procedure for making changes to **LocalCast AI** and proving that each change works. It covers the developer workflow, local tests, Docker deployment, model/inference checks, Streamer.bot checks, Windows-VM command bridge checks, data safety and recovery.
 
 The project is developed on the `develop` branch. The only supported application interface and deployment is the Docker/browser dashboard with llama.cpp inference and Streamer.bot. The former Tkinter desktop interface and installer have been removed. `streamerbot_ai.py` is a retired-entrypoint notice only. The supported runtime is `webapp.py` plus `headless_runtime.py`; production modules must not import the retired module.
 
@@ -32,7 +32,7 @@ The project is developed on the `develop` branch. The only supported application
 | Model manager | GGUF discovery, download, validation and selection | `model_manager.py` |
 | Settings | Defaults, validation and persisted configuration | `runtime_settings.py`, `settings_storage.py` |
 | Docker deployment | Build, startup, GPU selection, model recovery and persistent volumes | `Dockerfile`, `docker-compose.yml`, `docker-up.sh`, `docker-deploy.sh` |
-| Streamer.bot command bridge | Receives the existing Streamer.bot command arguments and calls the dashboard API | `ollama-example.py` |
+| Streamer.bot command bridge | Receives the existing Streamer.bot command arguments and calls the dashboard API | `streamerbot-command.py` |
 
 Read the relevant code and tests before editing. `streamerbot_ai.py` is not a compatibility runtime: it is a notice-only retired entrypoint, and production code must not import it. Runtime changes belong in the supported browser/headless modules and their dedicated policy/domain helpers. A dashboard control is not complete just because its HTML exists: it must load the setting, validate it, save it, affect runtime behaviour, and survive a reload.
 
@@ -60,7 +60,7 @@ Use this cycle for every feature or bug fix. Do not combine a large collection o
 From the repository checkout:
 
 ```bash
-cd ~/Ollama-streamerbot-interface
+cd ~/localcast-ai
 git branch --show-current
 git status --short
 git log -5 --oneline
@@ -342,8 +342,8 @@ docker inspect localcast-ai-web --format '{{json .Mounts}}'
 
 The expected persistent data and model volumes are normally named with the Compose project prefix, for example:
 
-- `ollama-streamerbot-interface_nr5-data`
-- `ollama-streamerbot-interface_nr5-models`
+- `ollama-streamerbot-interface_nr5-data` (legacy Compose project/volume name retained for existing installations)
+- `ollama-streamerbot-interface_nr5-models` (legacy Compose project/volume name retained for existing installations)
 
 Verify the actual names before running any maintenance command. The deployment helper also recognises `saint-nr5-web` as a legacy container fallback for installations created under the former project identity. Never use `docker compose down -v` to test persistence.
 
@@ -565,19 +565,19 @@ Test offline addressed chat without enabling proactive output.
 
 ### 7.3 Verify the existing Python command bridge
 
-The existing Streamer.bot command must remain unchanged unless the task explicitly calls for changing it. The known command shape is:
+The supported Streamer.bot command client is `streamerbot-command.py`. Keep the established argument contract unless the task explicitly calls for changing it. The known command shape is:
 
 ```text
-ollama-example.py %username%  their pp measures out at %randomNumber% cm long make a joke about it!
+streamerbot-command.py %rawInput%  their pp measures out at %randomNumber% cm long make a joke about it!
 ```
 
-The exact spacing and Streamer.bot argument expansion should be checked in the actual action. Do not silently replace it with a new command syntax.
+Streamer.bot expands `%rawInput%` to the invoking viewer name before the script runs; the client joins the supplied arguments and separates that first name token from the unchanged message text. Preserve the spacing and argument-expansion behaviour in the actual action.
 
 The Windows VM should point the script at the Linux host dashboard. In the existing network arrangement the host gateway has been `192.168.122.1`, but verify the address first. Example PowerShell environment setup for the current terminal:
 
 ```powershell
-$env:SAINT_API_URL = "http://192.168.122.1:8000"
-py .\ollama-example.py testusername "their pp measures out at 12 cm long make a joke about it!"
+$env:LOCALCAST_API_URL = "http://192.168.122.1:8000"
+py .\streamerbot-command.py testusername "their pp measures out at 12 cm long make a joke about it!"
 ```
 
 Use a safe test username and a known measurement for the manual test. Do not share a real API token. If token mode is enabled, configure the token privately in the VM's environment using the approved secret-handling method; never hardcode it in the script or commit it.
