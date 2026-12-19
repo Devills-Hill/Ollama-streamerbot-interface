@@ -1441,8 +1441,16 @@ async function refreshViewers({discard=false,preserveDraft=false,afterDelete=fal
  if(viewerDeleteBusy&&!afterDelete){announceStatus("viewer-list-status","Refresh paused while a viewer record is being deleted.");return false}
  if(viewerSaveBusy&&!preserveDraft){announceStatus("viewer-list-status","Refresh paused while viewer notes are being saved.");return false}
  const output=$("viewer-list"),previous=Boolean(output.textContent.trim());
- if(!preserveDraft&&updateViewerEditorState()&&!discard&&!await window.LocalCastUI.confirmAction("Refresh the saved viewer list and discard unsaved edits in the viewer editor?"))return false;
- const requestId=++viewerListLoadRequest,editorSnapshot=currentViewerEditorState(),selectedViewerId=$("viewer-record-select").value;
+ const editorSnapshot=currentViewerEditorState(),selectedViewerId=$("viewer-record-select").value;
+ if(!preserveDraft&&updateViewerEditorState()&&!discard){
+  if(!await window.LocalCastUI.confirmAction("Refresh the saved viewer list and discard unsaved edits in the viewer editor?"))return false;
+  if(currentViewerEditorState()!==editorSnapshot||$("viewer-record-select").value!==selectedViewerId){
+   announceStatus("viewer-editor-status","Viewer refresh cancelled because the editor or selected profile changed while discard confirmation was open. Your current entries were preserved.");
+   updateViewerEditorState();
+   return false;
+  }
+ }
+ const requestId=++viewerListLoadRequest;
  output.setAttribute("aria-busy","true");$("viewer-refresh").disabled=true;announceStatus("viewer-list-status","Loading viewer notes…");
  try{
   const result=await api("/api/v1/viewers");
