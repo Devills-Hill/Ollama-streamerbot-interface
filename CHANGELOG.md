@@ -1,3 +1,7 @@
+## Unreleased — v1.2 mutation save outcome clarity
+
+- Shared mutation feedback now distinguishes requests not submitted, explicit server rejections, stale-editor conflicts and submitted requests with unconfirmed outcomes. Uncertain outcomes warn that canonical saved values may have changed while the prior applied runtime state must not be assumed to have changed; operators are directed to read back saved state before retrying. This applies to POST, PUT, PATCH and DELETE requests routed through the shared dashboard API helper.
+
 ## Unreleased — v1.2 readable save/apply setting labels
 
 - Shared save feedback now displays operator-facing setting names instead of raw snake_case keys. Common integration and hardware acronyms are rendered consistently, and unlisted canonical setting keys receive a readable fallback label. Full editor coverage and operator acceptance remain open.
