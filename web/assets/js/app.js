@@ -1336,8 +1336,9 @@ $("save-offline-mode").onclick=async()=>{
  let saveRequestSubmitted=false;
  offlineModeSaveError="";offlineModeSaving=true;button.dataset.saving="true";updateOfflineModeSaveState();renderRuntimeControlState();
  try{
-  const result=await api("/api/v1/offline-mode/save",{method:"POST",body:JSON.stringify({enabled:submitted,expected_enabled:savedOfflineMode})});
+  const savePromise=api("/api/v1/offline-mode/save",{method:"POST",body:JSON.stringify({enabled:submitted,expected_enabled:savedOfflineMode})});
   saveRequestSubmitted=true;
+  const result=await savePromise;
   if(!result||result.saved!==true||!result.settings||result.settings.offline_mode!==submitted)throw new Error("The server did not confirm the requested Offline Test Mode value.");
   savedOfflineMode=submitted;
   updateOfflineModeSaveState(submitted?"ENABLED · all outbound chat suppressed":"Disabled · normal live safeguards apply");
