@@ -75,11 +75,15 @@ function renderSubscriptions(){
   announceStatusNode(status,visibleEvents+" matching event(s) across "+visibleSources+" source(s). Search and filters affect only this view; they do not change saved subscriptions.");
  };
  searchInput.addEventListener("input",applyFilters);sourceSelect.addEventListener("change",applyFilters);enabledOnly.addEventListener("change",applyFilters);
+ let bulkSubscriptionRequest=0;
  const updateSourceSubscriptions=async function(source,enabled){
+  const request=++bulkSubscriptionRequest;
   const controls=Array.from(root.querySelectorAll('input[data-control="subscription"]')).filter(function(input){return input.dataset.source===source});
+  const snapshot=controls.map(function(input){return {input,checked:input.checked}});
   const changes=controls.filter(function(input){return input.checked!==enabled});
   if(!changes.length){announceStatusNode(status,"All "+controls.length+" events from "+source+" are already "+(enabled?"listened to.":"not being listened to."));return}
   if(!await window.LocalCastUI.confirmAction("This will "+(enabled?"enable listening for ":"stop listening for ")+changes.length+" event(s) from "+source+". Existing React choices and reaction guidance will not be changed. Continue?"))return;
+  if(request!==bulkSubscriptionRequest||snapshot.some(function(item){return !item.input.isConnected||item.input.checked!==item.checked})){announceStatusNode(status,"The event list changed while confirmation was open. No bulk subscription changes were applied; review the current selections and try again.");return}
   changes.forEach(function(input){input.checked=enabled;input.dispatchEvent(new Event("change",{bubbles:true}))});
   announceStatusNode(status,(enabled?"Enabled listening for ":"Stopped listening for ")+changes.length+" event(s) from "+source+". React preferences were left unchanged.");applyFilters();
  };
