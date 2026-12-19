@@ -1579,3 +1579,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 19, 2026
 - Separated OBS runtime reconciliation outcome tracking from the preceding host/port and credential saves. The editor now reports whether reconciliation was not submitted or was submitted without a confirmed acknowledgement, rather than allowing a confirmed endpoint save to obscure an uncertain runtime-reconciliation result. Static source review only; no tests/builds/browser checks/runtime validation.
+
+
+## December 19, 2026
+- Protected model discovery against stale asynchronous responses. Search results are applied only while the search text still matches the submitted query; repository inspection is bound to both the submitted repository text and selected search result. Starting a newer search invalidates pending inspection, and the follow-up download-status read cannot update a superseding inspection. Existing successful results remain visible when the operator changes criteria mid-request. Static source-flow review only; slow-response/browser concurrency acceptance remains deferred.
