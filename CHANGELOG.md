@@ -1,3 +1,8 @@
+## 2026-12-19 — V1.2 profile and analytics empty-state consistency
+
+- Saved configuration profiles and aggregate analytics now use the shared `empty-state` presentation, matching the actionable empty states already used by the character library, prompt drafts and verified backup inventory.
+- Existing explanatory copy, analytics opt-in action, profile creation/import actions, status announcements and operation behaviour are unchanged. Remaining maintenance-list empty-state gaps stay open. Static markup/source review only; no tests, builds, browser checks, deployments or GitHub Actions used.
+
 ## 2026-12-19 — V1.2 destructive stream-history control curation
 
 - Moved the clear-conversation/stream-context operation out of Basic mode and into Advanced mode. Basic now explains that the operation removes the persisted channel transcript and digest, clears temporary context and invalidates queued replies.
