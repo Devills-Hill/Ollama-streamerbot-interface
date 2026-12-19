@@ -1,3 +1,11 @@
+## 2026-12-19 — V1.2 nested security-control curation
+
+- Moved dashboard token rotation into the Advanced configuration view because it immediately invalidates the current credential and forces other token-authenticated sessions to reconnect.
+- Added Basic-mode guidance explaining the security impact and where the operation lives; current access-mode visibility and network allowlist controls remain available in Basic.
+- Added administrator-focused guidance covering planned rotation, one-time token handling, other-session reauthentication and environment-managed `WEB_UI_TOKEN` deployments.
+- Preserved the existing typed confirmation, token validation, browser-storage update, and one-time display behaviour. No credentials or access policy were changed by switching modes.
+- Static source review only; browser mode-switch and token-rotation acceptance remain deferred. No tests, builds, deployments or GitHub Actions used.
+
 ## Unreleased — v1.2 nested viewer-memory curation
 
 - Moved the durable character-wide curiosity/open-interest editor into Advanced mode. It is a persistent cross-conversation context-tuning control rather than an everyday viewer-profile task.
