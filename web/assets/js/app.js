@@ -1570,27 +1570,33 @@ async function loadViewerFacts(){
 $("facts-load").onclick=loadViewerFacts;
 
 function currentContinuityState(){return $("character-continuity-text").value}
-let savedContinuityState=currentContinuityState(),continuitySaveBusy=false;
+let savedContinuityState=currentContinuityState(),continuitySaveBusy=false,continuityRefreshBusy=false,continuityResetBusy=false;
 function updateContinuityEditState(message){
- const dirty=savedContinuityState!==null&&currentContinuityState()!==savedContinuityState;
- $("continuity-save").disabled=continuitySaveBusy||!dirty;
- $("continuity-refresh").disabled=continuitySaveBusy;
- $("continuity-reset").disabled=continuitySaveBusy;
- $("continuity-edit-state").textContent=message||(continuitySaveBusy?"Saving the submitted curiosity-card snapshot…":dirty?"Unsaved changes — save or discard before reloading/resetting.":"All changes saved.");
+ const dirty=savedContinuityState!==null&&currentContinuityState()!==savedContinuityState,locked=continuitySaveBusy||continuityRefreshBusy||continuityResetBusy;
+ $("continuity-save").disabled=locked||!dirty;
+ $("continuity-refresh").disabled=locked;
+ $("continuity-reset").disabled=locked;
+ $("continuity-edit-state").textContent=message||(continuitySaveBusy?"Saving the submitted curiosity-card snapshot…":continuityRefreshBusy?"Loading the saved curiosity-card snapshot…":continuityResetBusy?"Resetting saved curiosity cards…":dirty?"Unsaved changes — save or discard before reloading/resetting.":"All changes saved.");
  return dirty;
 }
 function acceptContinuityState(){savedContinuityState=currentContinuityState();updateContinuityEditState()}
 $("character-continuity-text").addEventListener("input",updateContinuityEditState);
 async function refreshCharacterContinuity({discard=false}={}){
+ if(continuitySaveBusy||continuityRefreshBusy||continuityResetBusy){updateContinuityEditState("Wait for the current curiosity-card operation to finish before refreshing.");return false}
+ const requestedEditorSnapshot=currentContinuityState();
  if(updateContinuityEditState()&&!discard&&!await window.LocalCastUI.confirmAction("Reload saved curiosity cards and discard the unsaved edits in this editor?"))return false;
- $("continuity-refresh").disabled=true;
+ if(currentContinuityState()!==requestedEditorSnapshot){updateContinuityEditState("The editor changed while refresh confirmation was open. Your newer edits were preserved; refresh was cancelled.");return false}
+ continuityRefreshBusy=true;updateContinuityEditState();
  try{
   const result=await api("/api/v1/character/continuity"),continuity=result&&result.continuity;
   if(!continuity||!Array.isArray(continuity.interests)||continuity.interests.some(item=>typeof item!=="string"))throw new Error("The continuity response has an invalid shape.");
-  $("character-continuity-text").value=continuity.interests.join("\n");acceptContinuityState();
+  const savedText=continuity.interests.join("\n");
+  savedContinuityState=savedText;
+  if(currentContinuityState()!==requestedEditorSnapshot){updateContinuityEditState("Saved curiosity cards were refreshed. Edits made while loading were preserved and remain unsaved.");return true}
+  $("character-continuity-text").value=savedText;acceptContinuityState();
   announceStatus("continuity-status","Loaded "+continuity.interests.length+" owner-curated interest card(s).");return true;
  }catch(error){announceStatus("continuity-status","Could not refresh curiosity cards: "+error.message+" The previous editor contents remain displayed.");return false}
- finally{$("continuity-refresh").disabled=false}
+ finally{continuityRefreshBusy=false;updateContinuityEditState()}
 }
 $("continuity-refresh").onclick=()=>refreshCharacterContinuity();
 async function readBackCharacterContinuity(){
@@ -1599,7 +1605,7 @@ async function readBackCharacterContinuity(){
  return continuity.interests.join("\n");
 }
 $("continuity-save").onclick=async()=>{
- if(continuitySaveBusy)return;
+ if(continuitySaveBusy||continuityRefreshBusy||continuityResetBusy)return;
  const submittedText=currentContinuityState();
  const data={interests:submittedText.split("\n").map(x=>x.trim()).filter(Boolean)};
  continuitySaveBusy=true;$("continuity-save").dataset.saving="true";updateContinuityEditState();
@@ -1634,9 +1640,12 @@ $("continuity-save").onclick=async()=>{
  finally{$("continuity-save").dataset.saving="false";continuitySaveBusy=false;updateContinuityEditState()}
 };
 $("continuity-reset").onclick=async()=>{
+ if(continuitySaveBusy||continuityRefreshBusy||continuityResetBusy)return;
+ const requestedEditorSnapshot=currentContinuityState();
  if(updateContinuityEditState()&&!await window.LocalCastUI.confirmAction("Reset saved curiosity cards and discard the unsaved edits in this editor?"))return;
  if(!await window.LocalCastUI.confirmAction("Remove all persistent curiosity cards?"))return;
- $("continuity-reset").disabled=true;
+ if(currentContinuityState()!==requestedEditorSnapshot){updateContinuityEditState("The editor changed while reset confirmation was open. Your newer edits were preserved; reset was cancelled.");return}
+ continuityResetBusy=true;updateContinuityEditState();
  let resetRequestSubmitted=false;
  try{
   
@@ -1658,7 +1667,7 @@ $("continuity-reset").onclick=async()=>{
    }catch(readError){savedContinuityState=null;updateContinuityEditState("Reset outcome unknown — reload saved curiosity cards before retrying.");announceStatus("continuity-status","Curiosity-card reset outcome is unknown: "+error.message+" Read-back failed: "+readError.message+" Reload saved cards before retrying.")}
   }else{updateContinuityEditState();announceStatus("continuity-status","Curiosity-card reset was not submitted: "+error.message)}
  }
- finally{$("continuity-reset").disabled=false}
+ finally{continuityResetBusy=false;updateContinuityEditState()}
 };
 
 $("viewer-refresh").onclick=refreshViewers;
