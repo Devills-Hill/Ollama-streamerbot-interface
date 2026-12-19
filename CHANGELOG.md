@@ -1,3 +1,9 @@
+## 2026-12-19 — V1.2 analytics information hierarchy
+
+- Kept aggregate summary cards as the primary analytics view and moved the raw daily metrics breakdown into a labelled, collapsed-by-default technical disclosure.
+- Preserved the existing `analytics-daily` element and all refresh/export data handling; no collection, retention or privacy behaviour changed.
+- Static source review only; no tests, builds, browser checks, deployments or GitHub Actions used.
+
 ## 2026-12-19 — V1.2 backup-centre information hierarchy
 
 - Moved the detailed restore verification, safety-checkpoint, stopped-runtime and manual-restart explanation into a labelled disclosure, keeping the backup workspace easier to scan while preserving the full recovery guidance on demand.
