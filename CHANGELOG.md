@@ -1,4 +1,7 @@
 ## December 20, 2026
+- Added explicit pending-confirmation tracking to Character Continuity refresh and reset. The editor and its operation controls remain locked during asynchronous discard/destructive prompts, duplicate operations are rejected, and shared navigation/browser-exit/import protection recognises the pending confirmation. Dashboard app cache key advanced to `20261220-161`. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
+## December 20, 2026
 - Added shared operation tracking for viewer-profile discard confirmations. Viewer selection changes and saved-list refreshes now lock the editor while asynchronous discard prompts are open, prevent overlapping refreshes, and participate in shared navigation/browser-exit/import protection. Dashboard app cache key advanced to `20261220-160`. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
 
 ## December 20, 2026
