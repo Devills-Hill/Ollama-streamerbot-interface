@@ -1,3 +1,7 @@
+## Unreleased — Network allowlist guidance
+
+- Add practical, safety-conscious starting guidance for the application network allowlist, including current-client access, narrowly scoped trusted ranges, recovery access and reverse-proxy peer identity. No saved network configuration is changed.
+
 ## Unreleased — Model discovery feedback boundary
 
 - Treat the Hugging Face repository-details POST as a read-only lookup in shared mutation feedback. Repository browsing no longer announces a configuration change or competes with genuine saves; actual download and model-management operations retain mutation lifecycle feedback.
