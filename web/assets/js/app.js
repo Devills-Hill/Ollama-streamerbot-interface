@@ -3600,8 +3600,9 @@ $("profile-create").onclick=async()=>{
  setProfileOperationBusy(true);
  let requestSubmitted=false,createdId="",operationError="";
  try{
-  const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"create",name:$("profile-name").value})});
+  const createPromise=api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"create",name:$("profile-name").value})});
   requestSubmitted=true;
+  const result=await createPromise;
   if(!result?.profile?.id)throw new Error("The server did not confirm the new profile ID.");
   createdId=result.profile.id;
  }catch(error){requestSubmitted=requestSubmitted||error.requestSubmitted===true;operationError=error.message}
@@ -3629,8 +3630,9 @@ $("profile-update").onclick=async()=>{
  let requestSubmitted=false,updateConfirmed=false,updateError="";
  try{
   const expectedUpdatedAt=profileRevisions.get(id);if(!expectedUpdatedAt)throw new Error("The selected profile revision is unavailable. Refresh the profile list before updating.");
-  const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"update",profile_id:id,name:$("profile-name").value,expected_updated_at:expectedUpdatedAt})});
+  const updatePromise=api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"update",profile_id:id,name:$("profile-name").value,expected_updated_at:expectedUpdatedAt})});
   requestSubmitted=true;
+  const result=await updatePromise;
   if(!result?.profile||result.profile.id!==id)throw new Error("The server did not confirm the selected profile update.");
   updateConfirmed=true;
  }catch(error){requestSubmitted=requestSubmitted||error.requestSubmitted===true;updateError=error.message}
@@ -3658,8 +3660,9 @@ $("profile-duplicate").onclick=async()=>{
  let requestSubmitted=false,duplicateId="",operationError="";
  try{
   const expectedUpdatedAt=profileRevisions.get(id);if(!expectedUpdatedAt)throw new Error("The selected source profile revision is unavailable. Refresh the profile list before duplicating.");
-  const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"duplicate",profile_id:id,name:$("profile-name").value,expected_updated_at:expectedUpdatedAt})});
+  const duplicatePromise=api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"duplicate",profile_id:id,name:$("profile-name").value,expected_updated_at:expectedUpdatedAt})});
   requestSubmitted=true;
+  const result=await duplicatePromise;
   if(!result?.profile?.id)throw new Error("The server did not confirm the duplicated profile ID.");
   duplicateId=result.profile.id;
  }catch(error){requestSubmitted=requestSubmitted||error.requestSubmitted===true;operationError=error.message}
@@ -3766,7 +3769,9 @@ $("profile-delete").onclick=async()=>{
  setProfileOperationBusy(true);
  let requestSubmitted=false,deleted=false,deleteError="";
  try{
-  const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"delete",profile_id:id,confirmation,expected_updated_at:profileRevisions.get(id)})});
+  const deletePromise=api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"delete",profile_id:id,confirmation,expected_updated_at:profileRevisions.get(id)})});
+  requestSubmitted=true;
+  const result=await deletePromise;
   if(result?.deleted!==true||result.profile_id!==id)throw new Error("The server did not confirm deletion of the selected profile.");
   deleted=true;
   profileEditorSelectedId="";$("profile-select").value="";$("profile-name").value="";$("profile-json").value="";profileEditorBaseline=profileEditorValue();profileEditorHasLoaded=false;
