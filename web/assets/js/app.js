@@ -1312,14 +1312,17 @@ let savedOfflineMode=null,offlineModeSaving=false,offlineModeSaveError="";
 function acceptOfflineModeState(){savedOfflineMode=$("offline-mode").checked;updateOfflineModeSaveState()}
 function updateOfflineModeSaveState(message){
  const button=$("save-offline-mode"),dirty=savedOfflineMode!==null&&$("offline-mode").checked!==savedOfflineMode;
- $("offline-mode").disabled=offlineModeSaving||savedOfflineMode===null;
- button.disabled=offlineModeSaving||savedOfflineMode===null||!dirty;
+ const operationBusy=offlineModeSaving||runtimeControlBusy;
+ $("offline-mode").disabled=operationBusy||savedOfflineMode===null;
+ button.disabled=operationBusy||savedOfflineMode===null||!dirty;
+ $("system-offline-test-mode")?.setAttribute("aria-busy",String(operationBusy));
  announceStatus("offline-mode-status",message||offlineModeSaveError||(offlineModeSaving?"Saving Offline Test Mode…":dirty?"Unsaved Offline Test Mode change.":"Offline Test Mode setting saved."));
  return dirty;
 }
 $("offline-mode").addEventListener("change",()=>{offlineModeSaveError="";updateOfflineModeSaveState()});
 $("save-offline-mode").onclick=async()=>{
  if(offlineModeSaving)return;
+ if(runtimeControlBusy){updateOfflineModeSaveState("Wait for the runtime operation to finish before changing Offline Test Mode.");return}
  if(savedOfflineMode===null){updateOfflineModeSaveState("Load the saved Offline Test Mode setting before saving.");return}
  const button=$("save-offline-mode"),submitted=$("offline-mode").checked;
  let saveRequestSubmitted=false;
@@ -1364,13 +1367,16 @@ $("save-offline-mode").onclick=async()=>{
 let runtimeControlBusy=false;
 let lastRuntimeRunning=null;
 function renderRuntimeControlState(message){
- ["runtime-start","runtime-stop","clear-stream-context"].forEach(id=>{const control=$(id);if(!control)return;const runtimeStateUnavailable=lastRuntimeRunning===null;const stateDisablesControl=id==="runtime-start"?lastRuntimeRunning===true:id==="runtime-stop"?lastRuntimeRunning===false:false;control.disabled=runtimeControlBusy||runtimeStateUnavailable&&id!=="clear-stream-context"||stateDisablesControl});
- $("runtime-status")?.closest(".card")?.setAttribute("aria-busy",String(runtimeControlBusy));
+ const operationBusy=runtimeControlBusy||offlineModeSaving;
+ ["runtime-start","runtime-stop","clear-stream-context"].forEach(id=>{const control=$(id);if(!control)return;const runtimeStateUnavailable=lastRuntimeRunning===null;const stateDisablesControl=id==="runtime-start"?lastRuntimeRunning===true:id==="runtime-stop"?lastRuntimeRunning===false:false;control.disabled=operationBusy||runtimeStateUnavailable&&id!=="clear-stream-context"||stateDisablesControl});
+ $("runtime-status")?.closest(".card")?.setAttribute("aria-busy",String(operationBusy));
  if(message)announceStatus("runtime-control-status",message);
 }
 async function runRuntimeControl(label,operation,{success,refresh=true}={}){
  if(runtimeControlBusy)return false;
+ if(offlineModeSaving){renderRuntimeControlState("Wait for the Offline Test Mode save to finish before starting a runtime operation.");return false}
  runtimeControlBusy=true;renderRuntimeControlState(label+"…");
+ updateOfflineModeSaveState();
  try{
   const result=await operation();
   if(refresh)await refreshRuntime();
@@ -1380,7 +1386,7 @@ async function runRuntimeControl(label,operation,{success,refresh=true}={}){
  }catch(error){
   renderRuntimeControlState(label+" failed: "+error.message);
   return false;
- }finally{runtimeControlBusy=false;renderRuntimeControlState()}
+ }finally{runtimeControlBusy=false;renderRuntimeControlState();updateOfflineModeSaveState()}
 }
 $("runtime-start").onclick=()=>runRuntimeControl("Starting companion runtime",()=>api("/api/v1/runtime/start",{method:"POST"}),{success:"Companion runtime start request completed; check runtime health for its current state."});
 $("runtime-stop").onclick=()=>runRuntimeControl("Stopping companion runtime",()=>api("/api/v1/runtime/stop",{method:"POST"}),{success:"Companion runtime stop request completed; check runtime health for its current state."});
