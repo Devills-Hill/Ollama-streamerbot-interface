@@ -60,8 +60,9 @@ function settingApplyLabel(key){
 }
 
 async function api(path,options={}){
- const {timeoutMs=15000,...requestOptions}=options;const mutationMethod=String(requestOptions.method||"GET").toUpperCase();const isMutation=["POST","PUT","PATCH","DELETE"].includes(mutationMethod);const controller=new AbortController();const timeout=window.setTimeout(()=>controller.abort(),timeoutMs);
+ const {timeoutMs=15000,...requestOptions}=options;const mutationMethod=String(requestOptions.method||"GET").toUpperCase();const isMutation=["POST","PUT","PATCH","DELETE"].includes(mutationMethod);const controller=new AbortController();const timeout=window.setTimeout(()=>controller.abort(),timeoutMs);let requestSubmitted=false;
  try{
+  requestSubmitted=true;
   const response=await fetch(path,{...requestOptions,signal:controller.signal,headers:{...(accessToken?{"Authorization":"Bearer "+accessToken}:{}),"Content-Type":"application/json",...(options.headers||{})}});
   let data={};try{data=await response.json()}catch{if(!response.ok){const error=new Error("Server returned HTTP "+response.status+" without a readable error response.");error.status=response.status;throw error}throw new Error("Server returned an invalid response. Check the backend container logs.")}
   if(!response.ok){const error=new Error(data.error||("HTTP "+response.status+" "+response.statusText));error.status=response.status;error.responseData=data;throw error}
@@ -85,11 +86,13 @@ async function api(path,options={}){
    if(feedback){
     const status=Number.isInteger(error.status)?error.status:null;
     const detail=reportedError.message||"The request failed.";
-    feedback.textContent=status===409
-     ?"Conflict — "+detail+" Refresh the saved state and review your changes before retrying."
-     :status!==null&&status>=400&&status<500
-      ?"Request rejected — "+detail
-      :"The operation outcome could not be confirmed. Refresh the saved state before retrying. "+detail;
+    feedback.textContent=!requestSubmitted
+     ?"Not submitted — "+detail+" No settings were changed by this request."
+     :status===409
+      ?"Conflict — the submitted changes were not saved. "+detail+" Refresh the saved state and review your draft before retrying."
+      :status!==null&&status>=400&&status<500
+       ?"Not saved — the server rejected the submitted changes. "+detail
+       :"Save outcome unconfirmed — the server may have saved the changes before the response failed. Refresh canonical saved values before retrying; do not assume the previous applied runtime state changed. "+detail;
     feedback.hidden=false;
    }
   }
