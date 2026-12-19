@@ -1431,9 +1431,21 @@ function loadViewerRecord(userId){
  return true;
 }
 viewerFieldIds.forEach(id=>$(id).addEventListener("input",updateViewerEditorState));
+let viewerSelectionRequest=0;
 $("viewer-record-select").addEventListener("change",async()=>{
+ const selectionRequest=++viewerSelectionRequest;
  const id=$("viewer-record-select").value;if(!id)return;
- if(updateViewerEditorState()&&!await window.LocalCastUI.confirmAction("Load another viewer profile and discard the unsaved edits?")){$("viewer-record-select").value=$("viewer-id").value;return}
+ const editorSnapshot=currentViewerEditorState(),selectedViewerId=$("viewer-id").value;
+ if(updateViewerEditorState()&&!await window.LocalCastUI.confirmAction("Load another viewer profile and discard the unsaved edits?")){
+  if(selectionRequest===viewerSelectionRequest&&$("viewer-record-select").value===id)$("viewer-record-select").value=selectedViewerId;
+  return;
+ }
+ if(selectionRequest!==viewerSelectionRequest)return;
+ if(currentViewerEditorState()!==editorSnapshot||$("viewer-id").value!==selectedViewerId||$("viewer-record-select").value!==id){
+  announceStatus("viewer-editor-status","Viewer profile switch cancelled because the editor or selected profile changed while discard confirmation was open. Your current entries were preserved.");
+  updateViewerEditorState();
+  return;
+ }
  loadViewerRecord(id);
 });
 $("viewer-create-first").onclick=()=>{$("viewer-id").focus();$("viewer-id").scrollIntoView({behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"center"});};
