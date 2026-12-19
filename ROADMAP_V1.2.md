@@ -1564,3 +1564,6 @@
 
 
 > December 19, 2026 V1.2 canonical action guidance: added operation-specific tooltips to dashboard authentication, guarded Streamer.bot action execution, direct GGUF download, first viewer-profile creation, inference-service apply and pending data migrations. The guidance clarifies external-action consequences, download versus model activation, editor-only creation, inference interruption and data-format/backup implications. This advances contextual action-help coverage; full canonical-editor and technical-term coverage remains open. Static markup review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
+
+> December 19, 2026 V1.2 workspace navigation guidance: added contextual titles to all six primary workspace tabs and sidebar workspace links, clarifying destinations and operational boundaries including model activation, event visibility versus subscriptions, external-action permissions and disruptive maintenance. The shared confirmation-dialog Cancel control now explains that it closes the prompt without proceeding. Full terminology/help and accessibility audits remain open. Static markup review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
