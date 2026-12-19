@@ -1,3 +1,10 @@
+## 2026-12-19 — V1.2 legacy inference naming audit and command-bridge docs
+
+- Audited the complete current `develop` Git tree (188 tracked paths): no tracked filename or directory contains the retired inference name. This is a path-level result, not a repository-wide content-search claim.
+- Corrected the development guide's stale `ollama-example.py` references to the supported `streamerbot-command.py` client. The guide now documents the `%rawInput%` viewer-name expansion contract and uses the neutral `localcast-ai` checkout directory, consistent with the README clone example.
+- Kept the old Compose image/project/volume identifiers, repository slug and documented one-time legacy settings migration intact. These are compatibility surfaces and were not mechanically renamed. The guide now labels the historical volume names accordingly.
+- No tests, builds, browser checks, deployments or GitHub Actions were run; full content search, migration validation and runtime acceptance remain open.
+
 ## 2026-12-19 — V1.2 nested Advanced-mode draft protection
 
 - Extended the Basic-mode transition guard beyond workspaces hidden in their entirety. Personality, character identity, stream safeguards, hardware tuning and backup-retention editors now warn when their Advanced-only controls would be hidden with unsaved changes. The warning is scoped to the affected editor and distinguishes hiding an entire Advanced workspace from hiding only Advanced controls in a shared workspace.
