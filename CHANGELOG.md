@@ -1,3 +1,5 @@
+- V1.2: Settings-save responses carrying the shared apply metadata contract now produce a persistent accessible dashboard status with per-setting consumption timing and exact affected restart services. Editors using separate mutation APIs and full per-page failure-feedback consistency remain open.
+
 - V1.2: Model-specific inference override saves now return HTTP 409 when the active GGUF changed after the editor loaded. The stale model-target write is rejected before mutation and the client invalidates the no-longer-applicable baseline.
 
 - V1.2: All settings-save paths now return a shared apply-metadata contract: per-setting consumption timing, restart-required keys and the exact affected service. This covers ordinary saves, Offline Test Mode, central permissions, Advanced bulk saves and runtime-default resets.
