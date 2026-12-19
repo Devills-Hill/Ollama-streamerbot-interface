@@ -1058,3 +1058,6 @@
 
 
 > December 18, 2026 V1.2 PP-check refusal fix: the explicit `pp_rng_joke` command now bypasses LLM generation after its measurement has been validated and uses a small deterministic, non-graphic fictional joke template. This removes model-dependent safety refusals and consent lectures from this narrow command path while preserving the existing chat delivery, offline-mode, emergency-stop and session-generation pipeline. Added regression coverage asserting no inference call, a fictional penis joke containing the exact result, and rejection of invalid measurements. Static source review only; Python tests and live Twitch delivery remain outstanding.
+
+
+> December 19, 2026 V1.2 pinned viewer-digest semantics: owner-pinned long-term conversation excerpts are now prioritized for inclusion in the next viewer inference context, ahead of relevance-ranked and recent fallback excerpts. Digest context remains bounded by the existing summary character budget, and selected excerpts retain chronological presentation. Static source review only; tests, runtime inference and browser acceptance remain deferred.
