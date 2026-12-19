@@ -2271,7 +2271,7 @@ function renderConfigurationOverview(){
  if(applicationGroups.length){
   applicationGroups.forEach(group=>{
    const block=el("div","configuration-overview-application-group");
-   block.append(el("strong","",modeLabels[group.mode]||keyName(group.mode)),el("p","configuration-overview-muted",group.description));
+   block.append(el("strong","",modeLabels[group.mode]),el("p","configuration-overview-muted",group.description));
    list(block,group.keys.map(keyName),"No settings in this group.");applicationBox.append(block);
   });
  }else applicationBox.append(el("p","configuration-overview-muted","Setting consumption timing is unavailable. Refresh the overview to try again."));
@@ -2294,10 +2294,11 @@ async function refreshConfigurationOverview(){
   const comparisonKeys=result.runtime_restart_comparison.map(item=>item.key);
   const runtimeComparisonExpected=result.runtime_running&&result.runtime_start_settings_available?["bot_login","stream_url","stream_events_json"]:[];
   if(restartKeys.some(key=>typeof key!=="string"||!key)||restartKeySet.size!==restartKeys.length||serviceKeys.length!==restartKeys.length||serviceKeys.some(key=>!restartKeySet.has(key))||pendingKeys.some(key=>!["bot_login","stream_url","stream_events_json"].includes(key))||new Set(pendingKeys).size!==pendingKeys.length||comparisonKeys.length!==new Set(comparisonKeys).size||runtimeComparisonExpected.length!==comparisonKeys.length||runtimeComparisonExpected.some(key=>!comparisonKeys.includes(key))||pendingKeys.some(key=>!comparisonKeys.includes(key))||(!result.runtime_running&&result.runtime_start_settings_available))throw new Error("The configuration overview restart/runtime comparison is incomplete or inconsistent. Refresh the overview before relying on its apply status.");
+  const applicationModesAllowed=new Set(["runtime_restart","model_reload","model_suitability","next_inference","next_event","next_message","next_proactive_check","next_memory_operation","next_action","next_obs_reconciliation","next_analytics_sample"]);
   const applicationKeys=result.setting_application_groups.flatMap(group=>group.keys);
   const uniqueApplicationKeys=new Set(applicationKeys);
   const applicationModes=result.setting_application_groups.map(group=>group.mode);
-  if(!Number.isInteger(result.saved_settings_count)||result.saved_settings_count<0||applicationKeys.length!==result.saved_settings_count||uniqueApplicationKeys.size!==applicationKeys.length||new Set(applicationModes).size!==applicationModes.length)throw new Error("The configuration overview setting-consumption map is incomplete or contains duplicate settings. Refresh the overview; do not assume the displayed application timing is complete.");
+  if(!Number.isInteger(result.saved_settings_count)||result.saved_settings_count<0||applicationKeys.length!==result.saved_settings_count||uniqueApplicationKeys.size!==applicationKeys.length||new Set(applicationModes).size!==applicationModes.length||result.setting_application_groups.some(group=>!applicationModesAllowed.has(group.mode)||!group.description.trim()||!group.keys.length))throw new Error("The configuration overview setting-consumption map is incomplete, contains unsupported timing metadata or duplicates settings. Refresh the overview; do not assume the displayed application timing is complete.");
   configurationOverview=result;
   renderConfigurationOverview();
   announceStatus("configuration-overview-status","Overview refreshed.");
