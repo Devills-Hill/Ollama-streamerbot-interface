@@ -1764,3 +1764,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 19, 2026
 - Continued the bounded retired-inference naming audit across 14 additional test modules covering configuration transfer, desktop retirement, diagnostics, discovery validation, Docker startup, event policy/dispatch, GGUF inspection, GPU selection and headless chat. No obsolete Ollama naming was found in this batch; compatibility identifiers and active llama.cpp terminology were left untouched. The repository-wide audit remains open. Static text inspection only; no tests/builds/browser checks/runtime validation/deployments.
+
+
+## December 19, 2026
+- Continued the bounded retired-inference naming audit across 16 more test modules covering headless chat/runtime/lifecycle, inference apply, llama.cpp backend/runtime, migration and model management. No obsolete Ollama naming was found; current llama.cpp terminology remains intact. The repository-wide audit is still open. Static text inspection only; no tests/builds/browser checks/runtime validation/deployments.
