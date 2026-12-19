@@ -1,3 +1,11 @@
+## 2026-12-19 — V1.2 saved-profile deletion curation
+
+- Kept saved-profile creation, editing, duplication, import/export and browsing available in Basic mode.
+- Moved permanent saved-profile deletion into Advanced mode and explained its irreversible impact in Basic mode.
+- Clarified that deleting a saved profile does not change the currently active settings.
+- Preserved typed confirmation, exact profile-revision checking, stale-write rejection and post-delete inventory reconciliation; deletion handler and API contract unchanged.
+- Static source review only; browser mode-switch and deletion-recovery acceptance remain deferred.
+
 ## 2026-12-19 — V1.2 character reset curation
 
 - Moved the destructive Restore default profile action into Advanced mode; routine character editing, save/refresh, saved-character loading and previous-version recovery remain in Basic.
