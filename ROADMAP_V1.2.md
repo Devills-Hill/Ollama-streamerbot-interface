@@ -1567,3 +1567,6 @@
 
 
 > December 19, 2026 V1.2 workspace navigation guidance: added contextual titles to all six primary workspace tabs and sidebar workspace links, clarifying destinations and operational boundaries including model activation, event visibility versus subscriptions, external-action permissions and disruptive maintenance. The shared confirmation-dialog Cancel control now explains that it closes the prompt without proceeding. Full terminology/help and accessibility audits remain open. Static markup review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
+
+> December 19, 2026 V1.2 shared apply-feedback contract hardening: the shared mutation response handler now detects malformed entries inside a returned apply_info object instead of silently filtering them and presenting the remaining entries as complete guidance. It preserves the successful-save acknowledgement while explicitly warning that consumption/apply guidance is incomplete and directing operators to refresh the owning editor before assuming changes are active. Restart-service consistency checks remain in place. Static source-flow review only; malformed-response and browser acceptance remain deferred.
