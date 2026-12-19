@@ -1,7 +1,7 @@
 ## 2026-12-19 — V1.2 analytics empty-state accuracy and accessibility
 
 - Gave the no-aggregate-activity state a clear heading and explanatory paragraph, and kept its enable action outside ARIA live-status semantics; the existing analytics status announcement remains the feedback channel.
-- The technical daily breakdown now checks actual activity/sample counters before rendering daily rows. A zero-filled reporting window is presented as empty with guidance instead of appearing to contain meaningful activity.
+- The technical daily breakdown now checks actual activity/sample counters before rendering daily rows. A zero-filled reporting window is presented as empty with guidance instead of appearing to contain meaningful activity. The dashboard script cache key is refreshed so clients receive the updated logic.
 - Analytics collection, retention, privacy scope, export and mutation behaviour are unchanged. Static source review only; no tests, builds, browser checks, deployments or GitHub Actions were run.
 
 ## 2026-12-19 — V1.2 maintenance recovery empty-state clarity
