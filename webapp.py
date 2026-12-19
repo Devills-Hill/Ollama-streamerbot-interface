@@ -400,6 +400,16 @@ def setting_user_help_info(key: str) -> dict:
         "connections": ("Changes which account or service the application connects to and where connection checks are sent. Incorrect values can prevent the related integration from connecting.", "Change this when moving to a different bot account, Streamer.bot host or OBS WebSocket endpoint."),
         "output": ("Selects the platform used for outgoing chat messages. A mismatched platform can prevent replies from being delivered to the intended destination.", "Change this when the companion should send replies through a different configured chat platform."),
     }
+    classified_help_keys = set().union(*groups.values())
+    if classified_help_keys != set(SAFE_SETTINGS):
+        missing = sorted(set(SAFE_SETTINGS) - classified_help_keys)
+        unsupported = sorted(classified_help_keys - set(SAFE_SETTINGS))
+        raise RuntimeError(
+            "Setting impact/help metadata must cover SAFE_SETTINGS exactly; "
+            f"unclassified={missing}, unsupported={unsupported}"
+        )
+    if set(groups) != set(help_text) or set(groups) != set(recommendations):
+        raise RuntimeError("Every setting help category must define impact, example and recommendation text.")
     group = next((name for name, keys in groups.items() if key in keys), None)
     impact, example = help_text.get(group, ("Changes the related application behaviour. Keep the current value unless you have a specific operational reason to adjust it.", "Change this when the behaviour described above does not match the way you want the companion to operate."))
     recommendations = {
