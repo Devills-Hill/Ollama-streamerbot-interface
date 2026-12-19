@@ -1,3 +1,10 @@
+## 2026-12-19 — V1.2 destructive-control description coverage
+
+- Analytics-history deletion now references its scope warning, including that older copies in backups remain.
+- Prompt-draft deletion and version restore expose their distinct effects; restore creates a draft version and does not apply changes to live chat.
+- Per-model override clearing references the inheritance/apply explanation; curiosity-card reset references the saved-data and unsaved-edit confirmation guidance.
+- No backend operation, confirmation flow, persistence scope or runtime behaviour changed. Static source review only; no tests, builds, browser checks, deployments or GitHub Actions used.
+
 ## 2026-12-19 — V1.2 destructive-control descriptions
 
 - Character-profile version restore now exposes its replacement and recovery guidance through the control's accessible description and title.
