@@ -1,5 +1,5 @@
 
-let accessToken="";let lanAccess=false;const hasDashboardSession=()=>Boolean(accessToken)||lanAccess;let configurationOverview=null;let lastAnalyticsReport=null;let runtimePoll=null;let gpuTelemetryPoll=null;let gpuTelemetryRefreshInFlight=false;let lastCapabilityStatus="";
+let accessToken="";let lanAccess=false;const hasDashboardSession=()=>Boolean(accessToken)||lanAccess;let configurationOverview=null;let configurationOverviewRefreshRequest=0;let lastAnalyticsReport=null;let runtimePoll=null;let gpuTelemetryPoll=null;let gpuTelemetryRefreshInFlight=false;let lastCapabilityStatus="";
 const $=id=>document.getElementById(id);
 const CONFIGURATION_MODE_KEY="localcast-config-mode";
 function applyConfigurationMode(mode,{persist=true}={}){
@@ -2195,16 +2195,22 @@ function renderConfigurationOverview(){
 }
 async function refreshConfigurationOverview(){
  const panel=$("system-configuration-overview"),button=$("configuration-overview-refresh");
+ const requestId=++configurationOverviewRefreshRequest;
  panel?.setAttribute("aria-busy","true");if(button)button.disabled=true;
  try{
   const result=await api("/api/v1/configuration/overview");
+  if(requestId!==configurationOverviewRefreshRequest)return false;
   if(!result||typeof result!=="object"||Array.isArray(result)||!result.hardware||typeof result.hardware!=="object"||!Array.isArray(result.restart_dependent_settings)||!result.restart_dependency_services||typeof result.restart_dependency_services!=="object"||Array.isArray(result.restart_dependency_services)||Object.values(result.restart_dependency_services).some(value=>typeof value!=="string")||!result.model_effective_overrides||typeof result.model_effective_overrides!=="object"||typeof result.runtime_running!=="boolean"||typeof result.runtime_start_settings_available!=="boolean"||!Array.isArray(result.runtime_restart_pending_settings)||result.runtime_restart_pending_settings.some(key=>typeof key!=="string")||!Array.isArray(result.runtime_restart_comparison)||result.runtime_restart_comparison.some(item=>!item||typeof item.key!=="string"||!("saved_value" in item)||!("running_value" in item))||!Array.isArray(result.setting_application_groups)||result.setting_application_groups.some(group=>!group||typeof group.mode!=="string"||typeof group.description!=="string"||!Array.isArray(group.keys)||group.keys.some(key=>typeof key!=="string")))throw new Error("The configuration overview response has an invalid shape.");
   configurationOverview=result;
   renderConfigurationOverview();
   announceStatus("configuration-overview-status","Overview refreshed.");
   return true;
  }catch(error){
-  saveRequestSubmitted=saveRequestSubmitted||error.requestSubmitted===true;announceStatus("configuration-overview-status","Could not load configuration overview: "+error.message+" The previous overview remains displayed.");return false}finally{panel?.setAttribute("aria-busy","false");if(button)button.disabled=false}
+  if(requestId!==configurationOverviewRefreshRequest)return false;
+  announceStatus("configuration-overview-status","Could not load configuration overview: "+error.message+" The previous overview remains displayed.");return false;
+ }finally{
+  if(requestId===configurationOverviewRefreshRequest){panel?.setAttribute("aria-busy","false");if(button)button.disabled=false}
+ }
 }
 $("configuration-overview-refresh").onclick=refreshConfigurationOverview;
 async function refreshAdvancedSettings({allowPending=false}={}){
