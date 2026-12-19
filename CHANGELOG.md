@@ -1,3 +1,6 @@
+## December 20, 2026
+- Corrected per-model inference override operation classification: loading/saving no longer masquerades as an unsaved draft in the shared pending-editor list, and both operations are explicitly included in the shared in-progress operation guard. Updated the model-manager asset cache key. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
 
 ## December 20, 2026
 - Audited the stream-safeguard/proactive editor lifecycle across all six controls, dirty-state tracking, shared operation protection, per-key concurrency baselines, exact save acknowledgement and uncertain-outcome canonical read-back. Confirmed saves advance the baseline from the submitted snapshot and newer edits remain unsaved; no additional source defect was identified. Interactive failure/concurrency acceptance and the broader canonical-editor audit remain open. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
