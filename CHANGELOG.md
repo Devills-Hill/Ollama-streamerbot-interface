@@ -1,3 +1,7 @@
+## Unreleased — v1.2 personality-preview navigation protection
+
+- Included personality preview generation in the shared in-progress editor-operation guard. Navigation now waits for an active preview request to finish, consistent with the personality editor’s existing save lock. The preview remains non-persistent and is not reported as an unsaved configuration draft.
+
 ## Unreleased — v1.2 configuration-profile refresh navigation protection
 
 - The shared pending-editor/navigation guard now includes the saved-profile inventory refresh lifecycle. Operators are prevented from leaving the profile workspace while its selector and canonical profile state are being refreshed, avoiding a navigation race during profile-state reconciliation. Ordinary profile browsing remains non-dirty and no save/apply behaviour changes.
