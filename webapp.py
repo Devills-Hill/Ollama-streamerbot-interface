@@ -2394,7 +2394,10 @@ class Handler(BaseHTTPRequestHandler):
                     if not active_model:
                         raise ValueError("Select a GGUF model before configuring model-specific parameters.")
                     if payload["model"] != active_model:
-                        raise ValueError("The selected model changed since these overrides were loaded. Refresh model overrides and review the new model before saving.")
+                        self.send_json(409, {
+                            "error": "The active model changed after these overrides were loaded. The stale model-specific save was rejected; refresh the model selection and review overrides for the newly active model."
+                        })
+                        return
                     metadata = inspect_local_model(active_model)
                     model_limit = metadata.get("context_length")
                     server_context = read_hardware_settings(DATA_DIR)["context_size"]
