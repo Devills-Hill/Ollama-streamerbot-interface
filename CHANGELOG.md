@@ -1,3 +1,9 @@
+## 2026-12-19 — V1.2 Streamer.bot and OBS connection guidance
+
+- Added practical, deployment-aware starting guidance to the Streamer.bot connection editor: exact bot login versus display name, backend-container address reachability, common Docker host routing and the distinction between reply destination and incoming event source.
+- Clarified the OBS WebSocket v5 port 4455 starting point, when to change it, the expectation to retain WebSocket authentication, and the limits of a successful connection test.
+- Guidance only; no connection defaults, credentials, saved values or runtime behaviour changed. Static source review only; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ## 2026-12-19 — V1.2 backup inventory recovery-point empty state
 
 - Added a distinct heading to the empty verified-backup inventory and clarified that application settings, viewer memory and conversation continuity are protected while model files remain separate.
