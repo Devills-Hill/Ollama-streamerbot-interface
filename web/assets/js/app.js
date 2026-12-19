@@ -568,22 +568,25 @@ async function refreshAnalytics(){
    emptyState.hidden=hasActivity;
    emptyState.replaceChildren();
    if(!hasActivity){
-    const explanation=document.createElement("span");
+    const heading=document.createElement("h3");
+    heading.textContent="No aggregate activity yet";
+    const explanation=document.createElement("p");
+    explanation.className="muted";
+    explanation.id="analytics-empty-state-copy";
     explanation.textContent=result.enabled
      ?"No activity has been recorded in this reporting window yet. Metrics will appear after the companion processes chat, inference or stream events."
      :"No activity is available because aggregate analytics are disabled. Enable analytics to begin collecting privacy-safe totals; existing chat text and viewer identities are not collected.";
-    emptyState.appendChild(explanation);
+    emptyState.append(heading,explanation);
     if(!result.enabled){
      const enable=document.createElement("button");
      enable.type="button";enable.className="secondary";enable.textContent="Enable aggregate analytics";
-     enable.setAttribute("aria-describedby","analytics-empty-state");
+     enable.setAttribute("aria-describedby","analytics-empty-state-copy analytics-status");
      enable.addEventListener("click",()=>{
       const control=$("analytics-enabled");
       if(!control||control.disabled||analyticsSaving||analyticsLoading||analyticsDeleting)return;
       control.checked=true;
       control.dispatchEvent(new Event("change",{bubbles:true}));
      });
-     emptyState.appendChild(document.createTextNode(" "));
      emptyState.appendChild(enable);
     }
    }
@@ -595,8 +598,12 @@ async function refreshAnalytics(){
    ["Proactive messages",t.proactive_messages_sent],["Actions executed",t.actions_executed],["Offline previews",t.offline_previews]
   ];
   metrics.forEach(([name,value])=>{const card=document.createElement("article");card.className="card";const title=document.createElement("strong");title.textContent=String(value);card.appendChild(title);const label=document.createElement("p");label.className="muted";label.textContent=name;card.appendChild(label);fragment.appendChild(card)});
-  const dailyText=(result.daily||[]).map(day=>day.date+" · "+day.generated_responses+" generated · "+day.delivered_messages+" delivered · "+day.suppressed_messages+" suppressed · "+day.delivery_failures+" delivery failures · "+day.inference_failures+" inference failures · "+(day.load_average_1m_reports?((day.load_average_1m_milli_total/day.load_average_1m_reports/1000).toFixed(2)+" load avg"):"load unavailable")+" · "+(day.container_memory_percent_reports?((day.container_memory_percent_milli_max/1000).toFixed(1)+"% max memory"):"memory utilisation unavailable")+" · "+(day.prompt_tokens+day.completion_tokens)+" tokens · "+(day.inference_requests?Math.round(day.inference_ms_total/day.inference_requests):0)+" ms avg · "+day.chat_messages_sent+" chat messages").join("\n")||"No usage data recorded yet.";
-  root.replaceChildren(fragment);$("analytics-daily").textContent=dailyText||"No usage data recorded in this period yet. Keep privacy-safe analytics enabled and select a longer reporting window after the companion has processed activity.";$("analytics-enabled").checked=result.enabled===true;savedAnalyticsEnabled=enabledControl.checked;
+  const dailyActivityKeys=["resource_samples","inference_requests","inference_successes","inference_failures","generated_responses","delivered_messages","delivery_failures","suppressed_messages","load_average_1m_reports","container_memory_percent_reports","prompt_tokens","completion_tokens","chat_messages_received","chat_messages_sent","suppressed_outputs","event_reactions_sent","proactive_messages_sent","actions_executed","offline_previews"];
+  const dailyHasActivity=(result.daily||[]).some(day=>dailyActivityKeys.some(key=>Number(day[key]||0)>0));
+  const dailyOutput=$("analytics-daily");
+  const dailyText=dailyHasActivity?(result.daily||[]).map(day=>day.date+" · "+day.generated_responses+" generated · "+day.delivered_messages+" delivered · "+day.suppressed_messages+" suppressed · "+day.delivery_failures+" delivery failures · "+day.inference_failures+" inference failures · "+(day.load_average_1m_reports?((day.load_average_1m_milli_total/day.load_average_1m_reports/1000).toFixed(2)+" load avg"):"load unavailable")+" · "+(day.container_memory_percent_reports?((day.container_memory_percent_milli_max/1000).toFixed(1)+"% max memory"):"memory utilisation unavailable")+" · "+(day.prompt_tokens+day.completion_tokens)+" tokens · "+(day.inference_requests?Math.round(day.inference_ms_total/day.inference_requests):0)+" ms avg · "+day.chat_messages_sent+" chat messages").join("\n"):"No daily activity is recorded in this reporting window. Keep aggregate analytics enabled and allow the companion to process chat, inference or stream events; choose a longer reporting window if activity may fall outside this period.";
+  dailyOutput.className=dailyHasActivity?"muted":"empty-state";
+  dailyOutput.textContent=dailyText;$("analytics-enabled").checked=result.enabled===true;savedAnalyticsEnabled=enabledControl.checked;
   lastAnalyticsReport=result;
   announceStatus("analytics-status","Loaded "+result.period_days+"-day aggregate report · "+result.retention_days+"-day retention.");
   return true;
