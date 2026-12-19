@@ -398,14 +398,16 @@ $("network-allowlist-save").onclick=async()=>{
   const confirmation=window.prompt("Type APPLY NETWORK ALLOWLIST to apply these "+networks.length+" network entries. Your current client IP must be included.");
   if(confirmation!=="APPLY NETWORK ALLOWLIST")return;
   
-  const result=await api("/api/v1/security/network-allowlist",{method:"POST",body:JSON.stringify({networks,expected_networks:networkAllowlistBaseline===null?null:networkAllowlistBaseline.slice(),confirmation})});
+  const savePromise=api("/api/v1/security/network-allowlist",{method:"POST",body:JSON.stringify({networks,expected_networks:networkAllowlistBaseline===null?null:networkAllowlistBaseline.slice(),confirmation})});
+  saveRequestSubmitted=true;
+  const result=await savePromise;
   if(!result||!Array.isArray(result.networks)||result.networks.some(value=>typeof value!=="string")||typeof result.client_ip!=="string")throw new Error("The server response could not confirm the applied allowlist. Refresh before retrying.");
   networkAllowlistBaseline=result.networks.slice();
   const newerEdits=JSON.stringify(readNetworkAllowlistEditor())!==JSON.stringify(networks);
   networkAllowlistSaveError="";
   renderNetworkAllowlistState("Saved "+result.networks.length+" network entry(s); current client "+result.client_ip+" remains allowed."+(newerEdits?" Newer editor changes remain unsaved.":""));
  }catch(error){
-  saveRequestSubmitted=error.requestSubmitted===true;
+  saveRequestSubmitted=saveRequestSubmitted||error.requestSubmitted===true;
   if(error.status===409){
    try{
     const snapshot=await readNetworkAllowlistSnapshot();
