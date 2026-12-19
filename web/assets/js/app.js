@@ -71,9 +71,17 @@ async function api(path,options={}){
    const feedback=$("setting-apply-feedback");
    if(feedback){
     const entries=Object.entries(data.apply_info).filter(([key,info])=>typeof key==="string"&&info&&typeof info==="object"&&typeof info.description==="string");
-    const services=data.restart_dependency_services&&typeof data.restart_dependency_services==="object"?data.restart_dependency_services:{};
+    const services=data.restart_dependency_services&&typeof data.restart_dependency_services==="object"&&!Array.isArray(data.restart_dependency_services)?data.restart_dependency_services:{};
     const restart=Object.entries(services).filter(([key,service])=>typeof key==="string"&&typeof service==="string").map(([key,service])=>key+" → "+service);
-    feedback.textContent=(entries.length?entries.map(([key,info])=>settingApplyLabel(key)+": "+info.description).join(" "):"Settings saved.")+(restart.length?" Affected service restart/recreation required: "+restart.join("; ")+".":entries.length?" No service restart or recreation is declared for these changes; follow the consumption timing above.":"");
+    const restartRequired=Array.isArray(data.restart_required)?data.restart_required.filter(key=>typeof key==="string"):[];
+    const restartMessage=restart.length
+     ?" Affected service restart/recreation required: "+restart.join("; ")+"."
+     :restartRequired.length
+      ?" Restart/recreation required for: "+restartRequired.join(", ")+", but the response did not identify the affected service. Check the owning editor's guidance before taking action."
+      :Array.isArray(data.restart_required)
+       ?" No service restart or recreation is declared for these changes; follow the consumption timing above."
+       :" The response did not include restart requirements; check the owning editor's guidance before assuming no service action is needed.";
+    feedback.textContent=(entries.length?entries.map(([key,info])=>settingApplyLabel(key)+": "+info.description).join(" "):"Settings saved.")+restartMessage;
     feedback.hidden=false;
    }
   }
