@@ -1,3 +1,8 @@
+## Unreleased — Model discovery feedback boundary
+
+- Treat the Hugging Face repository-details POST as a read-only lookup in shared mutation feedback. Repository browsing no longer announces a configuration change or competes with genuine saves; actual download and model-management operations retain mutation lifecycle feedback.
+- Refresh the model-manager asset version to `20261219-03`.
+
 ## Unreleased — v1.2 safety configuration starting points
 
 - Added contextual, non-universal starting-point guidance for stream deduplication, temporary topic memory and proactive rate limits; guarded Streamer.bot action allowlisting and cooldowns; and central outbound permissions. The guidance recommends conservative, incremental opt-in and explains the relevant safety dependencies without changing configuration defaults.
