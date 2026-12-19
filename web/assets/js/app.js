@@ -1343,6 +1343,7 @@ $("viewer-record-select").addEventListener("change",async()=>{
  if(updateViewerEditorState()&&!await window.LocalCastUI.confirmAction("Load another viewer profile and discard the unsaved edits?")){$("viewer-record-select").value=$("viewer-id").value;return}
  loadViewerRecord(id);
 });
+$("viewer-create-first").onclick=()=>{$("viewer-id").focus();$("viewer-id").scrollIntoView({behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"center"});};
 async function refreshViewers({discard=false,preserveDraft=false,afterDelete=false}={}){
  if(viewerDeleteBusy&&!afterDelete){announceStatus("viewer-list-status","Refresh paused while a viewer record is being deleted.");return false}
  if(viewerSaveBusy&&!preserveDraft){announceStatus("viewer-list-status","Refresh paused while viewer notes are being saved.");return false}
@@ -1357,7 +1358,7 @@ async function refreshViewers({discard=false,preserveDraft=false,afterDelete=fal
   const ids=Object.keys(savedViewerRecords).sort();
   const select=$("viewer-record-select");select.replaceChildren(new Option(ids.length?"Choose a saved viewer profile":"No saved viewer profiles yet — enter a Twitch user ID below", ""));
   ids.forEach(id=>select.add(new Option((savedViewerRecords[id].preferred_name||"Viewer")+" · "+id,id)));
-  output.textContent=ids.length?JSON.stringify(viewers,null,2):"No saved viewer profiles yet. Enter the viewer’s numeric Twitch user ID and preferred name, add appropriate notes, then choose Save viewer notes to create the first record.";
+  output.classList.toggle("empty-state",!ids.length);output.textContent=ids.length?JSON.stringify(viewers,null,2):"No saved viewer profiles yet. Create the first owner-managed profile using a stable numeric Twitch user ID; add only useful, non-sensitive notes the viewer would reasonably expect the companion to retain.";const createButton=$("viewer-create-first");if(createButton)createButton.hidden=ids.length>0;
   if(!preserveDraft&&$("viewer-id").value&&savedViewerRecords[$("viewer-id").value])loadViewerRecord($("viewer-id").value);
   else if(discard)clearViewerEditor();
   const count=ids.length;announceStatus("viewer-list-status",count?"Loaded "+count+" viewer profile(s). Select a record to edit its owner-only notes.":"No saved viewer profiles yet. Enter a numeric Twitch user ID and save viewer notes to create a profile.");return true;
