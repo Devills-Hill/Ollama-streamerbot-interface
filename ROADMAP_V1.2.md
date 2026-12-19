@@ -953,6 +953,9 @@
 > V1.1 carry-over: the inference-context helper copy was corrected in the v1.1 dashboard; see [ROADMAP_V1.1.md](ROADMAP_V1.1.md).
 # LocalCast AI — Version 1.2 Roadmap
 
+> December 20, 2026 V1.2 stream-safeguard editor lifecycle audit: traced the six-control stream behaviour editor from load through dirty-state detection, save submission, canonical concurrency baselines and uncertain-outcome recovery. The saved snapshot covers event deduplication, deduplication window, temporary topic limit and all three proactive limits; every control updates the dirty state, the shared pending-operation tracker includes `streamBehaviourSaveBusy`, and the save validates bounds and exact changed-key acknowledgement. Confirmed saves advance `expected_values` from the submitted snapshot, while submitted-but-unconfirmed saves read back and validate all six canonical values without overwriting newer drafts. No additional source defect was identified. This closes only this editor's static lifecycle review; interactive failure/concurrency acceptance and the wider canonical-editor audit remain open. No tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
+
 **Scope:** A complete usability, navigation and interface-clarity improvement pass. This roadmap captures the UI improvements agreed on December 17, 2026. It is a planning document, not a claim that the features are implemented.
 
 **Development constraints**
