@@ -4226,6 +4226,35 @@ function renderBackupMutationState(){
 }
 function setBackupRestoreInFlight(value){backupRestoreInFlight=Boolean(value);renderBackupMutationState()}
 function setBackupInspectInFlight(value){backupInspectInFlight=Boolean(value);renderBackupMutationState()}
+async function refreshRestoredApplicationState(){
+ const tasks=[
+  ["Saved settings",()=>loadSettings()],
+  ["Runtime status",()=>refreshRuntime()],
+  ["Analytics",()=>refreshAnalytics()],
+  ["Network allowlist",()=>refreshNetworkAllowlist({discard:true})],
+  ["Per-model inference parameters",()=>refreshModelParameters()],
+  ["Emergency stop",()=>refreshEmergencyStop()],
+  ["Diagnostics",()=>refreshDiagnostics()],
+  ["OBS connection",()=>refreshObsConfig({discard:true})],
+  ["Central permissions",()=>refreshPermissions()],
+  ["Saved configuration profiles",()=>refreshProfiles({discard:true})],
+  ["Profile templates",()=>refreshProfileTemplates()],
+  ["Character profile",()=>refreshCharacterProfile({discard:true})],
+  ["Saved character library",()=>refreshNamedCharacters()],
+  ["Character continuity",()=>refreshCharacterContinuity({discard:true})],
+  ["Viewer records",()=>refreshViewers({discard:true})],
+  ["Viewer digests",()=>refreshViewerDigests({afterMutation:true})],
+  ["Prompt drafts",()=>refreshPromptDrafts()],
+  ["Inference hardware",()=>refreshHardware({allowPending:true})],
+  ["Advanced settings",()=>refreshAdvancedSettings({allowPending:true})],
+  ["Automatic backup schedule",()=>refreshBackupSchedule({discard:true})],
+  ["Setup state",()=>refreshSetup()],
+  ["Configuration overview",()=>refreshConfigurationOverview()]
+ ];
+ const results=await Promise.allSettled(tasks.map(([,refresh])=>Promise.resolve().then(refresh)));
+ const failed=tasks.filter((task,index)=>results[index].status==="rejected"||results[index].value===false).map(([label])=>label);
+ return {refreshed:tasks.length-failed.length,failed};
+}
 async function refreshBackups(options={}){
  if(backupInventoryRefreshInFlight||((backupRestoreInFlight||backupCreateInFlight||backupInspectInFlight)&&!options.afterMutation))return false;
  backupInventoryRefreshInFlight=true;
@@ -4260,6 +4289,12 @@ async function refreshBackups(options={}){
    const restore=document.createElement("button");restore.className="secondary";restore.textContent="Restore…";restore.title="Restore application data from backup "+item.filename+"; requires confirmation";restore.setAttribute("aria-label","Restore application data from backup "+item.filename);restore.dataset.backupRestore="true";restore.dataset.configAdvanced="true";restore.hidden=document.documentElement.dataset.configurationMode!=="advanced";restore.disabled=backupRestoreInFlight;
    restore.onclick=async()=>{
     if(backupRestoreInFlight||backupCreateInFlight){announceStatus("backup-status","Another backup operation is already in progress.");return}
+    const pendingDrafts=pendingConfigurationEditorEdits();
+    if(pendingDrafts.includes("An editor save, refresh, preview, import or system operation is still in progress")){
+     announceStatus("backup-status","Restore blocked because an editor or system operation is still in progress. Wait for it to finish, then inspect the selected backup again.");
+     return;
+    }
+    if(pendingDrafts.length&&!await window.LocalCastUI.confirmAction("A full application restore replaces saved application data. The following unsaved dashboard drafts are not part of the backup and will be discarded when restored state is reloaded:\n\n"+pendingDrafts.join("\n")+"\n\nContinue with the restore?"))return;
     let restoreRequestStarted=false;
     setBackupRestoreInFlight(true);
     try{
@@ -4274,14 +4309,14 @@ async function refreshBackups(options={}){
      restoreRequestStarted=true;
      const result=await api("/api/v1/backups/restore",{method:"POST",body:JSON.stringify({filename:item.filename,confirmation:typed})});
      if(!result?.restore||!Number.isFinite(result.restore.file_count)||typeof result.restore.safety_checkpoint!=="string"||!result.restore.safety_checkpoint)throw new Error("The server response did not confirm the restored file count and safety checkpoint.");
-     const inventoryRefreshed=await refreshBackups({afterMutation:true});
-     announceStatus("backup-status","Restore confirmed: "+result.restore.file_count+" files. Safety checkpoint: "+result.restore.safety_checkpoint+". "+(inventoryRefreshed?"The backup inventory is current. ":"The restore is confirmed, but the backup inventory could not be refreshed. ")+"Review active settings, then start the chatbot runtime when ready.");
+     const [inventoryRefreshed,stateRefresh]=await Promise.all([refreshBackups({afterMutation:true}),refreshRestoredApplicationState()]);
+     announceStatus("backup-status","Restore confirmed: "+result.restore.file_count+" files. Safety checkpoint: "+result.restore.safety_checkpoint+". "+(inventoryRefreshed?"Backup inventory refreshed. ":"Backup inventory refresh failed. ")+stateRefresh.refreshed+"/"+(stateRefresh.refreshed+stateRefresh.failed.length)+" restored application views refreshed."+(stateRefresh.failed.length?" Could not refresh: "+stateRefresh.failed.join(", ")+". Do not rely on stale dashboard values; refresh these views before editing or starting the runtime.":" All refreshed views now reflect the restored saved state.")+" Review the restored configuration before starting the chatbot runtime.");
     }catch(error){
      if(restoreRequestStarted&&error.status===409&&/stop the companion runtime before restoring/i.test(error.message)){
       announceStatus("backup-status","Restore was rejected before any application data was replaced: the companion runtime is running. Stop the runtime and review the selected backup before trying again.");
      }else if(restoreRequestStarted&&error.requestSubmitted!==false){
-      const inventoryRefreshed=await refreshBackups({afterMutation:true});
-      announceStatus("backup-status","Restore outcome is unconfirmed: "+error.message+" The server may have completed the restore before its response was lost. "+(inventoryRefreshed?"The backup inventory was refreshed, ":"The backup inventory could not be refreshed, ")+"but it cannot prove which application data is currently active. Inspect the active settings and runtime state before retrying; do not assume the restore failed.");
+      const [inventoryRefreshed,stateRefresh]=await Promise.all([refreshBackups({afterMutation:true}),refreshRestoredApplicationState()]);
+      announceStatus("backup-status","Restore outcome is unconfirmed: "+error.message+" The server may have completed the restore before its response was lost. "+(inventoryRefreshed?"The backup inventory was refreshed. ":"The backup inventory could not be refreshed. ")+stateRefresh.refreshed+"/"+(stateRefresh.refreshed+stateRefresh.failed.length)+" application views were refreshed."+(stateRefresh.failed.length?" Could not refresh: "+stateRefresh.failed.join(", ")+".":"")+" These read-backs cannot prove whether the restore completed. Inspect the active settings and runtime state before retrying; do not assume the restore failed.");
      }else announceStatus("backup-status","Restore could not be started: "+error.message);
     }
     finally{setBackupRestoreInFlight(false)}
