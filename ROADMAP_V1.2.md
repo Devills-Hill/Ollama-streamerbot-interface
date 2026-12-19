@@ -1418,3 +1418,6 @@
 
 
 > December 19, 2026 V1.2 retired-inference naming audit continuation: reviewed `tests/test_headless_chat_payload.py`, `tests/test_headless_connection_policy.py`, `tests/test_headless_event_policy.py`, `tests/test_headless_runtime.py`, `tests/test_headless_runtime_policy.py`, `tests/test_headless_stream_context.py`, `tests/test_headless_stream_lifecycle.py`, `tests/test_host_inference_apply.py`, `tests/test_inference_apply_script.py`, `tests/test_llama_cpp_backend.py`, `tests/test_llama_cpp_evaluation_harness.py`, `tests/test_llama_runtime.py`, `tests/test_migration_manager.py`, `tests/test_model_manager.py`, `tests/test_model_parameters.py` and `tests/test_model_removal.py` for retired Ollama naming. No matches were found in this batch. Existing llama.cpp references were retained; this remains a bounded scan rather than repository-wide audit completion. Static text inspection only; no tests/builds/browser checks/runtime validation/deployments.
+
+
+> December 19, 2026 V1.2 test-fixture naming correction: the personality-engine test's alarm-roleplay input still named the retired `ollama-example.py` command fixture. Updated only that embedded example filename to the current `streamerbot-command.py` name; the scenario text and expected angry-state classification are unchanged. Static source review only; tests remain unrun.
