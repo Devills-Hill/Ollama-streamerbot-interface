@@ -673,6 +673,9 @@ img,svg,video,canvas{max-width:100%}
  .tabs button{padding-block:11px}
 }
 
+/* Start new browser profiles in the simplified view before application JS initialises. */
+html[data-configuration-mode="basic"] [data-config-advanced="true"]{display:none!important}
+
 /* Canonical editor save/apply rows share a predictable action and feedback layout. */
 .editor-action-row{margin-top:14px;align-items:center;row-gap:8px}
 .editor-action-row>button{flex:0 0 auto}
