@@ -1,3 +1,5 @@
+> December 19, 2026 V1.2 documentation formatting repair: restored actual line breaks throughout historical changelog entries that had been stored as literal escaped newline text. Existing implementation details, commit history references and validation status are unchanged.
+
 > December 19, 2026 V1.2 configuration-import reconciliation isolation: the three workflows that refresh all affected editors after configuration import or profile activation now defer each refresh invocation into its own promise. `Promise.allSettled` therefore captures both asynchronous rejections and synchronous exceptions thrown while a refresh starts, allowing the other editors to reconcile and the operator to receive a complete failure list. Dashboard asset cache key advanced to `20261219-102`. Static source-flow review only; no tests, builds, browser checks, deployments or GitHub Actions were run.
 
 > December 19, 2026 V1.2 backup-restore submission-boundary recovery: the restore catch path now honours the shared API helper's `requestSubmitted` metadata. A failure before browser submission is reported as not started and does not trigger a misleading inventory refresh or uncertain restore warning; submitted requests still refresh the backup inventory and require active-state inspection when acknowledgement is missing. Confirmed runtime rejection and successful restore handling are unchanged. Dashboard asset cache key advanced to `20261219-101`. Static source-flow review only; no tests, builds, browser checks, deployments or GitHub Actions were run.
@@ -859,7 +861,8 @@
 
 ## 2026-12-18 — Emergency Stop stale-editor protection
 
-- Emergency Stop changes now carry the exact persisted boolean state loaded by the dashboard. The backend compares it and writes the new state under `OUTBOUND_EFFECT_LOCK`, preventing an older dashboard from clearing or reactivating a newer operator decision; stale requests receive HTTP 409 before mutation.\n- If the status read fails, the client invalidates its baseline and disables the mutation control until a successful refresh. Conflict handling reloads the canonical state. Cache key advanced to `20261218-221`. Static source review only; mixed-version clients, concurrent outbound-effect stress and operator acceptance remain deferred.
+- Emergency Stop changes now carry the exact persisted boolean state loaded by the dashboard. The backend compares it and writes the new state under `OUTBOUND_EFFECT_LOCK`, preventing an older dashboard from clearing or reactivating a newer operator decision; stale requests receive HTTP 409 before mutation.
+- If the status read fails, the client invalidates its baseline and disables the mutation control until a successful refresh. Conflict handling reloads the canonical state. Cache key advanced to `20261218-221`. Static source review only; mixed-version clients, concurrent outbound-effect stress and operator acceptance remain deferred.
 
 ## 2026-12-18 — Offline Test Mode stale-editor protection
 
@@ -916,27 +919,39 @@
 
 ## 2026-12-18 — Inference apply outcome reconciliation
 
-- The llama.cpp apply workflow now tracks request submission separately from acknowledgement, validates the returned desired/applied snapshots and always reads back canonical hardware state after a submitted operation.\n- Distinguishes acknowledged and canonically applied, acknowledged but still pending, unacknowledged but canonically applied, still pending/uncertain, and unavailable read-back. A successful response alone is no longer presented as proof of current service health, and a lost response is not treated as definite failure.\n- Bumped the dashboard asset cache key to `20261218-212`. Static source review only; host recreation failures, long-running operations, concurrent desired-setting changes and operator acceptance remain deferred.
+- The llama.cpp apply workflow now tracks request submission separately from acknowledgement, validates the returned desired/applied snapshots and always reads back canonical hardware state after a submitted operation.
+- Distinguishes acknowledged and canonically applied, acknowledged but still pending, unacknowledged but canonically applied, still pending/uncertain, and unavailable read-back. A successful response alone is no longer presented as proof of current service health, and a lost response is not treated as definite failure.
+- Bumped the dashboard asset cache key to `20261218-212`. Static source review only; host recreation failures, long-running operations, concurrent desired-setting changes and operator acceptance remain deferred.
 
 ## 2026-12-18 — Per-model inference override mutation recovery
 
-- Model-specific override saves and resets now track request submission separately from acknowledgement. Uncertain submitted outcomes read back the canonical active-model snapshot and validate both model identity and the complete supported numeric override set.\n- Matching read-back reconciles a lost acknowledgement; differing canonical values update the saved baseline while preserving the editor draft. Failed read-back invalidates the baseline and blocks another save/reset until refresh. Reset recovery no longer silently clears the editor draft.\n- Bumped the model-manager asset cache key to `20261218-14`. Static source review only; response-loss, concurrent model selection and live inference acceptance remain deferred.
+- Model-specific override saves and resets now track request submission separately from acknowledgement. Uncertain submitted outcomes read back the canonical active-model snapshot and validate both model identity and the complete supported numeric override set.
+- Matching read-back reconciles a lost acknowledgement; differing canonical values update the saved baseline while preserving the editor draft. Failed read-back invalidates the baseline and blocks another save/reset until refresh. Reset recovery no longer silently clears the editor draft.
+- Bumped the model-manager asset cache key to `20261218-14`. Static source review only; response-loss, concurrent model selection and live inference acceptance remain deferred.
 
 ## 2026-12-18 — OBS password-clear outcome reconciliation
 
-- Track password-clear submission and acknowledgement separately, including failures during the subsequent OBS reconciliation step.\n- On an uncertain submitted clear, read canonical OBS status and distinguish a remaining dashboard credential from a cleared dashboard credential with an environment fallback, or no configured password.\n- Unknown password sources and failed read-back remain explicitly uncertain; environment fallback is never misreported as a failed dashboard-password clear. Cache key advanced to `20261218-211`. Static source review only; lost responses, credential-source changes and OBS operator acceptance remain deferred.
+- Track password-clear submission and acknowledgement separately, including failures during the subsequent OBS reconciliation step.
+- On an uncertain submitted clear, read canonical OBS status and distinguish a remaining dashboard credential from a cleared dashboard credential with an environment fallback, or no configured password.
+- Unknown password sources and failed read-back remain explicitly uncertain; environment fallback is never misreported as a failed dashboard-password clear. Cache key advanced to `20261218-211`. Static source review only; lost responses, credential-source changes and OBS operator acceptance remain deferred.
 
 ## 2026-12-18 — OBS endpoint and credential partial-save recovery
 
-- Track host/port and password submission independently from successful acknowledgements, so a lost response is not reported as proof that no changes were saved.\n- On uncertain submitted outcomes, read back canonical OBS status, update the saved baseline without replacing current editor values, and compare the endpoint against the submitted host/port.\n- Explicitly avoid claiming that a password matches the newly submitted secret: the status API exposes only whether a credential is configured. Failed read-back remains unknown and blocks blind retry guidance.\n- Cache key advanced to `20261218-210`. Static source review only; lost responses, partial multi-request saves, credential rotation and OBS operator acceptance remain deferred.
+- Track host/port and password submission independently from successful acknowledgements, so a lost response is not reported as proof that no changes were saved.
+- On uncertain submitted outcomes, read back canonical OBS status, update the saved baseline without replacing current editor values, and compare the endpoint against the submitted host/port.
+- Explicitly avoid claiming that a password matches the newly submitted secret: the status API exposes only whether a credential is configured. Failed read-back remains unknown and blocks blind retry guidance.
+- Cache key advanced to `20261218-210`. Static source review only; lost responses, partial multi-request saves, credential rotation and OBS operator acceptance remain deferred.
 
 ## 2026-12-18 — Dashboard inference GPU health attention
 
-- Compare configured llama.cpp GPU assignments with the live host inventory and surface selected devices that are no longer detected.\n- Surface stale, unavailable and error GPU telemetry; selected inference devices receive warning-level attention while monitor-only devices remain informational. Existing CPU/memory health attention is unchanged. Cache key advanced to `20261218-209`. Static source review only; device hot-plug, telemetry-provider failure modes and operator acceptance remain deferred.
+- Compare configured llama.cpp GPU assignments with the live host inventory and surface selected devices that are no longer detected.
+- Surface stale, unavailable and error GPU telemetry; selected inference devices receive warning-level attention while monitor-only devices remain informational. Existing CPU/memory health attention is unchanged. Cache key advanced to `20261218-209`. Static source review only; device hot-plug, telemetry-provider failure modes and operator acceptance remain deferred.
 
 ## 2026-12-18 — Live dashboard freshness and response ordering
 
-- Require a valid server capture timestamp before rendering a dashboard snapshot; missing timestamps are no longer disguised as a fresh browser-time update.\n- Sequence overlapping refreshes and ignore out-of-order/older snapshots so a slower request cannot roll dashboard state backwards.\n- Show snapshot age, mark snapshots older than 60 seconds stale, and retain the last successful capture time when refresh fails. Cache key advanced to `20261218-208`. Static source review only; clock skew, overlapping requests, stale-snapshot presentation and operator acceptance remain deferred.
+- Require a valid server capture timestamp before rendering a dashboard snapshot; missing timestamps are no longer disguised as a fresh browser-time update.
+- Sequence overlapping refreshes and ignore out-of-order/older snapshots so a slower request cannot roll dashboard state backwards.
+- Show snapshot age, mark snapshots older than 60 seconds stale, and retain the last successful capture time when refresh fails. Cache key advanced to `20261218-208`. Static source review only; clock skew, overlapping requests, stale-snapshot presentation and operator acceptance remain deferred.
 
 ## 2026-12-18 — Backup restore conflict feedback
 
@@ -946,15 +961,22 @@
 
 ## 2026-12-18 — Aggregate analytics preference recovery
 
-- Analytics report refresh now requires the server's canonical `enabled` flag to be a boolean; malformed or incomplete responses cannot silently reset the saved preference to disabled.\n- If a submitted preference save receives an uncertain acknowledgement, the dashboard automatically refreshes analytics and compares the canonical saved value with the submitted choice. It reports a match, mismatch or unresolved outcome, and keeps the saved baseline unknown when read-back fails.\n- Existing analytics history deletion and its separate confirmation flow are unchanged. Cache key advanced to `20261218-206`. Static source review only; response-loss, malformed responses, concurrent settings changes and privacy/operator acceptance remain deferred.
+- Analytics report refresh now requires the server's canonical `enabled` flag to be a boolean; malformed or incomplete responses cannot silently reset the saved preference to disabled.
+- If a submitted preference save receives an uncertain acknowledgement, the dashboard automatically refreshes analytics and compares the canonical saved value with the submitted choice. It reports a match, mismatch or unresolved outcome, and keeps the saved baseline unknown when read-back fails.
+- Existing analytics history deletion and its separate confirmation flow are unchanged. Cache key advanced to `20261218-206`. Static source review only; response-loss, malformed responses, concurrent settings changes and privacy/operator acceptance remain deferred.
 
 ## 2026-12-18 — Automatic-backup schedule reconciliation preserves drafts
 
-- Uncertain submitted schedule saves now compare canonical read-back with the submitted enabled/interval/retention values while preserving the operator's current editor contents.\n- The canonical response becomes the saved baseline, so edits made during the request remain visible as unsaved changes. Failed read-back continues to invalidate the baseline and lock further saves until refresh.\n- Saved schedule state is not presented as evidence that an automatic backup has run. Cache key advanced to `20261218-205`. Static source review only; response-loss, concurrent edits and scheduled execution/operator acceptance remain deferred.
+- Uncertain submitted schedule saves now compare canonical read-back with the submitted enabled/interval/retention values while preserving the operator's current editor contents.
+- The canonical response becomes the saved baseline, so edits made during the request remain visible as unsaved changes. Failed read-back continues to invalidate the baseline and lock further saves until refresh.
+- Saved schedule state is not presented as evidence that an automatic backup has run. Cache key advanced to `20261218-205`. Static source review only; response-loss, concurrent edits and scheduled execution/operator acceptance remain deferred.
 
 ## 2026-12-18 — Central permissions save reconciliation
 
-- Central permission saves now distinguish pre-submission failures from uncertain outcomes after submission.\n- Uncertain outcomes read back and validate the canonical permission snapshot, compare all six submitted switches, and update the saved baseline without overwriting current editor values.\n- Failed read-back invalidates the baseline and keeps further saves disabled until a successful permissions refresh. Offline Test Mode and Emergency Stop remain separate safety gates.\n- Cache key advanced to `20261218-204`. Static source review only; response-loss, concurrent permission changes and operator acceptance remain deferred.
+- Central permission saves now distinguish pre-submission failures from uncertain outcomes after submission.
+- Uncertain outcomes read back and validate the canonical permission snapshot, compare all six submitted switches, and update the saved baseline without overwriting current editor values.
+- Failed read-back invalidates the baseline and keeps further saves disabled until a successful permissions refresh. Offline Test Mode and Emergency Stop remain separate safety gates.
+- Cache key advanced to `20261218-204`. Static source review only; response-loss, concurrent permission changes and operator acceptance remain deferred.
 
 ## 2026-12-18 — Effective Streamer.bot endpoint runtime comparison
 
@@ -1016,7 +1038,9 @@
 - Disabled save and execution when canonical saved state cannot be verified; action execution now checks the saved allowlist rather than pending editor changes.
 - Kept the global permission gate and explicit action confirmation unchanged. Static source review only; live acceptance remains deferred.
 
-- V1.2: Advanced settings bulk saves now distinguish pre-submit failures from uncertain submitted outcomes, require exact changed/reset acknowledgements, and reconcile against the canonical settings inventory. Read-back validates changed values and unset runtime-default resets, updates the saved baseline without overwriting editor drafts, and blocks further saves when the baseline cannot be verified. Cache key advanced to `20261218-193`. Static source review only; no tests, builds or browser checks run.\n- V1.2: Hardware/inference settings saves now validate the server acknowledgement, reconcile uncertain submitted outcomes against canonical desired/applied hardware state, compare the complete submitted configuration, and block further save/apply actions when read-back cannot establish a trusted baseline. The separate confirmed llama.cpp apply/restart step remains unchanged. Cache key advanced to `20261218-192`. Static source review only; no tests, builds or browser checks run.\n- V1.2: Character-guidance and viewer-memory-retention editors now reconcile uncertain submitted saves by reading back canonical settings, preserving editor drafts and keeping saved-state baselines unknown when read-back fails.
+- V1.2: Advanced settings bulk saves now distinguish pre-submit failures from uncertain submitted outcomes, require exact changed/reset acknowledgements, and reconcile against the canonical settings inventory. Read-back validates changed values and unset runtime-default resets, updates the saved baseline without overwriting editor drafts, and blocks further saves when the baseline cannot be verified. Cache key advanced to `20261218-193`. Static source review only; no tests, builds or browser checks run.
+- V1.2: Hardware/inference settings saves now validate the server acknowledgement, reconcile uncertain submitted outcomes against canonical desired/applied hardware state, compare the complete submitted configuration, and block further save/apply actions when read-back cannot establish a trusted baseline. The separate confirmed llama.cpp apply/restart step remains unchanged. Cache key advanced to `20261218-192`. Static source review only; no tests, builds or browser checks run.
+- V1.2: Character-guidance and viewer-memory-retention editors now reconcile uncertain submitted saves by reading back canonical settings, preserving editor drafts and keeping saved-state baselines unknown when read-back fails.
 
 - V1.2: Configuration overview now compares the currently running chatbot's captured startup values for Streamer.bot login, WebSocket URL and event subscriptions against saved settings, identifies exact restart-pending keys, and distinguishes stopped or unavailable runtime snapshots. No automatic restart is triggered. Broader applied-state coverage remains open.
 
@@ -1072,11 +1096,15 @@
 
 ## December 18, 2026 — V1.2 proactive safeguard setting guidance
 
-- Clarified that the proactive quiet period suppresses unsolicited messages but does not silence direct chat replies or event reactions.\n- Clarified that proactive cooldown sets minimum spacing between proactive messages and is distinct from per-event reaction cooldowns.\n- No timing or delivery behaviour changed. Static source review only; rendered guidance and runtime timing validation remain deferred.
+- Clarified that the proactive quiet period suppresses unsolicited messages but does not silence direct chat replies or event reactions.
+- Clarified that proactive cooldown sets minimum spacing between proactive messages and is distinct from per-event reaction cooldowns.
+- No timing or delivery behaviour changed. Static source review only; rendered guidance and runtime timing validation remain deferred.
 
 ## December 18, 2026 — V1.2 automatic-backup default guidance
 
-- Explained daily backups with 14 scheduled copies retained as a practical starting point for many small, regularly changing setups, with trade-offs for more frequent changes and limited storage.\n- Clarified that the recommendation is not universal and manual backups remain separate from scheduled retention.\n- No scheduler or retention behaviour changed. Static source review only; rendered guidance and storage/retention behaviour validation remain deferred.
+- Explained daily backups with 14 scheduled copies retained as a practical starting point for many small, regularly changing setups, with trade-offs for more frequent changes and limited storage.
+- Clarified that the recommendation is not universal and manual backups remain separate from scheduled retention.
+- No scheduler or retention behaviour changed. Static source review only; rendered guidance and storage/retention behaviour validation remain deferred.
 
 ## December 18, 2026 — V1.2 proactive-message limit guidance
 
@@ -1211,9 +1239,17 @@ December 18, 2026 V1.2 Offline Test Mode save reconciliation: distinguish failur
 
 - V1.2: clarified the saved-character library empty state with direct, accurate next-step guidance for creating a new saved character or importing a JSON profile. Reused the existing create/import actions; no alternate write path added. Updated the app.js cache key to `20261218-144`. Static source review only; validation remains deferred.
 
-## 2026-12-18 — Character version-history empty state\n- Clarify in the previous-version selector when no snapshots are available.\n- Explain that saving profile changes preserves the current saved profile in version history, consistent with backend snapshot-before-replacement behavior.\n- Dashboard app cache key advanced to `20261218-143`.\n- Static source review only; no tests, builds or browser checks.
+## 2026-12-18 — Character version-history empty state
+- Clarify in the previous-version selector when no snapshots are available.
+- Explain that saving profile changes preserves the current saved profile in version history, consistent with backend snapshot-before-replacement behavior.
+- Dashboard app cache key advanced to `20261218-143`.
+- Static source review only; no tests, builds or browser checks.
 
-## 2026-12-18 — Backup restore outcome clarity\n- Distinguish failures before the restore request from uncertain outcomes after submission.\n- On a lost/failed restore response, refresh the backup inventory and warn that the inventory cannot establish which application data is active; inspect active settings and runtime state before retrying.\n- Advanced the dashboard app cache key to `20261218-142`.\n- Static source review only; no tests, builds, browser checks or runtime restore validation.
+## 2026-12-18 — Backup restore outcome clarity
+- Distinguish failures before the restore request from uncertain outcomes after submission.
+- On a lost/failed restore response, refresh the backup inventory and warn that the inventory cannot establish which application data is active; inspect active settings and runtime state before retrying.
+- Advanced the dashboard app cache key to `20261218-142`.
+- Static source review only; no tests, builds, browser checks or runtime restore validation.
 
 ## Unreleased — V1.2 character recovery confirmation
 
@@ -1265,11 +1301,13 @@ December 18, 2026 V1.2 Offline Test Mode save reconciliation: distinguish failur
 
 ## Unreleased — V1.2 backup inspection lifecycle hardening
 
-- Backup inspection now shares the backup single-flight lifecycle with create/restore/refresh, disables conflicting controls and rejects overlapping invocations. Inspection payloads are validated before the UI reports verified contents.\n- Static source review only; backup API/concurrency validation remains deferred.
+- Backup inspection now shares the backup single-flight lifecycle with create/restore/refresh, disables conflicting controls and rejects overlapping invocations. Inspection payloads are validated before the UI reports verified contents.
+- Static source review only; backup API/concurrency validation remains deferred.
 
 ## Unreleased — V1.2 recursive configuration-transfer secret filtering
 
-- Configuration export now recursively redacts sensitive keys from every structured section, including nested character-profile and model-parameter data. Import rejects secret-bearing keys anywhere in the package, not only in settings.\n- Static source review only; configuration import/export and compatibility validation remain deferred.
+- Configuration export now recursively redacts sensitive keys from every structured section, including nested character-profile and model-parameter data. Import rejects secret-bearing keys anywhere in the package, not only in settings.
+- Static source review only; configuration import/export and compatibility validation remain deferred.
 
 ### Changed
 
@@ -1278,7 +1316,8 @@ December 18, 2026 V1.2 shared workspace typography and status treatment: aligned
 
 December 18, 2026 V1.2 configuration-import/backup-inspection coordination: the shared import preflight now treats an in-flight backup inspection as an active system operation. Import therefore cannot begin its safety-checkpoint/create sequence while an inspection holds the backup single-flight lock. This closes a gap where import was serialized against backup create/restore but not inspection. Frontend cache key advanced to `20261218-134`. Static source review only; import/backup concurrency acceptance remains deferred.
 
-\n
+
+
 ### December 18, 2026 — V1.2 settings-search keyboard shortcut roadmap reconciliation
 
 - Recorded completion of the discoverable `/` shortcut for global settings search. The hint is visible beside the search label and associated with the input; the handler avoids stealing keystrokes from editable controls, modified shortcuts and IME composition.
