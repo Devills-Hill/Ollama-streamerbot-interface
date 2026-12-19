@@ -787,6 +787,7 @@
   - [x] Provide apply timing for all 49 supported settings in the Advanced inventory, distinguishing next inference/event/message, runtime reconnect, model selection and other apply boundaries.
 - [x] Advanced inventory setting labels provide contextual tooltips combining purpose, impact, practical example and apply timing.
 - [ ] Extend contextual tooltips to every canonical editor and technical term outside the Advanced inventory.
+  - [x] The application network allowlist editor now exposes persistent, screen-reader-associated field guidance for CIDR line format, empty-list behaviour, the required current TCP peer, reverse-proxy address semantics and recovery-path precautions. This supplements the expanded policy guidance without changing allowlist validation or access enforcement.
   - [x] Advanced response-generation controls now expose persistent, screen-reader-associated help for temperature, Top P, Top K, repeat penalty, model-suitability context and maximum reply tokens. The descriptions distinguish suitability targets from live llama.cpp allocation and explain practical tuning trade-offs.
 - [x] Replace raw key-derived labels with human-readable names for all 48 supported settings in the Advanced inventory while retaining exact keys in the card detail for reference.
 - [ ] Add recommended defaults and explain what they optimise for; never imply recommendations are universal.
