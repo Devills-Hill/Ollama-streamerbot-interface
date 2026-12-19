@@ -986,6 +986,8 @@
 
 ## 4. Save, apply and runtime state clarity
 
+- [x] Implement the confirmed `/api/v1/hardware/apply` mutation endpoint: validate the exact confirmation phrase, serialize hardware saves and apply operations, reject no-op/stale apply requests, invoke only the fixed host-side llama.cpp apply bridge, and return canonical desired/applied read-back plus bounded host output. The dashboard's existing uncertain-outcome reconciliation now has a real backend contract; host apply and operational acceptance remain deferred.
+
 - [x] Offline Test Mode saves now compare the exact boolean baseline loaded by the editor under `SETTINGS_LOCK`; stale tabs receive HTTP 409 before mutation. The client refreshes the saved baseline after conflict while preserving the operator's pending choice. Other canonical editors remain under audit; mixed-version clients and operator acceptance remain deferred.
 - [x] Emergency Stop transitions now compare the persisted baseline and write under `OUTBOUND_EFFECT_LOCK`; stale dashboards cannot reverse a newer stop decision. An unavailable baseline disables mutation until status is refreshed. Mixed-version clients and operational acceptance remain deferred.
 
