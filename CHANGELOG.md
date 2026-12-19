@@ -1,3 +1,7 @@
+## Unreleased — v1.2 viewer digest apply feedback
+
+- Viewer-digest pin, unpin, edit and delete operations now return shared apply metadata. The dashboard explains that curated excerpts affect the next inference context built for that viewer, without implying an in-progress inference changes or the chatbot restarts.
+
 - V1.2: Owner-pinned viewer conversation digest excerpts are now prioritized when building that viewer's next inference context, while retaining the existing bounded summary budget and chronological presentation.
 
 - V1.2: Owner-edited viewer-memory saves now return next-inference apply guidance. Shared feedback labels the setting Viewer memory and clarifies that notes are available when building the next inference for that viewer, without implying a chatbot restart.
