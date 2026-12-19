@@ -2982,13 +2982,25 @@ $("profile-create-template").onclick=async()=>{
  const name=$("profile-template").value;if(!name){announceStatus("profiles-status","Choose a built-in template first.");return}
  if(profileEditorDirty()&&!await confirmProfileEditorDiscard("Create a profile from this template"))return;
  setProfileOperationBusy(true);
+ let createSubmitted=false,creationConfirmed=false;
  try{
-  const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"template",name})});
+  const createPromise=api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"template",name})});
+  createSubmitted=true;
+  const result=await createPromise;
   if(!result?.profile?.id)throw new Error("The server did not confirm the template profile.");
+  creationConfirmed=true;
   profileEditorSelectedId=result.profile.id;await refreshProfiles({discard:true});$("profile-select").value=result.profile.id;
   if(!await loadSelectedProfile({discard:true}))throw new Error("The template was created, but its saved contents could not be loaded.");
   announceStatus("profiles-status","Created saved profile from "+name+". Review it; it has not been applied.");
- }catch(error){announceStatus("profiles-status","Could not create template: "+error.message)}
+ }catch(error){
+  createSubmitted=createSubmitted||error.requestSubmitted===true;
+  if(creationConfirmed){
+   announceStatus("profiles-status","The saved profile was created, but a follow-up refresh/load failed: "+error.message+" Refresh the profile list before retrying; the profile has not been applied.");
+  }else if(createSubmitted){
+   const refreshed=await refreshProfiles({discard:true});
+   announceStatus("profiles-status","Template creation outcome is uncertain: "+error.message+(refreshed?" The saved-profile inventory was refreshed; inspect it for the new template before retrying.":" The saved-profile inventory could not be refreshed; do not assume creation failed or retry until you can inspect it."));
+  }else announceStatus("profiles-status","Could not create template; no creation request was submitted: "+error.message);
+ }
  finally{setProfileOperationBusy(false)}
 };
 let setupOverview=null;
