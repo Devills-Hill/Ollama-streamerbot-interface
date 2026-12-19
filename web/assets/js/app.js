@@ -3431,11 +3431,11 @@ $("profile-create").onclick=async()=>{
  setProfileOperationBusy(true);
  let requestSubmitted=false,createdId="",operationError="";
  try{
-  requestSubmitted=true;
   const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"create",name:$("profile-name").value})});
+  requestSubmitted=true;
   if(!result?.profile?.id)throw new Error("The server did not confirm the new profile ID.");
   createdId=result.profile.id;
- }catch(error){operationError=error.message}
+ }catch(error){requestSubmitted=requestSubmitted||error.requestSubmitted===true;operationError=error.message}
  finally{setProfileOperationBusy(false)}
  if(!requestSubmitted){announceStatus("profiles-status","Profile creation was not submitted: "+operationError+" No create request was sent.");return}
  if(!createdId){
@@ -3460,11 +3460,11 @@ $("profile-update").onclick=async()=>{
  let requestSubmitted=false,updateConfirmed=false,updateError="";
  try{
   const expectedUpdatedAt=profileRevisions.get(id);if(!expectedUpdatedAt)throw new Error("The selected profile revision is unavailable. Refresh the profile list before updating.");
-  requestSubmitted=true;
   const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"update",profile_id:id,name:$("profile-name").value,expected_updated_at:expectedUpdatedAt})});
+  requestSubmitted=true;
   if(!result?.profile||result.profile.id!==id)throw new Error("The server did not confirm the selected profile update.");
   updateConfirmed=true;
- }catch(error){updateError=error.message}
+ }catch(error){requestSubmitted=requestSubmitted||error.requestSubmitted===true;updateError=error.message}
  finally{setProfileOperationBusy(false)}
  if(!requestSubmitted){announceStatus("profiles-status","Profile update was not submitted: "+updateError+" No update request was sent.");return}
  if(!updateConfirmed){
@@ -3489,11 +3489,11 @@ $("profile-duplicate").onclick=async()=>{
  let requestSubmitted=false,duplicateId="",operationError="";
  try{
   const expectedUpdatedAt=profileRevisions.get(id);if(!expectedUpdatedAt)throw new Error("The selected source profile revision is unavailable. Refresh the profile list before duplicating.");
-  requestSubmitted=true;
   const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"duplicate",profile_id:id,name:$("profile-name").value,expected_updated_at:expectedUpdatedAt})});
+  requestSubmitted=true;
   if(!result?.profile?.id)throw new Error("The server did not confirm the duplicated profile ID.");
   duplicateId=result.profile.id;
- }catch(error){operationError=error.message}
+ }catch(error){requestSubmitted=requestSubmitted||error.requestSubmitted===true;operationError=error.message}
  finally{setProfileOperationBusy(false)}
  if(!requestSubmitted){announceStatus("profiles-status","Profile duplication was not submitted: "+operationError+" No duplicate request was sent.");return}
  if(!duplicateId){
