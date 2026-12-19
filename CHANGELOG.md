@@ -1,3 +1,9 @@
+## 2026-12-19 — V1.2 backup inventory recovery-point empty state
+
+- Added a distinct heading to the empty verified-backup inventory and clarified that application settings, viewer memory and conversation continuity are protected while model files remain separate.
+- Associated the create-backup action with the stable explanatory text rather than the transient live-status message. Existing backup creation, verification and status announcements are unchanged.
+- Static source review only; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ## 2026-12-19 — V1.2 analytics empty-state accuracy and accessibility
 
 - Gave the no-aggregate-activity state a clear heading and explanatory paragraph, and kept its enable action outside ARIA live-status semantics; the existing analytics status announcement remains the feedback channel.
