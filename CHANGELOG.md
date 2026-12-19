@@ -1,3 +1,11 @@
+## 2026-12-19 — V1.2 nested backup-restore curation
+
+- Kept backup creation, inventory and verified inspection in Basic mode.
+- Moved dynamically rendered restore actions into Advanced mode because restoring replaces current application settings, viewer memory and conversation continuity data.
+- Added Basic-mode guidance describing the destructive scope, stopped-runtime requirement and verified safety-checkpoint workflow.
+- Dynamic restore controls initialize from the current mode and continue to follow later Basic/Advanced switches; restore backend behaviour and existing safeguards are unchanged.
+- Static source review only; no tests, builds, browser checks, deployments or GitHub Actions used.
+
 ## 2026-12-19 — V1.2 stream-context clearing safety and outcome reporting
 
 - Kept the temporary-context clear control in Basic mode as an operational recovery action, but added explicit confirmation because its actual scope includes permanent removal of the persisted channel transcript and channel digest and invalidation of queued/in-flight replies using the old context.
