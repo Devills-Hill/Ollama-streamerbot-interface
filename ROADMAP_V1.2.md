@@ -1262,3 +1262,6 @@
 
 > December 19, 2026 V1.2 viewer-facts empty-state syntax correction: fixed a missing statement separator between the empty-state message assignment and its append operation. The malformed statement prevented the dashboard application script from parsing, so the viewer-facts panel could not be reached and the wider app script was at risk of failing to load. The empty-state wording and provenance behaviour are unchanged. Static source inspection only; no build or browser validation was run.
 
+
+
+> December 19, 2026 V1.2 character workflow request-submission boundaries: active-profile save, saved Character Library create/update/load/delete/import, default-profile reset and version restore now distinguish pre-submission failures from dispatched requests with uncertain responses. Each path uses the shared API helper's `error.requestSubmitted` metadata and only advances its local submitted marker after the fetch promise has been created; uncertain outcomes continue through the existing conflict/read-back reconciliation and draft-preservation paths. Static source review only; failure-injection, browser and live-service acceptance remain outstanding. Dashboard cache key advanced to `20261219-87`.
