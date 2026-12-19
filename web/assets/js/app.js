@@ -198,10 +198,22 @@ function showWorkspacePanel(target){
   sessionStorage.setItem("nr5-active-workspace-panel-"+tab,target.id);
   void loadCanonicalSettingGuidance();
 }
+function focusWorkspaceHeading(target){
+  if(!target||target.hidden)return;
+  const heading=target.dataset.tabSection==="system"
+    ?document.querySelector("#system-page-intro h2")
+    :(target.querySelector(":scope > h2")||target.querySelector("h2"));
+  if(!heading)return;
+  if(!heading.hasAttribute("tabindex"))heading.setAttribute("tabindex","-1");
+  heading.focus({preventScroll:true});
+  target.scrollIntoView({block:"start",behavior:"auto"});
+}
 function activateWorkspacePanel(id){
   const target=document.getElementById(id);
   if(!target||!target.hasAttribute("data-workspace-panel"))return;
-  return activateTab(target.dataset.tabSection,id);
+  const activated=activateTab(target.dataset.tabSection,id);
+  if(activated!==false)focusWorkspaceHeading(target);
+  return activated;
 }
 let acknowledgedNavigationDraftSignature="";
 document.addEventListener("input",()=>{acknowledgedNavigationDraftSignature=""});
@@ -254,7 +266,12 @@ document.addEventListener("click",event=>{
  const tabButton=event.target.closest("[data-tab-button]");
  if(tabButton){
   event.preventDefault();
-  activateTab(tabButton.dataset.tabButton);
+  const activated=activateTab(tabButton.dataset.tabButton);
+  if(activated!==false){
+   const activeTab=tabButton.dataset.tabButton;
+   const panelId=sessionStorage.getItem("nr5-active-workspace-panel-"+activeTab);
+   focusWorkspaceHeading(document.getElementById(panelId));
+  }
  }
 });
 
