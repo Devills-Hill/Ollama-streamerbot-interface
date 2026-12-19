@@ -1765,6 +1765,10 @@ $("save-streamerbot-event-settings").onclick=async()=>{
   if(changedEditorKeys.includes("stream-events-json"))applyNotes.push("Event subscriptions take effect after the Streamer.bot runtime reconnects.");
   if(changedEditorKeys.some(key=>["event-response-events-json","event-reaction-guidance-json","event-reaction-cooldowns-json"].includes(key)))applyNotes.push("Reaction choices, instructions and cooldowns take effect on the next matching event.");
   acceptStreamEventSettings(submitted);
+  // Every key in this successful bulk mutation is now explicitly persisted.
+  // Advance the concurrency baseline with the exact submitted snapshot so a
+  // later save from this editor does not conflict with its own previous save.
+  savedStreamEventExpectedValues=Object.fromEntries(Object.entries(changes).map(([key,value])=>[key,{is_set:true,value}]));
   const newerEventEdits=currentStreamEventSettings()!==submitted;
   updateStreamEventSaveState("Event settings saved. "+(applyNotes.length?applyNotes.join(" "):"No apply timing changed.")+(newerEventEdits?" Newer edits remain unsaved; review and save them separately.":""));
  }catch(error){
@@ -1810,6 +1814,8 @@ $("save-stream-behaviour").onclick=async()=>{
   if(changedBehaviourKeys.some(key=>["deduplicate_events","event_dedup_window_seconds","stream_memory_max_topics"].includes(key)))applyNotes.push("Event deduplication and temporary topic limits take effect when the next matching event or queue operation is processed.");
   if(changedBehaviourKeys.some(key=>["proactive_quiet_period_seconds","proactive_cooldown_seconds","proactive_max_per_hour"].includes(key)))applyNotes.push("Proactive limits take effect at the next proactive-message eligibility check.");
   acceptStreamBehaviourSettings(submitted);
+  // Keep the expected_values snapshot in step with the just-confirmed save.
+  savedStreamBehaviourExpectedValues=Object.fromEntries(Object.entries(snapshot).map(([key,value])=>[key,{is_set:true,value}]));
   const newerBehaviourEdits=currentStreamBehaviourSettings()!==submitted;
   updateStreamBehaviourSaveState("Stream safeguards and proactive limits saved. "+(applyNotes.length?applyNotes.join(" "):"No apply timing changed.")+(newerBehaviourEdits?" Newer edits remain unsaved; review and save them separately." : ""));
  }catch(error){
