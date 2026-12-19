@@ -1840,3 +1840,5 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 19, 2026
 - Added contextual tooltips to the OBS connection editor's refresh, save and test actions. They now explain unsaved-change protection, blank-password keep semantics, what is persisted, and that connection testing uses current editor values without saving or proving every stream workflow. Static markup review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
+- Implemented the previously missing `POST /api/v1/hardware/apply` backend route used by the dashboard. It now enforces the explicit confirmation phrase, serializes hardware saves against apply operations, refuses redundant applies when desired settings already match the applied profile, invokes only the restricted host-side llama.cpp apply bridge, and returns canonical desired/applied state for the UI's read-back reconciliation. Static route/lock/response review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
