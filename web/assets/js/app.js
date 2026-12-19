@@ -2676,9 +2676,9 @@ $("config-apply").onclick=async()=>{
    ["Advanced settings inventory",()=>refreshAdvancedSettings({allowPending:true})],
    ["Configuration overview",()=>refreshConfigurationOverview()]
   ];
-  const settingsReload=await Promise.allSettled([Promise.resolve().then(()=>loadSettings())]);
+  const [settingsReload,runtimeReload]=await Promise.allSettled([Promise.resolve().then(()=>loadSettings()),Promise.resolve().then(()=>refreshRuntime())]);
   const settled=await Promise.allSettled(reconciliation.map(([,refresh])=>Promise.resolve().then(refresh)));
-  const failed=[...(settingsReload[0].status!=="fulfilled"?["Global settings"]:[]),...reconciliation.filter(([,],index)=>settled[index].status!=="fulfilled"||settled[index].value!==true).map(([label])=>label)];
+  const failed=[...(settingsReload.status!=="fulfilled"?["Global settings"]:[]),...(runtimeReload.status!=="fulfilled"||runtimeReload.value!==true?["Runtime status"]:[]),...reconciliation.filter(([,],index)=>settled[index].status!=="fulfilled"||settled[index].value!==true).map(([label])=>label)];
   if(failed.length){
    announceStatus("config-transfer-status","Configuration imported successfully, but some editor refreshes could not be confirmed: "+failed.join(", ")+". The import was not rolled back. Use each listed editor's Refresh control to reconcile its displayed values before further edits. Review diagnostics and any separately required restart.");
   }else{
@@ -2709,9 +2709,9 @@ $("config-apply").onclick=async()=>{
       ["Advanced settings inventory",()=>refreshAdvancedSettings({allowPending:true})],
       ["Configuration overview",()=>refreshConfigurationOverview()]
      ];
-     const settingsReload=await Promise.allSettled([Promise.resolve().then(()=>loadSettings())]);
+     const [settingsReload,runtimeReload]=await Promise.allSettled([Promise.resolve().then(()=>loadSettings()),Promise.resolve().then(()=>refreshRuntime())]);
      const settled=await Promise.allSettled(reconciliation.map(([,refresh])=>Promise.resolve().then(refresh)));
-     const refreshFailed=[...(settingsReload[0].status!=="fulfilled"?["global settings"]:[]),...reconciliation.filter(([,],index)=>settled[index].status!=="fulfilled"||settled[index].value!==true).map(([label])=>label)];
+     const refreshFailed=[...(settingsReload.status!=="fulfilled"?["global settings"]:[]),...(runtimeReload.status!=="fulfilled"||runtimeReload.value!==true?["runtime status"]:[]),...reconciliation.filter(([,],index)=>settled[index].status!=="fulfilled"||settled[index].value!==true).map(([label])=>label)];
      announceStatus("config-transfer-status","The submitted import response was lost, but canonical read-back now matches the package across settings, hardware, character profile and per-model parameters. The imported state is reconciled, but the safety-checkpoint filename and transaction acknowledgement are unavailable. "+(refreshFailed.length?"Some editor refreshes remain unconfirmed: "+refreshFailed.join(", ")+".":"Editor refreshes were confirmed.")+" Inspect backup history before any retry; review separately required manual apply/restarts.");
     }
    }catch(reconcileError){
