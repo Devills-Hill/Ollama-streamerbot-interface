@@ -1,3 +1,7 @@
+## December 19, 2026 — V1.2 analytics refresh failure clarity
+
+- When an analytics period refresh fails after a prior successful load, the reporting-period selector now returns to the period represented by the still-visible report. The status message names that retained period and clarifies that CSV export uses the retained report, avoiding a misleading selector/report mismatch. The report data and export source remain unchanged; only failure-state presentation is corrected. Dashboard asset cache key advanced to `20261219-73`. Static source review only; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ## December 19, 2026 — V1.2 analytics reporting-window guidance
 
 - Added a concise, expandable explanation for choosing the aggregate analytics report period. The existing 14-day selection is described as a balanced routine-review starting point, with 7 days suggested for recent troubleshooting and 30 days for sparse activity or broader trends. The copy explicitly distinguishes the report window from collection and retention; no saved preference, collection policy or retention behaviour changed. Static source review only; no tests, builds, browser checks, deployments or GitHub Actions were run.
