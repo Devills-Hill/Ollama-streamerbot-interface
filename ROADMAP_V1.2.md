@@ -22,8 +22,10 @@
 > - [x] Rename the optional Streamer.bot command client and its regression test module to neutral filenames.
 > - [x] Rename the GPU-selection test module so it no longer implies a retired inference runtime.
 > - [x] Update operator documentation to use neutral command-client references and a neutral local checkout directory.
+> - [x] Correct the development guide's obsolete `ollama-example.py` command references to `streamerbot-command.py`, document the `%rawInput%` viewer-name expansion contract and use the neutral `localcast-ai` checkout path. Explicitly identify historical Compose volume names as compatibility identifiers rather than active inference dependencies.
 > - [x] Remove obsolete inference terminology from the V1.2 roadmap history; llama.cpp/GGUF remains the documented runtime.
 > - [ ] Complete a repository-wide case-insensitive search across source, tests, scripts, docs, examples, packaging and deployment files. Classify each match before changing it; do not mechanically rename compatibility identifiers.
+>   - [x] Inventory the current `develop` Git tree (188 tracked paths): no tracked filename or directory contains `ollama`. This is a path-level audit only; content search and compatibility classification remain open.
 > - [x] Move the shared settings module default to `~/.config/localcast-ai` and remove its unused legacy inference URL/GPU-selection fields. Keep `migrate-desktop.sh` reading `~/.config/ollama-streamerbot-interface/settings.json` as a one-time fallback source for existing desktop installations.
 > - [ ] Verify the one-time migration against representative historical settings files and confirm the legacy directory fallback remains usable before considering its retirement.
 > - [ ] Review Docker image/container identifiers and the GitHub repository slug separately. They remain compatibility identifiers; change them only with an explicit coordinated rename/migration plan and verified rollback instructions.
