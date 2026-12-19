@@ -1,3 +1,7 @@
+## December 19, 2026 — V1.2 analytics deletion report invalidation
+
+- After the analytics API confirms history deletion, the dashboard now immediately clears the previously loaded aggregate totals and daily detail and invalidates the report object used by CSV export before attempting the follow-up refresh. If the refresh fails, deleted data is no longer displayed or exportable as if it were current. When the deletion response is uncertain, the existing report remains available pending reconciliation rather than assuming deletion succeeded. No backend deletion semantics changed. Dashboard asset cache key advanced to `20261219-74`. Static source review only; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ## December 19, 2026 — V1.2 analytics refresh failure clarity
 
 - When an analytics period refresh fails after a prior successful load, the reporting-period selector now returns to the period represented by the still-visible report. The status message names that retained period and clarifies that CSV export uses the retained report, avoiding a misleading selector/report mismatch. The report data and export source remain unchanged; only failure-state presentation is corrected. Dashboard asset cache key advanced to `20261219-73`. Static source review only; no tests, builds, browser checks, deployments or GitHub Actions were run.
