@@ -3421,7 +3421,18 @@ class Handler(BaseHTTPRequestHandler):
                         return
                     viewers = update_viewer_memory(payload)
                 append_audit_event("viewer_memory_saved", {"viewer_id_hash": hashlib.sha256(payload["user_id"].encode()).hexdigest()[:16]})
-                self.send_json(200, {"saved": True, "viewers": viewers})
+                self.send_json(200, {
+                    "saved": True,
+                    "viewers": viewers,
+                    "apply_info": {
+                        "viewer_memory": {
+                            "mode": "next_inference",
+                            "description": "Saved viewer notes are available when the companion builds the next inference for that viewer. Saving notes does not restart the chatbot runtime.",
+                        }
+                    },
+                    "restart_required": [],
+                    "restart_dependency_services": {},
+                })
                 return
             if self.path == "/api/v1/character/continuity":
                 expected_keys = {"interests", "expected_interests"}
