@@ -1324,6 +1324,7 @@
 ## 12. Implementation sequence
 
 1. [ ] Complete navigation/information-architecture audit and define canonical ownership for every setting.
+   - [x] Corrected the Hardware & inference workspace panel's accessible tab association: its navigation destination is under Models, and the panel already uses `data-tab-section="models"`, but its `aria-labelledby` incorrectly pointed to `tab-system`. It now references `tab-models`, aligning the tabpanel's accessible relationship with its actual primary workspace. This is a targeted source correction; the broader navigation/ownership audit and interactive accessibility acceptance remain open.
 2. [ ] Implement Basic/Advanced mode and settings discovery/search improvements.
 3. [ ] Standardise setting help, save/apply states, unsaved-change warnings and reset behaviour.
 4. [ ] Redesign the overview dashboard around operational health and actionable attention items.
