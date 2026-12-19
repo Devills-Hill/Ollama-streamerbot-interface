@@ -1,3 +1,7 @@
+## Unreleased — v1.2 canonical-editor restart guidance
+
+- Closed the service-identification guidance item: every canonical settings workspace now receives the shared inventory-backed reference, which names the affected service for restart-dependent settings. This is guidance only; it does not restart services. Shared save/apply feedback coverage and operator acceptance remain open.
+
 ## Unreleased — v1.2 workspace selector semantics
 
 - Primary workspace controls now expose selected state through `aria-pressed`, matching their labelled toggle-group semantics. The selected state remains synchronised when navigating between workspaces.
