@@ -3454,7 +3454,7 @@ async function refreshSetup({afterMutation=false}={}){
    const title=document.createElement("strong");title.textContent=step.title+" · "+(stateLabels[state]||"Status: "+state);card.appendChild(title);
    const detail=document.createElement("p");detail.className="muted";detail.textContent=step.detail;card.appendChild(detail);
    const targetId=setupOwners[step.id],target=targetId?document.getElementById(targetId):null;
-   detail.id="setup-step-"+step.id+"-detail";const open=document.createElement("button");open.className="secondary";open.textContent=target?"Open relevant settings":"Open workspace";open.setAttribute("aria-describedby",detail.id);open.title="Open the settings related to "+step.title;
+   detail.id="setup-step-"+step.id+"-detail";const open=document.createElement("button");open.className="secondary";open.textContent=target?"Open relevant settings":"Open workspace";open.setAttribute("aria-label",(target?"Open relevant settings for setup step ":"Open workspace for setup step ")+step.title);open.setAttribute("aria-describedby",detail.id);open.title="Open the settings related to "+step.title;
    open.onclick=()=>target&&target.hasAttribute("data-workspace-panel")?activateWorkspacePanel(targetId):activateTab(step.tab);card.appendChild(open);
    (setupSecondaryOwners[step.id]||[]).forEach(([label,secondaryId])=>{const secondary=document.getElementById(secondaryId);if(!secondary)return;const link=document.createElement("button");link.className="secondary";link.textContent=label;link.title=label+" for setup step "+step.title;link.setAttribute("aria-label",label+" for setup step "+step.title);link.onclick=()=>activateWorkspacePanel(secondaryId);card.appendChild(link)});
    fragment.appendChild(card);
