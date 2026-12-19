@@ -1172,7 +1172,8 @@ $("action-settings-save").onclick=async()=>{
  if(actionSettingsSaveBusy||savedActionSettings===null||currentActionSettings()===savedActionSettings)return;
  const submitted=currentActionSettings(),snapshot=JSON.parse(submitted);let allowlist=[];
  try{allowlist=JSON.parse(snapshot.action_allowlist_json)}catch(error){updateActionSettingsSaveState("The action allowlist JSON is invalid: "+error.message);return}
- if(!Array.isArray(allowlist)||allowlist.some(id=>typeof id!=="string"||!id.trim())){updateActionSettingsSaveState("The action allowlist must contain only non-empty action IDs.");return}
+ const serializedAllowlist=JSON.stringify(allowlist);
+ if(!Array.isArray(allowlist)||allowlist.length>100||serializedAllowlist.length>4000||allowlist.some(id=>typeof id!=="string"||!id||id.length>128)||new Set(allowlist).size!==allowlist.length){updateActionSettingsSaveState("The action allowlist must be a unique list of up to 100 exact, non-empty action IDs (128 characters maximum each; 4000 characters total).");return}
  if(!Number.isInteger(snapshot.action_cooldown_seconds)||snapshot.action_cooldown_seconds<1||snapshot.action_cooldown_seconds>3600){updateActionSettingsSaveState("Action cooldown must be a whole number from 1 to 3600 seconds.");return}
  actionSettingsSaveBusy=true;updateActionSettingsSaveState("Saving action allowlist and cooldown settings…");
  let saveError=null,saveRequestSubmitted=false;
