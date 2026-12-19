@@ -1,3 +1,7 @@
+## Unreleased — v1.2 safety configuration starting points
+
+- Added contextual, non-universal starting-point guidance for stream deduplication, temporary topic memory and proactive rate limits; guarded Streamer.bot action allowlisting and cooldowns; and central outbound permissions. The guidance recommends conservative, incremental opt-in and explains the relevant safety dependencies without changing configuration defaults.
+
 ## Unreleased — v1.2 read-only request feedback isolation follow-up
 
 - Applied the explicit feedback opt-out consistently to both successful and failed read-only POST requests. Local preview/test/export errors remain owned by their workspace instead of producing global save-failure wording.
