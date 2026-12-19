@@ -3239,7 +3239,8 @@ async function refreshPromptDrafts(){
   if(emptyState){emptyState.hidden=result.drafts.length>0;emptyState.replaceChildren();if(!result.drafts.length){const message=document.createElement("p");message.className="muted";message.textContent="No saved prompt drafts yet. Enter a draft name, edit Candidate A, optionally preview it locally, then choose Save A as draft. Saving creates a reusable draft only; it does not change the active personality or send anything to chat.";const focus=document.createElement("button");focus.type="button";focus.className="secondary";focus.textContent="Name your first draft";focus.setAttribute("aria-describedby","prompt-drafts-empty-state");focus.addEventListener("click",()=> $("prompt-draft-name")?.focus());emptyState.append(message,focus)}}
   updatePromptLabEditState();
   announceStatus("prompt-status",result.drafts.length?result.drafts.length+" saved prompt draft(s).":"No saved prompt drafts yet. Name a draft and save Candidate A to create the first reusable draft.");
- }catch(error){announceStatus("prompt-status","Could not refresh prompt drafts: "+error.message+" The previous draft list and selection remain displayed.")}
+  return true;
+ }catch(error){announceStatus("prompt-status","Could not refresh prompt drafts: "+error.message+" The previous draft list and selection remain displayed.");return false}
 }
 function promptLabOverrides(instructions){
  return {
@@ -3298,8 +3299,20 @@ $("prompt-compare").onclick=async()=>{
 $("prompt-save").onclick=async()=>{
  await runPromptDraftMutation(async()=>{
  const submittedLabState=currentPromptLabState(),submittedName=$("prompt-draft-name").value,overrides=promptLabOverrides($("prompt-a").value);
- try{const result=await api("/api/v1/prompt-drafts",{method:"POST",body:JSON.stringify({action:"create",name:submittedName,overrides})});$("prompt-draft-select").value=result.draft.id;acceptPromptLabState(submittedLabState);announceStatus("prompt-status",currentPromptLabState()===submittedLabState?"Prompt draft saved.":"Prompt draft saved from the submitted snapshot. Edits made while saving remain unsaved.");await refreshPromptDrafts()}
- catch(error){announceStatus("prompt-status","Could not save prompt draft: "+error.message)}
+ let requestSubmitted=false;
+ try{
+  const createPromise=api("/api/v1/prompt-drafts",{method:"POST",body:JSON.stringify({action:"create",name:submittedName,overrides})});
+  requestSubmitted=true;
+  const result=await createPromise;
+  if(!result?.draft?.id)throw new Error("The server did not confirm the created draft ID.");
+  $("prompt-draft-select").value=result.draft.id;acceptPromptLabState(submittedLabState);
+  const refreshed=await refreshPromptDrafts();
+  announceStatus("prompt-status",(currentPromptLabState()===submittedLabState?"Prompt draft saved.":"Prompt draft saved from the submitted snapshot. Edits made while saving remain unsaved.")+(refreshed?"":" The saved-draft list could not be refreshed; refresh it before continuing."));
+ }catch(error){
+  requestSubmitted=requestSubmitted||error.requestSubmitted===true;
+  if(requestSubmitted){const refreshed=await refreshPromptDrafts();announceStatus("prompt-status","Prompt draft creation outcome is unconfirmed: "+error.message+" "+(refreshed?"The saved-draft list was refreshed; inspect it before retrying.":"The saved-draft list could not be refreshed; do not assume creation failed or retry until the list can be inspected."));}
+  else announceStatus("prompt-status","Prompt draft creation was not submitted: "+error.message+" No creation request was sent.");
+ }
  });
 };
 $("prompt-load").onclick=async({discard=false}={})=>{
@@ -3314,13 +3327,22 @@ $("prompt-load").onclick=async({discard=false}={})=>{
 $("prompt-update").onclick=async()=>{
  await runPromptDraftMutation(async()=>{
  const id=$("prompt-draft-select").value;if(!id){announceStatus("prompt-status","Select a prompt draft first.");return}
+ let requestSubmitted=false;
  try{
   const submittedLabState=currentPromptLabState(),submittedName=$("prompt-draft-name").value,overrides=promptLabOverrides($("prompt-a").value),expectedVersion=promptDraftRevisions.get(id);
-  const result=await api("/api/v1/prompt-drafts",{method:"POST",body:JSON.stringify({action:"update",draft_id:id,name:submittedName,overrides,expected_version:expectedVersion})});
+  const updatePromise=api("/api/v1/prompt-drafts",{method:"POST",body:JSON.stringify({action:"update",draft_id:id,name:submittedName,overrides,expected_version:expectedVersion})});
+  requestSubmitted=true;
+  const result=await updatePromise;
+  if(!result?.draft||!Number.isInteger(result.draft.version))throw new Error("The server did not confirm the updated draft version.");
   acceptPromptLabState(submittedLabState);
-  announceStatus("prompt-status",currentPromptLabState()===submittedLabState?"Draft updated to version "+result.draft.version+"; previous version retained.":"Draft updated to version "+result.draft.version+" from the submitted snapshot. Edits made while saving remain unsaved.");
-  await refreshPromptDrafts();
- }catch(error){if(error.status===409){await refreshPromptDrafts();announceStatus("prompt-status","This prompt draft changed in another editor. Your current laboratory edits were preserved; reload the saved draft and review before updating again.")}else announceStatus("prompt-status","Could not update prompt draft: "+error.message)}
+  const refreshed=await refreshPromptDrafts();
+  announceStatus("prompt-status",(currentPromptLabState()===submittedLabState?"Draft updated to version "+result.draft.version+"; previous version retained.":"Draft updated to version "+result.draft.version+" from the submitted snapshot. Edits made while saving remain unsaved.")+(refreshed?"":" The saved-draft list could not be refreshed; refresh it before another update."));
+ }catch(error){
+  requestSubmitted=requestSubmitted||error.requestSubmitted===true;
+  if(error.status===409){await refreshPromptDrafts();announceStatus("prompt-status","This prompt draft changed in another editor. Your current laboratory edits were preserved; reload the saved draft and review before updating again.")}
+  else if(requestSubmitted){const refreshed=await refreshPromptDrafts();announceStatus("prompt-status","Prompt draft update outcome is unconfirmed: "+error.message+" "+(refreshed?"The saved-draft list was refreshed; inspect its current version before retrying.":"The saved-draft list could not be refreshed; refresh it before retrying."))}
+  else announceStatus("prompt-status","Prompt draft update was not submitted: "+error.message+" No update request was sent.");
+ }
  });
 };
 $("prompt-restore-version").onclick=async()=>{
@@ -3330,11 +3352,22 @@ $("prompt-restore-version").onclick=async()=>{
  if(updatePromptLabEditState()&&!await window.LocalCastUI.confirmAction("Restore this saved version? The current unsaved laboratory edits will be replaced when the restored draft is loaded."))return;
  const confirmation=window.prompt("Type RESTORE PROMPT "+id+" VERSION "+version+" to restore this version as a new current version.");
  if(confirmation!=="RESTORE PROMPT "+id+" VERSION "+version)return;
+ let requestSubmitted=false;
  try{
-  const result=await api("/api/v1/prompt-drafts",{method:"POST",body:JSON.stringify({action:"restore",draft_id:id,version,confirmation,expected_version:promptDraftRevisions.get(id)})});
-  announceStatus("prompt-status","Restored draft content as version "+result.draft.version+".");
-  await refreshPromptDrafts();await $("prompt-load").onclick({discard:true});
- }catch(error){if(error.status===409){await refreshPromptDrafts();announceStatus("prompt-status","This prompt draft changed in another editor. The restore was rejected; reload the current draft and review before restoring again.")}else announceStatus("prompt-status","Could not restore prompt version: "+error.message)}
+  const restorePromise=api("/api/v1/prompt-drafts",{method:"POST",body:JSON.stringify({action:"restore",draft_id:id,version,confirmation,expected_version:promptDraftRevisions.get(id)})});
+  requestSubmitted=true;
+  const result=await restorePromise;
+  if(!result?.draft||!Number.isInteger(result.draft.version))throw new Error("The server did not confirm the restored draft version.");
+  const refreshed=await refreshPromptDrafts();
+  if(!refreshed){announceStatus("prompt-status","The server confirmed restoration as version "+result.draft.version+", but the draft list could not be refreshed. Refresh the list and load the draft manually.");return}
+  await $("prompt-load").onclick({discard:true});
+  announceStatus("prompt-status","Restored draft content as version "+result.draft.version+" and loaded it into the laboratory. It has not been applied to live settings.");
+ }catch(error){
+  requestSubmitted=requestSubmitted||error.requestSubmitted===true;
+  if(error.status===409){await refreshPromptDrafts();announceStatus("prompt-status","This prompt draft changed in another editor. The restore was rejected; reload the current draft and review before restoring again.")}
+  else if(requestSubmitted){const refreshed=await refreshPromptDrafts();announceStatus("prompt-status","Prompt version restore outcome is unconfirmed: "+error.message+" "+(refreshed?"The saved-draft list was refreshed; inspect its current version before retrying.":"The saved-draft list could not be refreshed; refresh it before retrying."))}
+  else announceStatus("prompt-status","Prompt version restore was not submitted: "+error.message+" No restore request was sent.");
+ }
  });
 };
 $("prompt-delete").onclick=async()=>{
@@ -3342,8 +3375,21 @@ $("prompt-delete").onclick=async()=>{
  const id=$("prompt-draft-select").value;if(!id){announceStatus("prompt-status","Select a prompt draft first.");return}
  const confirmation=window.prompt("Type DELETE PROMPT "+id+" to delete this draft.");
  if(confirmation!=="DELETE PROMPT "+id)return;
- try{await api("/api/v1/prompt-drafts",{method:"POST",body:JSON.stringify({action:"delete",draft_id:id,confirmation,expected_version:promptDraftRevisions.get(id)})});$("prompt-draft-select").value="";await refreshPromptDrafts();announceStatus("prompt-status","Prompt draft deleted.")}
- catch(error){if(error.status===409){await refreshPromptDrafts();announceStatus("prompt-status","This prompt draft changed in another editor. Deletion was rejected; reload and review the current draft before trying again.")}else announceStatus("prompt-status","Could not delete prompt draft: "+error.message)}
+ let requestSubmitted=false;
+ try{
+  const deletePromise=api("/api/v1/prompt-drafts",{method:"POST",body:JSON.stringify({action:"delete",draft_id:id,confirmation,expected_version:promptDraftRevisions.get(id)})});
+  requestSubmitted=true;
+  const result=await deletePromise;
+  if(result?.deleted!==true)throw new Error("The server did not confirm prompt-draft deletion.");
+  $("prompt-draft-select").value="";
+  const refreshed=await refreshPromptDrafts();
+  announceStatus("prompt-status","Prompt draft deletion confirmed. "+(refreshed?"The refreshed list no longer includes the deleted draft.":"The draft list could not be refreshed; refresh it before continuing."));
+ }catch(error){
+  requestSubmitted=requestSubmitted||error.requestSubmitted===true;
+  if(error.status===409){await refreshPromptDrafts();announceStatus("prompt-status","This prompt draft changed in another editor. Deletion was rejected; reload and review the current draft before trying again.")}
+  else if(requestSubmitted){const refreshed=await refreshPromptDrafts();announceStatus("prompt-status","Prompt draft deletion outcome is unconfirmed: "+error.message+" "+(refreshed?"The saved-draft list was refreshed; inspect whether the draft remains before retrying.":"The saved-draft list could not be refreshed; refresh it before retrying."))}
+  else announceStatus("prompt-status","Prompt draft deletion was not submitted: "+error.message+" No deletion request was sent.");
+ }
  });
 };
 let setupRefreshBusy=false,setupMutationBusy=false;
