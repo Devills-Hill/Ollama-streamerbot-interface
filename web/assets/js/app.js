@@ -2363,7 +2363,15 @@ function renderObsConfigOperationState(){
 async function refreshObsConfig({discard=false,afterOperation=false}={}){
  if(obsConfigOperationBusy&&!afterOperation)return false;
  if(!afterOperation&&updateObsConfigEditState()&&!discard){
+  const requestedEditorSnapshot=JSON.stringify(["obs-websocket-host","obs-websocket-port","obs-websocket-password"].map(id=>$(id).value));
+  const requestedBaselineSnapshot=JSON.stringify(savedObsConfig);
   if(!await window.LocalCastUI.confirmAction("Discard the unsaved OBS host, port or password entry and reload the saved settings?"))return false;
+  const currentEditorSnapshot=JSON.stringify(["obs-websocket-host","obs-websocket-port","obs-websocket-password"].map(id=>$(id).value));
+  if(currentEditorSnapshot!==requestedEditorSnapshot||JSON.stringify(savedObsConfig)!==requestedBaselineSnapshot){
+   announceStatus("obs-config-status","OBS refresh cancelled because the editor or saved baseline changed while discard confirmation was open. Your current entries were preserved.");
+   updateObsConfigEditState();
+   return false;
+  }
  }
  if(!afterOperation)obsConfigOperationBusy=true;
  renderObsConfigOperationState();
