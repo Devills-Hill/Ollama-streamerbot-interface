@@ -1,3 +1,7 @@
+## Unreleased — v1.2 touch-target ergonomics
+
+- Added coarse-pointer-specific 44px minimum targets for buttons, tabs, disclosure summaries and form controls, plus larger checkbox/radio controls and aligned labels. Desktop pointer sizing is unchanged; device/browser acceptance remains deferred.
+
 ## Unreleased — v1.2 forced-colors accessibility support
 
 - Added a forced-colors/high-contrast stylesheet treatment for workspace and guidance-card boundaries, form controls, disabled controls, keyboard focus, active navigation and semantic status badges. Status badges gain textual symbols in addition to colour. OS/browser acceptance remains deferred.
