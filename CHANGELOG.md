@@ -1,3 +1,10 @@
+## 2026-12-19 — V1.2 character reset curation
+
+- Moved the destructive Restore default profile action into Advanced mode; routine character editing, save/refresh, saved-character loading and previous-version recovery remain in Basic.
+- Added Basic-mode impact guidance: reset replaces the active character identity and discards unsaved edits, while retaining the previous saved profile in version history.
+- Preserved explicit confirmation, expected-profile stale-write protection and post-operation reconciliation. No reset logic or saved data was changed by mode switching.
+- Static source review only; browser mode-switch and character-reset recovery acceptance remain deferred.
+
 ## 2026-12-19 — V1.2 saved-profile apply curation
 
 - Kept routine saved-profile creation, editing, duplication, deletion, export and import in Basic mode.
