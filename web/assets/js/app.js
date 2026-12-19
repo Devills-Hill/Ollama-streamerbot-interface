@@ -2075,8 +2075,9 @@ $("save").onclick=async()=>{
    num_predict:savedPersonalityEditor["num-predict"],context_messages:savedPersonalityEditor["context-messages"],
    max_pending_replies:savedPersonalityEditor["max-pending-replies"]
   };
-  const result=await api("/api/v1/settings",{method:"POST",body:JSON.stringify({...payload,expected_values})});
+  const savePromise=api("/api/v1/settings",{method:"POST",body:JSON.stringify({...payload,expected_values})});
   saveRequestSubmitted=true;
+  const result=await savePromise;
   if(!result||result.saved!==true||!result.settings||!Object.entries(payload).every(([key,value])=>result.settings[key]===value))throw new Error("The server did not confirm every submitted personality and response setting.");
   savedPersonalityEditor=snapshot;
   const newerEdits=JSON.stringify(readPersonalityEditor())!==JSON.stringify(snapshot);
@@ -2084,6 +2085,7 @@ $("save").onclick=async()=>{
    ?"Submitted personality and response settings saved. Newer edits made during the save remain unsaved; review the editor and save again when ready. Per-model overrides remain separate."
    :"Saved personality, global response defaults, conversation context and reply queue limits. Per-model overrides remain separate.");
  }catch(error){
+  saveRequestSubmitted=saveRequestSubmitted||error.requestSubmitted===true;
   if(!saveRequestSubmitted){
    personalitySaveError="Save was not submitted: "+error.message+" Your edits were retained.";
   }else{
