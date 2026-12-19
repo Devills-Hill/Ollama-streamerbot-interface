@@ -419,7 +419,22 @@ $("dashboard-token-copy").onclick=async()=>{
  try{await navigator.clipboard.writeText(token);announceStatus("dashboard-token-status","New token copied to clipboard. Store it securely.")}
  catch(error){announceStatus("dashboard-token-status","Clipboard unavailable; select and copy the displayed token manually.")}
 };
+let migrationStatusKnown=false,migrationApplyBusy=false,pendingMigrationCount=0;
+function renderMigrationApplyState(){
+ const button=$("migration-apply"),help=$("migration-apply-help");
+ const canApply=migrationStatusKnown&&pendingMigrationCount>0&&!migrationApplyBusy;
+ if(button)button.disabled=!canApply;
+ if(help)help.textContent=migrationApplyBusy
+  ?"A migration request is in progress; wait for its confirmed result and refreshed status."
+  :!migrationStatusKnown
+   ?"Pending migrations are unknown. Refresh update status before applying anything."
+   :pendingMigrationCount===0
+    ?"No pending data migrations are reported. No migration action is needed."
+    :pendingMigrationCount+" pending data migration(s) are available. Create or verify a recent backup before applying them.";
+}
 async function refreshUpdateStatus(){
+ migrationStatusKnown=false;
+ renderMigrationApplyState();
  try{
   const result=await api("/api/v1/update/status");
   if(!result||typeof result!=="object")throw new Error("The update-status response has an invalid shape.");
@@ -427,6 +442,7 @@ async function refreshUpdateStatus(){
   if(requiredUpdateStrings.some(key=>typeof result[key]!=="string"))throw new Error("The update-status response is missing required text fields.");
   if(typeof result.automatic_deployment!=="boolean"||!(typeof result.configuration_schema==="string"||typeof result.configuration_schema==="number"))throw new Error("The update-status response has invalid deployment or schema metadata.");
   if(!result.migrations||!Array.isArray(result.migrations.pending)||result.migrations.pending.some(item=>!item||typeof item.title!=="string"||typeof item.description!=="string"||!Number.isInteger(item.version)))throw new Error("The update-status response has invalid migration data.");
+  pendingMigrationCount=result.migrations.pending.length;migrationStatusKnown=true;renderMigrationApplyState();
   const backup=result.last_backup;
   if(backup!==null&&backup!==undefined&&(!backup||typeof backup.filename!=="string"||!Number.isFinite(backup.file_count)))throw new Error("The update-status response has an invalid backup record.");
   const backupSummary=backup?backup.filename+" · "+backup.file_count+" files":"No verified application-data backup is recorded.";
@@ -444,8 +460,10 @@ async function refreshUpdateStatus(){
 }
 $("update-refresh").onclick=refreshUpdateStatus;
 $("migration-apply").onclick=async()=>{
+ if(!migrationStatusKnown||pendingMigrationCount<1||migrationApplyBusy){announceStatus("update-status","Migration action is unavailable because no pending migration has been confirmed or another migration is in progress. Refresh update status before trying again.");return;}
  const confirmation=window.prompt("Type APPLY DATA MIGRATIONS to create a safety checkpoint and apply pending additive data migrations.");
  if(confirmation!=="APPLY DATA MIGRATIONS")return;
+ migrationApplyBusy=true;renderMigrationApplyState();
  let requestSubmitted=false;
  let migrationConfirmed=false;
  try{
@@ -461,6 +479,8 @@ $("migration-apply").onclick=async()=>{
    announceStatus("update-status","Migration outcome is unconfirmed: "+error.message+" The request was submitted, so the server may have applied migrations. "+(refreshed?"Installed status was refreshed; inspect the pending-migration list and last verified backup before retrying.":"The status refresh also failed; the outcome remains unknown. Restore status access and inspect the pending-migration list and last verified backup before retrying.")+" A successful migration creates a safety checkpoint before applying the additive data-layout change.");
   }else if(!requestSubmitted)announceStatus("update-status","Migration request was not submitted: "+error.message+" No migration was requested.");
   else announceStatus("update-status","Migration was confirmed, but a follow-up operation failed: "+error.message+" Refresh update status and inspect the pending list before another migration.");
+ }finally{
+  migrationApplyBusy=false;renderMigrationApplyState();
  }
 };
 $("update-backup").onclick=async()=>{
