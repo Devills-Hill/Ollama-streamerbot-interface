@@ -721,6 +721,7 @@
 - [x] Advanced mode exposes the full existing fallback settings inventory; switching modes does not change saved settings or capabilities.
 - [x] Make the current mode visible; switching modes changes presentation only and does not touch form values or pending edits.
 - [x] Identify Advanced-only global-search results before selection and state that opening one switches the presentation to Advanced; selecting the result still opens its canonical owner workspace and control.
+- [x] Keep workspace-level search matches mode-aware: in Basic mode, panel-result scoring excludes nested Advanced-only content, while Advanced-only controls remain indexed as explicit mode-switching results.
 - [x] Keep the Advanced inventory searchable and categorised; mark its navigation destination as Advanced. (Per-setting technical classification remains open.)
 - [x] Explain when model-specific settings override global defaults and when blank values inherit them in the per-model editor; full coverage across all other setting groups remains open.
 
