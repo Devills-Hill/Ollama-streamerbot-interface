@@ -93,7 +93,7 @@ async function inspectModel(){
   }else if(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}\/[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$/.test(reference))repoReference=reference;
   else {const selected=modelResults[Number($("model-results").value)];repoReference=selected&&selected.id||""}
   if(!repoReference)throw new Error("Paste a Hugging Face model URL or choose a search result.");
-  const result=await api("/api/v1/models/details",{method:"POST",body:JSON.stringify({repo_id:repoReference})});
+  const result=await api("/api/v1/models/details",{feedback:false,method:"POST",body:JSON.stringify({repo_id:repoReference})});
   if(requestId!==inspectRequestId)return;
   const nextDetails=result&&result.details,nextFiles=result&&result.files;if(!nextDetails||typeof nextDetails!=="object"||typeof nextDetails.id!=="string"||!nextDetails.id||typeof nextDetails.access!=="string"||!Array.isArray(nextFiles)||nextFiles.some(file=>!file||typeof file.path!=="string"||!file.path||typeof file.revision!=="string"||(file.size!==null&&file.size!==undefined&&(!Number.isFinite(file.size)||file.size<0))||!file.suitability||typeof file.suitability!=="object"))throw new Error("The repository inspection returned malformed metadata or GGUF files. The previous inspection has been kept.");
   let selectedIndex=0;
