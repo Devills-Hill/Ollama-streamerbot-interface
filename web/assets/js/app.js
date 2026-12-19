@@ -2348,8 +2348,8 @@ $("obs-config-save").onclick=async()=>{
    if(!advancedSettingsBaselineKnown||!saved||typeof saved.is_set!=="boolean")throw new Error("The saved OBS host/port baseline is unavailable. Refresh the Advanced settings inventory before saving.");
    obsExpectedValues[key]={is_set:saved.is_set,value:saved.is_set?saved.value:null};
   }
-  hostPortSubmitted=true;
   const settingsResult=await api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes:{obs_websocket_host:host,obs_websocket_port:port},reset_keys:[],expected_values:obsExpectedValues})});
+  hostPortSubmitted=true;
   if(!settingsResult||settingsResult.saved!==true||!Array.isArray(settingsResult.changed_keys)||!["obs_websocket_host","obs_websocket_port"].every(key=>settingsResult.changed_keys.includes(key)))throw new Error("The server did not confirm both OBS host and port settings.");
   hostPortSaved=true;
   // Host/port are a separate committed mutation from the optional password.
@@ -2359,8 +2359,8 @@ $("obs-config-save").onclick=async()=>{
   advancedSettings=advancedSettings.map(item=>item.key==="obs_websocket_host"?{...item,is_set:true,value:host}:item.key==="obs_websocket_port"?{...item,is_set:true,value:port}:item);
   if(password!==""){
    if(!savedObsConfig||!savedObsConfig.credential_revision)throw new Error("The saved OBS credential baseline is unavailable. Refresh OBS settings before replacing the password.");
-   credentialSubmitted=true;
    const result=await api("/api/v1/obs/credentials",{method:"POST",body:JSON.stringify({password,expected_revision:savedObsConfig?.credential_revision})});
+   credentialSubmitted=true;
    if(!result||result.saved!==true||result.password_configured!==true)throw new Error("The credential endpoint did not confirm that a password is configured.");
    credentialSaved=true;
   }else credentialSaved=true;
@@ -2369,6 +2369,8 @@ $("obs-config-save").onclick=async()=>{
   announceStatus("obs-config-status","OBS host and port saved. "+(password!==""?"New password stored securely.":"Existing saved password was kept.")+" "+reconciliation.detail+" Saving/reconciling configuration is separate from a successful live connection test; use Test OBS connection to confirm reachability.");
   await refreshObsConfig({discard:true,afterOperation:true});await refreshAdvancedSettings();
  }catch(error){
+  if(!hostPortSaved)hostPortSubmitted=hostPortSubmitted||error.requestSubmitted===true;
+  else if(password!==""&&!credentialSaved)credentialSubmitted=credentialSubmitted||error.requestSubmitted===true;
   let outcome="";
   if(hostPortSubmitted||credentialSubmitted){
    try{
