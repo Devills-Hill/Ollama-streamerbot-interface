@@ -652,7 +652,6 @@ async function refreshAnalytics(){
   announceStatus("analytics-status","Loaded "+result.period_days+"-day aggregate report · "+result.retention_days+"-day retention.");
   return true;
  }catch(error){
-  requestSubmitted=error.requestSubmitted===true;
   if(lastAnalyticsReport&&[7,14,30].includes(Number(lastAnalyticsReport.period_days))&&periodControl){
    // Keep the period selector aligned with the report still visible/exportable.
    periodControl.value=String(lastAnalyticsReport.period_days);
@@ -730,6 +729,7 @@ $("analytics-delete").onclick=async()=>{
   deleted=true;
   announceStatus("analytics-status","Analytics history deletion confirmed. Refreshing the report…");
  }catch(error){
+  requestSubmitted=error.requestSubmitted===true;
   deleteError=error.message;
   deleteOutcomeUnknown=requestSubmitted;
   announceStatus("analytics-status",requestSubmitted?"Analytics history deletion is unconfirmed: "+error.message+" The server may have completed deletion before the response failed. Refreshing the report to inspect the current state…":"Analytics history deletion was not submitted: "+error.message+" No deletion request was sent.");
