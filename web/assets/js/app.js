@@ -28,6 +28,37 @@ function initialiseConfigurationMode(){
  document.addEventListener("localcast:reveal-advanced-settings",()=>applyConfigurationMode("advanced"));
 }
 
+function settingApplyLabel(key){
+ const labels={
+  model_parameters:"Model-specific inference overrides",
+  character_profile:"Character profile",
+  character_continuity:"Character continuity",
+  viewer_memory:"Viewer memory",
+  network_allowlist:"Network allowlist",
+  inference_hardware:"Inference hardware",
+  obs_websocket_host:"OBS WebSocket host",
+  obs_websocket_port:"OBS WebSocket port",
+  bot_login:"Streamer.bot login",
+  stream_url:"Streamer.bot WebSocket URL",
+  send_platform:"Outgoing chat platform",
+  stream_events_json:"Streamer.bot event subscriptions",
+  usage_analytics_enabled:"Usage analytics",
+  offline_mode:"Offline Test Mode",
+  action_allowlist_json:"Guarded Actions allowlist",
+  action_cooldown_seconds:"Guarded Actions cooldown",
+  num_ctx:"Legacy context target",
+  num_predict:"Maximum response tokens",
+  context_messages:"Conversation context messages",
+  inference_timeout:"Inference timeout"
+ };
+ if(labels[key])return labels[key];
+ const acronyms={api:"API",cpu:"CPU",gpu:"GPU",gguf:"GGUF",http:"HTTP",https:"HTTPS",id:"ID",ip:"IP",obs:"OBS",ram:"RAM",url:"URL",vram:"VRAM",websocket:"WebSocket"};
+ return String(key).split("_").filter(Boolean).map((part,index)=>{
+  const normalized=part.toLowerCase();
+  return acronyms[normalized]||((index===0)?normalized.charAt(0).toUpperCase()+normalized.slice(1):normalized);
+ }).join(" ");
+}
+
 async function api(path,options={}){
  const {timeoutMs=15000,...requestOptions}=options;const mutationMethod=String(requestOptions.method||"GET").toUpperCase();const isMutation=["POST","PUT","PATCH","DELETE"].includes(mutationMethod);const controller=new AbortController();const timeout=window.setTimeout(()=>controller.abort(),timeoutMs);
  try{
@@ -40,7 +71,7 @@ async function api(path,options={}){
     const entries=Object.entries(data.apply_info).filter(([key,info])=>typeof key==="string"&&info&&typeof info==="object"&&typeof info.description==="string");
     const services=data.restart_dependency_services&&typeof data.restart_dependency_services==="object"?data.restart_dependency_services:{};
     const restart=Object.entries(services).filter(([key,service])=>typeof key==="string"&&typeof service==="string").map(([key,service])=>key+" → "+service);
-    feedback.textContent=(entries.length?entries.map(([key,info])=>(key==="model_parameters"?"Model-specific inference overrides":key==="character_profile"?"Character profile":key==="character_continuity"?"Character continuity":key==="viewer_memory"?"Viewer memory":key==="network_allowlist"?"Network allowlist":key==="inference_hardware"?"Inference hardware":key)+": "+info.description).join(" "):"Settings saved.")+(restart.length?" Affected service restart/recreation required: "+restart.join("; ")+".":"");
+    feedback.textContent=(entries.length?entries.map(([key,info])=>settingApplyLabel(key)+": "+info.description).join(" "):"Settings saved.")+(restart.length?" Affected service restart/recreation required: "+restart.join("; ")+".":"");
     feedback.hidden=false;
    }
   }
