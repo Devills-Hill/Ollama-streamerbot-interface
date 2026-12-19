@@ -748,6 +748,7 @@
   - [x] When a successful status read confirms no verified backup, offer a direct pre-update backup action that delegates to the existing confirmed checkpoint workflow; hide it when a verified backup exists.
   - [x] The Apply pending data migrations action now stays disabled until a successful status read confirms at least one pending migration; an unknown/failed status fails closed, and the control re-evaluates after the migration attempt and follow-up refresh.
   - [x] Saved configuration profiles now tailor their empty-state actions to the actual template inventory: the template path is offered only when built-in templates exist, while profile creation and JSON import remain available. Template refresh also re-renders the empty state so it cannot advertise an unavailable action.
+  - [x] The no-profile empty state now provides a direct keyboard-accessible path to the existing current-configuration name field, alongside conditional template and JSON-import actions; it does not create or apply a profile until the operator explicitly uses the existing save control.
   - [x] Repair the dashboard bootstrap-blocking JavaScript syntax error in the diagnostics response validation; split nested validation into explicit checks and refresh the app asset cache key. All seven dashboard JavaScript files pass parser checks; browser/runtime verification remains open.
 
 ## 4. Save, apply and runtime state clarity
