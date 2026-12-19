@@ -1436,16 +1436,18 @@ let savedViewerRecords={};
 let viewerListLoadRequest=0;
 let viewerSaveBusy=false;
 let viewerDeleteBusy=false;
+let viewerDiscardConfirming=false;
 function currentViewerEditorState(){return JSON.stringify(viewerFieldIds.map(id=>$(id).value))}
 function updateViewerEditorState(message){
  const baselineKnown=savedViewerEditorState!==null;
  const dirty=!baselineKnown||currentViewerEditorState()!==savedViewerEditorState;
- $("viewer-save").disabled=viewerSaveBusy||viewerDeleteBusy||!baselineKnown||!dirty;
- $("viewer-refresh").disabled=viewerSaveBusy||viewerDeleteBusy;
- $("viewer-delete").disabled=viewerSaveBusy||viewerDeleteBusy;
- $("viewer-record-select").disabled=viewerSaveBusy||viewerDeleteBusy;
- $("viewer-delete-id").disabled=viewerSaveBusy||viewerDeleteBusy;
- $("viewer-edit-state").textContent=message||(viewerSaveBusy?"Saving viewer notes…":!baselineKnown?"Saved viewer notes must be refreshed before another save.":dirty?"Unsaved viewer-note changes. Loading another profile or refreshing asks before replacing them.":"Viewer-note editor is saved.");
+ $("viewer-save").disabled=viewerSaveBusy||viewerDeleteBusy||viewerDiscardConfirming||!baselineKnown||!dirty;
+ $("viewer-refresh").disabled=viewerSaveBusy||viewerDeleteBusy||viewerDiscardConfirming;
+ $("viewer-delete").disabled=viewerSaveBusy||viewerDeleteBusy||viewerDiscardConfirming;
+ $("viewer-record-select").disabled=viewerSaveBusy||viewerDeleteBusy||viewerDiscardConfirming;
+ $("viewer-delete-id").disabled=viewerSaveBusy||viewerDeleteBusy||viewerDiscardConfirming;
+ viewerFieldIds.forEach(id=>$(id).disabled=viewerSaveBusy||viewerDeleteBusy||viewerDiscardConfirming);
+ $("viewer-edit-state").textContent=message||(viewerDiscardConfirming?"Waiting for confirmation to discard viewer-note edits…":viewerSaveBusy?"Saving viewer notes…":!baselineKnown?"Saved viewer notes must be refreshed before another save.":dirty?"Unsaved viewer-note changes. Loading another profile or refreshing asks before replacing them.":"Viewer-note editor is saved.");
  return dirty;
 }
 function acceptViewerEditorState(snapshot=currentViewerEditorState()){savedViewerEditorState=snapshot;updateViewerEditorState()}
@@ -1473,9 +1475,16 @@ $("viewer-record-select").addEventListener("change",async()=>{
  const selectionRequest=++viewerSelectionRequest;
  const id=$("viewer-record-select").value;if(!id)return;
  const editorSnapshot=currentViewerEditorState(),selectedViewerId=$("viewer-id").value;
- if(updateViewerEditorState()&&!await window.LocalCastUI.confirmAction("Load another viewer profile and discard the unsaved edits?")){
-  if(selectionRequest===viewerSelectionRequest&&$("viewer-record-select").value===id)$("viewer-record-select").value=selectedViewerId;
-  return;
+ if(viewerDiscardConfirming)return;
+ if(updateViewerEditorState()){
+  viewerDiscardConfirming=true;updateViewerEditorState();
+  let confirmed=false;
+  try{confirmed=await window.LocalCastUI.confirmAction("Load another viewer profile and discard the unsaved edits?")}
+  finally{viewerDiscardConfirming=false;updateViewerEditorState()}
+  if(!confirmed){
+   if(selectionRequest===viewerSelectionRequest&&$("viewer-record-select").value===id)$("viewer-record-select").value=selectedViewerId;
+   return;
+  }
  }
  if(selectionRequest!==viewerSelectionRequest)return;
  if(currentViewerEditorState()!==editorSnapshot||$("viewer-id").value!==selectedViewerId||$("viewer-record-select").value!==id){
@@ -1487,12 +1496,17 @@ $("viewer-record-select").addEventListener("change",async()=>{
 });
 $("viewer-create-first").onclick=()=>{$("viewer-id").focus();$("viewer-id").scrollIntoView({behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"center"});};
 async function refreshViewers({discard=false,preserveDraft=false,afterDelete=false}={}){
+ if(viewerDiscardConfirming){announceStatus("viewer-list-status","Wait for the viewer discard confirmation to finish before refreshing.");return false}
  if(viewerDeleteBusy&&!afterDelete){announceStatus("viewer-list-status","Refresh paused while a viewer record is being deleted.");return false}
  if(viewerSaveBusy&&!preserveDraft){announceStatus("viewer-list-status","Refresh paused while viewer notes are being saved.");return false}
  const output=$("viewer-list"),previous=Boolean(output.textContent.trim());
  const editorSnapshot=currentViewerEditorState(),selectedViewerId=$("viewer-record-select").value;
  if(!preserveDraft&&updateViewerEditorState()&&!discard){
-  if(!await window.LocalCastUI.confirmAction("Refresh the saved viewer list and discard unsaved edits in the viewer editor?"))return false;
+  viewerDiscardConfirming=true;updateViewerEditorState();
+  let confirmed=false;
+  try{confirmed=await window.LocalCastUI.confirmAction("Refresh the saved viewer list and discard unsaved edits in the viewer editor?")}
+  finally{viewerDiscardConfirming=false;updateViewerEditorState()}
+  if(!confirmed)return false;
   if(currentViewerEditorState()!==editorSnapshot||$("viewer-record-select").value!==selectedViewerId){
    announceStatus("viewer-editor-status","Viewer refresh cancelled because the editor or selected profile changed while discard confirmation was open. Your current entries were preserved.");
    updateViewerEditorState();
@@ -2624,7 +2638,7 @@ function pendingConfigurationEditorEdits({includeTransferDraft=true}={}){
  add("Per-model inference overrides",window.LocalCastModelManager.hasPendingEdits());
  add("Automatic backup schedule",backupScheduleDirty());
  const activeSaveButtons=Array.from(document.querySelectorAll("[data-saving='true']"));
- add("An editor save, refresh, preview, import or system operation is still in progress",gpuTelemetryRefreshInFlight||runtimeStatusRefreshInFlight||configurationImportBusy||backupInventoryRefreshInFlight||personalityPreviewBusy||networkAllowlistRefreshBusy||permissionRefreshBusy||emergencyStopRefreshBusy||setupRefreshBusy||capabilityInventoryBusy||diagnosticsRefreshBusy||streamerBotCapabilityRefreshBusy||modelDownloadStatusRefreshInFlight||networkAllowlistSaveBusy||dashboardTokenRotationBusy||obsConfigOperationBusy||runtimeControlBusy||offlineModeSaving||analyticsSaving||analyticsLoading||analyticsDeleting||viewerDigestMutationInFlight||characterLibraryMutationInFlight||promptDraftMutationInFlight||activeSaveButtons.length>0||modelIdentifierSaving||inferenceTimeoutSaving||personalitySaveBusy||streamEventSaveBusy||streamBehaviourSaveBusy||actionSettingsSaveBusy||viewerSaveBusy||viewerDeleteBusy||continuitySaveBusy||hardwareOperationBusy||permissionSaveBusy||emergencyStopMutationBusy||profileOperationBusy||profileRefreshBusy||backupScheduleLoading||backupScheduleSaving||backupScheduleConfirmingRefresh||networkAllowlistConfirmingRefresh||backupCreateInFlight||backupRestoreInFlight||backupInspectInFlight||setupMutationBusy||advancedSettingsSaving||characterProfileRefreshInFlight||continuityRefreshBusy||continuityResetBusy||migrationStatusRefreshBusy||migrationApplyBusy||window.LocalCastModelManager.hasPendingOperation());
+ add("An editor save, refresh, preview, import or system operation is still in progress",gpuTelemetryRefreshInFlight||runtimeStatusRefreshInFlight||configurationImportBusy||backupInventoryRefreshInFlight||personalityPreviewBusy||networkAllowlistRefreshBusy||permissionRefreshBusy||emergencyStopRefreshBusy||setupRefreshBusy||capabilityInventoryBusy||diagnosticsRefreshBusy||streamerBotCapabilityRefreshBusy||modelDownloadStatusRefreshInFlight||networkAllowlistSaveBusy||dashboardTokenRotationBusy||obsConfigOperationBusy||runtimeControlBusy||offlineModeSaving||analyticsSaving||analyticsLoading||analyticsDeleting||viewerDigestMutationInFlight||characterLibraryMutationInFlight||promptDraftMutationInFlight||activeSaveButtons.length>0||modelIdentifierSaving||inferenceTimeoutSaving||personalitySaveBusy||streamEventSaveBusy||streamBehaviourSaveBusy||actionSettingsSaveBusy||viewerSaveBusy||viewerDeleteBusy||viewerDiscardConfirming||continuitySaveBusy||hardwareOperationBusy||permissionSaveBusy||emergencyStopMutationBusy||profileOperationBusy||profileRefreshBusy||backupScheduleLoading||backupScheduleSaving||backupScheduleConfirmingRefresh||networkAllowlistConfirmingRefresh||backupCreateInFlight||backupRestoreInFlight||backupInspectInFlight||setupMutationBusy||advancedSettingsSaving||characterProfileRefreshInFlight||continuityRefreshBusy||continuityResetBusy||migrationStatusRefreshBusy||migrationApplyBusy||window.LocalCastModelManager.hasPendingOperation());
  return pending;
 }
 let configurationImportBusy=false;
