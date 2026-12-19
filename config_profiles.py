@@ -360,5 +360,7 @@ def profile_apply_summary(current: dict, candidate: dict,
         },
         "takes_effect": ("after llama.cpp/chatbot runtime restart" if restart else
                          "after the selected model is reloaded" if "model" in changed else
+                         "when affected models are next loaded or reloaded" if candidate_model_parameters is not None
+                         and candidate_model_parameters != current_model_parameters else
                          "on subsequent runtime operations"),
     }
