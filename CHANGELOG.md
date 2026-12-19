@@ -1,3 +1,9 @@
+## 2026-12-19 — V1.2 nested Advanced-mode draft protection
+
+- Extended the Basic-mode transition guard beyond workspaces hidden in their entirety. Personality, character identity, stream safeguards, hardware tuning and backup-retention editors now warn when their Advanced-only controls would be hidden with unsaved changes. The warning is scoped to the affected editor and distinguishes hiding an entire Advanced workspace from hiding only Advanced controls in a shared workspace.
+- Corrected the in-flight operation check to match the actual shared pending-editor status label, so an active save/refresh/preview/import/system operation is blocked rather than merely prompting. No draft is discarded and no saved/runtime setting is changed by the guard.
+- Static source review only; no tests, builds, browser checks, deployments or GitHub Actions used.
+
 ## 2026-12-19 — V1.2 exact saved-versus-running connection values
 
 - The configuration overview API now returns the saved and startup-loaded values for the chatbot's restart-bound Streamer.bot login, event subscriptions and effective WebSocket endpoint. The dashboard displays both sides for each differing setting instead of only listing the setting name, while retaining the existing environment-aware endpoint comparison and runtime-source note.
