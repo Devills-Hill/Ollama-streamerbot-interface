@@ -285,7 +285,7 @@ function activateTab(name,targetId){
   if(currentPanel&&nextPanel&&currentPanel!==nextPanel&&typeof pendingConfigurationEditorEdits==="function"){
     const pending=pendingConfigurationEditorEdits().filter(item=>currentPanel.id==="prompt-laboratory"||item!=="Prompt laboratory");
     const inProgress=pending.filter(item=>item.startsWith("An editor save, refresh, preview, import or system operation"));
-    if(inProgress.length){window.alert("Wait for the current save or configuration import to finish before changing pages.");return false}
+    if(inProgress.length){window.alert("Wait for the current save, refresh, preview, import or system operation to finish before changing pages.");return false}
     const signature=pending.join("|");
     if(pending.length&&signature!==acknowledgedNavigationDraftSignature){
       if(!window.confirm("You have unsaved changes in: "+pending.join(", ")+". Leaving this page will keep those drafts in memory, but they will not be saved. Continue?"))return false;
