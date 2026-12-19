@@ -1541,7 +1541,7 @@ async function updateDigestItem(userId,index,action,content,expectedItem){
  finally{
   viewerDigestMutationInFlight=false;
   root.removeAttribute("aria-busy");
-  if(root.childElementCount===0)previousButtons.forEach(item=>{item.button.disabled=item.disabled});
+  previousButtons.forEach(item=>{if(item.button.isConnected)item.button.disabled=item.disabled});
   refresh.disabled=refreshWasDisabled;
  }
 }
