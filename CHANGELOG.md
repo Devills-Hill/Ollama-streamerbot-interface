@@ -1,4 +1,7 @@
 ## December 19, 2026
+- Improved settings-search accessibility by removing live-region behaviour from the dynamically populated listbox and adding a dedicated polite, atomic status announcement for result counts and no-match outcomes. Clearing or closing search clears stale result announcements; keyboard active-descendant navigation and result selection are unchanged. Settings-search asset cache key advanced to `20261219-02`. Static source review only; no tests, builds, browser checks, runtime validation, deployments or GitHub Actions were run.
+
+## December 19, 2026
 - Improved model-download progress accessibility with an explicit accessible name and descriptions linked to download guidance/status. Unknown file-size totals now render as indeterminate progress rather than a false 0%; known totals retain percentage progress. Model-manager asset cache key advanced to `20261219-126`. Static source review only; no tests, builds, browser checks, runtime validation, deployments or GitHub Actions were run.
 
 ## December 19, 2026
