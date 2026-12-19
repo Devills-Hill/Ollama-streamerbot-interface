@@ -1,3 +1,9 @@
+## 2026-12-19 — V1.2 maintenance information hierarchy
+
+- Moved installed release notes out of the dense update-status report into a dedicated, headed section. The section is shown only when release-note content exists and renders the server-provided text without HTML interpretation.
+- Preserved the separate no-release-notes empty state, migration status and eligibility safeguards, backup workflow, and update/deployment boundaries.
+- Static source review only; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ## 2026-12-19 — V1.2 maintenance status empty-state coverage
 
 - Added dedicated shared empty-state panels for an installed schema with no pending data migrations and for builds without bundled release notes. Each panel is rendered only when its corresponding result is empty and is cleared/hidden when content is available.
