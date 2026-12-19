@@ -1,3 +1,5 @@
+- V1.2: All settings-save paths now return a shared apply-metadata contract: per-setting consumption timing, restart-required keys and the exact affected service. This covers ordinary saves, Offline Test Mode, central permissions, Advanced bulk saves and runtime-default resets.
+
 - V1.2: Next-startup GGUF selection now uses an expected-selection baseline. Concurrent stale model-picker writes are rejected with HTTP 409, and the dashboard preserves the operator's draft while refreshing the canonical selection.
 
 - V1.2: Streamer.bot connection settings (bot login, WebSocket URL and outbound platform) now submit expected-value snapshots, reject stale concurrent saves with HTTP 409 and refresh canonical state without discarding editor drafts.
