@@ -1348,7 +1348,7 @@ async function refreshViewerDigests({afterMutation=false}={}){
  try{
   const result=await api("/api/v1/viewer-digests");if(requestId!==viewerDigestLoadRequest)return;const digests=result&&result.digests;if(!digests||typeof digests!=="object"||Array.isArray(digests)||Object.values(digests).some(items=>!Array.isArray(items))||Object.values(digests).some(items=>items.some(item=>!item||typeof item.content!=="string"||typeof item.role!=="string"||typeof item.display!=="string"||typeof item.timestamp!=="number"||typeof item.pinned!=="boolean")))throw new Error("The viewer-digest response has an invalid shape.");let count=0;
   const viewerIds=Object.keys(digests).sort();
-  if(!viewerIds.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="No long-term conversation digests yet. Digests are created automatically when a viewer’s saved conversation history grows beyond 100 turns; older turns are then condensed into a small set of excerpts. Until that threshold is reached, recent turns remain in the viewer timeline rather than this list. The configured viewer-history retention period can also expire both recent history and digests.";fragment.appendChild(empty)}
+  if(!viewerIds.length){const empty=document.createElement("p");empty.className="empty-state";empty.textContent="No long-term conversation digests yet. Digests are created automatically when a viewer’s saved conversation history grows beyond 100 turns; older turns are then condensed into a small set of excerpts. Until that threshold is reached, recent turns remain in the viewer timeline rather than this list. The configured viewer-history retention period can also expire both recent history and digests.";fragment.appendChild(empty)}
   viewerIds.forEach(userId=>{
    const card=document.createElement("details");card.className="card viewer-digest-card";card.dataset.viewerId=userId;card.open=openViewers.has(userId);
    const heading=document.createElement("summary");heading.textContent="Twitch user "+userId+" · "+digests[userId].length+" excerpt(s)";card.appendChild(heading);
@@ -1418,8 +1418,8 @@ async function loadViewerTimeline(){
    const meta=document.createElement("small");meta.textContent=(item.display|| (item.role==="assistant"?"Companion":"Viewer"))+" · "+new Date(item.timestamp*1000).toLocaleString();row.appendChild(meta);
    const body=document.createElement("p");body.textContent=item.content;row.appendChild(body);fragment.appendChild(row);
   });
-  if(!data.messages.length){const empty=document.createElement("p");empty.textContent="No retained recent conversation turns for this viewer.";fragment.appendChild(empty)}
-  else if(!visibleMessages.length){const empty=document.createElement("p");empty.textContent="No timeline turns match that search text.";fragment.appendChild(empty)}
+  if(!data.messages.length){const empty=document.createElement("p");empty.className="empty-state";empty.textContent="No retained recent conversation turns for this viewer.";fragment.appendChild(empty)}
+  else if(!visibleMessages.length){const empty=document.createElement("p");empty.className="empty-state";empty.textContent="No timeline turns match that search text.";fragment.appendChild(empty)}
   root.replaceChildren(fragment);$("timeline-preview").textContent=data.context_preview||"No matching older context was selected for this query.";
   announceStatus("timeline-status","Loaded "+visibleMessages.length+" matching turn(s) from "+data.messages.length+" retained turn(s).");
  }catch(e){if(requestId===viewerTimelineLoadRequest)announceStatus("timeline-status","Timeline unavailable: "+e.message+(hadPrevious?" The previous timeline remains displayed.":""))}finally{if(requestId===viewerTimelineLoadRequest)root.setAttribute("aria-busy","false")}
@@ -1447,7 +1447,7 @@ async function loadViewerFacts(){
    if(fact.source_message){const source=document.createElement("details");const summary=document.createElement("summary");summary.textContent="View safe source message";source.appendChild(summary);const sourceText=document.createElement("p");sourceText.textContent=fact.source_message;source.appendChild(sourceText);entry.appendChild(source)}
    facts.appendChild(entry);
   });
-  if(!data.facts.length){const empty=document.createElement("p");empty.textContent="No provenance records match. Legacy facts may predate provenance tracking.";facts.appendChild(empty)}
+  if(!data.facts.length){const empty=document.createElement("p");empty.className="empty-state";empty.textContent="No provenance records match. Legacy facts may predate provenance tracking."facts.appendChild(empty)}
   fragment.appendChild(facts);root.replaceChildren(fragment);announceStatus("facts-status","Inspected viewer "+userId+".");
  }catch(e){if(requestId===viewerFactsLoadRequest)announceStatus("facts-status",e.message+(hadPrevious?" The previous facts remain displayed.":""))}finally{if(requestId===viewerFactsLoadRequest)root.setAttribute("aria-busy","false")}
 }
