@@ -1,3 +1,7 @@
+## December 19, 2026 — V1.2 guarded-action allowlist validation parity
+
+- Aligned the guarded Streamer.bot action editor’s pre-submit allowlist checks with the server contract: at most 100 unique exact IDs, each non-empty and no longer than 128 characters, with a 4000-character serialized JSON limit. Invalid lists are rejected locally with actionable guidance rather than being sent to the API. Exact action IDs are preserved without trimming or rewriting. Bumped the dashboard app.js cache key. Static source review only; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ## December 19, 2026 — V1.2 guarded-action allowlist empty state
 
 - Replaced the plain “No actions are allowlisted” message with a headed shared empty state that explains the safe setup sequence: refresh capability discovery, review an exact action ID, deliberately add it, and save the configuration.
