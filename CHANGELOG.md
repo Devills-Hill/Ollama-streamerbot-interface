@@ -1,3 +1,8 @@
+## December 19, 2026 — V1.2 event reaction guidance accessibility
+
+- Added unique IDs and explicit label associations to dynamically generated per-event reaction-guidance textareas. Connected each textarea to its event-specific editing instructions with `aria-describedby`, so the purpose and editing guidance are available programmatically as well as visually.
+- Preserved suggested text, saved guidance, event reaction behaviour and limits. Bumped the event-subscriptions.js cache key. Static source review only; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ## December 19, 2026 — V1.2 event reaction cooldown accessibility
 
 - Corrected the dynamically generated cooldown controls in the Streamer.bot event catalog: every numeric cooldown input now has a unique ID, an explicitly associated visible label and an `aria-describedby` link to its event-specific explanation.
