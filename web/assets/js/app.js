@@ -3530,13 +3530,26 @@ async function loadSelectedProfile({discard=false}={}){
 $("profile-name").addEventListener("input",renderProfileEditorState);
 $("profile-json").addEventListener("input",renderProfileEditorState);
 $("profiles-refresh").onclick=()=>refreshProfiles();
+let profileSelectionRequest=0;
 $("profile-select").onchange=async()=>{
+ const selectionRequest=++profileSelectionRequest;
  const nextId=$("profile-select").value;
- if(profileEditorDirty()&&!await confirmProfileEditorDiscard("Switch to another saved profile")){
-  const previous=profileEditorSelectedId;
-  $("profile-select").value=previous||"";
-  renderProfileEditorState();return;
+ const requestedEditorSnapshot=profileEditorValue();
+ const requestedSelectedId=profileEditorSelectedId;
+ if(profileEditorDirty()){
+  const confirmed=await confirmProfileEditorDiscard("Switch to another saved profile");
+  if(selectionRequest!==profileSelectionRequest)return;
+  if(!confirmed){
+   if($("profile-select").value===nextId&&profileEditorSelectedId===requestedSelectedId&&profileEditorValue()===requestedEditorSnapshot)$("profile-select").value=requestedSelectedId||"";
+   renderProfileEditorState();return;
+  }
+  if(profileEditorValue()!==requestedEditorSnapshot||profileEditorSelectedId!==requestedSelectedId||$("profile-select").value!==nextId){
+   announceStatus("profiles-status","Profile switch cancelled because the editor or selection changed while discard confirmation was open. Your current draft was preserved.");
+   if(selectionRequest===profileSelectionRequest&&$("profile-select").value===nextId)$("profile-select").value=requestedSelectedId||"";
+   renderProfileEditorState();return;
+  }
  }
+ if(selectionRequest!==profileSelectionRequest)return;
  profileEditorSelectedId=nextId;
  if(nextId)await loadSelectedProfile({discard:true});
  else{profileLoadRequest++;$("profile-name").value="";$("profile-json").value="";profileEditorBaseline=profileEditorValue();profileEditorHasLoaded=false;renderProfileEditorState()}
