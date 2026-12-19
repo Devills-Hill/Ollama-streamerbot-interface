@@ -1,3 +1,11 @@
+## 2026-12-19 — V1.2 nested maintenance-control curation
+
+- Moved the pending data-migration apply action into Advanced mode because it is an administrator-level schema operation, while keeping update status, refresh and verified pre-update backup creation available in Basic mode.
+- Added Basic-mode guidance explaining the impact and Advanced location; strengthened the Advanced help to require a refreshed pending-migration status and a verified pre-update recovery point.
+- Preserved the existing disabled-until-confirmed-pending state, fail-closed status handling, migration endpoint and transactional safety/locking behaviour. No schema or application data was changed by mode switching.
+- Updated `ROADMAP_V1.2.md`; broader nested-control and safe-default review remains open.
+- Static source review only; browser mode-switch and migration recovery acceptance remain deferred. No tests, builds, deployments or GitHub Actions used.
+
 ## 2026-12-19 — V1.2 nested backup-retention curation
 
 - Moved the scheduled-backup retention limit into Advanced mode because lowering it can prune older verified scheduled archives.
