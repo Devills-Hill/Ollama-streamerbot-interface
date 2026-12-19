@@ -1,3 +1,7 @@
+## Unreleased — v1.2 configuration import apply feedback
+
+- Successful configuration imports now return the shared apply metadata contract. The dashboard's persistent cross-workspace feedback identifies the import, distinguishes ordinary next-consumption changes from changes requiring explicit manual apply/restart, and names the exact affected services. The existing safety checkpoint, preview fingerprint and no-automatic-restart behaviour are preserved.
+
 ## Unreleased — v1.2 mutation save outcome clarity
 
 - Shared mutation feedback now distinguishes requests not submitted, explicit server rejections, stale-editor conflicts and submitted requests with unconfirmed outcomes. Uncertain outcomes warn that canonical saved values may have changed while the prior applied runtime state must not be assumed to have changed; operators are directed to read back saved state before retrying. This applies to POST, PUT, PATCH and DELETE requests routed through the shared dashboard API helper.
