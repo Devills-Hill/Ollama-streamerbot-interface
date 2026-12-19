@@ -1973,3 +1973,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 19, 2026
 - Hardened Configuration Overview setting-consumption metadata: backend generation now fails explicitly on missing descriptions or conflicting descriptions within a mode instead of supplying generic fallback guidance. The browser rejects unsupported modes and empty groups/descriptions rather than rendering unknown timing labels. This prevents incomplete metadata from appearing authoritative; saved settings and runtime behaviour are unchanged. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
+
+## December 19, 2026
+- Hardened Configuration Overview's Streamer.bot startup comparison: backend availability now requires all three compared saved/running values (bot identity, effective WebSocket URL and event-subscription JSON) to be present strings; frontend rejects malformed comparison values. Incomplete runtime snapshots are reported unavailable rather than displayed as authoritative or used to infer pending restart state. Normal settings and runtime behaviour are unchanged. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
