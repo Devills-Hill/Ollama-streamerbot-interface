@@ -1283,3 +1283,6 @@
 
 
 > December 19, 2026 V1.2 Prompt Laboratory asynchronous-load protection: loading a saved draft now captures the selected draft ID and current laboratory editor snapshot before the read. The response is applied only if that same selection and editor snapshot are still current and no newer selection/load has superseded it. A late response therefore cannot replace edits made during the request or load an earlier selection over a later one; the fetched revision metadata may still be retained for a future deliberate load. Static source-flow review only; slow-response/browser acceptance remains deferred. Dashboard cache key advanced to `20261219-93`.
+
+
+> December 19, 2026 V1.2 curiosity-card save uncertainty correction: the save catch path now merges the shared API helper's `error.requestSubmitted` metadata before choosing recovery. A fetch that was dispatched but rejected while awaiting its response therefore enters the existing canonical read-back path instead of being incorrectly reported as definitely not submitted. Local baseline/precondition failures still remain on the pre-submission path; submitted-snapshot and draft-preservation behaviour is unchanged. Static source-flow review only; failure-injection/browser acceptance remains deferred. Dashboard cache key advanced to `20261219-94`.
