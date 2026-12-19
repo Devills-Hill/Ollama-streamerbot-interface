@@ -1,3 +1,7 @@
+## Unreleased — v1.2 backup-inventory refresh lifecycle
+
+- Added explicit in-flight tracking and duplicate-refresh suppression for backup inventory reads. The shared navigation guard now waits for backup inventory refreshes to settle; `finally` clears the state on success or failure. Existing restore/create/inspect locking and after-mutation reconciliation are preserved.
+
 ## Unreleased — v1.2 refresh/navigation lifecycle coverage
 
 - Extended the shared in-progress operation guard to cover network allowlist, central permissions, emergency stop, setup preflight, capability inventory, diagnostics, Streamer.bot capability and downloaded-model status refreshes. Navigation now recognises these in-flight reads alongside saves and previews, while keeping them separate from unsaved drafts and leaving mutation/apply semantics unchanged.
