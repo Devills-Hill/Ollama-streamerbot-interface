@@ -1,3 +1,8 @@
+## December 19, 2026 — V1.2 event subscription control descriptions
+
+- Connected dynamically rendered Streamer.bot event descriptions to the On and React checkboxes with unique `aria-describedby` targets. The React control additionally references its Listen dependency explanation only while Listen is off and React is disabled; the description relationship updates when the dependency changes.
+- Preserved event subscription, reaction and filtering behaviour. Bumped the event-subscriptions.js cache key. Static source review only; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ## December 19, 2026 — V1.2 event reaction guidance accessibility
 
 - Added unique IDs and explicit label associations to dynamically generated per-event reaction-guidance textareas. Connected each textarea to its event-specific editing instructions with `aria-describedby`, so the purpose and editing guidance are available programmatically as well as visually.
