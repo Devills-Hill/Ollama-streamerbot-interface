@@ -1,3 +1,7 @@
+## Unreleased — v1.2 editor action-row consistency
+
+- Applied a shared `editor-action-row` layout hook to canonical save/apply control groups across the dashboard. Existing action order, primary/secondary button semantics and operation-specific labels remain unchanged; status feedback now has a consistent flexible region, with full-width stacked controls on narrow screens. Bumped the dashboard stylesheet cache key.
+
 ## Unreleased — v1.2 profile and permission submission boundaries
 
 - Moved saved-profile update and duplicate revision checks, and all six central-permission baseline checks, ahead of mutation-submitted tracking. Local missing-baseline failures no longer enter uncertain-outcome recovery; actual submitted requests retain existing conflict/read-back handling.
