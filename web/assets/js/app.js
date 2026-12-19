@@ -479,6 +479,26 @@ async function refreshUpdateStatus(){
   if(!result.release_notes.trim())maintenanceGuidance.push("No release notes are bundled with the installed build. This does not indicate an update failure; review the project changelog when release details are needed.");
   const report="Version: "+result.version+"\nBranch: "+result.branch+"\nCommit: "+result.commit+"\nConfiguration schema: "+result.configuration_schema+"\nRelease check: "+result.release_check+"\n"+result.release_source_note+"\n\nLast verified backup: "+backupSummary+"\n\nUpdate method: "+result.update_method+"\nAutomatic deployment: "+result.automatic_deployment+"\n"+result.deployment_boundary+"\nRecovery if interrupted: "+result.recovery_method+"\n\nInstalled release notes:\n"+releaseNotesSummary+"\nPending migrations: "+migrationSummary+" (target schema "+result.migrations.target_version+")."+(maintenanceGuidance.length?"\n\nMaintenance guidance:\n"+maintenanceGuidance.map(item=>"• "+item).join("\n"):"");
   const versionLabel=$("sidebar-app-version");if(versionLabel)versionLabel.textContent="Version "+result.version; $("update-details").textContent=report;
+  const migrationEmpty=$("maintenance-migration-empty-state");
+  if(migrationEmpty){
+   migrationEmpty.hidden=result.migrations.pending.length>0;
+   migrationEmpty.replaceChildren();
+   if(!result.migrations.pending.length){
+    const heading=document.createElement("h3");heading.textContent="No pending data migrations";
+    const explanation=document.createElement("p");explanation.className="muted";explanation.textContent="The installed application-data schema is current according to this status check. No migration action is required. Refresh update status after installing a different build.";
+    migrationEmpty.append(heading,explanation);
+   }
+  }
+  const releaseNotesEmpty=$("maintenance-release-notes-empty-state");
+  if(releaseNotesEmpty){
+   releaseNotesEmpty.hidden=Boolean(result.release_notes.trim());
+   releaseNotesEmpty.replaceChildren();
+   if(!result.release_notes.trim()){
+    const heading=document.createElement("h3");heading.textContent="No installed release notes";
+    const explanation=document.createElement("p");explanation.className="muted";explanation.textContent="The installed build does not include bundled release notes. This is not an update failure; consult the project changelog when you need the changes associated with a release.";
+    releaseNotesEmpty.append(heading,explanation);
+   }
+  }
    const recoveryEmpty=$("maintenance-empty-state");
    if(recoveryEmpty){
     recoveryEmpty.hidden=Boolean(backup);
