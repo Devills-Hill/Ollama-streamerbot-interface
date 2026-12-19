@@ -1,3 +1,10 @@
+## Unreleased — v1.2 nested hardware-control curation
+
+- Moved the inference backend override (Automatic, CPU-only or CUDA) into Advanced mode. It is a specialist execution-policy choice; Basic mode retains hardware detection, read-only GPU telemetry and GPU assignment for routine setup.
+- Added a Basic-mode explanation that the saved backend choice is left untouched and can be inspected or changed in Advanced. Switching modes remains presentation-only and does not rewrite the saved selection.
+- Updated the V1.2 roadmap; other nested-control and safe-default review remains open.
+- No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ## Unreleased — v1.2 saved-profile empty-state action
 
 - Added a direct action to the no-saved-profiles state that moves focus to the existing profile-name field for saving the current configuration.
