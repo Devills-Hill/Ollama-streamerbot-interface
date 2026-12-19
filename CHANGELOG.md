@@ -1551,3 +1551,7 @@ This release is under development on `develop`. It is not a production release u
 - Corrected request-submission classification for character-guidance, viewer-retention, Advanced settings bulk, setup completion/reopen and central-permission saves. Local precondition failures no longer enter uncertain-outcome recovery; dispatched failures preserve canonical read-back and draft protections. Static source review only; no tests/builds/browser checks/runtime validation.
 
 - Corrected character-library JSON import and secondary active-profile-to-library update submission boundaries. Parsing failures are no longer treated as dispatched imports; nested library update failures now distinguish unsent requests from uncertain dispatched writes without misrepresenting the independently saved active profile. Static source review only; no tests/builds/browser checks/runtime validation.
+
+
+## December 19, 2026
+- Separated central-permissions save confirmation from the broader permissions refresh. Once the server explicitly confirms all six submitted switches, the editor advances its saved baseline from that response without a second forced read that could replace editor state. The broader effective-permission summary remains at its last refresh and can be reloaded with the existing Refresh permissions action. Conflict and uncertain-outcome reconciliation remain unchanged. Static source review only; no tests/builds/browser checks/runtime validation.
