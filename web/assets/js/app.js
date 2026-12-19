@@ -678,12 +678,12 @@ $("analytics-enabled").onchange=async()=>{
  analyticsSaving=true;control.dataset.saving="true";renderAnalyticsControlState();
  try{
   if(savedAnalyticsEnabled===null){throw new Error("The saved analytics preference baseline is unavailable. Refresh analytics before changing this setting.");}
-  saveRequestSubmitted=true;
   const result=await api("/api/v1/settings",{method:"POST",body:JSON.stringify({usage_analytics_enabled:submitted,expected_values:{usage_analytics_enabled:savedAnalyticsEnabled}})});
   if(!result||result.saved!==true||!result.settings||result.settings.usage_analytics_enabled!==submitted)throw new Error("The server did not confirm the requested analytics preference.");
   savedAnalyticsEnabled=submitted;
   announceStatus("analytics-status","Analytics preference saved. New metrics collection is "+(submitted?"enabled":"disabled")+". The running runtime reads the current setting.");
  }catch(error){
+  saveRequestSubmitted=error.requestSubmitted===true;
   if(saveRequestSubmitted&&error.status===409){
    savedAnalyticsEnabled=null;needsReadBack=true;
    announceStatus("analytics-status","The analytics preference changed in another editor. This stale save was rejected; refreshing the canonical preference before you try again.");
