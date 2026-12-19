@@ -1,3 +1,11 @@
+## 2026-12-19 — V1.2 OBS credential safety curation
+
+- Kept routine OBS host/port editing, password replacement and connection testing in Basic mode.
+- Moved clearing the dashboard-managed saved OBS WebSocket password into Advanced mode because removing the credential can interrupt authentication.
+- Added Basic-mode impact guidance and Advanced guidance distinguishing the dashboard-managed credential from any environment-provided password fallback.
+- Preserved the existing credential-revision conflict check, explicit confirmation, uncertain-outcome reconciliation and OBS reconciliation workflow; only control visibility and explanatory text changed.
+- Static source review only; mode-switch and OBS authentication recovery acceptance remain deferred.
+
 ## 2026-12-19 — V1.2 model-storage deletion curation
 
 - Kept model discovery, downloads, inspection, activation, stale-partial inventory and disk-space visibility in Basic mode.
