@@ -1,3 +1,7 @@
+## Unreleased — v1.2 canonical-editor setting guidance
+
+- Added a shared, collapsible settings-guidance reference to canonical settings workspaces, generated from the validated settings inventory. It surfaces purpose, impact, when-to-change examples, suggested starting points, runtime defaults and apply timing; restart-dependent settings also identify the affected service. The reference is read-only and does not create duplicate editors or mutate configuration.
+
 ## Unreleased — v1.2 hardware telemetry refresh lifecycle
 
 - Included in-flight GPU telemetry reads in the shared workspace navigation guard so a started hardware telemetry snapshot settles before workspace navigation completes. The read remains non-persistent and does not affect inference hardware save/apply behaviour.
