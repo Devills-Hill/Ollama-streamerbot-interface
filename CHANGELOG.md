@@ -1,3 +1,5 @@
+- Improved settings-search privacy by removing live control values from the indexed search corpus. Matching remains based on labels, accessible descriptions, help/search metadata, names and IDs, so populated credentials, tokens, private URLs and other configuration values are not examined. Cache key advanced to `20261219-03`. Static source review only; no tests, builds, browser checks, runtime validation, deployments or GitHub Actions were run.
+
 ## December 19, 2026
 - Improved settings-search accessibility by removing live-region behaviour from the dynamically populated listbox and adding a dedicated polite, atomic status announcement for result counts and no-match outcomes. Clearing or closing search clears stale result announcements; keyboard active-descendant navigation and result selection are unchanged. Settings-search asset cache key advanced to `20261219-02`. Static source review only; no tests, builds, browser checks, runtime validation, deployments or GitHub Actions were run.
 
