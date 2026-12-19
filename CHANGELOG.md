@@ -1,3 +1,9 @@
+## December 19, 2026 — V1.2 stream editor repeated-save concurrency
+
+- Fixed the event-subscription/reaction and stream-safeguard/proactive editors to advance their per-setting `expected_values` concurrency baseline after a confirmed save. Subsequent saves now compare against the values just persisted instead of incorrectly reusing the original page-load snapshot and receiving a self-inflicted HTTP 409 conflict.
+- The baseline is built from the exact submitted snapshot and marks those keys as explicitly persisted; edits made while saving remain unsaved. Bumped the dashboard app.js cache key.
+- Broader canonical-editor snapshot/concurrency audit remains open. Static source review only; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ## December 19, 2026
 - Clarified stream safeguard save feedback by separating event deduplication and temporary topic-limit changes (next matching event/queue operation) from proactive quiet-period, cooldown and hourly-cap changes (next proactive eligibility check). Mixed changes report both boundaries, and edits made while saving remain explicitly unsaved.
 
