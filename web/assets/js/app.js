@@ -569,13 +569,15 @@ $("migration-apply").onclick=async()=>{
  let migrationConfirmed=false;
  try{
   
-  const result=await api("/api/v1/migrations/apply",{method:"POST",body:JSON.stringify({confirmation})});
+  const migrationPromise=api("/api/v1/migrations/apply",{method:"POST",body:JSON.stringify({confirmation})});
+   requestSubmitted=true;
+   const result=await migrationPromise;
   if(!result||!Array.isArray(result.applied)||result.applied.some(item=>!Number.isInteger(item)))throw new Error("The server did not return a valid applied-migration list.");
   migrationConfirmed=true;
   const refreshed=await refreshUpdateStatus();
   announceStatus("update-status","Applied "+result.applied.length+" migration(s). Safety checkpoint: "+(result.safety_checkpoint||"not required")+(refreshed?" Installed migration status refreshed.":" Migration is confirmed, but the follow-up status refresh failed; refresh status and inspect the pending list before another migration."));
  }catch(error){
-  requestSubmitted=error.requestSubmitted===true;
+  requestSubmitted=requestSubmitted||error.requestSubmitted===true;
   if(requestSubmitted&&!migrationConfirmed){
    const refreshed=await refreshUpdateStatus();
    announceStatus("update-status","Migration outcome is unconfirmed: "+error.message+" The request was submitted, so the server may have applied migrations. "+(refreshed?"Installed status was refreshed; inspect the pending-migration list and last verified backup before retrying.":"The status refresh also failed; the outcome remains unknown. Restore status access and inspect the pending-migration list and last verified backup before retrying.")+" A successful migration creates a safety checkpoint before applying the additive data-layout change.");
@@ -591,7 +593,9 @@ $("update-backup").onclick=async()=>{
  let requestSubmitted=false;
  try{
   
-  const result=await api("/api/v1/update/prepare",{method:"POST",body:JSON.stringify({confirmation})});
+  const backupPromise=api("/api/v1/update/prepare",{method:"POST",body:JSON.stringify({confirmation})});
+   requestSubmitted=true;
+   const result=await backupPromise;
   if(!result?.checkpoint||typeof result.checkpoint.filename!=="string"||!result.checkpoint.filename)throw new Error("The server did not confirm the verified checkpoint filename.");
   announceStatus("update-status","Verified pre-update backup created: "+result.checkpoint.filename);
   await refreshUpdateStatus();await refreshBackups();
