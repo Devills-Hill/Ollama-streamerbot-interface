@@ -1072,7 +1072,7 @@ savedCharacterGuidance=savedCharacterGuidanceIsSet?settings.custom_instructions:
   }else if(requestSubmitted){
    try{
     const canonical=await readBackSavedSetting("custom_instructions",value=>typeof value==="string");
-    savedCharacterGuidance=canonical;
+    savedCharacterGuidance=canonical;savedCharacterGuidanceIsSet=true;
     if(canonical===submitted)$("character-guidance-status").textContent=$("custom-instructions").value===submitted?"Character guidance save confirmed by settings read-back.":"Submitted guidance is saved; newer editor changes remain unsaved.";
     else characterGuidanceSaveError="The save response was not confirmed, and read-back shows a different saved value. Your editor draft was preserved; the saved value was reconciled. Review before retrying.";
    }catch(readError){savedCharacterGuidance=null;characterGuidanceSaveError="Character guidance save outcome is unknown: "+error.message+" A settings read-back also failed: "+readError.message+" Your draft was preserved; refresh saved settings before retrying."}
@@ -1106,7 +1106,7 @@ $("save-viewer-retention").onclick=async()=>{
   }else if(requestSubmitted){
    try{
     const canonical=await readBackSavedSetting("viewer_memory_retention_days",value=>Number.isInteger(value)&&value>=0&&value<=3650);
-    savedViewerRetention=canonical;
+    savedViewerRetention=canonical;savedViewerRetentionIsSet=true;
     if(canonical===submitted)$("viewer-retention-status").textContent=Number($("viewer-memory-retention").value)===submitted?"Viewer retention save confirmed by settings read-back.":"Submitted retention policy is saved; newer editor changes remain unsaved.";
     else viewerRetentionSaveError="The save response was not confirmed, and read-back shows a different saved retention value. Your editor draft was preserved; the saved value was reconciled. Review before retrying.";
    }catch(readError){savedViewerRetention=null;viewerRetentionSaveError="Viewer retention save outcome is unknown: "+error.message+" A settings read-back also failed: "+readError.message+" Your draft was preserved; refresh saved settings before retrying."}
