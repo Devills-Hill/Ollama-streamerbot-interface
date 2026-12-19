@@ -508,7 +508,7 @@ class ViewerMemoryPrivacyTests(unittest.TestCase):
 
 
 class ViewerMemoryPromptTests(unittest.TestCase):
-    def _ollama_response(self):
+    def _chat_completion_response(self):
         response = Mock()
         response.raise_for_status.return_value = None
         response.json.return_value = {"choices": [{"message": {"role": "assistant", "content": "Hello there!"}}]}
@@ -523,7 +523,7 @@ class ViewerMemoryPromptTests(unittest.TestCase):
             }), encoding="utf-8")
             bot = Chatbot(Settings(model="test-model"), lambda _: None, lambda _: None)
             with patch.object(streamerbot_ai, "VIEWER_MEMORY_FILE", memory_file), \
-                 patch("streamerbot_ai.requests.post", return_value=self._ollama_response()) as post:
+                 patch("streamerbot_ai.requests.post", return_value=self._chat_completion_response()) as post:
                 bot._generate("Ada", "hello Number 5", "111")
             messages = post.call_args.kwargs["json"]["messages"]
             viewer_context = [item["content"] for item in messages
@@ -541,7 +541,7 @@ class ViewerMemoryPromptTests(unittest.TestCase):
             )
             bot = Chatbot(Settings(model="test-model"), lambda _: None, lambda _: None)
             with patch.object(streamerbot_ai, "VIEWER_MEMORY_FILE", memory_file), \
-                 patch("streamerbot_ai.requests.post", return_value=self._ollama_response()) as post:
+                 patch("streamerbot_ai.requests.post", return_value=self._chat_completion_response()) as post:
                 bot._generate("Ada", "hello Number 5", None)
             messages = post.call_args.kwargs["json"]["messages"]
             self.assertFalse(any(
@@ -555,7 +555,7 @@ class ViewerMemoryPromptTests(unittest.TestCase):
             logs = []
             bot = Chatbot(Settings(model="test-model"), logs.append, lambda _: None)
             with patch.object(streamerbot_ai, "VIEWER_MEMORY_FILE", memory_file), \
-                 patch("streamerbot_ai.requests.post", return_value=self._ollama_response()) as post:
+                 patch("streamerbot_ai.requests.post", return_value=self._chat_completion_response()) as post:
                 bot._generate("Ada", "hello Number 5", "111")
             messages = post.call_args.kwargs["json"]["messages"]
             self.assertFalse(any(
