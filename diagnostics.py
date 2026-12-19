@@ -199,18 +199,28 @@ def build_diagnostics(
     if runtime.get("last_error"):
         warnings.append("The runtime has recorded an error. The error type is shown without exposing private message contents.")
     hardware_data = hardware.get("hardware", {}) if isinstance(hardware, dict) else {}
-    cpu = hardware_data.get("cpu", {}) if isinstance(hardware_data, dict) else {}
-    memory = hardware_data.get("memory", {}) if isinstance(hardware_data, dict) else {}
-    gpu = hardware_data.get("gpu", {}) if isinstance(hardware_data, dict) else {}
+    if not isinstance(hardware_data, dict):
+        hardware_data = {}
+    cpu = hardware_data.get("cpu", {})
+    memory = hardware_data.get("memory", {})
+    gpu = hardware_data.get("gpu", {})
+    cpu = cpu if isinstance(cpu, dict) else {}
+    memory = memory if isinstance(memory, dict) else {}
+    gpu = gpu if isinstance(gpu, dict) else {}
+
+    def hardware_counter(source: dict, key: str) -> int | None:
+        value = source.get(key)
+        return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else None
+
     hardware_summary = {
-        "cpu_model": str(cpu.get("model", "unknown"))[:120],
-        "logical_cores": cpu.get("logical_cores") if isinstance(cpu.get("logical_cores"), int) else None,
-        "memory_total_bytes": memory.get("total_bytes") if isinstance(memory.get("total_bytes"), int) else None,
-        "container_memory_limit_bytes": memory.get("container_limit_bytes") if isinstance(memory.get("container_limit_bytes"), int) else None,
+        "cpu_model": str(cpu.get("model", "unknown"))[:120] if isinstance(cpu.get("model", "unknown"), str) else "unknown",
+        "logical_cores": hardware_counter(cpu, "logical_cores"),
+        "memory_total_bytes": hardware_counter(memory, "total_bytes"),
+        "container_memory_limit_bytes": hardware_counter(memory, "container_limit_bytes"),
         "gpu_available": gpu.get("available") is True,
-        "gpu_name": str(gpu.get("name", "not exposed"))[:120],
-        "gpu_memory_mb": gpu.get("memory_mb") if isinstance(gpu.get("memory_mb"), int) else None,
-        "gpu_source": str(gpu.get("source", "unknown"))[:80],
+        "gpu_name": str(gpu.get("name", "not exposed"))[:120] if isinstance(gpu.get("name", "not exposed"), str) else "not exposed",
+        "gpu_memory_mb": hardware_counter(gpu, "memory_mb"),
+        "gpu_source": str(gpu.get("source", "unknown"))[:80] if isinstance(gpu.get("source", "unknown"), str) else "unknown",
         "desired_inference": _safe_inference_summary(hardware.get("desired")) if isinstance(hardware, dict) else None,
         "applied_inference": _safe_inference_summary(hardware.get("applied")) if isinstance(hardware, dict) else None,
         "restart_required": hardware.get("restart_required") is True if isinstance(hardware, dict) else False,
