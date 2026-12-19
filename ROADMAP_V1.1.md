@@ -969,10 +969,10 @@ These are validation-only gates unless an acceptance failure exposes a real defe
 
 ### December 15, 2026 — V1.1 test-install deployment confirmation (commit c95579e)
 
-- [x] Deploy the exact develop commit c95579ee79ab3c1b1a2f1d32d1f720c36478ae8e to the operator's test installation by building and replacing only the backend service with candidate image ollama-streamerbot-interface-backend:release-c95579e-20261215T144847Z.
+- [x] Deploy the exact develop commit c95579ee79ab3c1b1a2f1d32d1f720c36478ae8e to the operator's test installation by building and replacing only the backend service with candidate image legacy backend image:release-c95579e-20261215T144847Z.
 - [x] Verify the backend container is running and Docker health is healthy; confirm /app/VERSION reports 1.1.0-dev.
 - [x] Verify llama.cpp remains running, Streamer.bot 1.0.7 connects, event subscriptions are acknowledged, and capability discovery completes with 6/6 endpoints available.
-- [x] Verify the source checkout is clean on develop at the deployed commit and create the correctly named rollback alias ollama-streamerbot-interface-backend:rollback-c95579e-20261215T144847Z; both rollback aliases resolve to the preserved previous image ID sha256:6a63b730fb099a3b1fcf31bd8fb50f7be0cfd15392a55b0217a22b5bd59a08a2.
+- [x] Verify the source checkout is clean on develop at the deployed commit and create the correctly named rollback alias legacy backend image:rollback-c95579e-20261215T144847Z; both rollback aliases resolve to the preserved previous image ID sha256:6a63b730fb099a3b1fcf31bd8fb50f7be0cfd15392a55b0217a22b5bd59a08a2.
 - [x] Record the successful backend-only test-install deployment and health smoke check. Browser, runtime, live-event and automated regression validation remain tracked in the consolidated outstanding checklist; deployment health is not full V1.1 acceptance. This remains a test installation, not a production release.
 
 ### December 15, 2026 — Finvista-inspired System workspace redesign
@@ -3034,9 +3034,9 @@ The first full host-side run executed 375 tests and failed with 6 failures and 3
 
 ### December 15, 2026 — V1.1 test-install deployment confirmation
 
-- [x] Deploy develop commit c95579ee79ab3c1b1a2f1d32d1f720c36478ae8e as backend image ollama-streamerbot-interface-backend:release-c95579e-20261215T144847Z; verify the backend is running and healthy with version 1.1.0-dev.
+- [x] Deploy develop commit c95579ee79ab3c1b1a2f1d32d1f720c36478ae8e as backend image legacy backend image:release-c95579e-20261215T144847Z; verify the backend is running and healthy with version 1.1.0-dev.
 - [x] Verify llama.cpp remains running and Streamer.bot 1.0.7 connects, subscriptions are acknowledged and capability discovery completes (6/6).
-- [x] Verify the checkout is clean on develop at the deployed commit and preserve the previous backend image under a correctly named ollama-streamerbot-interface-backend:rollback-c95579e-20261215T144847Z alias.
+- [x] Verify the checkout is clean on develop at the deployed commit and preserve the previous backend image under a correctly named legacy backend image:rollback-c95579e-20261215T144847Z alias.
 - [ ] Browser, live-event and automated regression acceptance remain outstanding; no production release or merge to main.
 
 ### December 15, 2026 — Backup restore coordinates all replaced data stores
@@ -4553,7 +4553,7 @@ The headless rerun after making Tkinter optional exposed one real regression in 
 ### One-command isolated full-suite test runner — December 14, 2026
 
 - [x] Add `scripts/run_tests.sh` so the operator can execute the complete `unittest` discovery suite with one host command: `bash scripts/run_tests.sh`.
-- The runner uses the existing `ollama-streamerbot-interface-backend` image (override with `TEST_IMAGE`), mounts the checkout read-only, disables network access, provides only a disposable `/tmp` and isolated `APP_DATA_DIR`, and does not mount or modify production volumes/models or restart containers.
+- The runner uses the existing `legacy backend image` image (override with `TEST_IMAGE`), mounts the checkout read-only, disables network access, provides only a disposable `/tmp` and isolated `APP_DATA_DIR`, and does not mount or modify production volumes/models or restart containers.
 - The script checks Docker and the test image before starting. If the image is missing, it prints the exact build command. It deliberately does not build, deploy, or restart anything automatically.
 - [x] Execute the one-command runner against the current checkout and resolve full-suite failures. Completed: the isolated three-batch run passed all 650 tests; see “Complete isolated test-suite validation passed” below.
 
@@ -4636,7 +4636,7 @@ These corrections are committed to `develop`. They have **not yet been rerun**; 
 
 ### Three-batch runner image-name correction — December 14, 2026
 
-- [x] Correct the default test image reference in `scripts/run_tests.sh` to match the actual `ollama-streamerbot-interface-backend` image name used by the deployment build. The first operator run stopped before test execution because of this typo; no test containers were started and no production services or data were changed.
+- [x] Correct the default test image reference in `scripts/run_tests.sh` to match the actual `legacy backend image` image name used by the deployment build. The first operator run stopped before test execution because of this typo; no test containers were started and no production services or data were changed.
 - [x] Re-run the one-command test runner after pulling this correction. Completed: all three batches passed, 650/650 tests; see final validation entry below. No GitHub Actions used.
 
 ### Test batch discovery compatibility fix — December 14, 2026
