@@ -711,6 +711,7 @@ def configuration_overview() -> dict:
             }
         except (OSError, ValueError, TypeError):
             hardware = {"available": False, "restart_required": None}
+        model_overrides_available = True
         try:
             effective = apply_model_parameters(settings, DATA_DIR, os.environ.get("MODEL_FILE", ""))
             defaults = RuntimeSettings()
@@ -721,7 +722,9 @@ def configuration_overview() -> dict:
                 if effective_value != global_value:
                     model_overrides[key] = {"global": global_value, "effective": effective_value}
         except (OSError, ValueError, TypeError):
+            # An unreadable override store is not evidence that no overrides exist.
             model_overrides = {}
+            model_overrides_available = False
     with RUNTIME_LOCK:
         runtime = RUNTIME
     runtime_snapshot: dict = {}
@@ -806,6 +809,7 @@ def configuration_overview() -> dict:
         "hardware": hardware,
         "selected_model": selected_model,
         "model_effective_overrides": model_overrides,
+        "model_effective_overrides_available": model_overrides_available,
     }
 
 
