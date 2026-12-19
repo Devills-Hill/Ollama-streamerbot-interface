@@ -1121,6 +1121,8 @@
 
 ## 7. Actionable errors and diagnostics
 
+- [x] Recent audit-event summaries now accept only bounded identifier-shaped event names and timezone-qualified ISO timestamps. Free-form event text and malformed timestamps are omitted rather than copied into the privacy-safe diagnostics report. The underlying audit log and event records are unchanged. Static review only; audit-format compatibility and privacy regression acceptance remain deferred.
+
 - [x] Diagnostics now normalise malformed top-level llama.cpp and Streamer.bot snapshots before reading connection state, so partial provider responses cannot abort the report. Streamer.bot target reporting is reduced to host/port only; URL credentials, paths, query strings and fragments are never copied into the diagnostic output. Capability status is restricted to the documented state vocabulary. Static review only; provider and privacy acceptance remain deferred.
 
 - [x] Diagnostics hardware summarisation now tolerates malformed nested hardware, CPU, memory and GPU snapshot values instead of assuming every nested section is a dictionary. Numeric counters reject booleans, negatives and non-integers; descriptive fields accept only bounded strings. This keeps degraded/partial hardware inventory from breaking the entire diagnostics report. Static review only; malformed-snapshot and live-provider acceptance remain deferred.
