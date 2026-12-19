@@ -1,4 +1,7 @@
 ## December 20, 2026
+- Continued the case-insensitive retired-inference naming audit across eight root-level Python/command modules (`personality.py`, `proactive_policy.py`, `prompt_lab.py`, `runtime_settings.py`, `safety_controls.py`, `setup_wizard.py`, `streamerbot-command.py` and `streamerbot_action_policy.py`). No retired Ollama naming or active runtime/client references were found. Full tracked-file and historical compatibility reconciliation remain open. Static text inspection only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
+## December 20, 2026
 - Added explicit pending-confirmation tracking to active Character Profile refresh. Profile fields and editor actions remain locked while the asynchronous discard prompt is open, and shared navigation/browser-exit/import protection recognises the pending confirmation. Dashboard app cache key advanced to `20261220-162`. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
 
 ## December 20, 2026
