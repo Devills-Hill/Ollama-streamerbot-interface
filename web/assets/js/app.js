@@ -99,7 +99,7 @@ async function api(path,options={}){
   let reportedError=error;
   if(error.name==="AbortError")reportedError=new Error("The backend did not respond within "+Math.round(timeoutMs/1000)+" seconds. Check: sudo docker compose logs --tail=100 backend");
   else if(error instanceof TypeError)reportedError=new Error("Cannot reach the dashboard backend. Check that the backend container is healthy and port 8000 is reachable.");
-  if(isMutation&&feedbackNode&&feedbackSequence===mutationFeedbackSequence){
+  if(trackMutationFeedback&&feedbackNode&&feedbackSequence===mutationFeedbackSequence){
    const feedback=feedbackNode;
    if(feedback){
     const status=Number.isInteger(error.status)?error.status:null;
