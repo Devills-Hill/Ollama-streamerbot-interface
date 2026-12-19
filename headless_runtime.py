@@ -818,8 +818,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                                minimum: int, maximum: int) -> int:
         return bounded_int_setting(settings, key, default, minimum, maximum)
 
-    def clear_stream_context(self) -> None:
-        """Clear ephemeral context and invalidate queued/in-flight replies using the old context."""
+    def clear_stream_context(self) -> dict[str, bool]:
+        """Clear ephemeral context and report whether persistent channel history was removed."""
         with self._lock:
             self.session_generation += 1
             self.conversation_history.clear()
@@ -831,7 +831,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         # Events already queued carry the previous generation and are ignored by
         # the consumer; replies are explicitly drained to free bounded queue slots.
         self._discard_queued_replies()
-        # Explicit owner clearing removes the persisted transcript as well as the prompt tail.
+        # Explicit owner clearing removes the persisted transcript and channel digest.
+        persistent_history_cleared = True
         try:
             for path in (
                 self.chat_history_file,
@@ -846,8 +847,17 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 path.unlink()
             clear_channel_digest(self.data_dir)
         except (OSError, ValueError) as exc:
+            persistent_history_cleared = False
             self._log(f"Could not fully clear persistent channel history: {type(exc).__name__}.")
-        self._log("Owner cleared the persistent channel transcript, channel digest and temporary stream context.")
+        self._log(
+            "Owner cleared temporary stream context and queued replies; persistent channel history "
+            + ("was cleared." if persistent_history_cleared else "could not be fully cleared.")
+        )
+        return {
+            "ephemeral_context_cleared": True,
+            "queued_replies_invalidated": True,
+            "persistent_channel_history_cleared": persistent_history_cleared,
+        }
 
     def _reset_stream_context(self, *, clear_conversation: bool = False) -> None:
         """Reset stream-local signals; optionally clear the in-memory rolling prompt window."""
