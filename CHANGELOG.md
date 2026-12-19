@@ -1545,3 +1545,5 @@ This release is under development on `develop`. It is not a production release u
 - Added visible contextual help to the OBS WebSocket password label, distinguishing replace, retain and clear behaviour and explaining that saved secrets are never displayed back in the editor. No password workflow or persistence behaviour changed.
 
 - Corrected request-submission classification across active character profile save/reset/version restore and saved Character Library create/update/load/delete/import. Pre-submission failures no longer enter uncertain-outcome recovery; dispatched failures retain reconciliation and draft safeguards. Static source review only; no tests/builds/browser checks/runtime validation.
+
+- Corrected request-submission classification for saved configuration-profile create, update and duplicate. Local revision/precondition failures no longer masquerade as dispatched requests; transport failures retain uncertain-outcome inventory reconciliation. Static source review only; no tests/builds/browser checks/runtime validation.
