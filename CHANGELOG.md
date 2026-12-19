@@ -1734,3 +1734,5 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 19, 2026
 - Protected the Advanced character-continuity editor against overlapping refresh/save/reset operations and stale refresh responses. Refresh now verifies the editor snapshot after discard confirmation, advances only the canonical saved baseline, and leaves edits made during the request visible as unsaved. Save/reset are blocked while a refresh is active, and reset confirmation is bound to the exact editor snapshot. Static source review only; no tests/builds/browser checks/runtime validation.
+
+- Protected viewer-profile switching against overlapping asynchronous discard confirmations. Superseded dialogs can no longer revert a newer selection or load stale records; the active dialog rechecks the exact editor snapshot and selected IDs before applying a switch. Static source review only; no tests/builds/browser checks/runtime validation.
