@@ -1563,3 +1563,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 19, 2026
 - Protected Prompt Laboratory draft loading against overlapping and stale asynchronous responses. Each load is bound to its selected draft and pre-request editor snapshot; changing the selection, editing the laboratory, or starting a newer load invalidates the older response before it can replace editor contents. Late reads now leave current edits and selection untouched. Static source review only; no tests/builds/browser checks/runtime validation.
+
+
+## December 19, 2026
+- Corrected curiosity-card save recovery to honour `error.requestSubmitted` from the shared API helper. Dispatched requests that fail before a response arrives now use canonical read-back to resolve the save outcome, rather than being reported as definitely unsubmitted. Pre-submission validation failures remain distinct, and editor snapshot preservation is unchanged. Static source review only; no tests/builds/browser checks/runtime validation.
