@@ -916,8 +916,10 @@ $("action-settings-save").onclick=async()=>{
  let saveError=null,saveRequestSubmitted=false;
  try{
   const changes={action_allowlist_json:JSON.stringify(allowlist),action_cooldown_seconds:snapshot.action_cooldown_seconds};
+  const baseline=JSON.parse(savedActionSettings);
+  const expected_values={action_allowlist_json:baseline.action_allowlist_json,action_cooldown_seconds:baseline.action_cooldown_seconds};
   saveRequestSubmitted=true;
-  const result=await api("/api/v1/settings",{method:"POST",body:JSON.stringify(changes)});
+  const result=await api("/api/v1/settings",{method:"POST",body:JSON.stringify({...changes,expected_values})});
   if(!result||result.saved!==true||!result.settings||!Object.entries(changes).every(([key,value])=>result.settings[key]===value))throw new Error("The server did not confirm the submitted action allowlist and cooldown values.");
   acceptActionSettings(submitted);
   $("action-result").textContent="Action allowlist and cooldown settings saved. The global switch remains off unless explicitly enabled.";announceStatus("action-status","Action allowlist and cooldown settings saved. The global switch remains off unless explicitly enabled.");
@@ -929,7 +931,7 @@ $("action-settings-save").onclick=async()=>{
    try{
     const canonical=await readBackActionSettings();savedActionSettings=canonical;
     const matches=canonical===submitted;
-    saveError=matches?"Save response was uncertain, but canonical read-back confirms the submitted action allowlist and cooldown are saved.": "Save response was uncertain. Canonical read-back found different saved action settings; your current editor draft was preserved. Review before retrying.";
+    saveError=error.status===409?"The action safety settings changed in another editor. This stale save was rejected; canonical settings were refreshed and your current draft was preserved. Review before retrying.":matches?"Save response was uncertain, but canonical read-back confirms the submitted action allowlist and cooldown are saved.": "Save response was uncertain. Canonical read-back found different saved action settings; your current editor draft was preserved. Review before retrying.";
     $("action-result").textContent=saveError;announceStatus("action-status",saveError);
    }catch(readError){
     savedActionSettings=null;
