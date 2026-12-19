@@ -344,6 +344,20 @@ def setting_apply_info(key: str) -> dict:
 
 
 
+def setting_apply_metadata(keys) -> dict:
+    """Return consistent apply timing and affected-service guidance for saved settings."""
+    normalized = sorted({key for key in keys if isinstance(key, str) and key in SAFE_SETTINGS})
+    restart_services = {
+        key: ("llama.cpp inference service" if key == "model" else "chatbot runtime")
+        for key in normalized if key in SETTING_RESTART_KEYS
+    }
+    return {
+        "apply_info": {key: setting_apply_info(key) for key in normalized},
+        "restart_required": sorted(restart_services),
+        "restart_dependency_services": restart_services,
+    }
+
+
 def setting_user_help_info(key: str) -> dict:
     """Return practical impact and change examples for the Advanced settings inventory."""
     groups = {
@@ -2567,9 +2581,9 @@ class Handler(BaseHTTPRequestHandler):
                 append_audit_event("settings_bulk_updated", {"changed_keys": changed[:12], "reset_keys": reset_keys[:12]})
                 restart_keys = sorted((set(changed) | set(reset_keys)) & SETTING_RESTART_KEYS)
                 apply_keys = sorted(set(changed) | set(reset_keys))
-                apply_info = {key: setting_apply_info(key) for key in apply_keys}
+                apply_metadata = setting_apply_metadata(apply_keys)
                 self.send_json(200, {"saved": True, "changed_keys": changed, "reset_keys": reset_keys,
-                                     "restart_required": restart_keys, "apply_info": apply_info})
+                                     **apply_metadata})
                 return
             if self.path == "/api/v1/settings/reset":
                 if not isinstance(payload, dict) or set(payload) != {"keys"}:
@@ -2585,8 +2599,7 @@ class Handler(BaseHTTPRequestHandler):
                         current.pop(key, None)
                     atomic_save_settings(current)
                 append_audit_event("settings_reset", {"keys": keys[:12]})
-                self.send_json(200, {"reset": keys, "restart_required": sorted(set(keys) & SETTING_RESTART_KEYS),
-                                     "apply_info": {key: setting_apply_info(key) for key in keys}})
+                self.send_json(200, {"reset": keys, **setting_apply_metadata(keys)})
                 return
             if self.path == "/api/v1/config/import":
                 if not isinstance(payload, dict) or (payload.get("action") == "preview" and set(payload) != {"action", "package"}) or (payload.get("action") == "apply" and set(payload) != {"action", "package", "confirmation", "base_fingerprint"}):
@@ -3408,7 +3421,7 @@ class Handler(BaseHTTPRequestHandler):
                     settings = validate_settings({"offline_mode": payload["enabled"]}, current_settings=current)
                     atomic_save_settings(settings)
                 append_audit_event("settings_updated", {"keys": ["offline_mode"]})
-                self.send_json(200, {"saved": True, "settings": safe_settings()})
+                self.send_json(200, {"saved": True, "settings": safe_settings(), **setting_apply_metadata(["offline_mode"])})
                 return
             if self.path == "/api/v1/permissions/save":
                 permission_keys = {
@@ -3434,7 +3447,7 @@ class Handler(BaseHTTPRequestHandler):
                     settings = validate_settings(payload["permissions"], current_settings=current)
                     atomic_save_settings(settings)
                 append_audit_event("settings_updated", {"keys": sorted(permission_keys)})
-                self.send_json(200, {"saved": True, "settings": safe_settings()})
+                self.send_json(200, {"saved": True, "settings": safe_settings(), **setting_apply_metadata(permission_keys)})
                 return
             # Optional per-key baselines let dedicated editors reject stale writes.
             # Older clients remain compatible; protected editors must cover every changed key.
@@ -3463,7 +3476,7 @@ class Handler(BaseHTTPRequestHandler):
                 settings = validate_settings(changes, current_settings=current)
                 atomic_save_settings(settings)
             append_audit_event("settings_updated", {"keys": sorted(changes.keys())})
-            self.send_json(200, {"saved": True, "settings": safe_settings()})
+            self.send_json(200, {"saved": True, "settings": safe_settings(), **setting_apply_metadata(changes)})
         except PermissionError as exc:
             self.send_json(403, {"error": str(exc)[:240]})
         except requests.Timeout as exc:
