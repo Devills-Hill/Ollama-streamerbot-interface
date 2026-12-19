@@ -1,3 +1,7 @@
+## December 19, 2026 — Event deduplication control guidance
+
+- Associated the existing stable-event-ID and duplicate-window explanation with both the event deduplication checkbox and its time-window input using `aria-describedby`. This makes the qualification and warning about suppressing legitimate repeated events available directly to keyboard and assistive-technology users. No filtering behaviour, defaults or persistence changed. Dashboard asset cache key advanced to `20261219-78`. Static source review only; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ## December 19, 2026 — V1.2 scheduled-backup retention guidance
 
 - Added expandable guidance beside scheduled-backup retention. It explains the existing 14-generation default as a middle-ground starting point, when lower limits may fit constrained storage, and when larger limits may be appropriate for longer recovery histories. It reiterates that the choice depends on backup size, schedule frequency and recovery needs, and that manual backups are outside scheduled pruning. No saved defaults or pruning behaviour changed. Dashboard asset cache key advanced to `20261219-77`. The remaining nested Advanced-only action review was also recorded in the roadmap; profile reset/apply/delete and OBS credential clearing hide specialist actions without hiding their underlying editors or routine controls. Static source review only; no tests, builds, browser checks, deployments or GitHub Actions were run.
