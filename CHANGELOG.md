@@ -1,3 +1,9 @@
+## 2026-12-19 — V1.2 profile-operation accessibility descriptions
+
+- Default character-profile restoration now programmatically references its overwrite, unsaved-edit and version-history explanation.
+- Saved-profile apply and delete controls now reference their shared impact guidance, distinguishing configuration replacement from irreversible profile deletion and clarifying that deleting a profile does not change active settings.
+- No backend operation, confirmation flow, persistence scope or runtime behaviour changed. Static source review only; no tests, builds, browser checks, deployments or GitHub Actions used.
+
 ## 2026-12-19 — V1.2 destructive-control guidance associations
 
 - Saved character-library deletion, OBS password clearing, imported-configuration apply, dashboard-token rotation and inactive GGUF removal now reference their existing scope and recovery guidance through accessible descriptions.
