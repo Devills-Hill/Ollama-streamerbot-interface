@@ -1784,3 +1784,5 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 19, 2026
 - Replaced the final stale `ollama-example.py` command filename found in the personality-engine test input with `streamerbot-command.py`. The alarm-roleplay scenario and expected personality classification are unchanged; this removes obsolete fixture naming without changing runtime behaviour. Static source review only; no tests/builds/browser checks/runtime validation/deployments.
+
+- Corrected the phone-width System submenu navigation buttons to retain a 44px minimum height; a more-specific 36px responsive override had defeated the shared coarse-pointer touch-target rule. CSS cache key advanced. Static cascade/source review only; device/browser acceptance remains deferred.
