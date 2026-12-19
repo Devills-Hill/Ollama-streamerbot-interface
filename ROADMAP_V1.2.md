@@ -1389,3 +1389,6 @@
 
 
 > December 19, 2026 V1.2 viewer-profile selection confirmation race protection: overlapping asynchronous discard confirmations are now sequence-owned. A superseded confirmation cannot revert a newer selector choice or load a stale viewer record; the active confirmation also rechecks the exact editor snapshot, current viewer ID and requested selection before applying the switch. Newer edits and selections remain intact. Static source review only; slow-dialog/browser acceptance remains deferred. Dashboard cache key advanced to `20261219-113`.
+
+
+> December 19, 2026 V1.2 viewer-note save uncertainty correction: the save catch path now merges the shared API helper's `error.requestSubmitted` metadata before choosing recovery. A viewer-note POST that was dispatched but failed before a response arrived therefore performs canonical viewer-record read-back instead of being incorrectly reported as definitely unsubmitted. Local precondition failures remain on the pre-submission path; submitted-snapshot and newer-draft preservation remain unchanged. Static source-flow review only; failure-injection/browser acceptance remains deferred. Dashboard cache key advanced to `20261219-114`.
