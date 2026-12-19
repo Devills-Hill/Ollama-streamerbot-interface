@@ -1121,6 +1121,8 @@
 
 ## 7. Actionable errors and diagnostics
 
+- [x] Diagnostics now normalise malformed top-level llama.cpp and Streamer.bot snapshots before reading connection state, so partial provider responses cannot abort the report. Streamer.bot target reporting is reduced to host/port only; URL credentials, paths, query strings and fragments are never copied into the diagnostic output. Capability status is restricted to the documented state vocabulary. Static review only; provider and privacy acceptance remain deferred.
+
 - [x] Diagnostics hardware summarisation now tolerates malformed nested hardware, CPU, memory and GPU snapshot values instead of assuming every nested section is a dictionary. Numeric counters reject booleans, negatives and non-integers; descriptive fields accept only bounded strings. This keeps degraded/partial hardware inventory from breaking the entire diagnostics report. Static review only; malformed-snapshot and live-provider acceptance remain deferred.
 
 - [x] llama.cpp readiness checks now validate the `/v1/models` response envelope and require `data` to be a list before iterating it. Unexpected JSON shapes are reported as reachable-but-degraded readiness rather than raising an uncaught attribute error that can break diagnostics/preflight. Live endpoint compatibility remains deferred.
