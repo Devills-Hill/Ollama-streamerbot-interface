@@ -448,7 +448,9 @@ $("dashboard-token-rotate").onclick=async()=>{
  let rotationRequestSubmitted=false;
  try{
   
-  const result=await api("/api/v1/security/token/rotate",{method:"POST",body:JSON.stringify({confirmation})});
+  const rotationPromise=api("/api/v1/security/token/rotate",{method:"POST",body:JSON.stringify({confirmation})});
+  rotationRequestSubmitted=true;
+  const result=await rotationPromise;
   if(!result||result.rotated!==true||typeof result.token!=="string"||result.token.length<32)throw new Error("The server response did not contain a valid replacement token.");
   accessToken=result.token;
   $("token").value=result.token;
@@ -459,7 +461,7 @@ $("dashboard-token-rotate").onclick=async()=>{
    ?"Token rotated. The previous token is invalid. The new token is displayed once; copy and store it securely. Other dashboard sessions using the old token must authenticate again."
    :"Token rotated, but browser storage could not be updated. Copy the displayed new token now and update the dashboard token field/storage before reloading. The previous token is invalid.");
  }catch(error){
-   rotationRequestSubmitted=error.requestSubmitted===true;
+   rotationRequestSubmitted=rotationRequestSubmitted||error.requestSubmitted===true;
   announceStatus("dashboard-token-status",rotationRequestSubmitted
    ?"Token rotation outcome is unknown: "+error.message+" The server may already have invalidated the previous token. No replacement token was received, so do not assume the current token works. Recover access using the deployment's token configuration before retrying."
    :"Token rotation was not submitted: "+error.message+" The existing token has not been changed by this dashboard request.");
