@@ -1221,12 +1221,13 @@ $("action-settings-save").onclick=async()=>{
   const changes={action_allowlist_json:JSON.stringify(allowlist),action_cooldown_seconds:snapshot.action_cooldown_seconds};
   const baseline=JSON.parse(savedActionSettings);
   const expected_values={action_allowlist_json:baseline.action_allowlist_json,action_cooldown_seconds:baseline.action_cooldown_seconds};
-  saveRequestSubmitted=true;
   const result=await api("/api/v1/settings",{method:"POST",body:JSON.stringify({...changes,expected_values})});
+  saveRequestSubmitted=true;
   if(!result||result.saved!==true||!result.settings||!Object.entries(changes).every(([key,value])=>result.settings[key]===value))throw new Error("The server did not confirm the submitted action allowlist and cooldown values.");
   acceptActionSettings(submitted);
   $("action-result").textContent="Action allowlist and cooldown settings saved. The global switch remains off unless explicitly enabled.";announceStatus("action-status","Action allowlist and cooldown settings saved. The global switch remains off unless explicitly enabled.");
  }catch(error){
+  saveRequestSubmitted=saveRequestSubmitted||error.requestSubmitted===true;
   if(!saveRequestSubmitted){
    saveError="Action safety settings were not submitted: "+error.message;
    $("action-result").textContent=saveError;announceStatus("action-status",saveError);
@@ -1311,14 +1312,15 @@ $("save-offline-mode").onclick=async()=>{
  let saveRequestSubmitted=false;
  offlineModeSaveError="";offlineModeSaving=true;button.dataset.saving="true";updateOfflineModeSaveState();
  try{
-  saveRequestSubmitted=true;
   const result=await api("/api/v1/offline-mode/save",{method:"POST",body:JSON.stringify({enabled:submitted,expected_enabled:savedOfflineMode})});
+  saveRequestSubmitted=true;
   if(!result||result.saved!==true||!result.settings||result.settings.offline_mode!==submitted)throw new Error("The server did not confirm the requested Offline Test Mode value.");
   savedOfflineMode=submitted;
   updateOfflineModeSaveState(submitted?"ENABLED · all outbound chat suppressed":"Disabled · normal live safeguards apply");
   $("notice").textContent=submitted?"Offline test mode enabled. Test events can now run without sending chat.":"Offline test mode disabled. Normal live safeguards apply.";
   void refreshRuntime();
  }catch(error){
+  saveRequestSubmitted=saveRequestSubmitted||error.requestSubmitted===true;
   if(saveRequestSubmitted){
    savedOfflineMode=null;
    offlineModeSaveError="Offline Test Mode save was not confirmed: "+error.message+" The server may have saved the submitted value. The editor is locked until the saved setting is reloaded; do not assume the previous mode is still active.";
@@ -1596,8 +1598,8 @@ $("continuity-save").onclick=async()=>{
  try{
   const expectedInterests=(savedContinuityState??"").split("\n").map(item=>item.trim()).filter(Boolean);
   if(savedContinuityState===null)throw new Error("Refresh saved curiosity cards before saving because the saved baseline is unavailable.");
-  saveRequestSubmitted=true;
   const result=await api("/api/v1/character/continuity",{method:"POST",body:JSON.stringify({...data,expected_interests:expectedInterests})}),continuity=result&&result.continuity;
+  saveRequestSubmitted=true;
   if(!result||result.saved!==true||!continuity||!Array.isArray(continuity.interests)||continuity.interests.some(item=>typeof item!=="string"))throw new Error("The server did not confirm the submitted curiosity-card snapshot.");
   const savedText=continuity.interests.join("\n");
   savedContinuityState=savedText;
@@ -1682,8 +1684,8 @@ $("viewer-save").onclick=async()=>{
  viewerSaveBusy=true;$("viewer-save").dataset.saving="true";updateViewerEditorState("Saving the submitted viewer-note snapshot… New edits will remain unsaved.");
  try{
   const expected_record=viewerRecordConflictBaseline(savedViewerRecords[id]);
-  saveRequestSubmitted=true;
   const result=await api("/api/v1/viewers",{method:"POST",body:JSON.stringify({user_id:id,record,expected_record})});
+  saveRequestSubmitted=true;
   if(!result||result.saved!==true||!result.viewers||!Object.prototype.hasOwnProperty.call(result.viewers,id))throw new Error("The server did not confirm the submitted viewer record.");
   const savedRecord=result.viewers[id];
   const canonicalSnapshot=viewerRecordEditorSnapshot(id,savedRecord);
@@ -2763,8 +2765,8 @@ $("hardware-save").onclick=async()=>{
  let saveRequestSubmitted=false,saveConfirmed=false;
  if(!payload.expected_desired){hardwareOperationBusy=false;button.dataset.saving="false";hardwareConfigurationKnown=false;updateHardwareOperationState();announceStatus("hardware-status","Saved hardware baseline is unavailable. Refresh hardware before saving.");return}
  try{
-  saveRequestSubmitted=true;
   const result=await api("/api/v1/hardware",{method:"POST",body:JSON.stringify(payload)});
+  saveRequestSubmitted=true;
   if(!result||result.saved!==true||!result.desired||!result.applied||typeof result.restart_required!=="boolean")throw new Error("The hardware save response did not confirm the saved desired and applied configurations.");
   saveConfirmed=true;hardwareConfigurationKnown=true;
   window.hardwareApplyPending=result.restart_required===true;
@@ -2774,6 +2776,7 @@ $("hardware-save").onclick=async()=>{
   if(!refreshed)announceStatus("hardware-status","Hardware settings were confirmed saved, but the follow-up hardware refresh failed. The saved response was acknowledged; refresh hardware before making further changes.");
   await refreshConfigurationOverview();
  }catch(error){
+  saveRequestSubmitted=saveRequestSubmitted||error.requestSubmitted===true;
   if(saveConfirmed){
    hardwareConfigurationKnown=false;updateHardwareOperationState();
    announceStatus("hardware-status","Hardware settings were confirmed saved, but follow-up reconciliation failed: "+error.message+" Refresh hardware before making further changes.");
@@ -2822,12 +2825,13 @@ $("hardware-apply-now").onclick=async()=>{
  announceStatus("hardware-status","Applying inference settings on the host. This may take several minutes.");
  let applyRequestSubmitted=false,applyAcknowledged=false,applyResponse=null;
  try{
-  applyRequestSubmitted=true;
   const result=await api("/api/v1/hardware/apply",{timeoutMs:930000,method:"POST",body:JSON.stringify({confirmation:"APPLY INFERENCE SETTINGS"})});
+  applyRequestSubmitted=true;
   if(!result||!result.desired||typeof result.desired!=="object"||!result.applied||typeof result.applied!=="object"||typeof result.restart_required!=="boolean")throw new Error("The apply response was incomplete; checking the canonical applied state.");
   applyAcknowledged=true;applyResponse=result;
   announceStatus("hardware-apply-status","Applied configuration: "+JSON.stringify(result.applied)+"\nDesired configuration: "+JSON.stringify(result.desired)+"\nRestart required: "+(result.restart_required?"YES":"No")+(result.output?"\n\n"+result.output:""));
  }catch(error){
+  applyRequestSubmitted=applyRequestSubmitted||error.requestSubmitted===true;
   if(!applyRequestSubmitted){
    announceStatus("hardware-status","Inference apply was not submitted: "+error.message+" The saved desired settings are unchanged.");
    return;
