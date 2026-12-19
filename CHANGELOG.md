@@ -1,3 +1,9 @@
+## December 19, 2026 — V1.2 Streamer.bot connection repeated-save concurrency
+
+- Fixed the Streamer.bot connection editor to advance its per-key `expected_values` baseline after the server confirms a save. A subsequent connection edit now compares against the exact preceding persisted values instead of reusing the stale page-load snapshot and triggering a self-inflicted HTTP 409 conflict.
+- Drafts changed while the request is in flight remain unsaved. Bumped the dashboard app.js cache key.
+- Broader canonical-editor submitted-snapshot/concurrency audit remains open. Static source review only; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ## December 19, 2026 — V1.2 stream editor repeated-save concurrency
 
 - Fixed the event-subscription/reaction and stream-safeguard/proactive editors to advance their per-setting `expected_values` concurrency baseline after a confirmed save. Subsequent saves now compare against the values just persisted instead of incorrectly reusing the original page-load snapshot and receiving a self-inflicted HTTP 409 conflict.
