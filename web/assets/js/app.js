@@ -2542,8 +2542,8 @@ $("config-apply").onclick=async()=>{
    return;
   }
   setConfigurationImportBusy(true);
-  importRequestSubmitted=true;
   const result=await api("/api/v1/config/import",{method:"POST",body:JSON.stringify({action:"apply",package:preview.packageData,confirmation,base_fingerprint:preview.baseFingerprint})});
+  importRequestSubmitted=true;
   if(!result||result.imported!==true||typeof result.safety_checkpoint!=="string"||!result.safety_checkpoint||typeof result.restart_required!=="boolean"||!result.summary||!Array.isArray(result.summary.changed_settings)||!Array.isArray(result.summary.changed_hardware)||typeof result.summary.character_profile_changed!=="boolean"||typeof result.summary.model_parameters_changed!=="boolean"||!result.summary.restart_dependency_services||typeof result.summary.restart_dependency_services!=="object"||Array.isArray(result.summary.restart_dependency_services)||Object.values(result.summary.restart_dependency_services).some(value=>typeof value!=="string"))throw new Error("The server response did not confirm a complete configuration import. Refresh configuration state before retrying.");
   savedConfigTransferDraft=$("config-transfer-json").value;
   announceStatus("config-transfer-status","Configuration imported. Safety backup: "+result.safety_checkpoint+". "+(result.restart_required?"Some changes require a separate manual apply/restart; no service was restarted automatically.":"No service restart is required."));
@@ -2581,6 +2581,7 @@ $("config-apply").onclick=async()=>{
    announceStatus("config-transfer-status","Configuration imported and all affected editor refreshes were confirmed. Review hardware, model overrides and diagnostics before applying any separately required restart.");
   }
  }catch(error){
+  importRequestSubmitted=importRequestSubmitted||error.requestSubmitted===true;
   if(!importRequestSubmitted){
    announceStatus("config-transfer-status","Import was not submitted: "+error.message);
   }else{
