@@ -363,8 +363,18 @@ async function readNetworkAllowlistSnapshot(){
 async function refreshNetworkAllowlist({discard=false}={}){
  if(networkAllowlistSaveBusy||networkAllowlistRefreshBusy)return false;
  const dirty=renderNetworkAllowlistState();
- const unverifiedDraft=networkAllowlistBaseline===null&&Boolean($("network-allowlist").value.trim());
- if((dirty||unverifiedDraft)&&!discard&&!await window.LocalCastUI.confirmAction("Discard unsaved or unverified network allowlist edits and reload the saved allowlist?"))return false;
+ const requestedEditorSnapshot=$("network-allowlist").value;
+ const requestedBaselineSnapshot=networkAllowlistBaseline===null?null:networkAllowlistBaseline.slice();
+ const unverifiedDraft=networkAllowlistBaseline===null&&Boolean(requestedEditorSnapshot.trim());
+ if((dirty||unverifiedDraft)&&!discard){
+  const confirmed=await window.LocalCastUI.confirmAction("Discard unsaved or unverified network allowlist edits and reload the saved allowlist?");
+  if(!confirmed)return false;
+  const currentBaselineSnapshot=networkAllowlistBaseline===null?null:networkAllowlistBaseline.slice();
+  if($("network-allowlist").value!==requestedEditorSnapshot||JSON.stringify(currentBaselineSnapshot)!==JSON.stringify(requestedBaselineSnapshot)){
+   renderNetworkAllowlistState("Network allowlist refresh cancelled because the editor or saved baseline changed while discard confirmation was open. Your current entries were preserved.");
+   return false;
+  }
+ }
  networkAllowlistRefreshBusy=true;renderNetworkAllowlistState();
  try{
   const snapshot=await readNetworkAllowlistSnapshot();
