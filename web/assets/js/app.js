@@ -59,17 +59,18 @@ function settingApplyLabel(key){
  }).join(" ");
 }
 
+let mutationFeedbackSequence=0;
 async function api(path,options={}){
- const {timeoutMs=15000,...requestOptions}=options;const mutationMethod=String(requestOptions.method||"GET").toUpperCase();const isMutation=["POST","PUT","PATCH","DELETE"].includes(mutationMethod);const controller=new AbortController();const timeout=window.setTimeout(()=>controller.abort(),timeoutMs);let requestSubmitted=false;
+ const {timeoutMs=15000,...requestOptions}=options;const mutationMethod=String(requestOptions.method||"GET").toUpperCase();const isMutation=["POST","PUT","PATCH","DELETE"].includes(mutationMethod);const feedbackSequence=isMutation?++mutationFeedbackSequence:0;const feedbackNode=isMutation?$("setting-apply-feedback"):null;if(feedbackNode){feedbackNode.textContent="Submitting change… Waiting for the backend to confirm the result.";feedbackNode.hidden=false}const controller=new AbortController();const timeout=window.setTimeout(()=>controller.abort(),timeoutMs);let requestSubmitted=false;
  try{
   const pendingRequest=fetch(path,{...requestOptions,signal:controller.signal,headers:{...(accessToken?{"Authorization":"Bearer "+accessToken}:{}),"Content-Type":"application/json",...(options.headers||{})}});
   requestSubmitted=true;
   const response=await pendingRequest;
   let data={};try{data=await response.json()}catch{if(!response.ok){const error=new Error("Server returned HTTP "+response.status+" without a readable error response.");error.status=response.status;throw error}throw new Error("Server returned an invalid response. Check the backend container logs.")}
   if(!response.ok){const error=new Error(data.error||("HTTP "+response.status+" "+response.statusText));error.status=response.status;error.responseData=data;throw error}
-  if(isMutation&&data&&data.apply_info&&typeof data.apply_info==="object"&&!Array.isArray(data.apply_info)){
-   const feedback=$("setting-apply-feedback");
-   if(feedback){
+  if(isMutation&&feedbackNode&&feedbackSequence===mutationFeedbackSequence){
+   if(data&&data.apply_info&&typeof data.apply_info==="object"&&!Array.isArray(data.apply_info)){
+    const feedback=feedbackNode;
     const entries=Object.entries(data.apply_info).filter(([key,info])=>typeof key==="string"&&info&&typeof info==="object"&&typeof info.description==="string");
     const services=data.restart_dependency_services&&typeof data.restart_dependency_services==="object"&&!Array.isArray(data.restart_dependency_services)?data.restart_dependency_services:{};
     const serviceEntries=Object.entries(services).filter(([key,service])=>typeof key==="string"&&typeof service==="string");
@@ -88,6 +89,9 @@ async function api(path,options={}){
        :" No service restart or recreation is declared for these changes; follow the consumption timing above.";
     feedback.textContent=(entries.length?entries.map(([key,info])=>settingApplyLabel(key)+": "+info.description).join(" "):"Settings saved.")+restartMessage;
     feedback.hidden=false;
+   }else{
+    feedbackNode.textContent="Request completed. Check the owning workspace for the operation result and any follow-up action.";
+    feedbackNode.hidden=false;
    }
   }
   return data;
@@ -95,8 +99,8 @@ async function api(path,options={}){
   let reportedError=error;
   if(error.name==="AbortError")reportedError=new Error("The backend did not respond within "+Math.round(timeoutMs/1000)+" seconds. Check: sudo docker compose logs --tail=100 backend");
   else if(error instanceof TypeError)reportedError=new Error("Cannot reach the dashboard backend. Check that the backend container is healthy and port 8000 is reachable.");
-  if(isMutation){
-   const feedback=$("setting-apply-feedback");
+  if(isMutation&&feedbackNode&&feedbackSequence===mutationFeedbackSequence){
+   const feedback=feedbackNode;
    if(feedback){
     const status=Number.isInteger(error.status)?error.status:null;
     const detail=reportedError.message||"The request failed.";
