@@ -1,3 +1,7 @@
+## December 19, 2026 — V1.2 analytics reporting-window guidance
+
+- Added a concise, expandable explanation for choosing the aggregate analytics report period. The existing 14-day selection is described as a balanced routine-review starting point, with 7 days suggested for recent troubleshooting and 30 days for sparse activity or broader trends. The copy explicitly distinguishes the report window from collection and retention; no saved preference, collection policy or retention behaviour changed. Static source review only; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ## December 19, 2026 — V1.2 model and inference-timeout stale-save recovery
 
 - The model-identifier and inference-timeout editors now handle HTTP 409 as a definitive concurrent-edit rejection rather than an uncertain save. Each refreshes its canonical saved value while preserving the operator draft and asks the operator to review before deliberately reapplying. If the read-back fails, the baseline is invalidated so another save cannot proceed until settings are refreshed. Other submitted-request failures retain their existing uncertain-outcome reconciliation. No model selection, routing or inference behaviour changed. Bumped the dashboard app.js cache key. Static source review only; no tests, builds, browser checks, deployments or GitHub Actions were run.
