@@ -644,8 +644,12 @@ async function refreshAnalytics(){
   announceStatus("analytics-status","Loaded "+result.period_days+"-day aggregate report · "+result.retention_days+"-day retention.");
   return true;
  }catch(error){
+  if(lastAnalyticsReport&&[7,14,30].includes(Number(lastAnalyticsReport.period_days))&&periodControl){
+   // Keep the period selector aligned with the report still visible/exportable.
+   periodControl.value=String(lastAnalyticsReport.period_days);
+  }
   announceStatus("analytics-status",lastAnalyticsReport
-   ?"Refresh failed: "+error.message+" The previous successful report remains displayed."
+   ?"Refresh failed: "+error.message+" The previous successful "+lastAnalyticsReport.period_days+"-day report remains displayed and selected; export still uses that report."
    :"Analytics unavailable: "+error.message);
   return false;
  }finally{
