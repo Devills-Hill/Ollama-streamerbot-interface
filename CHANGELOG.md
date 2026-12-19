@@ -1,3 +1,7 @@
+## Unreleased — v1.2 shared mutation failure feedback
+
+- The shared dashboard request layer now reports POST failures through the persistent accessible status region. It distinguishes HTTP 409 stale-editor conflicts, other explicit client rejections and server/network outcomes that cannot be confirmed, and directs operators to refresh canonical saved state before retrying when the outcome is uncertain. Existing page-specific recovery and draft-preservation flows remain in place.
+
 ## Unreleased — v1.2 viewer profile deletion apply feedback
 
 - Deleting an owner-managed viewer profile now returns shared apply metadata. The dashboard explains that the deleted notes are excluded from the next inference context for that viewer, without affecting an inference already in progress or requiring a chatbot restart.
