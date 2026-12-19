@@ -1,3 +1,8 @@
+## Unreleased — v1.2 final canonical action-row coverage
+
+- Completed the markup audit of canonical save/apply and related mutation action groups. Prompt-version restore and saved-profile JSON import now use the shared action-row layout, matching the other editor save, reset, import, restore and apply controls. Existing operation labels, action order, disabled semantics and live status regions are unchanged.
+- Static source review only; visual/browser and assistive-technology acceptance remain deferred. No tests, builds, deployments or GitHub Actions were run.
+
 ### December 19, 2026
 - Unified aggregate-analytics refresh, preference-save and history-delete control locking. Overlapping refreshes are rejected, and an unknown saved preference keeps its checkbox disabled until a successful canonical read-back restores a trusted baseline. — V1.2 runtime refresh and in-flight control lock
 
