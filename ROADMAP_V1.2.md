@@ -4,7 +4,8 @@
 > - [x] Update operator documentation to use neutral command-client references and a neutral local checkout directory.
 > - [x] Remove obsolete inference terminology from the V1.2 roadmap history; llama.cpp/GGUF remains the documented runtime.
 > - [ ] Complete a repository-wide case-insensitive search across source, tests, scripts, docs, examples, packaging and deployment files. Classify each match before changing it; do not mechanically rename compatibility identifiers.
-> - [ ] Review the retired desktop settings-directory reference. Keep its one-time migration fallback until a tested migration path proves existing installations will not lose access to their settings; then decide whether it can be retired.
+> - [x] Move the shared settings module default to `~/.config/localcast-ai` and remove its unused legacy inference URL/GPU-selection fields. Keep `migrate-desktop.sh` reading `~/.config/ollama-streamerbot-interface/settings.json` as a one-time fallback source for existing desktop installations.
+> - [ ] Verify the one-time migration against representative historical settings files and confirm the legacy directory fallback remains usable before considering its retirement.
 > - [ ] Review Docker image/container identifiers and the GitHub repository slug separately. They remain compatibility identifiers; change them only with an explicit coordinated rename/migration plan and verified rollback instructions.
 > - [ ] Update affected operator/deployment/test-runner references if a compatibility identifier is deliberately migrated; confirm existing volumes, images, checkout links and upgrade paths remain usable.
 > - [ ] Run the renamed command-client and hardware-selection tests, the complete Python regression suite, frontend/backend syntax/build checks, and Streamer.bot + llama.cpp/GGUF runtime acceptance. Confirm no step depends on the retired inference runtime being installed or running.
@@ -715,7 +716,7 @@
 
 ## 2. Basic and Advanced configuration modes
 
-- [x] Introduce a clear Basic/Advanced configuration distinction (persistent browser presentation preference; first visit defaults to Advanced to expose specialist controls, while an existing saved preference is preserved).
+- [x] Introduce a clear Basic/Advanced configuration distinction (persistent browser presentation preference; first visit defaults to Basic to keep specialist controls out of the initial view, while an existing saved preference is preserved).
 - [x] Complete the panel-level Basic/Advanced curation audit across all workspaces: all 33 workspace panels have exactly one matching navigation destination, with 23 Basic-visible and 10 Advanced-only; all 33 navigation links and panel markers agree, with no dangling, unlinked or mode-mismatched destinations. Basic retains everyday personality/character controls, event subscriptions, downloaded-model management, viewer profile/facts, central permissions, emergency stop, setup/recovery, diagnostics and backup/recovery. Advanced owns Prompt Laboratory, long-term viewer digests/timeline, guarded actions, command discovery, per-model inference overrides, manual hardware tuning, capability management, usage analytics and Offline Test Mode. This closes the destination-level curation audit only; the separate nested-control and safe-default review remains open.
 - [x] Advanced mode exposes the full existing fallback settings inventory; switching modes does not change saved settings or capabilities.
 - [x] Make the current mode visible; switching modes changes presentation only and does not touch form values or pending edits.
