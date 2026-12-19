@@ -980,6 +980,7 @@
 - [ ] Support keyboard-only navigation with visible focus and logical tab order.
   - [x] Workspace navigation now moves focus to the newly opened workspace heading (including the shared System workspace heading) after successful navigation, so keyboard and settings-search navigation announce the new context instead of leaving focus on a now-hidden navigation control. Initial page restoration does not steal focus; assistive-technology acceptance remains deferred.
 - [ ] Verify accessible names, labels, descriptions, roles and status announcements.
+  - [x] Dynamically rendered per-event reaction-guidance textareas now have unique IDs, explicitly associated visible labels and `aria-describedby` links to their editing guidance. Static source review only; assistive-technology acceptance remains deferred.
   - [x] Dynamically rendered per-event reaction cooldown fields now have explicit label-to-input associations and programmatically associated explanatory text, including unique IDs across the discovered event catalog. Static source review only; assistive-technology acceptance remains deferred.
   - [x] Primary workspace selectors now expose their selected state with `aria-pressed`, matching their existing labelled toggle-group semantics instead of using `aria-selected` without tab roles. The selected state remains synchronised on navigation; full assistive-technology acceptance remains deferred.
 - [ ] Do not rely on colour alone to communicate status or severity.
