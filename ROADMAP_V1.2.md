@@ -939,6 +939,7 @@
 ## 9. Visual consistency and interaction design
 
 - [ ] Establish and apply a consistent visual system across every workspace:
+  - [x] Separate installed release notes from the maintenance status metadata into a dedicated semantic section with a clear heading and text-safe rendering; retain a distinct empty state when the build supplies no notes.
   - [x] Establish a shared primary/secondary button hierarchy and a distinct destructive confirmation treatment for modal confirmation actions.
   - [x] Apply shared spacing, radius and surface tokens with common card, grid, row, workspace heading and form-control rules across the dashboard shell.
   - [x] Consistent typography and heading hierarchy: shared workspace heading levels, body-copy rhythm and label line-height are now normalised; terminology reconciliation remains a separate open item.
