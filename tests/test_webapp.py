@@ -196,7 +196,7 @@ class WaitressWSGIAdapterTests(unittest.TestCase):
 class CommandBridgeTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        script = Path(__file__).resolve().parents[1] / "ollama-example.py"
+        script = Path(__file__).resolve().parents[1] / "streamerbot-command.py"
         spec = importlib.util.spec_from_file_location("nr5_command_bridge", script)
         cls.bridge = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(cls.bridge)
