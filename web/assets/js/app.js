@@ -3790,8 +3790,7 @@ $("permissions-save").onclick=async()=>{
   requestSubmitted=true;
   if(!result||result.saved!==true||!result.settings||!Object.entries(payload).every(([key,value])=>result.settings[key]===value))throw new Error("The server did not confirm every submitted permission setting.");
   savedPermissionValues=submitted;
-  const refreshed=await refreshPermissions({discard:true,afterSave:true});
-  updatePermissionEditState(refreshed?"Permission changes saved and confirmed by a fresh read.":"Permission changes were saved, but the follow-up read failed. Use Refresh permissions to verify the effective state.");
+  updatePermissionEditState("Permission changes saved and confirmed for all six switches. The permissions summary remains at its last refresh; use Refresh permissions when you want to reload the broader effective-permission view.");
  }catch(error){
   requestSubmitted=requestSubmitted||error.requestSubmitted===true;
   if(!requestSubmitted){
