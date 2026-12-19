@@ -101,8 +101,8 @@ function renderSubscriptions(){
    const responseCheckbox=document.createElement("input");responseCheckbox.type="checkbox";responseCheckbox.title="Allow the bot to react to "+source+" / "+name+" after the event is enabled under On";responseCheckbox.style.cssText="width:auto;margin:4px 0 0";responseCheckbox.dataset.control="response";responseCheckbox.dataset.source=source;responseCheckbox.dataset.eventName=name;
    responseCheckbox.checked=responding[source.toLowerCase()]?responding[source.toLowerCase()].has(name):false;responseCheckbox.setAttribute("aria-label","Allow an AI reaction to "+name+" from "+source+"; requires listening to be enabled");
    const textWrap=document.createElement("span");const title=document.createElement("strong");title.className="event-name";title.textContent=name;
-   const description=document.createElement("small");description.className="event-description";description.textContent=window.LocalCastEventGuidance.describeStreamerBotEvent(name);
-   const dependencyHelp=document.createElement("small");dependencyHelp.className="event-dependency-help";dependencyHelp.id="event-react-dependency-"+total+"-"+eventIndex;dependencyHelp.textContent="Turn on Listen to enable React for this event.";dependencyHelp.hidden=checkbox.checked;responseCheckbox.setAttribute("aria-describedby",dependencyHelp.id);
+   const description=document.createElement("small");description.className="event-description";description.id="event-description-"+total+"-"+eventIndex;description.textContent=window.LocalCastEventGuidance.describeStreamerBotEvent(name);checkbox.setAttribute("aria-describedby",description.id);
+   const dependencyHelp=document.createElement("small");dependencyHelp.className="event-dependency-help";dependencyHelp.id="event-react-dependency-"+total+"-"+eventIndex;dependencyHelp.textContent="Turn on Listen to enable React for this event.";dependencyHelp.hidden=checkbox.checked;responseCheckbox.setAttribute("aria-describedby",checkbox.checked?description.id:description.id+" "+dependencyHelp.id);
    const reactionTooltip=window.LocalCastEventGuidance.describeEventReaction(source,name);title.title=reactionTooltip;description.title=reactionTooltip;
    checkbox.title="Subscribe to "+source+" / "+name+". "+window.LocalCastEventGuidance.describeStreamerBotEvent(name);
    responseCheckbox.title="Allow the bot to react to "+source+" / "+name+". "+reactionTooltip;
@@ -122,7 +122,7 @@ function renderSubscriptions(){
    guidanceLabel.appendChild(guidance);const cooldownWrap=document.createElement("div");cooldownWrap.append(cooldownLabel,cooldownInput,cooldownHelp);reactionConfig.append(permissionHelp,cooldownWrap,guidanceLabel,guidanceHelp);eventItem.appendChild(reactionConfig);card.appendChild(eventItem);
    responseCheckbox.addEventListener("change",function(){reactionConfig.hidden=!(checkbox.checked&&responseCheckbox.checked)});
    checkbox.addEventListener("change",function(){
-    responseCheckbox.disabled=!checkbox.checked;dependencyHelp.hidden=checkbox.checked;reactionConfig.hidden=!(checkbox.checked&&responseCheckbox.checked);
+    responseCheckbox.disabled=!checkbox.checked;dependencyHelp.hidden=checkbox.checked;responseCheckbox.setAttribute("aria-describedby",checkbox.checked?description.id:description.id+" "+dependencyHelp.id);reactionConfig.hidden=!(checkbox.checked&&responseCheckbox.checked);
     let next={};try{next=JSON.parse($("stream-events-json").value||"{}")}catch(e){next={}}
     const checked=Array.from(root.querySelectorAll('input[data-control="subscription"]')).filter(function(input){return input.dataset.source===source&&input.checked}).map(function(input){return input.dataset.eventName});
     Object.keys(next).forEach(function(key){if(key.toLowerCase()===source.toLowerCase())delete next[key]});if(checked.length)next[source]=checked;
