@@ -3152,6 +3152,14 @@ function renderProfilesEmptyState(profileCount){
  emptyState.hidden=profileCount>0;
  emptyState.replaceChildren();
  if(profileCount>0)return;
+ const createAction=document.createElement("button");
+ createAction.type="button";createAction.className="secondary";createAction.textContent="Save current configuration as a profile";
+ createAction.setAttribute("aria-describedby","profiles-empty-state");
+ createAction.addEventListener("click",()=>{
+  const name=$("profile-name");
+  if(name){name.focus();name.scrollIntoView({behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"center"});}
+ });
+ emptyState.appendChild(createAction);
  const explanation=document.createElement("span");
  explanation.textContent="No saved profiles yet. Save the current configuration as a named profile"+(hasTemplates?", create one from a built-in template":"")+", or import a profile JSON file. Saving a profile creates a reusable snapshot; it does not apply or restart services.";
  emptyState.appendChild(explanation);
