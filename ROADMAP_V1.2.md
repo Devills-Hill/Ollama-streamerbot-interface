@@ -1140,6 +1140,7 @@
 - [ ] Do not rely on colour alone to communicate status or severity.
 - [x] Respect reduced-motion preferences and avoid unnecessary animation.
 - [ ] Ensure adequate contrast and practical touch-target sizes.
+  - [x] Corrected the final phone-width System submenu override from 36px to 44px so it no longer overrides the shared coarse-pointer touch-target minimum. Full device/browser ergonomics and remaining touch-target coverage stay open.
   - [x] Improved input/textarea placeholder contrast by using the shared muted-text token, and raised small system-navigation group labels from a low-contrast decorative blue to the shared subtle-text token. This targeted source correction is not a complete contrast audit; measured-colour and browser/forced-colors acceptance remain deferred.
   - [x] Added coarse-pointer-specific 44px minimum targets for buttons, tabs, summaries and form controls, with larger checkbox/radio hit areas and aligned labels. Desktop pointer sizing is unchanged; device/browser ergonomics acceptance remains deferred.
 
@@ -1429,3 +1430,5 @@
 > December 19, 2026 V1.2 retired-inference naming audit continuation: reviewed eight additional test modules covering network access, GPU telemetry, partial-download cleanup, personality, proactive policy, Prompt Laboratory, pronoun context and request capabilities. No obsolete Ollama naming was found in those files. In `tests/test_streamerbot_validation.py`, renamed the generic chat-completion response fixture helper from `_ollama_response` to `_chat_completion_response`; retained the `ollama_url` migration-compatibility fixture/assertion because it verifies legacy settings are ignored rather than representing an active backend. This remains a bounded audit, not repository-wide completion. Static text/source review only; no tests/builds/browser checks/runtime validation/deployments.
 
 > December 19, 2026 V1.2 test-fixture naming correction: the personality-engine test's alarm-roleplay input still named the retired `ollama-example.py` command fixture. Updated only that embedded example filename to the current `streamerbot-command.py` name; the scenario text and expected angry-state classification are unchanged. Static source review only; tests remain unrun.
+
+> December 19, 2026 V1.2 mobile touch-target correction: the final narrow-screen navigation override reduced System submenu buttons to 36px, overriding the shared 44px coarse-pointer minimum. Raised the narrow-screen minimum to 44px so compact navigation no longer defeats the touch-target accessibility rule. This is a targeted CSS source correction; device/browser ergonomics and full touch-target audit remain deferred.
