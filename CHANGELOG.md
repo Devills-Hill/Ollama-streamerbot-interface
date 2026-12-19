@@ -44,6 +44,8 @@
 
 ## December 19, 2026
 ### web/assets/js/app.js
+- Corrected Offline Test Mode mutation tracking: the client now records submission immediately after creating the save request promise. Lost or malformed acknowledgements enter the existing unknown-state recovery path and do not leave the UI assuming the previous outbound-chat safety mode is still active. Static source-flow review only; no tests, builds, browser checks, runtime validation, deployments or GitHub Actions were run.
+### web/assets/js/app.js
 - Hardened the OBS dashboard-password clear flow: credential deletion and follow-up OBS reconciliation now have separate submitted/acknowledged boundaries. An uncertain reconciliation response is no longer conflated with a reconciliation request that was never sent; canonical credential-status read-back remains in place. Static source-flow review only; no tests, builds, browser checks, runtime validation, deployments or GitHub Actions were run.
 - Tightened privacy-safe recent audit summaries: only bounded identifier-shaped event names and timezone-qualified ISO timestamps are exposed; free-form text and malformed timestamps are omitted. Source audit records are not modified. Static review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
 
