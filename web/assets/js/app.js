@@ -3230,8 +3230,8 @@ $("profile-update").onclick=async()=>{
  setProfileOperationBusy(true);
  let requestSubmitted=false,updateConfirmed=false,updateError="";
  try{
-  requestSubmitted=true;
   const expectedUpdatedAt=profileRevisions.get(id);if(!expectedUpdatedAt)throw new Error("The selected profile revision is unavailable. Refresh the profile list before updating.");
+  requestSubmitted=true;
   const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"update",profile_id:id,name:$("profile-name").value,expected_updated_at:expectedUpdatedAt})});
   if(!result?.profile||result.profile.id!==id)throw new Error("The server did not confirm the selected profile update.");
   updateConfirmed=true;
@@ -3257,8 +3257,8 @@ $("profile-duplicate").onclick=async()=>{
  setProfileOperationBusy(true);
  let requestSubmitted=false,duplicateId="",operationError="";
  try{
-  requestSubmitted=true;
   const expectedUpdatedAt=profileRevisions.get(id);if(!expectedUpdatedAt)throw new Error("The selected source profile revision is unavailable. Refresh the profile list before duplicating.");
+  requestSubmitted=true;
   const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"duplicate",profile_id:id,name:$("profile-name").value,expected_updated_at:expectedUpdatedAt})});
   if(!result?.profile?.id)throw new Error("The server did not confirm the duplicated profile ID.");
   duplicateId=result.profile.id;
@@ -3529,7 +3529,6 @@ $("permissions-save").onclick=async()=>{
  let requestSubmitted=false;
  permissionSaveBusy=true;const panel=$("system-central-permissions-and-outbound-controls");panel?.setAttribute("aria-busy","true");updatePermissionEditState();
  try{
-  requestSubmitted=true;
   const expectedPermissions={
    chat_output_enabled:savedPermissionValues["permission-chat-output"],
    event_reactions_enabled:savedPermissionValues["permission-event-reactions"],
@@ -3539,6 +3538,7 @@ $("permissions-save").onclick=async()=>{
    stream_memory_enabled:savedPermissionValues["permission-stream-memory"]
   };
   if(Object.values(expectedPermissions).some(value=>typeof value!=="boolean"))throw new Error("Refresh permissions before saving because the saved baseline is unavailable.");
+  requestSubmitted=true;
   const result=await api("/api/v1/permissions/save",{method:"POST",body:JSON.stringify({permissions:payload,expected_permissions:expectedPermissions})});
   if(!result||result.saved!==true||!result.settings||!Object.entries(payload).every(([key,value])=>result.settings[key]===value))throw new Error("The server did not confirm every submitted permission setting.");
   savedPermissionValues=submitted;
