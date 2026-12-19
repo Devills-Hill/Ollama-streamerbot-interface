@@ -1254,3 +1254,7 @@
 
 
 > December 19, 2026 V1.2 network allowlist configuration guidance: added a focused starting-point guide to the Security and deployment workspace. It recommends leaving the list unrestricted until a policy is understood, adding the current operator and only necessary trusted CIDRs, preserving a recovery route, and explains why reverse-proxy deployments must allowlist the proxy's direct peer address. No network policy or saved value is changed. Static markup/source review only; lockout and browser acceptance remain outstanding.
+
+
+> December 19, 2026 V1.2 safety, viewer, continuity and inference mutation-submission alignment: action allowlist, Offline Test Mode, curiosity-card save, viewer-note save, hardware save and inference apply now distinguish a request that failed before browser submission from a dispatched request whose response was lost or invalid. Local submitted flags advance only after the shared API helper returns a fetch promise, while catch handlers also preserve `error.requestSubmitted` for network/await failures. Existing conflict handling, canonical read-back, draft preservation, emergency safeguards and manual inference-apply policy are unchanged. Static source-flow review only; failure-injection and live-service acceptance remain deferred.
+
