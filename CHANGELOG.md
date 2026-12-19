@@ -1760,3 +1760,7 @@ This release is under development on `develop`. It is not a production release u
 - Added the downloaded-GGUF next-startup selection to the shared unsaved-change tracker, distinct from per-model inference overrides. Model-selection saves, downloaded-model inventory refreshes and partial-download cleanup now also participate in the in-progress operation guard used when switching configuration mode. No selection is persisted and no inference service is restarted by this tracking change. Static source review only; no tests/builds/browser checks/runtime validation/deployments.
 
 - Extended model-library in-progress tracking to include download start, cancellation and active transfers. The model-library workspace now participates in the Advanced-mode operation guard, preventing a mode switch from hiding active download or model-management work; an ordinary unsaved next-startup selection remains tracked separately. Static source review only; no tests/builds/browser checks/runtime validation/deployments.
+
+
+## December 19, 2026
+- Continued the bounded retired-inference naming audit across 14 additional test modules covering configuration transfer, desktop retirement, diagnostics, discovery validation, Docker startup, event policy/dispatch, GGUF inspection, GPU selection and headless chat. No obsolete Ollama naming was found in this batch; compatibility identifiers and active llama.cpp terminology were left untouched. The repository-wide audit remains open. Static text inspection only; no tests/builds/browser checks/runtime validation/deployments.
