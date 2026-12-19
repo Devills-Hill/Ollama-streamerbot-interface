@@ -3427,7 +3427,18 @@ class Handler(BaseHTTPRequestHandler):
                         return
                     continuity = save_character_continuity({"interests": payload["interests"]})
                 append_audit_event("character_continuity_saved", {"card_count": len(continuity["interests"])})
-                self.send_json(200, {"saved": True, "continuity": continuity})
+                self.send_json(200, {
+                    "saved": True,
+                    "continuity": continuity,
+                    "apply_info": {
+                        "character_continuity": {
+                            "mode": "next_inference",
+                            "description": "Saved curiosity cards are available to the companion when constructing the next inference prompt. Saving them does not restart the chatbot runtime.",
+                        }
+                    },
+                    "restart_required": [],
+                    "restart_dependency_services": {},
+                })
                 return
             if self.path == "/api/v1/character/continuity/reset":
                 if (not isinstance(payload, dict) or set(payload) != {"expected_interests"}
@@ -3443,7 +3454,18 @@ class Handler(BaseHTTPRequestHandler):
                         return
                     continuity = save_character_continuity({"interests": []})
                 append_audit_event("character_continuity_reset")
-                self.send_json(200, {"reset": True, "continuity": continuity})
+                self.send_json(200, {
+                    "reset": True,
+                    "continuity": continuity,
+                    "apply_info": {
+                        "character_continuity": {
+                            "mode": "next_inference",
+                            "description": "Saved curiosity cards have been cleared; the next inference will use the updated continuity state. Resetting them does not restart the chatbot runtime.",
+                        }
+                    },
+                    "restart_required": [],
+                    "restart_dependency_services": {},
+                })
                 return
             if self.path == "/api/v1/offline-mode/save":
                 if (not isinstance(payload, dict) or set(payload) != {"enabled", "expected_enabled"}
