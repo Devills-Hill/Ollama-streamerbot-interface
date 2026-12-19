@@ -260,7 +260,7 @@ async function refreshPartialDownloads(){
    result.partials.forEach(item=>{
     const row=document.createElement("div");row.className="row";
     const detail=document.createElement("span");detail.className="muted";detail.style.flex="1";detail.textContent=item.path+" · "+formatModelBytes(item.size_bytes)+" · "+Math.floor(item.age_seconds/86400)+" day(s) old";
-    const remove=document.createElement("button");remove.type="button";remove.className="secondary";remove.textContent="Delete partial…";remove.title="Permanently delete only this stale partial file. This cannot be undone.";remove.dataset.configAdvanced="true";remove.hidden=document.documentElement.dataset.configurationMode!=="advanced";
+    const remove=document.createElement("button");remove.type="button";remove.className="secondary";remove.textContent="Delete partial…";remove.setAttribute("aria-label","Delete stale partial download: "+item.path);remove.title="Permanently delete only this stale partial file. This cannot be undone.";remove.dataset.configAdvanced="true";remove.hidden=document.documentElement.dataset.configurationMode!=="advanced";
     remove.addEventListener("click",()=>{void cleanupPartialDownload(item.path)});
     row.append(detail,remove);root.appendChild(row);
    });
