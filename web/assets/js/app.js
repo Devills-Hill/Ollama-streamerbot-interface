@@ -72,15 +72,20 @@ async function api(path,options={}){
    if(feedback){
     const entries=Object.entries(data.apply_info).filter(([key,info])=>typeof key==="string"&&info&&typeof info==="object"&&typeof info.description==="string");
     const services=data.restart_dependency_services&&typeof data.restart_dependency_services==="object"&&!Array.isArray(data.restart_dependency_services)?data.restart_dependency_services:{};
-    const restart=Object.entries(services).filter(([key,service])=>typeof key==="string"&&typeof service==="string").map(([key,service])=>key+" → "+service);
-    const restartRequired=Array.isArray(data.restart_required)?data.restart_required.filter(key=>typeof key==="string"):[];
-    const restartMessage=restart.length
-     ?" Affected service restart/recreation required: "+restart.join("; ")+"."
-     :restartRequired.length
-      ?" Restart/recreation required for: "+restartRequired.join(", ")+", but the response did not identify the affected service. Check the owning editor's guidance before taking action."
-      :Array.isArray(data.restart_required)
-       ?" No service restart or recreation is declared for these changes; follow the consumption timing above."
-       :" The response did not include restart requirements; check the owning editor's guidance before assuming no service action is needed.";
+    const serviceEntries=Object.entries(services).filter(([key,service])=>typeof key==="string"&&typeof service==="string");
+    const restart=serviceEntries.map(([key,service])=>key+" → "+service);
+    const restartRequired=Array.isArray(data.restart_required)?[...new Set(data.restart_required.filter(key=>typeof key==="string"))]:null;
+    const mappedKeys=new Set(serviceEntries.map(([key])=>key));
+    const missingServices=restartRequired?restartRequired.filter(key=>!mappedKeys.has(key)):[];
+    const unexpectedServices=restartRequired?serviceEntries.map(([key])=>key).filter(key=>!restartRequired.includes(key)):[];
+    const inconsistentRestartMetadata=missingServices.length>0||unexpectedServices.length>0;
+    const restartMessage=inconsistentRestartMetadata
+     ?" Restart metadata is incomplete or inconsistent. Required settings: "+(restartRequired.join(", ")||"none")+". Known affected services: "+(restart.join("; ")||"none")+". Missing service mappings: "+(missingServices.join(", ")||"none")+". Unexpected service mappings: "+(unexpectedServices.join(", ")||"none")+". Check the owning editor's guidance before taking action."
+     :restartRequired===null
+      ?" The response did not include an explicit restart requirement list; check the owning editor's guidance before assuming no service action is needed."
+      :restartRequired.length
+       ?" Affected service restart/recreation required: "+restart.join("; ")+"."
+       :" No service restart or recreation is declared for these changes; follow the consumption timing above.";
     feedback.textContent=(entries.length?entries.map(([key,info])=>settingApplyLabel(key)+": "+info.description).join(" "):"Settings saved.")+restartMessage;
     feedback.hidden=false;
    }
