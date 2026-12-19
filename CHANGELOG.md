@@ -1,3 +1,9 @@
+## December 19, 2026 — V1.2 OBS partial-save concurrency
+
+- Fixed the OBS connection editor's split host/port and credential save sequence. Once the host/port endpoint mutation is confirmed, its Advanced settings inventory `expected_values` baseline is advanced immediately, before the separate optional password write and OBS reconciliation.
+- If credential storage or reconciliation subsequently fails, the already-confirmed endpoint values remain the canonical concurrency baseline. A later endpoint edit no longer risks a false HTTP 409 against the editor's own successful partial save. Bumped the dashboard app.js cache key.
+- Broader canonical-editor submitted-snapshot/concurrency audit remains open. Static source review only; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ## December 19, 2026 — V1.2 Streamer.bot connection repeated-save concurrency
 
 - Fixed the Streamer.bot connection editor to advance its per-key `expected_values` baseline after the server confirms a save. A subsequent connection edit now compares against the exact preceding persisted values instead of reusing the stale page-load snapshot and triggering a self-inflicted HTTP 409 conflict.
