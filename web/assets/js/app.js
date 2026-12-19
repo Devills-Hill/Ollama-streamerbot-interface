@@ -434,14 +434,15 @@ $("dashboard-token-rotate").onclick=async()=>{
  announceStatus("dashboard-token-status","Rotating dashboard token… Keep this page open until the new token is displayed.");
  let rotationRequestSubmitted=false;
  try{
-  rotationRequestSubmitted=true;
+  
   const result=await api("/api/v1/security/token/rotate",{method:"POST",body:JSON.stringify({confirmation})});
   if(!result||result.rotated!==true||typeof result.token!=="string"||result.token.length<32)throw new Error("The server response did not contain a valid replacement token.");
   accessToken=result.token;
   $("token").value=result.token;
   $("dashboard-token-new").value=result.token;
   let stored=false;
-  try{localStorage.setItem("nr5-token",result.token);stored=true}catch(error){}
+  try{localStorage.setItem("nr5-token",result.token);stored=true}catch(error){
+   rotationRequestSubmitted=error.requestSubmitted===true;}
   announceStatus("dashboard-token-status",stored
    ?"Token rotated. The previous token is invalid. The new token is displayed once; copy and store it securely. Other dashboard sessions using the old token must authenticate again."
    :"Token rotated, but browser storage could not be updated. Copy the displayed new token now and update the dashboard token field/storage before reloading. The previous token is invalid.");
@@ -723,7 +724,7 @@ $("analytics-delete").onclick=async()=>{
  announceStatus("analytics-status","Deleting aggregate analytics history…");
  let requestSubmitted=false,deleted=false,deleteOutcomeUnknown=false,deleteError="";
  try{
-  requestSubmitted=true;
+  
   const result=await api("/api/v1/analytics",{method:"POST",body:JSON.stringify({action:"delete",confirmation}));
   if(result?.deleted!==true)throw new Error("The server did not confirm analytics history deletion.");
   deleted=true;
@@ -1483,7 +1484,7 @@ async function updateDigestItem(userId,index,action,content,expectedItem){
  try{
   if(!expectedItem){announceStatus("digest-status","The selected excerpt has no saved baseline. Refresh the viewer digest before changing it.");return}
   const payload={user_id:userId,index,action,expected_item:{role:expectedItem.role,display:expectedItem.display,content:expectedItem.content,timestamp:expectedItem.timestamp,pinned:expectedItem.pinned}};if(content!==undefined)payload.content=content;
-  mutationRequestSubmitted=true;
+  
   await api("/api/v1/viewer-digests/item",{method:"POST",body:JSON.stringify(payload)});
   if(await refreshViewerDigests({afterMutation:true}))announceStatus("digest-status","Viewer-digest change was confirmed and the refreshed digest list is current.");
   else announceStatus("digest-status","Viewer-digest change was confirmed by the server, but the digest list could not be refreshed. Refresh the list before making another change.");
@@ -3815,6 +3816,7 @@ async function refreshEmergencyStop({afterMutation=false}={}){
   $("emergency-stop-help").textContent=emergencyStopEnabled?"The stop is persisted in the application data volume and survives reconnects, runtime restarts and configuration changes.":"Emergency stop is not active.";
   return true;
  }catch(error){
+   mutationRequestSubmitted=error.requestSubmitted===true;
   emergencyStopBaseline=null;
   announceStatus("emergency-stop-status","Status unavailable: "+error.message+" The previous emergency-stop state remains displayed but cannot be changed until Refresh status succeeds.");
   return false
@@ -4124,6 +4126,7 @@ $("backup-create").onclick=async()=>{
   const inventoryRefreshed=await refreshBackups({afterMutation:true});
   announceStatus("backup-status","Backup creation confirmed: "+result.backup.filename+". "+(inventoryRefreshed?"The verified-backup inventory is current.":"The backup was confirmed, but the inventory could not be refreshed; refresh before inspecting or relying on it."));
  }catch(error){
+   requestSubmitted=error.requestSubmitted===true;
   if(requestSubmitted){
    const inventoryRefreshed=await refreshBackups({afterMutation:true});
    announceStatus("backup-status","Backup creation outcome is unconfirmed: "+error.message+" The server may have created and verified a backup before the response failed. "+(inventoryRefreshed?"The verified-backup inventory was refreshed; ":"The verified-backup inventory could not be refreshed; ")+"inspect any candidate backup before relying on it or retrying.");
