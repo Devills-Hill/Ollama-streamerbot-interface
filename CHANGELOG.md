@@ -1,3 +1,9 @@
+## 2026-12-19 — V1.2 destructive-control descriptions
+
+- Character-profile version restore now exposes its replacement and recovery guidance through the control's accessible description and title.
+- Advanced viewer-memory deletion now associates both the Twitch user ID field and delete button with the explicit privacy-scope warning, including separately retained timeline/digest history.
+- No control visibility, confirmation, deletion scope or persistence behaviour changed. Static source review only; no tests, builds, browser checks, deployments or GitHub Actions used.
+
 ## 2026-12-19 — V1.2 mobile technical-output readability
 
 - Long diagnostic and log lines now wrap within the viewport on phone-width screens while retaining original line breaks.
