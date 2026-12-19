@@ -706,7 +706,7 @@ $("analytics-enabled").onchange=async()=>{
   savedAnalyticsEnabled=submitted;
   announceStatus("analytics-status","Analytics preference saved. New metrics collection is "+(submitted?"enabled":"disabled")+". The running runtime reads the current setting.");
  }catch(error){
-  saveRequestSubmitted=error.requestSubmitted===true;
+  saveRequestSubmitted=saveRequestSubmitted||error.requestSubmitted===true;
   if(saveRequestSubmitted&&error.status===409){
    savedAnalyticsEnabled=null;needsReadBack=true;
    announceStatus("analytics-status","The analytics preference changed in another editor. This stale save was rejected; refreshing the canonical preference before you try again.");
@@ -4281,7 +4281,9 @@ $("backup-schedule-save").onclick=async()=>{
  let saveRequestSubmitted=false;
  backupScheduleSaving=true;renderBackupScheduleState();
  try{
-  const result=await api("/api/v1/backups/schedule",{method:"POST",body:JSON.stringify({...payload,expected_schedule:backupScheduleBaseline})});
+  const scheduleSavePromise=api("/api/v1/backups/schedule",{method:"POST",body:JSON.stringify({...payload,expected_schedule:backupScheduleBaseline})});
+   saveRequestSubmitted=true;
+   const result=await scheduleSavePromise;
   const schedule=result&&result.schedule;
   if(result?.saved!==true||!schedule||schedule.enabled!==payload.enabled||schedule.interval_hours!==payload.interval_hours||schedule.retention_count!==payload.retention_count)throw new Error("The server did not confirm the requested schedule values. Reload to reconcile before retrying.");
   backupScheduleBaseline={enabled:schedule.enabled,interval_hours:schedule.interval_hours,retention_count:schedule.retention_count};
