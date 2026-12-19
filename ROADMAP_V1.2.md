@@ -1596,3 +1596,6 @@
 
 
 > December 19, 2026 V1.2 shared apply-feedback contract hardening: the shared mutation response handler now detects malformed entries inside a returned apply_info object instead of silently filtering them and presenting the remaining entries as complete guidance. It preserves the successful-save acknowledgement while explicitly warning that consumption/apply guidance is incomplete and directing operators to refresh the owning editor before assuming changes are active. Restart-service consistency checks remain in place. Static source-flow review only; malformed-response and browser acceptance remain deferred.
+
+
+> December 19, 2026 V1.2 setting-consumption metadata integrity: Configuration Overview no longer substitutes generic timing or description text when a setting's declared consumption metadata is incomplete, and rejects conflicting descriptions within one group. The browser now accepts only the supported consumption modes and rejects empty groups/descriptions instead of rendering unknown modes as if they were meaningful guidance. This protects the saved-setting timing map from silently masking metadata drift; no setting values or runtime behaviour changed. Dashboard app asset cache key advanced to `20261219-145`. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
