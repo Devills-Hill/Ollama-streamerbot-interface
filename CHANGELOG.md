@@ -1,3 +1,9 @@
+### December 19, 2026 — V1.2 form semantics and credential-field handling
+
+- Audited the dashboard's 121 form controls and 158 buttons. Every form control has a stable ID and an accessible-name source; all 66 user-facing form controls have explicit associated labels, while five hidden JSON textareas are internal state only. All buttons declare an explicit type.
+- Added URL autocomplete semantics to the Streamer.bot WebSocket address field. Disabled autocomplete for the one-time generated dashboard token and associated it with the live token-status announcement so assistive technology can discover the rotation/copy status.
+- This is static source evidence only. Disabled-state consistency and per-editor feedback remain open; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ## Unreleased — v1.2 editor action-row consistency
 
 - Applied a shared `editor-action-row` layout hook to canonical save/apply control groups across the dashboard. Existing action order, primary/secondary button semantics and operation-specific labels remain unchanged; status feedback now has a consistent flexible region, with full-width stacked controls on narrow screens. Bumped the dashboard stylesheet cache key.
