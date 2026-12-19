@@ -1,3 +1,7 @@
+## Unreleased — v1.2 forced-colors accessibility support
+
+- Added a forced-colors/high-contrast stylesheet treatment for workspace and guidance-card boundaries, form controls, disabled controls, keyboard focus, active navigation and semantic status badges. Status badges gain textual symbols in addition to colour. OS/browser acceptance remains deferred.
+
 ## Unreleased — v1.2 canonical-editor setting guidance
 
 - Added a shared, collapsible settings-guidance reference to canonical settings workspaces, generated from the validated settings inventory. It surfaces purpose, impact, when-to-change examples, suggested starting points, runtime defaults and apply timing; restart-dependent settings also identify the affected service. The reference is read-only and does not create duplicate editors or mutate configuration.
