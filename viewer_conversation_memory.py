@@ -270,12 +270,33 @@ def format_viewer_conversation_context(
             overlap = len(terms & content_terms)
             if overlap:
                 summary_ranked.append((overlap, index))
-        summary_indices = {index for _, index in sorted(summary_ranked, key=lambda pair: (-pair[0], -pair[1]))[:4]}
-        summary_indices.update(range(max(0, len(summary) - 2), len(summary)))
-        for index in sorted(summary_indices):
+        # Pinned excerpts are explicit owner selections: always consider them
+        # before relevance-ranked and recent fallback excerpts.
+        pinned_indices = {index for index, item in enumerate(summary) if item["pinned"]}
+        relevant_indices = {
+            index for _, index in sorted(summary_ranked, key=lambda pair: (-pair[0], -pair[1]))[:4]
+        }
+        recent_indices = set(range(max(0, len(summary) - 2), len(summary)))
+        candidate_indices = pinned_indices | relevant_indices | recent_indices
+        selected_summary = []
+        summary_chars = 0
+        for index in sorted(
+            candidate_indices,
+            key=lambda item_index: (
+                0 if item_index in pinned_indices else 1,
+                -next((score for score, ranked_index in summary_ranked if ranked_index == item_index), 0),
+                -item_index,
+            ),
+        ):
             item = summary[index]
             speaker = item["display"] or ("Viewer" if item["role"] == "user" else "Number 5")
-            summary_lines.append(f"{speaker}: {item['content']}")
+            line = f"{speaker}: {item['content']}"
+            added_chars = len(line) + (1 if selected_summary else 0)
+            if summary_chars + added_chars > _MAX_SUMMARY_CHARS:
+                continue
+            selected_summary.append((index, line))
+            summary_chars += added_chars
+        summary_lines = [line for _, line in sorted(selected_summary)]
     if not selected and not summary_lines:
         return ""
     sections = []
