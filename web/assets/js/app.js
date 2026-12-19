@@ -1525,6 +1525,7 @@ async function loadViewerTimeline(){
  try{
   const params=new URLSearchParams({user_id:userId});if(query)params.set("q",query);
   const data=await api("/api/v1/viewer-history?"+params.toString());if(requestId!==viewerTimelineLoadRequest)return;
+  if($("timeline-user-id").value.trim()!==userId||$("timeline-query").value.trim()!==query){announceStatus("timeline-status","The viewer or search text changed while this timeline was loading. The previous results remain displayed; load again to inspect the current fields.");return}
   if(!data||!Array.isArray(data.messages)||data.messages.some(item=>!item||typeof item.content!=="string"))throw new Error("The conversation timeline response has an invalid shape.");
   const visibleMessages=data.messages.filter(item=>!query||item.content.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
   visibleMessages.forEach(item=>{
@@ -1548,6 +1549,7 @@ async function loadViewerFacts(){
  try{
   const params=new URLSearchParams({user_id:userId});if(query)params.set("q",query);
   const data=await api("/api/v1/viewer-facts?"+params.toString());if(requestId!==viewerFactsLoadRequest)return;
+  if($("facts-user-id").value.trim()!==userId||$("facts-query").value.trim()!==query){announceStatus("facts-status","The viewer or search text changed while fact provenance was loading. The previous results remain displayed; load again to inspect the current fields.");return}
   if(!data||!Array.isArray(data.facts)||!data.profile||typeof data.profile!=="object")throw new Error("The viewer-facts response has an invalid shape.");
   const profile=document.createElement("section");profile.className="card";
   const heading=document.createElement("h3");heading.textContent="Current profile values";profile.appendChild(heading);
