@@ -1,3 +1,8 @@
+## 2026-12-19 — V1.2 exact saved-versus-running connection values
+
+- The configuration overview API now returns the saved and startup-loaded values for the chatbot's restart-bound Streamer.bot login, event subscriptions and effective WebSocket endpoint. The dashboard displays both sides for each differing setting instead of only listing the setting name, while retaining the existing environment-aware endpoint comparison and runtime-source note.
+- The comparison is read-only and does not expose passwords or change runtime state. Inference-model applied state remains a separate hardware/inference concern. Static source review only; no tests, builds, browser checks, deployments or GitHub Actions used.
+
 ## 2026-12-19 — V1.2 Advanced-mode draft-loss protection
 
 - Switching from an Advanced-only workspace to Basic mode now checks the same pending-editor snapshot used by workspace navigation. An in-flight save or configuration import blocks the mode change; unsaved drafts require explicit confirmation before the Advanced workspace is hidden, and the warning clarifies that drafts remain in memory but are not saved.
