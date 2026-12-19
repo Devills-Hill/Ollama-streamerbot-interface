@@ -17,7 +17,7 @@ function applyConfigurationMode(mode,{persist=true}={}){
  if(!advanced&&activePanel?.dataset.configAdvanced==="true")activateWorkspacePanel("system-configuration-overview");
 }
 function initialiseConfigurationMode(){
- let mode="advanced";
+ let mode="basic";
  try{
   const savedMode=localStorage.getItem(CONFIGURATION_MODE_KEY);
   if(savedMode==="basic"||savedMode==="advanced")mode=savedMode;
