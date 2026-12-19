@@ -2248,8 +2248,12 @@ function renderConfigurationOverview(){
  else if(!data.runtime_start_settings_available){runtimeBox.append(el("p","configuration-overview-muted","The chatbot is running, but its startup-settings snapshot is unavailable. The dashboard cannot confirm whether restart-bound settings match; restart the runtime during a suitable maintenance window to establish a fresh baseline."))}
  else if(data.runtime_restart_pending_settings.length){runtimeBox.append(el("p","configuration-overview-state-label is-warning","Saved connection settings differ from the values loaded when the chatbot started."),el("p","configuration-overview-muted","Restart the chatbot runtime to load these saved changes. The current running connection continues using its startup configuration until then."));
   const comparisons=Array.isArray(data.runtime_restart_comparison)?data.runtime_restart_comparison.filter(item=>item&&data.runtime_restart_pending_settings.includes(item.key)):[];
-  if(comparisons.length){comparisons.forEach(item=>{const row=el("div","configuration-overview-override"),label=el("strong","",keyName(item.key)),values=el("span","","Saved: "+runtimeComparisonValue(item.saved_value)+" | Loaded: "+runtimeComparisonValue(item.running_value));row.append(label,values);runtimeBox.append(row)})}
-  else list(runtimeBox,data.runtime_restart_pending_settings.map(keyName),"No restart-bound differences detected.");
+  const comparisonByKey=new Map(comparisons.map(item=>[item.key,item]));
+  data.runtime_restart_pending_settings.forEach(key=>{
+   const item=comparisonByKey.get(key),row=el("div","configuration-overview-override"),label=el("strong","",keyName(key));
+   const values=el("span","",item?"Saved: "+runtimeComparisonValue(item.saved_value)+" | Loaded: "+runtimeComparisonValue(item.running_value):"Saved/loaded values unavailable — refresh the overview.");
+   row.append(label,values);runtimeBox.append(row);
+  });
   runtimeBox.append(el("p","configuration-overview-muted","Runtime endpoint source: "+(typeof data.runtime_connection_url_source==="string"&&data.runtime_connection_url_source?data.runtime_connection_url_source:"not reported")+". Exact saved and startup-loaded values are shown above."))
  }
  else{runtimeBox.append(el("p","configuration-overview-state-label is-ok","The running chatbot's restart-bound settings match the saved values."),el("p","configuration-overview-muted","This comparison covers bot login, event subscriptions and the effective WebSocket endpoint actually loaded by the runtime, including Docker host/port environment overrides. A saved placeholder URL is not assumed to be the endpoint in use. Inference-model reload state is shown separately in Hardware & inference. Runtime endpoint source: "+(typeof data.runtime_connection_url_source==="string"&&data.runtime_connection_url_source?data.runtime_connection_url_source:"not reported")+"."))}
