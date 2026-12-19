@@ -1885,3 +1885,6 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 19, 2026
 - Fixed saved-profile JSON import submission tracking. The dashboard now records submission immediately after creating the API request promise and preserves that state when validating the response, so a malformed or missing profile ID triggers saved-profile inventory reconciliation instead of falsely claiming no request was sent. The existing JSON draft is preserved and operators are told to inspect the refreshed inventory before retrying. Static source-flow review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
+## December 19, 2026
+- Hardened Prompt Laboratory saved-draft mutations against lost or malformed acknowledgements. Create, update, version restore and delete now record submission immediately after creating the API request promise; uncertain outcomes refresh the canonical saved-draft inventory and tell operators to inspect the current draft/version before retrying. HTTP 409 stale-revision handling remains distinct, and confirmed mutations explicitly report when their follow-up inventory refresh fails. Prompt drafts remain saved drafts and are not applied to live personality settings. Static source-flow review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
