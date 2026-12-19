@@ -1,3 +1,5 @@
+- V1.2: Model-specific inference-parameter saves now return the shared apply-feedback shape. The dashboard identifies the next inference as the consumption boundary and clarifies that saving overrides does not restart or reload the active llama.cpp service.
+
 - V1.2: Next-startup GGUF model selection now returns the shared apply metadata, so dashboard feedback identifies the llama.cpp inference service and clarifies that selection is a saved next-startup preference rather than an immediate live model load.
 
 - V1.2: OBS credential replacement and clear responses now include the shared per-setting apply metadata, so the accessible dashboard feedback explains that the saved credential is consumed by the next OBS reconciliation or connection. This remains distinct from a successful live connection test.
