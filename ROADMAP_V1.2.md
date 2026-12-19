@@ -781,6 +781,7 @@
 - [x] Provide actionable empty states for model inventory/search, host GPU inventory, event subscriptions and diagnostics.
   - [x] Capability Manager now distinguishes an empty registered-capability manifest from successful Streamer.bot discovery: when discovery returns names but no registered entries exist, the empty state lists those names and directs the operator to manifest/compatibility checks instead of implying that discovery found nothing.
 - [ ] Extend the same empty-state pattern to remaining profile, backup, analytics and maintenance lists.
+- [x] Apply the shared empty-state presentation to saved configuration profiles and aggregate analytics, matching the actionable character-library, prompt-draft and verified-backup states; the maintenance recovery state remains separately scoped, and other maintenance-list gaps remain open.
   - [x] Update & migrations now explain the no-pending-migrations, no-verified-backup and no-installed-release-notes states, including appropriate next steps and the model-volume boundary; other maintenance-list empty states remain open.
   - [x] When a successful status read confirms no verified backup, offer a direct pre-update backup action that delegates to the existing confirmed checkpoint workflow; hide it when a verified backup exists.
   - [x] The Apply pending data migrations action now stays disabled until a successful status read confirms at least one pending migration; an unknown/failed status fails closed, and the control re-evaluates after the migration attempt and follow-up refresh.
