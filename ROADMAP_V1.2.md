@@ -953,6 +953,7 @@
 - [ ] Do not rely on colour alone to communicate status or severity.
 - [x] Respect reduced-motion preferences and avoid unnecessary animation.
 - [ ] Ensure adequate contrast and practical touch-target sizes.
+  - [x] Improved input/textarea placeholder contrast by using the shared muted-text token, and raised small system-navigation group labels from a low-contrast decorative blue to the shared subtle-text token. This targeted source correction is not a complete contrast audit; measured-colour and browser/forced-colors acceptance remain deferred.
   - [x] Added coarse-pointer-specific 44px minimum targets for buttons, tabs, summaries and form controls, with larger checkbox/radio hit areas and aligned labels. Desktop pointer sizing is unchanged; device/browser ergonomics acceptance remains deferred.
 
   - [x] Added a cross-workspace responsive CSS pass for intrinsic-width containment, compact navigation, stacked small-screen cards/forms, touch-friendly controls and horizontally scrollable technical/data regions. This is implementation evidence only; viewport/browser and assistive-technology acceptance remains open.
