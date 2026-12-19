@@ -43,6 +43,8 @@
 - Improved settings-search privacy by removing live control values from the indexed search corpus. Matching remains based on labels, accessible descriptions, help/search metadata, names and IDs, so populated credentials, tokens, private URLs and other configuration values are not examined. Cache key advanced to `20261219-03`. Static source review only; no tests, builds, browser checks, runtime validation, deployments or GitHub Actions were run.
 
 ## December 19, 2026
+### web/assets/js/app.js
+- Hardened the OBS dashboard-password clear flow: credential deletion and follow-up OBS reconciliation now have separate submitted/acknowledged boundaries. An uncertain reconciliation response is no longer conflated with a reconciliation request that was never sent; canonical credential-status read-back remains in place. Static source-flow review only; no tests, builds, browser checks, runtime validation, deployments or GitHub Actions were run.
 - Tightened privacy-safe recent audit summaries: only bounded identifier-shaped event names and timezone-qualified ISO timestamps are exposed; free-form text and malformed timestamps are omitted. Source audit records are not modified. Static review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
 
 - Hardened privacy-safe diagnostics against malformed top-level llama.cpp/Streamer.bot snapshots and credential-bearing connection URLs. Diagnostic target output now contains only a parsed host and optional port; credentials, paths, query strings and fragments are excluded, and capability status is allowlisted. Static review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
