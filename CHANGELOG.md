@@ -1,3 +1,7 @@
+## Unreleased — v1.2 mutation submission-boundary audit
+
+- Corrected three more editors so analytics and character-continuity baseline checks, plus viewer-note conflict-snapshot construction, complete before a save is marked as submitted. Local preparation failures no longer trigger misleading server-outcome reconciliation. Actual submitted requests retain their existing conflict and uncertain-outcome recovery paths.
+
 ## Unreleased — v1.2 editor submission-boundary correction
 
 - Character-guidance and viewer-retention saves now check for a valid saved baseline before marking their mutation as submitted. If the baseline is missing, the UI reports that no save request was sent and does not perform misleading uncertain-outcome reconciliation. Pending editor values remain intact.
