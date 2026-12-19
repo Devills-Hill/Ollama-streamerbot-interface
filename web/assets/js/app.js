@@ -104,6 +104,73 @@ async function api(path,options={}){
 window.LocalCastModelManager.configure({api,getElement:$,announceStatus});
 window.LocalCastEventSubscriptions.configure({getElement:$,announceStatus,announceStatusNode});
 
+let canonicalSettingGuidancePromise=null,canonicalSettingGuidanceLoaded=false;
+async function loadCanonicalSettingGuidance(){
+ if(canonicalSettingGuidanceLoaded||!hasDashboardSession())return false;
+ if(canonicalSettingGuidancePromise)return canonicalSettingGuidancePromise;
+ canonicalSettingGuidancePromise=(async()=>{
+  const result=await api("/api/v1/settings/inventory");
+  if(!result||!Array.isArray(result.settings))throw new Error("The settings guidance inventory is unavailable.");
+  const groups=new Map();
+  result.settings.forEach(item=>{
+   if(!item||typeof item.dedicated_tab!=="string"||!item.dedicated_tab||typeof item.dedicated_label!=="string")return;
+   if(!groups.has(item.dedicated_tab))groups.set(item.dedicated_tab,[]);
+   groups.get(item.dedicated_tab).push(item);
+  });
+  let rendered=0;
+  groups.forEach((items,tabId)=>{
+   const panel=$(tabId);
+   if(!panel||!panel.hasAttribute("data-workspace-panel")||panel.querySelector("#canonical-setting-guidance"))return;
+   const details=document.createElement("details");
+   details.id="canonical-setting-guidance";
+   details.className="canonical-setting-guidance";
+   const summary=document.createElement("summary");
+   summary.textContent="Setting guidance and suggested starting points ("+items.length+")";
+   details.appendChild(summary);
+   const intro=document.createElement("p");
+   intro.className="muted";
+   intro.textContent="Reference for the settings owned by this workspace. Suggestions are workload-dependent, do not change values, and are not applied automatically.";
+   details.appendChild(intro);
+   const grid=document.createElement("div");
+   grid.className="canonical-setting-guidance-grid";
+   items.forEach(item=>{
+    const card=document.createElement("article");
+    card.className="canonical-setting-guidance-item";
+    const heading=document.createElement("h4");
+    heading.textContent=item.label||item.key;
+    card.appendChild(heading);
+    const addLine=(label,value)=>{
+     if(typeof value!=="string"||!value.trim())return;
+     const line=document.createElement("p");
+     const strong=document.createElement("strong");
+     strong.textContent=label+": ";
+     line.append(strong,document.createTextNode(value));
+     card.appendChild(line);
+    };
+    addLine("Purpose",item.description);
+    addLine("Impact",item.impact);
+    addLine("When to change",item.example);
+    addLine("Suggested starting point",item.recommendation);
+    const defaultValue=item.default===null||item.default===undefined?"Not defined":item.default===true?"Enabled":item.default===false?"Disabled":String(item.default)===""?"Empty":String(item.default);
+    addLine("Runtime default",defaultValue);
+    addLine("Apply timing",item.apply_description);
+    if(item.restart_required&&item.restart_service)addLine("Manual follow-up","A change may require recreating "+item.restart_service+". Saving does not restart it automatically.");
+    grid.appendChild(card);
+   });
+   details.appendChild(grid);
+   const introNode=panel.querySelector(":scope > p.muted");
+   if(introNode)introNode.insertAdjacentElement("afterend",details);
+   else panel.appendChild(details);
+   rendered+=items.length;
+  });
+  canonicalSettingGuidanceLoaded=true;
+  return rendered>0;
+ })().catch(error=>{
+  console.warn("Canonical setting guidance could not be loaded:",error.message);
+  return false;
+ }).finally(()=>{canonicalSettingGuidancePromise=null});
+ return canonicalSettingGuidancePromise;
+}
 function showWorkspacePanel(target){
   if(!target||!target.hasAttribute("data-workspace-panel"))return;
   const tab=target.dataset.tabSection;
@@ -128,6 +195,7 @@ function showWorkspacePanel(target){
    if(description)description.textContent=detail?detail.textContent.trim():"Manage this LocalCast AI workspace.";
   }
   sessionStorage.setItem("nr5-active-workspace-panel-"+tab,target.id);
+  void loadCanonicalSettingGuidance();
 }
 function activateWorkspacePanel(id){
   const target=document.getElementById(id);
