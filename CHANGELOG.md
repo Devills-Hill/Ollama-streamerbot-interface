@@ -1,3 +1,7 @@
+## Unreleased — v1.2 workspace selector semantics
+
+- Primary workspace controls now expose selected state through `aria-pressed`, matching their labelled toggle-group semantics. The selected state remains synchronised when navigating between workspaces.
+
 ## Unreleased — v1.2 workspace navigation focus management
 
 - Successful workspace navigation now moves focus to the destination heading, including the shared System heading, improving keyboard and settings-search context after panels change. Initial page restoration does not steal focus. Screen-reader and browser acceptance remain deferred.
