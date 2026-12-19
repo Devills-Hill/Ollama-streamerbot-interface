@@ -1268,3 +1268,6 @@
 
 
 > December 19, 2026 V1.2 saved-configuration-profile submission boundaries: create, update and duplicate now set their local submitted state only after the shared API helper has created the fetch request promise, and merge `error.requestSubmitted` in their catch paths. Missing revision/precondition failures therefore remain definitive pre-submission failures, while dispatched requests with lost or invalid responses retain the existing inventory reconciliation and draft-preservation guidance. Static source review only; failure-injection and browser acceptance remain outstanding. Dashboard cache key advanced to `20261219-88`.
+
+
+> December 19, 2026 V1.2 canonical settings submission boundaries: character-guidance save, viewer-retention save, Advanced settings bulk save, setup completion/reopen and central-permission save now mark submission only after the shared API helper creates the fetch request promise. Their catch paths also merge `error.requestSubmitted`, preserving uncertain-outcome canonical read-back while keeping local baseline/precondition failures on the pre-submission path. Existing 409 conflict handling, draft preservation and save-lock behaviour are unchanged. Static source review only; failure-injection and browser acceptance remain outstanding. Dashboard cache key advanced to `20261219-89`.
