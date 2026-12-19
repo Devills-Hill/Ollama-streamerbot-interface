@@ -113,9 +113,9 @@ function renderSubscriptions(){
    const suggestedGuidance=window.LocalCastEventGuidance.describeEventReaction(source,name);
    const savedGuidance=getReactionGuidance(source,name);
    const guidance=document.createElement("textarea");guidance.maxLength=500;guidance.rows=2;guidance.value=typeof savedGuidance==="string"?savedGuidance:suggestedGuidance;guidance.setAttribute("aria-label","Reaction instructions for "+source+" / "+name);
-   const cooldownLabel=document.createElement("label");cooldownLabel.textContent="Reaction cooldown (seconds)";
-   const cooldownInput=document.createElement("input");cooldownInput.type="number";cooldownInput.min="0";cooldownInput.max="86400";cooldownInput.step="1";cooldownInput.value=String(getCooldown(source,name));cooldownInput.setAttribute("aria-label","Cooldown in seconds for "+source+" / "+name);
-   const cooldownHelp=document.createElement("small");cooldownHelp.className="muted";cooldownHelp.textContent="0 = no cooldown. Applies only to this event.";
+   const cooldownId="event-reaction-cooldown-"+total+"-"+eventIndex;const cooldownHelpId=cooldownId+"-help";const cooldownLabel=document.createElement("label");cooldownLabel.htmlFor=cooldownId;cooldownLabel.textContent="Reaction cooldown (seconds)";
+   const cooldownInput=document.createElement("input");cooldownInput.id=cooldownId;cooldownInput.type="number";cooldownInput.min="0";cooldownInput.max="86400";cooldownInput.step="1";cooldownInput.value=String(getCooldown(source,name));cooldownInput.setAttribute("aria-label","Cooldown in seconds for "+source+" / "+name);cooldownInput.setAttribute("aria-describedby",cooldownHelpId);
+   const cooldownHelp=document.createElement("small");cooldownHelp.id=cooldownHelpId;cooldownHelp.className="muted";cooldownHelp.textContent="0 = no cooldown. Applies only to this event.";
    cooldownInput.addEventListener("change",function(){setCooldown(source,name,cooldownInput.value);cooldownInput.value=String(getCooldown(source,name))});
    const guidanceHelp=document.createElement("small");guidanceHelp.textContent="Suggested instructions are filled into this text box, not shown as placeholder text. Edit or remove the text to customise the event response; the local model still generates a fresh, unique message each time. Event facts and safety rules take priority.";
    guidance.addEventListener("input",function(){setReactionGuidance(source,name,guidance.value)});
