@@ -479,7 +479,7 @@ $("dashboard-token-copy").onclick=async()=>{
  try{await navigator.clipboard.writeText(token);announceStatus("dashboard-token-status","New token copied to clipboard. Store it securely.")}
  catch(error){announceStatus("dashboard-token-status","Clipboard unavailable; select and copy the displayed token manually.")}
 };
-let migrationStatusKnown=false,migrationApplyBusy=false,pendingMigrationCount=0;
+let migrationStatusKnown=false,migrationStatusRefreshBusy=false,migrationApplyBusy=false,pendingMigrationCount=0;
 function renderMigrationApplyState(){
  const button=$("migration-apply"),help=$("migration-apply-help");
  const canApply=migrationStatusKnown&&pendingMigrationCount>0&&!migrationApplyBusy;
@@ -493,6 +493,8 @@ function renderMigrationApplyState(){
     :pendingMigrationCount+" pending data migration(s) are available. Create or verify a recent backup before applying them.";
 }
 async function refreshUpdateStatus(){
+ if(migrationStatusRefreshBusy){announceStatus("update-status","An update-status refresh is already in progress.");return false}
+ migrationStatusRefreshBusy=true;
  migrationStatusKnown=false;
  renderMigrationApplyState();
  try{
@@ -562,6 +564,7 @@ async function refreshUpdateStatus(){
   announceStatus("update-status",backup?"Installed build information loaded. A verified recovery point is recorded.":"Installed build information loaded. No verified recovery point is recorded; create and verify a pre-update backup before applying migrations or other recovery-sensitive changes.");
   return true;
  }catch(error){const versionLabel=$("sidebar-app-version");if(versionLabel){versionLabel.textContent="Version unavailable";versionLabel.title="Could not load installed version: "+error.message}announceStatus("update-status","Update status unavailable: "+error.message+" The previous update report remains displayed.");return false}
+ finally{migrationStatusRefreshBusy=false}
 }
 $("update-refresh").onclick=refreshUpdateStatus;
 $("migration-apply").onclick=async()=>{
@@ -2613,7 +2616,7 @@ function pendingConfigurationEditorEdits({includeTransferDraft=true}={}){
  add("Per-model inference overrides",window.LocalCastModelManager.hasPendingEdits());
  add("Automatic backup schedule",backupScheduleDirty());
  const activeSaveButtons=Array.from(document.querySelectorAll("[data-saving='true']"));
- add("An editor save, refresh, preview, import or system operation is still in progress",gpuTelemetryRefreshInFlight||backupInventoryRefreshInFlight||configurationImportBusy||personalityPreviewBusy||networkAllowlistRefreshBusy||permissionRefreshBusy||emergencyStopRefreshBusy||setupRefreshBusy||capabilityInventoryBusy||diagnosticsRefreshBusy||streamerBotCapabilityRefreshBusy||modelDownloadStatusRefreshInFlight||networkAllowlistSaveBusy||dashboardTokenRotationBusy||obsConfigOperationBusy||runtimeControlBusy||offlineModeSaving||analyticsSaving||analyticsLoading||analyticsDeleting||viewerDigestMutationInFlight||characterLibraryMutationInFlight||promptDraftMutationInFlight||activeSaveButtons.length>0||modelIdentifierSaving||inferenceTimeoutSaving||personalitySaveBusy||streamEventSaveBusy||streamBehaviourSaveBusy||actionSettingsSaveBusy||viewerSaveBusy||viewerDeleteBusy||continuitySaveBusy||hardwareOperationBusy||permissionSaveBusy||emergencyStopMutationBusy||profileOperationBusy||profileRefreshBusy||backupScheduleLoading||backupScheduleSaving||backupCreateInFlight||backupRestoreInFlight||backupInspectInFlight||setupMutationBusy||advancedSettingsSaving||characterProfileRefreshInFlight||continuityRefreshBusy||continuityResetBusy||migrationApplyBusy||window.LocalCastModelManager.hasPendingOperation());
+ add("An editor save, refresh, preview, import or system operation is still in progress",gpuTelemetryRefreshInFlight||backupInventoryRefreshInFlight||configurationImportBusy||personalityPreviewBusy||networkAllowlistRefreshBusy||permissionRefreshBusy||emergencyStopRefreshBusy||setupRefreshBusy||capabilityInventoryBusy||diagnosticsRefreshBusy||streamerBotCapabilityRefreshBusy||modelDownloadStatusRefreshInFlight||networkAllowlistSaveBusy||dashboardTokenRotationBusy||obsConfigOperationBusy||runtimeControlBusy||offlineModeSaving||analyticsSaving||analyticsLoading||analyticsDeleting||viewerDigestMutationInFlight||characterLibraryMutationInFlight||promptDraftMutationInFlight||activeSaveButtons.length>0||modelIdentifierSaving||inferenceTimeoutSaving||personalitySaveBusy||streamEventSaveBusy||streamBehaviourSaveBusy||actionSettingsSaveBusy||viewerSaveBusy||viewerDeleteBusy||continuitySaveBusy||hardwareOperationBusy||permissionSaveBusy||emergencyStopMutationBusy||profileOperationBusy||profileRefreshBusy||backupScheduleLoading||backupScheduleSaving||backupCreateInFlight||backupRestoreInFlight||backupInspectInFlight||setupMutationBusy||advancedSettingsSaving||characterProfileRefreshInFlight||continuityRefreshBusy||continuityResetBusy||migrationStatusRefreshBusy||migrationApplyBusy||window.LocalCastModelManager.hasPendingOperation());
  return pending;
 }
 let configurationImportBusy=false;
