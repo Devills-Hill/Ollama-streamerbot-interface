@@ -1,3 +1,9 @@
+## 2026-12-19 — V1.2 targeted text contrast improvements
+
+- Input and textarea placeholder text now uses the shared muted-text token instead of a darker hard-coded blue that fell below 4.5:1 against the input surface.
+- Small system-navigation group labels now use the shared subtle-text token instead of a decorative blue that fell below 4.5:1 against the navigation surface.
+- Refreshed the stylesheet cache key. This is a targeted source-level correction, not a complete contrast audit; browser, measured-colour and forced-colors acceptance remain deferred. No tests, builds, deployments or GitHub Actions used.
+
 ## 2026-12-19 — V1.2 profile-operation accessibility descriptions
 
 - Default character-profile restoration now programmatically references its overwrite, unsaved-edit and version-history explanation.
