@@ -2890,6 +2890,8 @@ $("character-profile-restore").onclick=async()=>{const id=$("character-profile-v
 const promptLabFieldIds=["prompt-draft-name","prompt-lab-message","prompt-a","prompt-b"];
 let savedPromptLabState=null;
 function currentPromptLabState(){return JSON.stringify(promptLabFieldIds.map(id=>$(id)?.value??""))}
+let promptDraftMutationInFlight=false;
+const promptDraftRevisions=new Map();
 function updatePromptLabEditState(){
  const dirty=savedPromptLabState!==null&&currentPromptLabState()!==savedPromptLabState;
  const status=$("prompt-edit-state"),draftId=$("prompt-draft-select").value,hasDraft=Boolean(draftId&&promptDraftRevisions.has(draftId)),hasVersion=Boolean($("prompt-version-select").value);
@@ -2906,8 +2908,6 @@ promptLabFieldIds.forEach(id=>$(id)?.addEventListener("input",updatePromptLabEdi
 $("prompt-draft-select").addEventListener("change",updatePromptLabEditState);
 $("prompt-version-select").addEventListener("change",updatePromptLabEditState);
 acceptPromptLabState();
-let promptDraftMutationInFlight=false;
-const promptDraftRevisions=new Map();
 const promptDraftMutationControlIds=["prompt-save","prompt-load","prompt-update","prompt-restore-version","prompt-delete","prompt-draft-select","prompt-version-select"];
 async function runPromptDraftMutation(operation){
  if(promptDraftMutationInFlight){announceStatus("prompt-status","A prompt-draft operation is already in progress. Wait for it to finish.");return false}
