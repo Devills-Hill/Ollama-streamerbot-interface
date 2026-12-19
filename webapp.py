@@ -2726,10 +2726,28 @@ class Handler(BaseHTTPRequestHandler):
                     "character_profile_changed": summary["character_profile_changed"],
                     "model_parameters_changed": summary["model_parameters_changed"],
                 })
+                import_description = (
+                    "Configuration package imported and saved. Changed settings: "
+                    + (", ".join(summary["changed_settings"]) or "none")
+                    + "; hardware changes: " + (", ".join(summary["changed_hardware"]) or "none")
+                    + "; character profile: " + ("replaced" if summary["character_profile_changed"] else "unchanged")
+                    + "; per-model inference parameters: " + ("replaced" if summary["model_parameters_changed"] else "unchanged")
+                    + ". No service was restarted automatically. Review the affected services and explicitly apply/restart where required."
+                    if summary["requires_runtime_restart"] or summary["changed_hardware"]
+                    else "Configuration package imported and saved. Changes are available at their normal setting-consumption boundaries; no service restart was required and none was performed."
+                )
                 self.send_json(200, {
                     "imported": True, "summary": summary,
                     "safety_checkpoint": checkpoint["filename"],
                     "restart_required": summary["requires_runtime_restart"],
+                    "apply_info": {
+                        "configuration_import": {
+                            "mode": "manual_apply" if summary["requires_runtime_restart"] or summary["changed_hardware"] else "next_consumption",
+                            "description": import_description,
+                        }
+                    },
+                    "restart_required_settings": summary["restart_required"],
+                    "restart_dependency_services": summary["restart_dependency_services"],
                 })
                 return
                 raise ValueError("Configuration import action must be preview or apply.")
