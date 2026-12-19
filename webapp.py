@@ -2523,7 +2523,17 @@ class Handler(BaseHTTPRequestHandler):
                         return
                     result = save_character_profile(DATA_DIR, payload["profile"])
                 append_audit_event("character_profile_saved", {"name": result["profile"]["name"], "version_count": len(result["versions"])})
-                self.send_json(200, result)
+                self.send_json(200, {
+                    **result,
+                    "apply_info": {
+                        "character_profile": {
+                            "mode": "next_inference",
+                            "description": "The saved character identity, personality traits and guidance are used when constructing the next inference prompt. Saving does not restart the chatbot runtime.",
+                        }
+                    },
+                    "restart_required": [],
+                    "restart_dependency_services": {},
+                })
                 return
             if self.path == "/api/v1/character/profile/restore":
                 if (not isinstance(payload, dict) or set(payload) != {"version_id", "confirmation", "expected_profile"}
@@ -2538,7 +2548,17 @@ class Handler(BaseHTTPRequestHandler):
                         return
                     result = restore_character_profile_version(DATA_DIR, payload["version_id"], payload["confirmation"])
                 append_audit_event("character_profile_restored", {"version_id": payload["version_id"]})
-                self.send_json(200, result)
+                self.send_json(200, {
+                    **result,
+                    "apply_info": {
+                        "character_profile": {
+                            "mode": "next_inference",
+                            "description": "The restored character identity, personality traits and guidance are used when constructing the next inference prompt. Restoring a version does not restart the chatbot runtime.",
+                        }
+                    },
+                    "restart_required": [],
+                    "restart_dependency_services": {},
+                })
                 return
             if self.path == "/api/v1/update/prepare":
                 if not isinstance(payload, dict) or set(payload) != {"confirmation"} or payload["confirmation"] != "CREATE PRE-UPDATE BACKUP":
