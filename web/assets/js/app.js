@@ -34,6 +34,16 @@ async function api(path,options={}){
   const response=await fetch(path,{...requestOptions,signal:controller.signal,headers:{...(accessToken?{"Authorization":"Bearer "+accessToken}:{}),"Content-Type":"application/json",...(options.headers||{})}});
   let data={};try{data=await response.json()}catch{if(!response.ok){const error=new Error("Server returned HTTP "+response.status+" without a readable error response.");error.status=response.status;throw error}throw new Error("Server returned an invalid response. Check the backend container logs.")}
   if(!response.ok){const error=new Error(data.error||("HTTP "+response.status+" "+response.statusText));error.status=response.status;error.responseData=data;throw error}
+  if(String(requestOptions.method||"GET").toUpperCase()==="POST"&&data&&data.apply_info&&typeof data.apply_info==="object"&&!Array.isArray(data.apply_info)){
+   const feedback=$("setting-apply-feedback");
+   if(feedback){
+    const entries=Object.entries(data.apply_info).filter(([key,info])=>typeof key==="string"&&info&&typeof info==="object"&&typeof info.description==="string");
+    const services=data.restart_dependency_services&&typeof data.restart_dependency_services==="object"?data.restart_dependency_services:{};
+    const restart=Object.entries(services).filter(([key,service])=>typeof key==="string"&&typeof service==="string").map(([key,service])=>key+" → "+service);
+    feedback.textContent=(entries.length?entries.map(([key,info])=>key+": "+info.description).join(" "):"Settings saved.")+(restart.length?" Affected service restart/recreation required: "+restart.join("; ")+".":"");
+    feedback.hidden=false;
+   }
+  }
   return data;
  }catch(error){
   if(error.name==="AbortError")throw new Error("The backend did not respond within "+Math.round(timeoutMs/1000)+" seconds. Check: sudo docker compose logs --tail=100 backend");
