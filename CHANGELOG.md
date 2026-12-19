@@ -1583,3 +1583,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 19, 2026
 - Protected model discovery against stale asynchronous responses. Search results are applied only while the search text still matches the submitted query; repository inspection is bound to both the submitted repository text and selected search result. Starting a newer search invalidates pending inspection, and the follow-up download-status read cannot update a superseding inspection. Existing successful results remain visible when the operator changes criteria mid-request. Static source-flow review only; slow-response/browser concurrency acceptance remains deferred.
+
+
+## December 19, 2026
+- Improved stale model-download partial cleanup recovery. A pre-submission failure is now distinguished from a dispatched cleanup whose acknowledgement is uncertain. Uncertain outcomes trigger a canonical eligible-partial inventory refresh and report whether the exact path remains, is absent, or could not be verified; confirmed deletion also warns when its follow-up inventory refresh fails. Exact-path confirmation and backend safeguards are unchanged. Static source-flow review only; no tests/builds/browser checks/runtime validation.
