@@ -4017,7 +4017,9 @@ $("emergency-stop-toggle").onclick=async()=>{
   const typed=window.prompt("Type "+phrase+" to confirm.");
   if(typed!==phrase){$("emergency-stop-help").textContent="No change made; confirmation did not match.";return}
   
-  const result=await api("/api/v1/emergency-stop",{method:"POST",body:JSON.stringify({enabled,expected_enabled:expectedEnabled,confirmation:phrase})});
+  const emergencyStopPromise=api("/api/v1/emergency-stop",{method:"POST",body:JSON.stringify({enabled,expected_enabled:expectedEnabled,confirmation:phrase})});
+   mutationRequestSubmitted=true;
+   const result=await emergencyStopPromise;
   if(!result||!result.emergency_stop||typeof result.emergency_stop.enabled!=="boolean"||result.emergency_stop.enabled!==enabled)throw new Error("The server did not confirm the requested emergency-stop state.");
   emergencyStopEnabled=result.emergency_stop.enabled;
   emergencyStopBaseline=result.emergency_stop.enabled;
@@ -4025,7 +4027,7 @@ $("emergency-stop-toggle").onclick=async()=>{
   $("emergency-stop-help").textContent=enabled?"Emergency stop is active. Queued work was discarded; pending external effects are blocked.":"Emergency stop cleared. No queued messages were replayed.";
   await refreshEmergencyStop({afterMutation:true});
  }catch(error){
-  mutationRequestSubmitted=error.requestSubmitted===true;
+  mutationRequestSubmitted=mutationRequestSubmitted||error.requestSubmitted===true;
   if(!mutationRequestSubmitted){
    $("emergency-stop-help").textContent="Emergency-stop change was not submitted: "+error.message+" No state change was requested.";
   }else{
