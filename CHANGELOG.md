@@ -1,3 +1,8 @@
+## 2026-12-19 — V1.2 Advanced-mode draft-loss protection
+
+- Switching from an Advanced-only workspace to Basic mode now checks the same pending-editor snapshot used by workspace navigation. An in-flight save or configuration import blocks the mode change; unsaved drafts require explicit confirmation before the Advanced workspace is hidden, and the warning clarifies that drafts remain in memory but are not saved.
+- Initial mode restoration remains non-interactive, and the guard does not change configuration values, persistence, editor ownership or runtime behaviour. Static source review only; no tests, builds, browser checks, deployments or GitHub Actions used.
+
 ## 2026-12-19 — V1.2 viewer-history empty-state consistency
 
 - Standardised empty results in the viewer digest, recent conversation timeline and fact-provenance panels with the shared `empty-state` presentation.
