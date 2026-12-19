@@ -4093,7 +4093,7 @@ async function refreshBackups(options={}){
     }catch(error){
      if(restoreRequestStarted&&error.status===409&&/stop the companion runtime before restoring/i.test(error.message)){
       announceStatus("backup-status","Restore was rejected before any application data was replaced: the companion runtime is running. Stop the runtime and review the selected backup before trying again.");
-     }else if(restoreRequestStarted){
+     }else if(restoreRequestStarted&&error.requestSubmitted!==false){
       const inventoryRefreshed=await refreshBackups({afterMutation:true});
       announceStatus("backup-status","Restore outcome is unconfirmed: "+error.message+" The server may have completed the restore before its response was lost. "+(inventoryRefreshed?"The backup inventory was refreshed, ":"The backup inventory could not be refreshed, ")+"but it cannot prove which application data is currently active. Inspect the active settings and runtime state before retrying; do not assume the restore failed.");
      }else announceStatus("backup-status","Restore could not be started: "+error.message);
