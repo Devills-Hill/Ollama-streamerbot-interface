@@ -5,7 +5,7 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$ROOT_DIR"
 SETTINGS_FILE="${1:-$HOME/.config/localcast-ai/settings.json}"
 LEGACY_SETTINGS_FILE="$HOME/.config/ollama-streamerbot-interface/settings.json"
-if [[ $# -eq 0 && ! -f "$SETTINGS_FILE" && -f "$LEGACY_SETTINGS_FILE" ]]; then
+if [[ ( $# -eq 0 || -z "${1:-}" ) && ! -f "$SETTINGS_FILE" && -f "$LEGACY_SETTINGS_FILE" ]]; then
   SETTINGS_FILE="$LEGACY_SETTINGS_FILE"
 fi
 MODEL_SOURCE="${2:-}"
