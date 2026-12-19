@@ -2340,7 +2340,7 @@ $("obs-config-save").onclick=async()=>{
  const host=$("obs-websocket-host").value.trim(),port=Number($("obs-websocket-port").value),password=$("obs-websocket-password").value;
  if(!Number.isInteger(port)||port<1||port>65535){announceStatus("obs-config-status","OBS port must be a whole number from 1 to 65535.");updateObsConfigEditState();return}
  obsConfigOperationBusy=true;renderObsConfigOperationState();
- let hostPortSubmitted=false,hostPortSaved=false,credentialSubmitted=false,credentialSaved=false;
+ let hostPortSubmitted=false,hostPortSaved=false,credentialSubmitted=false,credentialSaved=false,reconciliationSubmitted=false;
  try{
   const obsExpectedValues={};
   for(const key of ["obs_websocket_host","obs_websocket_port"]){
@@ -2365,12 +2365,14 @@ $("obs-config-save").onclick=async()=>{
    credentialSaved=true;
   }else credentialSaved=true;
   const reconciliation=await api("/api/v1/obs/reconcile",{method:"POST",body:JSON.stringify({})});
+  reconciliationSubmitted=true;
   if(!reconciliation||typeof reconciliation.scheduled!=="boolean"||typeof reconciliation.detail!=="string")throw new Error("The OBS reconciliation response could not be verified.");
   announceStatus("obs-config-status","OBS host and port saved. "+(password!==""?"New password stored securely.":"Existing saved password was kept.")+" "+reconciliation.detail+" Saving/reconciling configuration is separate from a successful live connection test; use Test OBS connection to confirm reachability.");
   await refreshObsConfig({discard:true,afterOperation:true});await refreshAdvancedSettings();
  }catch(error){
   if(!hostPortSaved)hostPortSubmitted=hostPortSubmitted||error.requestSubmitted===true;
   else if(password!==""&&!credentialSaved)credentialSubmitted=credentialSubmitted||error.requestSubmitted===true;
+  else if(hostPortSaved&&!reconciliationSubmitted)reconciliationSubmitted=error.requestSubmitted===true;
   let outcome="";
   if(hostPortSubmitted||credentialSubmitted){
    try{
@@ -2382,6 +2384,8 @@ $("obs-config-save").onclick=async()=>{
     if(error.status===409)advancedSettingsBaselineKnown=false;
     if(credentialSubmitted)outcome+=error.status===409?" The credential replacement was rejected because another editor changed the saved credential. No password from this request was applied.":" The password endpoint was submitted, but status exposes only whether a password is configured—not whether it matches the new secret, so credential persistence remains unverified"+(canonical.password_configured?". A password is configured.":". No password is currently reported as configured.")+".";
     else if(password==="")outcome+=" No password change was submitted; the existing credential was left untouched.";
+    if(reconciliationSubmitted)outcome+=" OBS configuration reconciliation was submitted, but its acknowledgement was not confirmed; inspect/retry reconciliation after refreshing saved settings.";
+    else if(hostPortSaved)outcome+=" OBS configuration reconciliation was not submitted; the saved endpoint/credential values remain saved, but runtime reconciliation still needs attention.";
    }catch(readError){outcome=" Canonical OBS read-back also failed ("+readError.message+"); the saved endpoint/credential outcome remains unknown. Do not retry until saved status can be refreshed."}
   }
   const progress=hostPortSaved?(credentialSaved?"OBS settings were saved, but reconciliation or follow-up refresh failed.":"OBS host and port were acknowledged, but the password step did not complete."):hostPortSubmitted?"The OBS host/port save was submitted but not acknowledged.":"No OBS host/port save was submitted.";
