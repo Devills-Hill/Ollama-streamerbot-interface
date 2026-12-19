@@ -28,86 +28,86 @@
  <div class="sidebar-brand"><div class="brand-mark" aria-hidden="true">LC</div><div class="sidebar-brand-copy"><strong>LocalCast AI</strong><small>SELF-HOSTED STREAMING COMPANION</small><small id="sidebar-app-version" class="sidebar-app-version">Version loading…</small></div></div>
  <div class="primary-tab-list" role="group" aria-label="Main workspaces">
   <div class="primary-tab-group" data-primary-tab-group="dashboard">
-   <button type="button" data-tab-button="dashboard" class="active" aria-pressed="true">Dashboard</button>
+   <button type="button" data-tab-button="dashboard" class="active" aria-pressed="true" title="Open the live dashboard workspace; navigation only.">Dashboard</button>
    <div class="workspace-subnav" data-workspace-subnav="dashboard">
      <div class="system-nav-group" role="group" aria-label="Dashboard">
       <span>LIVE OVERVIEW</span>
-      <button type="button" data-workspace-panel-link="live-dashboard">Dashboard</button>
+      <button type="button" data-workspace-panel-link="live-dashboard" title="Return to the live dashboard view without changing configuration.">Dashboard</button>
      </div>
     </div>
   </div>
   <div class="primary-tab-group" data-primary-tab-group="companion">
-   <button type="button" data-tab-button="companion" aria-pressed="false">Companion</button>
+   <button type="button" data-tab-button="companion" aria-pressed="false" title="Open companion and character workspaces; unsaved drafts remain protected by the leave warning.">Companion</button>
    <div class="workspace-subnav" data-workspace-subnav="companion">
      <div class="system-nav-group" role="group" aria-label="Companion">
       <span>COMPANION</span>
-      <button type="button" data-workspace-panel-link="personality-controls">Personality &amp; response style</button>
-      <button type="button" data-workspace-panel-link="character-identity">Character identity</button>
-      <button data-config-advanced="true" type="button" data-workspace-panel-link="prompt-laboratory">Prompt laboratory</button>
-      <button type="button" data-workspace-panel-link="viewer-profile-editor">Viewer profile editor</button>
-      <button data-config-advanced="true" type="button" data-workspace-panel-link="viewer-long-term-digests">Conversation digests</button>
-      <button data-config-advanced="true" type="button" data-workspace-panel-link="viewer-conversation-timeline">Conversation timeline</button>
-      <button type="button" data-workspace-panel-link="viewer-profile-facts">Profile facts &amp; provenance</button>
-      <button type="button" data-workspace-panel-link="viewer-continuity-interests">Curiosity &amp; open interests</button>
+      <button type="button" data-workspace-panel-link="personality-controls" title="Open personality and response-style settings; save changes in that editor.">Personality &amp; response style</button>
+      <button type="button" data-workspace-panel-link="character-identity" title="Open the character identity editor; navigation does not save identity changes.">Character identity</button>
+      <button data-config-advanced="true" type="button" data-workspace-panel-link="prompt-laboratory" title="Open Prompt Laboratory for draft prompt editing and comparison; drafts are not applied automatically.">Prompt laboratory</button>
+      <button type="button" data-workspace-panel-link="viewer-profile-editor" title="Open viewer profile management; navigation does not create or modify a profile.">Viewer profile editor</button>
+      <button data-config-advanced="true" type="button" data-workspace-panel-link="viewer-long-term-digests" title="Open long-term conversation digests, separate from the live conversation timeline.">Conversation digests</button>
+      <button data-config-advanced="true" type="button" data-workspace-panel-link="viewer-conversation-timeline" title="Open the conversation timeline; viewing history does not alter records.">Conversation timeline</button>
+      <button type="button" data-workspace-panel-link="viewer-profile-facts" title="Open viewer facts and provenance; inspect source and confidence before relying on stored facts.">Profile facts &amp; provenance</button>
+      <button type="button" data-workspace-panel-link="viewer-continuity-interests" title="Open viewer curiosity and open-interest controls; navigation does not change saved interests.">Curiosity &amp; open interests</button>
      </div>
     </div>
   </div>
   <div class="primary-tab-group" data-primary-tab-group="stream">
-   <button type="button" data-tab-button="stream" aria-pressed="false">Stream</button>
+   <button type="button" data-tab-button="stream" aria-pressed="false" title="Open Streamer.bot and stream-event workspaces; no connection or event settings are changed.">Stream</button>
    <div class="workspace-subnav" data-workspace-subnav="stream">
      <div class="system-nav-group" role="group" aria-label="Stream">
       <span>STREAM &amp; INTEGRATIONS</span>
-      <button type="button" data-workspace-panel-link="system-connection-settings">Connections — Streamer.bot &amp; OBS</button>
-      <button type="button" data-workspace-panel-link="streamerbot-event-settings">Events &amp; reactions</button>
-      <button data-config-advanced="true" type="button" data-workspace-panel-link="streamerbot-guarded-actions">Guarded actions</button>
-      <button data-config-advanced="true" type="button" data-workspace-panel-link="streamerbot-discovery">Commands &amp; triggers</button>
-      <button type="button" data-workspace-panel-link="system-event-category-visibility">Event categories</button>
+      <button type="button" data-workspace-panel-link="system-connection-settings" title="Open Streamer.bot and OBS connection settings; saving changes may require reconnect or restart.">Connections — Streamer.bot &amp; OBS</button>
+      <button type="button" data-workspace-panel-link="streamerbot-event-settings" title="Open event subscriptions and reaction settings; navigation does not change enabled events.">Events &amp; reactions</button>
+      <button data-config-advanced="true" type="button" data-workspace-panel-link="streamerbot-guarded-actions" title="Open guarded external-action controls; review permissions and confirmation requirements.">Guarded actions</button>
+      <button data-config-advanced="true" type="button" data-workspace-panel-link="streamerbot-discovery" title="Open Streamer.bot command and trigger discovery; discovery does not enable external actions.">Commands &amp; triggers</button>
+      <button type="button" data-workspace-panel-link="system-event-category-visibility" title="Open event-category visibility preferences; these affect presentation, not Streamer.bot subscriptions.">Event categories</button>
      </div>
     </div>
   </div>
   <div class="primary-tab-group" data-primary-tab-group="models">
-   <button type="button" data-tab-button="models" aria-pressed="false">Models</button>
+   <button type="button" data-tab-button="models" aria-pressed="false" title="Open model download, library and inference workspaces; no model is selected or loaded.">Models</button>
    <div class="workspace-subnav" data-workspace-subnav="models">
      <div class="system-nav-group" role="group" aria-label="Models and hardware">
       <span>MODELS &amp; HARDWARE</span>
-      <button type="button" data-workspace-panel-link="model-download-url">Download from URL</button>
-      <button type="button" data-workspace-panel-link="model-repository-browser">Browse repositories</button>
-      <button type="button" data-workspace-panel-link="model-library-workspace">Downloaded models</button>
-      <button data-config-advanced="true" type="button" data-workspace-panel-link="model-inference-overrides">Model inference overrides</button>
-      <button type="button" data-workspace-panel-link="system-hardware-and-inference-settings">Hardware &amp; inference settings</button>
+      <button type="button" data-workspace-panel-link="model-download-url" title="Open direct GGUF download; downloading does not select or load a model.">Download from URL</button>
+      <button type="button" data-workspace-panel-link="model-repository-browser" title="Browse model repositories; inspect model format, licence and source before downloading.">Browse repositories</button>
+      <button type="button" data-workspace-panel-link="model-library-workspace" title="Open downloaded-model management; selection and inference activation are separate operations.">Downloaded models</button>
+      <button data-config-advanced="true" type="button" data-workspace-panel-link="model-inference-overrides" title="Open specialist per-model inference overrides for the selected model context.">Model inference overrides</button>
+      <button type="button" data-workspace-panel-link="system-hardware-and-inference-settings" title="Open hardware and llama.cpp inference settings; hardware changes may require explicit service apply.">Hardware &amp; inference settings</button>
      </div>
     </div>
   </div>
   <div class="primary-tab-group" data-primary-tab-group="safety">
-   <button type="button" data-tab-button="safety" aria-pressed="false">Safety</button>
+   <button type="button" data-tab-button="safety" aria-pressed="false" title="Open permissions and safety workspaces; no policy is changed.">Safety</button>
    <div class="workspace-subnav" data-workspace-subnav="safety">
      <div class="system-nav-group" role="group" aria-label="Safety and permissions">
       <span>SAFETY &amp; PERMISSIONS</span>
-      <button type="button" data-workspace-panel-link="system-central-permissions-and-outbound-controls">Permissions &amp; outbound</button>
-      <button type="button" data-workspace-panel-link="system-global-emergency-stop">Emergency stop</button>
-      <button data-config-advanced="true" type="button" data-workspace-panel-link="system-offline-test-mode">Offline test mode</button>
-      <button type="button" data-workspace-panel-link="system-security-and-deployment">Security &amp; deployment</button>
+      <button type="button" data-workspace-panel-link="system-central-permissions-and-outbound-controls" title="Open central permissions and outbound controls; review scope before granting capabilities.">Permissions &amp; outbound</button>
+      <button type="button" data-workspace-panel-link="system-global-emergency-stop" title="Open emergency-stop controls; status inspection is read-only, activation blocks configured operations.">Emergency stop</button>
+      <button data-config-advanced="true" type="button" data-workspace-panel-link="system-offline-test-mode" title="Open Offline Test Mode; synthetic events do not represent live Twitch activity.">Offline test mode</button>
+      <button type="button" data-workspace-panel-link="system-security-and-deployment" title="Open security and deployment settings; changes can affect access and network exposure.">Security &amp; deployment</button>
      </div>
     </div>
   </div>
   <div class="primary-tab-group" data-primary-tab-group="system">
-   <button type="button" data-tab-button="system" aria-pressed="false">System</button>
+   <button type="button" data-tab-button="system" aria-pressed="false" title="Open system configuration, maintenance and diagnostics workspaces; no settings are changed.">System</button>
    <div id="system-subnav" class="workspace-subnav" data-workspace-subnav="system" aria-label="System workspaces">
      <div class="system-nav-group" role="group" aria-label="System configuration">
       <span>SYSTEM CONFIGURATION</span>
-      <button type="button" data-workspace-panel-link="system-configuration-overview">Configuration overview</button>
-      <button type="button" data-config-advanced="true" data-workspace-panel-link="system-complete-supported-settings-inventory">Advanced settings</button>
-      <button type="button" data-workspace-panel-link="system-configuration-profiles">Configuration profiles</button>
-      <button type="button" data-workspace-panel-link="system-configuration-import-and-export">Import &amp; export</button>
+      <button type="button" data-workspace-panel-link="system-configuration-overview" title="Open the read-only overview to compare saved settings and runtime state.">Configuration overview</button>
+      <button type="button" data-config-advanced="true" data-workspace-panel-link="system-complete-supported-settings-inventory" title="Open the Advanced settings inventory; dedicated-owner settings remain in canonical editors.">Advanced settings</button>
+      <button type="button" data-workspace-panel-link="system-configuration-profiles" title="Open saved configuration profiles; reviewing profiles does not apply one.">Configuration profiles</button>
+      <button type="button" data-workspace-panel-link="system-configuration-import-and-export" title="Open configuration transfer; review exclusions and import preview before confirming.">Import &amp; export</button>
      </div>
      <div class="system-nav-group" role="group" aria-label="Monitoring and maintenance">
       <span>MONITORING &amp; MAINTENANCE</span>
-      <button type="button" data-workspace-panel-link="setup-wizard">Setup &amp; recovery</button>
-      <button type="button" data-workspace-panel-link="system-application-updates-and-migrations">Updates &amp; migrations</button>
-      <button data-config-advanced="true" type="button" data-workspace-panel-link="system-usage-and-performance-analytics">Usage &amp; analytics</button>
-      <button type="button" data-config-advanced="true" data-workspace-panel-link="system-capability-manager">Capability manager</button>
-      <button type="button" data-workspace-panel-link="system-diagnostics-and-troubleshooting">Diagnostics</button>
-      <button type="button" data-workspace-panel-link="system-backup-centre">Backup centre</button>
+      <button type="button" data-workspace-panel-link="setup-wizard" title="Open setup and recovery guidance; review preflight results before applying changes.">Setup &amp; recovery</button>
+      <button type="button" data-workspace-panel-link="system-application-updates-and-migrations" title="Open updates and data migrations; create a verified backup before disruptive changes.">Updates &amp; migrations</button>
+      <button data-config-advanced="true" type="button" data-workspace-panel-link="system-usage-and-performance-analytics" title="Open usage and performance analytics; viewing reports does not change collection settings.">Usage &amp; analytics</button>
+      <button type="button" data-config-advanced="true" data-workspace-panel-link="system-capability-manager" title="Open capability discovery and controls; discovery does not grant permissions by itself.">Capability manager</button>
+      <button type="button" data-workspace-panel-link="system-diagnostics-and-troubleshooting" title="Open diagnostics and troubleshooting; refreshes are read-only.">Diagnostics</button>
+      <button type="button" data-workspace-panel-link="system-backup-centre" title="Open backup and restore controls; restore operations replace application data.">Backup centre</button>
      </div>
     </div>
   </div>
@@ -193,7 +193,7 @@
   <h2 id="action-confirmation-title">Confirm action</h2>
   <p id="action-confirmation-message"></p>
   <div class="row action-confirmation-actions">
-   <button type="button" class="secondary" data-confirm-cancel>Cancel</button>
+   <button type="button" class="secondary" data-confirm-cancel title="Close this confirmation without proceeding with the requested operation.">Cancel</button>
    <button type="button" data-confirm-accept>Continue</button>
   </div>
  </div>
@@ -229,6 +229,6 @@
 <script src="/assets/js/dashboard-live.js?v=20261217-73"></script>
 <script src="/assets/js/model-manager.js?v=20261219-126"></script>
 <script src="/assets/js/event-subscriptions.js?v=20261219-5"></script>
-<script src="/assets/js/app.js?v=20261219-137"></script>
+<script src="/assets/js/app.js?v=20261219-138"></script>
 </body>
 </html>
