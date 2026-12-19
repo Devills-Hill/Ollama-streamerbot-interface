@@ -1,3 +1,7 @@
+## December 19, 2026 — V1.2 saved-profile conflict recovery
+
+- Improved stale-revision handling for saved configuration profile updates and duplication. HTTP 409 conflicts now receive explicit conflict messaging, refresh the canonical profile inventory/revision, and preserve the editor draft. The UI distinguishes a rejected stale operation from a request whose outcome is genuinely uncertain. No profile contents or apply behaviour changed. Bumped the dashboard app.js cache key. Static source review only; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ## December 19, 2026 — V1.2 character profile/library concurrent-save protection
 
 - Hardened the active character-profile save when a saved library entry is selected. The handler now captures the target entry ID and its `updated_at` revision before submitting the active profile, refuses to proceed if the selected entry has no known revision, and sends that revision with the follow-up library update.
