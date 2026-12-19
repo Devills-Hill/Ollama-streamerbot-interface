@@ -3257,11 +3257,19 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(200, result)
                 return
             if self.path == "/api/v1/models/select":
-                if not isinstance(payload, dict) or set(payload) != {"path"}:
-                    raise ValueError("Model selection requires a relative GGUF path.")
-                # Keep file validation, compatibility checks and selection persistence
-                # in one transaction with model deletion and hardware/profile changes.
+                if (not isinstance(payload, dict) or set(payload) != {"path", "expected_selection"}
+                        or not isinstance(payload.get("path"), str)
+                        or not isinstance(payload.get("expected_selection"), str)):
+                    raise ValueError("Model selection requires a relative GGUF path and its exact previously saved selection.")
+                # Compare the selected target and persist the replacement in one transaction.
+                # This prevents two dashboards from silently overwriting each other's choice.
                 with SETTINGS_LOCK:
+                    current_selection = current_model_selection()
+                    if payload["expected_selection"] != current_selection:
+                        self.send_json(409, {
+                            "error": "The saved next-startup model selection changed after this picker was loaded. No selection was changed; refresh the inventory and review your draft before retrying."
+                        })
+                        return
                     metadata = inspect_local_model(payload["path"])
                     context = read_hardware_settings(DATA_DIR)["context_size"]
                     limit = metadata.get("context_length")
@@ -3270,7 +3278,7 @@ class Handler(BaseHTTPRequestHandler):
                     effective_limit = min(limit, context) if isinstance(limit, int) else context
                     if effective_context > effective_limit:
                         raise ValueError(f"Selected model supports a context limit of {effective_limit}; reduce the global or model-specific context before selecting it.")
-                    result = save_model_selection(payload)
+                    result = save_model_selection({"path": payload["path"]})
                 self.send_json(200, result)
                 return
             if self.path == "/api/v1/models/download":
