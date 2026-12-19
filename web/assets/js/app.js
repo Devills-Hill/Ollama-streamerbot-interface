@@ -1554,7 +1554,7 @@ async function loadViewerFacts(){
    if(fact.source_message){const source=document.createElement("details");const summary=document.createElement("summary");summary.textContent="View safe source message";source.appendChild(summary);const sourceText=document.createElement("p");sourceText.textContent=fact.source_message;source.appendChild(sourceText);entry.appendChild(source)}
    facts.appendChild(entry);
   });
-  if(!data.facts.length){const empty=document.createElement("p");empty.className="empty-state";empty.textContent="No provenance records match. Legacy facts may predate provenance tracking."facts.appendChild(empty)}
+  if(!data.facts.length){const empty=document.createElement("p");empty.className="empty-state";empty.textContent="No provenance records match. Legacy facts may predate provenance tracking.";facts.appendChild(empty)}
   fragment.appendChild(facts);root.replaceChildren(fragment);announceStatus("facts-status","Inspected viewer "+userId+".");
  }catch(e){if(requestId===viewerFactsLoadRequest)announceStatus("facts-status",e.message+(hadPrevious?" The previous facts remain displayed.":""))}finally{if(requestId===viewerFactsLoadRequest)root.setAttribute("aria-busy","false")}
 }
