@@ -477,7 +477,7 @@ async function refreshUpdateStatus(){
   if(!backup)maintenanceGuidance.push("No verified application-data backup is recorded. Create a pre-update backup before applying migrations or other recovery-sensitive changes; model files are stored separately.");
   if(!result.migrations.pending.length)maintenanceGuidance.push("No pending data migrations are reported for this installation. No migration action is needed.");
   if(!result.release_notes.trim())maintenanceGuidance.push("No release notes are bundled with the installed build. This does not indicate an update failure; review the project changelog when release details are needed.");
-  const report="Version: "+result.version+"\nBranch: "+result.branch+"\nCommit: "+result.commit+"\nConfiguration schema: "+result.configuration_schema+"\nRelease check: "+result.release_check+"\n"+result.release_source_note+"\n\nLast verified backup: "+backupSummary+"\n\nUpdate method: "+result.update_method+"\nAutomatic deployment: "+result.automatic_deployment+"\n"+result.deployment_boundary+"\nRecovery if interrupted: "+result.recovery_method+"\n\nInstalled release notes:\n"+releaseNotesSummary+"\nPending migrations: "+migrationSummary+" (target schema "+result.migrations.target_version+")."+(maintenanceGuidance.length?"\n\nMaintenance guidance:\n"+maintenanceGuidance.map(item=>"• "+item).join("\n"):"");
+  const report="Version: "+result.version+"\nBranch: "+result.branch+"\nCommit: "+result.commit+"\nConfiguration schema: "+result.configuration_schema+"\nRelease check: "+result.release_check+"\n"+result.release_source_note+"\n\nLast verified backup: "+backupSummary+"\n\nUpdate method: "+result.update_method+"\nAutomatic deployment: "+result.automatic_deployment+"\n"+result.deployment_boundary+"\nRecovery if interrupted: "+result.recovery_method+"\n\nPending migrations: "+migrationSummary+" (target schema "+result.migrations.target_version+")."+(maintenanceGuidance.length?"\n\nMaintenance guidance:\n"+maintenanceGuidance.map(item=>"• "+item).join("\n"):"");
   const versionLabel=$("sidebar-app-version");if(versionLabel)versionLabel.textContent="Version "+result.version; $("update-details").textContent=report;
   const migrationEmpty=$("maintenance-migration-empty-state");
   if(migrationEmpty){
@@ -488,6 +488,13 @@ async function refreshUpdateStatus(){
     const explanation=document.createElement("p");explanation.className="muted";explanation.textContent="The installed application-data schema is current according to this status check. No migration action is required. Refresh update status after installing a different build.";
     migrationEmpty.append(heading,explanation);
    }
+  }
+  const releaseNotesContent=$("maintenance-release-notes-content");
+  const releaseNotesText=$("maintenance-release-notes-text");
+  if(releaseNotesContent&&releaseNotesText){
+   const hasReleaseNotes=Boolean(result.release_notes.trim());
+   releaseNotesContent.hidden=!hasReleaseNotes;
+   releaseNotesText.textContent=hasReleaseNotes?result.release_notes:"";
   }
   const releaseNotesEmpty=$("maintenance-release-notes-empty-state");
   if(releaseNotesEmpty){
