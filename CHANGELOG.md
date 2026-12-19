@@ -1,3 +1,5 @@
+- V1.2: Personality, response-default, conversation-context and pending-reply saves now compare all 20 loaded setting values atomically, reject stale concurrent edits with HTTP 409, and refresh canonical state without discarding editor drafts.
+
 - V1.2: Guarded Actions allowlist/cooldown saves now compare both loaded setting values atomically, reject stale concurrent edits with HTTP 409, and refresh the canonical baseline without discarding the editor draft.
 
 - V1.2: Aggregate analytics opt-in saves now submit an expected-value baseline, reject stale concurrent edits with HTTP 409, and refresh the canonical preference before retrying.
