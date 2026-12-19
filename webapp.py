@@ -3300,7 +3300,7 @@ class Handler(BaseHTTPRequestHandler):
                     if effective_context > effective_limit:
                         raise ValueError(f"Selected model supports a context limit of {effective_limit}; reduce the global or model-specific context before selecting it.")
                     result = save_model_selection({"path": payload["path"]})
-                self.send_json(200, result)
+                self.send_json(200, {**result, **setting_apply_metadata(["model"])})
                 return
             if self.path == "/api/v1/models/download":
                 start_model_download(payload)
