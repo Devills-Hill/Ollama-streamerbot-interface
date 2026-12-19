@@ -1,3 +1,7 @@
+## Unreleased — v1.2 read-only request feedback isolation follow-up
+
+- Applied the explicit feedback opt-out consistently to both successful and failed read-only POST requests. Local preview/test/export errors remain owned by their workspace instead of producing global save-failure wording.
+
 ## Unreleased — v1.2 read-only request feedback isolation
 
 - Added an explicit opt-out from shared mutation lifecycle announcements for read-only POST workflows, including inference previews, setup event preview, OBS connection test, configuration/profile previews and exports. These operations keep their local workspace feedback and no longer appear as saved changes or supersede genuine mutation feedback.
