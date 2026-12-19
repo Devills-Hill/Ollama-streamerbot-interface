@@ -2455,7 +2455,7 @@ $("obs-config-save").onclick=async()=>{
    if(!result||result.saved!==true||result.password_configured!==true)throw new Error("The credential endpoint did not confirm that a password is configured.");
    credentialSaved=true;
   }else credentialSaved=true;
-  const reconciliationPromise=api("/api/v1/obs/reconcile",{method:"POST",body:JSON.stringify({}));
+  const reconciliationPromise=api("/api/v1/obs/reconcile",{method:"POST",body:JSON.stringify({})});
   reconciliationSubmitted=true;
   const reconciliation=await reconciliationPromise;
   if(!reconciliation||typeof reconciliation.scheduled!=="boolean"||typeof reconciliation.detail!=="string")throw new Error("The OBS reconciliation response could not be verified.");
