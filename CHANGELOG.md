@@ -1,3 +1,11 @@
+## 2026-12-19 — V1.2 viewer-memory retention guidance
+
+- Added an expandable recommendation to the canonical viewer-memory retention editor.
+- Explained the privacy/continuity trade-off and described 30–90 days only as a practical example for an active channel, not a universal recommendation.
+- Clarified that zero means indefinite retention and that viewer-profile/context expiry does not remove separately retained conversation timeline/digests, Twitch chat history or aggregate analytics.
+- No saved defaults, retention values or backend expiry behaviour changed.
+- Static source review only; no tests, builds, browser checks, deployments or GitHub Actions used.
+
 ## 2026-12-19 — V1.2 nested backup-restore curation
 
 - Kept backup creation, inventory and verified inspection in Basic mode.
