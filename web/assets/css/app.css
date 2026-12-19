@@ -683,3 +683,11 @@ html[data-configuration-mode="basic"] [data-config-advanced="true"]{display:none
 @media(max-width:640px){.editor-action-row{align-items:stretch}.editor-action-row>button{flex:1 1 100%;width:100%}.editor-action-row>[role="status"],.editor-action-row>.muted{flex:1 1 100%;min-width:0}}
 /* On phones, preserve line breaks while wrapping long technical output to the viewport. */
 @media(max-width:640px){:where(pre,.log-output){white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal;max-width:100%;}}
+
+/* V1.2 narrow-screen metadata wrapping: prevent compact labels and timestamps from forcing horizontal overflow. */
+@media(max-width:640px){
+ .event-catalog-toolbar .event-catalog-enabled{white-space:normal;min-width:0;align-items:flex-start}
+ .event-catalog-toolbar .event-catalog-enabled input{flex:0 0 17px}
+ .event-source-heading small{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+ .live-dashboard-audit-item time{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+}
