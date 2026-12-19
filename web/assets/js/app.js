@@ -46,9 +46,23 @@ async function api(path,options={}){
   }
   return data;
  }catch(error){
-  if(error.name==="AbortError")throw new Error("The backend did not respond within "+Math.round(timeoutMs/1000)+" seconds. Check: sudo docker compose logs --tail=100 backend");
-  if(error instanceof TypeError)throw new Error("Cannot reach the dashboard backend. Check that the backend container is healthy and port 8000 is reachable.");
-  throw error;
+  let reportedError=error;
+  if(error.name==="AbortError")reportedError=new Error("The backend did not respond within "+Math.round(timeoutMs/1000)+" seconds. Check: sudo docker compose logs --tail=100 backend");
+  else if(error instanceof TypeError)reportedError=new Error("Cannot reach the dashboard backend. Check that the backend container is healthy and port 8000 is reachable.");
+  if(String(requestOptions.method||"GET").toUpperCase()==="POST"){
+   const feedback=$("setting-apply-feedback");
+   if(feedback){
+    const status=Number.isInteger(error.status)?error.status:null;
+    const detail=reportedError.message||"The request failed.";
+    feedback.textContent=status===409
+     ?"Conflict — "+detail+" Refresh the saved state and review your changes before retrying."
+     :status!==null&&status>=400&&status<500
+      ?"Request rejected — "+detail
+      :"The operation outcome could not be confirmed. Refresh the saved state before retrying. "+detail;
+    feedback.hidden=false;
+   }
+  }
+  throw reportedError;
  }finally{window.clearTimeout(timeout)}
 }
 
