@@ -1,4 +1,7 @@
 ## December 19, 2026
+- Improved model-download progress accessibility with an explicit accessible name and descriptions linked to download guidance/status. Unknown file-size totals now render as indeterminate progress rather than a false 0%; known totals retain percentage progress. Model-manager asset cache key advanced to `20261219-126`. Static source review only; no tests, builds, browser checks, runtime validation, deployments or GitHub Actions were run.
+
+## December 19, 2026
 - Added explicit atomic status semantics to llama.cpp readiness, model-download progress and hardware/dashboard GPU telemetry. These frequently refreshed observational values are exposed as status content without continuous live announcements, avoiding screen-reader interruption; action/result feedback continues to use polite live regions. Dashboard asset cache key advanced to `20261219-125`. Static markup/source review only; no tests, builds, browser checks, runtime validation, deployments or GitHub Actions were run.
 
 ## December 19, 2026
