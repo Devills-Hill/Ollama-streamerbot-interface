@@ -968,7 +968,7 @@
   - [x] Safety & permissions — output permissions, action permissions, privacy and offline mode.
   - [x] System — network/access, advanced settings, diagnostics and maintenance.
 - [x] Audit the current navigation structure: 33 destinations map one-to-one to 33 workspace panels; no duplicate navigation targets, dangling targets, unlinked workspace panels or duplicate HTML IDs remain. The canonical settings-owner audit is tracked separately below; narrow-screen usability/acceptance remains open.
-- [x] Enforce one canonical editor for every supported application setting: all 48 `SAFE_SETTINGS` keys have exactly one declared owner panel, every owner panel exists, and the Advanced inventory marks dedicated-owner settings read-only. Secondary links route to the owner; full interactive acceptance remains deferred.
+- [x] Enforce one canonical editor for every supported application setting: all 49 `SAFE_SETTINGS` keys have exactly one declared owner panel, every owner panel exists, and the Advanced inventory marks dedicated-owner settings read-only. Secondary links route to the owner; full interactive acceptance remains deferred.
 - [x] Keep global inference defaults and per-model overrides distinct, with explicit inheritance/override explanations.
 - [x] Provide consistent page titles and equivalent location context through the selected workspace, active destination and page heading.
 - [x] Improve narrow-screen workspace navigation labels and touch targets: mobile destinations use larger readable type, 44px minimum control height and a more generous scroll area. Broader small-screen acceptance across all controls remains open.
@@ -1358,6 +1358,8 @@
 
 
 > December 17, 2026 V1.2 information-architecture audit started: static review of `web/index.html`, `web/assets/js/app.js`, `web/assets/css/app.css` and `SETTINGS_INVENTORY.md`. The current sidebar exposes Dashboard, Personality, Streamer.bot, Model Management, Viewer Memory and System groups. It contains 33 workspace-panel links and 33 corresponding panels, with no dangling or unlinked panel targets. However, the Setup & recovery panel is still internally assigned to the legacy `overview` tab section even though its navigation entry now sits under Monitoring & maintenance in System; this mismatch needs correction as part of the navigation ownership pass. The current grouping also separates Viewer Memory from Personality and splits Streamer.bot/OBS connection configuration into System, so canonical ownership and user-goal grouping need a complete pass before marking the audit done. Static review only; no tests/build/browser checks.
+
+> December 20, 2026 V1.2 information-architecture follow-up: rechecked the previously reported Setup & recovery ownership mismatch against the current sidebar and panel markup. The single navigation destination is under System → Monitoring & maintenance, and the `setup-wizard` panel now declares `data-tab-section="system"`, `aria-labelledby="tab-system"` and `data-workspace-panel`; the legacy `overview` ownership is no longer present. The mismatch is resolved in source. Updated the canonical-owner checklist count from 48 to the current 49 `SAFE_SETTINGS` keys. This closes only the stale setup-panel ownership finding and corrects the checklist count; the broader goal-grouping audit and functional navigation acceptance remain open. Static source inspection only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
 
 
 ### December 17, 2026 — V1.2 retained viewer-history request consistency
