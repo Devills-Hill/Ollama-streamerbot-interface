@@ -1,3 +1,11 @@
+## 2026-12-19 — V1.2 saved-profile apply curation
+
+- Kept routine saved-profile creation, editing, duplication, deletion, export and import in Basic mode.
+- Moved the combined preview-and-apply operation into Advanced mode because applying a profile replaces included saved configuration and changes the active-profile marker.
+- Added Basic-mode impact guidance and an Advanced control description reinforcing preview review, explicit confirmation and no automatic service restarts.
+- Preserved the existing fingerprint checks, typed confirmation, transactional apply/rollback and recovery reconciliation; no profile data or settings change when switching modes.
+- Static source review only; browser mode-switch and profile-apply recovery acceptance remain deferred.
+
 ## 2026-12-19 — V1.2 nested configuration-import curation
 
 - Kept configuration export and import preview in Basic mode while moving the operation that applies an imported package into Advanced mode; applying a package replaces included saved settings and profile data.
