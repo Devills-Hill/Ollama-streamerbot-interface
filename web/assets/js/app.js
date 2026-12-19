@@ -3789,22 +3789,21 @@ $("profile-apply").onclick=async()=>{
       const activeProfiles=inventory.profiles.filter(item=>item.active);
       activeMarkerStatus=activeProfiles.length===1&&activeProfiles[0].id===id?"confirmed":activeProfiles.length===0?"not active":activeProfiles.length===1?"points to another profile":"inconsistent: multiple active profiles";
      }catch(markerError){activeMarkerStatus="unavailable: "+markerError.message}
-     try{await loadSettings()}catch(refreshError){refreshFailed.push("global settings")}
-     if(!refreshFailed.length){
-      const reconciliation=[
-       ["Hardware & inference",()=>refreshHardware({allowPending:true})],
-       ["OBS connection",()=>refreshObsConfig({discard:true})],
-       ["Aggregate analytics preference",()=>refreshAnalytics()],
-       ["Central permissions",()=>refreshPermissions({discard:true})],
-       ["Character profile",()=>refreshCharacterProfile({discard:true})],
-       ["Per-model inference overrides",()=>refreshModelParameters({discard:true})],
-       ["Saved configuration profiles",()=>refreshProfiles()],
-       ["Advanced settings inventory",()=>refreshAdvancedSettings({allowPending:true})],
-       ["Configuration overview",()=>refreshConfigurationOverview()]
-      ];
-      const settled=await Promise.allSettled(reconciliation.map(([,refresh])=>Promise.resolve().then(refresh)));
-      refreshFailed=reconciliation.filter(([,],index)=>settled[index].status!=="fulfilled"||settled[index].value!==true).map(([label])=>label);
-     }
+     const reconciliation=[
+      ["Global settings",()=>loadSettings()],
+      ["Hardware & inference",()=>refreshHardware({allowPending:true})],
+      ["OBS connection",()=>refreshObsConfig({discard:true})],
+      ["Aggregate analytics preference",()=>refreshAnalytics()],
+      ["Central permissions",()=>refreshPermissions({discard:true})],
+      ["Character profile",()=>refreshCharacterProfile({discard:true})],
+      ["Per-model inference overrides",()=>refreshModelParameters({discard:true})],
+      ["Saved configuration profiles",()=>refreshProfiles()],
+      ["Advanced settings inventory",()=>refreshAdvancedSettings({allowPending:true})],
+      ["Configuration overview",()=>refreshConfigurationOverview()],
+      ["Runtime status",()=>refreshRuntime()]
+     ];
+     const settled=await Promise.allSettled(reconciliation.map(([,refresh])=>Promise.resolve().then(refresh)));
+     refreshFailed=reconciliation.filter(([,],index)=>settled[index].status!=="fulfilled"||settled[index].value!==true).map(([label])=>label);
      const markerGuidance=activeMarkerStatus==="confirmed"?" The active-profile marker also identifies this profile.":activeMarkerStatus==="not active"?" The active-profile marker identifies no active profile.":activeMarkerStatus==="points to another profile"?" The active-profile marker identifies a different saved profile.":" The active-profile marker could not be confirmed ("+activeMarkerStatus+").";
      announceStatus("profiles-status","The submitted profile response was not confirmed, but canonical read-back now matches the saved profile across settings, hardware, character profile and per-model parameters. This reconciles the desired configuration; it does not prove which request changed it."+markerGuidance+" "+(refreshFailed.length?"Some editor refreshes remain unconfirmed: "+refreshFailed.join(", ")+".":"Affected editor refreshes were confirmed.")+" Running services were not restarted. Review diagnostics and separately required manual apply/restarts.");
      $("profile-summary").textContent="Canonical configuration matches the selected saved profile. Apply transaction acknowledgement was not confirmed. Active-profile marker: "+activeMarkerStatus+". Refresh status: "+(refreshFailed.join(", ")||"all affected editors refreshed")+".";
