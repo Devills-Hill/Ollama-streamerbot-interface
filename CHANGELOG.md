@@ -1,3 +1,7 @@
+## Unreleased — v1.2 configuration-profile refresh navigation protection
+
+- The shared pending-editor/navigation guard now includes the saved-profile inventory refresh lifecycle. Operators are prevented from leaving the profile workspace while its selector and canonical profile state are being refreshed, avoiding a navigation race during profile-state reconciliation. Ordinary profile browsing remains non-dirty and no save/apply behaviour changes.
+
 ## Unreleased — v1.2 mutation submission-boundary accuracy
 
 - Corrected shared mutation outcome tracking so a request is classified as submitted only after `fetch()` successfully returns its promise. Synchronous request-construction failures now accurately state that no request was submitted, while asynchronous transport failures retain the uncertain-outcome warning and canonical read-back guidance.
