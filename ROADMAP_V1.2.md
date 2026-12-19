@@ -1140,6 +1140,7 @@
 - [ ] Do not rely on colour alone to communicate status or severity.
 - [x] Respect reduced-motion preferences and avoid unnecessary animation.
 - [ ] Ensure adequate contrast and practical touch-target sizes.
+  - [x] Added a final coarse-pointer cascade guard after the responsive overrides so navigation buttons/tabs, summary controls and form fields retain a 44px minimum; checkbox/radio controls retain their dedicated 24px sizing. Full device/browser touch-target audit remains open.
   - [x] Corrected the final phone-width System submenu override from 36px to 44px so it no longer overrides the shared coarse-pointer touch-target minimum. Full device/browser ergonomics and remaining touch-target coverage stay open.
   - [x] Improved input/textarea placeholder contrast by using the shared muted-text token, and raised small system-navigation group labels from a low-contrast decorative blue to the shared subtle-text token. This targeted source correction is not a complete contrast audit; measured-colour and browser/forced-colors acceptance remain deferred.
   - [x] Added coarse-pointer-specific 44px minimum targets for buttons, tabs, summaries and form controls, with larger checkbox/radio hit areas and aligned labels. Desktop pointer sizing is unchanged; device/browser ergonomics acceptance remains deferred.
@@ -1432,3 +1433,5 @@
 > December 19, 2026 V1.2 test-fixture naming correction: the personality-engine test's alarm-roleplay input still named the retired `ollama-example.py` command fixture. Updated only that embedded example filename to the current `streamerbot-command.py` name; the scenario text and expected angry-state classification are unchanged. Static source review only; tests remain unrun.
 
 > December 19, 2026 V1.2 mobile touch-target correction: the final narrow-screen navigation override reduced System submenu buttons to 36px, overriding the shared 44px coarse-pointer minimum. Raised the narrow-screen minimum to 44px so compact navigation no longer defeats the touch-target accessibility rule. This is a targeted CSS source correction; device/browser ergonomics and full touch-target audit remain deferred.
+
+> December 19, 2026 V1.2 coarse-pointer cascade correction: a later mobile-navigation CSS block overrode the earlier shared 44px coarse-pointer rule and reduced some primary/System navigation controls to 33–42px. Added a final coarse-pointer guard after all responsive overrides, covering buttons, role buttons/tabs, summaries and text/select fields while preserving dedicated checkbox/radio sizing. This closes the identified cascade regression only; comprehensive touch-target sizing, device/browser review and accessibility acceptance remain open.
