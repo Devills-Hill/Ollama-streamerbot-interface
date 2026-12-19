@@ -306,6 +306,26 @@ _SETTING_NEXT_PROACTIVE = {
 _SETTING_NEXT_MEMORY = {"viewer_memory_enabled", "viewer_memory_retention_days"}
 _SETTING_NEXT_ACTION = {"action_execution_enabled", "action_allowlist_json", "action_cooldown_seconds"}
 
+# Every supported persisted setting must have an explicit consumption boundary.
+# Do not let a newly added SAFE_SETTINGS key silently inherit generic guidance.
+_SETTING_APPLY_CLASSIFIED_KEYS = (
+    SETTING_RESTART_KEYS
+    | {"obs_websocket_host", "obs_websocket_port", "model", "num_ctx", "usage_analytics_enabled"}
+    | _SETTING_NEXT_INFERENCE
+    | _SETTING_NEXT_EVENT
+    | _SETTING_NEXT_MESSAGE
+    | _SETTING_NEXT_PROACTIVE
+    | _SETTING_NEXT_MEMORY
+    | _SETTING_NEXT_ACTION
+)
+if _SETTING_APPLY_CLASSIFIED_KEYS != set(SAFE_SETTINGS):
+    _unclassified = sorted(set(SAFE_SETTINGS) - _SETTING_APPLY_CLASSIFIED_KEYS)
+    _unsupported = sorted(_SETTING_APPLY_CLASSIFIED_KEYS - set(SAFE_SETTINGS))
+    raise RuntimeError(
+        "Setting-consumption metadata must cover SAFE_SETTINGS exactly; "
+        f"unclassified={_unclassified}, unsupported={_unsupported}"
+    )
+
 
 def setting_apply_info(key: str) -> dict:
     """Describe when a persisted setting is consumed; never trigger a restart."""
@@ -340,7 +360,7 @@ def setting_apply_info(key: str) -> dict:
         return {"mode": "next_action", "description": "Takes effect before the next allowlisted action is considered or executed."}
     if key == "usage_analytics_enabled":
         return {"mode": "next_analytics_sample", "description": "Controls collection at the next analytics/inference sample; it does not change existing records."}
-    return {"mode": "next_runtime_operation", "description": "Takes effect the next time the runtime reads this setting."}
+    raise ValueError(f"No explicit setting-consumption metadata is defined for: {key}")
 
 
 
