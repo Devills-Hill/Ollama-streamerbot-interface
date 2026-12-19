@@ -1,3 +1,9 @@
+## 2026-12-19 — V1.2 destructive-control guidance associations
+
+- Saved character-library deletion, OBS password clearing, imported-configuration apply, dashboard-token rotation and inactive GGUF removal now reference their existing scope and recovery guidance through accessible descriptions.
+- Guidance makes irreversible scope, credential fallback, verified import backup/no automatic restart, token invalidation/one-time display and inactive-model/exact-path safeguards available directly from the relevant controls.
+- No backend operation, confirmation flow, persistence scope or runtime behaviour changed. Static source review only; no tests, builds, browser checks, deployments or GitHub Actions used.
+
 ## 2026-12-19 — V1.2 destructive-control description coverage
 
 - Analytics-history deletion now references its scope warning, including that older copies in backups remain.
