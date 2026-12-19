@@ -1386,6 +1386,7 @@ $("clear-stream-context").onclick=async()=>{
 const viewerFieldIds=["viewer-id","viewer-name","viewer-interests","viewer-jokes","viewer-preferences","viewer-relationship","viewer-moments"];
 let savedViewerEditorState=JSON.stringify(viewerFieldIds.map(id=>$(id).value));
 let savedViewerRecords={};
+let viewerListLoadRequest=0;
 let viewerSaveBusy=false;
 let viewerDeleteBusy=false;
 function currentViewerEditorState(){return JSON.stringify(viewerFieldIds.map(id=>$(id).value))}
@@ -1431,21 +1432,25 @@ async function refreshViewers({discard=false,preserveDraft=false,afterDelete=fal
  if(viewerSaveBusy&&!preserveDraft){announceStatus("viewer-list-status","Refresh paused while viewer notes are being saved.");return false}
  const output=$("viewer-list"),previous=Boolean(output.textContent.trim());
  if(!preserveDraft&&updateViewerEditorState()&&!discard&&!await window.LocalCastUI.confirmAction("Refresh the saved viewer list and discard unsaved edits in the viewer editor?"))return false;
+ const requestId=++viewerListLoadRequest,editorSnapshot=currentViewerEditorState(),selectedViewerId=$("viewer-record-select").value;
  output.setAttribute("aria-busy","true");$("viewer-refresh").disabled=true;announceStatus("viewer-list-status","Loading viewer notes…");
  try{
   const result=await api("/api/v1/viewers");
+  if(requestId!==viewerListLoadRequest)return false;
   if(!result||(!Array.isArray(result.viewers)&&(!result.viewers||typeof result.viewers!=="object")))throw new Error("The viewer-profile response has an invalid shape.");
   const viewers=result.viewers;
   savedViewerRecords=Array.isArray(viewers)?Object.fromEntries(viewers.filter(v=>v&&v.user_id!==undefined).map(v=>[String(v.user_id),v])):viewers;
-  const ids=Object.keys(savedViewerRecords).sort();
-  const select=$("viewer-record-select");select.replaceChildren(new Option(ids.length?"Choose a saved viewer profile":"No saved viewer profiles yet — enter a Twitch user ID below", ""));
+  const ids=Object.keys(savedViewerRecords).sort(),editorChangedDuringLoad=currentViewerEditorState()!==editorSnapshot;
+  const select=$("viewer-record-select"),selectionToPreserve=select.value||selectedViewerId;select.replaceChildren(new Option(ids.length?"Choose a saved viewer profile":"No saved viewer profiles yet — enter a Twitch user ID below", ""));
   ids.forEach(id=>select.add(new Option((savedViewerRecords[id].preferred_name||"Viewer")+" · "+id,id)));
+  if(ids.includes(selectionToPreserve))select.value=selectionToPreserve;
   output.classList.toggle("empty-state",!ids.length);output.textContent=ids.length?JSON.stringify(viewers,null,2):"No saved viewer profiles yet. Create the first owner-managed profile using a stable numeric Twitch user ID; add only useful, non-sensitive notes the viewer would reasonably expect the companion to retain.";const createButton=$("viewer-create-first");if(createButton)createButton.hidden=ids.length>0;
-  if(!preserveDraft&&$("viewer-id").value&&savedViewerRecords[$("viewer-id").value])loadViewerRecord($("viewer-id").value);
+  if(editorChangedDuringLoad)announceStatus("viewer-editor-status","Your viewer-note edits made during refresh were preserved. Review the refreshed saved list before loading another profile.");
+  else if(!preserveDraft&&$("viewer-id").value&&savedViewerRecords[$("viewer-id").value])loadViewerRecord($("viewer-id").value);
   else if(discard)clearViewerEditor();
-  const count=ids.length;announceStatus("viewer-list-status",count?"Loaded "+count+" viewer profile(s). Select a record to edit its owner-only notes.":"No saved viewer profiles yet. Enter a numeric Twitch user ID and save viewer notes to create a profile.");return true;
- }catch(e){announceStatus("viewer-list-status","Viewer notes unavailable: "+e.message+(previous?" The previous viewer list remains displayed.":""));return false}
- finally{output.setAttribute("aria-busy","false");$("viewer-refresh").disabled=viewerSaveBusy||viewerDeleteBusy}
+  const count=ids.length;announceStatus("viewer-list-status",count?"Loaded "+count+" viewer profile(s). Select a record to edit its owner-only notes."+(editorChangedDuringLoad?" Your newer editor draft was preserved.":""):"No saved viewer profiles yet. Enter a numeric Twitch user ID and save viewer notes to create a profile.");return true;
+ }catch(e){if(requestId===viewerListLoadRequest)announceStatus("viewer-list-status","Viewer notes unavailable: "+e.message+(previous?" The previous viewer list remains displayed.":""));return false}
+ finally{if(requestId===viewerListLoadRequest){output.setAttribute("aria-busy","false");$("viewer-refresh").disabled=viewerSaveBusy||viewerDeleteBusy}}
 }
 
 let viewerDigestLoadRequest=0;
