@@ -1,3 +1,5 @@
+- V1.2: OBS credential replacement and clear responses now include the shared per-setting apply metadata, so the accessible dashboard feedback explains that the saved credential is consumed by the next OBS reconciliation or connection. This remains distinct from a successful live connection test.
+
 - V1.2: Settings-save responses carrying the shared apply metadata contract now produce a persistent accessible dashboard status with per-setting consumption timing and exact affected restart services. Editors using separate mutation APIs and full per-page failure-feedback consistency remain open.
 
 - V1.2: Model-specific inference override saves now return HTTP 409 when the active GGUF changed after the editor loaded. The stale model-target write is rejected before mutation and the client invalidates the no-longer-applicable baseline.
