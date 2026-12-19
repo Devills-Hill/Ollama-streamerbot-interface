@@ -1324,6 +1324,7 @@
 ## 12. Implementation sequence
 
 1. [ ] Complete navigation/information-architecture audit and define canonical ownership for every setting.
+   - [x] Corrected the primary-workspace tabpanel associations across all 34 tabpanels and added stable IDs to the six primary navigation buttons. Previously the `aria-labelledby` values referenced IDs that did not exist in the DOM; several panels also pointed at a different workspace (for example, Stream panels referenced System, and viewer-memory panels referenced a nonexistent Memory tab). Each panel now references the actual primary workspace button for its `data-tab-section`. Static DOM-source consistency was checked; interactive screen-reader and keyboard acceptance remains deferred.
    - [x] Corrected the Hardware & inference workspace panel's accessible tab association: its navigation destination is under Models, and the panel already uses `data-tab-section="models"`, but its `aria-labelledby` incorrectly pointed to `tab-system`. It now references `tab-models`, aligning the tabpanel's accessible relationship with its actual primary workspace. This is a targeted source correction; the broader navigation/ownership audit and interactive accessibility acceptance remain open.
 2. [ ] Implement Basic/Advanced mode and settings discovery/search improvements.
 3. [ ] Standardise setting help, save/apply states, unsaved-change warnings and reset behaviour.
