@@ -1265,7 +1265,16 @@ async function runRuntimeControl(label,operation,{success,refresh=true}={}){
 }
 $("runtime-start").onclick=()=>runRuntimeControl("Starting companion runtime",()=>api("/api/v1/runtime/start",{method:"POST"}),{success:"Companion runtime start request completed; check runtime health for its current state."});
 $("runtime-stop").onclick=()=>runRuntimeControl("Stopping companion runtime",()=>api("/api/v1/runtime/stop",{method:"POST"}),{success:"Companion runtime stop request completed; check runtime health for its current state."});
-$("clear-stream-context").onclick=()=>runRuntimeControl("Clearing temporary conversation and stream context",()=>api("/api/v1/runtime/stream-context/clear",{method:"POST",body:"{}"}),{success:"Temporary conversation and stream context cleared."});
+$("clear-stream-context").onclick=async()=>{
+ if(!await window.LocalCastUI.confirmAction("Clear the temporary stream context and permanently remove the saved channel conversation transcript and channel digest? Queued and in-flight replies using the old context will be invalidated. Owner-managed viewer profiles and facts, saved settings and the running/stopped state are not deleted or changed."))return;
+ return runRuntimeControl("Clearing temporary conversation and stream context",async()=>{
+  const result=await api("/api/v1/runtime/stream-context/clear",{method:"POST",body:"{}"});
+  if(!result||result.cleared!==true||result.ephemeral_context_cleared!==true||result.queued_replies_invalidated!==true||typeof result.persistent_channel_history_cleared!=="boolean")throw new Error("The server did not return a complete stream-context clearing result.");
+  return result;
+ },{success:result=>result.persistent_channel_history_cleared
+  ?"Temporary context and queued replies were cleared; the saved channel transcript and digest were also removed. Viewer profiles and facts remain unchanged."
+  :"Temporary context and queued replies were cleared, but the saved channel transcript or digest could not be fully removed. Check runtime logs before assuming persistent history is gone."});
+};
 const viewerFieldIds=["viewer-id","viewer-name","viewer-interests","viewer-jokes","viewer-preferences","viewer-relationship","viewer-moments"];
 let savedViewerEditorState=JSON.stringify(viewerFieldIds.map(id=>$(id).value));
 let savedViewerRecords={};
