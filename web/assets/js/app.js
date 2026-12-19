@@ -1804,8 +1804,14 @@ $("save-stream-behaviour").onclick=async()=>{
   saveRequestSubmitted=true;
   const result=await api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes:snapshot,reset_keys:[],expected_values:savedStreamBehaviourExpectedValues})});
   if(!result||result.saved!==true||!Array.isArray(result.changed_keys)||JSON.stringify([...result.changed_keys].sort())!==JSON.stringify(Object.keys(snapshot).sort()))throw new Error("The server did not confirm the exact stream safeguard and proactive settings submitted.");
+  const previousSnapshot=JSON.parse(savedStreamBehaviourSettings);
+  const changedBehaviourKeys=Object.keys(snapshot).filter(key=>snapshot[key]!==previousSnapshot[key]);
+  const applyNotes=[];
+  if(changedBehaviourKeys.some(key=>["deduplicate_events","event_dedup_window_seconds","stream_memory_max_topics"].includes(key)))applyNotes.push("Event deduplication and temporary topic limits take effect when the next matching event or queue operation is processed.");
+  if(changedBehaviourKeys.some(key=>["proactive_quiet_period_seconds","proactive_cooldown_seconds","proactive_max_per_hour"].includes(key)))applyNotes.push("Proactive limits take effect at the next proactive-message eligibility check.");
   acceptStreamBehaviourSettings(submitted);
-  updateStreamBehaviourSaveState(currentStreamBehaviourSettings()===submitted?"Stream safeguards and proactive limits saved.":"Submitted behaviour settings saved; newer edits remain unsaved.");
+  const newerBehaviourEdits=currentStreamBehaviourSettings()!==submitted;
+  updateStreamBehaviourSaveState("Stream safeguards and proactive limits saved. "+(applyNotes.length?applyNotes.join(" "):"No apply timing changed.")+(newerBehaviourEdits?" Newer edits remain unsaved; review and save them separately." : ""));
  }catch(error){
   if(saveRequestSubmitted){
    try{
