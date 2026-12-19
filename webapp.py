@@ -579,16 +579,58 @@ def settings_inventory() -> list[dict]:
         else:
             value = default_value
             is_set = False
-        category = (
-            "OBS connection" if key.startswith("obs_websocket") else
-            "Analytics and privacy" if "analytics" in key else
-            "Memory" if "memory" in key or "continuity" in key else
-            "Streamer.bot and events" if any(word in key for word in ("stream", "event", "action", "bot_login")) else
-            "Character" if any(word in key for word in ("personality", "trait", "humour", "instruction", "response_length")) else
-            "Proactive behaviour" if "proactive" in key else
-            "AI and inference" if any(word in key for word in ("model", "temperature", "top_", "repeat", "num_", "context", "inference", "pending")) else
-            "Other"
-        )
+        setting_categories = {
+            "bot_login": "Streamer.bot connection",
+            "stream_url": "Streamer.bot connection",
+            "obs_websocket_host": "OBS connection",
+            "obs_websocket_port": "OBS connection",
+            "send_platform": "Chat delivery",
+            "chat_output_enabled": "Safety & permissions",
+            "event_reactions_enabled": "Safety & permissions",
+            "action_execution_enabled": "Safety & permissions",
+            "action_allowlist_json": "Safety & permissions",
+            "action_cooldown_seconds": "Safety & permissions",
+            "offline_mode": "Safety & permissions",
+            "proactive_enabled": "Safety & permissions",
+            "stream_events_json": "Event handling & stream context",
+            "event_response_events_json": "Event handling & stream context",
+            "event_reaction_guidance_json": "Event handling & stream context",
+            "event_reaction_cooldowns_json": "Event handling & stream context",
+            "deduplicate_events": "Event handling & stream context",
+            "event_dedup_window_seconds": "Event handling & stream context",
+            "stream_memory_enabled": "Event handling & stream context",
+            "stream_memory_max_topics": "Event handling & stream context",
+            "custom_instructions": "Character & consent",
+            "consent_prompts_enabled": "Character & consent",
+            "personality_state": "Character & consent",
+            "personality_preset": "Character & consent",
+            "personality_intensity": "Character & consent",
+            "trait_curiosity": "Character & consent",
+            "trait_humour": "Character & consent",
+            "trait_enthusiasm": "Character & consent",
+            "trait_sarcasm": "Character & consent",
+            "trait_friendliness": "Character & consent",
+            "trait_eccentricity": "Character & consent",
+            "response_length": "Character & consent",
+            "humour_level": "Character & consent",
+            "model": "Model selection",
+            "inference_timeout": "Inference generation",
+            "temperature": "Inference generation",
+            "top_p": "Inference generation",
+            "top_k": "Inference generation",
+            "repeat_penalty": "Inference generation",
+            "num_predict": "Inference generation",
+            "num_ctx": "Model suitability & context",
+            "context_messages": "Model suitability & context",
+            "max_pending_replies": "Runtime queue",
+            "proactive_quiet_period_seconds": "Proactive behaviour",
+            "proactive_cooldown_seconds": "Proactive behaviour",
+            "proactive_max_per_hour": "Proactive behaviour",
+            "viewer_memory_enabled": "Viewer privacy & memory",
+            "viewer_memory_retention_days": "Viewer privacy & memory",
+            "usage_analytics_enabled": "Analytics & privacy",
+        }
+        category = setting_categories.get(key, "Unclassified")
         apply_info = setting_apply_info(key)
         user_help = setting_user_help_info(key)
         result.append({
