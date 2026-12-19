@@ -1,3 +1,7 @@
+## Unreleased — v1.2 saved profile apply feedback
+
+- Applying a saved configuration profile now returns the shared apply metadata contract. Persistent dashboard feedback identifies the saved profile activation, summarizes changed configuration domains, distinguishes normal consumption from manual apply/restart requirements, and names affected services. The preview fingerprints, atomic snapshot apply and no-automatic-restart behaviour are preserved.
+
 ## Unreleased — v1.2 configuration import apply feedback
 
 - Successful configuration imports now return the shared apply metadata contract. The dashboard's persistent cross-workspace feedback identifies the import, distinguishes ordinary next-consumption changes from changes requiring explicit manual apply/restart, and names the exact affected services. The existing safety checkpoint, preview fingerprint and no-automatic-restart behaviour are preserved.
