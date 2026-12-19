@@ -389,7 +389,16 @@ $("network-allowlist-save").onclick=async()=>{
   networkAllowlistSaveError="";
   renderNetworkAllowlistState("Saved "+result.networks.length+" network entry(s); current client "+result.client_ip+" remains allowed."+(newerEdits?" Newer editor changes remain unsaved.":""));
  }catch(error){
-  if(saveRequestSubmitted){
+  if(error.status===409){
+   try{
+    const snapshot=await readNetworkAllowlistSnapshot();
+    networkAllowlistBaseline=snapshot.networks.slice();
+    networkAllowlistSaveError="Save rejected because another administrator changed the saved network allowlist. Your editor contents were preserved. Review the refreshed saved list and current client IP ("+snapshot.client_ip+"), then deliberately reapply if still appropriate.";
+   }catch(readError){
+    networkAllowlistBaseline=null;
+    networkAllowlistSaveError="Save rejected because the saved network allowlist changed concurrently, but the latest list could not be loaded: "+readError.message+" Your editor contents were retained and saving is locked until Refresh saved allowlist succeeds.";
+   }
+  }else if(saveRequestSubmitted){
    try{
     const snapshot=await readNetworkAllowlistSnapshot();
     networkAllowlistBaseline=snapshot.networks.slice();
