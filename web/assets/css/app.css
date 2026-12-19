@@ -636,3 +636,15 @@ img,svg,video,canvas{max-width:100%}
  .configuration-overview-metric{padding:9px}
  .row>button{width:100%}
 }
+
+
+/* Collapsible canonical-editor guidance generated from the same validated settings inventory as Advanced settings. */
+.canonical-setting-guidance{margin:18px 0;padding:14px 16px;border:1px solid var(--ui-color-border);border-radius:var(--ui-radius-card);background:rgba(13,22,36,.58)}
+.canonical-setting-guidance>summary{cursor:pointer;font-weight:750;color:var(--ui-color-text);line-height:1.5}
+.canonical-setting-guidance>summary:focus-visible{outline:2px solid var(--ui-color-accent);outline-offset:4px;border-radius:4px}
+.canonical-setting-guidance>p{margin:10px 0 14px}
+.canonical-setting-guidance-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px}
+.canonical-setting-guidance-item{min-width:0;padding:13px;border:1px solid var(--ui-color-border);border-radius:var(--ui-radius-control);background:rgba(23,34,52,.52)}
+.canonical-setting-guidance-item h4{margin:0 0 8px;font-size:.9rem;color:var(--ui-color-text)}
+.canonical-setting-guidance-item p{margin:7px 0;font-size:.84rem;line-height:1.55;overflow-wrap:anywhere}
+@media(max-width:640px){.canonical-setting-guidance{padding:12px}.canonical-setting-guidance-grid{grid-template-columns:minmax(0,1fr)}}
