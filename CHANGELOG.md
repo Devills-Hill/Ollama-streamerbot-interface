@@ -1571,3 +1571,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 19, 2026
 - Corrected OBS host/port and optional credential request-submission tracking. The editor now marks each mutation submitted only after the shared API helper creates the fetch promise, and merges helper submission metadata when a dispatched request fails before its response arrives. Pre-submission failures no longer trigger misleading canonical read-back, while an uncertain credential write remains separate from an already-confirmed endpoint save. Static source review only; no tests/builds/browser checks/runtime validation.
+
+
+## December 19, 2026
+- Separated OBS runtime reconciliation outcome tracking from the preceding host/port and credential saves. The editor now reports whether reconciliation was not submitted or was submitted without a confirmed acknowledgement, rather than allowing a confirmed endpoint save to obscure an uncertain runtime-reconciliation result. Static source review only; no tests/builds/browser checks/runtime validation.
