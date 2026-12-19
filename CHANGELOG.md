@@ -1,3 +1,9 @@
+## 2026-12-19 — V1.2 viewer-profile list empty state
+
+- Replaced the plain empty viewer-record message with the shared empty-state presentation and a direct action that focuses the stable Twitch user ID field to begin creating the first owner-managed profile.
+- Clarified that viewer notes should be useful and non-sensitive. Populated viewer records remain available in the existing read-only JSON inspection; no persistence, retention or deletion behaviour changed.
+- Static source review only; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ## 2026-12-19 — V1.2 legacy inference naming audit and command-bridge docs
 
 - Audited the complete current `develop` Git tree (188 tracked paths): no tracked filename or directory contains the retired inference name. This is a path-level result, not a repository-wide content-search claim.
