@@ -1,3 +1,7 @@
+## December 19, 2026 — V1.2 model and inference-timeout stale-save recovery
+
+- The model-identifier and inference-timeout editors now handle HTTP 409 as a definitive concurrent-edit rejection rather than an uncertain save. Each refreshes its canonical saved value while preserving the operator draft and asks the operator to review before deliberately reapplying. If the read-back fails, the baseline is invalidated so another save cannot proceed until settings are refreshed. Other submitted-request failures retain their existing uncertain-outcome reconciliation. No model selection, routing or inference behaviour changed. Bumped the dashboard app.js cache key. Static source review only; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ## December 19, 2026 — V1.2 network allowlist concurrent-save recovery
 
 - Network allowlist saves now treat HTTP 409 as a definitive stale-revision rejection rather than an uncertain mutation outcome. The editor refreshes its canonical saved baseline, preserves the operator draft, and explains that the latest list and current client IP must be reviewed before deliberately reapplying. If the canonical read-back fails, saving remains locked until a successful refresh. Other failures retain the existing uncertain-outcome reconciliation path. No access-control policy or backend behaviour changed. Bumped the dashboard app.js cache key. Static source review only; no tests, builds, browser checks, deployments or GitHub Actions were run.
