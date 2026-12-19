@@ -1,3 +1,6 @@
+## December 19, 2026
+- Continued the bounded retired-inference naming audit across eight test modules. Renamed the misleading `_ollama_response` test helper in `tests/test_streamerbot_validation.py` to `_chat_completion_response`, matching the generic OpenAI-compatible chat-completion payload it supplies. Kept the `ollama_url` field in the migration-compatibility test because it deliberately verifies that legacy persisted settings fall back to defaults; removing that assertion would weaken migration coverage. No other obsolete naming was found in this batch. Static source review only; no tests/builds/browser checks/runtime validation/deployments.
+
 > December 19, 2026 V1.2 prompt-contract terminology cleanup: made the prompt-contract test module description and model-size test name backend-neutral; assertions and coverage unchanged. Tests not run.
 
 > December 19, 2026 V1.2 follow-up cleanup: corrected `tests/test_webapp.py` to load the renamed `streamerbot-command.py` client instead of the removed `ollama-example.py` path. No test logic or command contract changed; tests were not run.
