@@ -600,7 +600,7 @@ $("update-backup").onclick=async()=>{
   announceStatus("update-status","Verified pre-update backup created: "+result.checkpoint.filename);
   await refreshUpdateStatus();await refreshBackups();
  }catch(error){
-  requestSubmitted=error.requestSubmitted===true;
+  requestSubmitted=requestSubmitted||error.requestSubmitted===true;
   if(requestSubmitted){
    await refreshUpdateStatus();await refreshBackups({afterMutation:true});
    announceStatus("update-status","Pre-update backup outcome is unconfirmed: "+error.message+" The server may have created and verified the checkpoint before the response failed. Update status and backup inventory have been refreshed, but inspect the listed backup and its contents before relying on it or retrying.");
@@ -744,12 +744,14 @@ $("analytics-delete").onclick=async()=>{
  let requestSubmitted=false,deleted=false,deleteOutcomeUnknown=false,deleteError="";
  try{
   
-  const result=await api("/api/v1/analytics",{method:"POST",body:JSON.stringify({action:"delete",confirmation}));
+  const deletePromise=api("/api/v1/analytics",{method:"POST",body:JSON.stringify({action:"delete",confirmation}));
+  requestSubmitted=true;
+  const result=await deletePromise;
   if(result?.deleted!==true)throw new Error("The server did not confirm analytics history deletion.");
   deleted=true;
   announceStatus("analytics-status","Analytics history deletion confirmed. Refreshing the report…");
  }catch(error){
-  requestSubmitted=error.requestSubmitted===true;
+  requestSubmitted=requestSubmitted||error.requestSubmitted===true;
   deleteError=error.message;
   deleteOutcomeUnknown=requestSubmitted;
   announceStatus("analytics-status",requestSubmitted?"Analytics history deletion is unconfirmed: "+error.message+" The server may have completed deletion before the response failed. Refreshing the report to inspect the current state…":"Analytics history deletion was not submitted: "+error.message+" No deletion request was sent.");
