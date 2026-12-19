@@ -1768,7 +1768,10 @@ $("viewer-save").onclick=async()=>{
   announceStatus("viewer-editor-status",newerEdits
    ?"Saved the submitted notes for Twitch user "+id+". Newer editor changes were preserved and remain unsaved."
    :"Saved owner notes for Twitch user "+id+".");
-  await refreshViewers({preserveDraft:true});
+  const viewerListRefreshed=await refreshViewers({preserveDraft:true});
+  if(!viewerListRefreshed){
+   announceStatus("viewer-editor-status","Saved the submitted notes for Twitch user "+id+"; the canonical save response was confirmed. However, the viewer list could not be refreshed. The editor's saved baseline is current, but the list may be stale; refresh it before selecting or editing another viewer.");
+  }
  }catch(error){
   saveRequestSubmitted=saveRequestSubmitted||error.requestSubmitted===true;
   if(saveRequestSubmitted){
