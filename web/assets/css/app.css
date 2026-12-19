@@ -479,6 +479,8 @@ button:disabled{transform:none}
 
 /* Bound long viewer-memory result regions so history does not dominate page scroll. */
 #viewer-list,#timeline-list,#facts-list{max-height:min(65vh,640px);overflow:auto;overscroll-behavior:contain;padding-right:8px}
+#viewer-create-first{margin-top:10px}
+#viewer-list.empty-state{max-height:none;min-height:0;white-space:normal;line-height:1.55}
 #viewer-list:focus-visible,#timeline-list:focus-visible,#facts-list:focus-visible{outline:2px solid var(--ui-color-focus);outline-offset:3px}
 
 /* Installed version label in the sidebar brand. */
