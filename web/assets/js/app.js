@@ -1620,8 +1620,22 @@ $("save").onclick=async()=>{
  personalitySaveError="";personalitySaveBusy=true;updatePersonalityEditorState();
  let saveRequestSubmitted=false;
  try{
+  if(!savedPersonalityEditor)throw new Error("The saved personality settings baseline is unavailable. Refresh settings before saving.");
+  const expected_values={
+   consent_prompts_enabled:savedPersonalityEditor["consent-prompts-enabled"],
+   personality_preset:savedPersonalityEditor.preset,personality_state:savedPersonalityEditor.state,
+   personality_intensity:savedPersonalityEditor.intensity,humour_level:savedPersonalityEditor.humour,
+   response_length:savedPersonalityEditor["response-length"],trait_curiosity:savedPersonalityEditor.trait_curiosity,
+   trait_humour:savedPersonalityEditor.trait_humour,trait_enthusiasm:savedPersonalityEditor.trait_enthusiasm,
+   trait_sarcasm:savedPersonalityEditor.trait_sarcasm,trait_friendliness:savedPersonalityEditor.trait_friendliness,
+   trait_eccentricity:savedPersonalityEditor.trait_eccentricity,temperature:savedPersonalityEditor.temperature,
+   top_p:savedPersonalityEditor["top-p"],top_k:savedPersonalityEditor["top-k"],
+   repeat_penalty:savedPersonalityEditor["repeat-penalty"],num_ctx:savedPersonalityEditor["num-ctx"],
+   num_predict:savedPersonalityEditor["num-predict"],context_messages:savedPersonalityEditor["context-messages"],
+   max_pending_replies:savedPersonalityEditor["max-pending-replies"]
+  };
   saveRequestSubmitted=true;
-  const result=await api("/api/v1/settings",{method:"POST",body:JSON.stringify(payload)});
+  const result=await api("/api/v1/settings",{method:"POST",body:JSON.stringify({...payload,expected_values})});
   if(!result||result.saved!==true||!result.settings||!Object.entries(payload).every(([key,value])=>result.settings[key]===value))throw new Error("The server did not confirm every submitted personality and response setting.");
   savedPersonalityEditor=snapshot;
   const newerEdits=JSON.stringify(readPersonalityEditor())!==JSON.stringify(snapshot);
@@ -1643,8 +1657,9 @@ $("save").onclick=async()=>{
     }
     savedPersonalityEditor=canonical;
     const matches=Object.entries(payload).every(([key,value])=>settings[key]===value);
-    personalitySaveError=matches
-     ?"Save response was uncertain, but canonical read-back confirms the submitted personality and response settings are saved."
+    personalitySaveError=error.status===409
+     ?"Personality or response settings changed in another editor. This stale save was rejected; canonical settings were refreshed and your editor draft was preserved. Review before retrying."
+     :matches?"Save response was uncertain, but canonical read-back confirms the submitted personality and response settings are saved."
      :"Save response was uncertain. Canonical read-back found different saved settings; your editor draft was preserved. Review before retrying.";
    }catch(readError){
     savedPersonalityEditor=null;
