@@ -681,3 +681,5 @@ html[data-configuration-mode="basic"] [data-config-advanced="true"]{display:none
 .editor-action-row>button{flex:0 0 auto}
 .editor-action-row>[role="status"],.editor-action-row>.muted{flex:1 1 260px;min-width:min(100%,220px);margin:0;line-height:1.45}
 @media(max-width:640px){.editor-action-row{align-items:stretch}.editor-action-row>button{flex:1 1 100%;width:100%}.editor-action-row>[role="status"],.editor-action-row>.muted{flex:1 1 100%;min-width:0}}
+/* On phones, preserve line breaks while wrapping long technical output to the viewport. */
+@media(max-width:640px){:where(pre,.log-output){white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal;max-width:100%;}}
