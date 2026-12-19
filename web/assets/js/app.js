@@ -912,8 +912,8 @@ $("save-character-guidance").onclick=async()=>{
  characterGuidanceSaveError="";button.dataset.saving="true";updateCharacterGuidanceSaveState();
  let requestSubmitted=false;
  try{
-  requestSubmitted=true;
   if(savedCharacterGuidance===null)throw new Error("The saved character-guidance baseline is unavailable. Refresh settings before saving.");
+  requestSubmitted=true;
   const result=await api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes:{custom_instructions:submitted},reset_keys:[],expected_values:{custom_instructions:{is_set:savedCharacterGuidanceIsSet,value:savedCharacterGuidanceIsSet?savedCharacterGuidance:null}}})});
   if(!result||result.saved!==true||!Array.isArray(result.changed_keys)||JSON.stringify([...result.changed_keys].sort())!==JSON.stringify(["custom_instructions"]))throw new Error("The server did not confirm that only the submitted character-guidance setting was saved.");
   savedCharacterGuidance=submitted;savedCharacterGuidanceIsSet=true;
@@ -945,8 +945,8 @@ $("save-viewer-retention").onclick=async()=>{
  viewerRetentionSaveError="";button.dataset.saving="true";updateViewerRetentionSaveState();
  let requestSubmitted=false;
  try{
-  requestSubmitted=true;
   if(savedViewerRetention===null)throw new Error("The saved viewer-retention baseline is unavailable. Refresh settings before saving.");
+  requestSubmitted=true;
   const result=await api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes:{viewer_memory_retention_days:submitted},reset_keys:[],expected_values:{viewer_memory_retention_days:{is_set:savedViewerRetentionIsSet,value:savedViewerRetentionIsSet?savedViewerRetention:null}}})});
   if(!result||result.saved!==true||!Array.isArray(result.changed_keys)||JSON.stringify([...result.changed_keys].sort())!==JSON.stringify(["viewer_memory_retention_days"]))throw new Error("The server did not confirm that only the submitted viewer-retention setting was saved.");
   savedViewerRetention=submitted;savedViewerRetentionIsSet=true;
