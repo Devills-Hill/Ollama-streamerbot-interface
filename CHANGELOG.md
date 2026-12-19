@@ -1,3 +1,5 @@
+> December 19, 2026 V1.2 prompt-contract terminology cleanup: made the prompt-contract test module description and model-size test name backend-neutral; assertions and coverage unchanged. Tests not run.
+
 > December 19, 2026 V1.2 follow-up cleanup: corrected `tests/test_webapp.py` to load the renamed `streamerbot-command.py` client instead of the removed `ollama-example.py` path. No test logic or command contract changed; tests were not run.
 
 > December 19, 2026 V1.2 retired inference naming audit (bounded batch): reviewed the primary docs, settings inventory, dashboard assets, core inference/migration/configuration modules, desktop migration helper, Compose/deployment scripts and migration/retirement tests. Clarified that persisted `ollama_url` / `ollama_gpu_selection` are migration-only, while `MODEL_FILE` and `LLAMA_MODEL` remain active GGUF deployment compatibility inputs. Docker image/project identifiers, historical settings paths and the repository slug remain compatibility identifiers; no blind renames or runtime changes were made. This is not yet a repository-wide content-search completion claim.
