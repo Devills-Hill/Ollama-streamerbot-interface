@@ -93,7 +93,7 @@ async function api(path,options={}){
  const {timeoutMs=15000,feedback=true,...requestOptions}=options;const mutationMethod=String(requestOptions.method||"GET").toUpperCase();const isMutation=["POST","PUT","PATCH","DELETE"].includes(mutationMethod);const trackMutationFeedback=isMutation&&feedback!==false;const feedbackSequence=trackMutationFeedback?++mutationFeedbackSequence:0;const feedbackNode=trackMutationFeedback?$("setting-apply-feedback"):null;if(feedbackNode){feedbackNode.textContent="Submitting change… Waiting for the backend to confirm the result.";feedbackNode.hidden=false}const controller=new AbortController();const timeout=window.setTimeout(()=>controller.abort(),timeoutMs);let requestSubmitted=false;
  try{
   const pendingRequest=fetch(path,{...requestOptions,signal:controller.signal,headers:{...(accessToken?{"Authorization":"Bearer "+accessToken}:{}),"Content-Type":"application/json",...(options.headers||{})}});
-  requestSubmitted=true;
+  
   const response=await pendingRequest;
   let data={};try{data=await response.json()}catch{if(!response.ok){const error=new Error("Server returned HTTP "+response.status+" without a readable error response.");error.status=response.status;throw error}throw new Error("Server returned an invalid response. Check the backend container logs.")}
   if(!response.ok){const error=new Error(data.error||("HTTP "+response.status+" "+response.statusText));error.status=response.status;error.responseData=data;throw error}
@@ -386,7 +386,7 @@ $("network-allowlist-save").onclick=async()=>{
  try{
   const confirmation=window.prompt("Type APPLY NETWORK ALLOWLIST to apply these "+networks.length+" network entries. Your current client IP must be included.");
   if(confirmation!=="APPLY NETWORK ALLOWLIST")return;
-  saveRequestSubmitted=true;
+  
   const result=await api("/api/v1/security/network-allowlist",{method:"POST",body:JSON.stringify({networks,expected_networks:networkAllowlistBaseline===null?null:networkAllowlistBaseline.slice(),confirmation})});
   if(!result||!Array.isArray(result.networks)||result.networks.some(value=>typeof value!=="string")||typeof result.client_ip!=="string")throw new Error("The server response could not confirm the applied allowlist. Refresh before retrying.");
   networkAllowlistBaseline=result.networks.slice();
@@ -394,6 +394,7 @@ $("network-allowlist-save").onclick=async()=>{
   networkAllowlistSaveError="";
   renderNetworkAllowlistState("Saved "+result.networks.length+" network entry(s); current client "+result.client_ip+" remains allowed."+(newerEdits?" Newer editor changes remain unsaved.":""));
  }catch(error){
+  saveRequestSubmitted=error.requestSubmitted===true;
   if(error.status===409){
    try{
     const snapshot=await readNetworkAllowlistSnapshot();
@@ -551,13 +552,14 @@ $("migration-apply").onclick=async()=>{
  let requestSubmitted=false;
  let migrationConfirmed=false;
  try{
-  requestSubmitted=true;
+  
   const result=await api("/api/v1/migrations/apply",{method:"POST",body:JSON.stringify({confirmation})});
   if(!result||!Array.isArray(result.applied)||result.applied.some(item=>!Number.isInteger(item)))throw new Error("The server did not return a valid applied-migration list.");
   migrationConfirmed=true;
   const refreshed=await refreshUpdateStatus();
   announceStatus("update-status","Applied "+result.applied.length+" migration(s). Safety checkpoint: "+(result.safety_checkpoint||"not required")+(refreshed?" Installed migration status refreshed.":" Migration is confirmed, but the follow-up status refresh failed; refresh status and inspect the pending list before another migration."));
  }catch(error){
+  requestSubmitted=error.requestSubmitted===true;
   if(requestSubmitted&&!migrationConfirmed){
    const refreshed=await refreshUpdateStatus();
    announceStatus("update-status","Migration outcome is unconfirmed: "+error.message+" The request was submitted, so the server may have applied migrations. "+(refreshed?"Installed status was refreshed; inspect the pending-migration list and last verified backup before retrying.":"The status refresh also failed; the outcome remains unknown. Restore status access and inspect the pending-migration list and last verified backup before retrying.")+" A successful migration creates a safety checkpoint before applying the additive data-layout change.");
@@ -572,12 +574,13 @@ $("update-backup").onclick=async()=>{
  if(confirmation!=="CREATE PRE-UPDATE BACKUP")return;
  let requestSubmitted=false;
  try{
-  requestSubmitted=true;
+  
   const result=await api("/api/v1/update/prepare",{method:"POST",body:JSON.stringify({confirmation})});
   if(!result?.checkpoint||typeof result.checkpoint.filename!=="string"||!result.checkpoint.filename)throw new Error("The server did not confirm the verified checkpoint filename.");
   announceStatus("update-status","Verified pre-update backup created: "+result.checkpoint.filename);
   await refreshUpdateStatus();await refreshBackups();
  }catch(error){
+  requestSubmitted=error.requestSubmitted===true;
   if(requestSubmitted){
    await refreshUpdateStatus();await refreshBackups({afterMutation:true});
    announceStatus("update-status","Pre-update backup outcome is unconfirmed: "+error.message+" The server may have created and verified the checkpoint before the response failed. Update status and backup inventory have been refreshed, but inspect the listed backup and its contents before relying on it or retrying.");
@@ -649,6 +652,7 @@ async function refreshAnalytics(){
   announceStatus("analytics-status","Loaded "+result.period_days+"-day aggregate report · "+result.retention_days+"-day retention.");
   return true;
  }catch(error){
+  requestSubmitted=error.requestSubmitted===true;
   if(lastAnalyticsReport&&[7,14,30].includes(Number(lastAnalyticsReport.period_days))&&periodControl){
    // Keep the period selector aligned with the report still visible/exportable.
    periodControl.value=String(lastAnalyticsReport.period_days);
@@ -1621,13 +1625,14 @@ $("continuity-reset").onclick=async()=>{
  $("continuity-reset").disabled=true;
  let resetRequestSubmitted=false;
  try{
-  resetRequestSubmitted=true;
+  
   if(savedContinuityState===null)throw new Error("Refresh saved curiosity cards before resetting because the saved baseline is unavailable.");
   const expectedInterests=savedContinuityState.split("\n").map(item=>item.trim()).filter(Boolean);
   const result=await api("/api/v1/character/continuity/reset",{method:"POST",body:JSON.stringify({expected_interests:expectedInterests})}),continuity=result&&result.continuity;
   if(!result||result.reset!==true||!continuity||!Array.isArray(continuity.interests)||continuity.interests.some(item=>typeof item!=="string"))throw new Error("The server did not confirm the curiosity-card reset.");
   $("character-continuity-text").value=continuity.interests.join("\n");acceptContinuityState();announceStatus("continuity-status","Curiosity cards reset.");
  }catch(error){
+  resetRequestSubmitted=error.requestSubmitted===true;
   if(resetRequestSubmitted){
    try{
     const canonical=await readBackCharacterContinuity();
@@ -1714,7 +1719,7 @@ $("viewer-delete").onclick=async()=>{
  viewerDeleteBusy=true;updateViewerEditorState("Deleting viewer profile and associated viewer memory…");
  let deleteRequestSubmitted=false;
  try{
-  deleteRequestSubmitted=true;
+  
   const expected_record=viewerRecordConflictBaseline(savedViewerRecords[id]);
   const result=await api("/api/v1/viewers/"+encodeURIComponent(id),{method:"DELETE",body:JSON.stringify({expected_record})});
   if(!result||result.success===false)throw new Error("The server did not confirm the deletion.");
@@ -1726,6 +1731,7 @@ $("viewer-delete").onclick=async()=>{
   announceStatus("viewer-list-status","Deleted the owner-managed viewer profile and associated viewer-memory record for Twitch user "+id+". Separate conversation timeline and digest history may still be retained.");
   await refreshViewers({discard:true,afterDelete:true});
  }catch(error){
+  deleteRequestSubmitted=error.requestSubmitted===true;
   if(!deleteRequestSubmitted){announceStatus("viewer-list-status","Viewer record was not deleted; no deletion request was submitted: "+error.message)}
   else{
    const refreshed=await refreshViewers({preserveDraft:true});
