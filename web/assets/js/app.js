@@ -3508,7 +3508,6 @@ $("profile-apply").onclick=async()=>{
   if(!await window.LocalCastUI.confirmAction("Apply saved profile "+preview.profile.name+"?\nChanged: "+(summary.changed_keys.join(", ")||"none")+"\nHardware: "+((summary.hardware_changed_keys||[]).join(", ")||"none")+"\nRestart required for: "+(summary.restart_required_keys.join(", ")||"none")+"\nAffected services: "+(Object.entries(summary.restart_dependency_services).map(([key,service])=>key+" → "+service).join(", ")||"none")+". No services will be restarted automatically."))return;
   const confirmation=window.prompt("Type APPLY PROFILE "+id+" to confirm.");
   if(confirmation!=="APPLY PROFILE "+id){announceStatus("profiles-status","Profile apply cancelled. Current settings were not changed.");return}
-  applyRequestSubmitted=true;
   const applied=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"apply",profile_id:id,confirmation,base_fingerprint:preview.base_fingerprint,profile_fingerprint:preview.profile_fingerprint})});
   if(applied?.applied!==true||!applied.summary)throw new Error("The server did not confirm that the profile was applied.");
   $("profile-summary").textContent=JSON.stringify(applied.summary,null,2);
@@ -3522,6 +3521,7 @@ $("profile-apply").onclick=async()=>{
   await refreshProfiles({preserveDraft:true});
   void refreshConfigurationOverview().catch(error=>console.warn("Configuration overview refresh failed after profile apply:",error));
  }catch(error){
+  applyRequestSubmitted=error.requestSubmitted===true;
   if(!applyRequestSubmitted){
    announceStatus("profiles-status","Profile apply was not submitted: "+error.message+" The saved profile was not sent for application. Review the profile and preview again before retrying.");
   }else{
