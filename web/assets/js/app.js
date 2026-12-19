@@ -2581,17 +2581,17 @@ $("config-apply").onclick=async()=>{
    return;
   }
   const reconciliation=[
-   ["Hardware & inference",refreshHardware({allowPending:true})],
-   ["OBS connection",refreshObsConfig({discard:true})],
-   ["Aggregate analytics preference",refreshAnalytics()],
-   ["Central permissions",refreshPermissions({discard:true})],
-   ["Character profile",refreshCharacterProfile({discard:true})],
-   ["Per-model inference overrides",refreshModelParameters({discard:true})],
-   ["Saved configuration profiles",refreshProfiles()],
-   ["Advanced settings inventory",refreshAdvancedSettings({allowPending:true})],
-   ["Configuration overview",refreshConfigurationOverview()]
+   ["Hardware & inference",()=>refreshHardware({allowPending:true})],
+   ["OBS connection",()=>refreshObsConfig({discard:true})],
+   ["Aggregate analytics preference",()=>refreshAnalytics()],
+   ["Central permissions",()=>refreshPermissions({discard:true})],
+   ["Character profile",()=>refreshCharacterProfile({discard:true})],
+   ["Per-model inference overrides",()=>refreshModelParameters({discard:true})],
+   ["Saved configuration profiles",()=>refreshProfiles()],
+   ["Advanced settings inventory",()=>refreshAdvancedSettings({allowPending:true})],
+   ["Configuration overview",()=>refreshConfigurationOverview()]
   ];
-  const settled=await Promise.allSettled(reconciliation.map(([,promise])=>promise));
+  const settled=await Promise.allSettled(reconciliation.map(([,refresh])=>Promise.resolve().then(refresh)));
   setConfigurationImportBusy(true);
   const failed=reconciliation.filter(([,],index)=>settled[index].status!=="fulfilled"||settled[index].value!==true).map(([label])=>label);
   if(failed.length){
@@ -2617,17 +2617,17 @@ $("config-apply").onclick=async()=>{
      try{await loadSettings()}catch(refreshError){refreshFailed.push("global settings");}
      if(!refreshFailed.length){
       const reconciliation=[
-       ["Hardware & inference",refreshHardware({allowPending:true})],
-       ["OBS connection",refreshObsConfig({discard:true})],
-       ["Aggregate analytics preference",refreshAnalytics()],
-       ["Central permissions",refreshPermissions({discard:true})],
-       ["Character profile",refreshCharacterProfile({discard:true})],
-       ["Per-model inference overrides",refreshModelParameters({discard:true})],
-       ["Saved configuration profiles",refreshProfiles()],
-       ["Advanced settings inventory",refreshAdvancedSettings({allowPending:true})],
-       ["Configuration overview",refreshConfigurationOverview()]
+       ["Hardware & inference",()=>refreshHardware({allowPending:true})],
+       ["OBS connection",()=>refreshObsConfig({discard:true})],
+       ["Aggregate analytics preference",()=>refreshAnalytics()],
+       ["Central permissions",()=>refreshPermissions({discard:true})],
+       ["Character profile",()=>refreshCharacterProfile({discard:true})],
+       ["Per-model inference overrides",()=>refreshModelParameters({discard:true})],
+       ["Saved configuration profiles",()=>refreshProfiles()],
+       ["Advanced settings inventory",()=>refreshAdvancedSettings({allowPending:true})],
+       ["Configuration overview",()=>refreshConfigurationOverview()]
       ];
-      const settled=await Promise.allSettled(reconciliation.map(([,promise])=>promise));
+      const settled=await Promise.allSettled(reconciliation.map(([,refresh])=>Promise.resolve().then(refresh)));
       refreshFailed=reconciliation.filter(([,],index)=>settled[index].status!=="fulfilled"||settled[index].value!==true).map(([label])=>label);
      }
      announceStatus("config-transfer-status","The submitted import response was lost, but canonical read-back now matches the package across settings, hardware, character profile and per-model parameters. The imported state is reconciled, but the safety-checkpoint filename and transaction acknowledgement are unavailable. "+(refreshFailed.length?"Some editor refreshes remain unconfirmed: "+refreshFailed.join(", ")+".":"Editor refreshes were confirmed.")+" Inspect backup history before any retry; review separately required manual apply/restarts.");
@@ -3620,17 +3620,17 @@ $("profile-apply").onclick=async()=>{
      try{await loadSettings()}catch(refreshError){refreshFailed.push("global settings")}
      if(!refreshFailed.length){
       const reconciliation=[
-       ["Hardware & inference",refreshHardware({allowPending:true})],
-       ["OBS connection",refreshObsConfig({discard:true})],
-       ["Aggregate analytics preference",refreshAnalytics()],
-       ["Central permissions",refreshPermissions({discard:true})],
-       ["Character profile",refreshCharacterProfile({discard:true})],
-       ["Per-model inference overrides",refreshModelParameters({discard:true})],
-       ["Saved configuration profiles",refreshProfiles()],
-       ["Advanced settings inventory",refreshAdvancedSettings({allowPending:true})],
-       ["Configuration overview",refreshConfigurationOverview()]
+       ["Hardware & inference",()=>refreshHardware({allowPending:true})],
+       ["OBS connection",()=>refreshObsConfig({discard:true})],
+       ["Aggregate analytics preference",()=>refreshAnalytics()],
+       ["Central permissions",()=>refreshPermissions({discard:true})],
+       ["Character profile",()=>refreshCharacterProfile({discard:true})],
+       ["Per-model inference overrides",()=>refreshModelParameters({discard:true})],
+       ["Saved configuration profiles",()=>refreshProfiles()],
+       ["Advanced settings inventory",()=>refreshAdvancedSettings({allowPending:true})],
+       ["Configuration overview",()=>refreshConfigurationOverview()]
       ];
-      const settled=await Promise.allSettled(reconciliation.map(([,promise])=>promise));
+      const settled=await Promise.allSettled(reconciliation.map(([,refresh])=>Promise.resolve().then(refresh)));
       refreshFailed=reconciliation.filter(([,],index)=>settled[index].status!=="fulfilled"||settled[index].value!==true).map(([label])=>label);
      }
      const markerGuidance=activeMarkerStatus==="confirmed"?" The active-profile marker also identifies this profile.":activeMarkerStatus==="not active"?" The active-profile marker identifies no active profile.":activeMarkerStatus==="points to another profile"?" The active-profile marker identifies a different saved profile.":" The active-profile marker could not be confirmed ("+activeMarkerStatus+").";
