@@ -1,4 +1,7 @@
 ## December 20, 2026
+- Restored `configurationImportBusy` to the shared in-progress operation tracker. Active configuration-import mutations now remain visible to navigation, browser-exit and other shared guards after the import phase begins, without affecting import preflight. Updated app.js cache key to `20261220-156`. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
+## December 20, 2026
 - Added single-flight tracking for chatbot runtime-status polling. Overlapping `/api/v1/runtime` refreshes are skipped while a request is active, and the active read is included in shared navigation, exit, import and configuration-mode operation protection. Updated app.js cache key to `20261220-155`. Runtime state interpretation and runtime controls are unchanged. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
 
 ## December 20, 2026
