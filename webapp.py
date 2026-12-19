@@ -767,10 +767,16 @@ def configuration_overview() -> dict:
         if configured_stream_url and configured_stream_url != default_stream_url
         else f"ws://{streamerbot_host}:{streamerbot_port}/"
     )
+    runtime_start_keys = ("bot_login", "stream_url", "stream_events_json")
     runtime_start_settings_available = (
         isinstance(runtime_start_settings, dict)
-        and all(key in settings and key in runtime_start_settings for key in ("bot_login", "stream_events_json"))
-        and isinstance(runtime_start_settings.get("stream_url"), str)
+        and all(
+            key in settings
+            and isinstance(settings.get(key), str)
+            and key in runtime_start_settings
+            and isinstance(runtime_start_settings.get(key), str)
+            for key in runtime_start_keys
+        )
     )
     runtime_restart_pending_settings = (
         sorted(
