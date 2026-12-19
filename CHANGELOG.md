@@ -1,4 +1,7 @@
 ## December 19, 2026
+- Added explicit atomic status semantics to llama.cpp readiness, model-download progress and hardware/dashboard GPU telemetry. These frequently refreshed observational values are exposed as status content without continuous live announcements, avoiding screen-reader interruption; action/result feedback continues to use polite live regions. Dashboard asset cache key advanced to `20261219-125`. Static markup/source review only; no tests, builds, browser checks, runtime validation, deployments or GitHub Actions were run.
+
+## December 19, 2026
 - Audited eight additional deployment, recovery, test-runner and model-evaluation scripts for retired Ollama naming. No active Ollama runtime invocation was found. Preserved the legacy Docker test-image identifier because it is coupled to existing Compose/deployment compatibility naming. Static text inspection only; no tests/builds/browser checks/runtime validation/deployments.
 
 ## December 19, 2026
