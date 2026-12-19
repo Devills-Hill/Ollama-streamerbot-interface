@@ -3577,12 +3577,11 @@ $("profile-delete").onclick=async()=>{
  setProfileOperationBusy(true);
  let requestSubmitted=false,deleted=false,deleteError="";
  try{
-  requestSubmitted=true;
   const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"delete",profile_id:id,confirmation,expected_updated_at:profileRevisions.get(id)})});
   if(result?.deleted!==true||result.profile_id!==id)throw new Error("The server did not confirm deletion of the selected profile.");
   deleted=true;
   profileEditorSelectedId="";$("profile-select").value="";$("profile-name").value="";$("profile-json").value="";profileEditorBaseline=profileEditorValue();profileEditorHasLoaded=false;
- }catch(error){deleteError=error.message}
+ }catch(error){deleteError=error.message;requestSubmitted=error.requestSubmitted===true}
  finally{setProfileOperationBusy(false)}
  if(deleted){
   const refreshed=await refreshProfiles({discard:true});
@@ -3607,20 +3606,26 @@ $("profile-export").onclick=async()=>{
  finally{setProfileOperationBusy(false)}
 };
 $("profile-import").onclick=async()=>{
- let profile;try{profile=JSON.parse($("profile-json").value)}catch(error){announceStatus("profiles-status","Import JSON is invalid: "+error.message);return}
+ const sourceText=$("profile-json").value;
+ let profile;try{profile=JSON.parse(sourceText)}catch(error){announceStatus("profiles-status","Import JSON is invalid: "+error.message);return}
  setProfileOperationBusy(true);
- let requestSubmitted=false,importedId="",importError="";
+ let requestSubmitted=false,importedId="",importError="",draftChanged=false;
  try{
-  requestSubmitted=true;
   const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"import",profile})});
+  draftChanged=$("profile-json").value!==sourceText;
   if(!result?.profile?.id)throw new Error("The server did not confirm the imported profile ID.");
   importedId=result.profile.id;
- }catch(error){importError=error.message}
+ }catch(error){importError=error.message;requestSubmitted=error.requestSubmitted===true;draftChanged=$("profile-json").value!==sourceText}
  finally{setProfileOperationBusy(false)}
  if(!requestSubmitted){announceStatus("profiles-status","Profile import was not submitted: "+importError+" No import request was sent.");return}
  if(!importedId){
   const refreshed=await refreshProfiles({preserveDraft:true});
   announceStatus("profiles-status",refreshed?"Profile import outcome is unconfirmed: "+importError+" The saved-profile list has been refreshed, but it does not identify whether this import created a profile. Inspect the list before retrying; the JSON editor was preserved.":"Profile import outcome is unknown: "+importError+" The follow-up profile-list refresh also failed. Keep the JSON draft and refresh profiles before retrying.");
+  return;
+ }
+ if(draftChanged){
+  const refreshed=await refreshProfiles({preserveDraft:true});
+  announceStatus("profiles-status","Profile JSON was imported and saved (ID "+importedId+"), but the editor changed while the request was in progress. Your newer JSON draft was preserved."+(refreshed?" The saved-profile list was refreshed; load the imported profile when ready.":" The profile list could not be refreshed; refresh it before continuing.")+" The imported profile has not been applied to current settings.");
   return;
  }
  profileEditorSelectedId=importedId;
