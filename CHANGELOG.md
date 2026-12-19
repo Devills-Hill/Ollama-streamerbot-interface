@@ -1,3 +1,11 @@
+## 2026-12-19 — V1.2 cross-workspace contrast and focus foundation
+
+- Increased shared muted and subtle text contrast and strengthened shared surface-boundary tokens.
+- Increased keyboard focus indicator thickness and offset across interactive controls.
+- Introduced explicit disabled-control text, surface and border tokens instead of hard-coded low-contrast greys.
+- Moved the sidebar version label onto the shared muted-text token.
+- Static source review only; contrast measurement and browser/high-contrast acceptance remain deferred. No tests, builds, browser checks, deployments or GitHub Actions used.
+
 ## 2026-12-19 — V1.2 Prompt Laboratory action-state clarity
 
 - Disabled load, update and delete until a saved draft with a known canonical revision is selected.
