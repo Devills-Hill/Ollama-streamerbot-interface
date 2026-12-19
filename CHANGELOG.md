@@ -1,3 +1,10 @@
+## Unreleased — v1.2 retired settings-contract cleanup
+
+- Moved the shared settings module default directory to `~/.config/localcast-ai` and removed unused legacy inference URL and GPU-selection fields from the active `Settings` dataclass. Unknown fields from old JSON files remain ignored, while supported values continue to load.
+- Preserved the one-time desktop migration helper's fallback to `~/.config/ollama-streamerbot-interface/settings.json`; it imports only explicitly supported non-secret preferences and does not restore legacy inference settings.
+- Added regression coverage for the canonical settings directory and safe ignoring of retired JSON fields. Corrected the roadmap's Basic-mode first-visit description to match the shipped default.
+- Tests/builds/browser checks/deployments were not run; GitHub Actions were not used.
+
 ## Unreleased — v1.2 legacy inference naming documentation cleanup
 
 - Removed the remaining retired inference-product terminology from the V1.2 roadmap summary and historical cleanup note. The supported runtime remains llama.cpp/llama-server with GGUF.
