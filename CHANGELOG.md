@@ -1,3 +1,7 @@
+## Unreleased — v1.2 restart metadata consistency
+
+- Shared save/apply feedback now cross-checks every declared restart-required setting against its affected-service mapping. Missing, partial, unexpected or contradictory mappings produce an explicit consistency warning and preserve the known details; the dashboard no longer presents an incomplete service map as complete guidance.
+
 ## Unreleased — v1.2 restart-feedback accuracy
 
 - Shared save/apply feedback now checks explicit `restart_required` keys separately from the affected-service map. If restart is required but the service mapping is missing, the dashboard warns that the mapping is incomplete instead of incorrectly saying no restart is declared. A no-restart assurance is shown only when the response explicitly includes an empty restart requirement list.
