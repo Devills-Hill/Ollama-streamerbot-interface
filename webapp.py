@@ -2488,7 +2488,18 @@ class Handler(BaseHTTPRequestHandler):
                         profile = read_named_character(DATA_DIR, payload["character_id"])
                         active = save_character_profile(DATA_DIR, profile)
                         append_audit_event("character_loaded", {"character_id": payload["character_id"], "name": profile["name"]})
-                        self.send_json(200, {"profile": active["profile"], "versions": active["versions"]}); return
+                        self.send_json(200, {
+                            "profile": active["profile"],
+                            "versions": active["versions"],
+                            "apply_info": {
+                                "character_profile": {
+                                    "mode": "next_inference",
+                                    "description": "The loaded saved character becomes the active identity for the next inference prompt. Loading it does not restart the chatbot runtime.",
+                                }
+                            },
+                            "restart_required": [],
+                            "restart_dependency_services": {},
+                        }); return
                     if action == "delete" and set(payload) == {"action", "character_id", "expected_updated_at"}:
                         expected_updated_at = payload["expected_updated_at"]
                         if not isinstance(expected_updated_at, str) or not expected_updated_at:
