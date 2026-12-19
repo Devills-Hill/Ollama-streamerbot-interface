@@ -2802,7 +2802,25 @@ class Handler(BaseHTTPRequestHandler):
                     "gpu_layers": settings["gpu_layers"],
                     "context_size": settings["context_size"],
                 })
-                self.send_json(200, {"saved": True, **result_snapshot})
+                restart_pending = result_snapshot.get("restart_required") is True
+                self.send_json(200, {
+                    "saved": True,
+                    **result_snapshot,
+                    "apply_info": {
+                        "inference_hardware": {
+                            "mode": "explicit_apply" if restart_pending else "already_applied",
+                            "description": (
+                                "Desired inference hardware settings are saved but not yet applied. Use Apply inference settings to recreate only the llama.cpp inference service; the chatbot runtime is not restarted."
+                                if restart_pending else
+                                "The saved inference hardware settings already match the applied configuration; no service recreation is required."
+                            ),
+                        }
+                    },
+                    "restart_required": ["inference_hardware"] if restart_pending else [],
+                    "restart_dependency_services": (
+                        {"inference_hardware": "llama.cpp inference service"} if restart_pending else {}
+                    ),
+                })
                 return
             if self.path == "/api/v1/setup":
                 if isinstance(payload, dict) and payload == {"action": "offline_event_preview"}:
