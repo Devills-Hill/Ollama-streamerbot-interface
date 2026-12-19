@@ -1256,7 +1256,8 @@ async function runRuntimeControl(label,operation,{success,refresh=true}={}){
  try{
   const result=await operation();
   if(refresh)await refreshRuntime();
-  renderRuntimeControlState(success||label+" completed.");
+  const successMessage=typeof success==="function"?success(result):success;
+  renderRuntimeControlState(successMessage||label+" completed.");
   return result??true;
  }catch(error){
   renderRuntimeControlState(label+" failed: "+error.message);
