@@ -1555,3 +1555,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 19, 2026
 - Separated central-permissions save confirmation from the broader permissions refresh. Once the server explicitly confirms all six submitted switches, the editor advances its saved baseline from that response without a second forced read that could replace editor state. The broader effective-permission summary remains at its last refresh and can be reloaded with the existing Refresh permissions action. Conflict and uncertain-outcome reconciliation remain unchanged. Static source review only; no tests/builds/browser checks/runtime validation.
+
+
+## December 19, 2026
+- Protected Prompt Laboratory create/update against edits made while a save is in flight. Both operations now bind their payload and saved baseline to the same submitted editor snapshot, leaving later edits dirty instead of silently treating them as saved. Removed the post-update implicit reload that could overwrite newer edits; refresh now updates the saved-draft inventory without replacing the editor. Static source review only; no tests/builds/browser checks/runtime validation.
