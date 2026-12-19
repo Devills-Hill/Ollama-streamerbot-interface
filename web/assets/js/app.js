@@ -484,17 +484,20 @@ async function refreshUpdateStatus(){
     recoveryEmpty.hidden=Boolean(backup);
     recoveryEmpty.replaceChildren();
     if(!backup){
+     const heading=document.createElement("h3");
+     heading.textContent="No verified recovery point";
      const explanation=document.createElement("p");
      explanation.className="muted";
-     explanation.textContent="No verified recovery point is recorded for this installation. Create and verify a pre-update backup before applying migrations or other recovery-sensitive changes. Model files are stored separately and are not included.";
+     explanation.id="maintenance-empty-state-copy";
+     explanation.textContent="This installation has no verified application-data backup recorded. Create and verify a pre-update backup before applying migrations or other recovery-sensitive changes. Model files are stored separately and are not included.";
      const action=document.createElement("button");
      action.type="button";action.className="secondary";action.textContent="Create verified pre-update backup";
-     action.setAttribute("aria-describedby","maintenance-empty-state update-status");
+     action.setAttribute("aria-describedby","maintenance-empty-state-copy update-status");
      action.addEventListener("click",()=> $("update-backup")?.click());
-     recoveryEmpty.append(explanation,action);
+     recoveryEmpty.append(heading,explanation,action);
     }
    }
-  announceStatus("update-status","Installed build information loaded.");
+  announceStatus("update-status",backup?"Installed build information loaded. A verified recovery point is recorded.":"Installed build information loaded. No verified recovery point is recorded; create and verify a pre-update backup before applying migrations or other recovery-sensitive changes.");
   return true;
  }catch(error){const versionLabel=$("sidebar-app-version");if(versionLabel){versionLabel.textContent="Version unavailable";versionLabel.title="Could not load installed version: "+error.message}announceStatus("update-status","Update status unavailable: "+error.message+" The previous update report remains displayed.");return false}
 }
