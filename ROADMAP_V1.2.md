@@ -1090,6 +1090,7 @@
 - [x] Add confirmed group reset-to-runtime-default actions to each Advanced inventory category. Resets are staged, never applied immediately, and can be undone before the normal bulk save.
 - [x] Hardware apply failures now state that desired settings were saved before the apply attempt, distinguish unconfirmed applied state, and direct the operator to refreshed desired-versus-applied values before retrying.
 - [ ] Extend explicit saved-versus-applied failure wording to every canonical settings editor and import/profile workflow.
+  - [x] Saved configuration-profile apply now marks submission as soon as the shared API request promise is created and retains that boundary through subsequent refresh failures. A confirmed apply followed by a failed profile-list refresh therefore enters canonical read-back reconciliation instead of being falsely reported as “not submitted”; explicit pre-submission failures still remain on the safe no-request path. Static source-flow review only; failure-injection and browser acceptance remain deferred.
   - [x] Character guidance and viewer-memory retention single-setting editors now distinguish pre-submit failures from uncertain submitted saves, read back canonical saved values after uncertain responses, preserve newer drafts, and leave the saved baseline unknown when reconciliation fails.
 
 ## 5. Overview dashboard redesign
