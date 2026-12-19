@@ -1,3 +1,11 @@
+## 2026-12-19 — V1.2 stream-context clearing safety and outcome reporting
+
+- Kept the temporary-context clear control in Basic mode as an operational recovery action, but added explicit confirmation because its actual scope includes permanent removal of the persisted channel transcript and channel digest and invalidation of queued/in-flight replies using the old context.
+- Clarified that owner-managed viewer profiles/facts, saved configuration and runtime running/stopped state are not changed.
+- The backend now constructs the stopped runtime when necessary, so channel-history cleanup is available while the companion is stopped as well as running.
+- The clear endpoint reports ephemeral-context, queued-reply and persistent-history outcomes separately. The UI distinguishes complete cleanup from a partial/failed persistent-history removal rather than claiming success unconditionally.
+- Static source review only; stopped/running cleanup and partial-filesystem-failure acceptance remain deferred.
+
 ## 2026-12-19 — V1.2 OBS credential safety curation
 
 - Kept routine OBS host/port editing, password replacement and connection testing in Basic mode.
