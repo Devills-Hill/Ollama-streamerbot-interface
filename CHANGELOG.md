@@ -1969,3 +1969,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 19, 2026
 - Hardened shared mutation apply feedback: malformed entries in a returned apply_info map are now identified and reported as incomplete guidance instead of being silently dropped while the UI presents the remaining entries as complete. Successful save acknowledgement is preserved, with explicit refresh/review instructions before assuming changes are active. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
+
+## December 19, 2026
+- Hardened Configuration Overview setting-consumption metadata: backend generation now fails explicitly on missing descriptions or conflicting descriptions within a mode instead of supplying generic fallback guidance. The browser rejects unsupported modes and empty groups/descriptions rather than rendering unknown timing labels. This prevents incomplete metadata from appearing authoritative; saved settings and runtime behaviour are unchanged. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
