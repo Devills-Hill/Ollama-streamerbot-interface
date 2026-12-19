@@ -1206,8 +1206,9 @@ $("save-offline-mode").onclick=async()=>{
  finally{offlineModeSaving=false;button.dataset.saving="false";updateOfflineModeSaveState()}
 };
 let runtimeControlBusy=false;
+let lastRuntimeRunning=null;
 function renderRuntimeControlState(message){
- ["runtime-start","runtime-stop","clear-stream-context"].forEach(id=>{const control=$(id);if(control)control.disabled=runtimeControlBusy});
+ ["runtime-start","runtime-stop","clear-stream-context"].forEach(id=>{const control=$(id);if(!control)return;const runtimeStateUnavailable=lastRuntimeRunning===null;const stateDisablesControl=id==="runtime-start"?lastRuntimeRunning===true:id==="runtime-stop"?lastRuntimeRunning===false:false;control.disabled=runtimeControlBusy||runtimeStateUnavailable&&id!=="clear-stream-context"||stateDisablesControl});
  $("runtime-status")?.closest(".card")?.setAttribute("aria-busy",String(runtimeControlBusy));
  if(message)announceStatus("runtime-control-status",message);
 }
