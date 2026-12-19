@@ -1,3 +1,11 @@
+## 2026-12-19 — V1.2 nested backup-retention curation
+
+- Moved the scheduled-backup retention limit into Advanced mode because lowering it can prune older verified scheduled archives.
+- Kept scheduled-backup enablement and frequency in Basic mode so routine backup protection remains straightforward.
+- Added Basic-mode guidance that the existing retention limit remains unchanged and that manual backups are excluded from scheduled pruning.
+- Clarified the Advanced help text that lowering the limit can prune older scheduled copies. No saved schedule values, backup archives or scheduler behaviour were changed by mode switching.
+- Static source review only; browser mode-switch and scheduled-retention acceptance remain deferred. No tests, builds, deployments or GitHub Actions used.
+
 ## 2026-12-19 — V1.2 nested security-control curation
 
 - Moved dashboard token rotation into the Advanced configuration view because it immediately invalidates the current credential and forces other token-authenticated sessions to reconnect.
