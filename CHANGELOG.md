@@ -1,3 +1,9 @@
+## 2026-12-19 — V1.2 response-generation contextual help
+
+- Added persistent descriptions associated with the six Advanced response-generation controls: temperature, Top P, Top K, repeat penalty, model-suitability context and maximum reply tokens.
+- Clarified neutral/disabled values, sampling trade-offs, context-use implications and the distinction between model-suitability target and live llama.cpp context allocation. Bumped the dashboard app.js cache key.
+- No setting values or generation behaviour changed. Static source review only; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ## 2026-12-19 — V1.2 Streamer.bot and OBS connection guidance
 
 - Added practical, deployment-aware starting guidance to the Streamer.bot connection editor: exact bot login versus display name, backend-container address reachability, common Docker host routing and the distinction between reply destination and incoming event source.
