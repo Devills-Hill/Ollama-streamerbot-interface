@@ -1336,6 +1336,8 @@
 - [x] Add useful keyboard shortcuts only where discoverable and non-conflicting: `/` focuses and selects global settings search; the visible hint and input help disclose it, and the handler ignores editable controls, modified keystrokes and IME composition.
 - [ ] Keep terminology consistent across navigation, settings search, help text and documentation.
 
+> December 20, 2026 V1.2 Streamer.bot event editor lifecycle audit: reviewed the generated event subscription/React controls and their canonical save handler. Subscription toggles, React choices, per-event guidance and cooldown edits all update the tracked JSON editor state; the shared dirty-state snapshot covers all four values. Save handling blocks overlap, uses submitted expected-values snapshots, advances the concurrency baseline after confirmed saves, preserves edits made during the request, and performs canonical read-back after uncertain submitted outcomes. No additional source defect was identified in this bounded pass. Full navigation/unload and interactive failure-path acceptance remain deferred. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
 ## 12. Implementation sequence
 
 1. [ ] Complete navigation/information-architecture audit and define canonical ownership for every setting.
