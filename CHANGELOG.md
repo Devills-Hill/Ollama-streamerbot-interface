@@ -1,3 +1,8 @@
+## 2026-12-19 — V1.2 viewer-history empty-state consistency
+
+- Standardised empty results in the viewer digest, recent conversation timeline and fact-provenance panels with the shared `empty-state` presentation.
+- Preserved distinct explanations for the digest creation threshold and retention behaviour, timeline search misses/no retained turns, and legacy facts without provenance. No data, retention, search or mutation behaviour changed. Static source review only; no tests, builds, browser checks, deployments or GitHub Actions used.
+
 ## 2026-12-19 — V1.2 profile and analytics empty-state consistency
 
 - Saved configuration profiles and aggregate analytics now use the shared `empty-state` presentation, matching the actionable empty states already used by the character library, prompt drafts and verified backup inventory.
