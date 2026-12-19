@@ -1018,7 +1018,9 @@ $("inference-timeout-save").onclick=async()=>{
  inferenceTimeoutSaveError="";inferenceTimeoutSaving=true;updateInferenceTimeoutState();
  let saveRequestSubmitted=false;
  try{
-  const result=await api("/api/v1/settings",{method:"POST",body:JSON.stringify({inference_timeout:submitted,expected_values:{inference_timeout:savedInferenceTimeout}})});
+  const savePromise=api("/api/v1/settings",{method:"POST",body:JSON.stringify({inference_timeout:submitted,expected_values:{inference_timeout:savedInferenceTimeout}})});
+  saveRequestSubmitted=true;
+  const result=await savePromise;
   if(!result||result.saved!==true||!result.settings||result.settings.inference_timeout!==submitted)throw new Error("The server did not confirm the requested inference timeout.");
   savedInferenceTimeout=submitted;
   updateInferenceTimeoutState(Number($("inference-timeout").value)===submitted?"Saved. The new timeout applies to subsequent inference requests; no service restart is required.":"Saved the submitted timeout; newer edits remain unsaved.");
@@ -1701,7 +1703,9 @@ $("continuity-reset").onclick=async()=>{
   
   if(savedContinuityState===null)throw new Error("Refresh saved curiosity cards before resetting because the saved baseline is unavailable.");
   const expectedInterests=savedContinuityState.split("\n").map(item=>item.trim()).filter(Boolean);
-  const result=await api("/api/v1/character/continuity/reset",{method:"POST",body:JSON.stringify({expected_interests:expectedInterests})}),continuity=result&&result.continuity;
+  const resetPromise=api("/api/v1/character/continuity/reset",{method:"POST",body:JSON.stringify({expected_interests:expectedInterests})});
+  resetRequestSubmitted=true;
+  const result=await resetPromise,continuity=result&&result.continuity;
   if(!result||result.reset!==true||!continuity||!Array.isArray(continuity.interests)||continuity.interests.some(item=>typeof item!=="string"))throw new Error("The server did not confirm the curiosity-card reset.");
   $("character-continuity-text").value=continuity.interests.join("\n");acceptContinuityState();announceStatus("continuity-status","Curiosity cards reset.");
  }catch(error){
