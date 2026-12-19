@@ -1614,6 +1614,7 @@ $("continuity-save").onclick=async()=>{
    announceStatus("continuity-status","Saved the submitted "+continuity.interests.length+" curiosity card(s). Newer edits made during the save were preserved and remain unsaved.");
   }
  }catch(error){
+  saveRequestSubmitted=saveRequestSubmitted||error.requestSubmitted===true;
   if(saveRequestSubmitted){
    try{
     const canonical=await readBackCharacterContinuity();
