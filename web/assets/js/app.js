@@ -4203,15 +4203,16 @@ async function refreshBackups(options={}){
  finally{backupInventoryRefreshInFlight=false;panel?.setAttribute("aria-busy",(backupRestoreInFlight||backupCreateInFlight||backupInspectInFlight)?"true":"false");if(refreshButton)refreshButton.disabled=backupRestoreInFlight||backupCreateInFlight||backupInspectInFlight}
 }
 const BACKUP_SCHEDULE_FIELDS={enabled:"backup-schedule-enabled",interval_hours:"backup-schedule-interval",retention_count:"backup-schedule-retention"};
-let backupScheduleBaseline=null,backupScheduleLoading=false,backupScheduleSaving=false,backupScheduleRefreshRequest=0;
+let backupScheduleBaseline=null,backupScheduleLoading=false,backupScheduleSaving=false,backupScheduleConfirmingRefresh=false,backupScheduleRefreshRequest=0;
 function readBackupScheduleEditor(){return {enabled:$("backup-schedule-enabled").checked,interval_hours:Number($("backup-schedule-interval").value),retention_count:Number($("backup-schedule-retention").value)}}
 function backupScheduleDirty(){return Boolean(backupScheduleBaseline)&&JSON.stringify(readBackupScheduleEditor())!==JSON.stringify(backupScheduleBaseline)}
 function renderBackupScheduleState(message){
  const dirty=backupScheduleDirty();
- $("backup-schedule-save").disabled=backupScheduleLoading||backupScheduleSaving||!backupScheduleBaseline||!dirty;
- $("backup-schedule-refresh").disabled=backupScheduleLoading||backupScheduleSaving;
- Object.values(BACKUP_SCHEDULE_FIELDS).forEach(id=>{$(id).disabled=backupScheduleLoading||backupScheduleSaving});
- const state=message||(backupScheduleLoading?"Loading saved backup schedule…":backupScheduleSaving?"Saving backup schedule…":!backupScheduleBaseline?"Load the saved schedule before editing.":dirty?"Unsaved backup schedule changes.":"Backup schedule is saved.");
+ $("backup-schedule-save").disabled=backupScheduleLoading||backupScheduleSaving||backupScheduleConfirmingRefresh||!backupScheduleBaseline||!dirty;
+ $("backup-schedule-refresh").disabled=backupScheduleLoading||backupScheduleSaving||backupScheduleConfirmingRefresh;
+ Object.values(BACKUP_SCHEDULE_FIELDS).forEach(id=>{$(id).disabled=backupScheduleLoading||backupScheduleSaving||backupScheduleConfirmingRefresh});
+ const state=message||(backupScheduleLoading?"Loading saved backup schedule…":backupScheduleSaving?"Saving backup schedule…":backupScheduleConfirmingRefresh?"Confirming schedule refresh…":!backupScheduleBaseline?"Load the saved schedule before editing.":dirty?"Unsaved backup schedule changes.":"Backup schedule is saved.");
+ const status=$("backup-schedule-status");status.setAttribute("aria-busy",backupScheduleLoading||backupScheduleSaving||backupScheduleConfirmingRefresh?"true":"false");
  announceStatus("backup-schedule-status",state);
 }
 function backupScheduleSummary(schedule){
@@ -4224,7 +4225,13 @@ async function refreshBackupSchedule(){
  const requestId=++backupScheduleRefreshRequest;
  const before=JSON.stringify(readBackupScheduleEditor());
  const baselineBefore=JSON.stringify(backupScheduleBaseline);
- if(backupScheduleDirty()&&!await window.LocalCastUI.confirmAction("Discard unsaved automatic-backup schedule changes and reload the saved schedule?"))return;
+ if(backupScheduleDirty()){
+  backupScheduleConfirmingRefresh=true;renderBackupScheduleState();
+  let confirmed=false;
+  try{confirmed=await window.LocalCastUI.confirmAction("Discard unsaved automatic-backup schedule changes and reload the saved schedule?")}
+  finally{backupScheduleConfirmingRefresh=false;renderBackupScheduleState()}
+  if(!confirmed)return;
+ }
  if(requestId!==backupScheduleRefreshRequest)return;
  if(before!==JSON.stringify(readBackupScheduleEditor())||baselineBefore!==JSON.stringify(backupScheduleBaseline)){
   renderBackupScheduleState("Schedule refresh cancelled because the editor or saved baseline changed while confirmation was open. Your current draft was preserved.");
@@ -4251,7 +4258,7 @@ Object.values(BACKUP_SCHEDULE_FIELDS).forEach(id=>$(id).addEventListener("change
 $("backup-schedule-save").onclick=async()=>{
  const payload=readBackupScheduleEditor(),submitted=JSON.stringify(payload);
  if(!backupScheduleBaseline){renderBackupScheduleState("Load the saved backup schedule before saving.");return}
- if(backupScheduleLoading||backupScheduleSaving)return;
+ if(backupScheduleLoading||backupScheduleSaving||backupScheduleConfirmingRefresh)return;
  let saveRequestSubmitted=false;
  backupScheduleSaving=true;renderBackupScheduleState();
  try{
