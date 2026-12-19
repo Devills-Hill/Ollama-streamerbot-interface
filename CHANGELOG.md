@@ -1,3 +1,8 @@
+## December 19, 2026 — V1.2 dynamic Streamer.bot control-group semantics
+
+- Replaced orphaned visible labels for the dynamically rendered Streamer.bot event-subscription controls and guarded-action allowlist with semantic headings. Their control containers now expose explicit group roles, accessible names and associated explanatory descriptions.
+- The hidden JSON backing textareas remain internal state; no event subscription, action allowlist, permission or execution behaviour changed. Static source review only; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ## December 19, 2026 — V1.2 llama.cpp model routing and timeout defaults
 
 - Added practical starting guidance to the optional model-ID and inference-timeout controls. The normal single-model setup is directed to leave the model ID blank; explicit IDs are reserved for servers that expose multiple models or require routing. The existing 90-second timeout is presented as a starting point to retain unless observed workload behaviour justifies incremental tuning, with trade-offs and the 5–120 second bounds explained.
