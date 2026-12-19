@@ -39,7 +39,7 @@ p{line-height:1.65}
 input,select,button,textarea{border-radius:var(--ui-radius-control);border:1px solid var(--ui-color-border-strong);background:var(--ui-color-surface-input);color:var(--ui-color-text);transition:border-color .16s ease,box-shadow .16s ease,background .16s ease}
 input,select,textarea{padding:var(--ui-space-3) var(--ui-space-4)}
 input:focus,select:focus,textarea:focus{outline:none;border-color:#55b9c9;box-shadow:var(--ui-shadow-focus)}
-input::placeholder,textarea::placeholder{color:#657992}
+input::placeholder,textarea::placeholder{color:var(--ui-color-text-muted)}
 button{background:linear-gradient(120deg,#2d5fa8,#245d7d);padding:10px 16px;font-weight:750;box-shadow:0 4px 14px rgba(30,93,155,.16)}
 button:hover:not(:disabled){filter:brightness(1.12);transform:translateY(-1px);box-shadow:0 7px 20px rgba(30,93,155,.24)}
 button:active:not(:disabled){transform:translateY(0)}
@@ -168,7 +168,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 #dashboard>.tabs .workspace-subnav{display:flex;flex-direction:column;gap:14px;margin:2px 0 12px 8px;padding:13px 0 8px 11px;border-left:1px solid rgba(126,160,205,.2)}
 #dashboard>.tabs .workspace-subnav[hidden]{display:none!important}
 #dashboard>.tabs .system-nav-group{display:flex;flex-direction:column;align-items:stretch;gap:3px}
-#dashboard>.tabs .system-nav-group>span{padding:0 10px 5px;color:#66819f;font-size:.59rem;font-weight:850;letter-spacing:.13em}
+#dashboard>.tabs .system-nav-group>span{padding:0 10px 5px;color:var(--ui-color-text-subtle);font-size:.59rem;font-weight:850;letter-spacing:.13em}
 #dashboard>.tabs .system-nav-group>button{width:100%;min-height:34px;padding:8px 10px;border:1px solid transparent;border-radius:8px;background:transparent;color:#9eb1c9;text-align:left;font-size:.76rem;line-height:1.25;white-space:normal}
 #dashboard>.tabs .system-nav-group>button:hover{background:rgba(65,105,151,.17);border-color:rgba(126,160,205,.12);transform:none;color:#edf5ff}
 #dashboard>.tabs .system-nav-group>button.active{background:rgba(57,116,207,.2);border-color:rgba(121,190,224,.2);color:#fff;box-shadow:inset 2px 0 var(--ui-color-accent)}
