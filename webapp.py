@@ -2352,7 +2352,12 @@ class Handler(BaseHTTPRequestHandler):
                         config = obs_connection_config(safe_settings(), DATA_DIR)
                         revision = obs_password_revision(DATA_DIR)
                     append_audit_event("obs_credentials_updated", {"cleared": clear, "password_changed": password is not None})
-                    self.send_json(200, {"saved": True, "password_configured": config["password_configured"], "credential_revision": revision})
+                    self.send_json(200, {
+                        "saved": True,
+                        "password_configured": config["password_configured"],
+                        "credential_revision": revision,
+                        **setting_apply_metadata(["obs_websocket_host", "obs_websocket_port"]),
+                    })
                 except (OSError, ValueError) as exc:
                     self.send_json(400, {"error": str(exc)[:200]})
                 return
