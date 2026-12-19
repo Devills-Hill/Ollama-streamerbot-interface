@@ -2162,7 +2162,7 @@ function pendingConfigurationEditorEdits({includeTransferDraft=true}={}){
  add("Per-model inference overrides",window.LocalCastModelManager.hasPendingEdits());
  add("Automatic backup schedule",backupScheduleDirty());
  const activeSaveButtons=Array.from(document.querySelectorAll("[data-saving='true']"));
- add("An editor save, refresh, preview, import or system operation is still in progress",configurationImportBusy||personalityPreviewBusy||networkAllowlistRefreshBusy||permissionRefreshBusy||emergencyStopRefreshBusy||setupRefreshBusy||capabilityInventoryBusy||diagnosticsRefreshBusy||streamerBotCapabilityRefreshBusy||modelDownloadStatusRefreshInFlight||networkAllowlistSaveBusy||dashboardTokenRotationBusy||obsConfigOperationBusy||runtimeControlBusy||offlineModeSaving||analyticsSaving||analyticsLoading||analyticsDeleting||viewerDigestMutationInFlight||characterLibraryMutationInFlight||promptDraftMutationInFlight||activeSaveButtons.length>0||modelIdentifierSaving||inferenceTimeoutSaving||personalitySaveBusy||streamEventSaveBusy||streamBehaviourSaveBusy||actionSettingsSaveBusy||viewerSaveBusy||viewerDeleteBusy||continuitySaveBusy||hardwareOperationBusy||permissionSaveBusy||emergencyStopMutationBusy||profileOperationBusy||profileRefreshBusy||backupScheduleLoading||backupScheduleSaving||backupCreateInFlight||backupRestoreInFlight||backupInspectInFlight||setupMutationBusy||advancedSettingsSaving);
+ add("An editor save, refresh, preview, import or system operation is still in progress",backupInventoryRefreshInFlight||configurationImportBusy||personalityPreviewBusy||networkAllowlistRefreshBusy||permissionRefreshBusy||emergencyStopRefreshBusy||setupRefreshBusy||capabilityInventoryBusy||diagnosticsRefreshBusy||streamerBotCapabilityRefreshBusy||modelDownloadStatusRefreshInFlight||networkAllowlistSaveBusy||dashboardTokenRotationBusy||obsConfigOperationBusy||runtimeControlBusy||offlineModeSaving||analyticsSaving||analyticsLoading||analyticsDeleting||viewerDigestMutationInFlight||characterLibraryMutationInFlight||promptDraftMutationInFlight||activeSaveButtons.length>0||modelIdentifierSaving||inferenceTimeoutSaving||personalitySaveBusy||streamEventSaveBusy||streamBehaviourSaveBusy||actionSettingsSaveBusy||viewerSaveBusy||viewerDeleteBusy||continuitySaveBusy||hardwareOperationBusy||permissionSaveBusy||emergencyStopMutationBusy||profileOperationBusy||profileRefreshBusy||backupScheduleLoading||backupScheduleSaving||backupCreateInFlight||backupRestoreInFlight||backupInspectInFlight||setupMutationBusy||advancedSettingsSaving);
  return pending;
 }
 let configurationImportBusy=false;
@@ -3627,7 +3627,7 @@ $("diagnostics-copy").onclick=async()=>{
  try{await navigator.clipboard.writeText($("diagnostics-output").textContent);announceStatus("diagnostics-status","Diagnostic report copied.")}
  catch(error){announceStatus("diagnostics-status","Clipboard unavailable; select and copy the report manually.")}
 };
-let backupRestoreInFlight=false,backupCreateInFlight=false,backupInspectInFlight=false;
+let backupRestoreInFlight=false,backupCreateInFlight=false,backupInspectInFlight=false;let backupInventoryRefreshInFlight=false;
 function renderBackupMutationState(){
  const busy=backupRestoreInFlight||backupCreateInFlight||backupInspectInFlight;
  const create=$("backup-create"),refresh=$("backup-refresh"),panel=$("system-backup-centre");
@@ -3639,7 +3639,8 @@ function renderBackupMutationState(){
 function setBackupRestoreInFlight(value){backupRestoreInFlight=Boolean(value);renderBackupMutationState()}
 function setBackupInspectInFlight(value){backupInspectInFlight=Boolean(value);renderBackupMutationState()}
 async function refreshBackups(options={}){
- if((backupRestoreInFlight||backupCreateInFlight||backupInspectInFlight)&&!options.afterMutation)return;
+ if(backupInventoryRefreshInFlight||((backupRestoreInFlight||backupCreateInFlight||backupInspectInFlight)&&!options.afterMutation))return false;
+ backupInventoryRefreshInFlight=true;
  const root=$("backup-list"),panel=$("system-backup-centre"),refreshButton=$("backup-refresh");
  const hadPrevious=Boolean(root&&root.childElementCount),fragment=document.createDocumentFragment();
  panel?.setAttribute("aria-busy","true");if(refreshButton)refreshButton.disabled=true;
@@ -3702,7 +3703,7 @@ async function refreshBackups(options={}){
   root.replaceChildren(fragment);
   announceStatus("backup-status",data.backups.length+" verified backup(s).");return true;
  }catch(error){announceStatus("backup-status",error.message+(hadPrevious?" The previous verified backup list remains displayed.":""));return false}
- finally{panel?.setAttribute("aria-busy",(backupRestoreInFlight||backupCreateInFlight||backupInspectInFlight)?"true":"false");if(refreshButton)refreshButton.disabled=backupRestoreInFlight||backupCreateInFlight||backupInspectInFlight}
+ finally{backupInventoryRefreshInFlight=false;panel?.setAttribute("aria-busy",(backupRestoreInFlight||backupCreateInFlight||backupInspectInFlight)?"true":"false");if(refreshButton)refreshButton.disabled=backupRestoreInFlight||backupCreateInFlight||backupInspectInFlight}
 }
 const BACKUP_SCHEDULE_FIELDS={enabled:"backup-schedule-enabled",interval_hours:"backup-schedule-interval",retention_count:"backup-schedule-retention"};
 let backupScheduleBaseline=null,backupScheduleLoading=false,backupScheduleSaving=false;
