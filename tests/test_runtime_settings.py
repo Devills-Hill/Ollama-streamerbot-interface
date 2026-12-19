@@ -5,12 +5,29 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from runtime_settings import Settings, validate_local_llama_url, valid_gpu_selection
+from runtime_settings import APP_DIR, CONFIG_FILE, Settings, validate_local_llama_url
 
 
 class RuntimeSettingsTests(unittest.TestCase):
     def test_new_install_does_not_assume_a_legacy_twitch_bot_account(self):
         self.assertEqual(Settings().bot_login, "")
+
+    def test_default_settings_directory_uses_the_current_product_identity(self):
+        self.assertEqual(APP_DIR.name, "localcast-ai")
+        self.assertEqual(CONFIG_FILE, APP_DIR / "settings.json")
+
+    def test_retired_inference_fields_are_ignored_when_loading_old_settings(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "settings.json"
+            path.write_text(json.dumps({
+                "ollama_url": "http://127.0.0.1:11434",
+                "ollama_gpu_selection": "GPU-old-device",
+                "model": "kept-model",
+            }), encoding="utf-8")
+            settings = Settings.load(config_file=path)
+            self.assertEqual(settings.model, "kept-model")
+            self.assertFalse(hasattr(settings, "ollama_url"))
+            self.assertFalse(hasattr(settings, "ollama_gpu_selection"))
 
     def test_module_has_no_desktop_ui_dependency(self):
         import runtime_settings
@@ -86,13 +103,6 @@ class RuntimeSettingsTests(unittest.TestCase):
         )
         with self.assertRaises(ValueError):
             validate_local_llama_url("http://other-service:8080/v1", allowed_hosts={"llama"})
-
-    def test_gpu_selection_validation_is_ui_independent(self):
-        self.assertTrue(valid_gpu_selection("auto"))
-        self.assertTrue(valid_gpu_selection("GPU-abc123"))
-        self.assertTrue(valid_gpu_selection("GPU-abc123,GPU-def456"))
-        self.assertFalse(valid_gpu_selection("GPU-abc123;GPU-def456"))
-        self.assertFalse(valid_gpu_selection(True))
 
 
 if __name__ == "__main__":
