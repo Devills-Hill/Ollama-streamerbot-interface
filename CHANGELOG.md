@@ -1,6 +1,10 @@
 
 
 ## December 20, 2026
+- Added Character Continuity refresh/reset and data-migration apply flags to the shared pending-operation tracker. Workspace navigation, browser-exit warnings, configuration-import blocking and Basic-mode transitions now account for these active persistent-data operations. Updated the app.js cache key to `20261220-152`. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
+
+## December 20, 2026
 - Added `characterProfileRefreshInFlight` to the shared pending-operation tracker. Character Profile refreshes now participate in workspace navigation, browser-exit, configuration-import and Basic-mode operation protection, matching the editor's existing single-flight save/refresh lifecycle. Updated the app.js cache key to `20261220-151`. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
 
 
