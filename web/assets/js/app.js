@@ -1746,6 +1746,7 @@ $("viewer-save").onclick=async()=>{
    :"Saved owner notes for Twitch user "+id+".");
   await refreshViewers({preserveDraft:true});
  }catch(error){
+  saveRequestSubmitted=saveRequestSubmitted||error.requestSubmitted===true;
   if(saveRequestSubmitted){
    try{
     const canonical=await readBackViewerRecord(id);
