@@ -1,3 +1,7 @@
+## Unreleased — v1.2 readable save/apply setting labels
+
+- Shared save feedback now displays operator-facing setting names instead of raw snake_case keys. Common integration and hardware acronyms are rendered consistently, and unlisted canonical setting keys receive a readable fallback label. Full editor coverage and operator acceptance remain open.
+
 ## Unreleased — v1.2 inference hardware apply feedback
 
 - Saving the inference hardware profile now returns the shared apply-feedback contract. The dashboard distinguishes desired settings already matching the applied profile from saved changes awaiting explicit application, and identifies only the llama.cpp inference service when recreation is pending. The save operation itself does not restart services.
