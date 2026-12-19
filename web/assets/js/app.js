@@ -1759,8 +1759,14 @@ $("save-streamerbot-event-settings").onclick=async()=>{
   saveRequestSubmitted=true;
   const result=await api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes,reset_keys:[],expected_values:savedStreamEventExpectedValues})});
   if(!result||result.saved!==true||!Array.isArray(result.changed_keys)||JSON.stringify([...result.changed_keys].sort())!==JSON.stringify(Object.keys(changes).sort()))throw new Error("The server did not confirm the exact event subscription and reaction settings submitted.");
+  const previousSnapshot=JSON.parse(savedStreamEventSettings);
+  const changedEditorKeys=Object.keys(snapshot).filter(key=>snapshot[key]!==previousSnapshot[key]);
+  const applyNotes=[];
+  if(changedEditorKeys.includes("stream-events-json"))applyNotes.push("Event subscriptions take effect after the Streamer.bot runtime reconnects.");
+  if(changedEditorKeys.some(key=>["event-response-events-json","event-reaction-guidance-json","event-reaction-cooldowns-json"].includes(key)))applyNotes.push("Reaction choices, instructions and cooldowns take effect on the next matching event.");
   acceptStreamEventSettings(submitted);
-  updateStreamEventSaveState(currentStreamEventSettings()===submitted?"Event subscriptions and reactions saved. Subscription changes apply after runtime reconnect.":"Submitted event settings saved; newer edits remain unsaved.");
+  const newerEventEdits=currentStreamEventSettings()!==submitted;
+  updateStreamEventSaveState("Event settings saved. "+(applyNotes.length?applyNotes.join(" "):"No apply timing changed.")+(newerEventEdits?" Newer edits remain unsaved; review and save them separately.":""));
  }catch(error){
   if(saveRequestSubmitted){
    try{
