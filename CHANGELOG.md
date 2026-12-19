@@ -1,3 +1,7 @@
+## Unreleased — v1.2 hardware telemetry refresh lifecycle
+
+- Included in-flight GPU telemetry reads in the shared workspace navigation guard so a started hardware telemetry snapshot settles before workspace navigation completes. The read remains non-persistent and does not affect inference hardware save/apply behaviour.
+
 ## Unreleased — v1.2 backup-inventory refresh lifecycle
 
 - Added explicit in-flight tracking and duplicate-refresh suppression for backup inventory reads. The shared navigation guard now waits for backup inventory refreshes to settle; `finally` clears the state on success or failure. Existing restore/create/inspect locking and after-mutation reconciliation are preserved.
