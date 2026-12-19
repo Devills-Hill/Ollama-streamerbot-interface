@@ -1,3 +1,7 @@
+## Unreleased — v1.2 inference hardware apply feedback
+
+- Saving the inference hardware profile now returns the shared apply-feedback contract. The dashboard distinguishes desired settings already matching the applied profile from saved changes awaiting explicit application, and identifies only the llama.cpp inference service when recreation is pending. The save operation itself does not restart services.
+
 ## Unreleased — v1.2 cross-method mutation feedback
 
 - The shared dashboard request layer now handles apply metadata and persistent mutation-failure feedback for POST, PUT, PATCH and DELETE requests. Successful non-POST mutations can surface their declared consumption boundary, while stale-editor conflicts, explicit rejections and unconfirmed outcomes receive the same recovery guidance across all mutation methods. The shared script cache key was advanced.
