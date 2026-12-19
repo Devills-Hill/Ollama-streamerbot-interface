@@ -66,7 +66,7 @@ window.LocalCastDashboardLive = (() => {
    const graphValue=document.createElement("strong");graphValue.textContent=Number.isFinite(gpu.utilization_gpu_pct)?gpu.utilization_gpu_pct.toFixed(0)+"%":"N/A";
    graphTitle.append(graphLabel,graphValue);graph.appendChild(graphTitle);
    const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
-   svg.setAttribute("viewBox","0 0 300 76");svg.setAttribute("role","img");svg.setAttribute("aria-label","GPU utilisation over the last 30 seconds");
+   svg.setAttribute("viewBox","0 0 300 76");svg.setAttribute("role","img");svg.setAttribute("aria-label",(gpu.name||gpu.uuid||"GPU")+" utilisation over the last 30 seconds");
    svg.setAttribute("preserveAspectRatio","none");
    [10,38,66].forEach(y=>{const grid=document.createElementNS(svg.namespaceURI,"line");grid.setAttribute("x1","0");grid.setAttribute("x2","300");grid.setAttribute("y1",String(y));grid.setAttribute("y2",String(y));grid.setAttribute("class","live-dashboard-gpu-chart-grid");svg.appendChild(grid)});
    const coords=recent.map(point=>{const x=recent.length<2?300:((point.time-(sampleTime-30000))/30000)*300;const y=66-(point.value/100)*56;return x.toFixed(1)+","+y.toFixed(1)});
