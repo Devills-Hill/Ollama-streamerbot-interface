@@ -1554,3 +1554,6 @@
 
 
 > December 19, 2026 V1.2 viewer-note save follow-up: after the server confirms a viewer-note save, the handler now checks the explicit boolean result from `refreshViewers({preserveDraft:true})`. A failed or superseded list refresh no longer silently leaves the workspace with a stale list after a success message; the UI preserves the confirmed save state and warns that the list may be stale, directing the operator to refresh before selecting or editing another viewer. The saved editor baseline and newer unsaved draft remain intact. Static source-flow review only; failure-injection/browser acceptance remains deferred.
+
+
+> December 19, 2026 V1.2 canonical-editor action guidance: added operation-specific tooltips to legacy health refresh, additional character-guidance save, Advanced settings inventory refresh, saved-profile list refresh, emergency-stop status refresh, emergency-stop navigation and replacement-token copy. The guidance distinguishes read-only refresh/navigation from mutations, explains draft/profile effects, and clarifies that copying a replacement token is available only after rotation and requires secure storage. This advances contextual action-help coverage; full canonical-editor and technical-term coverage remains open. Static markup review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
