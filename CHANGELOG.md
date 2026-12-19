@@ -1,3 +1,5 @@
+- V1.2: Loading a saved character-library entry now returns the shared next-inference apply metadata, matching direct character-profile edits and version restores. Non-activating library create/update/import/export operations remain separate from runtime apply feedback.
+
 - V1.2: Character-continuity curiosity-card saves and resets now return next-inference apply guidance. Shared feedback labels this as Character continuity and clarifies that these changes do not restart the chatbot runtime.
 
 - V1.2: Active character-profile saves and version restores now return explicit next-inference apply guidance without implying a chatbot restart. Shared save feedback uses readable labels for character profiles and model-specific inference overrides.
