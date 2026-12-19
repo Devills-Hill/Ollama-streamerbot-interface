@@ -1,4 +1,7 @@
 ## December 20, 2026
+- Added single-flight tracking for chatbot runtime-status polling. Overlapping `/api/v1/runtime` refreshes are skipped while a request is active, and the active read is included in shared navigation, exit, import and configuration-mode operation protection. Updated app.js cache key to `20261220-155`. Runtime state interpretation and runtime controls are unchanged. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
+## December 20, 2026
 - Corrected per-model inference override operation classification: loading/saving no longer masquerades as an unsaved draft in the shared pending-editor list, and both operations are explicitly included in the shared in-progress operation guard. Updated the model-manager asset cache key. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
 
 
