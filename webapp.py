@@ -3097,7 +3097,27 @@ class Handler(BaseHTTPRequestHandler):
                                 replace_all_model_parameters(DATA_DIR, current_model_parameters)
                                 raise
                         append_audit_event("configuration_profile_applied", {"profile_id": profile_id, "changed_keys": summary["changed_keys"][:12]})
-                        self.send_json(200, {"applied": True, "profile": profile["name"], "summary": summary})
+                        profile_apply_description = (
+                            "Saved profile “" + profile["name"] + "” is now the desired configuration. Changed settings: "
+                            + (", ".join(summary["changed_keys"]) or "none")
+                            + "; hardware changes: " + (", ".join(summary.get("hardware_changed_keys", [])) or "none")
+                            + "; character profile: " + ("changed" if summary.get("character_profile_changed") else "unchanged")
+                            + "; per-model inference parameters: " + ("changed" if summary.get("model_parameters_changed") else "unchanged")
+                            + ". Running services were not restarted. Review the affected services and explicitly apply/restart where required."
+                            if summary.get("restart_required_keys") or summary.get("hardware_changed_keys")
+                            else "Saved profile “" + profile["name"] + "” is now the desired configuration. Changes take effect at their normal consumption boundaries; no service restart was required and none was performed."
+                        )
+                        self.send_json(200, {
+                            "applied": True, "profile": profile["name"], "summary": summary,
+                            "apply_info": {
+                                "configuration_profile": {
+                                    "mode": "manual_apply" if summary.get("restart_required_keys") or summary.get("hardware_changed_keys") else "next_consumption",
+                                    "description": profile_apply_description,
+                                }
+                            },
+                            "restart_required_settings": summary.get("restart_required_keys", []),
+                            "restart_dependency_services": summary.get("restart_dependency_services", {}),
+                        })
                         return
                     if action == "delete" and set(payload) == {"action", "profile_id", "confirmation", "expected_updated_at"}:
                         if not isinstance(payload["expected_updated_at"], str) or not payload["expected_updated_at"]:
