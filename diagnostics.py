@@ -11,6 +11,7 @@ from pathlib import Path
 import shutil
 import stat
 from typing import Any
+from urllib.parse import urlsplit
 
 
 def _safe_nonnegative_int(value: Any) -> int:
@@ -24,6 +25,23 @@ def _safe_component_error(value: Any) -> str:
     # Do not return exception text: it can contain private paths, URLs or tokens.
     prefix = value.split(":", 1)[0].strip()
     return prefix[:80] if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*(?:Error|Exception)", prefix) else "RuntimeError"
+
+
+def _safe_connection_target(value: Any) -> str:
+    """Expose only a connection host/port; never echo URL credentials or paths."""
+    if not isinstance(value, str) or not value.strip() or len(value) > 2048:
+        return "configured" if value else ""
+    candidate = value.strip()
+    try:
+        parsed = urlsplit(candidate if "://" in candidate else f"//{candidate}")
+        host = parsed.hostname
+        if not host:
+            return "configured"
+        port = parsed.port
+    except ValueError:
+        return "configured"
+    safe_host = f"[{host}]" if ":" in host and not host.startswith("[") else host
+    return f"{safe_host}:{port}" if port is not None else safe_host
 
 
 def _safe_inference_summary(value: Any) -> dict | None:
@@ -140,6 +158,8 @@ def build_diagnostics(
     hardware: dict | None = None,
 ) -> dict:
     runtime = runtime if isinstance(runtime, dict) else {}
+    llama = llama if isinstance(llama, dict) else {}
+    streamerbot = streamerbot if isinstance(streamerbot, dict) else {}
     caps = capabilities.get("capabilities", {}) if isinstance(capabilities, dict) else {}
     if not isinstance(caps, dict):
         caps = {}
@@ -164,7 +184,7 @@ def build_diagnostics(
         },
         "streamerbot_socket": {
             "state": "connected" if streamerbot_reachable else "disconnected",
-            "target": str(streamerbot.get("target", ""))[:120],
+            "target": _safe_connection_target(streamerbot.get("target", "")),
         },
         "chatbot_runtime": {
             "state": "connected" if runtime_running and runtime_connected else (
@@ -183,7 +203,7 @@ def build_diagnostics(
             "last_error_type": _safe_component_error(runtime.get("last_error")),
         },
         "streamerbot_capabilities": {
-            "state": str(capabilities.get("status", "unknown"))[:40] if isinstance(capabilities, dict) else "unknown",
+            "state": capabilities.get("status") if isinstance(capabilities.get("status"), str) and capabilities.get("status") in {"ok", "ready", "degraded", "failed", "unknown"} else "unknown",
             "endpoints": capability_states,
         },
     }
