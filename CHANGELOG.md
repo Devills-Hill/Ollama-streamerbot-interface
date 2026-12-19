@@ -1,6 +1,10 @@
 
 
 ## December 20, 2026
+- Added `characterProfileRefreshInFlight` to the shared pending-operation tracker. Character Profile refreshes now participate in workspace navigation, browser-exit, configuration-import and Basic-mode operation protection, matching the editor's existing single-flight save/refresh lifecycle. Updated the app.js cache key to `20261220-151`. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
+
+## December 20, 2026
 - Clarified the primary workspace navigation busy message to match the shared pending-operation guard: active saves, refreshes, previews, imports and system operations must finish before changing pages. No navigation or operation behaviour changed. Updated the app.js cache key to `20261220-150`. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
 
 
