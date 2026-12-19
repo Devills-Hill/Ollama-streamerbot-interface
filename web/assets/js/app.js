@@ -3479,8 +3479,15 @@ async function refreshProfiles({discard=false,preserveDraft=false}={}){
  profileRefreshBusy=true;renderProfileEditorState();
  const select=$("profile-select"),previous=select.value,shouldReloadDraft=profileEditorDirty()&&!discard&&!preserveDraft;
  if(shouldReloadDraft){
+  const requestedEditorSnapshot=profileEditorValue();
+  const requestedSelectedId=profileEditorSelectedId;
+  const requestedSelection=select.value;
   const confirmed=await confirmProfileEditorDiscard("Refresh the saved profile list");
   if(!confirmed){profileRefreshBusy=false;renderProfileEditorState();return false;}
+  if(profileEditorValue()!==requestedEditorSnapshot||profileEditorSelectedId!==requestedSelectedId||select.value!==requestedSelection){
+   announceStatus("profiles-status","Profile refresh cancelled because the editor or selected profile changed while discard confirmation was open. Your current draft was preserved.");
+   profileRefreshBusy=false;renderProfileEditorState();return false;
+  }
  }
  try{
   const result=await api("/api/v1/profiles");
