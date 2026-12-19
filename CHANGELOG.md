@@ -1,3 +1,7 @@
+## December 19, 2026 — V1.2 network allowlist concurrent-save recovery
+
+- Network allowlist saves now treat HTTP 409 as a definitive stale-revision rejection rather than an uncertain mutation outcome. The editor refreshes its canonical saved baseline, preserves the operator draft, and explains that the latest list and current client IP must be reviewed before deliberately reapplying. If the canonical read-back fails, saving remains locked until a successful refresh. Other failures retain the existing uncertain-outcome reconciliation path. No access-control policy or backend behaviour changed. Bumped the dashboard app.js cache key. Static source review only; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ## December 19, 2026 — V1.2 network allowlist field guidance
 
 - Added persistent help associated with the application network allowlist textarea. It explains one-address-or-CIDR-per-line syntax, the empty-list allow-all behaviour, the requirement to retain the current direct TCP peer, reverse-proxy peer semantics, and the need for a second trusted recovery path before narrowing access. Existing policy guidance and save behaviour are unchanged. Bumped the dashboard app.js cache key. Static source review only; no tests, builds, browser checks, deployments or GitHub Actions were run.
