@@ -3177,7 +3177,17 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json(409, {"error": str(exc)})
                     return
                 append_audit_event("viewer_memory_saved", {"operation": "digest_" + str(payload["action"])})
-                self.send_json(200, {"items": updated})
+                self.send_json(200, {
+                    "items": updated,
+                    "apply_info": {
+                        "viewer_memory": {
+                            "mode": "next_inference",
+                            "description": "Pinned, edited, unpinned or deleted digest excerpts are reflected when building the next inference context for this viewer; this does not restart the chatbot or change an inference already in progress.",
+                        },
+                    },
+                    "restart_required": [],
+                    "restart_dependency_services": {},
+                })
                 return
             if self.path == "/api/v1/runtime/stream-context/clear":
                 if payload != {}:
