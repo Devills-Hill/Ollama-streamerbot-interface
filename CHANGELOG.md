@@ -1,3 +1,6 @@
+## December 19, 2026
+- Corrected event-settings save feedback to distinguish subscription changes, which take effect after the Streamer.bot runtime reconnects, from reaction choices, instructions and cooldowns, which take effect on the next matching event. Feedback is derived from the exact submitted snapshot and continues to identify edits made while saving as unsaved.
+
 ## 2026-12-19 — V1.2 maintenance information hierarchy
 
 - Moved installed release notes out of the dense update-status report into a dedicated, headed section. The section is shown only when release-note content exists and renders the server-provided text without HTML interpretation.
