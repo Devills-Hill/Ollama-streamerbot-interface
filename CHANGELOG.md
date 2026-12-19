@@ -1,3 +1,7 @@
+## Unreleased — v1.2 read-only request feedback isolation
+
+- Added an explicit opt-out from shared mutation lifecycle announcements for read-only POST workflows, including inference previews, setup event preview, OBS connection test, configuration/profile previews and exports. These operations keep their local workspace feedback and no longer appear as saved changes or supersede genuine mutation feedback.
+
 ## Unreleased — v1.2 shared mutation lifecycle feedback
 
 - The persistent accessible cross-workspace status now announces mutation submission, confirms completion for operations without setting-apply metadata, and ignores stale responses from older overlapping requests. Detailed setting-consumption and restart guidance remains unchanged for apply-aware saves.
