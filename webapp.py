@@ -1025,6 +1025,7 @@ _load_model_download_state()
 RUNTIME = None
 RUNTIME_LOCK = threading.RLock()
 SETTINGS_LOCK = threading.RLock()
+INFERENCE_APPLY_LOCK = threading.Lock()
 VIEWER_MEMORY_LOCK = VIEWER_MEMORY_FILE_LOCK
 CHARACTER_CONTINUITY_FILE = DATA_DIR / "character_continuity.json"
 CHARACTER_CONTINUITY_LOCK = threading.RLock()
@@ -2849,6 +2850,34 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json(200, {"deleted": True})
                     return
                 raise ValueError("Unsupported prompt draft action or request shape.")
+            if self.path == "/api/v1/hardware/apply":
+                if not isinstance(payload, dict) or set(payload) != {"confirmation"} or payload["confirmation"] != "APPLY INFERENCE SETTINGS":
+                    raise PermissionError("Type APPLY INFERENCE SETTINGS to confirm the llama.cpp service recreation.")
+                # Serialize applies with hardware saves so the desired profile cannot
+                # change between the preflight comparison and host-side recreation.
+                with INFERENCE_APPLY_LOCK:
+                    with SETTINGS_LOCK:
+                        before = hardware_dashboard_snapshot()
+                        if before.get("restart_required") is not True:
+                            self.send_json(409, {
+                                "error": "The saved inference settings already match the applied profile. Refresh hardware status before attempting another apply.",
+                                **before,
+                            })
+                            return
+                        desired_before = before.get("desired")
+                    host_result = request_host_inference_apply()
+                    with SETTINGS_LOCK:
+                        after = hardware_dashboard_snapshot()
+                    append_audit_event("inference_hardware_applied", {
+                        "restart_required": after.get("restart_required") is True,
+                    })
+                    self.send_json(200, {
+                        "desired": after.get("desired", desired_before),
+                        "applied": after.get("applied", {}),
+                        "restart_required": after.get("restart_required") is True,
+                        "output": host_result.get("output", ""),
+                    })
+                return
             if self.path == "/api/v1/hardware":
                 desired_keys = {"tuning_mode", "backend_mode", "inference_gpu_uuids", "cpu_threads", "gpu_layers", "context_size", "parallel"}
                 if (not isinstance(payload, dict) or set(payload) != desired_keys | {"expected_desired"}
@@ -2856,7 +2885,7 @@ class Handler(BaseHTTPRequestHandler):
                         or set(payload["expected_desired"]) != desired_keys):
                     raise ValueError("Hardware save requires the desired settings and the exact saved desired-state baseline.")
                 desired_payload = {key: payload[key] for key in desired_keys}
-                with SETTINGS_LOCK:
+                with INFERENCE_APPLY_LOCK, SETTINGS_LOCK:
                     current_snapshot = hardware_dashboard_snapshot()
                     if payload["expected_desired"] != current_snapshot["desired"]:
                         self.send_json(409, {
