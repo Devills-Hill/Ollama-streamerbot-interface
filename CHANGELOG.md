@@ -1,3 +1,7 @@
+## Unreleased — v1.2 dashboard mutation transport audit
+
+- Audited every JavaScript asset loaded by the dashboard for direct network requests. All mutation requests route through the shared `api()` helper; the only raw `fetch()` calls are the read-only runtime event stream and access-mode bootstrap. This closes the separate-mutation-transport discovery pass, not the remaining per-editor feedback and recovery audit.
+
 ## Unreleased — Network allowlist guidance
 
 - Add practical, safety-conscious starting guidance for the application network allowlist, including current-client access, narrowly scoped trusted ranges, recovery access and reverse-proxy peer identity. No saved network configuration is changed.
