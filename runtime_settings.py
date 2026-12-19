@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-APP_DIR = Path.home() / ".config" / "ollama-streamerbot-interface"
+APP_DIR = Path.home() / ".config" / "localcast-ai"
 CONFIG_FILE = APP_DIR / "settings.json"
 BOT_LOGIN_DEFAULT = ""
 
@@ -22,13 +22,6 @@ def _parse_json_integer(value: str) -> int | None:
         return int(value)
     except (ValueError, OverflowError):
         return None
-
-def valid_gpu_selection(value: Any) -> bool:
-    if not isinstance(value, str):
-        return False
-    if value in {"auto", "-1"}:
-        return True
-    return bool(re.fullmatch(r"GPU-[A-Za-z0-9-]+(?:,GPU-[A-Za-z0-9-]+)*", value))
 
 def validate_local_llama_url(value: str, allowed_hosts: set[str] | None = None) -> str:
     """Require loopback inference unless an explicit trusted service hostname is supplied."""
@@ -48,9 +41,7 @@ def validate_local_llama_url(value: str, allowed_hosts: set[str] | None = None) 
 
 @dataclass
 class Settings:
-    ollama_url: str = "http://127.0.0.1:8081/v1"
     model: str = ""
-    ollama_gpu_selection: str = "auto"  # Legacy setting; no longer used.
     llama_cpp_gpu_uuid: str = ""
     llama_server_executable: str = "llama-server"
     llama_model_path: str = ""
@@ -188,14 +179,6 @@ class Settings:
                 value = getattr(candidate, field)
                 if not minimum <= value <= maximum:
                     setattr(candidate, field, getattr(defaults, field))
-            if not valid_gpu_selection(candidate.ollama_gpu_selection):
-                candidate.ollama_gpu_selection = defaults.ollama_gpu_selection
-            if candidate.ollama_url == "http://127.0.0.1:11434":
-                candidate.ollama_url = defaults.ollama_url
-            try:
-                candidate.ollama_url = validate_local_llama_url(candidate.ollama_url)
-            except ValueError:
-                candidate.ollama_url = defaults.ollama_url
             if not isinstance(candidate.llama_cpp_gpu_uuid, str) or not re.fullmatch(r"GPU-[A-Za-z0-9-]+", candidate.llama_cpp_gpu_uuid):
                 candidate.llama_cpp_gpu_uuid = ""
             if not candidate.llama_server_executable.strip():
