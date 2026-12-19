@@ -708,6 +708,8 @@
 
 ## 3. Setting descriptions and contextual help
 
+- [x] Add an explicit network-allowlist starting-point guide: preserve access for the current client, avoid guessing broad private ranges, retain a recovery path, and account for reverse-proxy peer identity.
+
 - [x] Add contextual explanations and search synonyms to the canonical hardware/inference controls (tuning policy, backend mode, CPU threads, GPU layers, context size and parallel slots).
 - [x] Add contextual explanations and search synonyms to all per-model inference override controls, including explicit blank/inherit and next-inference behaviour. Remaining settings still need coverage.
 - [ ] Standardise help text for every user-facing setting:
@@ -1101,3 +1103,6 @@
 
 
 > December 19, 2026 V1.2 model discovery feedback boundary: Hugging Face repository inspection uses POST for a read-only metadata lookup. Marked that request as non-mutating in the shared API feedback layer so browsing a repository no longer announces a configuration change or competes with genuine saves. Actual model download, selection, parameter changes, cancellation and removal retain mutation feedback. Static source review only; live model discovery/download and browser acceptance remain outstanding.
+
+
+> December 19, 2026 V1.2 network allowlist configuration guidance: added a focused starting-point guide to the Security and deployment workspace. It recommends leaving the list unrestricted until a policy is understood, adding the current operator and only necessary trusted CIDRs, preserving a recovery route, and explains why reverse-proxy deployments must allowlist the proxy's direct peer address. No network policy or saved value is changed. Static markup/source review only; lockout and browser acceptance remain outstanding.
