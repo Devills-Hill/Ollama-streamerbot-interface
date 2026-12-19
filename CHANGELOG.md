@@ -1,3 +1,11 @@
+## 2026-12-19 — V1.2 character-version restore state clarity
+
+- Disabled previous-version restore until a valid version is selected and the active saved-profile baseline is available.
+- Kept the restore action disabled during active profile saves and version restores, and re-evaluate availability after each operation.
+- Added contextual guidance for replacement scope, retained version history, next-inference timing and no runtime restart.
+- Preserved existing typed confirmation, unsaved-draft warning, stale-profile conflict checks and uncertain-outcome reconciliation.
+- Static source review only; no tests, builds, browser checks, deployments or GitHub Actions used.
+
 ## 2026-12-19 — V1.2 viewer-memory retention guidance
 
 - Added an expandable recommendation to the canonical viewer-memory retention editor.
