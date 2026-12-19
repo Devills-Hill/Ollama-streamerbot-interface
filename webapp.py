@@ -3189,7 +3189,18 @@ class Handler(BaseHTTPRequestHandler):
                     "interval_hours": schedule["interval_hours"],
                     "retention_count": schedule["retention_count"],
                 })
-                self.send_json(200, {"saved": True, "schedule": schedule})
+                self.send_json(200, {
+                    "saved": True,
+                    "schedule": schedule,
+                    "apply_info": {
+                        "backup_schedule": {
+                            "mode": "next_scheduler_cycle",
+                            "description": "The updated automatic-backup enablement, interval and retention policy is used by the backup scheduler on its next scheduling cycle. A backup already in progress is not changed, and saving the schedule does not create a backup immediately.",
+                        },
+                    },
+                    "restart_required": [],
+                    "restart_dependency_services": {},
+                })
                 return
             if self.path == "/api/v1/backups":
                 if payload != {}:
