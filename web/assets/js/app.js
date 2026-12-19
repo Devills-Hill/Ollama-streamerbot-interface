@@ -948,7 +948,12 @@ $("model-id-save").onclick=async()=>{
   savedModelIdentifier=submitted;
   updateModelIdentifierState($("model-id").value.trim()===submitted?"Saved model identifier. The selected GGUF remains managed above.":"Saved the submitted identifier; newer edits remain unsaved.");
  }catch(error){
-  if(saveRequestSubmitted){
+  if(error.status===409){
+   try{
+    savedModelIdentifier=await readBackSavedSetting("model",value=>typeof value==="string");
+    modelIdentifierSaveError="Save rejected because the model identifier changed in another editor. Your draft was preserved; review the refreshed saved value before deliberately reapplying.";
+   }catch(readError){savedModelIdentifier=null;modelIdentifierSaveError="Save rejected because the model identifier changed concurrently, but the latest saved value could not be loaded: "+readError.message+" Your draft was retained; refresh settings before retrying."}
+  }else if(saveRequestSubmitted){
    try{
     const canonical=await readBackSavedSetting("model",value=>typeof value==="string");
     savedModelIdentifier=canonical;
@@ -975,7 +980,12 @@ $("inference-timeout-save").onclick=async()=>{
   savedInferenceTimeout=submitted;
   updateInferenceTimeoutState(Number($("inference-timeout").value)===submitted?"Saved. The new timeout applies to subsequent inference requests; no service restart is required.":"Saved the submitted timeout; newer edits remain unsaved.");
  }catch(error){
-  if(saveRequestSubmitted){
+  if(error.status===409){
+   try{
+    savedInferenceTimeout=await readBackSavedSetting("inference_timeout",value=>Number.isInteger(value)&&value>=5&&value<=120);
+    inferenceTimeoutSaveError="Save rejected because the inference timeout changed in another editor. Your draft was preserved; review the refreshed saved value before deliberately reapplying.";
+   }catch(readError){savedInferenceTimeout=null;inferenceTimeoutSaveError="Save rejected because the inference timeout changed concurrently, but the latest saved value could not be loaded: "+readError.message+" Your draft was retained; refresh settings before retrying."}
+  }else if(saveRequestSubmitted){
    try{
     const canonical=await readBackSavedSetting("inference_timeout",value=>Number.isInteger(value)&&value>=5&&value<=120);
     savedInferenceTimeout=canonical;
