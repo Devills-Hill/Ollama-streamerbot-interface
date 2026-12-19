@@ -1,3 +1,10 @@
+## 2026-12-19 — V1.2 backup-centre information hierarchy
+
+- Moved the detailed restore verification, safety-checkpoint, stopped-runtime and manual-restart explanation into a labelled disclosure, keeping the backup workspace easier to scan while preserving the full recovery guidance on demand.
+- Removed a repeated schedule interval/retention paragraph already covered by the adjacent controls and help text.
+- No backup, restore, scheduler or retention behaviour changed.
+- Static source review only; no tests, builds, browser checks, deployments or GitHub Actions used.
+
 ## 2026-12-19 — V1.2 cross-workspace contrast and focus foundation
 
 - Increased shared muted and subtle text contrast and strengthened shared surface-boundary tokens.
