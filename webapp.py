@@ -2865,7 +2865,17 @@ class Handler(BaseHTTPRequestHandler):
                             })
                             return
                         desired_before = before.get("desired")
-                    host_result = request_host_inference_apply()
+                    try:
+                        host_result = request_host_inference_apply()
+                    except (OSError, RuntimeError, TimeoutError, ValueError, json.JSONDecodeError) as exc:
+                        # The host helper may have started recreating llama.cpp before
+                        # its acknowledgement failed. Report an uncertain mutation outcome;
+                        # the dashboard must read back canonical state before any retry.
+                        LOG.warning("Host inference apply did not complete cleanly (%s).", type(exc).__name__)
+                        self.send_json(503, {
+                            "error": "The host inference apply did not return a confirmed success. Refresh hardware status before retrying. " + str(exc)[:240],
+                        })
+                        return
                     with SETTINGS_LOCK:
                         after = hardware_dashboard_snapshot()
                     append_audit_event("inference_hardware_applied", {
