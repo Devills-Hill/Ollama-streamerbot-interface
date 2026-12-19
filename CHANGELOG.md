@@ -1,3 +1,7 @@
+## Unreleased — v1.2 refresh/navigation lifecycle coverage
+
+- Extended the shared in-progress operation guard to cover network allowlist, central permissions, emergency stop, setup preflight, capability inventory, diagnostics, Streamer.bot capability and downloaded-model status refreshes. Navigation now recognises these in-flight reads alongside saves and previews, while keeping them separate from unsaved drafts and leaving mutation/apply semantics unchanged.
+
 ## Unreleased — v1.2 personality-preview navigation protection
 
 - Included personality preview generation in the shared in-progress editor-operation guard. Navigation now waits for an active preview request to finish, consistent with the personality editor’s existing save lock. The preview remains non-persistent and is not reported as an unsaved configuration draft.
