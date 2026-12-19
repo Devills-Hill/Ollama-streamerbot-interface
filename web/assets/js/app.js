@@ -143,6 +143,7 @@ async function api(path,options={}){
     feedback.hidden=false;
    }
   }
+  reportedError.requestSubmitted=requestSubmitted;
   throw reportedError;
  }finally{window.clearTimeout(timeout)}
 }
@@ -4063,7 +4064,6 @@ $("backup-schedule-save").onclick=async()=>{
  let saveRequestSubmitted=false;
  backupScheduleSaving=true;renderBackupScheduleState();
  try{
-  saveRequestSubmitted=true;
   const result=await api("/api/v1/backups/schedule",{method:"POST",body:JSON.stringify({...payload,expected_schedule:backupScheduleBaseline})});
   const schedule=result&&result.schedule;
   if(result?.saved!==true||!schedule||schedule.enabled!==payload.enabled||schedule.interval_hours!==payload.interval_hours||schedule.retention_count!==payload.retention_count)throw new Error("The server did not confirm the requested schedule values. Reload to reconcile before retrying.");
@@ -4072,6 +4072,7 @@ $("backup-schedule-save").onclick=async()=>{
   renderBackupScheduleState(schedule.enabled?"Saved · first automatic backup in "+schedule.interval_hours+" hours":"Saved · automatic backups disabled");
   refreshBackups().catch(()=>{});
  }catch(error){
+  saveRequestSubmitted=error.requestSubmitted===true;
   if(saveRequestSubmitted){
    backupScheduleBaseline=null;
    renderBackupScheduleState(error.status===409?"The saved schedule changed elsewhere. Your draft is preserved while the latest saved baseline is reloaded.":"Backup schedule save is unconfirmed: "+error.message+" The server may have stored the submitted schedule. The editor is locked until the saved schedule is reloaded; do not assume the previous schedule remains active.");
