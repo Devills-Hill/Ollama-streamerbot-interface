@@ -101,7 +101,9 @@ async function api(path,options={}){
   if(trackMutationFeedback&&feedbackNode&&feedbackSequence===mutationFeedbackSequence){
    if(data&&data.apply_info&&typeof data.apply_info==="object"&&!Array.isArray(data.apply_info)){
     const feedback=feedbackNode;
-    const entries=Object.entries(data.apply_info).filter(([key,info])=>typeof key==="string"&&info&&typeof info==="object"&&typeof info.description==="string");
+    const rawApplyEntries=Object.entries(data.apply_info);
+    const invalidApplyKeys=rawApplyEntries.filter(([key,info])=>typeof key!=="string"||!info||typeof info!=="object"||Array.isArray(info)||typeof info.description!=="string").map(([key])=>String(key));
+    const entries=rawApplyEntries.filter(([key,info])=>typeof key==="string"&&info&&typeof info==="object"&&!Array.isArray(info)&&typeof info.description==="string");
     const services=data.restart_dependency_services&&typeof data.restart_dependency_services==="object"&&!Array.isArray(data.restart_dependency_services)?data.restart_dependency_services:{};
     const serviceEntries=Object.entries(services).filter(([key,service])=>typeof key==="string"&&typeof service==="string");
     const restart=serviceEntries.map(([key,service])=>key+" → "+service);
@@ -117,7 +119,9 @@ async function api(path,options={}){
       :restartRequired.length
        ?" Affected service restart/recreation required: "+restart.join("; ")+"."
        :" No service restart or recreation is declared for these changes; follow the consumption timing above.";
-    feedback.textContent=(entries.length?entries.map(([key,info])=>settingApplyLabel(key)+": "+info.description).join(" "):"Settings saved.")+restartMessage;
+    const applySummary=entries.length?entries.map(([key,info])=>settingApplyLabel(key)+": "+info.description).join(" "):"Settings saved.";
+    const incompleteApplyMessage=invalidApplyKeys.length?" Apply/consumption guidance is incomplete for response entries: "+invalidApplyKeys.join(", ")+". The save response was successful, but refresh the owning editor and review its apply guidance before assuming all changes are active.":"";
+    feedback.textContent=applySummary+incompleteApplyMessage+restartMessage;
     feedback.hidden=false;
    }else{
     feedbackNode.textContent="Request completed. Check the owning workspace for the operation result and any follow-up action.";
