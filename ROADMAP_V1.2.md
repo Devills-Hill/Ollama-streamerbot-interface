@@ -946,6 +946,7 @@
 
 - [ ] Audit all workspaces at desktop, tablet and phone widths.
 - [ ] Ensure navigation, tables, forms, charts, dialogs and search remain usable on small screens.
+  - [x] Added narrow-screen wrapping for event-catalog enable labels, event-source metadata and live-dashboard audit timestamps. Desktop nowrap treatment is preserved; mobile viewport acceptance remains deferred.
 - [ ] Support keyboard-only navigation with visible focus and logical tab order.
   - [x] Workspace navigation now moves focus to the newly opened workspace heading (including the shared System workspace heading) after successful navigation, so keyboard and settings-search navigation announce the new context instead of leaving focus on a now-hidden navigation control. Initial page restoration does not steal focus; assistive-technology acceptance remains deferred.
 - [ ] Verify accessible names, labels, descriptions, roles and status announcements.
