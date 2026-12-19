@@ -1,4 +1,6 @@
 ## December 19, 2026
+- Clarified stream safeguard save feedback by separating event deduplication and temporary topic-limit changes (next matching event/queue operation) from proactive quiet-period, cooldown and hourly-cap changes (next proactive eligibility check). Mixed changes report both boundaries, and edits made while saving remain explicitly unsaved.
+
 - Corrected event-settings save feedback to distinguish subscription changes, which take effect after the Streamer.bot runtime reconnects, from reaction choices, instructions and cooldowns, which take effect on the next matching event. Feedback is derived from the exact submitted snapshot and continues to identify edits made while saving as unsaved.
 
 ## 2026-12-19 — V1.2 maintenance information hierarchy
