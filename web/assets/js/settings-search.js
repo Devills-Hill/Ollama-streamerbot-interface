@@ -1,11 +1,11 @@
 (function(){
 "use strict";
 window.LocalCastSettingsSearch={init:function({activateTab,activateWorkspacePanel}){
- const input=document.getElementById("settings-search"),root=document.getElementById("settings-search-results");
+ const input=document.getElementById("settings-search"),root=document.getElementById("settings-search-results"),status=document.getElementById("settings-search-status");
  if(!input||!root)return;
  let activeIndex=-1,items=[];
  const close=({clear=false,restoreFocus=false}={})=>{
-  root.hidden=true;input.setAttribute("aria-expanded","false");input.removeAttribute("aria-activedescendant");activeIndex=-1;
+  root.hidden=true;input.setAttribute("aria-expanded","false");input.removeAttribute("aria-activedescendant");activeIndex=-1;if(status)status.textContent="";
   if(clear)input.value="";
   if(restoreFocus)input.focus();
  };
@@ -18,7 +18,7 @@ window.LocalCastSettingsSearch={init:function({activateTab,activateWorkspacePane
   options[activeIndex].scrollIntoView({block:"nearest"});
  };
  const refreshSettingsSearch=()=>{
-  const query=input.value.trim();root.replaceChildren();items=[];activeIndex=-1;input.removeAttribute("aria-activedescendant");
+  const query=input.value.trim();root.replaceChildren();items=[];activeIndex=-1;input.removeAttribute("aria-activedescendant");if(status)status.textContent="";
   root.hidden=!query;input.setAttribute("aria-expanded",String(Boolean(query)));
   if(!query)return;
   const normalise=value=>String(value||"").normalize("NFKC").toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();
@@ -94,6 +94,7 @@ window.LocalCastSettingsSearch={init:function({activateTab,activateWorkspacePane
    if(item.advancedOnly){const mode=document.createElement("span");mode.className="settings-search-result-mode";mode.textContent="Advanced view · selecting switches mode";option.append(name,mode,context)}else option.append(name,context);option.addEventListener("pointerdown",event=>event.preventDefault());option.addEventListener("click",()=>openResult(item));root.appendChild(option);
   });
   if(!items.length){const empty=document.createElement("div");empty.className="settings-search-empty";empty.setAttribute("role","option");empty.setAttribute("aria-disabled","true");empty.textContent="No matching settings or controls found.";root.appendChild(empty)}
+  if(status)status.textContent=items.length===0?"No matching settings or controls found.":items.length+" matching "+(items.length===1?"setting or control":"settings or controls")+" found. Use the Up and Down arrow keys to review results.";
  };
  input.addEventListener("input",refreshSettingsSearch);
  input.addEventListener("focus",refreshSettingsSearch);
