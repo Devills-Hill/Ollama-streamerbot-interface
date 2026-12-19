@@ -3409,7 +3409,9 @@ $("profile-update").onclick=async()=>{
  if(!requestSubmitted){announceStatus("profiles-status","Profile update was not submitted: "+updateError+" No update request was sent.");return}
  if(!updateConfirmed){
   const refreshed=await refreshProfiles({preserveDraft:true});
-  announceStatus("profiles-status",refreshed?"Profile update outcome is unconfirmed: "+updateError+" The saved-profile list was refreshed and the selected profile remains listed, but the list cannot confirm whether its contents or name were updated. The editor draft was preserved; inspect/reload the saved profile before retrying.":"Profile update outcome is unknown: "+updateError+" The follow-up profile-list refresh also failed. The editor draft was preserved; refresh the list and inspect the saved profile before retrying.");
+  if(requestSubmitted&&updateError&&/409|conflict/i.test(updateError)){
+   announceStatus("profiles-status",refreshed?"This saved profile changed in another editor. The stale update was rejected before mutation; the latest profile list and revision were refreshed, and your editor draft was preserved. Review the current saved profile before trying again.":"This saved profile changed in another editor, but the latest profile list could not be refreshed. Your editor draft was preserved; refresh profiles before retrying.");
+  }else announceStatus("profiles-status",refreshed?"Profile update outcome is unconfirmed: "+updateError+" The saved-profile list was refreshed and the selected profile remains listed, but the list cannot confirm whether its contents or name were updated. The editor draft was preserved; inspect/reload the saved profile before retrying.":"Profile update outcome is unknown: "+updateError+" The follow-up profile-list refresh also failed. The editor draft was preserved; refresh the list and inspect the saved profile before retrying.");
   return;
  }
  const refreshed=await refreshProfiles({discard:true});
@@ -3436,6 +3438,10 @@ $("profile-duplicate").onclick=async()=>{
  if(!requestSubmitted){announceStatus("profiles-status","Profile duplication was not submitted: "+operationError+" No duplicate request was sent.");return}
  if(!duplicateId){
   const refreshed=await refreshProfiles({preserveDraft:true});
+  if(requestSubmitted&&operationError&&/409|conflict/i.test(operationError)){
+   announceStatus("profiles-status",refreshed?"The source profile changed in another editor. Duplication was rejected before mutation; the latest profile revision was refreshed and the editor draft was preserved. Review the source profile before trying again.":"The source profile changed in another editor, but its latest revision could not be refreshed. Your editor draft was preserved; refresh profiles before retrying.");
+   return;
+  }
   if(!refreshed){announceStatus("profiles-status","Profile duplication outcome is unknown: "+operationError+" The inventory refresh also failed. Refresh profiles before retrying.");return}
   const candidates=Array.from($("profile-select").options).filter(option=>option.value&&!previousIds.has(option.value));
   announceStatus("profiles-status","Profile duplication response was unconfirmed: "+operationError+(candidates.length?" Newly visible profile candidate(s): "+candidates.map(option=>option.textContent+" ("+option.value+")").join(", ")+". This inventory difference is not proof that this request created them; inspect before retrying.":" No new profile is visible in the refreshed list. Inspect the inventory before retrying."));
