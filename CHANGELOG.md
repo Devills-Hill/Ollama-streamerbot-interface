@@ -1,3 +1,9 @@
+## Unreleased — v1.2 simplified first-visit configuration view
+
+- New browser profiles now open in Basic mode rather than Advanced mode, keeping specialist tuning and dense technical workspaces out of the initial operator view. An existing explicit Basic or Advanced preference in local storage is preserved; operators can switch modes at any time, and settings search can still reveal an Advanced-only result on demand.
+- Added an initial document-level mode marker and matching CSS so Advanced-only panels are hidden before dashboard JavaScript finishes initialising. The mode buttons now expose the correct initial `aria-pressed` state. This changes presentation only; it does not alter saved settings, permissions or runtime configuration.
+- Bumped the app and stylesheet cache keys. Static source review only; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ## Unreleased — v1.2 final canonical action-row coverage
 
 - Completed the markup audit of canonical save/apply and related mutation action groups. Prompt-version restore and saved-profile JSON import now use the shared action-row layout, matching the other editor save, reset, import, restore and apply controls. Existing operation labels, action order, disabled semantics and live status regions are unchanged.
