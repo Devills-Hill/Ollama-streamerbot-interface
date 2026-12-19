@@ -1,3 +1,11 @@
+## 2026-12-19 — V1.2 saved-character deletion curation
+
+- Kept saved-character creation, editing, loading, import/export and routine library browsing in Basic mode.
+- Moved permanent deletion of a saved character library entry into Advanced mode.
+- Explained in Basic mode that deletion is irreversible but does not change the active character profile or its separate version history; Advanced repeats the deletion scope.
+- Preserved the existing confirmation, expected-revision conflict protection, audit event and uncertain-outcome reconciliation. No character data was changed by this UI curation.
+- Static source review only; mode-switch and deletion-recovery acceptance remain deferred.
+
 ## 2026-12-19 — V1.2 viewer-memory deletion curation
 
 - Kept viewer profile editing and read-only fact/provenance inspection in Basic mode.
