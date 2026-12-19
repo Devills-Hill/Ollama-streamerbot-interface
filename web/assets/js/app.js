@@ -2892,15 +2892,19 @@ let savedPromptLabState=null;
 function currentPromptLabState(){return JSON.stringify(promptLabFieldIds.map(id=>$(id)?.value??""))}
 function updatePromptLabEditState(){
  const dirty=savedPromptLabState!==null&&currentPromptLabState()!==savedPromptLabState;
- const status=$("prompt-edit-state");
+ const status=$("prompt-edit-state"),draftId=$("prompt-draft-select").value,hasDraft=Boolean(draftId&&promptDraftRevisions.has(draftId)),hasVersion=Boolean($("prompt-version-select").value);
  if(status)status.textContent=dirty?"Unsaved laboratory edits — loading a draft will ask before replacing them.":"Laboratory edits saved or loaded.";
- $("prompt-update").disabled=!dirty||!$("prompt-draft-select").value;
- $("prompt-save").disabled=!dirty&&!$("prompt-draft-name").value.trim();
+ $("prompt-update").disabled=!dirty||!hasDraft||promptDraftMutationInFlight;
+ $("prompt-save").disabled=(!dirty&&!$("prompt-draft-name").value.trim())||promptDraftMutationInFlight;
+ $("prompt-load").disabled=!hasDraft||promptDraftMutationInFlight;
+ $("prompt-delete").disabled=!hasDraft||promptDraftMutationInFlight;
+ $("prompt-restore-version").disabled=!hasDraft||!hasVersion||promptDraftMutationInFlight;
  return dirty;
 }
 function acceptPromptLabState(){savedPromptLabState=currentPromptLabState();updatePromptLabEditState()}
 promptLabFieldIds.forEach(id=>$(id)?.addEventListener("input",updatePromptLabEditState));
 $("prompt-draft-select").addEventListener("change",updatePromptLabEditState);
+$("prompt-version-select").addEventListener("change",updatePromptLabEditState);
 acceptPromptLabState();
 let promptDraftMutationInFlight=false;
 const promptDraftRevisions=new Map();
