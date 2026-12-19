@@ -454,6 +454,21 @@ async function refreshUpdateStatus(){
   if(!result.release_notes.trim())maintenanceGuidance.push("No release notes are bundled with the installed build. This does not indicate an update failure; review the project changelog when release details are needed.");
   const report="Version: "+result.version+"\nBranch: "+result.branch+"\nCommit: "+result.commit+"\nConfiguration schema: "+result.configuration_schema+"\nRelease check: "+result.release_check+"\n"+result.release_source_note+"\n\nLast verified backup: "+backupSummary+"\n\nUpdate method: "+result.update_method+"\nAutomatic deployment: "+result.automatic_deployment+"\n"+result.deployment_boundary+"\nRecovery if interrupted: "+result.recovery_method+"\n\nInstalled release notes:\n"+releaseNotesSummary+"\nPending migrations: "+migrationSummary+" (target schema "+result.migrations.target_version+")."+(maintenanceGuidance.length?"\n\nMaintenance guidance:\n"+maintenanceGuidance.map(item=>"• "+item).join("\n"):"");
   const versionLabel=$("sidebar-app-version");if(versionLabel)versionLabel.textContent="Version "+result.version; $("update-details").textContent=report;
+   const recoveryEmpty=$("maintenance-empty-state");
+   if(recoveryEmpty){
+    recoveryEmpty.hidden=Boolean(backup);
+    recoveryEmpty.replaceChildren();
+    if(!backup){
+     const explanation=document.createElement("p");
+     explanation.className="muted";
+     explanation.textContent="No verified recovery point is recorded for this installation. Create and verify a pre-update backup before applying migrations or other recovery-sensitive changes. Model files are stored separately and are not included.";
+     const action=document.createElement("button");
+     action.type="button";action.className="secondary";action.textContent="Create verified pre-update backup";
+     action.setAttribute("aria-describedby","maintenance-empty-state update-status");
+     action.addEventListener("click",()=> $("update-backup")?.click());
+     recoveryEmpty.append(explanation,action);
+    }
+   }
   announceStatus("update-status","Installed build information loaded.");
   return true;
  }catch(error){const versionLabel=$("sidebar-app-version");if(versionLabel){versionLabel.textContent="Version unavailable";versionLabel.title="Could not load installed version: "+error.message}announceStatus("update-status","Update status unavailable: "+error.message+" The previous update report remains displayed.");return false}
