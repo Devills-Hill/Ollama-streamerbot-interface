@@ -986,6 +986,8 @@
 
 ## 4. Save, apply and runtime state clarity
 
+- [x] Host-side llama.cpp apply failures now produce an explicit HTTP 503 mutation outcome instead of falling through to the generic unhandled-server-error path. The response warns that the host operation may have started before acknowledgement failed and requires canonical hardware read-back before retry; sensitive stack details are kept out of the response. Runtime/host operational acceptance remains deferred.
+
 - [x] Implement the confirmed `/api/v1/hardware/apply` mutation endpoint: validate the exact confirmation phrase, serialize hardware saves and apply operations, reject no-op/stale apply requests, invoke only the fixed host-side llama.cpp apply bridge, and return canonical desired/applied read-back plus bounded host output. The dashboard's existing uncertain-outcome reconciliation now has a real backend contract; host apply and operational acceptance remain deferred.
 
 - [x] Offline Test Mode saves now compare the exact boolean baseline loaded by the editor under `SETTINGS_LOCK`; stale tabs receive HTTP 409 before mutation. The client refreshes the saved baseline after conflict while preserving the operator's pending choice. Other canonical editors remain under audit; mixed-version clients and operator acceptance remain deferred.
