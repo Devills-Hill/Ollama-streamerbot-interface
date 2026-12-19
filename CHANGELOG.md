@@ -1814,3 +1814,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 19, 2026
 - Continued the bounded retired-inference naming audit across 32 additional Python modules covering headless runtime, inference apply, llama runtime, model management, networking, OBS, setup, Streamer.bot, updates, analytics, viewer memory and web application handling. No retired Ollama naming was found. Active llama.cpp implementation and migration compatibility behaviour were left unchanged. Repository-wide audit remains open. Static text inspection only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
+
+## December 19, 2026
+- Added contextual tooltips to the OBS connection editor's refresh, save and test actions. They now explain unsaved-change protection, blank-password keep semantics, what is persisted, and that connection testing uses current editor values without saving or proving every stream workflow. Static markup review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
