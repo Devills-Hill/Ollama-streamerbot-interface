@@ -511,7 +511,7 @@ def hardware_snapshot(data_dir: Path, hardware: dict | None = None) -> dict:
         "hardware": hardware,
         "desired": desired,
         "applied": applied,
-        "restart_required": applied != desired,
+        "restart_required": applied != desired if applied is not None else None,
         "warnings": warnings,
         "apply_command": "bash docker-apply-inference.sh",
         "scope": "llama.cpp inference container only; backend and persistent volumes are not restarted or modified by saving settings",
