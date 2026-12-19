@@ -1,4 +1,7 @@
 ## December 20, 2026
+- Added explicit operation tracking for the network allowlist's asynchronous discard confirmation. The editor remains locked and exposes `aria-busy` while the prompt is pending; overlapping refreshes and shared navigation/browser-exit transitions are blocked until the prompt resolves. Dashboard app cache key advanced to `20261220-159`. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
+## December 20, 2026
 - Added the automatic-backup schedule's pending discard-confirmation state to the shared in-progress operation tracker. Navigation, browser-exit and shared configuration guards now recognise the asynchronous confirmation interval instead of treating it as idle. Dashboard app cache key advanced to `20261220-158`. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
 
 ## December 20, 2026
