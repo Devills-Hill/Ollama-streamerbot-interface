@@ -4443,7 +4443,7 @@ $("backup-schedule-save").onclick=async()=>{
   renderBackupScheduleState(schedule.enabled?"Saved · first automatic backup in "+schedule.interval_hours+" hours":"Saved · automatic backups disabled");
   refreshBackups().catch(()=>{});
  }catch(error){
-  saveRequestSubmitted=error.requestSubmitted===true;
+  saveRequestSubmitted=saveRequestSubmitted||error.requestSubmitted===true;
   if(saveRequestSubmitted){
    backupScheduleBaseline=null;
    renderBackupScheduleState(error.status===409?"The saved schedule changed elsewhere. Your draft is preserved while the latest saved baseline is reloaded.":"Backup schedule save is unconfirmed: "+error.message+" The server may have stored the submitted schedule. The editor is locked until the saved schedule is reloaded; do not assume the previous schedule remains active.");
