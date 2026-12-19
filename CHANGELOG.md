@@ -1,3 +1,7 @@
+## Unreleased — v1.2 mutation submission-boundary accuracy
+
+- Corrected shared mutation outcome tracking so a request is classified as submitted only after `fetch()` successfully returns its promise. Synchronous request-construction failures now accurately state that no request was submitted, while asynchronous transport failures retain the uncertain-outcome warning and canonical read-back guidance.
+
 ## Unreleased — v1.2 explicit no-restart save feedback
 
 - Shared mutation success feedback now explicitly states when the returned apply metadata declares no service restart/recreation, rather than leaving an empty affected-service list ambiguous. Consumption timing remains authoritative; no service action is triggered.
