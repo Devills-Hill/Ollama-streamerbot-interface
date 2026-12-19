@@ -1,3 +1,8 @@
+## December 19, 2026 — V1.2 llama.cpp model routing and timeout defaults
+
+- Added practical starting guidance to the optional model-ID and inference-timeout controls. The normal single-model setup is directed to leave the model ID blank; explicit IDs are reserved for servers that expose multiple models or require routing. The existing 90-second timeout is presented as a starting point to retain unless observed workload behaviour justifies incremental tuning, with trade-offs and the 5–120 second bounds explained.
+- No saved defaults, validation bounds, inference routing or runtime behaviour changed. Bumped the dashboard app.js cache key. Static source review only; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ## December 19, 2026 — V1.2 saved-profile conflict recovery
 
 - Improved stale-revision handling for saved configuration profile updates and duplication. HTTP 409 conflicts now receive explicit conflict messaging, refresh the canonical profile inventory/revision, and preserve the editor draft. The UI distinguishes a rejected stale operation from a request whose outcome is genuinely uncertain. No profile contents or apply behaviour changed. Bumped the dashboard app.js cache key. Static source review only; no tests, builds, browser checks, deployments or GitHub Actions were run.
