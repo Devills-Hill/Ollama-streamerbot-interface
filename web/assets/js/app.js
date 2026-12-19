@@ -1326,7 +1326,7 @@ $("save-offline-mode").onclick=async()=>{
  if(savedOfflineMode===null){updateOfflineModeSaveState("Load the saved Offline Test Mode setting before saving.");return}
  const button=$("save-offline-mode"),submitted=$("offline-mode").checked;
  let saveRequestSubmitted=false;
- offlineModeSaveError="";offlineModeSaving=true;button.dataset.saving="true";updateOfflineModeSaveState();
+ offlineModeSaveError="";offlineModeSaving=true;button.dataset.saving="true";updateOfflineModeSaveState();renderRuntimeControlState();
  try{
   const result=await api("/api/v1/offline-mode/save",{method:"POST",body:JSON.stringify({enabled:submitted,expected_enabled:savedOfflineMode})});
   saveRequestSubmitted=true;
@@ -1362,7 +1362,7 @@ $("save-offline-mode").onclick=async()=>{
    }
   }else offlineModeSaveError="Offline Test Mode save was not submitted: "+error.message+" Your selection was retained; correct the issue before retrying.";
  }
- finally{offlineModeSaving=false;button.dataset.saving="false";updateOfflineModeSaveState()}
+ finally{offlineModeSaving=false;button.dataset.saving="false";updateOfflineModeSaveState();renderRuntimeControlState()}
 };
 let runtimeControlBusy=false;
 let lastRuntimeRunning=null;
