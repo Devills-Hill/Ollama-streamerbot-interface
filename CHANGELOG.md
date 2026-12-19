@@ -1,3 +1,7 @@
+## Unreleased — v1.2 backup schedule apply feedback
+
+- Automatic backup schedule saves now return shared apply metadata describing when the scheduler consumes enablement, interval and retention changes. Feedback clarifies that an in-progress backup is unaffected and no backup is triggered immediately; no service restart is required.
+
 ## Unreleased — v1.2 backup restore apply feedback
 
 - Successful application-data restores now return the shared apply metadata contract for all supported settings in the restored snapshot. Persistent dashboard feedback can identify next-consumption timing and exact services requiring manual restart/reload, without implying that restore automatically restarts services. Existing restore locking, safety checkpoint and rollback behaviour are preserved.
