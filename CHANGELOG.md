@@ -1,4 +1,5 @@
-### December 19, 2026 — V1.2 runtime refresh and in-flight control lock
+### December 19, 2026
+- Unified aggregate-analytics refresh, preference-save and history-delete control locking. Overlapping refreshes are rejected, and an unknown saved preference keeps its checkbox disabled until a successful canonical read-back restores a trusted baseline. — V1.2 runtime refresh and in-flight control lock
 
 - Closed the remaining runtime-control race: rendering a fresh runtime snapshot previously assigned Start/Stop disabled states directly, which could override the shared busy lock during the post-operation status refresh. Runtime rendering now delegates availability to the single busy-aware control-state renderer, preserving both the validated running/stopped state and the in-flight lock.
 - Static source review only; no tests, builds, browser checks, deployments or GitHub Actions were run.
