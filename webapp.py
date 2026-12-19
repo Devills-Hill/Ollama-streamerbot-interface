@@ -686,7 +686,7 @@ def configuration_overview() -> dict:
             hardware = {
                 "desired": snapshot.get("desired", {}),
                 "applied": snapshot.get("applied", {}),
-                "restart_required": snapshot.get("restart_required") is True,
+                "restart_required": snapshot.get("restart_required") if isinstance(snapshot.get("restart_required"), bool) else None,
                 "selected_model": snapshot.get("selected_model"),
             }
         except (OSError, ValueError, TypeError):
