@@ -1559,3 +1559,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 19, 2026
 - Protected Prompt Laboratory create/update against edits made while a save is in flight. Both operations now bind their payload and saved baseline to the same submitted editor snapshot, leaving later edits dirty instead of silently treating them as saved. Removed the post-update implicit reload that could overwrite newer edits; refresh now updates the saved-draft inventory without replacing the editor. Static source review only; no tests/builds/browser checks/runtime validation.
+
+
+## December 19, 2026
+- Protected Prompt Laboratory draft loading against overlapping and stale asynchronous responses. Each load is bound to its selected draft and pre-request editor snapshot; changing the selection, editing the laboratory, or starting a newer load invalidates the older response before it can replace editor contents. Late reads now leave current edits and selection untouched. Static source review only; no tests/builds/browser checks/runtime validation.
