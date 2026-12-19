@@ -1,3 +1,9 @@
+## 2026-12-19 — V1.2 diagnostics no-findings empty state
+
+- Replaced the plain muted paragraph shown when diagnostics returns no actionable items with the shared empty-state presentation and a clear no-findings heading.
+- Clarified the scope: the result reflects point-in-time local checks and is not proof that every external integration or live-stream workflow works. Existing diagnostic issue cards and technical report remain unchanged.
+- Static source review only; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ## 2026-12-19 — V1.2 viewer-profile list empty state
 
 - Replaced the plain empty viewer-record message with the shared empty-state presentation and a direct action that focuses the stable Twitch user ID field to begin creating the first owner-managed profile.
