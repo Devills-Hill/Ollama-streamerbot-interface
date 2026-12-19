@@ -1,3 +1,9 @@
+## Unreleased — v1.2 legacy inference naming documentation cleanup
+
+- Removed the remaining retired inference-product terminology from the V1.2 roadmap summary and historical cleanup note. The supported runtime remains llama.cpp/llama-server with GGUF.
+- Kept the GitHub repository slug, deployed Docker identifiers and one-time desktop settings-directory migration fallback unchanged because they are compatibility-sensitive; the repository-wide source/runtime audit and acceptance checks remain open.
+- No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ## Unreleased — v1.2 simplified first-visit configuration view
 
 - New browser profiles now open in Basic mode rather than Advanced mode, keeping specialist tuning and dense technical workspaces out of the initial operator view. An existing explicit Basic or Advanced preference in local storage is preserved; operators can switch modes at any time, and settings search can still reveal an Advanced-only result on demand.
