@@ -865,6 +865,7 @@
   - [x] Consistent typography and heading hierarchy: shared workspace heading levels, body-copy rhythm and label line-height are now normalised; terminology reconciliation remains a separate open item.
   - [x] Consistent status badges, connection states and warning treatments: shared compact semantic treatments now cover existing healthy, unavailable and in-progress runtime/connection status nodes, with text labels retained so colour is not the sole signal.
   - [ ] Consistent placement and wording of save/apply actions.
+  - [x] Canonical editor save/apply rows now share a dedicated layout hook across the dashboard: action controls retain their existing semantic order and primary/secondary hierarchy, while adjacent live status text receives a consistent flexible feedback area. On narrow screens the actions and feedback stack full-width for predictable touch use. Browser acceptance remains deferred.
   - [x] Keep destructive confirmation visually separate from routine controls through the shared confirmation dialog, explicit Cancel/Continue actions and destructive styling.
 - [ ] Remove redundant headings, repeated descriptions, decorative clutter and unexplained icons.
 - [ ] Ensure controls have clear labels, descriptions, disabled states and feedback.
