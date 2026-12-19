@@ -121,7 +121,9 @@ function showSelectedModel(){const file=modelFiles[Number($("gguf-files").value)
 async function beginModelDownload(){if(downloadInProgress||downloadStartInFlight||downloadCancelInFlight){announceStatus("model-download-status","A model download is already active or starting. Wait for it to finish or cancel it before starting another.");return}downloadStartInFlight=true;showSelectedModel();try{const file=modelFiles[Number($("gguf-files").value)];if(!file||!selectedModelDetails)throw new Error("Inspect a repository and choose a GGUF file.");const result=await api("/api/v1/models/download",{method:"POST",body:JSON.stringify({repo_id:selectedModelDetails.id,path:file.path,revision:file.revision,size:file.size,sha256:file.sha256})});renderModelDownload(result.download)}catch(e){announceStatus("model-download-status",e.message)}finally{downloadStartInFlight=false;showSelectedModel()}}
 async function cancelModelDownload(){if(downloadCancelInFlight||!downloadInProgress)return;downloadCancelInFlight=true;try{await api("/api/v1/models/cancel",{method:"POST",body:"{}"})}catch(e){announceStatus("model-download-status",e.message)}finally{downloadCancelInFlight=false}}
 const MODEL_PARAMETER_FIELDS={temperature:"model-param-temperature",top_p:"model-param-top-p",top_k:"model-param-top-k",repeat_penalty:"model-param-repeat-penalty",num_ctx:"model-param-num-ctx",num_predict:"model-param-num-predict",inference_timeout:"model-param-timeout"};
-let modelParametersBaseline=null,modelParametersModel=null,modelParametersSaving=false,modelParametersLoading=false,modelParametersRequestId=0;
+let modelParametersBaseline=null,modelParametersModel=null,modelParametersSaving=false,modelParametersLoading=false,modelParametersRequestId=0,modelParametersConfirmationRequest=0;
+function modelParametersConfirmationSnapshot(){return {editor:JSON.stringify(readModelParameterEditor()),baseline:JSON.stringify(modelParametersBaseline),model:modelParametersModel}}
+function modelParametersConfirmationStillCurrent(requestId,snapshot){return requestId===modelParametersConfirmationRequest&&snapshot.editor===JSON.stringify(readModelParameterEditor())&&snapshot.baseline===JSON.stringify(modelParametersBaseline)&&snapshot.model===modelParametersModel}
 function readModelParameterEditor(){const values={};Object.entries(MODEL_PARAMETER_FIELDS).forEach(([key,id])=>{const value=$(id).value;if(value!=="")values[key]=Number(value)});return values}
 function normalizeModelParameters(value){if(!value||typeof value!=="object"||Array.isArray(value)||Object.values(value).some(item=>item!==null&&!Number.isFinite(item)))throw new Error("The model-parameter response has an invalid shape.");const parameters={};Object.keys(MODEL_PARAMETER_FIELDS).forEach(key=>{if(Object.hasOwn(value,key)&&value[key]!==null)parameters[key]=value[key]});return parameters}
 function validateModelParameterSnapshot(result,expectedModel){if(!result||typeof result!=="object"||(result.model!==null&&result.model!==undefined&&typeof result.model!=="string"))throw new Error("The model-parameter response is incomplete.");if((result.model||null)!==(expectedModel||null))throw new Error("The active model changed while saving. The response belongs to a different model; reload overrides before making further changes.");return normalizeModelParameters(result.parameters)}
@@ -139,7 +141,13 @@ function renderModelParameterEditState(message){
 }
 async function refreshModelParameters({discard=false}={}){
  if(modelParametersSaving||modelParametersLoading)return false;
- if(modelParametersDirty()&&!discard&&!await window.LocalCastUI.confirmAction("Discard unsaved model-specific inference changes and reload the saved overrides?"))return false;
+ const confirmationRequest=++modelParametersConfirmationRequest,snapshot=modelParametersConfirmationSnapshot();
+ if(modelParametersDirty()&&!discard){
+  const confirmed=await window.LocalCastUI.confirmAction("Discard unsaved model-specific inference changes and reload the saved overrides?");
+  if(confirmationRequest!==modelParametersConfirmationRequest)return false;
+  if(!confirmed)return false;
+  if(!modelParametersConfirmationStillCurrent(confirmationRequest,snapshot)){renderModelParameterEditState("Refresh cancelled because the model-override editor or saved baseline changed while confirmation was open. Your current values were preserved.");return false}
+ }
  const requestId=++modelParametersRequestId;
  const before=JSON.stringify(readModelParameterEditor());
  modelParametersLoading=true;renderModelParameterEditState("Loading saved model overrides…");
@@ -194,8 +202,11 @@ $("model-parameters-save").onclick=async()=>{
 };
 $("model-parameters-reset").onclick=async()=>{
  if(modelParametersSaving||modelParametersLoading||!modelParametersBaseline)return;
- const submittedModel=modelParametersModel;
- if(!await window.LocalCastUI.confirmAction("Clear all saved overrides for the active model? This immediately restores global inference defaults for the next inference."))return;
+ const confirmationRequest=++modelParametersConfirmationRequest,snapshot=modelParametersConfirmationSnapshot(),submittedModel=modelParametersModel;
+ const confirmed=await window.LocalCastUI.confirmAction("Clear all saved overrides for the active model? This immediately restores global inference defaults for the next inference.");
+ if(confirmationRequest!==modelParametersConfirmationRequest)return;
+ if(!confirmed)return;
+ if(!modelParametersConfirmationStillCurrent(confirmationRequest,snapshot)){renderModelParameterEditState("Override reset cancelled because the model-override editor or saved baseline changed while confirmation was open. Your current values were preserved.");return}
  modelParametersSaving=true;renderModelParameterEditState();
  let requestSubmitted=false;
  try{
