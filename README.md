@@ -53,8 +53,8 @@ GPU inference is configurable. LocalCast AI discovers host GPUs by UUID and lets
 1. Clone the repository and enter the project directory:
 
    ```bash
-   git clone https://github.com/Devills-Hill/Ollama-streamerbot-interface.git
-   cd Ollama-streamerbot-interface
+   git clone https://github.com/Devills-Hill/Ollama-streamerbot-interface.git localcast-ai
+   cd localcast-ai
    ```
 
 2. Create your private environment file:
