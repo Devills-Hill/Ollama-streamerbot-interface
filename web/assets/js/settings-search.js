@@ -66,9 +66,9 @@ window.LocalCastSettingsSearch={init:function({activateTab,activateWorkspacePane
     const label=getLabel(control),described=(control.getAttribute("aria-describedby")||"").split(/\s+/).map(id=>document.getElementById(id)?.textContent||"").join(" ");
     const detail=[described,control.getAttribute("aria-description"),control.getAttribute("data-description"),control.getAttribute("data-help"),control.getAttribute("data-search-terms")].filter(Boolean).join(" ");
     const ownScore=score([label,detail,control.name,control.id,control.value].join(" "));
-    if(ownScore)results.push({kind:"control",panel,tab,control,title,label:String(label).replace(/\s+/g," ").trim(),owner:groupTitle,score:ownScore+score(title)*.2});
+    if(ownScore)results.push({kind:"control",panel,tab,control,title,label:String(label).replace(/\s+/g," ").trim(),owner:groupTitle,advancedOnly:panel.dataset.configAdvanced==="true"||Boolean(control.closest('[data-config-advanced="true"]')),score:ownScore+score(title)*.2});
    });
-   if(panelScore)results.push({kind:"panel",panel,tab,control:null,title,label:title+" — "+groupTitle,owner:groupTitle,score:panelScore});
+   if(panelScore)results.push({kind:"panel",panel,tab,control:null,title,label:title+" — "+groupTitle,owner:groupTitle,advancedOnly:panel.dataset.configAdvanced==="true",score:panelScore});
   });
   results.sort((a,b)=>b.score-a.score||a.title.localeCompare(b.title));
   const seen=new Set();
@@ -91,7 +91,7 @@ window.LocalCastSettingsSearch={init:function({activateTab,activateWorkspacePane
    const option=document.createElement("div");option.className="settings-search-result";option.setAttribute("role","option");option.setAttribute("aria-selected","false");option.id="settings-search-result-"+index;
    const name=document.createElement("strong");name.textContent=item.label;
    const context=document.createElement("small");context.textContent=[item.owner,item.title].filter(Boolean).join(" · ");
-   option.append(name,context);option.addEventListener("pointerdown",event=>event.preventDefault());option.addEventListener("click",()=>openResult(item));root.appendChild(option);
+   if(item.advancedOnly){const mode=document.createElement("span");mode.className="settings-search-result-mode";mode.textContent="Advanced view · selecting switches mode";option.append(name,mode,context)}else option.append(name,context);option.addEventListener("pointerdown",event=>event.preventDefault());option.addEventListener("click",()=>openResult(item));root.appendChild(option);
   });
   if(!items.length){const empty=document.createElement("div");empty.className="settings-search-empty";empty.setAttribute("role","option");empty.setAttribute("aria-disabled","true");empty.textContent="No matching settings or controls found.";root.appendChild(empty)}
  };
