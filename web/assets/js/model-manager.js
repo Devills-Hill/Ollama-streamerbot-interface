@@ -348,7 +348,7 @@ async function setActiveModel(){
  let requestSubmitted=false,selectionConfirmed=false;
  try{
   requestSubmitted=true;
-  const result=await api("/api/v1/models/select",{method:"POST",body:JSON.stringify({path:submittedPath})});
+  const result=await api("/api/v1/models/select",{method:"POST",body:JSON.stringify({path:submittedPath,expected_selection:modelSelectionBaseline})});
   if(!result||((result.selection||"")!==submittedPath))throw new Error("The server response did not confirm the requested model selection.");
   selectionConfirmed=true;modelSelectionBaseline=submittedPath;
   announceStatus("model-selection-status",result.selection?"Selected for next startup: "+result.selection+"\nRun bash docker-up.sh to load it. The current model is not interrupted.":"Selection cleared. The next startup will use MODEL_FILE from .env.");
@@ -362,7 +362,11 @@ async function setActiveModel(){
   const refreshed=await refreshModelFiles({duringMutation:true});
   if(!refreshed||modelSelectionBaseline===null){modelSelectionBaseline=null;announceStatus("model-selection-status","Model selection outcome remains unknown: "+error.message+" Canonical read-back failed. Do not retry until a successful inventory refresh verifies the saved selection.");return}
   const matches=modelSelectionBaseline===submittedPath;
-  announceStatus("model-selection-status",matches
+  if(error.status===409){
+   const picker=$("model-library");
+   if(Array.from(picker.options).some(option=>option.value===submittedPath))picker.value=submittedPath;
+   announceStatus("model-selection-status","Another dashboard changed the saved next-startup model selection. Your selection draft was preserved and the canonical saved selection is now "+(modelSelectionBaseline||"MODEL_FILE from .env")+". Review the latest state before saving again.");
+  }else announceStatus("model-selection-status",matches
    ?"The selection acknowledgement was not confirmed, but canonical read-back matches the requested next-startup model: "+(submittedPath||"MODEL_FILE from .env")+". The running model was not restarted."
    :"The selection was submitted, but canonical read-back differs from the requested value. The saved selection is now verified as "+(modelSelectionBaseline||"MODEL_FILE from .env")+". Review before retrying; the running model was not restarted.");
  }
