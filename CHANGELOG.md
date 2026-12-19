@@ -1,3 +1,7 @@
+## Unreleased — v1.2 editor submission-boundary correction
+
+- Character-guidance and viewer-retention saves now check for a valid saved baseline before marking their mutation as submitted. If the baseline is missing, the UI reports that no save request was sent and does not perform misleading uncertain-outcome reconciliation. Pending editor values remain intact.
+
 ## Unreleased — v1.2 dashboard mutation transport audit
 
 - Audited every JavaScript asset loaded by the dashboard for direct network requests. All mutation requests route through the shared `api()` helper; the only raw `fetch()` calls are the read-only runtime event stream and access-mode bootstrap. This closes the separate-mutation-transport discovery pass, not the remaining per-editor feedback and recovery audit.
