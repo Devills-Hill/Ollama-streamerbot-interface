@@ -3146,18 +3146,36 @@ function promptLabOverrides(instructions){
   context_messages:Number($("context-messages").value)
  };
 }
-async function runPromptPreview(candidate){
- const instructions=$("prompt-"+candidate.toLowerCase()).value;
- const result=await api("/api/v1/personality/preview",{feedback:false,method:"POST",body:JSON.stringify({message:$("prompt-lab-message").value,overrides:promptLabOverrides(instructions)})});
- $("prompt-output-"+candidate.toLowerCase()).textContent=result.preview+"\n\nModel: "+result.model+"\nEffective settings: "+JSON.stringify(result.effective_settings);
- $("prompt-effective-"+candidate.toLowerCase()).textContent=result.effective_prompt;
- return result;
+const promptPreviewGenerations={a:0,b:0};
+function currentPromptPreviewWorkspaceState(){
+ return JSON.stringify({message:$("prompt-lab-message").value,promptA:$("prompt-a").value,promptB:$("prompt-b").value,overrides:promptLabOverrides("")});
 }
-$("prompt-preview-a").onclick=async()=>{try{announceStatus("prompt-status","Generating candidate A locally…");await runPromptPreview("A");announceStatus("prompt-status","Candidate A preview ready; nothing was sent to chat.")}catch(error){announceStatus("prompt-status","Candidate A failed: "+error.message)}};
-$("prompt-preview-b").onclick=async()=>{try{announceStatus("prompt-status","Generating candidate B locally…");await runPromptPreview("B");announceStatus("prompt-status","Candidate B preview ready; nothing was sent to chat.")}catch(error){announceStatus("prompt-status","Candidate B failed: "+error.message)}};
+async function runPromptPreview(candidate){
+ const key=candidate.toLowerCase(),generation=++promptPreviewGenerations[key],workspaceSnapshot=currentPromptPreviewWorkspaceState();
+ const instructions=$("prompt-"+key).value,message=$("prompt-lab-message").value,overrides=promptLabOverrides(instructions);
+ let result;
+ try{
+  result=await api("/api/v1/personality/preview",{feedback:false,method:"POST",body:JSON.stringify({message,overrides})});
+ }catch(error){
+  if(generation!==promptPreviewGenerations[key]||currentPromptPreviewWorkspaceState()!==workspaceSnapshot)return {stale:true};
+  throw error;
+ }
+ if(generation!==promptPreviewGenerations[key]||currentPromptPreviewWorkspaceState()!==workspaceSnapshot)return {stale:true};
+ $("prompt-output-"+key).textContent=result.preview+"\n\nModel: "+result.model+"\nEffective settings: "+JSON.stringify(result.effective_settings);
+ $("prompt-effective-"+key).textContent=result.effective_prompt;
+ return {...result,stale:false,workspaceSnapshot};
+}
+$("prompt-preview-a").onclick=async()=>{try{announceStatus("prompt-status","Generating candidate A locally…");const result=await runPromptPreview("A");announceStatus("prompt-status",result.stale?"Candidate A preview was not applied because the laboratory changed or a newer preview replaced it. Run it again for the current inputs.":"Candidate A preview ready; nothing was sent to chat.")}catch(error){announceStatus("prompt-status","Candidate A failed: "+error.message)}};
+$("prompt-preview-b").onclick=async()=>{try{announceStatus("prompt-status","Generating candidate B locally…");const result=await runPromptPreview("B");announceStatus("prompt-status",result.stale?"Candidate B preview was not applied because the laboratory changed or a newer preview replaced it. Run it again for the current inputs.":"Candidate B preview ready; nothing was sent to chat.")}catch(error){announceStatus("prompt-status","Candidate B failed: "+error.message)}};
 $("prompt-compare").onclick=async()=>{
- try{announceStatus("prompt-status","Comparing both candidates locally…");const first=await runPromptPreview("A");const second=await runPromptPreview("B");announceStatus("prompt-status","Both previews generated sequentially with model "+first.model+"; neither was sent to chat.")}
- catch(error){announceStatus("prompt-status","Prompt comparison failed: "+error.message)}
+ try{
+  announceStatus("prompt-status","Comparing both candidates locally…");
+  const first=await runPromptPreview("A");
+  if(first.stale){announceStatus("prompt-status","Comparison stopped because the laboratory changed or a newer candidate A preview replaced it. Run Compare again.");return}
+  const second=await runPromptPreview("B");
+  if(second.stale||second.workspaceSnapshot!==first.workspaceSnapshot){announceStatus("prompt-status","Comparison stopped because the laboratory changed or a newer preview replaced one candidate. Run Compare again so both results use the same inputs.");return}
+  announceStatus("prompt-status","Both previews generated sequentially with model "+first.model+"; neither was sent to chat.");
+ }catch(error){announceStatus("prompt-status","Prompt comparison failed: "+error.message)}
 };
 $("prompt-save").onclick=async()=>{
  await runPromptDraftMutation(async()=>{
