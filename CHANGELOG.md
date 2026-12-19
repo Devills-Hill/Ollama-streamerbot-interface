@@ -1,3 +1,9 @@
+## 2026-12-19 — V1.2 maintenance recovery empty-state clarity
+
+- Reworked the no-verified-backup state into a headed shared empty-state presentation with explicit application-data scope and a directly associated create-backup action.
+- Removed the interactive action from the container's ARIA status region; the existing update-status live region now announces whether a verified recovery point exists and gives the safe next step. Backup verification, migration safeguards and operation handlers are unchanged.
+- Static source review only; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ## 2026-12-19 — V1.2 diagnostics no-findings empty state
 
 - Replaced the plain muted paragraph shown when diagnostics returns no actionable items with the shared empty-state presentation and a clear no-findings heading.
