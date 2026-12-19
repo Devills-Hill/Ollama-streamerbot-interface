@@ -1,3 +1,5 @@
+- V1.2: Owner-pinned viewer conversation digest excerpts are now prioritized when building that viewer's next inference context, while retaining the existing bounded summary budget and chronological presentation.
+
 - V1.2: Owner-edited viewer-memory saves now return next-inference apply guidance. Shared feedback labels the setting Viewer memory and clarifies that notes are available when building the next inference for that viewer, without implying a chatbot restart.
 
 - V1.2: Loading a saved character-library entry now returns the shared next-inference apply metadata, matching direct character-profile edits and version restores. Non-activating library create/update/import/export operations remain separate from runtime apply feedback.
