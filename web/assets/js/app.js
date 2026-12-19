@@ -3776,7 +3776,7 @@ function renderDiagnosticsGuidance(report){
   button.addEventListener("click",()=>activateWorkspacePanel(item.target));
   card.append(heading,detail,severity,button);fragment.appendChild(card);
  });
- if(!items.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="No actionable issues were reported by this self-check. This does not guarantee every external integration is functioning.";fragment.appendChild(empty)}
+ if(!items.length){const empty=document.createElement("div");empty.className="empty-state";const heading=document.createElement("h3");heading.textContent="No actionable issues found";const message=document.createElement("p");message.className="muted";message.textContent="This self-check returned no component warnings, actionable issues, recent errors, bottlenecks or warnings that need follow-up. It is a point-in-time local diagnostic result, not proof that every external integration or live-stream workflow is functioning.";empty.append(heading,message);fragment.appendChild(empty)}
  root.replaceChildren(fragment);
 }
 let diagnosticsRefreshBusy=false;
