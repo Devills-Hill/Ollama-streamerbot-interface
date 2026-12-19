@@ -1,3 +1,9 @@
+## Unreleased — v1.2 migration maintenance guard
+
+- The Apply pending data migrations control now remains disabled until a successful update-status response confirms at least one pending migration. Unknown or failed status reads fail closed, and the control re-evaluates after the migration attempt and its canonical status refresh.
+- Added an associated helper explanation for unknown, empty, pending and in-progress states. This prevents a no-op maintenance action from being offered when there is nothing to apply.
+- No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ## Unreleased — v1.2 retired settings-contract cleanup
 
 - Moved the shared settings module default directory to `~/.config/localcast-ai` and removed unused legacy inference URL and GPU-selection fields from the active `Settings` dataclass. Unknown fields from old JSON files remain ignored, while supported values continue to load.
