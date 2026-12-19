@@ -79,6 +79,22 @@ Types, effective defaults and supported enum values are served from the backend 
 | Prompt laboratory | Saved drafts, bounded version history, effective prompt, local inference preview and sequential A/B comparison |
 
 Prompt laboratory editing state: draft loading and version restore protect unsaved edits with confirmation; saving/updating records a new version, and preview output/sample messages remain transient.
+
+## Per-model inference override fields
+
+The Model inference overrides editor supports exactly the following optional fields. Bounds are enforced by the backend schema in `model_parameters.py`; a blank field removes that model-specific override and inherits the corresponding global setting.
+
+| Field | Supported range | Meaning |
+|---|---:|---|
+| `temperature` | 0–2 | Sampling randomness; lower values are more constrained, while higher values allow more variation. |
+| `top_p` | Greater than 0 and up to 1 | Nucleus-sampling probability threshold; lower values narrow the candidate token pool. |
+| `top_k` | 0–1000 | Maximum candidate-token count; 0 leaves top-k filtering disabled. |
+| `repeat_penalty` | 0.5–2 | Penalty applied to repeated tokens; values around 1 leave repetition unpenalised. |
+| `num_ctx` | 256–131072 | Model context capacity in tokens; the saved value cannot exceed the selected GGUF's declared context limit. |
+| `num_predict` | 1–8192 | Maximum generated tokens for a response. |
+| `inference_timeout` | 5–120 seconds | Maximum inference wait for a response before timing out. |
+
+These are validation bounds, not universal recommended values. Start with inherited global settings unless a particular model demonstrates a repeatable need for a per-model adjustment; change one parameter at a time so its effect can be evaluated.
 | Permissions | Chat, event reactions, actions, proactive output, memory writes, Offline Test Mode and persistent emergency stop |
 | Security | Dashboard token rotation (unless environment-managed), optional IPv4/IPv6 CIDR allowlist with current-client lockout prevention, and host-firewall guidance |
 | Updates/migrations | Installed build metadata, versioned additive data migration status, verified pre-update checkpoint; remote release checks remain disabled until a private-repository release source is authenticated |
