@@ -1,3 +1,7 @@
+## Unreleased — v1.2 viewer profile deletion apply feedback
+
+- Deleting an owner-managed viewer profile now returns shared apply metadata. The dashboard explains that the deleted notes are excluded from the next inference context for that viewer, without affecting an inference already in progress or requiring a chatbot restart.
+
 ## Unreleased — v1.2 viewer digest apply feedback
 
 - Viewer-digest pin, unpin, edit and delete operations now return shared apply metadata. The dashboard explains that curated excerpts affect the next inference context built for that viewer, without implying an in-progress inference changes or the chatbot restarts.
