@@ -1802,3 +1802,7 @@ This release is under development on `develop`. It is not a production release u
 
 - Corrected the phone-width System submenu navigation buttons to retain a 44px minimum height; a more-specific 36px responsive override had defeated the shared coarse-pointer touch-target rule. CSS cache key advanced. Static cascade/source review only; device/browser acceptance remains deferred.
 - Added a final coarse-pointer CSS guard after the responsive cascade so mobile navigation and other interactive controls keep a 44px minimum; checkbox/radio sizing remains intentionally separate. Dashboard stylesheet cache key advanced to `20261219-11`. Static cascade review only; device/browser validation remains deferred.
+
+
+## December 19, 2026
+- Continued the bounded retired-inference naming audit across 24 additional test modules covering runtime/autostart, Streamer.bot protocol and validation, viewer memory, web UI contracts, settings, setup and GPU detection. No actionable retired-backend references were found. Retained the legacy `ollama_url` migration assertion and historical Docker image identifier assertion because they protect compatibility contracts, not active inference behaviour. Repository-wide audit remains open. Static text inspection only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
