@@ -2489,13 +2489,16 @@ $("obs-config-clear").onclick=async()=>{
  if(!savedObsConfig||!savedObsConfig.credential_revision){announceStatus("obs-config-status","The saved OBS credential baseline is unavailable. Refresh OBS settings before clearing the password.");return}
  if(!await window.LocalCastUI.confirmAction("Clear the saved OBS WebSocket password? OBS authentication may then fail if a password is required."))return;
  obsConfigOperationBusy=true;renderObsConfigOperationState();
- let clearSubmitted=false,clearAcknowledged=false;
+ let clearSubmitted=false,clearAcknowledged=false,reconciliationSubmitted=false;
  try{
+  const clearPromise=api("/api/v1/obs/credentials",{method:"POST",body:JSON.stringify({clear:true,expected_revision:savedObsConfig?.credential_revision})});
   clearSubmitted=true;
-  const result=await api("/api/v1/obs/credentials",{method:"POST",body:JSON.stringify({clear:true,expected_revision:savedObsConfig?.credential_revision})});
+  const result=await clearPromise;
   if(!result||result.saved!==true||typeof result.password_configured!=="boolean")throw new Error("The server did not confirm the credential update.");
   clearAcknowledged=true;
-  const reconciliation=await api("/api/v1/obs/reconcile",{method:"POST",body:JSON.stringify({})});
+  const reconciliationPromise=api("/api/v1/obs/reconcile",{method:"POST",body:JSON.stringify({})});
+  reconciliationSubmitted=true;
+  const reconciliation=await reconciliationPromise;
   if(!reconciliation||typeof reconciliation.scheduled!=="boolean"||typeof reconciliation.detail!=="string")throw new Error("OBS reconciliation could not be confirmed.");
   $("obs-websocket-password").value="";
   announceStatus("obs-config-status","Saved OBS dashboard password cleared. "+reconciliation.detail+" "+(result.password_configured?"An environment password fallback remains configured.":"No OBS password is reported as configured."));
@@ -2519,7 +2522,7 @@ $("obs-config-clear").onclick=async()=>{
    }catch(readError){outcome=" Canonical OBS status read-back also failed ("+readError.message+"); credential-clear outcome remains unknown. Do not retry until saved status can be refreshed."}
   }
   $("obs-websocket-password").value="";
-  announceStatus("obs-config-status",(error.status===409?"The OBS password clear was rejected because another editor changed the saved credential. No clear was applied.":clearAcknowledged?"The OBS dashboard password clear was acknowledged, but reconciliation or follow-up refresh failed.":"The OBS password-clear request was submitted but not acknowledged.")+" "+outcome+" "+error.message);
+  announceStatus("obs-config-status",(error.status===409?"The OBS password clear was rejected because another editor changed the saved credential. No clear was applied.":clearAcknowledged?(reconciliationSubmitted?"The OBS dashboard password clear was acknowledged, but reconciliation was submitted without a confirmed acknowledgement or the follow-up refresh failed.":"The OBS dashboard password clear was acknowledged, but reconciliation was not submitted or the follow-up refresh failed."):"The OBS password-clear request was submitted but not acknowledged.")+" "+outcome+" "+error.message);
  }finally{obsConfigOperationBusy=false;renderObsConfigOperationState()}
 };
 $("obs-config-test").onclick=async()=>{
