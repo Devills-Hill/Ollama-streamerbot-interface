@@ -1,6 +1,10 @@
 
 
 ## December 20, 2026
+- Added single-flight lifecycle tracking for installed-version and migration-status refreshes. Overlapping refresh requests are rejected, and the active refresh participates in shared workspace-navigation, import and Basic-mode operation protection. Updated app.js cache key to `20261220-153`. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
+
+## December 20, 2026
 - Added Character Continuity refresh/reset and data-migration apply flags to the shared pending-operation tracker. Workspace navigation, browser-exit warnings, configuration-import blocking and Basic-mode transitions now account for these active persistent-data operations. Updated the app.js cache key to `20261220-152`. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
 
 
