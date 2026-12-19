@@ -27,6 +27,8 @@
 - Improved settings-search privacy by removing live control values from the indexed search corpus. Matching remains based on labels, accessible descriptions, help/search metadata, names and IDs, so populated credentials, tokens, private URLs and other configuration values are not examined. Cache key advanced to `20261219-03`. Static source review only; no tests, builds, browser checks, runtime validation, deployments or GitHub Actions were run.
 
 ## December 19, 2026
+- Hardened privacy-safe diagnostics against malformed top-level llama.cpp/Streamer.bot snapshots and credential-bearing connection URLs. Diagnostic target output now contains only a parsed host and optional port; credentials, paths, query strings and fragments are excluded, and capability status is allowlisted. Static review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
 - Improved settings-search accessibility by removing live-region behaviour from the dynamically populated listbox and adding a dedicated polite, atomic status announcement for result counts and no-match outcomes. Clearing or closing search clears stale result announcements; keyboard active-descendant navigation and result selection are unchanged. Settings-search asset cache key advanced to `20261219-02`. Static source review only; no tests, builds, browser checks, runtime validation, deployments or GitHub Actions were run.
 
 ## December 19, 2026
