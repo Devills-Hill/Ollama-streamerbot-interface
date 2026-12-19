@@ -2416,7 +2416,19 @@ class Handler(BaseHTTPRequestHandler):
                         self.send_json(409, {"error": str(exc)})
                         return
                 append_audit_event("model_parameters_updated", {"model": active_model, "keys": sorted(parameters)})
-                self.send_json(200, {"model": active_model, "parameters": parameters, "context_limit": metadata.get("context_length")})
+                self.send_json(200, {
+                    "model": active_model,
+                    "parameters": parameters,
+                    "context_limit": metadata.get("context_length"),
+                    "apply_info": {
+                        "model_parameters": {
+                            "mode": "next_inference",
+                            "description": "These model-specific overrides are used by the next inference request for the selected GGUF. Saving them does not restart or reload the currently running llama.cpp service.",
+                        }
+                    },
+                    "restart_required": [],
+                    "restart_dependency_services": {},
+                })
                 return
             if self.path == "/api/v1/security/network-allowlist":
                 if (not isinstance(payload, dict) or set(payload) != {"networks", "expected_networks", "confirmation"}
