@@ -648,3 +648,17 @@ img,svg,video,canvas{max-width:100%}
 .canonical-setting-guidance-item h4{margin:0 0 8px;font-size:.9rem;color:var(--ui-color-text)}
 .canonical-setting-guidance-item p{margin:7px 0;font-size:.84rem;line-height:1.55;overflow-wrap:anywhere}
 @media(max-width:640px){.canonical-setting-guidance{padding:12px}.canonical-setting-guidance-grid{grid-template-columns:minmax(0,1fr)}}
+
+
+/* V1.2 forced-colors support: preserve boundaries, state and keyboard focus in high-contrast modes. */
+@media(forced-colors:active){
+ .card,.canonical-setting-guidance,.canonical-setting-guidance-item,.event-source-card,.event-catalog-toolbar{border:1px solid CanvasText;box-shadow:none}
+ button,input,select,textarea,summary,.tabs button{forced-color-adjust:auto;border:1px solid ButtonText}
+ button:disabled{color:GrayText;border-color:GrayText}
+ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid Highlight;outline-offset:3px}
+ .status,.status.ok,.status.bad,.status.loading{color:CanvasText;border:1px solid CanvasText;background:Canvas}
+ .status.ok::before{content:"✓ ";font-weight:900}
+ .status.bad::before{content:"! ";font-weight:900}
+ .status.loading::before{content:"… ";font-weight:900}
+ .tabs button.active{border:2px solid Highlight;color:Highlight}
+}
