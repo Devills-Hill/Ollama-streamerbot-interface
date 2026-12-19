@@ -727,6 +727,7 @@
 - [ ] Provide consistent save success/failure feedback on every settings page.
   - [x] Settings-save responses that include the shared apply metadata contract now surface a persistent, accessible cross-workspace status message with per-setting consumption timing and exact affected restart services. Editors using separate mutation APIs and complete per-page failure-feedback consistency remain open.
   - [x] OBS credential replacement/clear responses now use the same apply metadata contract as host/port saves, so the shared accessible feedback also explains that OBS connection changes are consumed by the next reconciliation or connection rather than implying an immediate live connection test.
+  - [x] Model-specific inference-parameter saves now return the shared apply-feedback shape, identifying the next inference as the consumption boundary and clarifying that saving overrides does not restart or reload the active llama.cpp service.
 - [x] Add dirty-state protection and truthful partial-save reporting to the OBS connection editor; password preservation and test-without-save behaviour are explicit. Remaining editors still need the same audit.
 - [x] Warn before navigating away from unsaved changes; preserve drafts when the user confirms navigation.
 - [x] Block configuration import while editor drafts are pending, warn before leaving a workspace with unsaved drafts, and warn before browser reload/close for tracked drafts or in-progress saves. Canonical settings ownership remains one-editor-per-key.
