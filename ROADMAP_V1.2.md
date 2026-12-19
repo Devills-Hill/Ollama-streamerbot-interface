@@ -938,7 +938,7 @@
 
 - [ ] A new user can identify where to configure the companion, stream connections, models/hardware, permissions and system settings without consulting external documentation.
 - [ ] Every setting has one canonical editing location; no duplicate navigation destinations or competing editors remain.
-- [ ] Basic mode exposes common tasks without removing access to advanced capabilities.
+- [x] Basic mode exposes common tasks without removing access to advanced capabilities. New browser profiles now start in Basic mode to keep dense technical controls out of the initial view; an explicit saved Advanced preference is preserved, and global settings search can reveal Advanced controls on demand. Existing setting values and runtime configuration are not changed by the view preference. Browser acceptance remains deferred.
 - [ ] Every complex setting explains purpose, impact and when changes take effect.
 - [ ] Users can distinguish saved, pending, applied and running configuration at a glance.
 - [ ] Restart requirements identify the affected service and the UI accurately reflects apply outcomes.
