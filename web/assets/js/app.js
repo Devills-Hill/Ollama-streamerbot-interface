@@ -991,7 +991,7 @@ $("model-id-save").onclick=async()=>{
   savedModelIdentifier=submitted;
   updateModelIdentifierState($("model-id").value.trim()===submitted?"Saved model identifier. The selected GGUF remains managed above.":"Saved the submitted identifier; newer edits remain unsaved.");
  }catch(error){
-  saveRequestSubmitted=error.requestSubmitted===true;
+  saveRequestSubmitted=saveRequestSubmitted||error.requestSubmitted===true;
   if(error.status===409){
    try{
     savedModelIdentifier=await readBackSavedSetting("model",value=>typeof value==="string");
@@ -1709,7 +1709,7 @@ $("continuity-reset").onclick=async()=>{
   if(!result||result.reset!==true||!continuity||!Array.isArray(continuity.interests)||continuity.interests.some(item=>typeof item!=="string"))throw new Error("The server did not confirm the curiosity-card reset.");
   $("character-continuity-text").value=continuity.interests.join("\n");acceptContinuityState();announceStatus("continuity-status","Curiosity cards reset.");
  }catch(error){
-  resetRequestSubmitted=error.requestSubmitted===true;
+  resetRequestSubmitted=resetRequestSubmitted||error.requestSubmitted===true;
   if(resetRequestSubmitted){
    try{
     const canonical=await readBackCharacterContinuity();
