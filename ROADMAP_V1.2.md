@@ -1258,3 +1258,7 @@
 
 > December 19, 2026 V1.2 safety, viewer, continuity and inference mutation-submission alignment: action allowlist, Offline Test Mode, curiosity-card save, viewer-note save, hardware save and inference apply now distinguish a request that failed before browser submission from a dispatched request whose response was lost or invalid. Local submitted flags advance only after the shared API helper returns a fetch promise, while catch handlers also preserve `error.requestSubmitted` for network/await failures. Existing conflict handling, canonical read-back, draft preservation, emergency safeguards and manual inference-apply policy are unchanged. Static source-flow review only; failure-injection and live-service acceptance remain deferred.
 
+
+
+> December 19, 2026 V1.2 viewer-facts empty-state syntax correction: fixed a missing statement separator between the empty-state message assignment and its append operation. The malformed statement prevented the dashboard application script from parsing, so the viewer-facts panel could not be reached and the wider app script was at risk of failing to load. The empty-state wording and provenance behaviour are unchanged. Static source inspection only; no build or browser validation was run.
+
