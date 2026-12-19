@@ -2932,13 +2932,15 @@ function characterProfileIsDirty(){
  if(!savedCharacterProfile)return false;
  try{return JSON.stringify(characterProfileValue())!==savedCharacterProfile}catch{return true}
 }
+let characterProfileRefreshInFlight=false;
 function updateCharacterProfileEditState(){
- const dirty=characterProfileIsDirty(),saving=$("character-profile-save").dataset.saving==="true",restore=$("character-profile-restore"),versionSelect=$("character-profile-versions");
- $("character-profile-save").disabled=!dirty||saving;
- restore.disabled=!versionSelect.value||!savedCharacterProfile||savedCharacterProfile==="__save_outcome_unknown__"||saving||restore.dataset.saving==="true";
- $("character-profile-refresh").disabled=saving;
- $("character-profile-refresh").textContent=dirty?"Discard edits & reload":"Reload active profile";
+ const dirty=characterProfileIsDirty(),saving=$("character-profile-save").dataset.saving==="true",loading=characterProfileRefreshInFlight,restore=$("character-profile-restore"),versionSelect=$("character-profile-versions");
+ $("character-profile-save").disabled=!dirty||saving||loading;
+ restore.disabled=!versionSelect.value||!savedCharacterProfile||savedCharacterProfile==="__save_outcome_unknown__"||saving||loading||restore.dataset.saving==="true";
+ $("character-profile-refresh").disabled=saving||loading;
+ $("character-profile-refresh").textContent=loading?"Refreshing active profile…":dirty?"Discard edits & reload":"Reload active profile";
  if(saving)announceStatus("character-profile-status","Saving the submitted character profile snapshot. New edits remain unsaved and will be preserved.");
+ else if(loading)announceStatus("character-profile-status","Refreshing the canonical active character profile. Changes made while loading will remain as an unsaved draft.");
  else if(dirty)announceStatus("character-profile-status","Unsaved character profile edits. Save them before leaving, or reload and explicitly discard them.");
  return dirty;
 }
@@ -2948,30 +2950,43 @@ function updateCharacterProfileEditState(){
 });
 $("character-profile-save").disabled=true;
 async function refreshCharacterProfile({discard=false,preserveDraft=false}={}){
+ if(characterProfileRefreshInFlight||$("character-profile-save").dataset.saving==="true"){
+  announceStatus("character-profile-status","The active character profile is already being saved or refreshed. Wait for it to finish before reloading.");
+  return false;
+ }
+ const requestedEditorSnapshot=JSON.stringify(characterProfileValue());
  if(characterProfileIsDirty()&&!discard&&!preserveDraft){
   if(!await window.LocalCastUI.confirmAction("Discard the unsaved character profile edits and reload the active saved profile?"))return false;
+  if(JSON.stringify(characterProfileValue())!==requestedEditorSnapshot){
+   announceStatus("character-profile-status","The character editor changed while confirmation was open. Reload was cancelled; your newer edits were preserved.");
+   return false;
+  }
  }
+ characterProfileRefreshInFlight=true;updateCharacterProfileEditState();
  try{
   const result=await api("/api/v1/character/profile"),p=result&&result.profile;
   const listFields=["catchphrases","avoid_phrases","likes","dislikes","interests","boundaries"];
   if(!p||["name","short_description","description","backstory","voice_style","vocabulary"].some(key=>typeof p[key]!=="string")||listFields.some(key=>!Array.isArray(p[key])||p[key].some(value=>typeof value!=="string"))||!Array.isArray(p.examples)||p.examples.some(item=>!item||typeof item.user!=="string"||typeof item.character!=="string")||!Array.isArray(result.versions)||result.versions.some(item=>!item||typeof item.id!=="string"||typeof item.name!=="string"||typeof item.created_at!=="string"))throw new Error("The active character response has an invalid shape.");
+  const keepDraft=preserveDraft||JSON.stringify(characterProfileValue())!==requestedEditorSnapshot;
   const select=$("character-profile-versions"),previous=select.value,fragment=document.createDocumentFragment(),empty=document.createElement("option");empty.value="";empty.textContent=result.versions.length?"Previous versions":"No previous versions available yet";fragment.appendChild(empty);
   result.versions.forEach(item=>{const option=document.createElement("option");option.value=item.id;option.textContent=item.created_at+" · "+item.name;fragment.appendChild(option)});
   select.replaceChildren(fragment);if(result.versions.some(item=>item.id===previous))select.value=previous;
-  if(!preserveDraft){
+  if(!keepDraft){
    $("character-name").value=p.name;$("character-short").value=p.short_description;$("character-description").value=p.description;$("character-backstory").value=p.backstory;$("character-voice").value=p.voice_style;$("character-vocabulary").value=p.vocabulary;
    $("character-catchphrases").value=p.catchphrases.join("\n");$("character-avoid").value=p.avoid_phrases.join("\n");$("character-likes").value=p.likes.join("\n");$("character-dislikes").value=p.dislikes.join("\n");$("character-interests").value=p.interests.join("\n");$("character-boundaries").value=p.boundaries.join("\n");renderCharacterExamples(p.examples);
   }
   savedCharacterProfile=JSON.stringify(p);
-  if(!preserveDraft)$("character-profile-save").disabled=true;
-  announceStatus("character-profile-status",result.versions.length?"Active character loaded · "+result.versions.length+" previous version(s).":"Active character loaded. No previous versions are available yet; saving changes to this profile will preserve the current saved profile in version history.");await refreshNamedCharacters();return true;
+  announceStatus("character-profile-status",keepDraft
+   ?"The canonical active character profile and version history were refreshed. Your editor changes made during the request remain as an unsaved draft."
+   :result.versions.length?"Active character loaded · "+result.versions.length+" previous version(s).":"Active character loaded. No previous versions are available yet; saving changes to this profile will preserve the current saved profile in version history.");
+  await refreshNamedCharacters();return true;
  }catch(error){announceStatus("character-profile-status","Character profile unavailable: "+error.message+" The previous editor contents remain displayed.");return false}
- finally{updateCharacterProfileEditState()}
+ finally{characterProfileRefreshInFlight=false;updateCharacterProfileEditState()}
 }
 $("character-profile-versions").addEventListener("change",updateCharacterProfileEditState);
 $("character-profile-refresh").onclick=()=>refreshCharacterProfile();
 $("character-profile-save").onclick=async()=>{
- const button=$("character-profile-save");if(button.dataset.saving==="true")return;
+ const button=$("character-profile-save");if(button.dataset.saving==="true"||characterProfileRefreshInFlight)return;
  if(!savedCharacterProfile||savedCharacterProfile==="__save_outcome_unknown__"){announceStatus("character-profile-status","The saved character baseline is unavailable. Reload the active profile before saving; your current editor draft remains visible.");return}
  const profile=characterProfileValue(),submittedSnapshot=JSON.stringify(profile),expectedProfile=JSON.parse(savedCharacterProfile);
  const selectedCharacterId=$("character-library-select").value,expectedCharacterRevision=selectedCharacterId?namedCharacterRevisions.get(selectedCharacterId):null;
