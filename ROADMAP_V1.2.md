@@ -1539,3 +1539,6 @@
 
 
 > December 19, 2026 V1.2 mutation recovery follow-up: preserved the locally recorded submission state in inference-timeout and curiosity-card reset catch handlers by merging shared API metadata with logical OR. This closes a second-stage overwrite in the earlier fix: response-envelope validation errors are created outside `api()` and carry no `requestSubmitted` property, so a direct assignment could erase the already-known dispatched state. These validation failures now reliably trigger canonical read-back. Static source-flow review only; failure-injection/browser acceptance remains deferred.
+
+
+> December 19, 2026 V1.2 viewer-note save follow-up: after the server confirms a viewer-note save, the handler now checks the explicit boolean result from `refreshViewers({preserveDraft:true})`. A failed or superseded list refresh no longer silently leaves the workspace with a stale list after a success message; the UI preserves the confirmed save state and warns that the list may be stale, directing the operator to refresh before selecting or editing another viewer. The saved editor baseline and newer unsaved draft remain intact. Static source-flow review only; failure-injection/browser acceptance remains deferred.
