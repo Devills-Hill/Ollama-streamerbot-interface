@@ -1,3 +1,8 @@
+### December 19, 2026 — V1.2 runtime refresh and in-flight control lock
+
+- Closed the remaining runtime-control race: rendering a fresh runtime snapshot previously assigned Start/Stop disabled states directly, which could override the shared busy lock during the post-operation status refresh. Runtime rendering now delegates availability to the single busy-aware control-state renderer, preserving both the validated running/stopped state and the in-flight lock.
+- Static source review only; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ### December 19, 2026 — V1.2 runtime control readiness
 
 - Fixed a shared busy-state regression that could re-enable both Start and Stop after a runtime operation, overriding the actual running/stopped state. The controls now preserve the last validated runtime state when the operation busy flag clears.
