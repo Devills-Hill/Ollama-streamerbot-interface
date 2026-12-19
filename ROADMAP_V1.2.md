@@ -869,6 +869,7 @@
   - [x] Keep destructive confirmation visually separate from routine controls through the shared confirmation dialog, explicit Cancel/Continue actions and destructive styling.
 - [ ] Remove redundant headings, repeated descriptions, decorative clutter and unexplained icons.
 - [ ] Ensure controls have clear labels, descriptions, disabled states and feedback.
+  - [x] Static form-semantics audit: all 121 form controls have stable IDs and an accessible name source; all 66 user-facing form controls have explicit associated labels, while five hidden JSON textareas are internal state only. All 158 buttons declare `type`; the Streamer.bot WebSocket URL now advertises URL autocomplete, and the one-time generated dashboard token disables autocomplete and references its live status. Remaining disabled-state and per-editor feedback coverage stays open.
 - [ ] Keep dense technical information visually structured without overwhelming the default view.
 - [ ] Use confirmation and undo/recovery patterns for destructive or disruptive actions where feasible.
 
