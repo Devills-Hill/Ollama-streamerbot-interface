@@ -1,4 +1,7 @@
 ## December 20, 2026
+- Added shared operation tracking for viewer-profile discard confirmations. Viewer selection changes and saved-list refreshes now lock the editor while asynchronous discard prompts are open, prevent overlapping refreshes, and participate in shared navigation/browser-exit/import protection. Dashboard app cache key advanced to `20261220-160`. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
+## December 20, 2026
 - Added explicit operation tracking for the network allowlist's asynchronous discard confirmation. The editor remains locked and exposes `aria-busy` while the prompt is pending; overlapping refreshes and shared navigation/browser-exit transitions are blocked until the prompt resolves. Dashboard app cache key advanced to `20261220-159`. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
 
 ## December 20, 2026
