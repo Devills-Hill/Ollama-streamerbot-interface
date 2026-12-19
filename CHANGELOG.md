@@ -1,3 +1,8 @@
+## December 19, 2026 — V1.2 guarded-action allowlist empty state
+
+- Replaced the plain “No actions are allowlisted” message with a headed shared empty state that explains the safe setup sequence: refresh capability discovery, review an exact action ID, deliberately add it, and save the configuration.
+- The guidance reinforces that the allowlist remains empty by default and does not replace the master Actions permission or typed confirmation. No action execution or permission behaviour changed. Bumped the dashboard app.js cache key. Static source review only; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ## December 19, 2026 — V1.2 dynamic Streamer.bot control-group semantics
 
 - Replaced orphaned visible labels for the dynamically rendered Streamer.bot event-subscription controls and guarded-action allowlist with semantic headings. Their control containers now expose explicit group roles, accessible names and associated explanatory descriptions.
