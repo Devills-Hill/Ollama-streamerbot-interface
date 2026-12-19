@@ -15,9 +15,13 @@ function applyConfigurationMode(mode,{persist=true}={}){
    "streamerbot-event-settings":["Stream safeguards and proactive behaviour"],
    "system-hardware-and-inference-settings":["Hardware and inference allocation"],
    "system-backup-centre":["Automatic backup schedule"],
+   "viewer-profile-editor":["Viewer deletion target (Advanced privacy operation)"],
   };
   const hidesEntireWorkspace=activePanel.dataset.configAdvanced==="true";
   const hiddenDraftLabels=hidesEntireWorkspace?pending:pending.filter(item=>(advancedOnlyDrafts[activePanel.id]||[]).includes(item));
+  // The viewer deletion ID is a draft for a destructive Advanced-only action,
+  // not part of the ordinary viewer-notes editor tracked above.
+  if(activePanel.id==="viewer-profile-editor"&&$("viewer-delete-id")?.value.trim())hiddenDraftLabels.push("Viewer deletion target (Advanced privacy operation)");
   const relevantDrafts=hiddenDraftLabels.filter(item=>activePanel.id==="prompt-laboratory"||item!=="Prompt laboratory");
   const hasAdvancedControls=hidesEntireWorkspace||Boolean(advancedOnlyDrafts[activePanel.id]);
   const inProgress=hasAdvancedControls&&pending.some(item=>item.startsWith("An editor save, refresh, preview, import or system operation"));
