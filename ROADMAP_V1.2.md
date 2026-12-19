@@ -861,6 +861,7 @@
 - [ ] Use confirmation and undo/recovery patterns for destructive or disruptive actions where feasible.
 
 ## 10. Responsive design and accessibility
+  - [x] Added forced-colors/high-contrast treatments for workspace boundaries, controls, disabled states, keyboard focus, active navigation and semantic status badges; textual status markers supplement colour. Browser/OS high-contrast acceptance remains deferred.
 
 - [ ] Audit all workspaces at desktop, tablet and phone widths.
 - [ ] Ensure navigation, tables, forms, charts, dialogs and search remain usable on small screens.
