@@ -2446,7 +2446,18 @@ class Handler(BaseHTTPRequestHandler):
                         DATA_DIR, payload["networks"], self.client_address[0], payload["confirmation"],
                     )
                 append_audit_event("network_allowlist_updated", {"entry_count": len(networks)})
-                self.send_json(200, {"networks": networks, "client_ip": self.client_address[0]})
+                self.send_json(200, {
+                    "networks": networks,
+                    "client_ip": self.client_address[0],
+                    "apply_info": {
+                        "network_allowlist": {
+                            "mode": "next_request",
+                            "description": "The updated network allowlist is enforced on subsequent dashboard requests. The current save request has already passed authentication; a client excluded by the new list may lose access on its next request.",
+                        }
+                    },
+                    "restart_required": [],
+                    "restart_dependency_services": {},
+                })
                 return
             if self.path == "/api/v1/security/token/rotate":
                 if not isinstance(payload, dict) or set(payload) != {"confirmation"} or payload["confirmation"] != "ROTATE DASHBOARD TOKEN":
