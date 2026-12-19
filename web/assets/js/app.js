@@ -1800,8 +1800,8 @@ $("save-streamerbot-event-settings").onclick=async()=>{
    event_reaction_cooldowns_json:snapshot["event-reaction-cooldowns-json"]
   };
   if(!savedStreamEventExpectedValues)throw new Error("The saved event-settings baseline is unavailable. Refresh settings before saving.");
-  saveRequestSubmitted=true;
   const result=await api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes,reset_keys:[],expected_values:savedStreamEventExpectedValues})});
+  saveRequestSubmitted=true;
   if(!result||result.saved!==true||!Array.isArray(result.changed_keys)||JSON.stringify([...result.changed_keys].sort())!==JSON.stringify(Object.keys(changes).sort()))throw new Error("The server did not confirm the exact event subscription and reaction settings submitted.");
   const previousSnapshot=JSON.parse(savedStreamEventSettings);
   const changedEditorKeys=Object.keys(snapshot).filter(key=>snapshot[key]!==previousSnapshot[key]);
@@ -1816,6 +1816,7 @@ $("save-streamerbot-event-settings").onclick=async()=>{
   const newerEventEdits=currentStreamEventSettings()!==submitted;
   updateStreamEventSaveState("Event settings saved. "+(applyNotes.length?applyNotes.join(" "):"No apply timing changed.")+(newerEventEdits?" Newer edits remain unsaved; review and save them separately.":""));
  }catch(error){
+  saveRequestSubmitted=saveRequestSubmitted||error.requestSubmitted===true;
   if(saveRequestSubmitted){
    try{
     const response=await api("/api/v1/settings"),settings=response&&response.settings;
@@ -1849,8 +1850,8 @@ $("save-stream-behaviour").onclick=async()=>{
  let saveRequestSubmitted=false;
  try{
   if(!savedStreamBehaviourExpectedValues)throw new Error("The saved stream-behaviour baseline is unavailable. Refresh settings before saving.");
-  saveRequestSubmitted=true;
   const result=await api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes:snapshot,reset_keys:[],expected_values:savedStreamBehaviourExpectedValues})});
+  saveRequestSubmitted=true;
   if(!result||result.saved!==true||!Array.isArray(result.changed_keys)||JSON.stringify([...result.changed_keys].sort())!==JSON.stringify(Object.keys(snapshot).sort()))throw new Error("The server did not confirm the exact stream safeguard and proactive settings submitted.");
   const previousSnapshot=JSON.parse(savedStreamBehaviourSettings);
   const changedBehaviourKeys=Object.keys(snapshot).filter(key=>snapshot[key]!==previousSnapshot[key]);
@@ -1863,6 +1864,7 @@ $("save-stream-behaviour").onclick=async()=>{
   const newerBehaviourEdits=currentStreamBehaviourSettings()!==submitted;
   updateStreamBehaviourSaveState("Stream safeguards and proactive limits saved. "+(applyNotes.length?applyNotes.join(" "):"No apply timing changed.")+(newerBehaviourEdits?" Newer edits remain unsaved; review and save them separately." : ""));
  }catch(error){
+  saveRequestSubmitted=saveRequestSubmitted||error.requestSubmitted===true;
   if(saveRequestSubmitted){
    try{
     const response=await api("/api/v1/settings"),settings=response&&response.settings;
@@ -1889,8 +1891,8 @@ $("save-connection-settings").onclick=async()=>{
  let saveRequestSubmitted=false;
  try{
   if(!savedStreamerBotConnectionExpectedValues)throw new Error("The saved Streamer.bot connection baseline is unavailable. Refresh settings before saving.");
-  saveRequestSubmitted=true;
   const result=await api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes,reset_keys:[],expected_values:savedStreamerBotConnectionExpectedValues})});
+  saveRequestSubmitted=true;
   const expectedKeys=Object.keys(changes).sort();
   if(!result||result.saved!==true||!Array.isArray(result.changed_keys)||JSON.stringify([...result.changed_keys].sort())!==JSON.stringify(expectedKeys))throw new Error("The server did not confirm the exact Streamer.bot connection settings submitted.");
   const newerEdits=currentStreamerBotConnectionState()!==submittedState;
@@ -1901,6 +1903,7 @@ $("save-connection-settings").onclick=async()=>{
   announceStatus("connection-settings-status","Streamer.bot connection settings saved. The runtime will use them on its next connection/reconnect."+(newerEdits?" Changes made while the save was in progress remain unsaved; review the editor and save again when ready." :""));
   void refresh();
  }catch(error){
+  saveRequestSubmitted=saveRequestSubmitted||error.requestSubmitted===true;
   if(saveRequestSubmitted){
    try{
     const latest=await api("/api/v1/settings");
@@ -1980,8 +1983,8 @@ $("save").onclick=async()=>{
    num_predict:savedPersonalityEditor["num-predict"],context_messages:savedPersonalityEditor["context-messages"],
    max_pending_replies:savedPersonalityEditor["max-pending-replies"]
   };
-  saveRequestSubmitted=true;
   const result=await api("/api/v1/settings",{method:"POST",body:JSON.stringify({...payload,expected_values})});
+  saveRequestSubmitted=true;
   if(!result||result.saved!==true||!result.settings||!Object.entries(payload).every(([key,value])=>result.settings[key]===value))throw new Error("The server did not confirm every submitted personality and response setting.");
   savedPersonalityEditor=snapshot;
   const newerEdits=JSON.stringify(readPersonalityEditor())!==JSON.stringify(snapshot);
@@ -2187,7 +2190,8 @@ async function refreshConfigurationOverview(){
   renderConfigurationOverview();
   announceStatus("configuration-overview-status","Overview refreshed.");
   return true;
- }catch(error){announceStatus("configuration-overview-status","Could not load configuration overview: "+error.message+" The previous overview remains displayed.");return false}finally{panel?.setAttribute("aria-busy","false");if(button)button.disabled=false}
+ }catch(error){
+  saveRequestSubmitted=saveRequestSubmitted||error.requestSubmitted===true;announceStatus("configuration-overview-status","Could not load configuration overview: "+error.message+" The previous overview remains displayed.");return false}finally{panel?.setAttribute("aria-busy","false");if(button)button.disabled=false}
 }
 $("configuration-overview-refresh").onclick=refreshConfigurationOverview;
 async function refreshAdvancedSettings({allowPending=false}={}){
