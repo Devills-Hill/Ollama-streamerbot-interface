@@ -1027,7 +1027,7 @@
   - [x] The Advanced stream-safeguards editor now programmatically associates the stable-event-ID deduplication explanation with both the enable checkbox and the deduplication-window input. Keyboard and assistive-technology users receive the same qualification and longer-window warning as visual users; no event filtering behaviour or defaults changed.
   - [x] The application network allowlist editor now exposes persistent, screen-reader-associated field guidance for CIDR line format, empty-list behaviour, the required current TCP peer, reverse-proxy address semantics and recovery-path precautions. This supplements the expanded policy guidance without changing allowlist validation or access enforcement.
   - [x] Advanced response-generation controls now expose persistent, screen-reader-associated help for temperature, Top P, Top K, repeat penalty, model-suitability context and maximum reply tokens. The descriptions distinguish suitability targets from live llama.cpp allocation and explain practical tuning trade-offs.
-- [x] Replace raw key-derived labels with human-readable names for all 48 supported settings in the Advanced inventory while retaining exact keys in the card detail for reference.
+- [x] Replace raw key-derived labels with human-readable names for all 49 supported settings in the Advanced inventory while retaining exact keys in the card detail for reference.
 - [ ] Add recommended defaults and explain what they optimise for; never imply recommendations are universal.
   - [x] Viewer-memory retention now includes privacy-oriented starting guidance: choose the shortest inactivity period that fits the channel’s return cycle; 30–90 days is presented only as a practical active-channel example, while 0 is explicitly indefinite retention. The help distinguishes viewer-profile/context expiry from separately retained timeline/digests, Twitch chat history and analytics.
   - [x] Added explicitly non-universal, conservative starting-point guidance for stream safeguards/proactive limits, guarded Streamer.bot actions and central outbound permissions. Guidance favours low interruption, disabled-by-default external actions and incremental opt-in, while explaining trade-offs and dependencies.
@@ -1212,7 +1212,7 @@
 - [x] Search by human-readable label, technical key, available synonyms and contextual help text.
 - [x] Show the owning page/category for every result.
 - [x] Route search results directly to the canonical editor and focus the relevant control where practical.
-- [x] Exclude hidden/disabled controls and deduplicate search results by control identity. The supported-settings reference is reconciled to the backend's exact 48-key schema, and navigation/owner audits found no stale destinations or duplicate IDs.
+- [x] Exclude hidden/disabled controls and deduplicate search results by control identity. The supported-settings reference is reconciled to the backend's exact 49-key schema, and navigation/owner audits found no stale destinations or duplicate IDs.
 - [x] Implement keyboard navigation, clear focus states, screen-reader semantics and sensible empty/no-result states; accessibility acceptance remains deferred.
 - [x] Use one shared settings-search component and result index across desktop and mobile layouts, with the same filtering, ranking, keyboard navigation, advanced-mode visibility rules and result activation.
 
