@@ -1782,7 +1782,12 @@ $("viewer-save").onclick=async()=>{
     updateViewerEditorState();
     const matches=canonical.snapshot===submittedCanonicalSnapshot;
     announceStatus("viewer-editor-status",error.status===409?"This viewer's saved notes changed in another editor. The latest canonical record was reloaded; your draft was preserved for review.":"Viewer-note save response was unconfirmed: "+error.message+" Canonical saved notes were reloaded. "+(matches?"The saved record matches the submitted snapshot.":"The saved record differs from the submitted snapshot; your editor draft was preserved for review before retrying."));
-    await refreshViewers({preserveDraft:true});
+    try{
+     const viewerListRefreshed=await refreshViewers({preserveDraft:true});
+     if(!viewerListRefreshed)announceStatus("viewer-editor-status","Canonical viewer-note read-back completed, but the viewer list could not be refreshed. The saved record was reconciled; refresh the list before selecting or editing another viewer.");
+    }catch(refreshError){
+     announceStatus("viewer-editor-status","Canonical viewer-note read-back completed, but refreshing the viewer list failed: "+refreshError.message+" The saved record was reconciled; refresh the list before selecting or editing another viewer.");
+    }
    }catch(readError){
     savedViewerEditorState=null;
     updateViewerEditorState("Viewer-note save outcome unknown — refresh saved viewer notes before retrying.");
