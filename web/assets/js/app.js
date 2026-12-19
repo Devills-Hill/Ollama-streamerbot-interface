@@ -1489,6 +1489,7 @@ async function updateDigestItem(userId,index,action,content,expectedItem){
   if(await refreshViewerDigests({afterMutation:true}))announceStatus("digest-status","Viewer-digest change was confirmed and the refreshed digest list is current.");
   else announceStatus("digest-status","Viewer-digest change was confirmed by the server, but the digest list could not be refreshed. Refresh the list before making another change.");
  }catch(e){
+  mutationRequestSubmitted=e.requestSubmitted===true;
   if(e.status===409){
    const refreshed=await refreshViewerDigests({afterMutation:true});
    announceStatus("digest-status","This excerpt changed after it was loaded. The stale action was rejected; "+(refreshed?"the latest digest is displayed. Review the excerpt before trying again.":"the digest could not be refreshed. Refresh before making another change."));
@@ -3816,7 +3817,6 @@ async function refreshEmergencyStop({afterMutation=false}={}){
   $("emergency-stop-help").textContent=emergencyStopEnabled?"The stop is persisted in the application data volume and survives reconnects, runtime restarts and configuration changes.":"Emergency stop is not active.";
   return true;
  }catch(error){
-   mutationRequestSubmitted=error.requestSubmitted===true;
   emergencyStopBaseline=null;
   announceStatus("emergency-stop-status","Status unavailable: "+error.message+" The previous emergency-stop state remains displayed but cannot be changed until Refresh status succeeds.");
   return false
@@ -3836,7 +3836,7 @@ $("emergency-stop-toggle").onclick=async()=>{
   if(!await window.LocalCastUI.confirmAction(enabled?"Immediately block all outbound messages and external actions?":"Clearing the stop re-enables normal outbound permissions for future events. Continue?"))return;
   const typed=window.prompt("Type "+phrase+" to confirm.");
   if(typed!==phrase){$("emergency-stop-help").textContent="No change made; confirmation did not match.";return}
-  mutationRequestSubmitted=true;
+  
   const result=await api("/api/v1/emergency-stop",{method:"POST",body:JSON.stringify({enabled,expected_enabled:expectedEnabled,confirmation:phrase})});
   if(!result||!result.emergency_stop||typeof result.emergency_stop.enabled!=="boolean"||result.emergency_stop.enabled!==enabled)throw new Error("The server did not confirm the requested emergency-stop state.");
   emergencyStopEnabled=result.emergency_stop.enabled;
@@ -3845,6 +3845,7 @@ $("emergency-stop-toggle").onclick=async()=>{
   $("emergency-stop-help").textContent=enabled?"Emergency stop is active. Queued work was discarded; pending external effects are blocked.":"Emergency stop cleared. No queued messages were replayed.";
   await refreshEmergencyStop({afterMutation:true});
  }catch(error){
+  mutationRequestSubmitted=error.requestSubmitted===true;
   if(!mutationRequestSubmitted){
    $("emergency-stop-help").textContent="Emergency-stop change was not submitted: "+error.message+" No state change was requested.";
   }else{
@@ -4120,7 +4121,7 @@ $("backup-create").onclick=async()=>{
  let requestSubmitted=false;
  announceStatus("backup-status","Creating and verifying backup…");
  try{
-  requestSubmitted=true;
+  
   const result=await api("/api/v1/backups",{method:"POST",body:"{}"});
   if(!result?.backup||typeof result.backup.filename!=="string"||!result.backup.filename)throw new Error("The server did not confirm the verified backup filename.");
   const inventoryRefreshed=await refreshBackups({afterMutation:true});
