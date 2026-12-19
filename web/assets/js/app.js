@@ -3760,9 +3760,14 @@ $("profile-apply").onclick=async()=>{
    const affectedServices=Object.entries(dependencyMap||{}).map(([key,service])=>key+" → "+service);
    const restartGuidance=restartKeys.length?" Restart-required settings: "+restartKeys.join(", ")+".":" No restart-required settings were reported.";
    const serviceGuidance=affectedServices.length?" Affected services (not restarted): "+affectedServices.join(", ")+".":" No dependent service restart was reported.";
-   announceStatus("profiles-status","Profile values are now saved as the desired configuration. Running services were not restarted."+restartGuidance+serviceGuidance+(profileEditorDirty()?" Your separate unsaved name/JSON draft remains in the editor.":""));
-  await refreshProfiles({preserveDraft:true});
-  void refreshConfigurationOverview().catch(error=>console.warn("Configuration overview refresh failed after profile apply:",error));
+   const postApplyRefreshes=[
+    ["Saved profile inventory",()=>refreshProfiles({preserveDraft:true})],
+    ["Configuration overview",()=>refreshConfigurationOverview()],
+    ["Runtime status",()=>refreshRuntime()]
+   ];
+   const postApplyResults=await Promise.allSettled(postApplyRefreshes.map(([,refresh])=>Promise.resolve().then(refresh)));
+   const postApplyFailures=postApplyRefreshes.filter(([,],index)=>postApplyResults[index].status!=="fulfilled"||postApplyResults[index].value!==true).map(([label])=>label);
+   announceStatus("profiles-status","Profile values are now saved as the desired configuration. Running services were not restarted."+restartGuidance+serviceGuidance+(postApplyFailures.length?" Follow-up read-back is incomplete for: "+postApplyFailures.join(", ")+". Refresh those views before relying on their displayed state.":" Saved profile inventory, configuration overview and runtime status were refreshed.")+(profileEditorDirty()?" Your separate unsaved name/JSON draft remains in the editor.":""));
  }catch(error){
   applyRequestSubmitted=applyRequestSubmitted||error.requestSubmitted===true;
   if(!applyRequestSubmitted){
