@@ -3829,7 +3829,7 @@ async function refreshBackups(options={}){
     }catch(error){announceStatus("backup-status","Inspection failed: "+error.message)}
     finally{setBackupInspectInFlight(false)}
    };
-   const restore=document.createElement("button");restore.className="secondary";restore.textContent="Restore…";restore.title="Restore application data from backup "+item.filename+"; requires confirmation";restore.setAttribute("aria-label","Restore application data from backup "+item.filename);restore.dataset.backupRestore="true";restore.disabled=backupRestoreInFlight;
+   const restore=document.createElement("button");restore.className="secondary";restore.textContent="Restore…";restore.title="Restore application data from backup "+item.filename+"; requires confirmation";restore.setAttribute("aria-label","Restore application data from backup "+item.filename);restore.dataset.backupRestore="true";restore.dataset.configAdvanced="true";restore.hidden=document.documentElement.dataset.configurationMode!=="advanced";restore.disabled=backupRestoreInFlight;
    restore.onclick=async()=>{
     if(backupRestoreInFlight||backupCreateInFlight){announceStatus("backup-status","Another backup operation is already in progress.");return}
     let restoreRequestStarted=false;
