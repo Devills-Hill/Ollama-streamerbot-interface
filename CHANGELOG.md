@@ -1,3 +1,10 @@
+## Unreleased — v1.2 mode-aware workspace search
+
+- Workspace-level settings search now excludes nested Advanced-only content while Basic mode is active. This prevents a panel result matched only by specialist content from appearing as a Basic result without a mode-change disclosure.
+- Individual Advanced-only controls remain searchable in Basic mode and retain the explicit Advanced-view indicator and canonical navigation behaviour. Updated the settings-search asset cache key.
+- Updated the V1.2 Basic/Advanced curation roadmap. Nested-control safe-default review and wider editor curation remain open.
+- No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ## Unreleased — v1.2 Advanced-only search result disclosure
 
 - Global settings search now labels results owned by Advanced-only panels or nested Advanced-only groups before selection, explicitly warning that opening the result switches the presentation to Advanced. The existing canonical navigation, focus, and control-reveal path is unchanged; Basic/Advanced mode remains presentation-only and no setting values are modified.
