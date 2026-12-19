@@ -19,7 +19,8 @@ function applyConfigurationMode(mode,{persist=true}={}){
   const hidesEntireWorkspace=activePanel.dataset.configAdvanced==="true";
   const hiddenDraftLabels=hidesEntireWorkspace?pending:pending.filter(item=>(advancedOnlyDrafts[activePanel.id]||[]).includes(item));
   const relevantDrafts=hiddenDraftLabels.filter(item=>activePanel.id==="prompt-laboratory"||item!=="Prompt laboratory");
-  const inProgress=relevantDrafts.some(item=>item.startsWith("An editor save, refresh, preview, import or system operation"));
+  const hasAdvancedControls=hidesEntireWorkspace||Boolean(advancedOnlyDrafts[activePanel.id]);
+  const inProgress=hasAdvancedControls&&pending.some(item=>item.startsWith("An editor save, refresh, preview, import or system operation"));
   if(inProgress){window.alert("Wait for the current save, refresh, preview, import or system operation in this Advanced workspace to finish before switching to Basic mode.");return false}
   const signature=activePanel.id+":"+relevantDrafts.join("|");
   if(relevantDrafts.length&&signature!==acknowledgedNavigationDraftSignature){
