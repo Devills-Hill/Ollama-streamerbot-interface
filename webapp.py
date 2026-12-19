@@ -1780,8 +1780,14 @@ def llama_check() -> dict:
         response = requests.get(LLAMA_URL + "/models", timeout=2)
         response.raise_for_status()
         payload = response.json()
+        model_data = payload.get("data") if isinstance(payload, dict) else None
+        if not isinstance(model_data, list):
+            return {
+                "connected": False, "reachable": True, "state": "degraded",
+                "models": [], "detail": "llama.cpp returned an unexpected model-inventory response; readiness could not be confirmed.",
+            }
         models = [
-            item.get("id", "") for item in payload.get("data", [])
+            item.get("id", "") for item in model_data
             if isinstance(item, dict) and isinstance(item.get("id"), str) and item.get("id")
         ]
         if not models:
