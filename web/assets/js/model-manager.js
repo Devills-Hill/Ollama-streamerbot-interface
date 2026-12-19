@@ -254,7 +254,7 @@ async function refreshPartialDownloads(){
     row.append(detail,remove);root.appendChild(row);
    });
   }
-  return true;
+  return result.partials.map(item=>item.path);
  }catch(error){
   if(requestId===partialDownloadsRequestId){
    if(status)status.textContent="Could not load recovery inventory: "+error.message+" The previous inventory has been retained.";
@@ -277,8 +277,16 @@ async function cleanupPartialDownload(path){
   const result=await api("/api/v1/models/partials/cleanup",{method:"POST",body:JSON.stringify({path,confirmation})});
   if(!result||result.removed!==true||result.path!==path)throw new Error("The server did not confirm removal of the exact partial path.");
   status.textContent="Removed "+path+" ("+formatModelBytes(result.size_bytes)+"). Refreshing inventory…";
-  await refreshPartialDownloads();
- }catch(error){status.textContent="Partial cleanup was not confirmed: "+error.message+" No other files were targeted."}
+  const paths=await refreshPartialDownloads();
+  if(!Array.isArray(paths))status.textContent="Removal of "+path+" was confirmed, but the recovery inventory could not be refreshed. Refresh before further cleanup.";
+ }catch(error){
+  if(error.requestSubmitted!==true){status.textContent="Partial cleanup was not submitted: "+error.message+" No partial file was changed by this request.";return}
+  status.textContent="Partial cleanup was submitted but its acknowledgement was not confirmed. Refreshing the recovery inventory before advising a retry…";
+  const paths=await refreshPartialDownloads();
+  if(!Array.isArray(paths)){status.textContent="The cleanup outcome for "+path+" remains unknown: "+error.message+" The recovery inventory could not be verified. Do not retry until a successful refresh."}
+  else if(paths.includes(path)){status.textContent="Cleanup was submitted but the refreshed inventory still contains "+path+". Inspect the entry before retrying."}
+  else{status.textContent="Cleanup acknowledgement was not confirmed, but the refreshed inventory no longer contains "+path+". The partial is absent from the current eligible cleanup inventory."}
+ }
  finally{partialDownloadsBusy=false;if(button)button.disabled=false}
 }
 function renderModelSelectionBusy(){
