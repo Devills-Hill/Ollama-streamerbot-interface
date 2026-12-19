@@ -388,7 +388,7 @@ def setting_user_help_info(key: str) -> dict:
         "inference": {"inference_timeout", "temperature", "top_p", "top_k", "repeat_penalty", "num_predict", "context_messages", "num_ctx", "model"},
         "personality": {"custom_instructions", "consent_prompts_enabled", "personality_state", "personality_preset", "personality_intensity", "trait_curiosity", "trait_humour", "trait_enthusiasm", "trait_sarcasm", "trait_friendliness", "trait_eccentricity", "response_length", "humour_level"},
         "proactive": {"proactive_quiet_period_seconds", "proactive_cooldown_seconds", "proactive_max_per_hour"},
-        "connections": {"bot_login", "stream_url", "send_platform", "obs_websocket_host", "obs_websocket_port"},
+        "connections": {"bot_login", "stream_url", "obs_websocket_host", "obs_websocket_port"},
     }
     help_text = {
         "privacy": ("Changes what local usage or viewer information is retained. Viewer-memory retention affects stored profile lifetime; analytics is opt-in and does not retroactively erase existing records.", "Change this when enabling/disabling a privacy feature or shortening the period for which viewer information is retained."),
@@ -400,16 +400,6 @@ def setting_user_help_info(key: str) -> dict:
         "connections": ("Changes which account or service the application connects to and where connection checks are sent. Incorrect values can prevent the related integration from connecting.", "Change this when moving to a different bot account, Streamer.bot host or OBS WebSocket endpoint."),
         "output": ("Selects the platform used for outgoing chat messages. A mismatched platform can prevent replies from being delivered to the intended destination.", "Change this when the companion should send replies through a different configured chat platform."),
     }
-    classified_help_keys = set().union(*groups.values())
-    if classified_help_keys != set(SAFE_SETTINGS):
-        missing = sorted(set(SAFE_SETTINGS) - classified_help_keys)
-        unsupported = sorted(classified_help_keys - set(SAFE_SETTINGS))
-        raise RuntimeError(
-            "Setting impact/help metadata must cover SAFE_SETTINGS exactly; "
-            f"unclassified={missing}, unsupported={unsupported}"
-        )
-    if set(groups) != set(help_text) or set(groups) != set(recommendations):
-        raise RuntimeError("Every setting help category must define impact, example and recommendation text.")
     group = next((name for name, keys in groups.items() if key in keys), None)
     impact, example = help_text.get(group, ("Changes the related application behaviour. Keep the current value unless you have a specific operational reason to adjust it.", "Change this when the behaviour described above does not match the way you want the companion to operate."))
     recommendations = {
@@ -422,6 +412,25 @@ def setting_user_help_info(key: str) -> dict:
         "connections": "Use the known-good local/service endpoint and existing bot identity; change connection values only when the actual host or account changes.",
         "output": "Keep the existing configured output platform unless you have verified that the runtime and destination use another platform.",
     }
+    category_memberships = {}
+    for category, keys in groups.items():
+        for setting_key in keys:
+            category_memberships.setdefault(setting_key, []).append(category)
+    overlaps = {
+        setting_key: sorted(categories)
+        for setting_key, categories in category_memberships.items()
+        if len(categories) > 1
+    }
+    classified_help_keys = set(category_memberships)
+    if classified_help_keys != set(SAFE_SETTINGS) or overlaps:
+        missing = sorted(set(SAFE_SETTINGS) - classified_help_keys)
+        unsupported = sorted(classified_help_keys - set(SAFE_SETTINGS))
+        raise RuntimeError(
+            "Setting impact/help metadata must cover SAFE_SETTINGS exactly with no overlapping categories; "
+            f"unclassified={missing}, unsupported={unsupported}, overlapping={overlaps}"
+        )
+    if set(groups) != set(help_text) or set(groups) != set(recommendations):
+        raise RuntimeError("Every setting help category must define impact, example and recommendation text.")
     recommendation = recommendations.get(group, "Keep the current value unless you have a specific reason to change it; compare the effect against the runtime default before applying.")
     return {"impact": impact, "example": example, "recommendation": recommendation}
 
