@@ -1,3 +1,11 @@
+## 2026-12-19 — V1.2 viewer-memory deletion curation
+
+- Kept viewer profile editing and read-only fact/provenance inspection in Basic mode.
+- Moved the owner profile/memory deletion ID field and action into Advanced mode as a destructive privacy operation.
+- Added Basic and Advanced explanations clarifying that separately retained conversation timeline and digest history are not necessarily removed by this action.
+- Preserved the existing deletion handler, backend deletion scope, confirmation and privacy safeguards; no viewer data was changed by mode switching.
+- Static source review only; deletion-scope and multi-viewer acceptance remain deferred.
+
 ## 2026-12-19 — V1.2 saved-profile deletion curation
 
 - Kept saved-profile creation, editing, duplication, import/export and browsing available in Basic mode.
