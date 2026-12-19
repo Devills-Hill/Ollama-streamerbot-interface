@@ -1,3 +1,7 @@
+## December 19, 2026 — V1.2 context and queue starting guidance
+
+- Added expandable, contextual guidance beside conversation context, maximum pending replies and temporary stream-topic memory. The existing defaults (20 messages, 25 queued replies and 12 topics) are explained as workload-dependent starting points, including the trade-offs they favour and when to adjust them. The copy explicitly avoids treating the values as universal and does not change saved defaults, validation or runtime behaviour. Dashboard asset cache key advanced to `20261219-75`. Static source review only; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ## December 19, 2026 — V1.2 analytics deletion report invalidation
 
 - After the analytics API confirms history deletion, the dashboard now immediately clears the previously loaded aggregate totals and daily detail and invalidates the report object used by CSV export before attempting the follow-up refresh. If the refresh fails, deleted data is no longer displayed or exportable as if it were current. When the deletion response is uncertain, the existing report remains available pending reconciliation rather than assuming deletion succeeded. No backend deletion semantics changed. Dashboard asset cache key advanced to `20261219-74`. Static source review only; no tests, builds, browser checks, deployments or GitHub Actions were run.
