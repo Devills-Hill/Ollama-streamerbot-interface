@@ -1536,3 +1536,6 @@
 
 
 > December 19, 2026 V1.2 mutation acknowledgement recovery: inference-timeout saves and curiosity-card resets now record request submission immediately after dispatch and before awaiting the response. A malformed success payload or other post-response validation failure therefore enters canonical saved-value read-back instead of being misreported as definitely unsubmitted. Existing conflict handling and draft preservation remain intact. Static source-flow review only; failure-injection/browser acceptance remains deferred.
+
+
+> December 19, 2026 V1.2 mutation recovery follow-up: preserved the locally recorded submission state in inference-timeout and curiosity-card reset catch handlers by merging shared API metadata with logical OR. This closes a second-stage overwrite in the earlier fix: response-envelope validation errors are created outside `api()` and carry no `requestSubmitted` property, so a direct assignment could erase the already-known dispatched state. These validation failures now reliably trigger canonical read-back. Static source-flow review only; failure-injection/browser acceptance remains deferred.
