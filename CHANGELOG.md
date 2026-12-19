@@ -1,3 +1,7 @@
+## Unreleased — v1.2 workspace navigation focus management
+
+- Successful workspace navigation now moves focus to the destination heading, including the shared System heading, improving keyboard and settings-search context after panels change. Initial page restoration does not steal focus. Screen-reader and browser acceptance remain deferred.
+
 ## Unreleased — v1.2 touch-target ergonomics
 
 - Added coarse-pointer-specific 44px minimum targets for buttons, tabs, disclosure summaries and form controls, plus larger checkbox/radio controls and aligned labels. Desktop pointer sizing is unchanged; device/browser acceptance remains deferred.
