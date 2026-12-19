@@ -61,14 +61,14 @@ function settingApplyLabel(key){
 
 let mutationFeedbackSequence=0;
 async function api(path,options={}){
- const {timeoutMs=15000,...requestOptions}=options;const mutationMethod=String(requestOptions.method||"GET").toUpperCase();const isMutation=["POST","PUT","PATCH","DELETE"].includes(mutationMethod);const feedbackSequence=isMutation?++mutationFeedbackSequence:0;const feedbackNode=isMutation?$("setting-apply-feedback"):null;if(feedbackNode){feedbackNode.textContent="Submitting change… Waiting for the backend to confirm the result.";feedbackNode.hidden=false}const controller=new AbortController();const timeout=window.setTimeout(()=>controller.abort(),timeoutMs);let requestSubmitted=false;
+ const {timeoutMs=15000,feedback=true,...requestOptions}=options;const mutationMethod=String(requestOptions.method||"GET").toUpperCase();const isMutation=["POST","PUT","PATCH","DELETE"].includes(mutationMethod);const trackMutationFeedback=isMutation&&feedback!==false;const feedbackSequence=trackMutationFeedback?++mutationFeedbackSequence:0;const feedbackNode=trackMutationFeedback?$("setting-apply-feedback"):null;if(feedbackNode){feedbackNode.textContent="Submitting change… Waiting for the backend to confirm the result.";feedbackNode.hidden=false}const controller=new AbortController();const timeout=window.setTimeout(()=>controller.abort(),timeoutMs);let requestSubmitted=false;
  try{
   const pendingRequest=fetch(path,{...requestOptions,signal:controller.signal,headers:{...(accessToken?{"Authorization":"Bearer "+accessToken}:{}),"Content-Type":"application/json",...(options.headers||{})}});
   requestSubmitted=true;
   const response=await pendingRequest;
   let data={};try{data=await response.json()}catch{if(!response.ok){const error=new Error("Server returned HTTP "+response.status+" without a readable error response.");error.status=response.status;throw error}throw new Error("Server returned an invalid response. Check the backend container logs.")}
   if(!response.ok){const error=new Error(data.error||("HTTP "+response.status+" "+response.statusText));error.status=response.status;error.responseData=data;throw error}
-  if(isMutation&&feedbackNode&&feedbackSequence===mutationFeedbackSequence){
+  if(trackMutationFeedback&&feedbackNode&&feedbackSequence===mutationFeedbackSequence){
    if(data&&data.apply_info&&typeof data.apply_info==="object"&&!Array.isArray(data.apply_info)){
     const feedback=feedbackNode;
     const entries=Object.entries(data.apply_info).filter(([key,info])=>typeof key==="string"&&info&&typeof info==="object"&&typeof info.description==="string");
@@ -1853,7 +1853,7 @@ $("preview").onclick=async()=>{
  personalityPreviewBusy=true;button.disabled=true;button.setAttribute("aria-busy","true");updatePersonalityEditorState();
  $("preview-output").textContent="Generating a preview with the current editor values. Settings will not be saved.";
  try{
-  const result=await api("/api/v1/personality/preview",{method:"POST",body:JSON.stringify({message:$("preview-message").value,overrides})});
+  const result=await api("/api/v1/personality/preview",{feedback:false,method:"POST",body:JSON.stringify({message:$("preview-message").value,overrides})});
   $("preview-output").textContent=result.preview+"\n\nModel: "+result.model+"\n\nPreview only — settings were not saved.";
  }catch(error){$("preview-output").textContent="Preview failed: "+error.message}
  finally{personalityPreviewBusy=false;button.disabled=false;button.removeAttribute("aria-busy");updatePersonalityEditorState()}
@@ -2230,7 +2230,7 @@ $("obs-config-test").onclick=async()=>{
  announceStatus("obs-config-status","Connecting to OBS WebSocket and requesting stream status…");
  try{
   const payload={host,port};if(password!=="")payload.password=password;
-  const result=await api("/api/v1/obs/test",{method:"POST",body:JSON.stringify(payload)});
+  const result=await api("/api/v1/obs/test",{feedback:false,method:"POST",body:JSON.stringify(payload)});
   if(!result||typeof result.stream_state!=="string")throw new Error("The OBS test response could not be verified.");
   announceStatus("obs-config-status","OBS WebSocket connected successfully · stream is "+result.stream_state+". The test did not change OBS or stream state. "+(updateObsConfigEditState()?"Unsaved editor changes remain; save them separately.":""));
  }catch(error){announceStatus("obs-config-status","OBS connection failed: "+error.message+(updateObsConfigEditState()?" Unsaved editor changes remain.":""))}
@@ -2294,7 +2294,7 @@ function setConfigurationImportBusy(busy){
 }
 async function previewConfigImport(){
  const packageData=JSON.parse($("config-transfer-json").value);
- const preview=await api("/api/v1/config/import",{method:"POST",body:JSON.stringify({action:"preview",package:packageData})});
+ const preview=await api("/api/v1/config/import",{feedback:false,method:"POST",body:JSON.stringify({action:"preview",package:packageData})});
  const summary=preview&&preview.summary;
  if(!summary||!Array.isArray(summary.changed_settings)||!summary.changed_settings.every(value=>typeof value==="string")||!Array.isArray(summary.changed_hardware)||!summary.changed_hardware.every(value=>typeof value==="string")||!Array.isArray(summary.restart_required)||!summary.restart_required.every(value=>typeof value==="string")||!summary.restart_dependency_services||typeof summary.restart_dependency_services!=="object"||Array.isArray(summary.restart_dependency_services)||Object.values(summary.restart_dependency_services).some(value=>typeof value!=="string")||typeof summary.requires_runtime_restart!=="boolean"||typeof summary.character_profile_changed!=="boolean"||typeof summary.model_parameters_changed!=="boolean"||preview.secret_fields_excluded!==true||typeof preview.base_fingerprint!=="string"||!/^[a-f0-9]{64}$/.test(preview.base_fingerprint))throw new Error("The import preview response is incomplete or invalid.");
  $("config-transfer-summary").textContent=
@@ -2831,7 +2831,7 @@ $("character-library-delete").onclick=async()=>runCharacterLibraryMutation($("ch
  try{submitted=true;await api("/api/v1/character/profiles",{method:"POST",body:JSON.stringify({action:"delete",character_id:id,expected_updated_at})});const refreshed=await refreshNamedCharacters();announceStatus("character-library-status",refreshed?"Saved character deleted. The active profile was not changed.":"Character deletion was confirmed, but the saved-character list could not be refreshed.")}
  catch(error){if(submitted&&error.status===409){await refreshNamedCharacters(id);announceStatus("character-library-status","This saved character changed in another editor. Deletion was rejected before mutation; review the refreshed entry before trying again.")}else if(submitted)await reconcileCharacterLibraryMutation("Delete",{id,error});else announceStatus("character-library-status","Character was not deleted; no delete request was submitted: "+error.message)}
 });
-$("character-library-export").onclick=async()=>{const id=$("character-library-select").value;if(!id){announceStatus("character-library-status","Choose a saved character to export.");return}try{const exportDocument=await api("/api/v1/character/profiles",{method:"POST",body:JSON.stringify({action:"export",character_id:id})});if(!exportDocument||!exportDocument.profile||typeof exportDocument.profile.name!=="string")throw new Error("The export response is invalid.");const blob=new Blob([JSON.stringify(exportDocument,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const link=document.createElement("a");link.href=url;link.download=(exportDocument.profile.name||"character").trim().replace(/[^a-z0-9._-]+/gi,"-").replace(/^-+|-+$/g,"").toLowerCase()+"-character.json";link.click();URL.revokeObjectURL(url);announceStatus("character-library-status","Character exported as a portable JSON file.")}catch(error){announceStatus("character-library-status","Could not export character: "+error.message)}};
+$("character-library-export").onclick=async()=>{const id=$("character-library-select").value;if(!id){announceStatus("character-library-status","Choose a saved character to export.");return}try{const exportDocument=await api("/api/v1/character/profiles",{feedback:false,method:"POST",body:JSON.stringify({action:"export",character_id:id})});if(!exportDocument||!exportDocument.profile||typeof exportDocument.profile.name!=="string")throw new Error("The export response is invalid.");const blob=new Blob([JSON.stringify(exportDocument,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const link=document.createElement("a");link.href=url;link.download=(exportDocument.profile.name||"character").trim().replace(/[^a-z0-9._-]+/gi,"-").replace(/^-+|-+$/g,"").toLowerCase()+"-character.json";link.click();URL.revokeObjectURL(url);announceStatus("character-library-status","Character exported as a portable JSON file.")}catch(error){announceStatus("character-library-status","Could not export character: "+error.message)}};
 $("character-library-import").onclick=()=> $("character-library-import-file").click();
 $("character-library-import-file").onchange=event=>{const input=event.target,file=input.files&&input.files[0];if(!file)return;void runCharacterLibraryMutation(null,async()=>{const beforeIds=characterLibraryIds();let submitted=false;try{if(file.size>262144)throw new Error("Character import files must be 256 KB or smaller.");const importedDocument=JSON.parse(await file.text());submitted=true;const result=await api("/api/v1/character/profiles",{method:"POST",body:JSON.stringify({action:"import",document:importedDocument})});if(!result||typeof result.id!=="string"||!result.id)throw new Error("The server did not confirm an imported character ID.");const refreshed=await refreshNamedCharacters(result.id);announceStatus("character-library-status",refreshed?"Imported "+(importedDocument.profile&&importedDocument.profile.name||"character")+" as a new saved character. The active character was not changed.":"Character import was confirmed, but the saved-character list could not be refreshed.")}catch(error){if(submitted)await reconcileCharacterLibraryMutation("Import",{beforeIds,error});else announceStatus("character-library-status","Could not import character; no import request was submitted: "+error.message)}finally{input.value=""}})};
 $("character-profile-reset").onclick=async()=>{if(!savedCharacterProfile||savedCharacterProfile==="__save_outcome_unknown__"){announceStatus("character-profile-status","The saved active-profile baseline is unavailable. Reload the active profile before restoring defaults.");return}if(!await window.LocalCastUI.confirmAction("Restore the default companion character profile? The current profile will be saved as a previous version. Any unsaved editor changes will also be discarded."))return;const button=$("character-profile-reset");button.dataset.saving="true";button.disabled=true;const profile={name:"Companion",short_description:"",description:"",backstory:"",voice_style:"",vocabulary:"",catchphrases:[],avoid_phrases:[],likes:[],dislikes:[],interests:[],boundaries:[],examples:[]};let submitted=false;try{submitted=true;await api("/api/v1/character/profile",{method:"POST",body:JSON.stringify({profile,expected_profile:JSON.parse(savedCharacterProfile)})});const refreshed=await refreshCharacterProfile({discard:true});announceStatus("character-profile-status",refreshed?"Default character profile restored; previous version retained.":"Default profile save was confirmed, but the active profile could not be refreshed. Refresh it before further edits.")}catch(error){if(!submitted){announceStatus("character-profile-status","Could not restore defaults; no restore request was submitted: "+error.message)}else{const refreshed=await refreshCharacterProfile({discard:true});announceStatus("character-profile-status","Default-profile restore outcome is uncertain: "+error.message+(refreshed?" The active profile and version history were refreshed; inspect the active profile before retrying.":" The active profile could not be refreshed; do not assume the restore did or did not complete."))}}finally{button.dataset.saving="false";button.disabled=false}};
@@ -2905,7 +2905,7 @@ function promptLabOverrides(instructions){
 }
 async function runPromptPreview(candidate){
  const instructions=$("prompt-"+candidate.toLowerCase()).value;
- const result=await api("/api/v1/personality/preview",{method:"POST",body:JSON.stringify({message:$("prompt-lab-message").value,overrides:promptLabOverrides(instructions)})});
+ const result=await api("/api/v1/personality/preview",{feedback:false,method:"POST",body:JSON.stringify({message:$("prompt-lab-message").value,overrides:promptLabOverrides(instructions)})});
  $("prompt-output-"+candidate.toLowerCase()).textContent=result.preview+"\n\nModel: "+result.model+"\nEffective settings: "+JSON.stringify(result.effective_settings);
  $("prompt-effective-"+candidate.toLowerCase()).textContent=result.effective_prompt;
  return result;
@@ -3010,14 +3010,14 @@ async function refreshSetup({afterMutation=false}={}){
 $("setup-refresh").onclick=()=>refreshSetup();
 $("setup-inference-test").onclick=async()=>{
  $("setup-inference-result").textContent="Generating a local-only preview; nothing will be sent to chat…";announceStatus("setup-inference-status","Generating a local-only inference preview…");
- try{const result=await api("/api/v1/personality/preview",{method:"POST",body:JSON.stringify({message:"For the setup check, introduce yourself in one short, friendly sentence."})});$("setup-inference-result").textContent=result.preview+"\n\nModel: "+result.model;announceStatus("setup-inference-status","Local inference preview completed. Nothing was sent to chat.")}
+ try{const result=await api("/api/v1/personality/preview",{feedback:false,method:"POST",body:JSON.stringify({message:"For the setup check, introduce yourself in one short, friendly sentence."})});$("setup-inference-result").textContent=result.preview+"\n\nModel: "+result.model;announceStatus("setup-inference-status","Local inference preview completed. Nothing was sent to chat.")}
  catch(error){$("setup-inference-result").textContent="Local inference preview failed: "+error.message;announceStatus("setup-inference-status","Local inference preview failed: "+error.message)}
 };
 $("setup-offline-test").onclick=()=>activateTab("safety");
 $("setup-event-preview").onclick=async()=>{
  $("setup-event-preview-result").textContent="Generating a synthetic OBS scene-change reaction locally; no event will be sent to Streamer.bot…";announceStatus("setup-event-preview-status","Generating an offline event-reaction preview…");
  try{
-  const result=await api("/api/v1/setup",{method:"POST",body:JSON.stringify({action:"offline_event_preview"})});
+  const result=await api("/api/v1/setup",{feedback:false,method:"POST",body:JSON.stringify({action:"offline_event_preview"})});
   $("setup-event-preview-result").textContent=result.preview+"\n\nEvent: "+result.event_type+" · Scene: "+result.scene_name+"\nNo public output, Streamer.bot action, viewer-history write or live stream-state change occurred.";announceStatus("setup-event-preview-status","Offline event-reaction preview completed. No public output or Streamer.bot action occurred.");
  }catch(error){$("setup-event-preview-result").textContent="Offline event-reaction preview failed: "+error.message;announceStatus("setup-event-preview-status","Offline event-reaction preview failed: "+error.message)}
 };
@@ -3284,7 +3284,7 @@ $("profile-apply").onclick=async()=>{
  let applyRequestSubmitted=false;
  setProfileOperationBusy(true);
  try{
-  const preview=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"preview",profile_id:id})});
+  const preview=await api("/api/v1/profiles",{feedback:false,method:"POST",body:JSON.stringify({action:"preview",profile_id:id})});
   const summary=preview?.summary;
   if(!preview?.profile||typeof preview.base_fingerprint!=="string"||!/^[a-f0-9]{64}$/.test(preview.base_fingerprint)||typeof preview.profile_fingerprint!=="string"||!/^[a-f0-9]{64}$/.test(preview.profile_fingerprint)||!summary||!Array.isArray(summary.changed_keys)||!Array.isArray(summary.restart_required_keys)||!summary.restart_dependency_services||typeof summary.restart_dependency_services!=="object"||Array.isArray(summary.restart_dependency_services)||Object.values(summary.restart_dependency_services).some(value=>typeof value!=="string"))throw new Error("The profile preview response is incomplete or has no valid configuration fingerprint.");
   $("profile-summary").textContent="Profile: "+preview.profile.name+"\nChanged settings: "+(summary.changed_keys.join(", ")||"none")+"\nHardware changes: "+((summary.hardware_changed_keys||[]).join(", ")||"none")+"\nRestart-required: "+(summary.restart_required_keys.join(", ")||"none")+"\nAffected services: "+(Object.entries(summary.restart_dependency_services).map(([key,service])=>key+" → "+service).join(", ")||"none")+"\nEffect: "+(summary.takes_effect||"Not reported");
@@ -3309,7 +3309,7 @@ $("profile-apply").onclick=async()=>{
    announceStatus("profiles-status","Profile apply was not submitted: "+error.message+" The saved profile was not sent for application. Review the profile and preview again before retrying.");
   }else{
    try{
-    const reconciled=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"preview",profile_id:id})});
+    const reconciled=await api("/api/v1/profiles",{feedback:false,method:"POST",body:JSON.stringify({action:"preview",profile_id:id})});
     const state=reconciled?.summary;
     if(!reconciled?.profile||!state||!Array.isArray(state.changed_keys)||!Array.isArray(state.hardware_changed_keys)||typeof state.character_profile_changed!=="boolean"||typeof state.model_parameters_changed!=="boolean")throw new Error("The profile preview read-back response is incomplete.");
     const matches=state.changed_keys.length===0&&state.hardware_changed_keys.length===0
@@ -3382,7 +3382,7 @@ $("profile-export").onclick=async()=>{
  if(profileEditorDirty()&&!await confirmProfileEditorDiscard("Export the selected saved profile into the JSON editor"))return;
  setProfileOperationBusy(true);
  try{
-  const result=await api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"export",profile_id:id})});
+  const result=await api("/api/v1/profiles",{feedback:false,method:"POST",body:JSON.stringify({action:"export",profile_id:id})});
   if(!result?.profile)throw new Error("The server returned no profile to export.");
   $("profile-json").value=JSON.stringify(result.profile,null,2);acceptProfileEditorState();
   announceStatus("profiles-status","Secret-free export loaded into the JSON editor. Copy it or edit/import it; export does not modify the saved profile.");
