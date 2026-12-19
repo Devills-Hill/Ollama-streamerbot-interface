@@ -4,6 +4,19 @@ const $=id=>document.getElementById(id);
 const CONFIGURATION_MODE_KEY="localcast-config-mode";
 function applyConfigurationMode(mode,{persist=true}={}){
  const selected=mode==="advanced"?"advanced":"basic";
+ const activeTab=sessionStorage.getItem("nr5-active-tab")||"dashboard";
+ const activePanelId=sessionStorage.getItem("nr5-active-workspace-panel-"+activeTab);
+ const activePanel=(activePanelId&&$(activePanelId))||document.querySelector('[data-tab-section="'+activeTab+'"][data-workspace-panel]:not([hidden])');
+ if(persist&&selected==="basic"&&activePanel?.dataset.configAdvanced==="true"&&typeof pendingConfigurationEditorEdits==="function"){
+  const pending=pendingConfigurationEditorEdits().filter(item=>activePanel.id==="prompt-laboratory"||item!=="Prompt laboratory");
+  const inProgress=pending.filter(item=>item==="An editor save or configuration import is still in progress");
+  if(inProgress.length){window.alert("Wait for the current save or configuration import to finish before switching to Basic mode.");return false}
+  const signature=pending.join("|");
+  if(pending.length&&signature!==acknowledgedNavigationDraftSignature){
+   if(!window.confirm("You have unsaved changes in: "+pending.join(", ")+". Switching to Basic mode will hide this Advanced workspace; its drafts will remain in memory but will not be saved. Continue?"))return false;
+   acknowledgedNavigationDraftSignature=signature;
+  }
+ }
  if(persist){try{localStorage.setItem(CONFIGURATION_MODE_KEY,selected)}catch{}}
  document.documentElement.dataset.configurationMode=selected;
  const advanced=selected==="advanced";
