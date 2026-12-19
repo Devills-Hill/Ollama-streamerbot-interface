@@ -1,3 +1,8 @@
+## December 19, 2026 — V1.2 event reaction cooldown accessibility
+
+- Corrected the dynamically generated cooldown controls in the Streamer.bot event catalog: every numeric cooldown input now has a unique ID, an explicitly associated visible label and an `aria-describedby` link to its event-specific explanation.
+- Preserved cooldown values, validation bounds, save behaviour and event-specific scope. Bumped the event-subscriptions.js cache key. Static source review only; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ## December 19, 2026 — V1.2 OBS partial-save concurrency
 
 - Fixed the OBS connection editor's split host/port and credential save sequence. Once the host/port endpoint mutation is confirmed, its Advanced settings inventory `expected_values` baseline is advanced immediately, before the separate optional password write and OBS reconciliation.
