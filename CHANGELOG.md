@@ -1,3 +1,5 @@
+- Configuration profile apply confirmation now repeats the validated effect boundary from the preview, and malformed previews without a non-empty effect description are rejected before confirmation. This makes per-model override timing visible at the explicit commit point; no runtime behaviour or restart policy changed.
+
 - Corrected the per-model override profile effect wording after tracing the runtime application helper: changed overrides are consumed on subsequent inference requests for affected models, not only after a model load/reload. This supersedes the previous reload-boundary wording; no restart/reload is triggered.
 
 - Corrected configuration-profile impact guidance for profiles that change only per-model inference overrides: the effect boundary now says affected models consume them when next loaded/reloaded instead of implying immediate use on generic subsequent operations. No restart is triggered and parameter storage is unchanged. Static source-flow review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
