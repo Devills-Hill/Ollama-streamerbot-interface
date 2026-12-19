@@ -1098,3 +1098,6 @@
 
 
 > December 19, 2026 V1.2 pinned viewer-digest semantics: owner-pinned long-term conversation excerpts are now prioritized for inclusion in the next viewer inference context, ahead of relevance-ranked and recent fallback excerpts. Digest context remains bounded by the existing summary character budget, and selected excerpts retain chronological presentation. Static source review only; tests, runtime inference and browser acceptance remain deferred.
+
+
+> December 19, 2026 V1.2 model discovery feedback boundary: Hugging Face repository inspection uses POST for a read-only metadata lookup. Marked that request as non-mutating in the shared API feedback layer so browsing a repository no longer announces a configuration change or competes with genuine saves. Actual model download, selection, parameter changes, cancellation and removal retain mutation feedback. Static source review only; live model discovery/download and browser acceptance remain outstanding.
