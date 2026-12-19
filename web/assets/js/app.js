@@ -1651,21 +1651,28 @@ async function loadViewerFacts(){
 $("facts-load").onclick=loadViewerFacts;
 
 function currentContinuityState(){return $("character-continuity-text").value}
-let savedContinuityState=currentContinuityState(),continuitySaveBusy=false,continuityRefreshBusy=false,continuityResetBusy=false;
+let savedContinuityState=currentContinuityState(),continuitySaveBusy=false,continuityRefreshBusy=false,continuityResetBusy=false,continuityConfirming=false;
 function updateContinuityEditState(message){
- const dirty=savedContinuityState!==null&&currentContinuityState()!==savedContinuityState,locked=continuitySaveBusy||continuityRefreshBusy||continuityResetBusy;
+ const dirty=savedContinuityState!==null&&currentContinuityState()!==savedContinuityState,locked=continuitySaveBusy||continuityRefreshBusy||continuityResetBusy||continuityConfirming;
+ $("character-continuity-text").disabled=locked;
  $("continuity-save").disabled=locked||!dirty;
  $("continuity-refresh").disabled=locked;
  $("continuity-reset").disabled=locked;
- $("continuity-edit-state").textContent=message||(continuitySaveBusy?"Saving the submitted curiosity-card snapshot…":continuityRefreshBusy?"Loading the saved curiosity-card snapshot…":continuityResetBusy?"Resetting saved curiosity cards…":dirty?"Unsaved changes — save or discard before reloading/resetting.":"All changes saved.");
+ $("continuity-edit-state").textContent=message||(continuityConfirming?"Waiting for confirmation before replacing or resetting saved curiosity cards…":continuitySaveBusy?"Saving the submitted curiosity-card snapshot…":continuityRefreshBusy?"Loading the saved curiosity-card snapshot…":continuityResetBusy?"Resetting saved curiosity cards…":dirty?"Unsaved changes — save or discard before reloading/resetting.":"All changes saved.");
  return dirty;
 }
 function acceptContinuityState(){savedContinuityState=currentContinuityState();updateContinuityEditState()}
 $("character-continuity-text").addEventListener("input",updateContinuityEditState);
 async function refreshCharacterContinuity({discard=false}={}){
- if(continuitySaveBusy||continuityRefreshBusy||continuityResetBusy){updateContinuityEditState("Wait for the current curiosity-card operation to finish before refreshing.");return false}
+ if(continuitySaveBusy||continuityRefreshBusy||continuityResetBusy||continuityConfirming){updateContinuityEditState("Wait for the current curiosity-card operation to finish before refreshing.");return false}
  const requestedEditorSnapshot=currentContinuityState();
- if(updateContinuityEditState()&&!discard&&!await window.LocalCastUI.confirmAction("Reload saved curiosity cards and discard the unsaved edits in this editor?"))return false;
+ if(updateContinuityEditState()&&!discard){
+  continuityConfirming=true;updateContinuityEditState();
+  let confirmed=false;
+  try{confirmed=await window.LocalCastUI.confirmAction("Reload saved curiosity cards and discard the unsaved edits in this editor?")}
+  finally{continuityConfirming=false;updateContinuityEditState()}
+  if(!confirmed)return false;
+ }
  if(currentContinuityState()!==requestedEditorSnapshot){updateContinuityEditState("The editor changed while refresh confirmation was open. Your newer edits were preserved; refresh was cancelled.");return false}
  continuityRefreshBusy=true;updateContinuityEditState();
  try{
@@ -1686,7 +1693,7 @@ async function readBackCharacterContinuity(){
  return continuity.interests.join("\n");
 }
 $("continuity-save").onclick=async()=>{
- if(continuitySaveBusy||continuityRefreshBusy||continuityResetBusy)return;
+ if(continuitySaveBusy||continuityRefreshBusy||continuityResetBusy||continuityConfirming)return;
  const submittedText=currentContinuityState();
  const data={interests:submittedText.split("\n").map(x=>x.trim()).filter(Boolean)};
  continuitySaveBusy=true;$("continuity-save").dataset.saving="true";updateContinuityEditState();
@@ -1721,10 +1728,15 @@ $("continuity-save").onclick=async()=>{
  finally{$("continuity-save").dataset.saving="false";continuitySaveBusy=false;updateContinuityEditState()}
 };
 $("continuity-reset").onclick=async()=>{
- if(continuitySaveBusy||continuityRefreshBusy||continuityResetBusy)return;
+ if(continuitySaveBusy||continuityRefreshBusy||continuityResetBusy||continuityConfirming)return;
  const requestedEditorSnapshot=currentContinuityState();
- if(updateContinuityEditState()&&!await window.LocalCastUI.confirmAction("Reset saved curiosity cards and discard the unsaved edits in this editor?"))return;
- if(!await window.LocalCastUI.confirmAction("Remove all persistent curiosity cards?"))return;
+ continuityConfirming=true;updateContinuityEditState();
+ let confirmed=false;
+ try{
+  if(updateContinuityEditState()&&!await window.LocalCastUI.confirmAction("Reset saved curiosity cards and discard the unsaved edits in this editor?"))return;
+  confirmed=await window.LocalCastUI.confirmAction("Remove all persistent curiosity cards?");
+ }finally{continuityConfirming=false;updateContinuityEditState()}
+ if(!confirmed)return;
  if(currentContinuityState()!==requestedEditorSnapshot){updateContinuityEditState("The editor changed while reset confirmation was open. Your newer edits were preserved; reset was cancelled.");return}
  continuityResetBusy=true;updateContinuityEditState();
  let resetRequestSubmitted=false;
@@ -2638,7 +2650,7 @@ function pendingConfigurationEditorEdits({includeTransferDraft=true}={}){
  add("Per-model inference overrides",window.LocalCastModelManager.hasPendingEdits());
  add("Automatic backup schedule",backupScheduleDirty());
  const activeSaveButtons=Array.from(document.querySelectorAll("[data-saving='true']"));
- add("An editor save, refresh, preview, import or system operation is still in progress",gpuTelemetryRefreshInFlight||runtimeStatusRefreshInFlight||configurationImportBusy||backupInventoryRefreshInFlight||personalityPreviewBusy||networkAllowlistRefreshBusy||permissionRefreshBusy||emergencyStopRefreshBusy||setupRefreshBusy||capabilityInventoryBusy||diagnosticsRefreshBusy||streamerBotCapabilityRefreshBusy||modelDownloadStatusRefreshInFlight||networkAllowlistSaveBusy||dashboardTokenRotationBusy||obsConfigOperationBusy||runtimeControlBusy||offlineModeSaving||analyticsSaving||analyticsLoading||analyticsDeleting||viewerDigestMutationInFlight||characterLibraryMutationInFlight||promptDraftMutationInFlight||activeSaveButtons.length>0||modelIdentifierSaving||inferenceTimeoutSaving||personalitySaveBusy||streamEventSaveBusy||streamBehaviourSaveBusy||actionSettingsSaveBusy||viewerSaveBusy||viewerDeleteBusy||viewerDiscardConfirming||continuitySaveBusy||hardwareOperationBusy||permissionSaveBusy||emergencyStopMutationBusy||profileOperationBusy||profileRefreshBusy||backupScheduleLoading||backupScheduleSaving||backupScheduleConfirmingRefresh||networkAllowlistConfirmingRefresh||backupCreateInFlight||backupRestoreInFlight||backupInspectInFlight||setupMutationBusy||advancedSettingsSaving||characterProfileRefreshInFlight||continuityRefreshBusy||continuityResetBusy||migrationStatusRefreshBusy||migrationApplyBusy||window.LocalCastModelManager.hasPendingOperation());
+ add("An editor save, refresh, preview, import or system operation is still in progress",gpuTelemetryRefreshInFlight||runtimeStatusRefreshInFlight||configurationImportBusy||backupInventoryRefreshInFlight||personalityPreviewBusy||networkAllowlistRefreshBusy||permissionRefreshBusy||emergencyStopRefreshBusy||setupRefreshBusy||capabilityInventoryBusy||diagnosticsRefreshBusy||streamerBotCapabilityRefreshBusy||modelDownloadStatusRefreshInFlight||networkAllowlistSaveBusy||dashboardTokenRotationBusy||obsConfigOperationBusy||runtimeControlBusy||offlineModeSaving||analyticsSaving||analyticsLoading||analyticsDeleting||viewerDigestMutationInFlight||characterLibraryMutationInFlight||promptDraftMutationInFlight||activeSaveButtons.length>0||modelIdentifierSaving||inferenceTimeoutSaving||personalitySaveBusy||streamEventSaveBusy||streamBehaviourSaveBusy||actionSettingsSaveBusy||viewerSaveBusy||viewerDeleteBusy||viewerDiscardConfirming||continuityConfirming||continuitySaveBusy||hardwareOperationBusy||permissionSaveBusy||emergencyStopMutationBusy||profileOperationBusy||profileRefreshBusy||backupScheduleLoading||backupScheduleSaving||backupScheduleConfirmingRefresh||networkAllowlistConfirmingRefresh||backupCreateInFlight||backupRestoreInFlight||backupInspectInFlight||setupMutationBusy||advancedSettingsSaving||characterProfileRefreshInFlight||continuityRefreshBusy||continuityResetBusy||migrationStatusRefreshBusy||migrationApplyBusy||window.LocalCastModelManager.hasPendingOperation());
  return pending;
 }
 let configurationImportBusy=false;
