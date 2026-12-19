@@ -2650,7 +2650,7 @@ function pendingConfigurationEditorEdits({includeTransferDraft=true}={}){
  add("Per-model inference overrides",window.LocalCastModelManager.hasPendingEdits());
  add("Automatic backup schedule",backupScheduleDirty());
  const activeSaveButtons=Array.from(document.querySelectorAll("[data-saving='true']"));
- add("An editor save, refresh, preview, import or system operation is still in progress",gpuTelemetryRefreshInFlight||runtimeStatusRefreshInFlight||configurationImportBusy||backupInventoryRefreshInFlight||personalityPreviewBusy||networkAllowlistRefreshBusy||permissionRefreshBusy||emergencyStopRefreshBusy||setupRefreshBusy||capabilityInventoryBusy||diagnosticsRefreshBusy||streamerBotCapabilityRefreshBusy||modelDownloadStatusRefreshInFlight||networkAllowlistSaveBusy||dashboardTokenRotationBusy||obsConfigOperationBusy||runtimeControlBusy||offlineModeSaving||analyticsSaving||analyticsLoading||analyticsDeleting||viewerDigestMutationInFlight||characterLibraryMutationInFlight||promptDraftMutationInFlight||activeSaveButtons.length>0||modelIdentifierSaving||inferenceTimeoutSaving||personalitySaveBusy||streamEventSaveBusy||streamBehaviourSaveBusy||actionSettingsSaveBusy||viewerSaveBusy||viewerDeleteBusy||viewerDiscardConfirming||continuityConfirming||continuitySaveBusy||hardwareOperationBusy||permissionSaveBusy||emergencyStopMutationBusy||profileOperationBusy||profileRefreshBusy||backupScheduleLoading||backupScheduleSaving||backupScheduleConfirmingRefresh||networkAllowlistConfirmingRefresh||backupCreateInFlight||backupRestoreInFlight||backupInspectInFlight||setupMutationBusy||advancedSettingsSaving||characterProfileRefreshInFlight||continuityRefreshBusy||continuityResetBusy||migrationStatusRefreshBusy||migrationApplyBusy||window.LocalCastModelManager.hasPendingOperation());
+ add("An editor save, refresh, preview, import or system operation is still in progress",gpuTelemetryRefreshInFlight||runtimeStatusRefreshInFlight||configurationImportBusy||backupInventoryRefreshInFlight||personalityPreviewBusy||networkAllowlistRefreshBusy||permissionRefreshBusy||emergencyStopRefreshBusy||setupRefreshBusy||capabilityInventoryBusy||diagnosticsRefreshBusy||streamerBotCapabilityRefreshBusy||modelDownloadStatusRefreshInFlight||networkAllowlistSaveBusy||dashboardTokenRotationBusy||obsConfigOperationBusy||runtimeControlBusy||offlineModeSaving||analyticsSaving||analyticsLoading||analyticsDeleting||viewerDigestMutationInFlight||characterLibraryMutationInFlight||promptDraftMutationInFlight||activeSaveButtons.length>0||modelIdentifierSaving||inferenceTimeoutSaving||personalitySaveBusy||streamEventSaveBusy||streamBehaviourSaveBusy||actionSettingsSaveBusy||viewerSaveBusy||viewerDeleteBusy||viewerDiscardConfirming||continuityConfirming||characterProfileConfirming||continuitySaveBusy||hardwareOperationBusy||permissionSaveBusy||emergencyStopMutationBusy||profileOperationBusy||profileRefreshBusy||backupScheduleLoading||backupScheduleSaving||backupScheduleConfirmingRefresh||networkAllowlistConfirmingRefresh||backupCreateInFlight||backupRestoreInFlight||backupInspectInFlight||setupMutationBusy||advancedSettingsSaving||characterProfileRefreshInFlight||continuityRefreshBusy||continuityResetBusy||migrationStatusRefreshBusy||migrationApplyBusy||window.LocalCastModelManager.hasPendingOperation());
  return pending;
 }
 let configurationImportBusy=false;
@@ -3105,14 +3105,16 @@ function characterProfileIsDirty(){
  if(!savedCharacterProfile)return false;
  try{return JSON.stringify(characterProfileValue())!==savedCharacterProfile}catch{return true}
 }
-let characterProfileRefreshInFlight=false;
+let characterProfileRefreshInFlight=false,characterProfileConfirming=false;
 function updateCharacterProfileEditState(){
- const dirty=characterProfileIsDirty(),saving=$("character-profile-save").dataset.saving==="true",loading=characterProfileRefreshInFlight,restore=$("character-profile-restore"),versionSelect=$("character-profile-versions");
- $("character-profile-save").disabled=!dirty||saving||loading;
- restore.disabled=!versionSelect.value||!savedCharacterProfile||savedCharacterProfile==="__save_outcome_unknown__"||saving||loading||restore.dataset.saving==="true";
- $("character-profile-refresh").disabled=saving||loading;
+ const dirty=characterProfileIsDirty(),saving=$("character-profile-save").dataset.saving==="true",loading=characterProfileRefreshInFlight,confirming=characterProfileConfirming,restore=$("character-profile-restore"),versionSelect=$("character-profile-versions");
+ ["character-name","character-short","character-description","character-backstory","character-voice","character-vocabulary","character-catchphrases","character-avoid","character-likes","character-dislikes","character-interests","character-boundaries","character-examples"].forEach(id=>$(id).disabled=confirming);
+ $("character-profile-save").disabled=!dirty||saving||loading||confirming;
+ restore.disabled=!versionSelect.value||!savedCharacterProfile||savedCharacterProfile==="__save_outcome_unknown__"||saving||loading||confirming||restore.dataset.saving==="true";
+ $("character-profile-refresh").disabled=saving||loading||confirming;
  $("character-profile-refresh").textContent=loading?"Refreshing active profile…":dirty?"Discard edits & reload":"Reload active profile";
- if(saving)announceStatus("character-profile-status","Saving the submitted character profile snapshot. New edits remain unsaved and will be preserved.");
+ if(confirming)announceStatus("character-profile-status","Waiting for confirmation to discard character profile edits…");
+ else if(saving)announceStatus("character-profile-status","Saving the submitted character profile snapshot. New edits remain unsaved and will be preserved.");
  else if(loading)announceStatus("character-profile-status","Refreshing the canonical active character profile. Changes made while loading will remain as an unsaved draft.");
  else if(dirty)announceStatus("character-profile-status","Unsaved character profile edits. Save them before leaving, or reload and explicitly discard them.");
  return dirty;
@@ -3123,13 +3125,17 @@ function updateCharacterProfileEditState(){
 });
 $("character-profile-save").disabled=true;
 async function refreshCharacterProfile({discard=false,preserveDraft=false}={}){
- if(characterProfileRefreshInFlight||$("character-profile-save").dataset.saving==="true"){
+ if(characterProfileRefreshInFlight||characterProfileConfirming||$("character-profile-save").dataset.saving==="true"){
   announceStatus("character-profile-status","The active character profile is already being saved or refreshed. Wait for it to finish before reloading.");
   return false;
  }
  const requestedEditorSnapshot=JSON.stringify(characterProfileValue());
  if(characterProfileIsDirty()&&!discard&&!preserveDraft){
-  if(!await window.LocalCastUI.confirmAction("Discard the unsaved character profile edits and reload the active saved profile?"))return false;
+  characterProfileConfirming=true;updateCharacterProfileEditState();
+  let confirmed=false;
+  try{confirmed=await window.LocalCastUI.confirmAction("Discard the unsaved character profile edits and reload the active saved profile?")}
+  finally{characterProfileConfirming=false;updateCharacterProfileEditState()}
+  if(!confirmed)return false;
   if(JSON.stringify(characterProfileValue())!==requestedEditorSnapshot){
    announceStatus("character-profile-status","The character editor changed while confirmation was open. Reload was cancelled; your newer edits were preserved.");
    return false;
