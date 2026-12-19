@@ -3312,12 +3312,13 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/api/v1/runtime/stream-context/clear":
                 if payload != {}:
                     raise ValueError("Stream context clear request body must be an empty object.")
+                # Constructing the stopped runtime is safe and gives the owner a
+                # way to clear persisted channel history even when it is not running.
                 with RUNTIME_LOCK:
-                    runtime = RUNTIME
-                if runtime:
-                    runtime.clear_stream_context()
+                    runtime = get_runtime()
+                    clear_result = runtime.clear_stream_context()
                 append_audit_event("stream_context_cleared")
-                self.send_json(200, {"cleared": True})
+                self.send_json(200, {"cleared": True, **clear_result})
                 return
             if self.path == "/api/v1/personality/preview":
                 self.send_json(200, preview_personality(payload))
