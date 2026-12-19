@@ -3226,7 +3226,7 @@ class Handler(BaseHTTPRequestHandler):
                     "filename": result["filename"],
                     "safety_checkpoint": result["safety_checkpoint"],
                 })
-                self.send_json(200, {"restore": result})
+                self.send_json(200, {"restore": result, **setting_apply_metadata(SAFE_SETTINGS.keys())})
                 return
             if self.path == "/api/v1/viewer-digests/item":
                 if not isinstance(payload, dict) or set(payload) not in (
