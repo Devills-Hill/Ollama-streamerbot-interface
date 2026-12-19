@@ -1,4 +1,7 @@
 ## December 20, 2026
+- Continued the retired-inference naming audit across the dashboard HTML, stylesheet and all seven frontend JavaScript assets. No retired Ollama naming or active runtime/client dependency was found in the frontend presentation layer. Repository-wide tracked-file coverage remains open. Static text inspection only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
+## December 20, 2026
 - Continued the retired-inference naming audit across README, three roadmap documents, two developer references and the settings inventory. Found no active Ollama runtime/client dependency; retained only repository identity, legacy Compose volume and migration-input references that remain compatibility contracts. Full tracked-file audit remains open. Static text inspection only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
 
 ## December 20, 2026
