@@ -866,6 +866,7 @@
 - [ ] Audit all workspaces at desktop, tablet and phone widths.
 - [ ] Ensure navigation, tables, forms, charts, dialogs and search remain usable on small screens.
 - [ ] Support keyboard-only navigation with visible focus and logical tab order.
+  - [x] Workspace navigation now moves focus to the newly opened workspace heading (including the shared System workspace heading) after successful navigation, so keyboard and settings-search navigation announce the new context instead of leaving focus on a now-hidden navigation control. Initial page restoration does not steal focus; assistive-technology acceptance remains deferred.
 - [ ] Verify accessible names, labels, descriptions, roles and status announcements.
 - [ ] Do not rely on colour alone to communicate status or severity.
 - [x] Respect reduced-motion preferences and avoid unnecessary animation.
