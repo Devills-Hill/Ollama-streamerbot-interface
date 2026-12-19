@@ -1,3 +1,12 @@
+## 2026-12-19 — V1.2 model-storage deletion curation
+
+- Kept model discovery, downloads, inspection, activation, stale-partial inventory and disk-space visibility in Basic mode.
+- Moved permanent removal of inactive completed GGUF files and stale partial-download bytes into Advanced mode.
+- Added Basic-mode guidance explaining that cleanup permanently deletes model bytes from the shared models volume.
+- Preserved exact-path confirmation and server-side protection of the active model, directories and volumes; partial cleanup still targets only individually listed stale files.
+- Dynamically rendered partial-delete controls now respect the current Basic/Advanced mode, including when inventory is refreshed after page initialization.
+- Static source review only; mode-switch and filesystem recovery acceptance remain deferred.
+
 ## 2026-12-19 — V1.2 saved-character deletion curation
 
 - Kept saved-character creation, editing, loading, import/export and routine library browsing in Basic mode.
