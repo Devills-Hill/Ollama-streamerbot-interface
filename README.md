@@ -112,7 +112,7 @@ The former Tkinter desktop interface and guided installer have been removed. `st
 2. Run the helper with the old settings file and, optionally, the existing model file:
 
    ```bash
-   bash migrate-desktop.sh "$HOME/.config/ollama-streamerbot-interface/settings.json" "/absolute/path/to/model.gguf"
+   bash migrate-desktop.sh "" "/absolute/path/to/model.gguf"
    ```
 
    Omit the second argument if you do not want to import a model. The helper starts the Docker deployment and imports only validated, supported preferences. It deliberately does not import passwords, action permissions, local desktop paths or GPU selections; configure those in the dashboard. It leaves the original desktop settings/model files untouched, but replaces the destination `/data/settings.json`. Back up existing Docker application data first and use this migration path only when you intend to replace the target settings.
@@ -207,7 +207,7 @@ For Docker, use the host/VM address reachable from the backend container, not th
 
 ### Optional Streamer.bot command client
 
-The repository includes `ollama-example.py` for Streamer.bot commands that call the LocalCast AI chat API directly. Configure the environment inherited by the Streamer.bot process:
+The repository includes `streamerbot-command.py` for Streamer.bot commands that call the LocalCast AI chat API directly. Configure the environment inherited by the Streamer.bot process:
 
 - `LOCALCAST_API_URL`: API base URL (defaults to `http://127.0.0.1:8000`).
 - `LOCALCAST_API_TOKEN`: dashboard/API bearer token when token authentication is enabled.
