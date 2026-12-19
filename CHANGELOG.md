@@ -1,3 +1,9 @@
+## Unreleased — v1.2 Advanced-only search result disclosure
+
+- Global settings search now labels results owned by Advanced-only panels or nested Advanced-only groups before selection, explicitly warning that opening the result switches the presentation to Advanced. The existing canonical navigation, focus, and control-reveal path is unchanged; Basic/Advanced mode remains presentation-only and no setting values are modified.
+- Recorded the search-disclosure item under the Basic/Advanced roadmap. Nested-control curation and safe-default review remain open.
+- No tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ## Unreleased — v1.2 migration maintenance guard
 
 - The Apply pending data migrations control now remains disabled until a successful update-status response confirms at least one pending migration. Unknown or failed status reads fail closed, and the control re-evaluates after the migration attempt and its canonical status refresh.
