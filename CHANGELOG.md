@@ -1,3 +1,7 @@
+
+
+## December 20, 2026
+- Fixed a stale operation-label comparison in primary workspace navigation. The shared pending-editor tracker had been updated to report saves, refreshes, previews, imports and system operations under a new common label, but navigation still checked the retired exact string. Active operations could therefore trigger a discard-draft confirmation instead of blocking navigation. Navigation now matches the shared operation-label prefix, consistent with the Basic-mode guard. Updated the app.js cache key to `20261220-149`. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
 \n\n## December 20, 2026\n- Audited the generated Streamer.bot event subscription/React editor and canonical save lifecycle. All four JSON-backed values (subscriptions, React choices, per-event guidance and cooldowns) feed the shared dirty-state snapshot. The save path guards overlap, advances expected-value baselines after confirmed saves, preserves concurrent edits and reads canonical settings back after uncertain submitted outcomes. No additional source defect was identified. Interactive failure-path and navigation/unload acceptance remain deferred. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.\n
 
 ## December 20, 2026
