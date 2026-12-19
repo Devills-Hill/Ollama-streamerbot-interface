@@ -1,3 +1,8 @@
+## December 19, 2026 — V1.2 character profile/library concurrent-save protection
+
+- Hardened the active character-profile save when a saved library entry is selected. The handler now captures the target entry ID and its `updated_at` revision before submitting the active profile, refuses to proceed if the selected entry has no known revision, and sends that revision with the follow-up library update.
+- A concurrent library edit now produces a clear conflict, refreshes the selected entry list and avoids overwriting the newer library version. The captured ID prevents a selection change during the active-profile request from redirecting the follow-up write to a different character. Existing active-profile snapshot preservation remains intact. Bumped the dashboard app.js cache key. Static source review only; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ## December 19, 2026 — V1.2 event subscription control descriptions
 
 - Connected dynamically rendered Streamer.bot event descriptions to the On and React checkboxes with unique `aria-describedby` targets. The React control additionally references its Listen dependency explanation only while Listen is off and React is disabled; the description relationship updates when the dependency changes.
