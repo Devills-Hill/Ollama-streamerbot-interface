@@ -801,12 +801,17 @@ def configuration_overview() -> dict:
     application_groups: dict[str, dict] = {}
     for key in sorted(settings):
         apply_info = setting_apply_info(key)
-        mode = apply_info.get("mode", "next_runtime_operation")
+        mode = apply_info.get("mode") if isinstance(apply_info, dict) else None
+        description = apply_info.get("description") if isinstance(apply_info, dict) else None
+        if not isinstance(mode, str) or not mode or not isinstance(description, str) or not description.strip():
+            raise RuntimeError(f"Setting-consumption metadata is incomplete for: {key}")
         group = application_groups.setdefault(mode, {
             "mode": mode,
-            "description": apply_info.get("description", "Takes effect the next time the runtime reads this setting."),
+            "description": description,
             "keys": [],
         })
+        if group["description"] != description:
+            raise RuntimeError(f"Settings in consumption group {mode} have conflicting descriptions")
         group["keys"].append(key)
     setting_application_groups = sorted(application_groups.values(), key=lambda item: item["mode"])
 
