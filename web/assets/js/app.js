@@ -1998,6 +1998,12 @@ function pendingAdvancedSettingChanges(){
  }
  return Array.from(changed).sort();
 }
+function runtimeComparisonValue(value){
+ if(value===null||value===undefined)return "Not set";
+ if(typeof value==="string")return value;
+ if(typeof value==="object")return JSON.stringify(value);
+ return String(value);
+}
 function renderConfigurationOverview(){
  const container=$("configuration-overview");
  if(!container)return;
@@ -2033,7 +2039,12 @@ function renderConfigurationOverview(){
  const runtimeBox=el("div","configuration-overview-subsection");runtimeBox.append(el("strong","","Running chatbot vs saved settings"));
  if(!data.runtime_running){runtimeBox.append(el("p","configuration-overview-muted","The chatbot runtime is stopped. There is no active runtime configuration to compare; the next start will load the currently saved connection settings."))}
  else if(!data.runtime_start_settings_available){runtimeBox.append(el("p","configuration-overview-muted","The chatbot is running, but its startup-settings snapshot is unavailable. The dashboard cannot confirm whether restart-bound settings match; restart the runtime during a suitable maintenance window to establish a fresh baseline."))}
- else if(data.runtime_restart_pending_settings.length){runtimeBox.append(el("p","configuration-overview-state-label is-warning","Saved connection settings differ from the values loaded when the chatbot started."),el("p","configuration-overview-muted","Restart the chatbot runtime to load these saved changes. The current running connection continues using its startup configuration until then."));list(runtimeBox,data.runtime_restart_pending_settings.map(keyName),"No restart-bound differences detected.")}
+ else if(data.runtime_restart_pending_settings.length){runtimeBox.append(el("p","configuration-overview-state-label is-warning","Saved connection settings differ from the values loaded when the chatbot started."),el("p","configuration-overview-muted","Restart the chatbot runtime to load these saved changes. The current running connection continues using its startup configuration until then."));
+  const comparisons=Array.isArray(data.runtime_restart_comparison)?data.runtime_restart_comparison.filter(item=>item&&data.runtime_restart_pending_settings.includes(item.key)):[];
+  if(comparisons.length){comparisons.forEach(item=>{const row=el("div","configuration-overview-override"),label=el("strong","",keyName(item.key)),values=el("span","","Saved: "+runtimeComparisonValue(item.saved_value)+" | Loaded: "+runtimeComparisonValue(item.running_value));row.append(label,values);runtimeBox.append(row)})}
+  else list(runtimeBox,data.runtime_restart_pending_settings.map(keyName),"No restart-bound differences detected.");
+  runtimeBox.append(el("p","configuration-overview-muted","Runtime endpoint source: "+(typeof data.runtime_connection_url_source==="string"&&data.runtime_connection_url_source?data.runtime_connection_url_source:"not reported")+". Exact saved and startup-loaded values are shown above."))
+ }
  else{runtimeBox.append(el("p","configuration-overview-state-label is-ok","The running chatbot's restart-bound settings match the saved values."),el("p","configuration-overview-muted","This comparison covers bot login, event subscriptions and the effective WebSocket endpoint actually loaded by the runtime, including Docker host/port environment overrides. A saved placeholder URL is not assumed to be the endpoint in use. Inference-model reload state is shown separately in Hardware & inference. Runtime endpoint source: "+(typeof data.runtime_connection_url_source==="string"&&data.runtime_connection_url_source?data.runtime_connection_url_source:"not reported")+"."))}
  changes.append(runtimeBox);
  const applicationBox=el("div","configuration-overview-subsection");
@@ -2056,7 +2067,7 @@ async function refreshConfigurationOverview(){
  panel?.setAttribute("aria-busy","true");if(button)button.disabled=true;
  try{
   const result=await api("/api/v1/configuration/overview");
-  if(!result||typeof result!=="object"||Array.isArray(result)||!result.hardware||typeof result.hardware!=="object"||!Array.isArray(result.restart_dependent_settings)||!result.restart_dependency_services||typeof result.restart_dependency_services!=="object"||Array.isArray(result.restart_dependency_services)||Object.values(result.restart_dependency_services).some(value=>typeof value!=="string")||!result.model_effective_overrides||typeof result.model_effective_overrides!=="object"||typeof result.runtime_running!=="boolean"||typeof result.runtime_start_settings_available!=="boolean"||!Array.isArray(result.runtime_restart_pending_settings)||result.runtime_restart_pending_settings.some(key=>typeof key!=="string")||!Array.isArray(result.setting_application_groups)||result.setting_application_groups.some(group=>!group||typeof group.mode!=="string"||typeof group.description!=="string"||!Array.isArray(group.keys)||group.keys.some(key=>typeof key!=="string")))throw new Error("The configuration overview response has an invalid shape.");
+  if(!result||typeof result!=="object"||Array.isArray(result)||!result.hardware||typeof result.hardware!=="object"||!Array.isArray(result.restart_dependent_settings)||!result.restart_dependency_services||typeof result.restart_dependency_services!=="object"||Array.isArray(result.restart_dependency_services)||Object.values(result.restart_dependency_services).some(value=>typeof value!=="string")||!result.model_effective_overrides||typeof result.model_effective_overrides!=="object"||typeof result.runtime_running!=="boolean"||typeof result.runtime_start_settings_available!=="boolean"||!Array.isArray(result.runtime_restart_pending_settings)||result.runtime_restart_pending_settings.some(key=>typeof key!=="string")||!Array.isArray(result.runtime_restart_comparison)||result.runtime_restart_comparison.some(item=>!item||typeof item.key!=="string"||!("saved_value" in item)||!("running_value" in item))||!Array.isArray(result.setting_application_groups)||result.setting_application_groups.some(group=>!group||typeof group.mode!=="string"||typeof group.description!=="string"||!Array.isArray(group.keys)||group.keys.some(key=>typeof key!=="string")))throw new Error("The configuration overview response has an invalid shape.");
   configurationOverview=result;
   renderConfigurationOverview();
   announceStatus("configuration-overview-status","Overview refreshed.");
