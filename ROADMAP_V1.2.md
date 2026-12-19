@@ -934,6 +934,8 @@
 - [ ] Use confirmation and undo/recovery patterns for destructive or disruptive actions where feasible.
 
 ## 10. Responsive design and accessibility
+> December 19, 2026 V1.2 cross-workspace contrast and focus foundation: raised shared muted/subtle text and boundary contrast tokens, strengthened the global keyboard focus indicator, and replaced hard-coded disabled-control colours with explicit accessible theme tokens. The sidebar version label now uses the shared muted-text token. This is a shared styling foundation only; full contrast measurement and browser/high-contrast acceptance remain deferred.
+
   - [x] Added forced-colors/high-contrast treatments for workspace boundaries, controls, disabled states, keyboard focus, active navigation and semantic status badges; textual status markers supplement colour. Browser/OS high-contrast acceptance remains deferred.
 
 - [ ] Audit all workspaces at desktop, tablet and phone widths.
