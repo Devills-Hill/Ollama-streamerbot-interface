@@ -1053,12 +1053,13 @@ $("save-character-guidance").onclick=async()=>{
  let requestSubmitted=false;
  try{
   if(savedCharacterGuidance===null)throw new Error("The saved character-guidance baseline is unavailable. Refresh settings before saving.");
-  requestSubmitted=true;
   const result=await api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes:{custom_instructions:submitted},reset_keys:[],expected_values:{custom_instructions:{is_set:savedCharacterGuidanceIsSet,value:savedCharacterGuidanceIsSet?savedCharacterGuidance:null}}})});
+  requestSubmitted=true;
   if(!result||result.saved!==true||!Array.isArray(result.changed_keys)||JSON.stringify([...result.changed_keys].sort())!==JSON.stringify(["custom_instructions"]))throw new Error("The server did not confirm that only the submitted character-guidance setting was saved.");
   savedCharacterGuidance=submitted;savedCharacterGuidanceIsSet=true;
   $("character-guidance-status").textContent=$("custom-instructions").value===submitted?"Character guidance saved.":"Submitted guidance saved; newer edits remain unsaved.";
  }catch(error){
+  requestSubmitted=requestSubmitted||error.requestSubmitted===true;
   if(error.status===409){
    try{
     const response=await api("/api/v1/settings"),settings=response&&response.settings;
@@ -1086,12 +1087,13 @@ $("save-viewer-retention").onclick=async()=>{
  let requestSubmitted=false;
  try{
   if(savedViewerRetention===null)throw new Error("The saved viewer-retention baseline is unavailable. Refresh settings before saving.");
-  requestSubmitted=true;
   const result=await api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes:{viewer_memory_retention_days:submitted},reset_keys:[],expected_values:{viewer_memory_retention_days:{is_set:savedViewerRetentionIsSet,value:savedViewerRetentionIsSet?savedViewerRetention:null}}})});
+  requestSubmitted=true;
   if(!result||result.saved!==true||!Array.isArray(result.changed_keys)||JSON.stringify([...result.changed_keys].sort())!==JSON.stringify(["viewer_memory_retention_days"]))throw new Error("The server did not confirm that only the submitted viewer-retention setting was saved.");
   savedViewerRetention=submitted;savedViewerRetentionIsSet=true;
   $("viewer-retention-status").textContent=Number($("viewer-memory-retention").value)===submitted?"Viewer retention policy saved.":"Submitted policy saved; newer edits remain unsaved.";
  }catch(error){
+  requestSubmitted=requestSubmitted||error.requestSubmitted===true;
   if(error.status===409){
    try{
     const response=await api("/api/v1/settings"),settings=response&&response.settings;
@@ -2247,8 +2249,8 @@ $("advanced-settings-save").onclick=async()=>{
  announceStatus("advanced-settings-status","Saving settings… Editing is paused until the save is confirmed.");
  let requestSubmitted=false,saveConfirmed=false;
  try{
-  requestSubmitted=true;
   const result=await api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes,reset_keys,expected_values})});
+  requestSubmitted=true;
   const expectedChanged=Object.keys(changes).sort(),expectedReset=[...reset_keys].sort();
   if(!result||result.saved!==true||!Array.isArray(result.changed_keys)||!Array.isArray(result.reset_keys)||!Array.isArray(result.restart_required)||JSON.stringify([...result.changed_keys].sort())!==JSON.stringify(expectedChanged)||JSON.stringify([...result.reset_keys].sort())!==JSON.stringify(expectedReset))throw new Error("The server did not confirm the exact settings and resets submitted.");
   saveConfirmed=true;
@@ -2259,6 +2261,7 @@ $("advanced-settings-save").onclick=async()=>{
   }
   void Promise.allSettled([refreshPermissions(),refreshProfiles(),refreshHardware(),refreshConfigurationOverview()]);
  }catch(error){
+  requestSubmitted=requestSubmitted||error.requestSubmitted===true;
   if(requestSubmitted){
    advancedSettingsBaselineKnown=false;setAdvancedSettingsSaving(true);
    announceStatus("advanced-settings-status",error.status===409?"The saved settings changed in another editor. No part of this bulk save was applied; refreshing the canonical inventory while preserving your pending edits.":"Settings save outcome is uncertain: "+error.message+" Reading back the canonical inventory before allowing another save.");
@@ -3254,13 +3257,14 @@ async function runSetupMutation(action){
  setupMutationBusy=true;renderSetupOperationState();
  let requestSubmitted=false,confirmed=false;
  try{
-  requestSubmitted=true;
   const result=await api("/api/v1/setup",{method:"POST",body:JSON.stringify({action,confirmation})});
+  requestSubmitted=true;
   if(!result||typeof result.completed!=="boolean"||result.completed!==(action==="complete"))throw new Error("The server did not confirm the requested setup state.");
   confirmed=true;
   const refreshed=await refreshSetup({afterMutation:true});
   if(!refreshed)announceStatus("setup-status",action==="complete"?"Setup was marked complete, but the follow-up checklist refresh failed. Refresh to inspect the current state.":"Setup was reopened, but the follow-up checklist refresh failed. Refresh to inspect the current state.");
  }catch(error){
+  requestSubmitted=requestSubmitted||error.requestSubmitted===true;
   if(!requestSubmitted){
    announceStatus("setup-status","Setup change was not submitted: "+error.message);
   }else{
@@ -3778,13 +3782,14 @@ $("permissions-save").onclick=async()=>{
    stream_memory_enabled:savedPermissionValues["permission-stream-memory"]
   };
   if(Object.values(expectedPermissions).some(value=>typeof value!=="boolean"))throw new Error("Refresh permissions before saving because the saved baseline is unavailable.");
-  requestSubmitted=true;
   const result=await api("/api/v1/permissions/save",{method:"POST",body:JSON.stringify({permissions:payload,expected_permissions:expectedPermissions})});
+  requestSubmitted=true;
   if(!result||result.saved!==true||!result.settings||!Object.entries(payload).every(([key,value])=>result.settings[key]===value))throw new Error("The server did not confirm every submitted permission setting.");
   savedPermissionValues=submitted;
   const refreshed=await refreshPermissions({discard:true,afterSave:true});
   updatePermissionEditState(refreshed?"Permission changes saved and confirmed by a fresh read.":"Permission changes were saved, but the follow-up read failed. Use Refresh permissions to verify the effective state.");
  }catch(error){
+  requestSubmitted=requestSubmitted||error.requestSubmitted===true;
   if(!requestSubmitted){
    updatePermissionEditState("Permission save was not submitted: "+error.message+" No settings request was sent.");
   }else{
