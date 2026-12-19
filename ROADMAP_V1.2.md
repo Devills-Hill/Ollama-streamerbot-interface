@@ -1265,3 +1265,6 @@
 
 
 > December 19, 2026 V1.2 character workflow request-submission boundaries: active-profile save, saved Character Library create/update/load/delete/import, default-profile reset and version restore now distinguish pre-submission failures from dispatched requests with uncertain responses. Each path uses the shared API helper's `error.requestSubmitted` metadata and only advances its local submitted marker after the fetch promise has been created; uncertain outcomes continue through the existing conflict/read-back reconciliation and draft-preservation paths. Static source review only; failure-injection, browser and live-service acceptance remain outstanding. Dashboard cache key advanced to `20261219-87`.
+
+
+> December 19, 2026 V1.2 saved-configuration-profile submission boundaries: create, update and duplicate now set their local submitted state only after the shared API helper has created the fetch request promise, and merge `error.requestSubmitted` in their catch paths. Missing revision/precondition failures therefore remain definitive pre-submission failures, while dispatched requests with lost or invalid responses retain the existing inventory reconciliation and draft-preservation guidance. Static source review only; failure-injection and browser acceptance remain outstanding. Dashboard cache key advanced to `20261219-88`.
