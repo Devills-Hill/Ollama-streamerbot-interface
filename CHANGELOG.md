@@ -1,3 +1,12 @@
+## 2026-12-19 — V1.2 Prompt Laboratory action-state clarity
+
+- Disabled load, update and delete until a saved draft with a known canonical revision is selected.
+- Disabled historical-version restore until both a valid draft and previous version are selected.
+- Recalculate action availability after selection changes and completed single-flight mutations.
+- Clarified that deleting affects only the saved draft library, while restore creates a new draft version and does not apply to live chat or restart the runtime.
+- Preserved existing typed confirmations, stale-revision conflict protection and mutation serialization.
+- Static source review only; no tests, builds, browser checks, deployments or GitHub Actions used.
+
 ## 2026-12-19 — V1.2 character-version restore state clarity
 
 - Disabled previous-version restore until a valid version is selected and the active saved-profile baseline is available.
