@@ -724,6 +724,7 @@
 - [ ] Extend the same explicit service-level restart/recreation guidance to every canonical settings editor.
 - [ ] Make apply/restart behaviour predictable and automatic where safe; ask for confirmation only when an operation is disruptive or risks interrupting a live stream.
 - [ ] Provide consistent save success/failure feedback on every settings page.
+  - [x] Settings-save responses that include the shared apply metadata contract now surface a persistent, accessible cross-workspace status message with per-setting consumption timing and exact affected restart services. Editors using separate mutation APIs and complete per-page failure-feedback consistency remain open.
 - [x] Add dirty-state protection and truthful partial-save reporting to the OBS connection editor; password preservation and test-without-save behaviour are explicit. Remaining editors still need the same audit.
 - [x] Warn before navigating away from unsaved changes; preserve drafts when the user confirms navigation.
 - [x] Block configuration import while editor drafts are pending, warn before leaving a workspace with unsaved drafts, and warn before browser reload/close for tracked drafts or in-progress saves. Canonical settings ownership remains one-editor-per-key.
