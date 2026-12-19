@@ -3799,7 +3799,13 @@ permissionControlIds.forEach(id=>$(id).addEventListener("change",()=>updatePermi
 async function refreshPermissions({discard=false,afterSave=false}={}){
  if(permissionSaveBusy&&!afterSave)return false;
  if(permissionRefreshBusy)return false;
- if(updatePermissionEditState()&&!discard&&!window.confirm("Discard your unsaved permission changes and reload the saved values?"))return false;
+ const requestedEditorSnapshot=JSON.stringify(currentPermissionValues());
+ const hasPendingChanges=updatePermissionEditState();
+ if(hasPendingChanges&&!discard&&!window.confirm("Discard your unsaved permission changes and reload the saved values?"))return false;
+ if(JSON.stringify(currentPermissionValues())!==requestedEditorSnapshot){
+  updatePermissionEditState("Permissions refresh cancelled because the editor changed while discard confirmation was open. Your current edits were preserved.");
+  return false;
+ }
  const panel=$("system-central-permissions-and-outbound-controls");
  permissionRefreshBusy=true;panel?.setAttribute("aria-busy","true");updatePermissionEditState();
  try{
