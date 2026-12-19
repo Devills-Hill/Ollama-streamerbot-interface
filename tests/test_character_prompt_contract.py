@@ -1,4 +1,4 @@
-"""Stable character-prompt contract tests independent of the selected Ollama model."""
+"""Stable character-prompt contract tests independent of the selected inference model."""
 import unittest
 
 from streamerbot_ai import Chatbot
@@ -36,7 +36,7 @@ class CharacterPromptContractTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             Chatbot.build_character_prompt(model_profile="unknown")
 
-    def test_ollama_parameter_size_selects_conservative_prompt_profile(self):
+    def test_model_parameter_size_selects_conservative_prompt_profile(self):
         self.assertEqual(Chatbot.classify_model_prompt_profile("3B"), "compact")
         self.assertEqual(Chatbot.classify_model_prompt_profile("7.5B"), "compact")
         self.assertEqual(Chatbot.classify_model_prompt_profile("14B"), "standard")
