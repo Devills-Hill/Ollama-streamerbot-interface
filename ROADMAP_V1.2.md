@@ -1121,6 +1121,8 @@
 
 ## 7. Actionable errors and diagnostics
 
+- [x] Diagnostics hardware summarisation now tolerates malformed nested hardware, CPU, memory and GPU snapshot values instead of assuming every nested section is a dictionary. Numeric counters reject booleans, negatives and non-integers; descriptive fields accept only bounded strings. This keeps degraded/partial hardware inventory from breaking the entire diagnostics report. Static review only; malformed-snapshot and live-provider acceptance remain deferred.
+
 - [x] llama.cpp readiness checks now validate the `/v1/models` response envelope and require `data` to be a list before iterating it. Unexpected JSON shapes are reported as reachable-but-degraded readiness rather than raising an uncaught attribute error that can break diagnostics/preflight. Live endpoint compatibility remains deferred.
 
 - [x] Replace raw errors as the primary user-facing explanation with an actionable error presentation:
