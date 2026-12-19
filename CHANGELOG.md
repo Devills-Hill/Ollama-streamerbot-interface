@@ -1,3 +1,9 @@
+## 2026-12-19 — V1.2 mobile technical-output readability
+
+- Long diagnostic and log lines now wrap within the viewport on phone-width screens while retaining original line breaks.
+- Desktop technical-output scrolling is unchanged; no diagnostic content or runtime behaviour changed.
+- Static CSS/markup review only; no tests, builds, browser checks, deployments or GitHub Actions used.
+
 ## 2026-12-19 — V1.2 analytics information hierarchy
 
 - Kept aggregate summary cards as the primary analytics view and moved the raw daily metrics breakdown into a labelled, collapsed-by-default technical disclosure.
