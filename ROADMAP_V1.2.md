@@ -719,6 +719,7 @@
 - [ ] Extend contextual tooltips to every canonical editor and technical term outside the Advanced inventory.
 - [x] Replace raw key-derived labels with human-readable names for all 48 supported settings in the Advanced inventory while retaining exact keys in the card detail for reference.
 - [ ] Add recommended defaults and explain what they optimise for; never imply recommendations are universal.
+  - [x] Added explicitly non-universal, conservative starting-point guidance for stream safeguards/proactive limits, guarded Streamer.bot actions and central outbound permissions. Guidance favours low interruption, disabled-by-default external actions and incremental opt-in, while explaining trade-offs and dependencies.
 - [x] Provide actionable empty states for model inventory/search, host GPU inventory, event subscriptions and diagnostics.
   - [x] Capability Manager now distinguishes an empty registered-capability manifest from successful Streamer.bot discovery: when discovery returns names but no registered entries exist, the empty state lists those names and directs the operator to manifest/compatibility checks instead of implying that discovery found nothing.
 - [ ] Extend the same empty-state pattern to remaining profile, backup, analytics and maintenance lists.
