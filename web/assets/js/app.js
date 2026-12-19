@@ -4203,7 +4203,7 @@ async function refreshBackups(options={}){
  finally{backupInventoryRefreshInFlight=false;panel?.setAttribute("aria-busy",(backupRestoreInFlight||backupCreateInFlight||backupInspectInFlight)?"true":"false");if(refreshButton)refreshButton.disabled=backupRestoreInFlight||backupCreateInFlight||backupInspectInFlight}
 }
 const BACKUP_SCHEDULE_FIELDS={enabled:"backup-schedule-enabled",interval_hours:"backup-schedule-interval",retention_count:"backup-schedule-retention"};
-let backupScheduleBaseline=null,backupScheduleLoading=false,backupScheduleSaving=false;
+let backupScheduleBaseline=null,backupScheduleLoading=false,backupScheduleSaving=false,backupScheduleRefreshRequest=0;
 function readBackupScheduleEditor(){return {enabled:$("backup-schedule-enabled").checked,interval_hours:Number($("backup-schedule-interval").value),retention_count:Number($("backup-schedule-retention").value)}}
 function backupScheduleDirty(){return Boolean(backupScheduleBaseline)&&JSON.stringify(readBackupScheduleEditor())!==JSON.stringify(backupScheduleBaseline)}
 function renderBackupScheduleState(message){
@@ -4221,8 +4221,16 @@ function backupScheduleSummary(schedule){
 }
 async function refreshBackupSchedule(){
  if(backupScheduleLoading||backupScheduleSaving)return;
- if(backupScheduleDirty()&&!await window.LocalCastUI.confirmAction("Discard unsaved automatic-backup schedule changes and reload the saved schedule?"))return;
+ const requestId=++backupScheduleRefreshRequest;
  const before=JSON.stringify(readBackupScheduleEditor());
+ const baselineBefore=JSON.stringify(backupScheduleBaseline);
+ if(backupScheduleDirty()&&!await window.LocalCastUI.confirmAction("Discard unsaved automatic-backup schedule changes and reload the saved schedule?"))return;
+ if(requestId!==backupScheduleRefreshRequest)return;
+ if(before!==JSON.stringify(readBackupScheduleEditor())||baselineBefore!==JSON.stringify(backupScheduleBaseline)){
+  renderBackupScheduleState("Schedule refresh cancelled because the editor or saved baseline changed while confirmation was open. Your current draft was preserved.");
+  return;
+ }
+ if(backupScheduleLoading||backupScheduleSaving)return;
  backupScheduleLoading=true;renderBackupScheduleState();
  try{
   const result=await api("/api/v1/backups/schedule"),schedule=result&&result.schedule;
