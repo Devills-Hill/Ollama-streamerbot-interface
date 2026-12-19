@@ -737,6 +737,17 @@ def configuration_overview() -> dict:
         ) + (["stream_url"] if effective_stream_url != runtime_start_settings.get("stream_url") else [])
         if runtime_running and runtime_start_settings_available else []
     )
+    runtime_restart_comparison = (
+        [
+            {
+                "key": key,
+                "saved_value": effective_stream_url if key == "stream_url" else settings.get(key),
+                "running_value": runtime_start_settings.get(key),
+            }
+            for key in runtime_restart_keys
+        ]
+        if runtime_running and runtime_start_settings_available else []
+    )
     selected = hardware.get("selected_model") if isinstance(hardware, dict) else None
     selected_model = None
     if isinstance(selected, dict):
@@ -771,6 +782,7 @@ def configuration_overview() -> dict:
         "runtime_start_settings_available": runtime_start_settings_available,
         "runtime_connection_url_source": runtime_snapshot.get("runtime_connection_url_source") if runtime_running else None,
         "runtime_restart_pending_settings": runtime_restart_pending_settings,
+        "runtime_restart_comparison": runtime_restart_comparison,
         "hardware": hardware,
         "selected_model": selected_model,
         "model_effective_overrides": model_overrides,
