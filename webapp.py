@@ -716,7 +716,7 @@ def configuration_overview() -> dict:
             effective = apply_model_parameters(settings, DATA_DIR, os.environ.get("MODEL_FILE", ""))
             defaults = RuntimeSettings()
             model_overrides = {}
-            for key in ("temperature", "top_p", "top_k", "repeat_penalty", "num_predict", "num_ctx"):
+            for key in ("temperature", "top_p", "top_k", "repeat_penalty", "num_predict", "num_ctx", "inference_timeout"):
                 global_value = settings.get(key, getattr(defaults, key, None))
                 effective_value = effective.get(key, global_value)
                 if effective_value != global_value:
