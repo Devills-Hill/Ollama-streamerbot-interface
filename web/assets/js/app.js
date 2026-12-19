@@ -1791,22 +1791,26 @@ $("viewer-delete").onclick=async()=>{
  if(!/^[0-9]{1,32}$/.test(id)){announceStatus("viewer-list-status","Enter a numeric Twitch user ID before deleting a viewer record.");return}
  if(!await window.LocalCastUI.confirmAction("Permanently delete the owner-managed viewer profile and its associated viewer-memory record for Twitch user "+id+"? This cannot be undone. Separate retained conversation timeline and digest history are not the same record and may remain subject to their own retention or removal controls.",{title:"Delete viewer profile and memory",confirmText:"Delete viewer record",danger:true}))return;
  viewerDeleteBusy=true;updateViewerEditorState("Deleting viewer profile and associated viewer memory…");
- let deleteRequestSubmitted=false;
+ let deleteRequestSubmitted=false,deleteConfirmed=false;
  try{
   
   const expected_record=viewerRecordConflictBaseline(savedViewerRecords[id]);
-  const result=await api("/api/v1/viewers/"+encodeURIComponent(id),{method:"DELETE",body:JSON.stringify({expected_record})});
+  const deletePromise=api("/api/v1/viewers/"+encodeURIComponent(id),{method:"DELETE",body:JSON.stringify({expected_record})});
+  deleteRequestSubmitted=true;
+  const result=await deletePromise;
   if(!result||result.success===false)throw new Error("The server did not confirm the deletion.");
+  deleteConfirmed=true;
   delete savedViewerRecords[id];
   const selector=$("viewer-record-select");
   Array.from(selector.options).filter(option=>option.value===id).forEach(option=>option.remove());
   if($("viewer-id").value===id)clearViewerEditor();
   $("viewer-delete-id").value="";
-  announceStatus("viewer-list-status","Deleted the owner-managed viewer profile and associated viewer-memory record for Twitch user "+id+". Separate conversation timeline and digest history may still be retained.");
-  await refreshViewers({discard:true,afterDelete:true});
+  const refreshed=await refreshViewers({discard:true,afterDelete:true});
+  announceStatus("viewer-list-status",refreshed?"Deleted the owner-managed viewer profile and associated viewer-memory record for Twitch user "+id+". The viewer list was refreshed. Separate retained conversation timeline and digest history may remain subject to their own retention or removal controls.":"Viewer profile and associated memory deletion were confirmed, but the viewer list could not be refreshed. Refresh the list before further edits. Separate retained conversation timeline and digest history may remain subject to their own retention or removal controls.");
  }catch(error){
-  deleteRequestSubmitted=error.requestSubmitted===true;
-  if(!deleteRequestSubmitted){announceStatus("viewer-list-status","Viewer record was not deleted; no deletion request was submitted: "+error.message)}
+  deleteRequestSubmitted=deleteRequestSubmitted||error.requestSubmitted===true;
+  if(deleteConfirmed){announceStatus("viewer-list-status","Viewer profile and associated memory deletion were confirmed, but the follow-up viewer-list refresh failed: "+error.message+" Refresh the list before further edits. Separate conversation timeline and digest history may remain subject to their own retention or removal controls.")}
+  else if(!deleteRequestSubmitted){announceStatus("viewer-list-status","Viewer record was not deleted; no deletion request was submitted: "+error.message)}
   else{
    const refreshed=await refreshViewers({preserveDraft:true});
    if(error.status===409)announceStatus("viewer-list-status","Deletion was rejected because this viewer's saved notes changed. The latest viewer list was reloaded; no deletion was applied. Review the current profile before trying again.");
