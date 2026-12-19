@@ -1937,3 +1937,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 19, 2026
 - Added contextual help to all six primary workspace tabs and sidebar workspace links, explaining destinations and important behavioural boundaries; clarified that confirmation Cancel closes the prompt without executing the operation. Full terminology/help and accessibility audits remain open. Static markup review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
+
+## December 19, 2026
+- Hardened shared mutation apply feedback: malformed entries in a returned apply_info map are now identified and reported as incomplete guidance instead of being silently dropped while the UI presents the remaining entries as complete. Successful save acknowledgement is preserved, with explicit refresh/review instructions before assuming changes are active. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
