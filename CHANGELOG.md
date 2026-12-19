@@ -1,3 +1,7 @@
+## December 19, 2026 — V1.2 Advanced viewer-deletion draft protection
+
+- The Basic/Advanced mode transition guard now detects a populated Twitch user ID in the Advanced-only viewer-memory deletion control. Switching to Basic asks for confirmation that the destructive-operation target will be hidden while remaining in memory; an in-progress viewer deletion continues to block the transition. Routine viewer-profile note drafts do not trigger this specialist-control warning. No deletion scope, confirmation or persistence behaviour changed. Dashboard asset cache key advanced to `20261219-76`. Static source review only; no tests, builds, browser checks, deployments or GitHub Actions were run.
+
 ## December 19, 2026 — V1.2 context and queue starting guidance
 
 - Added expandable, contextual guidance beside conversation context, maximum pending replies and temporary stream-topic memory. The existing defaults (20 messages, 25 queued replies and 12 topics) are explained as workload-dependent starting points, including the trade-offs they favour and when to adjust them. The copy explicitly avoids treating the values as universal and does not change saved defaults, validation or runtime behaviour. Dashboard asset cache key advanced to `20261219-75`. Static source review only; no tests, builds, browser checks, deployments or GitHub Actions were run.
