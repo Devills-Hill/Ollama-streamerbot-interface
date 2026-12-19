@@ -2876,15 +2876,37 @@ class Handler(BaseHTTPRequestHandler):
                             "error": "The host inference apply did not return a confirmed success. Refresh hardware status before retrying. " + str(exc)[:240],
                         })
                         return
-                    with SETTINGS_LOCK:
-                        after = hardware_dashboard_snapshot()
+                    try:
+                        with SETTINGS_LOCK:
+                            after = hardware_dashboard_snapshot()
+                    except (OSError, RuntimeError, ValueError, TypeError) as exc:
+                        LOG.warning("Host inference apply completed but read-back failed (%s).", type(exc).__name__)
+                        append_audit_event("inference_hardware_apply_unconfirmed", {
+                            "reason": "post_apply_readback_failed",
+                        })
+                        self.send_json(503, {
+                            "error": "The host apply command completed, but the applied configuration could not be verified. Refresh hardware status before retrying.",
+                        })
+                        return
+                    if after.get("restart_required") is True:
+                        append_audit_event("inference_hardware_apply_unconfirmed", {
+                            "reason": "desired_applied_mismatch_after_apply",
+                        })
+                        self.send_json(503, {
+                            "error": "The host apply command completed, but llama.cpp still does not match the saved inference settings. Review hardware status before retrying.",
+                            "desired": after.get("desired", desired_before),
+                            "applied": after.get("applied", {}),
+                            "restart_required": True,
+                            "output": host_result.get("output", ""),
+                        })
+                        return
                     append_audit_event("inference_hardware_applied", {
-                        "restart_required": after.get("restart_required") is True,
+                        "restart_required": False,
                     })
                     self.send_json(200, {
                         "desired": after.get("desired", desired_before),
                         "applied": after.get("applied", {}),
-                        "restart_required": after.get("restart_required") is True,
+                        "restart_required": False,
                         "output": host_result.get("output", ""),
                     })
                 return
