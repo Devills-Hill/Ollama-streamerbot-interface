@@ -120,9 +120,10 @@ async function loadCanonicalSettingGuidance(){
   let rendered=0;
   groups.forEach((items,tabId)=>{
    const panel=$(tabId);
-   if(!panel||!panel.hasAttribute("data-workspace-panel")||panel.querySelector("#canonical-setting-guidance"))return;
+   if(!panel||!panel.hasAttribute("data-workspace-panel")||panel.querySelector("[data-canonical-setting-guidance='true']"))return;
    const details=document.createElement("details");
-   details.id="canonical-setting-guidance";
+   details.id="canonical-setting-guidance-"+tabId;
+   details.dataset.canonicalSettingGuidance="true";
    details.className="canonical-setting-guidance";
    const summary=document.createElement("summary");
    summary.textContent="Setting guidance and suggested starting points ("+items.length+")";
