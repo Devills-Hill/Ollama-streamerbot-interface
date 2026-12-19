@@ -1121,6 +1121,8 @@
 
 ## 7. Actionable errors and diagnostics
 
+- [x] llama.cpp readiness checks now validate the `/v1/models` response envelope and require `data` to be a list before iterating it. Unexpected JSON shapes are reported as reachable-but-degraded readiness rather than raising an uncaught attribute error that can break diagnostics/preflight. Live endpoint compatibility remains deferred.
+
 - [x] Replace raw errors as the primary user-facing explanation with an actionable error presentation:
   - [x] What failed.
   - [x] Diagnostic issues now include a separately labelled “Possible cause (not confirmed)” field for uncertain explanations; observed facts remain distinct from hypotheses.
