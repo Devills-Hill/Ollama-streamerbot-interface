@@ -441,12 +441,12 @@ $("dashboard-token-rotate").onclick=async()=>{
   $("token").value=result.token;
   $("dashboard-token-new").value=result.token;
   let stored=false;
-  try{localStorage.setItem("nr5-token",result.token);stored=true}catch(error){
-   rotationRequestSubmitted=error.requestSubmitted===true;}
+  try{localStorage.setItem("nr5-token",result.token);stored=true}catch(error){}
   announceStatus("dashboard-token-status",stored
    ?"Token rotated. The previous token is invalid. The new token is displayed once; copy and store it securely. Other dashboard sessions using the old token must authenticate again."
    :"Token rotated, but browser storage could not be updated. Copy the displayed new token now and update the dashboard token field/storage before reloading. The previous token is invalid.");
  }catch(error){
+   rotationRequestSubmitted=error.requestSubmitted===true;
   announceStatus("dashboard-token-status",rotationRequestSubmitted
    ?"Token rotation outcome is unknown: "+error.message+" The server may already have invalidated the previous token. No replacement token was received, so do not assume the current token works. Recover access using the deployment's token configuration before retrying."
    :"Token rotation was not submitted: "+error.message+" The existing token has not been changed by this dashboard request.");
