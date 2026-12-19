@@ -1851,6 +1851,9 @@ $("save-connection-settings").onclick=async()=>{
   if(!result||result.saved!==true||!Array.isArray(result.changed_keys)||JSON.stringify([...result.changed_keys].sort())!==JSON.stringify(expectedKeys))throw new Error("The server did not confirm the exact Streamer.bot connection settings submitted.");
   const newerEdits=currentStreamerBotConnectionState()!==submittedState;
   acceptStreamerBotConnectionState(submittedState);
+  // The next save must compare against this editor's confirmed write, not
+  // the page-load snapshot that the server has now correctly rejected.
+  savedStreamerBotConnectionExpectedValues=Object.fromEntries(Object.entries(changes).map(([key,value])=>[key,{is_set:true,value}]));
   announceStatus("connection-settings-status","Streamer.bot connection settings saved. The runtime will use them on its next connection/reconnect."+(newerEdits?" Changes made while the save was in progress remain unsaved; review the editor and save again when ready." :""));
   void refresh();
  }catch(error){
