@@ -93,7 +93,8 @@ function renderSubscriptions(){
  categories.forEach(function(entry){const option=document.createElement("option");option.value=entry[0];option.textContent=entry[0];sourceSelect.appendChild(option)});sourceLabel.appendChild(sourceSelect);
  const enabledLabel=document.createElement("label");enabledLabel.className="event-catalog-enabled";const enabledOnly=document.createElement("input");enabledOnly.type="checkbox";enabledOnly.id="event-catalog-enabled-only";enabledOnly.setAttribute("aria-label","Show only events currently enabled under On");const enabledText=document.createElement("span");enabledText.textContent="Enabled only";enabledLabel.append(enabledOnly,enabledText);
  toolbar.append(searchLabel,sourceLabel,enabledLabel);fragment.appendChild(toolbar);
- const applyFilters=function(){
+ let filterAnnouncementTimer=null;
+ const applyFilters=function(announceImmediately=true){
   const query=searchInput.value.trim().toLowerCase(),sourceFilter=sourceSelect.value,onlyEnabled=enabledOnly.checked;
   let visibleSources=0,visibleEvents=0;
   root.querySelectorAll(".event-source-card").forEach(function(card){
@@ -105,9 +106,12 @@ function renderSubscriptions(){
    });
    card.hidden=!sourceMatches||sourceVisibleEvents===0;if(!card.hidden)visibleSources++;
   });
-  announceStatusNode(status,visibleEvents+" matching event(s) across "+visibleSources+" source(s). Search and filters affect only this view; they do not change saved subscriptions.");
+  const message=visibleEvents+" matching event(s) across "+visibleSources+" source(s). Search and filters affect only this view; they do not change saved subscriptions.";
+  if(filterAnnouncementTimer!==null){clearTimeout(filterAnnouncementTimer);filterAnnouncementTimer=null}
+  if(announceImmediately)announceStatusNode(status,message);
+  else filterAnnouncementTimer=setTimeout(function(){filterAnnouncementTimer=null;announceStatusNode(status,message)},350);
  };
- searchInput.addEventListener("input",applyFilters);sourceSelect.addEventListener("change",applyFilters);enabledOnly.addEventListener("change",applyFilters);
+ searchInput.addEventListener("input",function(){applyFilters(false)});sourceSelect.addEventListener("change",function(){applyFilters()});enabledOnly.addEventListener("change",function(){applyFilters()});
  let bulkSubscriptionRequest=0;
  const updateSourceSubscriptions=async function(source,enabled){
   const request=++bulkSubscriptionRequest;
