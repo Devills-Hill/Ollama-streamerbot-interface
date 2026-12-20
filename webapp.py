@@ -1926,10 +1926,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def read_json_body(self):
         """Read one bounded, complete JSON body and reject ambiguous JSON values."""
-        raw_length = self.headers.get("Content-Length", "")
-        if not re.fullmatch(r"[0-9]{1,10}", raw_length):
-            raise ValueError("Request Content-Length is missing or invalid")
-        length = int(raw_length)
+        length_headers = self.headers.get_all("Content-Length", [])
+        if len(length_headers) != 1 or not re.fullmatch(r"[0-9]{1,10}", length_headers[0]):
+            raise ValueError("Request must contain exactly one valid Content-Length header")
+        length = int(length_headers[0])
         if length <= 0 or length > MAX_BODY:
             raise ValueError("Request body is empty or too large")
         body = self.rfile.read(length)
