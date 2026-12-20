@@ -1675,7 +1675,7 @@ class WebBackupCentreTests(unittest.TestCase):
         base = self._server()
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            with patch.object(webapp, "DATA_DIR", root), patch.object(webapp, "SETTINGS_FILE", root / "settings.json"), patch.object(webapp, "append_audit_event"):
+            with patch.object(webapp, "DATA_DIR", root), patch.object(webapp, "SETTINGS_FILE", root / "settings.json"), patch.object(webapp, "append_audit_event"), patch.dict("os.environ", {"MODEL_FILE": ""}):
                 imported = urllib.request.Request(
                     base + "/api/v1/profiles",
                     data=json.dumps({"action": "import", "profile": {
@@ -1762,7 +1762,7 @@ class WebBackupCentreTests(unittest.TestCase):
                 "tuning_mode": "manual", "backend_mode": "cpu",
                 "cpu_threads": 1, "gpu_layers": 0, "context_size": 4096, "parallel": 1,
             })
-            with patch.object(webapp, "DATA_DIR", root), patch.object(webapp, "SETTINGS_FILE", root / "settings.json"), patch.object(webapp, "append_audit_event"):
+            with patch.object(webapp, "DATA_DIR", root), patch.object(webapp, "SETTINGS_FILE", root / "settings.json"), patch.object(webapp, "append_audit_event"), patch.dict("os.environ", {"MODEL_FILE": ""}):
                 export_request = urllib.request.Request(
                     base + "/api/v1/config/export",
                     headers={"Authorization": "Bearer " + webapp.TOKEN},
