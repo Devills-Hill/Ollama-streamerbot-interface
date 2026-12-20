@@ -232,14 +232,34 @@ def _read_named_character_store(data_dir: Path) -> dict:
 
 def list_named_characters(data_dir: Path) -> list[dict]:
     result = []
+    seen_ids = set()
     for item in _read_named_character_store(data_dir)["characters"]:
-        if not isinstance(item, dict) or set(item) != {"id", "created_at", "updated_at", "profile"} or not isinstance(item["id"], str) or not re.fullmatch(r"[a-f0-9]{16}", item["id"]):
-            continue
+        if (not isinstance(item, dict)
+                or set(item) != {"id", "created_at", "updated_at", "profile"}
+                or not isinstance(item["id"], str)
+                or not re.fullmatch(r"[a-f0-9]{16}", item["id"])
+                or item["id"] in seen_ids):
+            raise ValueError("Saved character library contains an invalid or duplicate entry identity.")
+        seen_ids.add(item["id"])
+        for field in ("created_at", "updated_at"):
+            value = item[field]
+            if not isinstance(value, str):
+                raise ValueError("Saved character timestamps must be UTC strings.")
+            try:
+                parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+            except ValueError as exc:
+                raise ValueError("Saved character timestamps must be valid UTC timestamps.") from exc
+            if parsed.tzinfo is None or parsed.utcoffset() != timezone.utc.utcoffset(parsed):
+                raise ValueError("Saved character timestamps must use UTC.")
         try:
             profile = validate_character_profile(item["profile"])
-        except (ValueError, TypeError):
-            continue
-        result.append({"id": item["id"], "name": profile["name"], "description": profile["short_description"], "updated_at": item["updated_at"], "created_at": item["created_at"]})
+        except (ValueError, TypeError) as exc:
+            raise ValueError("Saved character library contains an invalid profile.") from exc
+        result.append({
+            "id": item["id"], "name": profile["name"],
+            "description": profile["short_description"],
+            "updated_at": item["updated_at"], "created_at": item["created_at"],
+        })
     return sorted(result, key=lambda item: (item["name"].casefold(), item["id"]))
 
 def save_named_character(data_dir: Path, payload: object, character_id: str | None = None) -> dict:
