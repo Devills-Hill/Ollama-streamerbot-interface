@@ -15,6 +15,8 @@ from model_manager import (
     _promote_partial_without_overwrite, inspect_gguf_file, list_stale_partial_downloads, _sha256_file,
     _open_regular_file_writable, _regular_file_size_at,
     _open_regular_file_readonly_at, _open_regular_file_writable_at, _sha256_file_at,
+    _open_absolute_directory_nofollow, _open_regular_file_readonly_fd,
+    _open_regular_file_writable_fd, _sha256_file_fd, _unlink_at, _entry_exists_at,
 )
 
 
@@ -30,6 +32,34 @@ class ModelManagerTests(unittest.TestCase):
             with _open_regular_file_readonly_at(root, name) as handle:
                 self.assertEqual(handle.read(), b"GGUF-prefix")
             self.assertEqual(_sha256_file_at(root, name), hashlib.sha256(b"GGUF-prefix").hexdigest())
+
+    def test_download_transaction_descriptor_stays_bound_after_parent_path_swap(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            parent = root / "models"
+            parent.mkdir()
+            (parent / "partial.part").write_bytes(b"GGUF-original")
+            parent_fd = _open_absolute_directory_nofollow(parent)
+            moved = root / "models-original"
+            parent.rename(moved)
+            parent.mkdir()
+            (parent / "partial.part").write_bytes(b"GGUF-replacement")
+            try:
+                with _open_regular_file_readonly_fd(parent_fd, "partial.part") as handle:
+                    self.assertEqual(handle.read(), b"GGUF-original")
+                with _open_regular_file_writable_fd(parent_fd, "partial.part", append=True) as handle:
+                    handle.write(b"-continued")
+                    handle.flush()
+                self.assertEqual(
+                    _sha256_file_fd(parent_fd, "partial.part"),
+                    hashlib.sha256(b"GGUF-original-continued").hexdigest(),
+                )
+                self.assertTrue(_entry_exists_at(parent_fd, "partial.part"))
+                _unlink_at(parent_fd, "partial.part")
+                self.assertFalse(_entry_exists_at(parent_fd, "partial.part"))
+                self.assertEqual((parent / "partial.part").read_bytes(), b"GGUF-replacement")
+            finally:
+                os.close(parent_fd)
 
     def test_partial_descriptor_reader_rejects_symlink(self):
         with tempfile.TemporaryDirectory() as directory:
