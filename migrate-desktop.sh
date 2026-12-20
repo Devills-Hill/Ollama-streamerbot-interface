@@ -61,7 +61,7 @@ allowed = {
     "trait_curiosity", "trait_humour", "trait_enthusiasm", "trait_sarcasm",
     "trait_friendliness", "trait_eccentricity", "response_length", "humour_level",
     "temperature", "top_p", "top_k", "repeat_penalty", "num_ctx", "num_predict",
-    "context_messages", "stream_memory_enabled", "viewer_memory_enabled",
+    "context_messages", "max_pending_replies", "stream_memory_enabled", "viewer_memory_enabled",
     "proactive_enabled", "inference_timeout", "model", "custom_instructions",
 }
 settings = {key: value for key, value in raw.items() if key in allowed}
@@ -100,7 +100,8 @@ for key, low, high in (
     ("temperature", 0, 2), ("top_p", 0.000001, 1),
     ("top_k", 0, 1000), ("repeat_penalty", 0.5, 2),
     ("num_ctx", 256, 131072), ("num_predict", 1, 8192),
-    ("context_messages", 0, 200), ("inference_timeout", 5, 120),
+    ("context_messages", 0, 200), ("max_pending_replies", 1, 1000),
+    ("inference_timeout", 5, 120),
 ):
     value = settings.get(key)
     if value is not None and (
