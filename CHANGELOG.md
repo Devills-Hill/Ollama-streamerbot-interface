@@ -1,4 +1,7 @@
 ## December 20, 2026
+- Hardened resumable GGUF partial-file writes: append/truncate now uses a no-follow, nonblocking, close-on-exec descriptor and verifies a regular file before modifying it. Added FIFO-replacement regression coverage. Static source review only; tests/builds/browser checks/runtime validation/deployments/GitHub Actions not run. Parent-directory pinning and descriptor-relative partial lifecycle remain open.
+
+## December 20, 2026
 - Hardened GGUF checksum and retained-partial read paths with no-follow/nonblocking descriptor opens and regular-file validation. Incremental hashing and resume/finalization read checks now reject substituted symlinks/FIFOs before reading. Added a FIFO-replacement regression test. Partial-file creation/appending and cleanup remain a separate audit item. Static source review only; tests/builds/browser checks/runtime validation/deployments/GitHub Actions not run.
 
 ## December 20, 2026
