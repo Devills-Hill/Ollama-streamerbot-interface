@@ -95,17 +95,25 @@ def _write(path: Path, schedule: dict) -> None:
 
 def _read_schedule(path: Path) -> dict:
     try:
-        descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        flags = (os.O_RDONLY | getattr(os, "O_CLOEXEC", 0)
+                 | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
+        descriptor = os.open(path, flags)
     except FileNotFoundError:
         return dict(_DEFAULTS)
     except OSError as error:
         raise ValueError("Backup schedule is unavailable or must not be a symbolic link.") from error
     try:
-        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+        metadata = os.fstat(descriptor)
+        if not stat.S_ISREG(metadata.st_mode):
             raise ValueError("Backup schedule must be a regular file.")
-        with os.fdopen(descriptor, "r", encoding="utf-8") as handle:
+        if metadata.st_size > 64 * 1024:
+            raise ValueError("Backup schedule exceeds the maximum supported size.")
+        with os.fdopen(descriptor, "rb") as handle:
             descriptor = -1
-            stored = json.load(handle)
+            payload = handle.read(64 * 1024 + 1)
+        if len(payload) > 64 * 1024:
+            raise ValueError("Backup schedule exceeds the maximum supported size.")
+        stored = json.loads(payload.decode("utf-8"))
     finally:
         if descriptor >= 0:
             os.close(descriptor)
