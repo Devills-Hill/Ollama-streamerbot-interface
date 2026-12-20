@@ -2,6 +2,7 @@
 import hashlib
 import os
 import struct
+import stat
 import tempfile
 import threading
 import unittest
@@ -15,7 +16,8 @@ from model_manager import (
     _promote_partial_without_overwrite, inspect_gguf_file, list_stale_partial_downloads, _sha256_file,
     _open_regular_file_writable, _regular_file_size_at,
     _open_regular_file_readonly_at, _open_regular_file_writable_at, _sha256_file_at,
-    _open_absolute_directory_nofollow, _open_regular_file_readonly_fd,
+    _open_absolute_directory_nofollow, _open_or_create_directory_chain,
+    _open_regular_file_readonly_fd,
     _open_regular_file_writable_fd, _sha256_file_fd, _unlink_at, _entry_exists_at,
 )
 
@@ -32,6 +34,29 @@ class ModelManagerTests(unittest.TestCase):
             with _open_regular_file_readonly_at(root, name) as handle:
                 self.assertEqual(handle.read(), b"GGUF-prefix")
             self.assertEqual(_sha256_file_at(root, name), hashlib.sha256(b"GGUF-prefix").hexdigest())
+
+    def test_nested_download_directory_creation_rejects_symlink_components(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            destination = root / "models"
+            outside = root / "outside"
+            destination.mkdir()
+            outside.mkdir()
+            (destination / "nested").symlink_to(outside, target_is_directory=True)
+            with self.assertRaises(OSError):
+                _open_or_create_directory_chain(destination, ["nested", "deeper"])
+            self.assertFalse((outside / "deeper").exists())
+
+    def test_nested_download_directory_creation_pins_real_components(self):
+        with tempfile.TemporaryDirectory() as directory:
+            destination = Path(directory) / "models"
+            destination.mkdir()
+            descriptor = _open_or_create_directory_chain(destination, ["owner", "model"])
+            try:
+                self.assertTrue((destination / "owner" / "model").is_dir())
+                self.assertTrue(stat.S_ISDIR(os.fstat(descriptor).st_mode))
+            finally:
+                os.close(descriptor)
 
     def test_download_transaction_descriptor_stays_bound_after_parent_path_swap(self):
         with tempfile.TemporaryDirectory() as directory:
