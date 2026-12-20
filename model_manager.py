@@ -504,6 +504,14 @@ def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
     if not target_parent.is_relative_to(destination):
         raise ValueError("Nested repository path resolves outside the chosen download folder.")
     target = target_parent / path_parts[-1]
+    if expected_sha256 and not re.fullmatch(r"[0-9a-fA-F]{64}", expected_sha256):
+        raise ValueError("Expected SHA-256 checksum is malformed.")
+    revision = revision or get_model_details(repo_id)["sha"]
+    if not isinstance(revision, str) or not re.fullmatch(r"[0-9a-fA-F]{40}", revision):
+        raise ValueError("A full 40-character immutable Hugging Face commit SHA is required.")
+    url = f"https://{HF_HOST}/{quote(repo_id, safe='/')}/resolve/{quote(revision, safe='')}/{quote(repo_path, safe='/')}"
+    # Bind retained bytes to this exact repository, path and immutable revision.
+    partial = _partial_download_path(target, repo_id, repo_path, revision)
     # Pin the resolved parent for preflight inventory. Leaf checks and removal
     # are relative to this descriptor, so a concurrent parent-path swap cannot
     # redirect the resume offset or oversized-partial reset.
@@ -515,22 +523,14 @@ def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
             pass
         else:
             raise FileExistsError(f"Model already exists: {target}")
-    if expected_sha256 and not re.fullmatch(r"[0-9a-fA-F]{64}", expected_sha256):
-        raise ValueError("Expected SHA-256 checksum is malformed.")
-    revision = revision or get_model_details(repo_id)["sha"]
-    if not isinstance(revision, str) or not re.fullmatch(r"[0-9a-fA-F]{40}", revision):
-        raise ValueError("A full 40-character immutable Hugging Face commit SHA is required.")
-    url = f"https://{HF_HOST}/{quote(repo_id, safe='/')}/resolve/{quote(revision, safe='')}/{quote(repo_path, safe='/')}"
-    # Bind retained bytes to this exact repository, path and immutable revision.
-    partial = _partial_download_path(target, repo_id, repo_path, revision)
-    partial_size = _regular_file_size_at(preflight_parent_fd, partial.name)
-    offset = partial_size if resume and partial_size is not None else 0
-    if expected_size is not None and offset > expected_size:
-        try:
-            os.unlink(partial.name, dir_fd=preflight_parent_fd)
-        except FileNotFoundError:
-            pass
-        offset = 0
+        partial_size = _regular_file_size_at(preflight_parent_fd, partial.name)
+        offset = partial_size if resume and partial_size is not None else 0
+        if expected_size is not None and offset > expected_size:
+            try:
+                os.unlink(partial.name, dir_fd=preflight_parent_fd)
+            except FileNotFoundError:
+                pass
+            offset = 0
     finally:
         os.close(preflight_parent_fd)
     # Reject known-size downloads before opening a network connection when the
