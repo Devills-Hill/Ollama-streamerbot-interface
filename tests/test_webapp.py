@@ -222,11 +222,10 @@ class CommandBridgeTests(unittest.TestCase):
         self.assertEqual(payload["command_type"], "pp_rng_joke")
 
     def test_invalid_pp_rng_does_not_create_trusted_command_metadata(self):
-        payload = self.bridge.build_payload([
-            "ExampleUser their pp measures out at 31 cm long make a joke!"
-        ])
-        self.assertEqual(set(payload), {"message"})
-        self.assertNotIn("command_type", payload)
+        with self.assertRaisesRegex(ValueError, "1-30 cm"):
+            self.bridge.build_payload([
+                "ExampleUser their pp measures out at 31 cm long make a joke!"
+            ])
 
     def test_non_pp_command_keeps_plain_message_compatibility(self):
         self.assertEqual(
@@ -1395,6 +1394,7 @@ class WebViewerMemoryTests(unittest.TestCase):
                 body = json.dumps({
                     "user_id": "123456",
                     "record": {"preferred_name": "Ada", "interests": ["robotics"]},
+                    "expected_record": {},
                 }).encode()
                 save_request = urllib.request.Request(
                     base + "/api/v1/viewers",
