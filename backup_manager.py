@@ -319,9 +319,13 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
                 os.close(backup_descriptor)
                 raise ValueError("Backup archive must be a regular file.")
             # A separately verified checkpoint is created before any mutation.
-            checkpoint = create_backup(data_dir)
-            stage = Path(tempfile.mkdtemp(prefix=".restore-stage-", dir=data_dir))
-            rollback = Path(tempfile.mkdtemp(prefix=".restore-rollback-", dir=data_dir))
+            try:
+                checkpoint = create_backup(data_dir)
+                stage = Path(tempfile.mkdtemp(prefix=".restore-stage-", dir=data_dir))
+                rollback = Path(tempfile.mkdtemp(prefix=".restore-rollback-", dir=data_dir))
+            except Exception:
+                os.close(backup_descriptor)
+                raise
             moved_old = []
             installed = []
             restored_file_count = 0
