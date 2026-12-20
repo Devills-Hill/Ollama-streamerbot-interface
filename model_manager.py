@@ -179,14 +179,17 @@ def _tree_page(repo_id: str, revision: str, timeout: float):
             raise ValueError("Hugging Face repeated a repository pagination URL.")
         seen.add(url)
         response = _api_get(url, params=params, timeout=timeout)
-        if 300 <= response.status_code < 400:
-            raise ValueError("Hugging Face repository API returned an unexpected redirect.")
-        response.raise_for_status()
-        payload = response.json()
-        if not isinstance(payload, list):
-            raise ValueError("Hugging Face returned an invalid repository file list.")
+        try:
+            if 300 <= response.status_code < 400:
+                raise ValueError("Hugging Face repository API returned an unexpected redirect.")
+            response.raise_for_status()
+            payload = response.json()
+            if not isinstance(payload, list):
+                raise ValueError("Hugging Face returned an invalid repository file list.")
+            next_url = response.links.get("next", {}).get("url")
+        finally:
+            response.close()
         rows.extend(payload)
-        next_url = response.links.get("next", {}).get("url")
         if not next_url:
             return rows
         try:
