@@ -19,6 +19,7 @@ from model_manager import (
     _open_absolute_directory_nofollow, _open_or_create_directory_chain,
     _open_regular_file_readonly_fd,
     _open_regular_file_writable_fd, _sha256_file_fd, _unlink_at, _entry_exists_at,
+    _promote_partial_without_overwrite_at,
 )
 
 
@@ -34,6 +35,41 @@ class ModelManagerTests(unittest.TestCase):
             with _open_regular_file_readonly_at(root, name) as handle:
                 self.assertEqual(handle.read(), b"GGUF-prefix")
             self.assertEqual(_sha256_file_at(root, name), hashlib.sha256(b"GGUF-prefix").hexdigest())
+
+    def test_partial_publication_rejects_symlink_leaf(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            external = root / "external.gguf"
+            external.write_bytes(b"GGUF-external")
+            partial_name = ".model.gguf." + "e" * 24 + ".part"
+            (root / partial_name).symlink_to(external)
+            parent_fd = _open_absolute_directory_nofollow(root)
+            try:
+                with self.assertRaisesRegex(ValueError, "regular, non-symlink"):
+                    _promote_partial_without_overwrite_at(
+                        parent_fd, partial_name, "model.gguf",
+                    )
+                self.assertFalse((root / "model.gguf").exists())
+                self.assertEqual(external.read_bytes(), b"GGUF-external")
+            finally:
+                os.close(parent_fd)
+
+    def test_partial_publication_preserves_existing_target(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            partial_name = ".model.gguf." + "f" * 24 + ".part"
+            (root / partial_name).write_bytes(b"GGUF-valid")
+            (root / "model.gguf").write_bytes(b"GGUF-existing")
+            parent_fd = _open_absolute_directory_nofollow(root)
+            try:
+                with self.assertRaises(FileExistsError):
+                    _promote_partial_without_overwrite_at(
+                        parent_fd, partial_name, "model.gguf",
+                    )
+                self.assertEqual((root / "model.gguf").read_bytes(), b"GGUF-existing")
+                self.assertEqual((root / partial_name).read_bytes(), b"GGUF-valid")
+            finally:
+                os.close(parent_fd)
 
     def test_nested_download_directory_creation_rejects_symlink_components(self):
         with tempfile.TemporaryDirectory() as directory:
