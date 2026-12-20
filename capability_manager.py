@@ -40,12 +40,67 @@ def capability_is_supported(identifier: str) -> bool:
     return capability_support_evidence(identifier) is not None
 
 
+_MAX_SETTINGS_JSON_BYTES = 64 * 1024
+_MAX_SETTINGS_JSON_NODES = 4096
+_MAX_EVENT_COUNT = 4096
+
+
+def _bounded_json(value: object, default: object) -> object:
+    if isinstance(value, str):
+        if len(value.encode("utf-8", errors="replace")) > _MAX_SETTINGS_JSON_BYTES:
+            return default
+        try:
+            value = json.loads(value)
+        except (TypeError, ValueError, RecursionError):
+            return default
+    if not isinstance(value, (dict, list)):
+        return default
+    pending = [(value, 0)]
+    nodes = 0
+    while pending:
+        current, depth = pending.pop()
+        nodes += 1
+        if nodes > _MAX_SETTINGS_JSON_NODES or depth > 8:
+            return default
+        if isinstance(current, dict):
+            if len(current) > 512 or any(not isinstance(key, str) or len(key) > 128 for key in current):
+                return default
+            pending.extend((child, depth + 1) for child in current.values())
+        elif isinstance(current, list):
+            if len(current) > 512:
+                return default
+            pending.extend((child, depth + 1) for child in current)
+        elif not (current is None or type(current) in (str, int, float, bool)):
+            return default
+        elif isinstance(current, str) and len(current) > 4096:
+            return default
+    return value
+
+
 def _json_list(value: object) -> list:
-    try:
-        result = json.loads(value) if isinstance(value, str) else value
-        return result if isinstance(result, list) else []
-    except (TypeError, ValueError):
+    result = _bounded_json(value, [])
+    if not isinstance(result, list) or len(result) > 256:
         return []
+    if any(not isinstance(item, str) or not item or len(item) > 128 for item in result):
+        return []
+    return result
+
+
+def _event_count(value: object) -> int:
+    result = _bounded_json(value, {})
+    if isinstance(result, dict):
+        collections = result.values()
+    elif isinstance(result, list):
+        collections = (result,)
+    else:
+        return 0
+    total = 0
+    for collection in collections:
+        if isinstance(collection, list):
+            total += len(collection)
+            if total >= _MAX_EVENT_COUNT:
+                return _MAX_EVENT_COUNT
+    return total
 
 
 def build_capability_manifest(
@@ -59,25 +114,15 @@ def build_capability_manifest(
     action_permission = settings.get("action_execution_enabled") is True
     event_permission = settings.get("event_reactions_enabled") is True
     action_ids = _json_list(settings.get("action_allowlist_json", "[]"))
-    try:
-        events = json.loads(settings.get("stream_events_json", "{}"))
-    except (TypeError, ValueError):
-        events = {}
-    event_count = (
-        sum(len(value) for value in events.values() if isinstance(value, list))
-        if isinstance(events, dict) else len(events) if isinstance(events, list) else 0
-    )
-    response_events = settings.get("event_response_events_json", "{}")
-    try:
-        response_events = json.loads(response_events) if isinstance(response_events, str) else response_events
-    except (TypeError, ValueError):
-        response_events = {}
-    selected_response_count = (
-        sum(len(value) for value in response_events.values() if isinstance(value, list))
-        if isinstance(response_events, dict) else 0
-    )
+    event_count = _event_count(settings.get("stream_events_json", "{}"))
+    selected_response_count = _event_count(settings.get("event_response_events_json", "{}"))
     discovered = discovery.get("capabilities", {}) if isinstance(discovery, dict) else {}
-    names = sorted(str(key) for key in discovered)[:100]
+    # Bound work before sorting; discovery is informational and must not let an
+    # unexpectedly large provider payload monopolize manifest generation.
+    discovered_names = []
+    if isinstance(discovered, dict):
+        discovered_names = [str(key)[:128] for key in list(discovered)[:100]]
+    names = sorted(discovered_names)
     items = []
 
     def add(
