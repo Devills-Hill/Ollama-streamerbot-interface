@@ -152,14 +152,14 @@ class UsageAnalyticsTests(unittest.TestCase):
                 with self.subTest(limit=repr(malformed)):
                     def read_counter(path, encoding=None):
                         return "4096\n" if path.name == "memory.current" else malformed
-                    with patch("pathlib.Path.read_text", side_effect=read_counter):
+                    with patch("pathlib.Path.read_text", side_effect=read_counter, autospec=True):
                         from usage_analytics import _resource_sample_changes
                         changes = _resource_sample_changes(root)
                     self.assertEqual(changes.get("container_memory_current_bytes_max"), 4096)
                     self.assertNotIn("container_memory_percent_reports", changes)
             def malformed_current(path, encoding=None):
                 return " 4096" if path.name == "memory.current" else "8192"
-            with patch("pathlib.Path.read_text", side_effect=malformed_current):
+            with patch("pathlib.Path.read_text", side_effect=malformed_current, autospec=True):
                 from usage_analytics import _resource_sample_changes
                 changes = _resource_sample_changes(root)
             self.assertNotIn("container_memory_current_bytes_max", changes)
@@ -182,7 +182,7 @@ class UsageAnalyticsTests(unittest.TestCase):
             root = Path(directory)
             def read_counter(path, encoding=None):
                 return "4096\n" if path.name == "memory.current" else "8192\n"
-            with patch("pathlib.Path.read_text", side_effect=read_counter):
+            with patch("pathlib.Path.read_text", side_effect=read_counter, autospec=True):
                 from usage_analytics import _resource_sample_changes
                 changes = _resource_sample_changes(root)
             self.assertEqual(changes["container_memory_current_bytes_max"], 4096)
