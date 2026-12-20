@@ -1109,6 +1109,16 @@ Scope: consistent feedback, submitted-snapshot protection and unsaved-change tra
 8. Standardise success, failure, partial-success, conflict and uncertain-outcome feedback. Keep technical detail available for troubleshooting while giving a concise next action.
 9. Update the canonical-editor audit table as each editor is reviewed; identify unreviewed owners explicitly rather than claiming global coverage from a few examples.
 
+
+
+#### Canonical-editor source audit ledger
+
+| Canonical editor owner | Lifecycle review | Source-level outcome | Remaining acceptance |
+|---|---|---|---|
+| Viewer retention policy (Companion → Viewer profile editor) | Reviewed December 20, 2026 | Initial settings baseline and dirty detection; integer bounds (0–3650); optimistic expected-value write; exact changed-key acknowledgement; request-submission tracking before await; submitted-snapshot baseline advancement with newer edits retained; 409 baseline reconciliation without replacing the draft; uncertain-acknowledgement canonical read-back; save-state restoration; shared navigation/unload/import pending-editor registration. No source defect found in this pass. | Functional failure-injection and browser acceptance deferred. |
+
+This ledger records only individually reviewed owners. An unlisted editor remains unreviewed; this row does not imply package-wide completion.
+
 Done when every canonical editor has a recorded lifecycle review, a correct pending-editor registration where applicable, draft-preserving submitted-snapshot behaviour, and consistent user-facing save/recovery feedback. This is source-level implementation review only; functional failure-injection acceptance remains deferred.
 
 ### Work package E — visual hierarchy and control clarity
