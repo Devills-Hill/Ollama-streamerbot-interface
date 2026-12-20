@@ -136,7 +136,9 @@ def _resource_snapshot(data_dir: Path, model_dir: Path) -> dict:
         ("container_memory_limit_bytes", Path("/sys/fs/cgroup/memory.max")),
     ):
         try:
-            raw = path.read_text(encoding="ascii").strip()
+            raw = path.read_text(encoding="ascii")
+            if raw.endswith("\n"):
+                raw = raw[:-1]
             if raw == "max" and name == "container_memory_limit_bytes":
                 value = None
             elif len(raw) <= 20 and re.fullmatch(r"[0-9]+", raw):
