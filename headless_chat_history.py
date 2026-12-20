@@ -42,7 +42,7 @@ def decode_chat_history_tail(tail: bytes, limit: int = 200) -> list[dict[str, st
             isinstance(role, str) and role in {"user", "assistant"}
             and isinstance(content, str) and 0 < len(content) <= 1000
             and isinstance(timestamp, (int, float)) and not isinstance(timestamp, bool)
-            and math.isfinite(timestamp) and 0 <= timestamp <= 8640000000000
+            and 0 <= timestamp <= 8640000000000 and math.isfinite(timestamp)
         ):
             history.append({"role": role, "content": content})
     return history[-bounded_limit:]
@@ -56,7 +56,7 @@ def build_chat_history_entry(
         not isinstance(role, str) or role not in {"user", "assistant"}
         or not isinstance(message, str) or not message.strip()
         or not isinstance(timestamp, (int, float)) or isinstance(timestamp, bool)
-        or not math.isfinite(timestamp) or not 0 <= timestamp <= 8640000000000
+        or not 0 <= timestamp <= 8640000000000 or not math.isfinite(timestamp)
     ):
         return None
     safe_username = str(username or "")[:100]
