@@ -421,7 +421,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             # The configuration overview compares this snapshot with the saved settings.
             self._runtime_start_settings = {
                 key: (url if key == "stream_url" else settings[key])
-                for key in ("bot_login", "stream_url", "stream_events_json")
+                for key in ("stream_url", "stream_events_json")
                 if key in settings
             }
             self._runtime_connection_url_source = (
