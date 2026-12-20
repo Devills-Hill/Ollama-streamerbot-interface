@@ -109,7 +109,9 @@ def _read_schedule(path: Path) -> dict:
     finally:
         if descriptor >= 0:
             os.close(descriptor)
-    if not isinstance(stored, dict) or stored.get("schema_version") != _SCHEMA_VERSION:
+    if (not isinstance(stored, dict)
+            or type(stored.get("schema_version")) is not int
+            or stored.get("schema_version") != _SCHEMA_VERSION):
         raise ValueError("Backup schedule schema is invalid or unsupported.")
     return _clean({key: stored.get(key) for key in _DEFAULTS})
 
