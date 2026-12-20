@@ -753,3 +753,7 @@ html[data-configuration-mode="basic"] [data-config-advanced="true"]{display:none
  #backup-list>.card>.row{align-items:stretch}
  #backup-list>.card>.row>button{flex:1 1 100%;width:100%;min-height:44px}
 }
+
+
+/* V1.2 model repository inspection output: long remote identifiers and file metadata must wrap at every viewport width. */
+#model-details,#model-suitability{max-width:100%;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal}
