@@ -1,3 +1,5 @@
+- Fixed OBS Awareness event preset classification: substring matching incorrectly treated unrelated categories such as `Jobs` as OBS. The preset now matches only normalized `OBS` and `OBSStudio` categories; added a regression proving unrelated categories are excluded.
+
 - Fixed settings JSON serialization to append an actual newline instead of the literal `\n` escape characters. Strengthened the save regression to assert a real trailing line-feed and reject the literal escape sequence. Static source review only; tests/builds/browser checks/runtime validation/deployments/GitHub Actions not run.
 
 - Fixed runtime settings saves when `config_file` and `app_dir` refer to different directories: the temporary file is now created beside the destination, keeping `os.replace()` on the destination filesystem and preserving atomicity. Fsync the destination directory after replacement for durable rename publication. Added a regression for separate paths. Static source review only; tests/builds/browser checks/runtime validation/deployments/GitHub Actions not run.
