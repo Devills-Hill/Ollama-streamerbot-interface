@@ -1,4 +1,7 @@
 ## December 20, 2026
+- Fixed stale partial-download cleanup submission tracking. The request is now marked submitted before awaiting its response, and the catch path preserves that state through malformed acknowledgements so uncertain outcomes trigger canonical recovery-inventory read-back. Model-manager asset cache key advanced to `20261220-130`. Static source-flow review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
+## December 20, 2026
 - Fixed model-management mutation tracking for model-override save/reset, downloaded-model removal and model selection. Each flow now records submission immediately after creating the API promise, before awaiting its response, and preserves that state through malformed acknowledgements and reconciliation errors. Model-manager asset cache key advanced to `20261220-129`. Static source-flow review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
 
 ## December 20, 2026
