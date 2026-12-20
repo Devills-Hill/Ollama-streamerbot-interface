@@ -440,11 +440,9 @@ def save_viewer_memory_file(path: str | Path, records: dict[str, Any]) -> None:
                 descriptor = -1
                 json.dump(cleaned, handle, indent=2, ensure_ascii=False)
                 handle.write("\n")
+            # mkstemp creates an owner-only inode, and fchmod above tightens
+            # it before publication. Avoid a post-replace pathname chmod race.
             os.replace(temporary, target)
-            try:
-                target.chmod(0o600)
-            except OSError:
-                pass
         finally:
             if descriptor >= 0:
                 os.close(descriptor)
