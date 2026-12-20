@@ -334,6 +334,7 @@ function renderModelSelectionBusy(){
 }
 async function refreshModelFiles({duringMutation=false}={}){
  if(modelSelectionSaving&&!duringMutation){modelFilesRefreshPending=true;return false;}
+ if(modelFilesRefreshing)return false;
  const requestId=++modelFilesRequestId;
  modelFilesRefreshing=true;renderModelSelectionBusy();
  try{
