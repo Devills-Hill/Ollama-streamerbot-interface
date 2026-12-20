@@ -53,7 +53,7 @@ class StreamerbotDiagnosticsTests(unittest.TestCase):
             "request_capabilities": {f"Request{i:03d}": "supported" for i in range(100)},
         })
         self.assertIn("and 10 more categories", report)
-        self.assertIn("and 10 more request capabilities", report)
+        self.assertIn("and 50 more request capabilities", report)
         self.assertIn("and 70 more", report)
         self.assertNotIn("Event99", report)
         self.assertNotIn("!command099", report)
