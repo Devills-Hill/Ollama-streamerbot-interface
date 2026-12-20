@@ -288,7 +288,7 @@ function activateTab(name,targetId){
   const allowed=["dashboard","companion","stream","models","safety","system"];
   const active=allowed.includes(requested)?requested:"dashboard";
   const currentTab=sessionStorage.getItem("nr5-active-tab")||"dashboard";
-  const currentPanel=document.getElementById(sessionStorage.getItem("nr5-active-workspace-panel-"+currentTab)||"");
+  const currentPanel=currentWorkspacePanel();
   const requestedPanel=targetId?document.getElementById(targetId):null;
   const defaults={dashboard:"live-dashboard",companion:"personality-controls",stream:"system-connection-settings",models:"model-library-workspace",safety:"system-central-permissions-and-outbound-controls",system:"system-configuration-overview"};
   const savedId=sessionStorage.getItem("nr5-active-workspace-panel-"+active);
