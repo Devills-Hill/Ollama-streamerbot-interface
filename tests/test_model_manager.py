@@ -13,11 +13,35 @@ from model_manager import (
     list_gguf_files, search_gguf_models, validate_gguf_filename, _partial_download_path,
     validate_repo_id, validate_repo_path, normalize_hf_repo_reference, _json_get, _tree_page,
     _promote_partial_without_overwrite, inspect_gguf_file, list_stale_partial_downloads, _sha256_file,
-    _open_regular_file_writable,
+    _open_regular_file_writable, _regular_file_size_at,
 )
 
 
 class ModelManagerTests(unittest.TestCase):
+
+    def test_partial_preflight_reads_size_relative_to_pinned_parent(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            partial = root / ".model.gguf." + Path("a" * 24 + ".part")
+            partial.write_bytes(b"GGUF-prefix")
+            parent_fd = os.open(root, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+            try:
+                self.assertEqual(_regular_file_size_at(parent_fd, partial.name), len(b"GGUF-prefix"))
+                self.assertIsNone(_regular_file_size_at(parent_fd, "missing.part"))
+            finally:
+                os.close(parent_fd)
+
+    def test_partial_preflight_rejects_fifo_without_blocking(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            partial = root / ".model.gguf." + Path("a" * 24 + ".part")
+            os.mkfifo(partial)
+            parent_fd = os.open(root, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+            try:
+                with self.assertRaisesRegex(ValueError, "regular, non-symlink"):
+                    _regular_file_size_at(parent_fd, partial.name)
+            finally:
+                os.close(parent_fd)
 
     def test_partial_writer_rejects_fifo_replacement_without_blocking(self):
         with tempfile.TemporaryDirectory() as directory:
