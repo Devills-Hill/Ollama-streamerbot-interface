@@ -2830,3 +2830,36 @@ Done when each user outcome can be followed end-to-end through existing canonica
 
 
 > December 20, 2026 V1.2 transcript rotation permission boundary: reviewed transcript retention, size-triggered rotation and append-time descriptor handling. Rotation previously renamed the active transcript and then tightened permissions through the backup pathname, creating a post-rename path-substitution window. It now opens the active transcript with `O_NOFOLLOW`, verifies the opened descriptor is a regular file, applies mode 0600 through that descriptor, closes it, and only then performs the rotation. The append path continues to enforce owner-only permissions on every write. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
+
+## Automated testing infrastructure — whole application
+
+**Scope:** build a local, side-effect-contained automated suite for the complete application, not only the remaining V1.2 UI work. This workstream complements the existing Python unittest suite and does not authorize GitHub Actions.
+
+### Implemented source foundations (not yet executed)
+
+- [x] Add `scripts/run_all_checks.sh` as one local entry point for Python source compilation, full unittest discovery, shell syntax checks and JavaScript syntax checks when Node.js is installed. It creates a disposable `APP_DATA_DIR`, redirects bytecode to temporary storage and does not contact or mutate live services.
+- [x] Add an in-memory Streamer.bot protocol peer under `tests/support/` that drives the production connection packet dispatcher without opening a socket or invoking external actions.
+- [x] Add event replay regression cases for ordered events, event bursts, malformed envelopes, request correlation, disconnect and reconnect.
+- [x] Document the distinction between offline simulator coverage and live Streamer.bot/Twitch/OBS acceptance in `docs/DEVELOPMENT_TESTING_AND_VERIFICATION.md`.
+
+### Remaining implementation and acceptance work
+
+- [ ] Execute the unified runner in a developer checkout; record exact Python/dependency versions, discovered/run/pass/fail/skip counts and first failures. Do not mark the runner verified before this is done.
+- [ ] Audit existing Python test modules against the application subsystem inventory: API/authentication, settings/defaults/migrations, persistence/backup/restore, viewer privacy and memory, character/personality, chat routing, inference/model management, hardware, Streamer.bot, OBS, diagnostics, deployment and recovery. Identify behavioural gaps rather than counting files as coverage.
+- [ ] Expand event replay from transport-level packet delivery into runtime workflow verification. For each supported event family, assert receipt, normalization, subscription/permission decision, deduplication/cooldown, context/state effects, inference decision, expected response and fake outbound acknowledgement.
+- [ ] Add sanitized, versioned event fixtures for chat, follow, subscription, cheer, raid direction, stream online/offline, OBS scene changes and representative non-Twitch sources. Include malformed, test/internal, disabled, duplicate, stale-session and burst sequences. Never store secrets or private viewer content.
+- [ ] Add deterministic service fakes for llama.cpp OpenAI-compatible responses, OBS connection/status, filesystem/permission/atomic-write failures, hardware telemetry and Streamer.bot request/event traffic. Ensure tests assert prohibited side effects as well as expected effects.
+- [ ] Add API integration tests against an isolated application instance with disposable data; cover request validation, auth/permissions, persistence/read-back, concurrency, error recovery and safe shutdown.
+- [ ] Add Playwright browser automation for every workspace and canonical editor lifecycle: load, edit, save, refresh, reset, dirty-state navigation, conflicts, failed/uncertain requests, dialogs, keyboard operation and responsive layouts.
+- [ ] Add axe-core accessibility scans and deterministic checks for accessible names/relationships, focus visibility, contrast, touch targets, overflow and keyboard interaction. Keep human screen-reader/usability acceptance separate.
+- [ ] Add a separately invoked live Streamer.bot test profile for authentication, capability discovery, subscription acknowledgement, real event reception and reconnect/re-subscribe. It must use a dedicated test instance and harmless allowlisted actions.
+- [ ] Keep Twitch public posting, real Streamer.bot actions, OBS scene mutation, downloaded-model inference, GPU assignment, deployment and production-volume access out of default automation. Any live acceptance must require explicit operator invocation and dedicated test resources.
+- [ ] Produce machine-readable and human-readable test reports tied to the exact commit, including skipped/unavailable layers. A skipped check is never a pass.
+- [ ] Maintain a single local command for the full offline suite. No GitHub Actions, hosted CI workflows or automated production deployment.
+
+### Acceptance definition
+
+The automated suite is complete only when every application subsystem has a documented test inventory, repeatable offline regression coverage for its deterministic behaviour, event-driven workflows verify expected and forbidden outcomes, browser/API integration covers the user-facing path, and the remaining real-world checks are explicitly listed as manual/live acceptance. A percentage target is not a substitute for subsystem evidence.
+
+**Current status:** source foundations and documentation added; no tests, builds, browser checks, live integrations or deployments were executed in this development pass.
