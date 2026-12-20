@@ -537,7 +537,7 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn("function announceStatusNode(node,message)", self.app_js)
         self.assertIn("announceStatus(id,label)", self.app_js)
         start = self.app_js.index("function renderEventSubscriptions(){")
-        end = self.app_js.index("\\nfunction refreshNetworkAllowlist", start)
+        end = self.app_js.index(chr(10) + "function refreshNetworkAllowlist", start)
         self.assertNotRegex(self.app_js[start:end], r"\bstatus\\.textContent\\s*=")
 
 if __name__ == "__main__":
