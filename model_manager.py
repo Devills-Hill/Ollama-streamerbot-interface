@@ -328,6 +328,25 @@ def estimate_model_suitability(filename: str, file_size: int | None, context_tok
             "estimated_usable_vram_gib": round(usable, 2), "warning": warning}
 
 
+def _regular_file_size_at(directory_fd: int, name: str) -> int | None:
+    """Return a regular entry's size relative to a pinned directory, or None if absent."""
+    flags = (os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+             | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0))
+    try:
+        descriptor = os.open(name, flags, dir_fd=directory_fd)
+    except FileNotFoundError:
+        return None
+    except OSError as exc:
+        raise ValueError("Expected a regular, non-symlink partial-download file.") from exc
+    try:
+        info = os.fstat(descriptor)
+        if not stat.S_ISREG(info.st_mode):
+            raise ValueError("Expected a regular, non-symlink partial-download file.")
+        return info.st_size
+    finally:
+        os.close(descriptor)
+
+
 def _open_regular_file_readonly(path: Path):
     """Open a regular file without following a leaf symlink or blocking on a FIFO."""
     flags = (os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
@@ -485,8 +504,17 @@ def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
     if not target_parent.is_relative_to(destination):
         raise ValueError("Nested repository path resolves outside the chosen download folder.")
     target = target_parent / path_parts[-1]
-    if target.exists():
-        raise FileExistsError(f"Model already exists: {target}")
+    # Pin the resolved parent for preflight inventory. Leaf checks and removal
+    # are relative to this descriptor, so a concurrent parent-path swap cannot
+    # redirect the resume offset or oversized-partial reset.
+    preflight_parent_fd = _open_absolute_directory_nofollow(target_parent)
+    try:
+        try:
+            os.stat(target.name, dir_fd=preflight_parent_fd, follow_symlinks=False)
+        except FileNotFoundError:
+            pass
+        else:
+            raise FileExistsError(f"Model already exists: {target}")
     if expected_sha256 and not re.fullmatch(r"[0-9a-fA-F]{64}", expected_sha256):
         raise ValueError("Expected SHA-256 checksum is malformed.")
     revision = revision or get_model_details(repo_id)["sha"]
@@ -495,12 +523,16 @@ def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
     url = f"https://{HF_HOST}/{quote(repo_id, safe='/')}/resolve/{quote(revision, safe='')}/{quote(repo_path, safe='/')}"
     # Bind retained bytes to this exact repository, path and immutable revision.
     partial = _partial_download_path(target, repo_id, repo_path, revision)
-    if partial.is_symlink():
-        raise ValueError("Refusing to follow a symbolic link at the partial-download path.")
-    offset = partial.stat().st_size if resume and partial.exists() else 0
+    partial_size = _regular_file_size_at(preflight_parent_fd, partial.name)
+    offset = partial_size if resume and partial_size is not None else 0
     if expected_size is not None and offset > expected_size:
-        partial.unlink(missing_ok=True)
+        try:
+            os.unlink(partial.name, dir_fd=preflight_parent_fd)
+        except FileNotFoundError:
+            pass
         offset = 0
+    finally:
+        os.close(preflight_parent_fd)
     # Reject known-size downloads before opening a network connection when the
     # destination volume cannot hold the remaining bytes. This is especially
     # important for multi-gigabyte GGUF files and resumable partial downloads.
