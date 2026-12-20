@@ -1,4 +1,7 @@
 ## December 20, 2026
+- Fixed mutation-submission tracking for analytics preference, model-identifier and guarded-action settings saves. Each now records submission immediately after creating the API request promise and before awaiting it, ensuring malformed acknowledgements enter canonical read-back/reconciliation instead of being misreported as unsubmitted. Dashboard script cache key advanced to `20261220-164`. Static source-flow review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
+## December 20, 2026
 - Fixed stale partial-download cleanup submission tracking. The request is now marked submitted before awaiting its response, and the catch path preserves that state through malformed acknowledgements so uncertain outcomes trigger canonical recovery-inventory read-back. Model-manager asset cache key advanced to `20261220-130`. Static source-flow review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
 
 ## December 20, 2026
