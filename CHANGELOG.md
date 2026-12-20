@@ -1,3 +1,4 @@
+- Fixed backup source stream lifetime: archive streaming now completes before the no-follow source descriptor is closed, preserving the verified read handle throughout hashing and tar creation.
 - Backup listing and inspection now derive archive size with `fstat()` from the same no-follow file handle used to validate the archive, preventing mismatched metadata after pathname substitution.
 - Restore preparation now removes a partially created staging directory and closes the pinned archive descriptor if checkpoint/staging setup fails; an already-created recovery checkpoint is retained.
 - Hardened backup restore against archive-path substitution: restore validates and extracts through one pinned no-follow regular-file handle instead of reopening the archive pathname after verification. Preparation failures close the pinned descriptor. Static source review only; no tests or runtime validation performed.
