@@ -41,6 +41,19 @@ def _read(path: Path) -> dict:
         return {"schema_version": 1, "days": {}}
     if not isinstance(value, dict) or value.get("schema_version") != 1 or not isinstance(value.get("days"), dict):
         raise ValueError("Analytics data is invalid or unsupported.")
+    # Recover individual daily rows without allowing corrupt counters to break
+    # recording or introduce negative/boolean values into aggregate reports.
+    fields = _empty_day()
+    normalized_days = {}
+    for day, row in value["days"].items():
+        if not isinstance(day, str) or not isinstance(row, dict):
+            continue
+        normalized = {}
+        for key, default in fields.items():
+            counter = row.get(key, default)
+            normalized[key] = counter if isinstance(counter, int) and not isinstance(counter, bool) and counter >= 0 else default
+        normalized_days[day] = normalized
+    value["days"] = normalized_days
     return value
 
 
