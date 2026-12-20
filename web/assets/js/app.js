@@ -3154,7 +3154,7 @@ $("profile-create-template").onclick=async()=>{
   const createPromise=api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"template",name})});
   createSubmitted=true;
   const result=await createPromise;
-  if(!result?.profile?.id)throw new Error("The server did not confirm the template profile.");
+  if(!result||!validateCreatedProfileIdentity(result.profile,name))throw new Error("The server did not confirm the template profile identity.");
   creationConfirmed=true;
   profileEditorSelectedId=result.profile.id;await refreshProfiles({discard:true});$("profile-select").value=result.profile.id;
   if(!await loadSelectedProfile({discard:true}))throw new Error("The template was created, but its saved contents could not be loaded.");
@@ -3876,6 +3876,13 @@ $("profile-select").onchange=async()=>{
 let profileRevisions=new Map();
 let profileEditorSelectedId="";
 $("profile-load").onclick=()=>loadSelectedProfile();
+function validateCreatedProfileIdentity(profile,expectedName){
+ const normalizedName=typeof expectedName==="string"?expectedName.trim().replace(/\\s+/g," "):"";
+ return Boolean(profile&&typeof profile==="object"&&!Array.isArray(profile)
+  &&typeof profile.id==="string"&&/^[a-f0-9]{12}$/.test(profile.id)
+  &&typeof profile.name==="string"&&profile.name===normalizedName
+  &&profile.name.length>0&&profile.name.length<=48);
+}
 $("profile-create").onclick=async()=>{
  if(profileOperationBusy||profileRefreshBusy){announceStatus("profiles-status","Another saved-profile operation is already in progress. Wait for it to finish before creating a profile.");return}
  const draftSnapshot=profileEditorValue(),selectedIdSnapshot=$("profile-select").value;
@@ -3898,7 +3905,7 @@ $("profile-create").onclick=async()=>{
   const createPromise=api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"create",name:$("profile-name").value})});
   requestSubmitted=true;
   const result=await createPromise;
-  if(!result?.profile?.id)throw new Error("The server did not confirm the new profile ID.");
+  if(!result||!validateCreatedProfileIdentity(result.profile,$("profile-name").value))throw new Error("The server did not confirm the new profile with the requested name and a valid profile ID.");
   createdId=result.profile.id;
  }catch(error){requestSubmitted=requestSubmitted||error.requestSubmitted===true;operationError=error.message}
  finally{setProfileOperationBusy(false)}
@@ -3958,7 +3965,7 @@ $("profile-duplicate").onclick=async()=>{
   const duplicatePromise=api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"duplicate",profile_id:id,name:$("profile-name").value,expected_updated_at:expectedUpdatedAt})});
   requestSubmitted=true;
   const result=await duplicatePromise;
-  if(!result?.profile?.id)throw new Error("The server did not confirm the duplicated profile ID.");
+  if(!result||!validateCreatedProfileIdentity(result.profile,$("profile-name").value))throw new Error("The server did not confirm the duplicate with the requested name and a valid profile ID.");
   duplicateId=result.profile.id;
  }catch(error){requestSubmitted=requestSubmitted||error.requestSubmitted===true;operationError=error.message}
  finally{setProfileOperationBusy(false)}
