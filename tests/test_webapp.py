@@ -1044,6 +1044,58 @@ class WebRuntimeControlTests(unittest.TestCase):
         finally:
             webapp.RUNTIME = original
 
+    def test_token_mode_rejects_unauthenticated_post_before_parsing_or_mutating(self):
+        base = self._server()
+        request = urllib.request.Request(
+            base + "/api/v1/character/continuity/reset",
+            data=b"not-json",
+            method="POST",
+            headers={"Content-Type": "application/json"},
+        )
+        with patch.object(webapp, "WEB_AUTH_MODE", "token"), \
+             patch("webapp.save_character_continuity") as save:
+            with self.assertRaises(urllib.error.HTTPError) as caught:
+                urllib.request.urlopen(request, timeout=2)
+        self.assertEqual(caught.exception.code, 401)
+        self.assertEqual(json.loads(caught.exception.read()), {"error": "Authentication required"})
+        save.assert_not_called()
+
+    def test_token_mode_rejects_unauthenticated_delete_before_reading_viewer_state(self):
+        base = self._server()
+        request = urllib.request.Request(
+            base + "/api/v1/viewers/12345",
+            data=b"not-json",
+            method="DELETE",
+            headers={"Content-Type": "application/json"},
+        )
+        with patch.object(webapp, "WEB_AUTH_MODE", "token"), \
+             patch("webapp.read_viewer_memory") as read_memory:
+            with self.assertRaises(urllib.error.HTTPError) as caught:
+                urllib.request.urlopen(request, timeout=2)
+        self.assertEqual(caught.exception.code, 401)
+        self.assertEqual(json.loads(caught.exception.read()), {"error": "Authentication required"})
+        read_memory.assert_not_called()
+
+    def test_authenticated_json_mutation_rejects_cross_origin_even_with_same_site_fetch_metadata(self):
+        base = self._server()
+        request = urllib.request.Request(
+            base + "/api/v1/character/continuity/reset",
+            data=b'{"expected_interests":[]}',
+            method="POST",
+            headers={
+                "Authorization": "Bearer " + webapp.TOKEN,
+                "Content-Type": "application/json; charset=utf-8",
+                "Origin": "http://attacker.example",
+                "Sec-Fetch-Site": "same-site",
+            },
+        )
+        with patch("webapp.save_character_continuity") as save:
+            with self.assertRaises(urllib.error.HTTPError) as caught:
+                urllib.request.urlopen(request, timeout=2)
+        self.assertEqual(caught.exception.code, 403)
+        self.assertEqual(json.loads(caught.exception.read()), {"error": "Cross-origin mutation request rejected"})
+        save.assert_not_called()
+
     def test_json_mutation_rejects_simple_text_plain_content_type(self):
         base = self._server()
         request = urllib.request.Request(
