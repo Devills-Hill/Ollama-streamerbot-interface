@@ -1283,20 +1283,12 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     offline_test=offline_mode, output_kind="event",
                     event_source=source, event_type=event_type,
                 ):
-                    # The cooldown may have changed while inference or
-                    # delivery was in progress. Record the successful reaction
-                    # against the setting that is current at completion, not the
-                    # stale dispatch-time snapshot.
-                    completed_settings = self.settings_provider()
-                    completed_cooldown = event_reaction_cooldown_seconds(
-                        completed_settings, source, event_type
-                    )
+                    # Retain the latest successful-reaction time even when
+                    # cooldown is currently zero. If an operator enables a
+                    # cooldown later, its next check can still use this baseline.
                     with self._lock:
                         self._event_reactions_sent += 1
-                        if completed_cooldown > 0:
-                            self.event_reaction_last_by_key[event_key] = time.monotonic()
-                        else:
-                            self.event_reaction_last_by_key.pop(event_key, None)
+                        self.event_reaction_last_by_key[event_key] = time.monotonic()
                     self._record_activity(
                         f"Reacted to {source}.{event_type}: {answer}", "event"
                     )
