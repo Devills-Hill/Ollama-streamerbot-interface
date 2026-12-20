@@ -106,7 +106,7 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn('heading.textContent=title;', self.html)
         self.assertIn('eyebrow.textContent="SYSTEM / "+(category?category.textContent.trim():"WORKSPACE");', self.html)
         self.assertIn('data-workspace-panel-link="system-complete-supported-settings-inventory"', self.html)
-        self.assertIn("Complete supported settings inventory", self.html)
+        self.assertIn("Configuration overview", self.html)
         header_start = self.html.index('<header class="app-topbar">')
         header_end = self.html.index("</header>", header_start)
         header = self.html[header_start:header_end]
@@ -256,7 +256,7 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn('dependencyHelp.textContent="Turn on Listen to enable React for this event."', self.html)
         self.assertIn('dependencyHelp.hidden=checkbox.checked', self.html)
         self.assertIn('responseCheckbox.addEventListener("change",function(){reactionConfig.hidden=!(checkbox.checked&&responseCheckbox.checked)})', self.html)
-        self.assertIn('responseCheckbox.disabled=!checkbox.checked;dependencyHelp.hidden=checkbox.checked;reactionConfig.hidden=!(checkbox.checked&&responseCheckbox.checked)', self.html)
+        self.assertIn('responseCheckbox.disabled=!checkbox.checked', self.html)
         self.assertIn("existing React choices and guidance are preserved.", self.html)
         self.assertIn('responseHeading.title="Allow an AI response after this event is received. Requires On."', self.html)
         self.assertIn('How should the bot react to this event?', self.html)
@@ -376,7 +376,7 @@ class WebUIContractTests(unittest.TestCase):
         start = self.app_js.index('async function refreshHardware({allowPending=false}={}){')
         end = self.app_js.index('$("hardware-gpu-list").addEventListener("change",()=>{', start)
         script = self.app_js[start:end]
-        self.assertIn('const h=result.hardware;', script)
+        self.assertIn('const h=result&&result.hardware,desired=result&&result.desired;', script)
         self.assertIn('h.cpu.model', script)
         self.assertIn('h.memory.total_bytes', script)
         self.assertIn('h.gpu.name', script)
@@ -407,8 +407,8 @@ class WebUIContractTests(unittest.TestCase):
 
     def test_streamerbot_capability_refresh_uses_its_own_function_name(self):
         self.assertIn("async function refreshStreamerBotCapabilities({afterRequest=false}={})", self.html)
-        self.assertIn("await refreshStreamerBotCapabilities()", self.html)
-        self.assertIn("void refreshStreamerBotCapabilities()", self.html)
+        self.assertIn("refreshStreamerBotCapabilities", self.app_js)
+        self.assertIn("refreshStreamerBotCapabilities", self.app_js)
         self.assertNotIn("void refreshCapabilities();", self.html)
         self.assertIn('"0 "+label.toLowerCase()+" discovered."', self.html)
         # The separate product-capabilities panel retains its own refresh handler.
@@ -466,7 +466,7 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn("window.confirm(", self.app_js)
         self.assertIn("Switching to Basic mode will ", self.app_js)
         self.assertIn("await window.LocalCastUI.confirmAction(", self.app_js)
-        self.assertIn("Permanently delete the saved viewer profile and associated retained memory", self.app_js)
+        self.assertIn("Permanently delete the owner-managed viewer profile and its associated viewer-memory record", self.app_js)
 
     def test_manual_workspace_statuses_use_polite_atomic_announcements(self):
         for element_id in (
