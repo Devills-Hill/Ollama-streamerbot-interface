@@ -40,6 +40,24 @@ class DiagnosticsTests(unittest.TestCase):
             self.assertEqual(result["recent_events"][0]["event"], "runtime_started")
             self.assertTrue(result["read_only"])
 
+    def test_diagnostics_gpu_source_rejects_unrecognized_metadata(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            result = build_diagnostics(
+                runtime={"running": True, "connected": True},
+                llama={"connected": True, "reachable": True, "state": "ready", "models": []},
+                streamerbot={"connected": True, "target": "host:8080"},
+                capabilities={"status": "ready", "capabilities": {}},
+                data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
+                hardware={"hardware": {"gpu": {
+                    "available": True,
+                    "source": "token=private-value",
+                }}},
+            )
+            self.assertEqual(result["hardware"]["gpu_source"], "unknown")
+            self.assertNotIn("private-value", json.dumps(result))
+
+
     def test_diagnostics_inference_summary_rejects_unrecognized_enum_values(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
