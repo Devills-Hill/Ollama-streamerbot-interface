@@ -3597,12 +3597,18 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("Model removal requires path and exact confirmation.")
                 # Serialize the active-selection check with model selection so
                 # a concurrent request cannot select a file as it is being removed.
-                with SETTINGS_LOCK:
-                    selected = current_model_selection() or os.environ.get("MODEL_FILE", "")
-                    result = remove_downloaded_model(
-                        MODEL_DIR, payload["path"], active_model=selected,
-                        confirmation=payload["confirmation"],
-                    )
+                # Serialize deletion with both model selection and download lifecycle
+                # transitions. A GGUF must not be unlinked while its download worker
+                # is writing or finalizing that same target.
+                with MODEL_DOWNLOAD_LOCK:
+                    if MODEL_DOWNLOAD["status"] in {"downloading", "cancelling"}:
+                        raise RuntimeError("Cannot remove a model while a download is active or cancelling. Wait for the download to finish, then refresh the model inventory.")
+                    with SETTINGS_LOCK:
+                        selected = current_model_selection() or os.environ.get("MODEL_FILE", "")
+                        result = remove_downloaded_model(
+                            MODEL_DIR, payload["path"], active_model=selected,
+                            confirmation=payload["confirmation"],
+                        )
                 append_audit_event("model_removed", {"path": result["path"], "size_bytes": result["size_bytes"]})
                 self.send_json(200, result)
                 return
