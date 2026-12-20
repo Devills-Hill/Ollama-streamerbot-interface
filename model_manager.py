@@ -433,13 +433,25 @@ def _partial_download_path(target: Path, repo_id: str, repo_path: str, revision:
 
 
 def _promote_partial_without_overwrite(partial: Path, target: Path) -> None:
-    """Atomically publish a verified partial without replacing an existing model."""
-    # A check followed by os.replace() has a TOCTOU window: another process can
-    # create the target between the check and replace. A same-filesystem hard
-    # link is atomic and fails if the destination already exists. If hard links
-    # are unsupported, fail closed and retain the verified partial.
-    os.link(partial, target)
-    partial.unlink()
+    """Publish a verified partial using one pinned parent directory descriptor."""
+    # Both leaves share a parent. Pin that directory before publication so a
+    # concurrent rename/replacement of its pathname cannot redirect either
+    # the hard-link or cleanup operation into a different directory.
+    if partial.parent != target.parent:
+        raise ValueError("Partial download and model target must share a parent directory.")
+    flags = (os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
+             | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0))
+    directory_fd = os.open(partial.parent, flags)
+    try:
+        # A same-directory hard link is atomic and fails if the target exists;
+        # never fall back to replace(), which could overwrite a user's model.
+        os.link(
+            partial.name, target.name, src_dir_fd=directory_fd,
+            dst_dir_fd=directory_fd, follow_symlinks=False,
+        )
+        os.unlink(partial.name, dir_fd=directory_fd)
+    finally:
+        os.close(directory_fd)
 
 
 def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
