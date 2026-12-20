@@ -2345,6 +2345,7 @@ async function refreshConfigurationOverview(){
  const panel=$("system-configuration-overview"),button=$("configuration-overview-refresh");
  const requestId=++configurationOverviewRefreshRequest;
  panel?.setAttribute("aria-busy","true");if(button)button.disabled=true;
+ const saveButton=$("advanced-settings-save");if(saveButton)saveButton.disabled=true;
  try{
   const result=await api("/api/v1/configuration/overview");
   if(requestId!==configurationOverviewRefreshRequest)return false;
@@ -2397,7 +2398,7 @@ async function refreshAdvancedSettings({allowPending=false}={}){
   if(requestId!==advancedSettingsRefreshRequest)return false;
   announceStatus("advanced-settings-status","Settings inventory unavailable: "+error.message+" The previous inventory and pending edits remain available.");$("settings-compatibility").textContent="Compatibility refresh failed: "+error.message+" The previous compatibility report remains displayed.";return false;
  }finally{
-  if(requestId===advancedSettingsRefreshRequest){panel?.setAttribute("aria-busy","false");if(button)button.disabled=advancedSettingsSaving}
+  if(requestId===advancedSettingsRefreshRequest){panel?.setAttribute("aria-busy","false");if(button)button.disabled=advancedSettingsSaving;if(saveButton)saveButton.disabled=advancedSettingsSaving||!advancedSettingsBaselineKnown}
   advancedSettingsRefreshInFlight=false;
  }
 }
@@ -2416,7 +2417,7 @@ function setAdvancedSettingsSaving(saving){
  });
 }
 $("advanced-settings-save").onclick=async()=>{
- if(advancedSettingsSaving||!advancedSettingsBaselineKnown)return;
+ if(advancedSettingsSaving||advancedSettingsRefreshInFlight||!advancedSettingsBaselineKnown){if(advancedSettingsRefreshInFlight)announceStatus("advanced-settings-status","Wait for the settings inventory refresh to finish before saving. Any edits made during refresh remain in the editor.");return}
  const changes={};
  for(const item of advancedSettings){
   if(pendingSettingResets.has(item.key)||item.read_only)continue;
