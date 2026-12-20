@@ -921,7 +921,7 @@ def validate_settings(payload: object, *, current_settings: dict | None = None) 
             value = value.strip()
         if key == "custom_instructions" and len(value) > 4000:
             raise ValueError("custom_instructions must be at most 4000 characters")
-        if key == "bot_login" and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", value):
+        if key == "bot_login" and value and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", value):
             raise ValueError("bot_login must be a Twitch login containing 1-25 letters, numbers or underscores")
         if key == "stream_url":
             parsed = urlsplit(value)
