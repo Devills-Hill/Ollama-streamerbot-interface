@@ -4550,7 +4550,8 @@ async function refreshBackups(options={}){
       }
      }
      const info=await api("/api/v1/backups/inspect?filename="+encodeURIComponent(item.filename));
-     const b=info.backup;
+     const b=info?.backup;
+     if(!b||b.filename!==item.filename||!/^nr5-data-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}\.tar\.gz$/.test(b.filename)||typeof b.created_at!=="string"||!Number.isFinite(Date.parse(b.created_at))||!/(?:Z|\+00:00)$/.test(b.created_at)||!Number.isSafeInteger(b.size_bytes)||b.size_bytes<0||b.scope!=="application-data-only"||b.includes_models!==false||b.integrity!=="verified"||typeof b.restore_effect!=="string"||!b.restore_effect||!Array.isArray(b.files)||!Number.isSafeInteger(b.file_count)||b.file_count<0||b.file_count!==b.files.length||b.files.some(file=>!file||typeof file.path!=="string"||!file.path||!Number.isSafeInteger(file.size_bytes)||file.size_bytes<0||typeof file.sha256!=="string"||!/^[0-9a-f]{64}$/.test(file.sha256))||new Set(b.files.map(file=>file.path)).size!==b.files.length)throw new Error("The backup inspection response is incomplete or invalid; restore confirmation was not opened.");
      if(!await window.LocalCastUI.confirmAction("Restore "+b.filename+"? This replaces application settings, memory and continuity data with this "+b.file_count+"-file snapshot. A safety checkpoint will be created first. Models and existing backups are preserved."))return;
      const runtime=await api("/api/v1/runtime");
      if(runtime.runtime&&runtime.runtime.running){announceStatus("backup-status","Stop the companion runtime before restoring. The dashboard/backend will remain available.");return}
