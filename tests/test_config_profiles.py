@@ -88,6 +88,25 @@ class ConfigurationProfileTests(unittest.TestCase):
             self.assertEqual(saved["settings"]["temperature"], 0.5)
             self.assertEqual(saved["hardware"], {"backend_mode": "cpu"})
 
+    def test_duplicate_profile_revalidates_each_structured_domain(self):
+        with tempfile.TemporaryDirectory() as directory:
+            profile = create_profile(
+                Path(directory), "Structured", {"temperature": 0.7}, validate,
+                hardware_settings={"backend_mode": "cuda"},
+                hardware_validator=lambda value: dict(value),
+                character_profile={"display_name": "Companion"},
+                character_validator=lambda value: dict(value),
+                model_parameters={"model.gguf": {"temperature": 0.8}},
+                model_parameters_validator=lambda value: dict(value),
+            )
+            with self.assertRaisesRegex(ValueError, "hardware rejected"):
+                duplicate_profile(
+                    Path(directory), profile["id"], "Duplicate", validate,
+                    hardware_validator=lambda value: (_ for _ in ()).throw(ValueError("hardware rejected")),
+                    character_validator=lambda value: dict(value),
+                    model_parameters_validator=lambda value: dict(value),
+                )
+
     def test_profiles_reject_secret_or_unsupported_fields(self):
         with tempfile.TemporaryDirectory() as directory:
             with self.assertRaisesRegex(ValueError, "secret settings"):
