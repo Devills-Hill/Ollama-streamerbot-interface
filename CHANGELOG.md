@@ -1,4 +1,7 @@
 ## 2026-12-20
+- Shared confirmation dialogs now apply destructive/disruptive styling to discard, replace, overwrite, apply, restart and stop prompts as well as existing destructive verbs. This closes a presentation gap where draft replacement and service-impacting confirmations could look like routine continuations. UI-core cache key advanced to `20261220-80`; browser and assistive-technology acceptance remain deferred.
+
+## 2026-12-20
 - Extended the backup audit through archive creation and restore: source descriptors use no-follow regular-file checks, manifests record hashes and sizes, completed archives are validated before atomic publication, restore pins and validates the archive, creates a verified safety checkpoint and retains rollback staging. Added filesystem fault injection, archive tampering, rollback and scheduler metadata-write recovery to the outstanding acceptance list; no source defect was established by static review.
 
 ## 2026-12-20
