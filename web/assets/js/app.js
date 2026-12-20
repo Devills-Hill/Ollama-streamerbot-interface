@@ -1683,9 +1683,11 @@ async function refreshCharacterContinuity({discard=false}={}){
  const requestedEditorSnapshot=currentContinuityState();
  if(updateContinuityEditState()&&!discard){
   continuityConfirming=true;updateContinuityEditState();
-  let confirmed=false;
+  let confirmed=false,confirmationError=null;
   try{confirmed=await window.LocalCastUI.confirmAction("Reload saved curiosity cards and discard the unsaved edits in this editor?")}
+  catch(error){confirmationError=error}
   finally{continuityConfirming=false;updateContinuityEditState()}
+  if(confirmationError){updateContinuityEditState("Curiosity-card refresh confirmation failed: "+confirmationError.message+" Your current edits were preserved; retry refresh when ready.");return false}
   if(!confirmed)return false;
  }
  if(currentContinuityState()!==requestedEditorSnapshot){updateContinuityEditState("The editor changed while refresh confirmation was open. Your newer edits were preserved; refresh was cancelled.");return false}
