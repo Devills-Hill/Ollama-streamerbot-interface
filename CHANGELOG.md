@@ -3002,3 +3002,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 20, 2026
 - Bounded host inference-apply child output storage with a 1 MiB file-size resource limit, preventing unbounded temporary-volume growth while preserving the existing 12 KiB response tail. Added regression coverage for the resource limit. Static source review only; tests/builds/browser checks/runtime validation/deployments/GitHub Actions not run.
+
+
+## December 20, 2026
+- Serialized systemd socket-activated inference-apply requests with a root-owned no-follow lock file. Concurrent requests now wait up to 30 seconds and fail closed instead of racing over the shared Compose override, llama.cpp container and applied-settings marker. Added lock acquisition/contention regression coverage. Static source review only; tests/builds/browser checks/runtime validation/deployments/GitHub Actions not run.
