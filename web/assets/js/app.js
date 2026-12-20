@@ -2,11 +2,20 @@
 let accessToken="";let lanAccess=false;const hasDashboardSession=()=>Boolean(accessToken)||lanAccess;let configurationOverview=null;let configurationOverviewRefreshRequest=0;let configurationOverviewRefreshInFlight=false;let lastAnalyticsReport=null;let runtimePoll=null;let gpuTelemetryPoll=null;let gpuTelemetryRefreshInFlight=false;let dashboardRefreshInFlight=false;let lastCapabilityStatus="";
 const $=id=>document.getElementById(id);
 const CONFIGURATION_MODE_KEY="localcast-config-mode";
+function currentWorkspacePanel(){
+ const aliases={personality:"companion",memory:"companion",streamerbot:"stream"};
+ const storedTab=sessionStorage.getItem("nr5-active-tab")||"dashboard";
+ const requestedTab=aliases[storedTab]||storedTab;
+ const allowed=["dashboard","companion","stream","models","safety","system"];
+ const activeTab=allowed.includes(requestedTab)?requestedTab:"dashboard";
+ const savedId=sessionStorage.getItem("nr5-active-workspace-panel-"+storedTab)||sessionStorage.getItem("nr5-active-workspace-panel-"+activeTab);
+ const savedPanel=savedId?$(savedId):null;
+ if(savedPanel?.hasAttribute("data-workspace-panel")&&savedPanel.dataset.tabSection===activeTab)return savedPanel;
+ return document.querySelector('[data-tab-section="'+activeTab+'"][data-workspace-panel]:not([hidden])');
+}
 function applyConfigurationMode(mode,{persist=true}={}){
  const selected=mode==="advanced"?"advanced":"basic";
- const activeTab=sessionStorage.getItem("nr5-active-tab")||"dashboard";
- const activePanelId=sessionStorage.getItem("nr5-active-workspace-panel-"+activeTab);
- const activePanel=(activePanelId&&$(activePanelId))||document.querySelector('[data-tab-section="'+activeTab+'"][data-workspace-panel]:not([hidden])');
+ const activePanel=currentWorkspacePanel();
  if(persist&&selected==="basic"&&activePanel&&typeof pendingConfigurationEditorEdits==="function"){
   const pending=pendingConfigurationEditorEdits();
   const advancedOnlyDrafts={
