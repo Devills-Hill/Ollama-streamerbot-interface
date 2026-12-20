@@ -4117,7 +4117,7 @@ function validateProfileApplySummary(summary){
   ||!summary.restart_dependency_services||typeof summary.restart_dependency_services!=="object"
   ||Array.isArray(summary.restart_dependency_services)
   ||Object.keys(summary.restart_dependency_services).length!==summary.restart_required_keys.length
-  ||summary.restart_required_keys.some(key=>typeof summary.restart_dependency_services[key]!=="string"||!summary.restart_dependency_services[key].trim())
+  ||summary.restart_required_keys.some(key=>typeof summary.restart_dependency_services[key]!=="string"||summary.restart_dependency_services[key]!== (key==="model"?"llama.cpp inference service":"chatbot runtime"))
   ||typeof summary.takes_effect!=="string"||!summary.takes_effect.trim())return false;
  return summary.restart_required_keys.every(key=>Object.hasOwn(summary.restart_dependency_services,key));
 }
