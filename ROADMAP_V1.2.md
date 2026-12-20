@@ -1564,3 +1564,9 @@ The automated suite is complete only when every application subsystem has a docu
 
 
 
+
+
+### December 20, 2026 — headless runtime startup import failure
+
+- Operator container logs exposed a chatbot auto-start failure while importing `headless_event_policy.py`: `_raid_identity(data: Any, ...)` referenced `Any` without importing it. Added the missing `from typing import Any` import; this is a narrow startup-blocker correction and does not change event handling behaviour.
+- The backend dashboard remained healthy, while automatic chatbot startup failed. Operator must rebuild/recreate the backend and confirm the runtime starts and connects to Streamer.bot. No tests, builds, container actions or live runtime validation were performed by this source update. Keep automated and operator acceptance open.
