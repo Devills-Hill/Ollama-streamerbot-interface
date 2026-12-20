@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 import os
 import re
-import tempfile
+import stat
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -75,23 +75,34 @@ def validate_character_profile(payload: object) -> dict:
 
 def _atomic_json(path: Path, payload: dict) -> None:
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    if path.parent.is_symlink() or path.is_symlink():
-        raise ValueError("Character profile paths must not be symbolic links.")
-    fd, temporary = tempfile.mkstemp(prefix=".character-profile-", suffix=".tmp", dir=path.parent)
+    flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
+    directory_fd = os.open(path.parent, flags)
+    temporary = f".character-profile-{os.urandom(12).hex()}.tmp"
+    file_fd = None
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+        if not stat.S_ISDIR(os.fstat(directory_fd).st_mode):
+            raise ValueError("Character profile parent must be a directory.")
+        file_flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+        file_fd = os.open(temporary, file_flags, 0o600, dir_fd=directory_fd)
+        os.fchmod(file_fd, 0o600)
+        with os.fdopen(file_fd, "w", encoding="utf-8") as handle:
+            file_fd = None
             json.dump(payload, handle, ensure_ascii=False, indent=2, sort_keys=True)
-            handle.write("\n")
+            handle.write("\\n")
             handle.flush()
             os.fsync(handle.fileno())
-        os.chmod(temporary, 0o600)
-        os.replace(temporary, path)
+        os.replace(temporary, path.name, src_dir_fd=directory_fd, dst_dir_fd=directory_fd)
+        os.fsync(directory_fd)
     except Exception:
+        if file_fd is not None:
+            os.close(file_fd)
         try:
-            os.unlink(temporary)
+            os.unlink(temporary, dir_fd=directory_fd)
         except OSError:
             pass
         raise
+    finally:
+        os.close(directory_fd)
 
 
 def _profile_path(data_dir: Path) -> Path:
@@ -103,7 +114,14 @@ def _history_dir(data_dir: Path) -> Path:
     if path.is_symlink():
         raise ValueError("Character profile history must not be a symbolic link.")
     path.mkdir(mode=0o700, parents=True, exist_ok=True)
-    os.chmod(path, 0o700)
+    flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
+    directory_fd = os.open(path, flags)
+    try:
+        if not stat.S_ISDIR(os.fstat(directory_fd).st_mode):
+            raise ValueError("Character profile history must be a directory.")
+        os.fchmod(directory_fd, 0o700)
+    finally:
+        os.close(directory_fd)
     return path
 
 
