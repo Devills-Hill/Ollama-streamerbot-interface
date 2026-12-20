@@ -1883,9 +1883,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         if route != "chat":
             self._record_activity(f"Received {source}.{event_type} event.", "event")
         if route == "offline_lifecycle":
-            # Lifecycle test events may exercise reaction templates, but never
-            # mutate real stream state or clear persistent conversation data.
-            self._remember_stream_context("", source, event_type, generation)
+            # Lifecycle test events may exercise reaction templates, but must
+            # not seed retained context that can influence later real-stream
+            # proactive prompts or other inference after the test has ended.
             self._maybe_react_to_event(source, event_type, generation, data)
             self._log(f"Offline test lifecycle event processed: {source}.{event_type}.")
             return
