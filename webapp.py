@@ -769,7 +769,6 @@ def configuration_overview() -> dict:
         if configured_stream_url and configured_stream_url != default_stream_url
         else f"ws://{streamerbot_host}:{streamerbot_port}/"
     )
-    runtime_start_keys = ("stream_url", "stream_events_json")
     runtime_start_settings_available = (
         isinstance(runtime_start_settings, dict)
         and all(
@@ -777,15 +776,8 @@ def configuration_overview() -> dict:
             and isinstance(settings.get(key), str)
             and key in runtime_start_settings
             and isinstance(runtime_start_settings.get(key), str)
-            for key in runtime_start_keys
+            for key in runtime_restart_keys
         )
-    )
-    runtime_restart_pending_settings = (
-        sorted(
-            key for key in ("stream_events_json",)
-            if settings.get(key) != runtime_start_settings.get(key)
-        ) + (["stream_url"] if effective_stream_url != runtime_start_settings.get("stream_url") else [])
-        if runtime_running and runtime_start_settings_available else []
     )
     runtime_restart_comparison = (
         [
@@ -798,6 +790,10 @@ def configuration_overview() -> dict:
         ]
         if runtime_running and runtime_start_settings_available else []
     )
+    runtime_restart_pending_settings = [
+        item["key"] for item in runtime_restart_comparison
+        if item["saved_value"] != item["running_value"]
+    ]
     selected = hardware.get("selected_model") if isinstance(hardware, dict) else None
     selected_model = None
     if isinstance(selected, dict):
