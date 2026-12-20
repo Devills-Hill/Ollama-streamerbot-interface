@@ -234,10 +234,11 @@ def create_backup(data_dir: Path) -> dict:
                 info.size = len(encoded)
                 info.mode = 0o600
                 archive.addfile(info, io.BytesIO(encoded))
-            os.chmod(temp_path, 0o600)
+            # mkstemp() created the archive with owner-only mode (0600).
+            # tarfile truncates that same inode, and os.replace() preserves its
+            # mode, so pathname chmod calls here are unnecessary and raceable.
             _validate_archive(temp_path)
             os.replace(temp_path, final_path)
-            os.chmod(final_path, 0o600)
         except Exception:
             temp_path.unlink(missing_ok=True)
             raise
