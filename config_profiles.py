@@ -401,15 +401,29 @@ def save_profile(data_dir: Path, profile_id: str, name: str, settings: dict,
 
 @_serialize_profile_mutation
 def duplicate_profile(data_dir: Path, profile_id: str, name: str,
-                      validator: Callable[[object], dict]) -> dict:
+                      validator: Callable[[object], dict],
+                      hardware_validator: Callable[[object], dict] | None = None,
+                      character_validator: Callable[[object], dict] | None = None,
+                      model_parameters_validator: Callable[[object], dict] | None = None) -> dict:
     source = read_profile(data_dir, profile_id)
-    return create_profile(data_dir, name, source["settings"], validator,
-                          hardware_settings=source.get("hardware", {}),
-                          hardware_validator=lambda value: value,
-                          character_profile=source.get("character_profile", {}),
-                          character_validator=lambda value: value,
-                          model_parameters=source.get("model_parameters", {}),
-                          model_parameters_validator=lambda value: value)
+    hardware = source.get("hardware", {})
+    character_profile = source.get("character_profile", {})
+    model_parameters = source.get("model_parameters", {})
+    if hardware and hardware_validator is None:
+        raise ValueError("Duplicating hardware settings requires the hardware validator.")
+    if character_profile and character_validator is None:
+        raise ValueError("Duplicating character profile settings requires the character validator.")
+    if model_parameters and model_parameters_validator is None:
+        raise ValueError("Duplicating model-specific parameters requires the model parameter validator.")
+    return create_profile(
+        data_dir, name, source["settings"], validator,
+        hardware_settings=hardware if hardware else None,
+        hardware_validator=hardware_validator,
+        character_profile=character_profile if character_profile else None,
+        character_validator=character_validator,
+        model_parameters=model_parameters if model_parameters else None,
+        model_parameters_validator=model_parameters_validator,
+    )
 
 
 @_serialize_profile_mutation
