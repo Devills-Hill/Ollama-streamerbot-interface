@@ -223,7 +223,7 @@ def build_setup_overview(
         {"id": "events", "title": "Event reactions", "state": "ready" if settings.get("event_reactions_enabled") is True and selected_events else "optional",
          "detail": f"{selected_events} response event(s) selected." if selected_events else "Optional; choose event subscriptions and response events if desired.",
          "tab": "streamerbot", "required": False},
-        {"id": "memory", "title": "Viewer memory and continuity", "state": "ready" if settings.get("viewer_memory_enabled") or settings.get("stream_memory_enabled") else "optional",
+        {"id": "memory", "title": "Viewer memory and continuity", "state": "ready" if settings.get("viewer_memory_enabled") is True or settings.get("stream_memory_enabled") is True else "optional",
          "detail": "Memory features are enabled." if settings.get("viewer_memory_enabled") or settings.get("stream_memory_enabled") else "Optional; memory is currently disabled.",
          "tab": "memory", "required": False},
         {"id": "event_preview", "title": "Offline event-reaction preview",
