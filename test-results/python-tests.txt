@@ -1,4 +1,4 @@
-First-run web UI token (shown once): GbCTdFW5Vnw30lKj4yuBIDtom4TFF99rg8slHHnYG7F5ug3X
+[REDACTED: first-run dashboard access token was exposed in the original test output; rotate it.]
 test_action_audit_records_only_non_sensitive_operation_metadata (test_action_audit_privacy.ActionAuditPrivacyTests.test_action_audit_records_only_non_sensitive_operation_metadata) ... ok
 test_audit_rejects_unregistered_event_and_unbounded_metadata (test_action_audit_privacy.ActionAuditPrivacyTests.test_audit_rejects_unregistered_event_and_unbounded_metadata) ... ok
 test_archive_open_is_nonblocking_and_rejects_fifo_replacement (test_backup_manager.BackupManagerTests.test_archive_open_is_nonblocking_and_rejects_fifo_replacement) ... ok
