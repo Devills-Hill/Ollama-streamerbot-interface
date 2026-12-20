@@ -3445,11 +3445,18 @@ function characterProfileValue(){return {name:$("character-name").value,short_de
 let namedCharacterRevisions=new Map();
 let namedCharacterRefreshInFlight=false;
 let promptDraftRefreshInFlight=false;
-async function refreshNamedCharacters(preferredId){
+async function validateCharacterLibraryInventoryResponse(result){
+ if(!result||typeof result!=="object"||Array.isArray(result)||Object.keys(result).sort().join(",")!=="characters"||!Array.isArray(result.characters)||result.characters.length>100)throw new Error("The saved-character response has an invalid inventory envelope.");
+ const seen=new Set();
+ const validUtc=value=>{if(typeof value!=="string")return false;const match=/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,6}))?(?:Z|\+00:00)$/.exec(value);if(!match)return false;const year=Number(match[1]),month=Number(match[2]),day=Number(match[3]),hour=Number(match[4]),minute=Number(match[5]),second=Number(match[6]);const leap=year%4===0&&(year%100!==0||year%400===0);const monthDays=[31,leap?29:28,31,30,31,30,31,31,30,31,30,31];return month>=1&&month<=12&&day>=1&&day<=monthDays[month-1]&&hour<=23&&minute<=59&&second<=59&&Number.isFinite(Date.parse(value))};
+ for(const item of result.characters){if(!item||typeof item!=="object"||Array.isArray(item)||Object.keys(item).sort().join(",")!=="created_at,description,id,name,updated_at"||typeof item.id!=="string"||!/^[a-f0-9]{16}$/.test(item.id)||seen.has(item.id)||typeof item.name!=="string"||!item.name.trim()||item.name!==item.name.trim()||Array.from(item.name).length>48||typeof item.description!=="string"||item.description!==item.description.trim()||Array.from(item.description).length>240||!validUtc(item.created_at)||!validUtc(item.updated_at))throw new Error("The saved-character response contains an invalid or duplicate inventory entry.");seen.add(item.id)}
+ return result.characters;
+}
+function refreshNamedCharacters(preferredId){
  if(namedCharacterRefreshInFlight)return false;
  namedCharacterRefreshInFlight=true;
  try{
-  const result=await api("/api/v1/character/profiles");const characters=result?.characters;const validCharacterUtc=value=>typeof value==="string"&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|\+00:00)$/.test(value)&&Number.isFinite(Date.parse(value));if(!Array.isArray(characters)||characters.length>100||characters.some(item=>!item||typeof item!=="object"||Array.isArray(item)||typeof item.id!=="string"||!/^[a-f0-9]{16}$/.test(item.id)||typeof item.name!=="string"||item.name!==item.name.trim()||item.name.length<1||item.name.length>48||typeof item.description!=="string"||item.description!==item.description.trim()||item.description.length>240||!validCharacterUtc(item.created_at)||!validCharacterUtc(item.updated_at))||new Set(characters.map(item=>item.id)).size!==characters.length)throw new Error("The saved-character response has invalid identities, metadata, timestamps or duplicate entries.");
+  const result=await api("/api/v1/character/profiles");const characters=validateCharacterLibraryInventoryResponse(result);
   namedCharacterRevisions=new Map(result.characters.map(item=>[item.id,item.updated_at]));
   const select=$("character-library-select"),previous=preferredId||select.value,fragment=document.createDocumentFragment(),empty=document.createElement("option");empty.value="";empty.textContent=result.characters.length?"Choose a saved character":"No saved characters yet — create one or import a character JSON file";fragment.appendChild(empty);
   result.characters.forEach(item=>{const option=document.createElement("option");option.value=item.id;option.textContent=item.name+(item.description?" · "+item.description:"");fragment.appendChild(option)});
