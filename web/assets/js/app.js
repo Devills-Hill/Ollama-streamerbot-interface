@@ -8,9 +8,11 @@ function currentWorkspacePanel(){
  const requestedTab=aliases[storedTab]||storedTab;
  const allowed=["dashboard","companion","stream","models","safety","system"];
  const activeTab=allowed.includes(requestedTab)?requestedTab:"dashboard";
- const savedId=sessionStorage.getItem("nr5-active-workspace-panel-"+storedTab)||sessionStorage.getItem("nr5-active-workspace-panel-"+activeTab);
- const savedPanel=savedId?$(savedId):null;
- if(savedPanel?.hasAttribute("data-workspace-panel")&&savedPanel.dataset.tabSection===activeTab)return savedPanel;
+ const savedIds=[sessionStorage.getItem("nr5-active-workspace-panel-"+storedTab),sessionStorage.getItem("nr5-active-workspace-panel-"+activeTab)];
+ for(const savedId of new Set(savedIds.filter(Boolean))){
+  const savedPanel=$(savedId);
+  if(savedPanel?.hasAttribute("data-workspace-panel")&&savedPanel.dataset.tabSection===activeTab)return savedPanel;
+ }
  return document.querySelector('[data-tab-section="'+activeTab+'"][data-workspace-panel]:not([hidden])');
 }
 function applyConfigurationMode(mode,{persist=true}={}){
