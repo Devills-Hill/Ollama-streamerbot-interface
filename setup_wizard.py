@@ -116,7 +116,7 @@ def build_setup_overview(
     bot_login_ready = bool(str(settings.get("bot_login", "")).strip())
     character_ready = bool(
         str(settings.get("personality_preset", "Balanced companion") or "").strip()
-        or str(settings.get("custom_character_instructions", "") or "").strip()
+        or str(settings.get("custom_instructions", "") or "").strip()
     )
     steps = [
         {"id": "hardware", "title": "Hardware and inference allocation",
