@@ -1712,7 +1712,7 @@ class WebBackupCentreTests(unittest.TestCase):
         base = self._server()
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            (root / "settings.json").write_text('{"temperature":0.7,"chat_output_enabled":true}', encoding="utf-8")
+            (root / "settings.json").write_text('{"temperature":0.7,"chat_output_enabled":true,"proactive_enabled":false}', encoding="utf-8")
             from hardware_detection import save_hardware_settings
             save_hardware_settings(root, {
                 "tuning_mode": "manual", "backend_mode": "cpu",
@@ -1727,6 +1727,7 @@ class WebBackupCentreTests(unittest.TestCase):
                     package = json.loads(response.read())
                 self.assertNotIn("stream_url", package["settings"])
                 package["settings"]["temperature"] = 0.4
+                package["settings"]["proactive_enabled"] = True
                 preview_request = urllib.request.Request(
                     base + "/api/v1/config/import",
                     data=json.dumps({"action": "preview", "package": package}).encode(),
@@ -1736,10 +1737,12 @@ class WebBackupCentreTests(unittest.TestCase):
                 with urllib.request.urlopen(preview_request, timeout=3) as response:
                     preview = json.loads(response.read())
                 self.assertIn("temperature", preview["summary"]["changed_settings"])
+                self.assertNotIn("proactive_enabled", preview["summary"]["changed_settings"])
                 apply_request = urllib.request.Request(
                     base + "/api/v1/config/import",
                     data=json.dumps({"action": "apply", "package": package,
-                                     "confirmation": "IMPORT CONFIGURATION"}).encode(),
+                                     "confirmation": "IMPORT CONFIGURATION",
+                                     "base_fingerprint": preview["base_fingerprint"]}).encode(),
                     method="POST",
                     headers={"Authorization": "Bearer " + webapp.TOKEN, "Content-Type": "application/json"},
                 )
@@ -1747,7 +1750,9 @@ class WebBackupCentreTests(unittest.TestCase):
                     applied = json.loads(response.read())
                 self.assertTrue(applied["imported"])
                 self.assertTrue((root / "backups" / applied["safety_checkpoint"]).exists())
-                self.assertEqual(json.loads((root / "settings.json").read_text())["temperature"], 0.4)
+                saved_settings = json.loads((root / "settings.json").read_text())
+                self.assertEqual(saved_settings["temperature"], 0.4)
+                self.assertIs(saved_settings["proactive_enabled"], False)
 
 
     def test_complete_settings_inventory_and_atomic_bulk_update(self):
