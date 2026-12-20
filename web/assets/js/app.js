@@ -1857,14 +1857,31 @@ $("viewer-save").onclick=async()=>{
  finally{$("viewer-save").dataset.saving="false";viewerSaveBusy=false;updateViewerEditorState()}
 };
 $("viewer-delete").onclick=async()=>{
- if(viewerSaveBusy||viewerDeleteBusy)return;
+ if(viewerSaveBusy||viewerDeleteBusy||viewerDiscardConfirming)return;
  const id=$("viewer-delete-id").value.trim();
  if(!/^[0-9]{1,32}$/.test(id)){announceStatus("viewer-list-status","Enter a numeric Twitch user ID before deleting a viewer record.");return}
- if(!await window.LocalCastUI.confirmAction("Permanently delete the owner-managed viewer profile and its associated viewer-memory record for Twitch user "+id+"? This cannot be undone. Separate retained conversation timeline and digest history are not the same record and may remain subject to their own retention or removal controls.",{title:"Delete viewer profile and memory",confirmText:"Delete viewer record",danger:true}))return;
+ if($("viewer-id").value===id&&updateViewerEditorState()){
+  announceStatus("viewer-editor-status","Save or explicitly discard this viewer's unsaved notes before deleting the profile; deletion would also clear the matching editor.");
+  return;
+ }
+ const editorSnapshot=currentViewerEditorState(),selectedViewerId=$("viewer-id").value;
+ viewerDiscardConfirming=true;updateViewerEditorState();
+ let confirmed=false;
+ try{confirmed=await window.LocalCastUI.confirmAction("Permanently delete the owner-managed viewer profile and its associated viewer-memory record for Twitch user "+id+"? This cannot be undone. Separate retained conversation timeline and digest history are not the same record and may remain subject to their own retention or removal controls.",{title:"Delete viewer profile and memory",confirmText:"Delete viewer record",danger:true})}
+ finally{viewerDiscardConfirming=false;updateViewerEditorState()}
+ if(!confirmed)return;
+ if(currentViewerEditorState()!==editorSnapshot||$("viewer-id").value!==selectedViewerId){
+  announceStatus("viewer-editor-status","Viewer deletion cancelled because the editor changed while confirmation was open. Your current entries were preserved; review them before retrying.");
+  updateViewerEditorState();
+  return;
+ }
+ if($("viewer-id").value===id&&updateViewerEditorState()){
+  announceStatus("viewer-editor-status","Deletion cancelled because this viewer now has unsaved notes. Save or explicitly discard the draft before deleting the profile.");
+  return;
+ }
  viewerDeleteBusy=true;updateViewerEditorState("Deleting viewer profile and associated viewer memory…");
  let deleteRequestSubmitted=false,deleteConfirmed=false;
  try{
-  
   const expected_record=viewerRecordConflictBaseline(savedViewerRecords[id]);
   const deletePromise=api("/api/v1/viewers/"+encodeURIComponent(id),{method:"DELETE",body:JSON.stringify({expected_record})});
   deleteRequestSubmitted=true;
