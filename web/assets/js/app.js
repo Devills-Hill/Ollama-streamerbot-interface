@@ -3712,7 +3712,15 @@ async function refreshProfiles({discard=false,preserveDraft=false}={}){
 async function loadSelectedProfile({discard=false}={}){
  if(profileOperationBusy||profileRefreshBusy)return false;
  const id=$("profile-select").value;if(!id)return false;
- if(profileEditorDirty()&&!discard&&!await confirmProfileEditorDiscard("Reload the selected saved profile"))return false;
+ if(profileEditorDirty()&&!discard){
+  const requestedEditorSnapshot=profileEditorValue(),requestedSelectedId=profileEditorSelectedId,requestedSelection=$("profile-select").value,requestedSelectionGeneration=profileSelectionRequest;
+  const confirmed=await confirmProfileEditorDiscard("Reload the selected saved profile");
+  if(!confirmed)return false;
+  if(profileEditorValue()!==requestedEditorSnapshot||profileEditorSelectedId!==requestedSelectedId||$("profile-select").value!==requestedSelection||profileSelectionRequest!==requestedSelectionGeneration){
+   announceStatus("profiles-status","Profile load cancelled because the editor or selection changed while discard confirmation was open. Your current draft was preserved.");
+   renderProfileEditorState();return false;
+  }
+ }
  const requestId=++profileLoadRequest;
  $("profile-load").disabled=true;
  try{
