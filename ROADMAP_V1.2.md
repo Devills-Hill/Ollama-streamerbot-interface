@@ -1784,6 +1784,7 @@ Done when each user outcome can be followed end-to-end through existing canonica
   - [x] Its impact (performance, VRAM/RAM, privacy, output, safety or behaviour) is now supplied as structured metadata and displayed on each Advanced settings card.
   - [x] Provide apply timing for all 49 supported settings in the Advanced inventory, distinguishing next inference/event/message, runtime reconnect, model selection and other apply boundaries.
 - [x] Advanced inventory setting labels provide contextual tooltips combining purpose, impact, practical example and apply timing.
+- [x] Saved configuration-profile name and built-in-template fields now expose persistent, screen-reader-associated guidance. The name is explicitly distinguished from configuration behaviour; template help explains that it only seeds the editor and that saving and applying remain separate operations. Static markup review only; browser/assistive-technology acceptance remains deferred.
 - [ ] Extend contextual tooltips to every canonical editor and technical term outside the Advanced inventory.
   - [x] Setup wizard preflight and preview actions now document read-only checks, local-only inference, Offline Test Mode navigation and synthetic event-preview safety boundaries; broader canonical-editor and terminology coverage remains open.
   - [x] Saved-profile export/import actions now distinguish JSON transfer and persistence from activating a profile; full canonical-editor and terminology coverage remains open.
