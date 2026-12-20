@@ -106,7 +106,7 @@ class HardwareDetectionTests(unittest.TestCase):
                     "memory_total_mb": 16384,
                     "unexpected_secret": "must not pass through",
                     "metrics": {
-                        "cpu": {"status": "live", "age_seconds": 0.1},
+                        "cpu": {"status": "live", "captured_at": datetime.now(timezone.utc).isoformat(), "age_seconds": 0.1},
                         "memory": {"status": "stale", "age_seconds": 8.5},
                         "unexpected": {"status": "live"},
                     },
