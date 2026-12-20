@@ -62,6 +62,19 @@ class SetupWizardTests(unittest.TestCase):
             self.assertEqual(character["state"], "attention")
             self.assertFalse(overview["required_ready"])
 
+    def test_twitch_readiness_rejects_invalid_login_format(self):
+        for login in ("invalid login", "name!", "x" * 26, ""):
+            with self.subTest(login=login), tempfile.TemporaryDirectory() as directory:
+                overview = build_setup_overview(
+                    Path(directory),
+                    {"bot_login": login, "personality_preset": "Balanced companion"},
+                    {"connected": True}, {"connected": True},
+                    {"connected": True}, {"status": "ready", "capabilities": {}},
+                )
+                twitch = next(item for item in overview["steps"] if item["id"] == "twitch")
+                self.assertEqual(twitch["state"], "attention")
+                self.assertFalse(overview["required_ready"])
+
     def test_setup_overview_includes_safe_offline_event_preview(self):
         with tempfile.TemporaryDirectory() as directory:
             overview = build_setup_overview(
