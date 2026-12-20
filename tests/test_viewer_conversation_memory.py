@@ -152,18 +152,24 @@ class ViewerConversationMemoryTests(unittest.TestCase):
         digests = list_viewer_digests(self.directory)
         self.assertIn("12345", digests)
         self.assertTrue(digests["12345"])
-        pinned = update_viewer_digest_item(self.directory, "12345", 0, "pin")
+        baseline = digests["12345"][0]
+        pinned = update_viewer_digest_item(self.directory, "12345", 0, "pin", baseline)
         self.assertTrue(pinned[0]["pinned"])
         self.assertIn("pinned", json.loads((self.directory / "12345.summary.json").read_text())["items"][0])
-        unpinned = update_viewer_digest_item(self.directory, "12345", 0, "unpin")
+        unpinned = update_viewer_digest_item(self.directory, "12345", 0, "unpin", pinned[0])
         self.assertFalse(unpinned[0]["pinned"])
         before = len(unpinned)
-        edited = update_viewer_digest_item(self.directory, "12345", 0, "edit", "Owner corrected this astronomy excerpt")
+        edited = update_viewer_digest_item(
+            self.directory, "12345", 0, "edit", unpinned[0],
+            "Owner corrected this astronomy excerpt",
+        )
         self.assertEqual(edited[0]["content"], "Owner corrected this astronomy excerpt")
         with self.assertRaises(ValueError):
-            update_viewer_digest_item(self.directory, "12345", 0, "edit", "viewer@example.com")
+            update_viewer_digest_item(
+                self.directory, "12345", 0, "edit", edited[0], "viewer@example.com",
+            )
         before = len(edited)
-        after = update_viewer_digest_item(self.directory, "12345", 0, "delete")
+        after = update_viewer_digest_item(self.directory, "12345", 0, "delete", edited[0])
         self.assertEqual(len(after), before - 1)
 
     def test_digest_edit_obeys_configured_inactivity_retention(self):
@@ -175,19 +181,20 @@ class ViewerConversationMemoryTests(unittest.TestCase):
         summary_path = self.directory / "12345.summary.json"
         self.assertTrue(summary_path.exists())
         expired_at = time.time() - (3 * 86400)
+        baseline = list_viewer_digests(self.directory)["12345"][0]
         os.utime(summary_path, (expired_at, expired_at))
         with self.assertRaisesRegex(ValueError, "no longer exists"):
             update_viewer_digest_item(
-                self.directory, "12345", 0, "pin", retention_days=1,
+                self.directory, "12345", 0, "pin", baseline, retention_days=1,
             )
         self.assertFalse(summary_path.exists())
 
     def test_digest_management_rejects_bad_identity_and_actions(self):
         self.assertEqual(list_viewer_digests(self.directory / "missing"), {})
         with self.assertRaises(ValueError):
-            update_viewer_digest_item(self.directory, "../12345", 0, "delete")
+            update_viewer_digest_item(self.directory, "../12345", 0, "delete", {})
         with self.assertRaises(ValueError):
-            update_viewer_digest_item(self.directory, "12345", 0, "restore")
+            update_viewer_digest_item(self.directory, "12345", 0, "restore", {})
 
 
     def test_owner_timeline_reader_is_scoped_and_retention_aware(self):
