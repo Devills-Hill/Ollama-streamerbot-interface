@@ -60,7 +60,20 @@ def validate_curiosity_store(raw: str) -> dict[str, list[dict[str, Any]]]:
         if not isinstance(keywords,list) or not 1<=len(keywords)<=15 or any(not isinstance(k,str) or not k.strip() or len(k)>40 for k in keywords): raise ValueError("Each interest needs 1–15 short keywords.")
         if not isinstance(active,bool): raise ValueError("active must be boolean.")
         for text in [topic,notes,*keywords]:
-            if re.search(r"(?:[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}|https?://|password|passphrase|secret|phone number|home address)",text,re.I): raise ValueError("Do not store contact details, links or secrets in curiosity cards.")
+            if re.search(r"(?:[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}|https?://|www\.)", text, re.I):
+                raise ValueError("Do not store contact details or links in curiosity cards.")
+            if re.search(
+                r"\b(?:password|passphrase|secret|api key|access token|refresh token|oauth|bearer|"
+                r"phone number|mobile number|street address|home address|email address|"
+                r"diagnosis|medical condition|medication|disability|religion|religious|"
+                r"race|ethnicity|sexual orientation|gender identity|political party|voting|"
+                r"union membership|immigration status|criminal record|bank account|credit card|"
+                r"social security|national id)\b",
+                text, re.I,
+            ):
+                raise ValueError("Do not store credentials, contact details or sensitive personal data in curiosity cards.")
+            if len(re.sub(r"\D", "", text)) >= 8:
+                raise ValueError("Do not store long numeric identifiers in curiosity cards.")
         seen.add(ident); cleaned.append({"id":ident,"topic":topic.strip(),"notes":notes.strip(),"keywords":list(dict.fromkeys(k.strip().casefold() for k in keywords)),"active":active})
     return {"interests":cleaned}
 
