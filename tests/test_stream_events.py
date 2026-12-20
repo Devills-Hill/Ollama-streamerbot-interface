@@ -53,11 +53,8 @@ class TwitchReplyTargetTests(unittest.TestCase):
         }
         self.assertEqual(reply_target_login(reply), "localcastbot")
 
-    def test_thread_root_is_fallback_when_direct_target_is_missing(self):
-        self.assertEqual(
-            reply_target_login({"threadUserLogin": "original_viewer"}),
-            "original_viewer",
-        )
+    def test_thread_root_is_not_used_as_a_direct_reply_target(self):
+        self.assertEqual(reply_target_login({"threadUserLogin": "original_viewer"}), "")
 
     def test_invalid_reply_metadata_has_no_target(self):
         for reply in (None, [], "not a reply"):
