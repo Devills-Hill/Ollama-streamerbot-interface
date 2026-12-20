@@ -304,7 +304,7 @@ def build_diagnostics(
         return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else None
 
     gpu_source = gpu.get("source", "unknown")
-    if gpu_source not in {
+    if not isinstance(gpu_source, str) or gpu_source not in {
         "unknown",
         "read-only host nvidia-smi inventory",
         "run bash docker-detect-gpus.sh",
