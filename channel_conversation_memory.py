@@ -30,6 +30,12 @@ def _safe_timestamp(value: object) -> float:
         return 0.0
     return timestamp if math.isfinite(timestamp) else 0.0
 
+def _safe_speaker(value: object) -> str:
+    """Keep untrusted speaker labels on one plain-text line in prompt context."""
+    text = "".join(char for char in str(value or "") if char.isalnum() or char in {" ", "_", "-"})
+    return " ".join(text.split())[:60]
+
+
 def _safe(text: str) -> bool:
     if not text or len(text) > 1000:
         return False
@@ -73,9 +79,10 @@ def _read(path: Path, retention_days: int) -> list[dict[str, Any]]:
     result = []
     for item in data["items"][-_MAX_ITEMS:]:
         if (isinstance(item, dict) and item.get("role") in {"user", "assistant"}
-                and isinstance(item.get("content"), str) and _safe(item["content"])):
+                and isinstance(item.get("content"), str)
+                and len(item["content"]) <= _MAX_ITEM_CHARS and _safe(item["content"])):
             result.append({
-                "role": item["role"], "speaker": str(item.get("speaker") or "")[:60],
+                "role": item["role"], "speaker": _safe_speaker(item.get("speaker")),
                 "content": item["content"][:_MAX_ITEM_CHARS],
                 "timestamp": _safe_timestamp(item.get("timestamp", 0)),
             })
@@ -114,7 +121,7 @@ def append_channel_message(directory: str | Path, role: str, speaker: str, conte
         path = folder / "channel_conversation_digest.json"
         existing = _read(path, retention_days)
         candidate = {
-            "role": role, "speaker": str(speaker or "")[:60],
+            "role": role, "speaker": _safe_speaker(speaker),
             "content": text[:_MAX_ITEM_CHARS], "timestamp": time.time(),
         }
         normalized = re.sub(r"\s+", " ", candidate["content"]).casefold()
