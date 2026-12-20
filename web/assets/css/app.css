@@ -724,3 +724,11 @@ html[data-configuration-mode="basic"] [data-config-advanced="true"]{display:none
 .continuity-card-editor>small{margin-top:-6px;color:var(--ui-color-text-muted);font-size:.78rem;line-height:1.4;overflow-wrap:anywhere}
 .continuity-card-editor>button{justify-self:start;min-height:40px}
 @media(max-width:640px){.continuity-card-list{grid-template-columns:minmax(0,1fr)}.continuity-card-editor{padding:12px}}
+
+
+/* V1.2 setup checklist cards: keep action paths full-width and readable on phones. */
+@media(max-width:640px){
+ #setup-steps>.setup-step-card{display:flex;flex-direction:column;align-items:stretch;min-width:0}
+ #setup-steps>.setup-step-card>strong,#setup-steps>.setup-step-card>p{min-width:0;overflow-wrap:anywhere}
+ #setup-steps>.setup-step-card>button{width:100%;max-width:100%;margin:7px 0 0;text-align:left;white-space:normal}
+}
