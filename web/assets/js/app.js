@@ -3689,6 +3689,7 @@ function renderProfilesEmptyState(profileCount){
  emptyState.appendChild(importAction);
 }
 async function refreshProfiles({discard=false,preserveDraft=false}={}){
+ if(profileRefreshBusy){announceStatus("profiles-status","A saved-profile refresh is already in progress. Wait for it to finish before refreshing again.");return false}
  if(profileOperationBusy){announceStatus("profiles-status","Profile refresh is paused while a profile operation is in progress.");return false}
  const requestId=++profileRefreshRequest;
  profileLoadRequest++;
