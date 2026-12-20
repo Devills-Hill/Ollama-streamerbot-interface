@@ -77,10 +77,12 @@ def _write(path: Path, schedule: dict) -> None:
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
             json.dump({"schema_version": _SCHEMA_VERSION, **schedule}, handle, indent=2, sort_keys=True)
-            handle.write("\n")
+            handle.write("\\n")
             handle.flush()
             os.fsync(handle.fileno())
-        os.chmod(temporary, 0o600)
+            # Set permissions on the already-open temporary file rather than
+            # resolving its pathname after closing the descriptor.
+            os.fchmod(handle.fileno(), 0o600)
         os.replace(temporary, path)
     except Exception:
         try:
@@ -90,12 +92,30 @@ def _write(path: Path, schedule: dict) -> None:
         raise
 
 
-def read_backup_schedule(data_dir: Path) -> dict:
-    path = _path(data_dir)
+def _read_schedule(path: Path) -> dict:
     try:
-        stored = json.loads(path.read_text(encoding="utf-8"))
+        descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
     except FileNotFoundError:
         return dict(_DEFAULTS)
+    except OSError as error:
+        raise ValueError("Backup schedule is unavailable or must not be a symbolic link.") from error
+    try:
+        if not __import__("stat").S_ISREG(os.fstat(descriptor).st_mode):
+            raise ValueError("Backup schedule must be a regular file.")
+        with os.fdopen(descriptor, "r", encoding="utf-8") as handle:
+            descriptor = -1
+            stored = json.load(handle)
+    finally:
+        if descriptor >= 0:
+            os.close(descriptor)
+    if not isinstance(stored, dict) or stored.get("schema_version") != _SCHEMA_VERSION:
+        raise ValueError("Backup schedule schema is invalid or unsupported.")
+    return _clean({key: stored.get(key) for key in _DEFAULTS})
+
+
+def read_backup_schedule(data_dir: Path) -> dict:
+    path = _path(data_dir)
+    return _read_schedule(path)
     if not isinstance(stored, dict) or stored.get("schema_version") != _SCHEMA_VERSION:
         raise ValueError("Backup schedule schema is invalid or unsupported.")
     return _clean({key: stored.get(key) for key in _DEFAULTS})
