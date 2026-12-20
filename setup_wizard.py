@@ -3,8 +3,8 @@ from __future__ import annotations
 
 import json
 import os
+import secrets
 import stat
-import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -13,20 +13,29 @@ def _state_path(data_dir: Path) -> Path:
     return Path(data_dir) / "setup-state.json"
 
 
+def _open_state_directory(data_dir: Path) -> int:
+    root = Path(data_dir)
+    root.mkdir(parents=True, exist_ok=True)
+    flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
+    descriptor = os.open(root, flags)
+    if not stat.S_ISDIR(os.fstat(descriptor).st_mode):
+        os.close(descriptor)
+        raise ValueError("Setup state directory must be a real directory.")
+    return descriptor
+
+
 def read_setup_state(data_dir: Path) -> dict:
-    path = _state_path(data_dir)
+    directory_fd = -1
+    descriptor = -1
     try:
+        directory_fd = _open_state_directory(data_dir)
         flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
-        fd = os.open(path, flags)
-        try:
-            if not stat.S_ISREG(os.fstat(fd).st_mode):
-                return {"completed": False}
-            with os.fdopen(fd, "r", encoding="utf-8") as handle:
-                fd = -1
-                value = json.load(handle)
-        finally:
-            if fd >= 0:
-                os.close(fd)
+        descriptor = os.open("setup-state.json", flags, dir_fd=directory_fd)
+        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+            return {"completed": False}
+        with os.fdopen(descriptor, "r", encoding="utf-8") as handle:
+            descriptor = -1
+            value = json.load(handle)
         if (
             isinstance(value, dict)
             and type(value.get("schema_version")) is int
@@ -47,48 +56,73 @@ def read_setup_state(data_dir: Path) -> dict:
             return value
     except (OSError, ValueError, TypeError):
         pass
+    finally:
+        if descriptor >= 0:
+            os.close(descriptor)
+        if directory_fd >= 0:
+            os.close(directory_fd)
     return {"completed": False}
 
 
 def mark_setup_complete(data_dir: Path) -> dict:
-    root = Path(data_dir)
-    root.mkdir(parents=True, exist_ok=True)
-    path = _state_path(root)
-    if path.is_symlink():
-        raise PermissionError("Setup state file must not be a symbolic link.")
+    directory_fd = _open_state_directory(data_dir)
     payload = {
         "schema_version": 1, "completed": True,
         "completed_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     }
-    fd, temporary = tempfile.mkstemp(prefix=".setup-state-", suffix=".tmp", dir=root)
+    temporary = None
+    descriptor = -1
     try:
-        os.fchmod(fd, 0o600)
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            fd = -1
+        for _ in range(10):
+            candidate = f".setup-state-{secrets.token_hex(8)}.tmp"
+            try:
+                descriptor = os.open(
+                    candidate, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600,
+                    dir_fd=directory_fd,
+                )
+                temporary = candidate
+                break
+            except FileExistsError:
+                continue
+        if descriptor < 0 or temporary is None:
+            raise OSError("Unable to allocate a unique setup-state temporary file.")
+        os.fchmod(descriptor, 0o600)
+        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+            descriptor = -1
             json.dump(payload, handle)
-            handle.write("\n")
+            handle.write("\\n")
             handle.flush()
             os.fsync(handle.fileno())
-        os.replace(temporary, path)
+        os.replace(
+            temporary, "setup-state.json",
+            src_dir_fd=directory_fd, dst_dir_fd=directory_fd,
+        )
+        temporary = None
+        os.fsync(directory_fd)
     except Exception:
-        if fd >= 0:
+        if descriptor >= 0:
+            os.close(descriptor)
+        if temporary is not None:
             try:
-                os.close(fd)
+                os.unlink(temporary, dir_fd=directory_fd)
             except OSError:
                 pass
-        try:
-            os.unlink(temporary)
-        except OSError:
-            pass
         raise
+    finally:
+        os.close(directory_fd)
     return payload
 
 
 def reopen_setup(data_dir: Path) -> None:
-    path = _state_path(Path(data_dir))
-    if path.is_symlink():
-        raise PermissionError("Setup state file must not be a symbolic link.")
-    path.unlink(missing_ok=True)
+    directory_fd = _open_state_directory(data_dir)
+    try:
+        try:
+            os.unlink("setup-state.json", dir_fd=directory_fd)
+        except FileNotFoundError:
+            pass
+        os.fsync(directory_fd)
+    finally:
+        os.close(directory_fd)
 
 
 def build_setup_overview(
