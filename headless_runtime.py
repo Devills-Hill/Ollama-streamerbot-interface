@@ -522,6 +522,16 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         if not host:
             with self._lock:
                 self._obs_reconcile_revision += 1
+                # A previously confirmed OBS state belongs to the old endpoint.
+                # Do not keep presenting it as current after OBS reconciliation
+                # has been disabled or its configuration became unavailable.
+                # Streamer.bot-derived lifecycle state remains authoritative.
+                if self.stream_state_source == "obs_websocket":
+                    self.stream_live.clear()
+                    self.stream_state = "unknown"
+                    self.stream_state_source = "none"
+                    self.stream_state_checked_at = ""
+                    self._stream_state_revision += 1
                 if self.stream_state == "unknown":
                     self.stream_state_detail = "OBS status is not configured; waiting for Streamer.bot StreamOnline/StreamOffline."
             return
