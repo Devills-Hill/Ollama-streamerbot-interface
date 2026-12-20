@@ -468,6 +468,19 @@ def set_active_profile(data_dir: Path, profile_id: str) -> None:
         os.close(data_fd)
 
 
+def validate_profile_settings(settings: dict, current_settings: dict,
+                              validator: Callable[..., dict]) -> dict:
+    """Validate a profile without allowing it to grant Central Permissions."""
+    candidate = validator(settings, current_settings=current_settings)
+    if not isinstance(candidate, dict):
+        raise ValueError("Profile settings validator returned an invalid result.")
+    # Proactive output is a separately managed master permission, not a
+    # transferable behaviour preference. Only Central Permissions may change it.
+    if "proactive_enabled" in current_settings:
+        candidate["proactive_enabled"] = current_settings["proactive_enabled"]
+    return candidate
+
+
 def profile_apply_summary(current: dict, candidate: dict,
                           current_hardware: dict | None = None,
                           candidate_hardware: dict | None = None,
