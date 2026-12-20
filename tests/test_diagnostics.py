@@ -284,5 +284,22 @@ class DiagnosticsTests(unittest.TestCase):
             self.assertNotIn("private-value", json.dumps(result))
 
 
+    def test_diagnostics_omits_nonfinite_or_negative_load_average(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with patch("diagnostics.os.getloadavg", return_value=(float("nan"), 0.0, 0.0)):
+                result = build_diagnostics(
+                    runtime={"running": True, "connected": True},
+                    llama={"connected": True, "reachable": True, "state": "ready", "models": []},
+                    streamerbot={"connected": True, "target": "host:8080"},
+                    capabilities={"status": "ready", "capabilities": {}},
+                    data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
+                )
+            self.assertIsNone(result["resources"]["load_average_1m"])
+            self.assertNotIn("NaN", json.dumps(result, allow_nan=False))
+
+
+
 if __name__ == "__main__":
     unittest.main()
