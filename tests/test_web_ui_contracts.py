@@ -238,7 +238,7 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn("result.release_notes", self.html)
 
     def test_events_and_reactions_workspace_has_conditional_per_event_guidance(self):
-        self.assertRegex(self.html, r'<button\\b(?=[^>]*data-workspace-panel-link="streamerbot-event-settings")[^>]*>Events &amp; reactions</button>')
+        self.assertRegex(self.html, r'<button\b(?=[^>]*data-workspace-panel-link="streamerbot-event-settings")[^>]*>Events &amp; reactions</button>')
         self.assertIn("<h2>Events &amp; reactions</h2>", self.html)
         self.assertIn('id="event-reaction-guidance-json"', self.html)
         self.assertIn('className="event-reaction-config";reactionConfig.hidden=!(checkbox.checked&&responseCheckbox.checked);responseCheckbox.disabled=!checkbox.checked', self.html)
