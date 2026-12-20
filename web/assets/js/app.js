@@ -3226,6 +3226,15 @@ function updateCharacterProfileEditState(){
  $(id).addEventListener("change",updateCharacterProfileEditState);
 });
 $("character-profile-save").disabled=true;
+function validateCharacterProfileVersions(versions){
+ if(!Array.isArray(versions)||versions.length>20)throw new Error("The character version history exceeds its supported size.");
+ const seen=new Set();
+ for(const item of versions){
+  if(!item||typeof item!=="object"||Array.isArray(item)||Object.keys(item).sort().join(",")!=="created_at,description,id,name"||typeof item.id!=="string"||!/^[0-9]{8}T[0-9]{6}Z-[a-f0-9]{6}$/.test(item.id)||seen.has(item.id)||typeof item.name!=="string"||!item.name.trim()||item.name!==item.name.trim()||Array.from(item.name).length>48||typeof item.description!=="string"||item.description!==item.description.trim()||Array.from(item.description).length>240||typeof item.created_at!=="string"||!/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.\d+\+00:00$/.test(item.created_at)||!Number.isFinite(Date.parse(item.created_at)))throw new Error("The character version history contains an invalid entry.");
+  seen.add(item.id);
+ }
+ return versions;
+}
 async function refreshCharacterProfile({discard=false,preserveDraft=false}={}){
  if(characterProfileRefreshInFlight||characterProfileConfirming||$("character-profile-save").dataset.saving==="true"){
   announceStatus("character-profile-status","The active character profile is already being saved or refreshed. Wait for it to finish before reloading.");
@@ -3249,7 +3258,8 @@ async function refreshCharacterProfile({discard=false,preserveDraft=false}={}){
  try{
   const result=await api("/api/v1/character/profile"),p=result&&result.profile;
   const listFields=["catchphrases","avoid_phrases","likes","dislikes","interests","boundaries"];
-  if(!p||["name","short_description","description","backstory","voice_style","vocabulary"].some(key=>typeof p[key]!=="string")||listFields.some(key=>!Array.isArray(p[key])||p[key].some(value=>typeof value!=="string"))||!Array.isArray(p.examples)||p.examples.some(item=>!item||typeof item.user!=="string"||typeof item.character!=="string")||!Array.isArray(result.versions)||result.versions.some(item=>!item||typeof item.id!=="string"||typeof item.name!=="string"||typeof item.created_at!=="string"))throw new Error("The active character response has an invalid shape.");
+  if(!p||["name","short_description","description","backstory","voice_style","vocabulary"].some(key=>typeof p[key]!=="string")||listFields.some(key=>!Array.isArray(p[key])||p[key].some(value=>typeof value!=="string"))||!Array.isArray(p.examples)||p.examples.some(item=>!item||typeof item.user!=="string"||typeof item.character!=="string"))throw new Error("The active character response has an invalid shape.");
+  validateCharacterProfileVersions(result.versions);
   const keepDraft=preserveDraft||JSON.stringify(characterProfileValue())!==requestedEditorSnapshot;
   const select=$("character-profile-versions"),previous=select.value,fragment=document.createDocumentFragment(),empty=document.createElement("option");empty.value="";empty.textContent=result.versions.length?"Previous versions":"No previous versions available yet";fragment.appendChild(empty);
   result.versions.forEach(item=>{const option=document.createElement("option");option.value=item.id;option.textContent=item.created_at+" · "+item.name;fragment.appendChild(option)});
