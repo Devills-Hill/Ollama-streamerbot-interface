@@ -981,7 +981,7 @@ class ModelManagerTests(unittest.TestCase):
             response = self._response([], 100)
             get.return_value = response
             details.return_value = {"sha": "a" * 40}
-            disk_usage.side_effect = OSError("simulated disk-usage failure")
+            disk_usage.side_effect = [Mock(free=1000), OSError("simulated disk-usage failure")]
 
             with self.assertRaisesRegex(OSError, "disk-usage failure"):
                 download_gguf(
