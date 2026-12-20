@@ -597,7 +597,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         """Start only the worker that handles explicitly addressed chat replies."""
         if self.reply_worker is None or not self.reply_worker.is_alive():
             self.reply_worker = threading.Thread(
-                target=self._reply_worker_loop, name="localcast-reply-worker", daemon=True,
+                target=self._reply_worker_loop, name="localcast-ai-reply-worker", daemon=True,
             )
             self.reply_worker.start()
 
