@@ -1,4 +1,7 @@
 ## December 20, 2026
+- Extended GGUF publication hardening to reject symlinks in every ancestor directory component, traversing from the filesystem anchor and retaining the pinned descriptor for atomic publication and cleanup. Added a symlinked-ancestor regression test. Static source review only; tests/builds/browser checks/runtime validation/deployments/GitHub Actions not run. Full download/resume transaction parent pinning remains open.
+
+## December 20, 2026
 - Hardened GGUF partial promotion by pinning the shared parent directory and performing the no-overwrite hard link and partial unlink relative to its descriptor. Added a parent-path replacement regression test. Static source review only; tests/builds/browser checks/runtime validation/deployments/GitHub Actions not run. Full-transaction parent pinning and ancestor traversal remain open.
 
 ## December 20, 2026
