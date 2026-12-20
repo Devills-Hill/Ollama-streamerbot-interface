@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -416,6 +417,8 @@ class StreamerBotProtocol:
                         raise ValueError("Streamer.bot GetBroadcaster response contains an invalid account field.")
                     if value is not None and not isinstance(value, (str, int, float, bool)):
                         raise ValueError("Streamer.bot GetBroadcaster response contains an invalid account value.")
+                    if isinstance(value, float) and not math.isfinite(value):
+                        raise ValueError("Streamer.bot GetBroadcaster response contains a non-finite account value.")
                     if isinstance(value, str) and len(value) > 500:
                         raise ValueError("Streamer.bot GetBroadcaster response contains an oversized account value.")
         else:
