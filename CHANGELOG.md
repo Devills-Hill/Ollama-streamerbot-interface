@@ -1,4 +1,7 @@
 ## December 20, 2026
+- Hardened scheduled-backup retention by marking its pinned backup-directory descriptor close-on-exec, preventing descriptor inheritance by child processes in the multithreaded service. Added a focused regression for the open flags. Static source review only; tests/builds/browser checks/runtime validation/deployments/GitHub Actions not run.
+
+## December 20, 2026
 - Fixed Hugging Face metadata response cleanup: _json_get now closes API responses on success and all parsing/status error paths. Added regression coverage for successful parsing, malformed JSON and not-found responses. Tests/builds/browser checks/runtime validation/deployments/GitHub Actions not run.
 
 ## December 20, 2026
