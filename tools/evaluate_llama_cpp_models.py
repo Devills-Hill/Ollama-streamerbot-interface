@@ -89,7 +89,7 @@ def run_case(base_url: str, model: str, case: dict[str, Any], timeout: float,
     ]
     started = time.perf_counter()
     try:
-        from streamerbot_ai import llama_chat_completion, llama_response_text
+        from llama_runtime import llama_chat_completion, llama_response_text
         payload = llama_chat_completion(base_url, model, messages, options, timeout)
         answer = llama_response_text(payload)
         if not answer:
