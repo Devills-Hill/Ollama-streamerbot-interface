@@ -64,10 +64,20 @@ def format_capability_dashboard(snapshot: dict[str, Any]) -> str:
             lines.append("- None discovered")
             continue
         if field:
-            names = [
-                f"{_safe_label(item.get(field), 'Unnamed')} [ID: {_safe_label(item.get('id'), 'unknown', 40)}; enabled: {_safe_label(item.get('enabled'), 'unknown', 20)}]"
-                for item in values if isinstance(item, dict)
-            ]
+            names = []
+            for item in values:
+                if not isinstance(item, dict):
+                    continue
+                enabled_value = item.get("enabled")
+                enabled_label = (
+                    str(enabled_value).lower()
+                    if isinstance(enabled_value, bool)
+                    else _safe_label(enabled_value, "unknown", 20)
+                )
+                names.append(
+                    f"{_safe_label(item.get(field), 'Unnamed')} "
+                    f"[ID: {_safe_label(item.get('id'), 'unknown', 40)}; enabled: {enabled_label}]"
+                )
         else:
             names = [_safe_label(item) for item in values]
         lines.extend(f"- {name}" for name in names[:30])
