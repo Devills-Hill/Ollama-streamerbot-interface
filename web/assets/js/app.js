@@ -112,8 +112,8 @@ async function api(path,options={}){
    if(applyInfoPresent&&applyInfoValid){
     const feedback=feedbackNode;
     const rawApplyEntries=Object.entries(data.apply_info);
-    const invalidApplyKeys=rawApplyEntries.filter(([key,info])=>typeof key!=="string"||!info||typeof info!=="object"||Array.isArray(info)||typeof info.description!=="string").map(([key])=>String(key));
-    const entries=rawApplyEntries.filter(([key,info])=>typeof key==="string"&&info&&typeof info==="object"&&!Array.isArray(info)&&typeof info.description==="string");
+    const invalidApplyKeys=rawApplyEntries.filter(([key,info])=>typeof key!=="string"||!key.trim()||key!==key.trim()||!info||typeof info!=="object"||Array.isArray(info)||typeof info.mode!=="string"||!info.mode.trim()||info.mode!==info.mode.trim()||typeof info.description!=="string"||!info.description.trim()||info.description!==info.description.trim()).map(([key])=>String(key));
+    const entries=rawApplyEntries.filter(([key,info])=>typeof key==="string"&&key.trim()&&key===key.trim()&&info&&typeof info==="object"&&!Array.isArray(info)&&typeof info.mode==="string"&&info.mode.trim()&&info.mode===info.mode.trim()&&typeof info.description==="string"&&info.description.trim()&&info.description===info.description.trim());
     const serviceMapPresent=Object.prototype.hasOwnProperty.call(data,"restart_dependency_services");
     const serviceMapValid=data.restart_dependency_services!==null&&typeof data.restart_dependency_services==="object"&&!Array.isArray(data.restart_dependency_services);
     const rawServices=serviceMapValid?Object.entries(data.restart_dependency_services):[];
