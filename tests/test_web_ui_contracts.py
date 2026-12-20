@@ -9,7 +9,7 @@ class WebUIContractTests(unittest.TestCase):
     def setUpClass(cls):
         root = Path(__file__).resolve().parents[1] / "web"
         cls.index_html = re.sub(
-            r'\\?v=[^"\\']+',
+            r"\?v=[^\"']+",
             "",
             (root / "index.html").read_text(encoding="utf-8"),
         )
