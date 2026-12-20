@@ -38,8 +38,16 @@ def _safe_prompt_label(value: object) -> str:
 
 
 def _safe_prompt_excerpt(value: str, limit: int) -> str:
-    """Flatten untrusted chat text so it cannot forge adjacent prompt-context lines."""
-    return " ".join(value.split())[:limit]
+    """Flatten chat text and remove control/bidirectional overrides from prompt context."""
+    bidi_controls = {
+        "\u061c", "\u200e", "\u200f", "\u202a", "\u202b", "\u202c",
+        "\u202d", "\u202e", "\u2066", "\u2067", "\u2068", "\u2069", "\ufeff",
+    }
+    text = "".join(
+        char for char in value
+        if char not in bidi_controls and not (ord(char) < 32 or 0x7f <= ord(char) <= 0x9f)
+    )
+    return " ".join(text.split())[:limit]
 
 
 def _validate_retention_days(retention_days: object) -> None:
