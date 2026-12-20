@@ -126,6 +126,85 @@ def _paths(data_dir: Path) -> tuple[Path, Path]:
     return directory, root / "active-profile.json"
 
 
+
+def _open_profiles_directory(data_dir: Path, *, create: bool = False) -> int:
+    root = Path(data_dir)
+    if create:
+        root.mkdir(parents=True, exist_ok=True)
+    flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
+    root_fd = os.open(root, flags)
+    try:
+        if not stat.S_ISDIR(os.fstat(root_fd).st_mode):
+            raise ValueError("Application-data path must be a real directory.")
+        try:
+            os.mkdir("profiles", mode=0o700, dir_fd=root_fd)
+        except FileExistsError:
+            pass
+        profiles_fd = os.open("profiles", flags, dir_fd=root_fd)
+        if not stat.S_ISDIR(os.fstat(profiles_fd).st_mode):
+            os.close(profiles_fd)
+            raise ValueError("Profiles path must be a real directory.")
+        os.fchmod(profiles_fd, 0o700)
+        return profiles_fd
+    finally:
+        os.close(root_fd)
+
+
+def _atomic_json_at(directory_fd: int, filename: str, payload: dict) -> None:
+    temporary = f".profile-{uuid.uuid4().hex}.tmp"
+    descriptor = -1
+    try:
+        descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600, dir_fd=directory_fd)
+        os.fchmod(descriptor, 0o600)
+        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+            descriptor = -1
+            json.dump(payload, handle, ensure_ascii=False, indent=2, sort_keys=True)
+            handle.write("\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, filename, src_dir_fd=directory_fd, dst_dir_fd=directory_fd)
+        os.fsync(directory_fd)
+    except Exception:
+        if descriptor >= 0:
+            os.close(descriptor)
+        try:
+            os.unlink(temporary, dir_fd=directory_fd)
+        except OSError:
+            pass
+        raise
+
+
+def _read_profile_at(directory_fd: int, identifier: str) -> dict:
+    descriptor = -1
+    try:
+        descriptor = os.open(f"{identifier}.json", os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0), dir_fd=directory_fd)
+        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+            raise ValueError("Profile file must be a regular file.")
+        with os.fdopen(descriptor, "r", encoding="utf-8") as handle:
+            descriptor = -1
+            profile = json.load(handle)
+    except (OSError, ValueError, UnicodeError) as error:
+        raise ValueError("Profile file is unavailable, unreadable or contains invalid JSON.") from error
+    finally:
+        if descriptor >= 0:
+            os.close(descriptor)
+    if (not isinstance(profile, dict) or type(profile.get("schema_version")) is not int
+            or profile.get("schema_version") != SCHEMA_VERSION
+            or profile.get("id") != identifier or not isinstance(profile.get("settings"), dict)
+            or set(profile["settings"]) - PROFILE_FIELDS
+            or not isinstance(profile.get("hardware", {}), dict)
+            or set(profile.get("hardware", {})) - {"tuning_mode", "backend_mode", "cpu_threads", "gpu_layers", "context_size", "parallel"}
+            or not isinstance(profile.get("character_profile", {}), dict)
+            or not isinstance(profile.get("model_parameters", {}), dict)):
+        raise ValueError("Profile file is invalid or unsupported.")
+    profile["name"] = _clean_name(profile.get("name"))
+    profile.setdefault("hardware", {})
+    if isinstance(profile["hardware"], dict) and "parallel" not in profile["hardware"] and set(profile["hardware"]) == {"tuning_mode", "backend_mode", "cpu_threads", "gpu_layers", "context_size"}:
+        profile["hardware"]["parallel"] = 1
+    profile.setdefault("character_profile", {})
+    profile.setdefault("model_parameters", {})
+    return profile
+
 def _clean_name(name: object) -> str:
     if not isinstance(name, str):
         raise ValueError("Profile name must be text.")
@@ -203,67 +282,47 @@ def create_profile(data_dir: Path, name: str, settings: dict,
                    character_validator: Callable[[object], dict] | None = None,
                    model_parameters: dict | None = None,
                    model_parameters_validator: Callable[[object], dict] | None = None) -> dict:
-    directory, _ = _paths(data_dir)
-    clean_name = _clean_name(name)
-    clean_settings = _validated_settings(settings, validator)
-    clean_hardware = hardware_validator(hardware_settings) if hardware_settings is not None and hardware_validator else {}
-    if hardware_settings is not None and hardware_validator is None:
-        raise ValueError("Hardware profile settings require the hardware validator.")
-    clean_character = character_validator(character_profile) if character_profile is not None and character_validator else {}
-    if character_profile is not None and character_validator is None:
-        raise ValueError("Character profile settings require the character validator.")
-    clean_model_parameters = model_parameters_validator(model_parameters) if model_parameters is not None and model_parameters_validator else {}
-    if model_parameters is not None and model_parameters_validator is None:
-        raise ValueError("Model-specific parameters require the model parameter validator.")
-    identifier = _profile_id(profile_id) if profile_id else uuid.uuid4().hex[:12]
-    path = directory / f"{identifier}.json"
-    if path.exists() or path.is_symlink():
-        raise FileExistsError("Profile ID already exists.")
-    now = datetime.now(timezone.utc).isoformat(timespec="microseconds")
-    profile = {
-        "schema_version": SCHEMA_VERSION, "id": identifier, "name": clean_name,
-        "created_at": now, "updated_at": now, "settings": clean_settings,
-        "hardware": clean_hardware, "character_profile": clean_character,
-        "model_parameters": clean_model_parameters,
-    }
-    _atomic_json(path, profile)
-    return profile
+    directory_fd = _open_profiles_directory(data_dir, create=True)
+    try:
+        clean_name = _clean_name(name)
+        clean_settings = _validated_settings(settings, validator)
+        clean_hardware = hardware_validator(hardware_settings) if hardware_settings is not None and hardware_validator else {}
+        if hardware_settings is not None and hardware_validator is None:
+            raise ValueError("Hardware profile settings require the hardware validator.")
+        clean_character = character_validator(character_profile) if character_profile is not None and character_validator else {}
+        if character_profile is not None and character_validator is None:
+            raise ValueError("Character profile settings require the character validator.")
+        clean_model_parameters = model_parameters_validator(model_parameters) if model_parameters is not None and model_parameters_validator else {}
+        if model_parameters is not None and model_parameters_validator is None:
+            raise ValueError("Model-specific parameters require the model parameter validator.")
+        identifier = _profile_id(profile_id) if profile_id else uuid.uuid4().hex[:12]
+        filename = f"{identifier}.json"
+        try:
+            os.stat(filename, dir_fd=directory_fd, follow_symlinks=False)
+        except FileNotFoundError:
+            pass
+        else:
+            raise FileExistsError("Profile ID already exists.")
+        now = datetime.now(timezone.utc).isoformat(timespec="microseconds")
+        profile = {
+            "schema_version": SCHEMA_VERSION, "id": identifier, "name": clean_name,
+            "created_at": now, "updated_at": now, "settings": clean_settings,
+            "hardware": clean_hardware, "character_profile": clean_character,
+            "model_parameters": clean_model_parameters,
+        }
+        _atomic_json_at(directory_fd, filename, profile)
+        return profile
+    finally:
+        os.close(directory_fd)
 
 
 def read_profile(data_dir: Path, profile_id: str) -> dict:
-    directory, _ = _paths(data_dir)
     identifier = _profile_id(profile_id)
-    path = directory / f"{identifier}.json"
+    directory_fd = _open_profiles_directory(data_dir)
     try:
-        descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
-    except OSError as error:
-        raise ValueError("Profile file is unavailable or must not be a symbolic link.") from error
-    try:
-        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
-            raise ValueError("Profile file must be a regular file.")
-        with os.fdopen(descriptor, "r", encoding="utf-8") as handle:
-            descriptor = -1
-            profile = json.load(handle)
-    except (OSError, ValueError, UnicodeError) as error:
-        raise ValueError("Profile file is unreadable or contains invalid JSON.") from error
+        return _read_profile_at(directory_fd, identifier)
     finally:
-        if descriptor >= 0:
-            os.close(descriptor)
-    if (not isinstance(profile, dict) or profile.get("schema_version") != SCHEMA_VERSION
-            or profile.get("id") != identifier or not isinstance(profile.get("settings"), dict)
-            or set(profile["settings"]) - PROFILE_FIELDS
-            or not isinstance(profile.get("hardware", {}), dict)
-            or set(profile.get("hardware", {})) - {"tuning_mode", "backend_mode", "cpu_threads", "gpu_layers", "context_size", "parallel"}
-            or not isinstance(profile.get("character_profile", {}), dict)
-            or not isinstance(profile.get("model_parameters", {}), dict)):
-        raise ValueError("Profile file is invalid or unsupported.")
-    profile["name"] = _clean_name(profile.get("name"))
-    profile.setdefault("hardware", {})
-    if isinstance(profile["hardware"], dict) and "parallel" not in profile["hardware"] and set(profile["hardware"]) == {"tuning_mode", "backend_mode", "cpu_threads", "gpu_layers", "context_size"}:
-        profile["hardware"]["parallel"] = 1
-    profile.setdefault("character_profile", {})
-    profile.setdefault("model_parameters", {})
-    return profile
+        os.close(directory_fd)
 
 
 def list_profiles(data_dir: Path) -> list[dict]:
