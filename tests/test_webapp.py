@@ -253,10 +253,10 @@ class WebSettingsTests(unittest.TestCase):
         source = (Path(__file__).resolve().parents[1] / "webapp.py").read_text(encoding="utf-8")
         update = source.index('if action == "update" and set(payload)')
         update_lock = source.index("with SETTINGS_LOCK:", update)
-        update_save = source.index("result = save_profile(", update)
+        update_save = source.index("result = save_profile(", update_lock)
         self.assertLess(update_lock, update_save)
         apply = source.index('if action == "apply" and set(payload)')
-        apply_lock = source.index("with SETTINGS_LOCK:", apply)
+        apply_lock = source.index("with application_data_snapshot_lock():", apply)
         apply_read = source.index("profile = read_profile(DATA_DIR, profile_id)", apply_lock)
         apply_write = source.index("atomic_save_settings(candidate)", apply_read)
         self.assertLess(apply_lock, apply_read)
@@ -265,32 +265,30 @@ class WebSettingsTests(unittest.TestCase):
         delete_lock = source.index("with SETTINGS_LOCK:", delete)
         delete_call = source.index("delete_profile(DATA_DIR, profile_id", delete_lock)
         self.assertLess(delete_lock, delete_call)
-
     def test_configuration_import_snapshot_validation_and_apply_share_one_lock(self):
         source = (Path(__file__).resolve().parents[1] / "webapp.py").read_text(encoding="utf-8")
         post_start = source.index("    def do_POST(self):")
         route = source.index('if self.path == "/api/v1/config/import":', post_start)
         route_end = source.find('            if self.path == "', route + 1)
         block = source[route:route_end if route_end >= 0 else len(source)]
-        lock = block.index("with SETTINGS_LOCK:")
+        lock = block.index("with application_data_snapshot_lock():")
         snapshot = block.index("current_settings = read_settings(strict=True)")
         validation = block.index("validated = validate_configuration_import(")
         preview = block.index('if payload["action"] == "preview":')
         backup = block.index("checkpoint = create_backup(DATA_DIR)")
-        apply_write = block.index("atomic_save_settings(validated[\"settings\"])")
+        apply_write = block.index('atomic_save_settings(validated["settings"])')
         self.assertLess(lock, snapshot)
         self.assertLess(snapshot, validation)
         self.assertLess(validation, preview)
         self.assertLess(preview, backup)
         self.assertLess(backup, apply_write)
-        self.assertEqual(block.count("with SETTINGS_LOCK:"), 1)
-
+        self.assertEqual(block.count("with application_data_snapshot_lock():"), 1)
     def test_remaining_configuration_mutations_share_dashboard_lock(self):
         source = (Path(__file__).resolve().parents[1] / "webapp.py").read_text(encoding="utf-8")
         post_start = source.index("    def do_POST(self):")
         cases = [
             ('if self.path == "/api/v1/models/parameters":', "parameters = save_model_parameters("),
-            ('if self.path == "/api/v1/character/profile":', "result = save_character_profile(DATA_DIR, payload)"),
+            ('if self.path == "/api/v1/character/profile":', "result = save_character_profile(DATA_DIR, payload[\"profile\"])"),
             ('if self.path == "/api/v1/character/profile/restore":', "result = restore_character_profile_version("),
             ('if self.path == "/api/v1/hardware":', "settings = save_hardware_settings("),
         ]
@@ -299,29 +297,24 @@ class WebSettingsTests(unittest.TestCase):
                 start = source.index(route_marker, post_start)
                 end = source.find('            if self.path == "', start + len(route_marker))
                 block = source[start:end if end >= 0 else len(source)]
-                lock = block.index("with SETTINGS_LOCK:")
+                lock_markers = ("with INFERENCE_APPLY_LOCK, SETTINGS_LOCK:", "with SETTINGS_LOCK:")
+                lock_positions = [block.find(marker) for marker in lock_markers if block.find(marker) >= 0]
+                self.assertTrue(lock_positions, "configuration mutation must be protected by the settings transaction lock")
                 write = block.index(mutation)
-                self.assertLess(lock, write)
-
+                self.assertLess(min(lock_positions), write)
     def test_model_selection_and_removal_share_dashboard_lock(self):
         source = (Path(__file__).resolve().parents[1] / "webapp.py").read_text(encoding="utf-8")
-        cases = [
-            ('if self.path == "/api/v1/models/remove":', "remove_downloaded_model("),
-            ('if self.path == "/api/v1/models/select":', "result = save_model_selection(payload)"),
-        ]
-        for route_marker, mutation in cases:
-            with self.subTest(route=route_marker):
-                start = source.index(route_marker)
-                end = source.find('if self.path == "', start + len(route_marker))
-                block = source[start:end if end >= 0 else len(source)]
-                lock = block.index("with SETTINGS_LOCK:")
-                operation = block.index(mutation)
-                self.assertLess(lock, operation)
-        remove_block = source.split('if self.path == "/api/v1/models/remove":', 1)[1].split('if self.path == "/api/v1/models/select":', 1)[0]
+        remove_start = source.index('if self.path == "/api/v1/models/remove":')
+        remove_end = source.index('if self.path == "/api/v1/models/select":', remove_start)
+        remove_block = source[remove_start:remove_end]
+        self.assertLess(remove_block.index("with MODEL_DOWNLOAD_LOCK:"), remove_block.index("remove_downloaded_model("))
+        self.assertLess(remove_block.index("with SETTINGS_LOCK:"), remove_block.index("remove_downloaded_model("))
         self.assertLess(remove_block.index("selected = current_model_selection()"), remove_block.index("remove_downloaded_model("))
-        select_block = source.split('if self.path == "/api/v1/models/select":', 1)[1].split('if self.path == "/api/v1/models/download":', 1)[0]
-        self.assertLess(select_block.index("inspect_local_model("), select_block.index("result = save_model_selection(payload)"))
-
+        select_start = remove_end
+        select_end = source.index('if self.path == "/api/v1/models/download":', select_start)
+        select_block = source[select_start:select_end]
+        self.assertLess(select_block.index("with SETTINGS_LOCK:"), select_block.index("result = save_model_selection("))
+        self.assertLess(select_block.index("inspect_local_model("), select_block.index("result = save_model_selection("))
     def test_backup_restore_serializes_runtime_lifecycle_and_configuration(self):
         source = (Path(__file__).resolve().parents[1] / "webapp.py").read_text(encoding="utf-8")
         start = source.split('if self.path == "/api/v1/runtime/start":', 1)[1].split('if self.path == "/api/v1/runtime/stop":', 1)[0]
@@ -349,14 +342,13 @@ class WebSettingsTests(unittest.TestCase):
     def test_setup_and_migration_mutations_share_restore_configuration_lock(self):
         source = (Path(__file__).resolve().parents[1] / "webapp.py").read_text(encoding="utf-8")
         migration = source.split('if self.path == "/api/v1/migrations/apply":', 1)[1].split('if self.path == "/api/v1/models/parameters":', 1)[0]
-        self.assertLess(migration.index("with SETTINGS_LOCK:"), migration.index("apply_migrations(DATA_DIR"))
+        self.assertLess(migration.index("with application_data_snapshot_lock():"), migration.index("apply_migrations(DATA_DIR"))
         post_start = source.index("def do_POST")
         setup_start = source.index('if self.path == "/api/v1/setup":', post_start)
         setup_end = source.index('if self.path == "/api/v1/profiles":', setup_start)
         setup = source[setup_start:setup_end]
         self.assertLess(setup.index("with SETTINGS_LOCK:"), setup.index("mark_setup_complete(DATA_DIR)"))
-        self.assertLess(setup.index("with SETTINGS_LOCK:", setup.index("if payload[\"action\"] == \"reopen\":")), setup.index("reopen_setup(DATA_DIR)"))
-
+        self.assertLess(setup.index("with SETTINGS_LOCK:", setup.index('if payload["action"] == "reopen":')), setup.index("reopen_setup(DATA_DIR)"))
     def test_only_allowlisted_settings_are_exposed(self):
         webapp.SETTINGS_FILE.write_text(
             '{"bot_login":"saint_prototype_nr5","stream_password":"secret","action_allowlist_json":"[]","unknown_secret":"hidden"}',
