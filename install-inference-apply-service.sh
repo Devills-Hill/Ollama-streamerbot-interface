@@ -49,7 +49,7 @@ ExecStart=/usr/bin/python3 $ROOT_DIR/host_inference_apply.py
 StandardInput=socket
 StandardOutput=socket
 StandardError=journal
-TimeoutStartSec=15min
+TimeoutStartSec=16min
 EOF
 
 systemctl daemon-reload
