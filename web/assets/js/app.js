@@ -2345,7 +2345,6 @@ async function refreshConfigurationOverview(){
  const panel=$("system-configuration-overview"),button=$("configuration-overview-refresh");
  const requestId=++configurationOverviewRefreshRequest;
  panel?.setAttribute("aria-busy","true");if(button)button.disabled=true;
- const saveButton=$("advanced-settings-save");if(saveButton)saveButton.disabled=true;
  try{
   const result=await api("/api/v1/configuration/overview");
   if(requestId!==configurationOverviewRefreshRequest)return false;
@@ -2383,6 +2382,7 @@ async function refreshAdvancedSettings({allowPending=false}={}){
  const requestId=++advancedSettingsRefreshRequest;
  const draftAtDispatch=JSON.stringify(pendingAdvancedSettingChanges());
  panel?.setAttribute("aria-busy","true");if(button)button.disabled=true;
+ const saveButton=$("advanced-settings-save");if(saveButton)saveButton.disabled=true;
  try{
   const [result,compatibility]=await Promise.all([api("/api/v1/settings/inventory"),api("/api/v1/settings/compatibility")]);
   if(requestId!==advancedSettingsRefreshRequest)return false;
