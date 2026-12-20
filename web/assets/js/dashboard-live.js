@@ -25,12 +25,12 @@ window.LocalCastDashboardLive = (() => {
    (gpu.name===undefined||gpu.name===null||typeof gpu.name==="string")&&
    (gpu.telemetry_status===undefined||["live","stale","unavailable","missing"].includes(gpu.telemetry_status));
   const capturedAt=telemetry&&telemetry.captured_at;
-  const parsedSampleTime=typeof capturedAt==="string"?Date.parse(capturedAt):NaN;
+  const validCaptureTimestamp=typeof capturedAt==="string"&&/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|[+-]\\d{2}:\\d{2})$/.test(capturedAt);\n  const parsedSampleTime=validCaptureTimestamp?Date.parse(capturedAt):NaN;
   if(!telemetry||typeof telemetry!=="object"||Array.isArray(telemetry)||!Array.isArray(telemetry.gpus)||
     !validSystem||!telemetry.gpus.every(validGpu)||new Set(telemetry.gpus.map(gpu=>gpu.uuid)).size!==telemetry.gpus.length||
     (telemetry.status!==undefined&&!["live","stale","unavailable","warming_up"].includes(telemetry.status))||
     (telemetry.age_seconds!==undefined&&telemetry.age_seconds!==null&&!bounded(telemetry.age_seconds,0,null))||
-    (capturedAt!==undefined&&capturedAt!==null&&(typeof capturedAt!=="string"||!Number.isFinite(parsedSampleTime)))||
+    (capturedAt!==undefined&&capturedAt!==null&&(!validCaptureTimestamp||!Number.isFinite(parsedSampleTime)))||
     !Array.isArray(selectedUuids)||selectedUuids.some(id=>typeof id!=="string")){
    announceStatus("dashboard-gpu-status","GPU telemetry unavailable: the server returned an invalid snapshot. The previous telemetry cards remain displayed.");
    return;
