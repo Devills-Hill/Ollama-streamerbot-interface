@@ -4107,7 +4107,7 @@ $("profile-export").onclick=async()=>{
  setProfileOperationBusy(true);
  try{
   const result=await api("/api/v1/profiles",{feedback:false,method:"POST",body:JSON.stringify({action:"export",profile_id:id})});
-  if(!result?.profile)throw new Error("The server returned no profile to export.");
+  if(!result||!result.profile||typeof result.profile!=="object"||Array.isArray(result.profile)||Object.keys(result.profile).sort().join(",")!=="character_profile,hardware,model_parameters,name,settings"||typeof result.profile.name!=="string"||!result.profile.name.trim()||result.profile.name.length>48||!result.profile.settings||typeof result.profile.settings!=="object"||Array.isArray(result.profile.settings)||!result.profile.hardware||typeof result.profile.hardware!=="object"||Array.isArray(result.profile.hardware)||!result.profile.character_profile||typeof result.profile.character_profile!=="object"||Array.isArray(result.profile.character_profile)||!result.profile.model_parameters||typeof result.profile.model_parameters!=="object"||Array.isArray(result.profile.model_parameters))throw new Error("The server returned an incomplete or invalid secret-free profile export.");
   $("profile-json").value=JSON.stringify(result.profile,null,2);acceptProfileEditorState();
   announceStatus("profiles-status","Secret-free export loaded into the JSON editor. Copy it or edit/import it; export does not modify the saved profile.");
  }catch(error){announceStatus("profiles-status","Could not export profile: "+error.message)}
@@ -4123,7 +4123,7 @@ $("profile-import").onclick=async()=>{
   requestSubmitted=true;
   const result=await importPromise;
   draftChanged=$("profile-json").value!==sourceText;
-  if(!result?.profile?.id)throw new Error("The server did not confirm the imported profile ID.");
+  if(!result?.profile||typeof result.profile.id!=="string"||!/^[a-f0-9]{12}$/.test(result.profile.id)||typeof result.profile.name!=="string"||!result.profile.name.trim()||result.profile.name.length>48)throw new Error("The server did not confirm a valid imported profile identity.");
   importedId=result.profile.id;
  }catch(error){importError=error.message;requestSubmitted=requestSubmitted||error.requestSubmitted===true;draftChanged=$("profile-json").value!==sourceText}
  finally{setProfileOperationBusy(false)}
