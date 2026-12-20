@@ -1029,6 +1029,50 @@ class ModelManagerTests(unittest.TestCase):
             self.assertEqual((_partial_download_path(Path(directory) / "model.gguf", "owner/model", "model.gguf", "a" * 40)).read_bytes(), b"GGUF-short")
 
     @patch("model_manager.shutil.disk_usage")
+    @patch("model_manager.requests.get")
+    def test_network_interruption_retains_prefix_and_retry_resumes(self, get, disk_usage):
+        payload = b"GGUF-network-interruption"
+        prefix = payload[:8]
+        first = self._response([], len(payload))
+        second = self._response(
+            [payload[len(prefix):]], len(payload) - len(prefix), status=206,
+            content_range=f"bytes {len(prefix)}-{len(payload) - 1}/{len(payload)}",
+        )
+
+        def interrupted_chunks(*_args, **_kwargs):
+            yield prefix
+            raise IOError("simulated network interruption")
+
+        first.iter_content.side_effect = interrupted_chunks
+        get.side_effect = [first, second]
+        disk_usage.return_value = Mock(free=1000)
+        with tempfile.TemporaryDirectory() as directory:
+            partial = _partial_download_path(
+                Path(directory) / "model.gguf", "owner/model", "model.gguf", "a" * 40,
+            )
+            with self.assertRaisesRegex(IOError, "simulated network interruption"):
+                download_gguf(
+                    "owner/model", "model.gguf", directory,
+                    expected_size=len(payload), revision="a" * 40,
+                )
+            self.assertEqual(partial.read_bytes(), prefix)
+            first.close.assert_called_once()
+
+            result = download_gguf(
+                "owner/model", "model.gguf", directory,
+                expected_size=len(payload), revision="a" * 40,
+            )
+
+            self.assertEqual(Path(result).read_bytes(), payload)
+            self.assertEqual(get.call_count, 2)
+            self.assertEqual(
+                get.call_args_list[1].kwargs["headers"]["Range"],
+                f"bytes={len(prefix)}-",
+            )
+            second.close.assert_called_once()
+            self.assertFalse(partial.exists())
+
+    @patch("model_manager.shutil.disk_usage")
     @patch("model_manager.get_model_details")
     @patch("model_manager.requests.get")
     def test_error_cleanup_rejects_fifo_replacement_without_blocking(
