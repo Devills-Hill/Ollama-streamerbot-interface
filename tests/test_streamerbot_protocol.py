@@ -62,6 +62,20 @@ class StreamerBotProtocolTests(unittest.TestCase):
             {"Twitch": ["ChatMessage", "StreamOnline", "StreamOffline"]},
         )
 
+    def test_obs_awareness_preset_does_not_match_unrelated_category_substrings(self):
+        selected = StreamerBotProtocol.build_event_preset(
+            "OBS Awareness",
+            {
+                "Jobs": ["JobStarted"],
+                "OBSStudio": ["SceneChanged"],
+                "OBS": ["RecordingStarted"],
+            },
+        )
+        self.assertEqual(
+            selected,
+            {"OBSStudio": ["SceneChanged"], "OBS": ["RecordingStarted"]},
+        )
+
     def test_event_normalizer_preserves_payload_and_parses_timestamp(self):
         packet = {
             "event": {"source": "Twitch", "type": "ChatMessage"},
