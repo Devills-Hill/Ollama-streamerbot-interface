@@ -88,7 +88,7 @@ def _atomic_json(path: Path, payload: dict) -> None:
         with os.fdopen(file_fd, "w", encoding="utf-8") as handle:
             file_fd = None
             json.dump(payload, handle, ensure_ascii=False, indent=2, sort_keys=True)
-            handle.write("\\n")
+            handle.write("\n")
             handle.flush()
             os.fsync(handle.fileno())
         os.replace(temporary, path.name, src_dir_fd=directory_fd, dst_dir_fd=directory_fd)
