@@ -1486,7 +1486,11 @@ async function runRuntimeControl(label,operation,{success,refresh=true}={}){
   renderRuntimeControlState(successMessage||label+" completed.");
   return result??true;
  }catch(error){
-  renderRuntimeControlState(label+" failed: "+error.message);
+  const submitted=error?.requestSubmitted===true;
+  const rejected=submitted&&Number.isInteger(error.status)&&error.status>=400&&error.status<500;
+  renderRuntimeControlState(submitted&&!rejected
+   ?label+" outcome is unconfirmed: "+error.message+" The backend may have completed the operation before acknowledgement failed. Refresh runtime status and inspect the operation's saved data/logs before retrying; do not assume it failed."
+   :label+(rejected?" was rejected: ":" could not be started: ")+error.message);
   return false;
  }finally{runtimeControlBusy=false;renderRuntimeControlState();updateOfflineModeSaveState()}
 }
