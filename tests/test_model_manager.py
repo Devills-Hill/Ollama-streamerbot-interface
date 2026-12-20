@@ -1,5 +1,6 @@
 """Offline regression tests for safe Hugging Face GGUF management."""
 import hashlib
+import os
 import struct
 import tempfile
 import threading
@@ -16,6 +17,27 @@ from model_manager import (
 
 
 class ModelManagerTests(unittest.TestCase):
+    def test_gguf_inspector_rejects_fifo_replacement_without_blocking(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "model.gguf"
+            path.write_bytes(b"GGUF" + b"\\0" * 32)
+            original_open = os.open
+            observed = {}
+
+            def replace_with_fifo(candidate, flags, *args, **kwargs):
+                if Path(candidate) == path:
+                    path.unlink()
+                    os.mkfifo(path)
+                    observed["flags"] = flags
+                return original_open(candidate, flags, *args, **kwargs)
+
+            with patch("model_manager.os.open", side_effect=replace_with_fifo):
+                with self.assertRaisesRegex(ValueError, "regular"):
+                    inspect_gguf_file(path)
+
+            self.assertTrue(observed["flags"] & getattr(os, "O_NONBLOCK", 0))
+            self.assertTrue(observed["flags"] & getattr(os, "O_NOFOLLOW", 0))
+
     def test_gguf_inspector_skips_large_irrelevant_metadata_arrays(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "model.gguf"
