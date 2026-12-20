@@ -1645,7 +1645,7 @@ async function loadViewerFacts(){
   const params=new URLSearchParams({user_id:userId});if(query)params.set("q",query);
   const data=await api("/api/v1/viewer-facts?"+params.toString());if(requestId!==viewerFactsLoadRequest)return;
   if($("facts-user-id").value.trim()!==userId||$("facts-query").value.trim()!==query){announceStatus("facts-status","The viewer or search text changed while fact provenance was loading. The previous results remain displayed; load again to inspect the current fields.");return}
-  if(!data||!Array.isArray(data.facts)||!data.profile||typeof data.profile!=="object")throw new Error("The viewer-facts response has an invalid shape.");
+  if(!data||!Array.isArray(data.facts)||!data.profile||typeof data.profile!=="object"||Array.isArray(data.profile)||data.facts.some(fact=>!fact||typeof fact.field!=="string"||typeof fact.origin!=="string"||typeof fact.value!=="string"||typeof fact.status!=="string"||typeof fact.confidence!=="number"||!Number.isFinite(fact.confidence)||(fact.observed_at!==undefined&&fact.observed_at!==null&&(typeof fact.observed_at!=="number"||!Number.isFinite(fact.observed_at)))||(fact.source_message!==undefined&&fact.source_message!==null&&typeof fact.source_message!=="string")))throw new Error("The viewer-facts response has an invalid shape.");
   const profile=document.createElement("section");profile.className="card";
   const heading=document.createElement("h3");heading.textContent="Current profile values";profile.appendChild(heading);
   const profileBody=document.createElement("pre");profileBody.textContent=JSON.stringify(data.profile,null,2);profile.appendChild(profileBody);fragment.appendChild(profile);
