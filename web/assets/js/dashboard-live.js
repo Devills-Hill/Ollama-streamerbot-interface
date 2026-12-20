@@ -23,20 +23,20 @@ window.LocalCastDashboardLive = (() => {
    !(Number.isFinite(gpu.memory_used_mb)&&Number.isFinite(gpu.memory_total_mb)&&gpu.memory_total_mb>0&&gpu.memory_used_mb>gpu.memory_total_mb)&&
    bounded(gpu.temperature_c,0,null)&&bounded(gpu.power_draw_w,0,null)&&
    (gpu.name===undefined||gpu.name===null||typeof gpu.name==="string")&&
-   (gpu.telemetry_status===undefined||["live","stale","unavailable","warming_up"].includes(gpu.telemetry_status));
+   (gpu.telemetry_status===undefined||["live","stale","unavailable","missing"].includes(gpu.telemetry_status));
   const capturedAt=telemetry&&telemetry.captured_at;
   const parsedSampleTime=typeof capturedAt==="string"?Date.parse(capturedAt):NaN;
   if(!telemetry||typeof telemetry!=="object"||Array.isArray(telemetry)||!Array.isArray(telemetry.gpus)||
     !validSystem||!telemetry.gpus.every(validGpu)||
     (telemetry.status!==undefined&&!["live","stale","unavailable","warming_up"].includes(telemetry.status))||
     (telemetry.age_seconds!==undefined&&telemetry.age_seconds!==null&&!bounded(telemetry.age_seconds,0,null))||
-    (capturedAt!==undefined&&(typeof capturedAt!=="string"||!Number.isFinite(parsedSampleTime)))||
+    (capturedAt!==undefined&&capturedAt!==null&&(typeof capturedAt!=="string"||!Number.isFinite(parsedSampleTime)))||
     !Array.isArray(selectedUuids)||selectedUuids.some(id=>typeof id!=="string")){
    announceStatus("dashboard-gpu-status","GPU telemetry unavailable: the server returned an invalid snapshot. The previous telemetry cards remain displayed.");
    return;
   }
   const selectedGpuUuids=new Set(selectedUuids);
-  const sampleTime=capturedAt===undefined?Date.now():parsedSampleTime;
+  const sampleTime=capturedAt===undefined||capturedAt===null?Date.now():parsedSampleTime;
   const fragment=document.createDocumentFragment();
   const systemCard=document.createElement("article");systemCard.className="live-dashboard-gpu live-dashboard-system-card";
   const systemTitle=document.createElement("strong");systemTitle.textContent="Host system";systemCard.appendChild(systemTitle);
