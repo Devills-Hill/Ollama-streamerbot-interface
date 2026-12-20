@@ -2317,3 +2317,6 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 20, 2026
 - Corrected OBS partial-save conflict reporting. A credential revision conflict after a confirmed host/port save no longer falsely reports that the endpoint save was rejected; endpoint and credential conflicts are reconciled independently, and only endpoint conflicts invalidate the Advanced settings baseline. Secret equality is still not inferred from credential status. Static source-flow review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
+## December 20, 2026
+- Fixed viewer-note editor dirty-state reconciliation after successful saves. When no edits occur during the request, the exact submitted editor snapshot becomes the clean baseline, avoiding false unsaved-change warnings caused by canonical comma-separated formatting. Concurrent newer edits remain unsaved against the canonical saved baseline. Static source-flow review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
