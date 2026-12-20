@@ -19,6 +19,17 @@ def _safe_nonnegative_int(value: Any) -> int:
     return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else 0
 
 
+def _safe_timestamp(value: Any, fallback: str) -> str:
+    """Expose only bounded ISO-8601 timestamps, never arbitrary metadata text."""
+    if not isinstance(value, str) or not value or len(value) > 64:
+        return fallback
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return fallback
+    return value if parsed.tzinfo is not None and parsed.utcoffset() is not None else fallback
+
+
 def _safe_component_error(value: Any) -> str:
     if not isinstance(value, str) or not value:
         return ""
@@ -309,7 +320,7 @@ def build_diagnostics(
         observed_at: str | None = None, possible_cause: str | None = None,
     ) -> None:
         issue = {
-            "observed_at": observed_at if isinstance(observed_at, str) and len(observed_at) <= 64 else generated_at,
+            "observed_at": _safe_timestamp(observed_at, generated_at),
             "component": component, "severity": severity, "title": title,
             "detail": detail, "remediation": remediation,
         }
@@ -345,7 +356,7 @@ def build_diagnostics(
                   observed_at=error_timestamp,
                   possible_cause="A transient dependency failure, connection interruption or malformed runtime event may have triggered the exception; raw exception text is intentionally withheld.")
         recent_errors.append({
-            "observed_at": error_timestamp if isinstance(error_timestamp, str) and len(error_timestamp) <= 64 else generated_at,
+            "observed_at": _safe_timestamp(error_timestamp, generated_at),
             "component": "Chatbot runtime",
             "severity": "warning",
             "error_type": error_type,
