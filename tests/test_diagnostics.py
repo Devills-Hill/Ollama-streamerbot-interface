@@ -48,6 +48,20 @@ class DiagnosticsTests(unittest.TestCase):
             self.assertEqual(result["recent_events"][0]["event"], "runtime_started")
             self.assertTrue(result["read_only"])
 
+    def test_diagnostics_handles_malformed_capability_container(self):
+        for malformed in (None, [], "unavailable"):
+            with self.subTest(capabilities=malformed), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                result = build_diagnostics(
+                    runtime={"running": True, "connected": True},
+                    llama={"connected": True, "reachable": True, "state": "ready", "models": []},
+                    streamerbot={"connected": True, "target": "host:8080"},
+                    capabilities=malformed,
+                    data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
+                )
+                self.assertEqual(result["components"]["streamerbot_capabilities"]["state"], "unknown")
+                self.assertEqual(result["components"]["streamerbot_capabilities"]["endpoints"], {})
+
     def test_diagnostics_gpu_source_rejects_unrecognized_metadata(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
