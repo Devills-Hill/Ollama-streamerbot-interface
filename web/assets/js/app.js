@@ -2924,6 +2924,7 @@ $("hardware-recommend").onclick=()=>{
  $("hardware-mode").value=r.backend_mode;$("hardware-threads").value=r.cpu_threads;
  $("hardware-gpu-layers").value=r.gpu_layers;$("hardware-context").value=r.context_size;$("hardware-parallel").value=r.parallel;
  applyHardwareTuningMode();
+ announceStatus("hardware-status","Hardware-aware recommendations loaded into the editor as unsaved values. Save desired settings to persist them; apply separately to recreate llama.cpp when required.");
 };
 function applyHardwareTuningMode(){
  const automatic=$("hardware-tuning").value==="automatic";
