@@ -1902,3 +1902,11 @@ December 20, 2026 host inference-apply concurrency audit: the systemd socket use
 - Corrected event-count key sanitization so literal escaped control notation (for example `\\n`) is removed as a unit rather than leaving its trailing letter in the key.
 - Updated stale dashboard contract checks to follow the current modular event-subscription renderer, current event-guidance save snapshot, and current GPU inventory array shape.
 - Commits for this repair set are on `develop`; no GitHub Actions were used. Tests were not executed by the assistant, so the complete suite must be rerun on a clean, pulled worktree before treating this report as resolved. Any remaining failures should be triaged from that fresh report.
+
+
+### December 20, 2026 — follow-up fixes from the same pre-fix report
+
+- Follow-up review showed the earlier GGUF symlink fix had changed a different helper: the actual `_remove_pinned_gguf()` removal path still allowed `O_NOFOLLOW` to raise raw `OSError`. It now converts that race-safe rejection into the documented `ValueError`.
+- FIFO revalidation in channel digest, viewer history and viewer summary readers already used nonblocking opens, but their post-open `fstat()` errors did not say “regular”; aligned those messages with the tests' public validation contract. OBS credential FIFO validation now uses the same explicit regular/non-symlink wording.
+- Restored the event-guidance catalog contract test to the `WebUIContractTests` class. It had been placed after the module's `unittest.main()` block, so discovery did not execute it.
+- These are additional source/test fixes based on the 19:00 report, which still tested the older commit `a26ac98f7642f8a1bf014a0ccc67d8dbbfee0877`. The report therefore cannot verify any fixes committed after that revision. No tests were run by the assistant; a fresh clean-worktree run remains necessary. No GitHub Actions were used.
