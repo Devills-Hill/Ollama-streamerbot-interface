@@ -518,7 +518,7 @@ def _open_or_create_directory_chain(base: Path, components: list[str]) -> int:
     try:
         for component in components:
             try:
-                os.mkdir(component, mode=0o700, dir_fd=descriptor)
+                os.mkdir(component, mode=0o777, dir_fd=descriptor)
             except FileExistsError:
                 pass
             child = os.open(component, flags, dir_fd=descriptor)
@@ -648,8 +648,14 @@ def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
                   _transaction_parent_fd: int | None = None) -> Path:
     repo_id = validate_repo_id(repo_id)
     repo_path = validate_repo_path(filename)
-    destination = Path(destination_dir).expanduser().resolve()
-    destination.mkdir(parents=True, exist_ok=True)
+    requested_destination = Path(destination_dir).expanduser()
+    if _transaction_parent_fd is None:
+        destination = requested_destination.resolve()
+        destination.mkdir(parents=True, exist_ok=True)
+    else:
+        # A retry must reuse the already-pinned directory, not resolve or
+        # recreate a pathname that may have changed since the first attempt.
+        destination = Path(os.path.abspath(requested_destination))
     path_parts = repo_path.split("/")
     target_parent = destination.joinpath(*path_parts[:-1])
     target = target_parent / path_parts[-1]
