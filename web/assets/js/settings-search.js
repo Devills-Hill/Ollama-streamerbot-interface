@@ -38,12 +38,6 @@ window.LocalCastSettingsSearch={init:function({activateTab,activateWorkspacePane
    labels.push(...labelledBy,control.getAttribute("aria-label")||"",control.getAttribute("title")||"",control.getAttribute("placeholder")||"");
    return labels.join(" ")||control.textContent||control.name||control.id||control.tagName;
   };
-  const visiblePanelText=(node,rootNode=node)=>{
-   if(node.nodeType===Node.TEXT_NODE)return node.nodeValue||"";
-   if(node.nodeType!==Node.ELEMENT_NODE)return "";
-   if(node!==rootNode&&(node.hidden||node.classList.contains("hidden")||node.getAttribute("aria-hidden")==="true"||(node.dataset?.configAdvanced==="true"&&document.documentElement.dataset.configurationMode!=="advanced")))return "";
-   return Array.from(node.childNodes).map(child=>visiblePanelText(child,rootNode)).join(" ");
-  };
   const results=[];
   Array.from(document.querySelectorAll("[data-workspace-panel]")).forEach(panel=>{
    // Workspace panels are intentionally hidden until selected. Search must index
@@ -54,7 +48,7 @@ window.LocalCastSettingsSearch={init:function({activateTab,activateWorkspacePane
    const title=(nav?.textContent||panel.querySelector(":scope > h2")?.textContent||panel.id).trim();
    const group=nav?.closest(".system-nav-group"),groupTitle=group?.querySelector("span")?.textContent||"";
    const panelTerms=panel.dataset.searchTerms||panel.dataset.description||panel.dataset.help||"";
-   const panelScore=score([title,groupTitle,panelTerms,visiblePanelText(panel)].join(" "));
+   const panelScore=score([title,groupTitle,panelTerms].join(" "));
    panel.querySelectorAll("input,select,textarea,button,[role=button]").forEach(control=>{
     let ancestor=control,unavailable=false;
     while(ancestor){
