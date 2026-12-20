@@ -1,4 +1,7 @@
 ## December 20, 2026
+- Closed a saved-profile refresh interaction gap: profile name and JSON fields now disable for the entire asynchronous profile-list refresh, matching the existing disabled state of selection and action controls. This prevents edits racing inventory reconciliation. Existing draft-preservation and stale-response guards remain intact. Advanced app.js cache key to `20261220-177`. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
+## December 20, 2026
 - Hardened the shared saved-profile discard confirmation boundary. The editor is locked while confirmation is open; its draft and selected profile identity are rechecked before the caller proceeds. Changed state cancels the action and preserves current edits; confirmation errors and cancellation release the lock safely. Covers all workflows using the shared helper, including profile update/delete/duplicate/template/export and refresh/load/switch. Advanced app.js cache key to `20261220-176`. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
 
 ## December 20, 2026
