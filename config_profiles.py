@@ -127,11 +127,16 @@ def _paths(data_dir: Path) -> tuple[Path, Path]:
 
 
 
-def _open_profiles_directory(data_dir: Path) -> int:
-    root = Path(data_dir)
-    root.mkdir(parents=True, exist_ok=True)
-    flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
-    root_fd = os.open(root, flags)
+def _open_profiles_directory(data_dir: Path, *, root_fd: int | None = None) -> int:
+    if root_fd is None:
+        root = Path(data_dir)
+        root.mkdir(parents=True, exist_ok=True)
+        flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
+        root_fd = os.open(root, flags)
+        owns_root_fd = True
+    else:
+        flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
+        owns_root_fd = False
     try:
         if not stat.S_ISDIR(os.fstat(root_fd).st_mode):
             raise ValueError("Application-data path must be a real directory.")
@@ -146,7 +151,8 @@ def _open_profiles_directory(data_dir: Path) -> int:
         os.fchmod(profiles_fd, 0o700)
         return profiles_fd
     finally:
-        os.close(root_fd)
+        if owns_root_fd:
+            os.close(root_fd)
 
 
 def _atomic_json_at(directory_fd: int, filename: str, payload: dict, *, replace: bool = True) -> None:
@@ -341,10 +347,11 @@ def read_profile(data_dir: Path, profile_id: str) -> dict:
 
 def list_profiles(data_dir: Path) -> list[dict]:
     data_fd = _open_data_directory(data_dir)
-    active = _read_profile_marker_at(data_fd)
-    directory_fd = _open_profiles_directory(data_dir)
-    results = []
+    directory_fd = -1
     try:
+        active = _read_profile_marker_at(data_fd)
+        directory_fd = _open_profiles_directory(data_dir, root_fd=data_fd)
+        results = []
         for filename in sorted(os.listdir(directory_fd)):
             if not re.fullmatch(r"[a-f0-9]{12}\.json", filename):
                 continue
@@ -366,7 +373,8 @@ def list_profiles(data_dir: Path) -> list[dict]:
                 continue
         return results
     finally:
-        os.close(directory_fd)
+        if directory_fd >= 0:
+            os.close(directory_fd)
         os.close(data_fd)
 
 
@@ -432,7 +440,7 @@ def delete_profile(data_dir: Path, profile_id: str, confirmation: str) -> None:
     data_fd = _open_data_directory(data_dir)
     directory_fd = -1
     try:
-        directory_fd = _open_profiles_directory(data_dir)
+        directory_fd = _open_profiles_directory(data_dir, root_fd=data_fd)
         _read_profile_at(directory_fd, identifier)
         os.unlink(f"{identifier}.json", dir_fd=directory_fd)
         os.fsync(directory_fd)
