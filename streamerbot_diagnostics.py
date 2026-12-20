@@ -86,7 +86,7 @@ def format_capability_dashboard(snapshot: dict[str, Any]) -> str:
                     f"[ID: {_safe_label(item.get('id'), 'unknown', 40)}; enabled: {enabled_label}]"
                 )
         else:
-            names = [_safe_label(item) for item in values]
+            names = [_safe_label(item) for item in values[:30]]
         lines.extend(f"- {name}" for name in names[:30])
         if len(values) > 30:
             lines.append(f"- … and {len(values) - 30} more")
