@@ -70,7 +70,7 @@ mkdir -p runtime
 # at its default 4096-token context after the dashboard reports Apply success.
 write_inference_override() {
   python3 - "$@" <<'PY'
-import json, pathlib, sys
+import json, os, pathlib, sys, tempfile
 mode, context, threads, layers, parallel, model, *uuids = sys.argv[1:]
 lines = [
     "services:", "  llama:", "    environment:",
@@ -89,7 +89,26 @@ if mode == "cuda":
               "            - driver: nvidia", "              device_ids:"]
     lines += ["                - " + json.dumps(uuid) for uuid in uuids]
     lines += ["              capabilities: [gpu]"]
-pathlib.Path("runtime/inference.override.yml").write_text("\n".join(lines) + "\n", encoding="utf-8")
+target = pathlib.Path("runtime/inference.override.yml")
+target.parent.mkdir(mode=0o755, parents=True, exist_ok=True)
+fd, temporary = tempfile.mkstemp(prefix=".inference.override.", suffix=".tmp", dir=target.parent)
+try:
+    with os.fdopen(fd, "w", encoding="utf-8") as output:
+        output.write("\\n".join(lines) + "\\n")
+        output.flush()
+        os.fsync(output.fileno())
+    os.chmod(temporary, 0o600)
+    os.replace(temporary, target)
+    directory_fd = os.open(target.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+    try:
+        os.fsync(directory_fd)
+    finally:
+        os.close(directory_fd)
+finally:
+    try:
+        os.unlink(temporary)
+    except FileNotFoundError:
+        pass
 PY
 }
 
