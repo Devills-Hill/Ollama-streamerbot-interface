@@ -1,3 +1,5 @@
+- Repaired `tests/test_streamerbot_protocol.py`: restored the split imports and moved the `unittest.main()` guard after all test methods so the module parses and its appended protocol regression cases remain class members. Static source review only; tests/builds/browser checks/runtime validation/deployments/GitHub Actions not run.
+
 - Hardened Streamer.bot chat event payload extraction: falsey but present invalid message/user values no longer bypass shape validation; missing and null fields retain their compatibility defaults. Added regression coverage. Static source review only; tests/builds/browser checks/runtime validation/deployments/GitHub Actions not run.
 
 - Hardened capability manifest consistency: reject self-dependencies, reversed minimum/maximum application compatibility ranges, and oversized compatibility version strings. Added regression coverage; compatibility bounds are now compared as numeric semantic-version tuples. Static source review only; tests/builds/browser checks/runtime validation/deployments/GitHub Actions not run.
