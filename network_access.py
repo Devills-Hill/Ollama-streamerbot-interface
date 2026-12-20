@@ -71,7 +71,9 @@ def _read_allowlist(directory_fd: int) -> list[str]:
     finally:
         if descriptor >= 0:
             os.close(descriptor)
-    if not isinstance(payload, dict) or set(payload) != {"schema_version", "networks"} or payload.get("schema_version") != 1:
+    if (not isinstance(payload, dict) or set(payload) != {"schema_version", "networks"}
+            or type(payload.get("schema_version")) is not int
+            or payload.get("schema_version") != 1):
         raise ValueError("Network allowlist file is invalid or unsupported.")
     return validate_networks(payload.get("networks"))
 
