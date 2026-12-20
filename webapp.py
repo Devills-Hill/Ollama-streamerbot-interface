@@ -3161,7 +3161,12 @@ class Handler(BaseHTTPRequestHandler):
                             if current_profile.get("updated_at") != payload["expected_updated_at"]:
                                 self.send_json(409, {"error": "The source profile changed after this list was loaded. It was not duplicated; refresh profiles and review the latest version before trying again."})
                                 return
-                            result = duplicate_profile(DATA_DIR, profile_id, payload["name"], validator)
+                            result = duplicate_profile(
+                                DATA_DIR, profile_id, payload["name"], validator,
+                                hardware_validator=validate_hardware_for_selected_model,
+                                character_validator=validate_character_profile,
+                                model_parameters_validator=validate_model_parameter_bundle,
+                            )
                         self.send_json(201, {"profile": result})
                         return
                     if action == "update" and set(payload) == {"action", "profile_id", "name", "expected_updated_at"}:
