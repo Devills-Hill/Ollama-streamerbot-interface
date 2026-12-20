@@ -25,7 +25,9 @@ window.LocalCastDashboardLive = (() => {
    (gpu.name===undefined||gpu.name===null||typeof gpu.name==="string")&&
    (gpu.telemetry_status===undefined||["live","stale","unavailable","missing"].includes(gpu.telemetry_status));
   const capturedAt=telemetry&&telemetry.captured_at;
-  const validCaptureTimestamp=typeof capturedAt==="string"&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(capturedAt);
+  const captureTimestampMatch=typeof capturedAt==="string"?capturedAt.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/):null;
+  const captureParts=captureTimestampMatch?captureTimestampMatch.slice(1,7).map(Number):[];
+  const validCaptureTimestamp=!!captureTimestampMatch&&captureParts[1]>=1&&captureParts[1]<=12&&captureParts[2]>=1&&captureParts[2]<=new Date(Date.UTC(captureParts[0],captureParts[1],0)).getUTCDate()&&captureParts[3]<=23&&captureParts[4]<=59&&captureParts[5]<=59;
   const parsedSampleTime=validCaptureTimestamp?Date.parse(capturedAt):NaN;
   if(!telemetry||typeof telemetry!=="object"||Array.isArray(telemetry)||!Array.isArray(telemetry.gpus)||
     !validSystem||!telemetry.gpus.every(validGpu)||new Set(telemetry.gpus.map(gpu=>gpu.uuid)).size!==telemetry.gpus.length||
