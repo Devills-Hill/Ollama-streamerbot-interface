@@ -106,12 +106,13 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn("never a detached banner", self.html)
 
     def test_dashboard_header_fills_lan_warning_space_and_hides_search_results_until_needed(self):
-        self.assertIn("body:has(#dashboard:not(.hidden)) .topbar-tools{display:flex;align-items:center;justify-content:stretch;gap:16px", self.html)
-        self.assertIn("body:has(#dashboard:not(.hidden)) .lan-access-warning{flex:1 1 0;min-width:0;max-width:none", self.html)
-        self.assertIn("body:has(#dashboard:not(.hidden)) .header-search{position:relative;flex:0 1 440px", self.html)
+        self.assertIn(".lan-access-warning{position:relative;z-index:2;display:flex", self.css)
+        self.assertIn("flex:0 1 285px;max-width:285px", self.css)
+        self.assertIn(".header-search{flex:1 1 360px;min-width:220px;max-width:470px", self.css)
+        self.assertIn(".topbar-tools{flex:1 1 100%;justify-content:stretch;flex-wrap:wrap;gap:8px}", self.css)
+        self.assertIn("body:has(#dashboard:not(.hidden)) .header-search{flex:1 1 100%;width:100%;max-width:none}", self.css)
         self.assertIn("top:calc(100% + 6px);left:0;right:0;z-index:200;width:100%", self.search_css)
         self.assertIn("#settings-search-results[hidden]{display:none!important}", self.search_css)
-
     def test_global_settings_search_indexes_accessible_controls_and_supports_keyboard_navigation(self):
         self.assertIn('control.closest("label")', self.settings_search_js)
         self.assertIn('getAttribute("aria-label")', self.settings_search_js)
@@ -308,13 +309,10 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn('data-workspace-panel-link="setup-wizard"', nav)
 
     def test_stale_saved_workspace_falls_back_to_tab_default(self):
-        self.assertIn('const savedPanel=savedId?document.getElementById(savedId):null;', self.html)
-        self.assertIn(
-            'savedPanel&&savedPanel.hasAttribute("data-workspace-panel")&&savedPanel.dataset.tabSection===active?savedPanel:document.getElementById(defaults[active])',
-            self.html,
-        )
-        self.assertIn("activateWorkspacePanel(nextPanel.id);", self.html)
-
+        self.assertIn('const savedIds=[sessionStorage.getItem("nr5-active-workspace-panel-"+storedTab),sessionStorage.getItem("nr5-active-workspace-panel-"+activeTab)]', self.app_js)
+        self.assertIn('savedPanel?.hasAttribute("data-workspace-panel")&&savedPanel.dataset.tabSection===activeTab', self.app_js)
+        self.assertIn('return document.querySelector(\'[data-tab-section="\'+activeTab+\'"][data-workspace-panel]:not([hidden])\')', self.app_js)
+        self.assertIn("activateWorkspacePanel(id)", self.app_js)
     def test_sidebar_category_headings_are_prominent_and_top_clearance_is_reserved(self):
         self.assertIn("Sidebar hierarchy and top clearance refinement", self.html)
         self.assertIn("font-size:.78rem", self.html)
@@ -351,11 +349,11 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn("main{box-sizing:border-box;width:auto;max-width:none;margin:0;padding:18px", shell)
 
     def test_sidebar_workspace_navigation_is_always_visible_and_responsive(self):
-        self.assertIn("#dashboard>.tabs>.primary-tab-list{display:flex;flex-direction:column", self.html)
-        self.assertIn("@media(max-width:860px)", self.html)
-        self.assertIn("#dashboard>.tabs .workspace-subnav{flex:1 0 100%;width:100%", self.html)
-        self.assertIn('sessionStorage.setItem("nr5-active-workspace-panel-"+active,nextPanel.id)', self.html)
-
+        self.assertIn("#dashboard>.tabs>.primary-tab-list{display:flex;flex-direction:column", self.css)
+        self.assertIn("@media(max-width:860px)", self.css)
+        self.assertIn("#dashboard>.tabs .workspace-subnav{flex:1 0 100%;width:100%", self.css)
+        self.assertIn('#dashboard>.tabs .workspace-subnav[hidden]{display:none!important}', self.css)
+        self.assertIn('sessionStorage.setItem("nr5-active-workspace-panel-"+tab,target.id)', self.app_js)
     def test_overview_runtime_logs_focus_on_the_current_connection(self):
         self.assertIn('id="runtime-log-label"', self.html)
         self.assertIn("recentLogs.slice(latestConnection)", self.html)
@@ -428,14 +426,12 @@ class WebUIContractTests(unittest.TestCase):
         self.assertNotIn("input.focus()", open_result)
 
     def test_dashboard_refresh_starts_before_optional_configuration_overview(self):
-        start = self.html.index("async function unlockDashboard(){")
-        end = self.html.index('$(\"unlock\").onclick=unlockDashboard;', start)
-        unlock = self.html[start:end]
+        start = self.app_js.index("async function unlockDashboard(){")
+        end = self.app_js.index('$(\"unlock\").onclick=unlockDashboard;', start)
+        unlock = self.app_js[start:end]
         self.assertLess(unlock.index("void refreshLiveDashboard();"), unlock.index("await refreshConfigurationOverview()"))
         self.assertIn('window.setInterval(()=>{if(hasDashboardSession()){void refresh();void refreshLiveDashboard()}},5000)', unlock)
         self.assertIn('try{await refreshConfigurationOverview()}catch(error){console.warn("Configuration overview could not be refreshed:",error)}', unlock)
-
-
     def test_dashboard_controls_have_accessible_names_and_shared_confirmation(self):
         for control_id in (
             "character-profile-versions", "action-select", "hf-direct-url", "model-search",
