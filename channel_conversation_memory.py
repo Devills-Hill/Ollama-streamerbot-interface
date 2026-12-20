@@ -68,7 +68,7 @@ def _read(path: Path, retention_days: int) -> list[dict[str, Any]]:
     with os.fdopen(fd, "rb") as stream:
         meta = os.fstat(stream.fileno())
         if not stat.S_ISREG(meta.st_mode) or meta.st_size > _MAX_FILE_BYTES:
-            raise ValueError("Channel digest is invalid or too large.")
+            raise ValueError("Channel digest must be a regular file and must not be too large.")
         raw = stream.read(_MAX_FILE_BYTES + 1)
     if len(raw) > _MAX_FILE_BYTES:
         raise ValueError("Channel digest is too large.")
