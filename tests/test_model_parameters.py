@@ -3,7 +3,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from model_parameters import (apply_model_parameters, export_all_model_parameters, read_model_parameters,\n                               save_model_parameters, validate_model_parameter_bundle, validate_model_parameters)
+from model_parameters import (
+    apply_model_parameters, export_all_model_parameters, read_model_parameters,
+    save_model_parameters, validate_model_parameter_bundle, validate_model_parameters,
+)
 
 
 class ModelParameterTests(unittest.TestCase):
