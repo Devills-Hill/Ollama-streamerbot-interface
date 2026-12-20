@@ -5,8 +5,25 @@ const CONFIGURATION_MODE_KEY="localcast-config-mode";
 let configurationModeObserver=null;
 function syncConfigurationModeControls(root=document){
  const advanced=document.documentElement.dataset.configurationMode==="advanced";
- if(root?.nodeType===1&&root.matches?.('[data-config-advanced="true"]'))root.hidden=!advanced;
- root?.querySelectorAll?.('[data-config-advanced="true"]').forEach(node=>{node.hidden=!advanced});
+ const controls=[];
+ if(root?.nodeType===1)controls.push(root);
+ root?.querySelectorAll?.("[data-config-mode-hidden], [data-config-advanced=\"true\"]").forEach(node=>controls.push(node));
+ for(const node of controls){
+  if(node.matches('[data-config-advanced="true"]')){
+   if(advanced){
+    if(node.dataset.configModeHidden==="true"){
+     node.hidden=false;
+     delete node.dataset.configModeHidden;
+    }
+   }else{
+    node.hidden=true;
+    node.dataset.configModeHidden="true";
+   }
+  }else if(node.dataset.configModeHidden==="true"){
+   node.hidden=false;
+   delete node.dataset.configModeHidden;
+  }
+ }
 }
 function observeConfigurationModeControls(){
  if(configurationModeObserver||!document.documentElement)return;
