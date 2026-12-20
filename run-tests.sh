@@ -142,7 +142,7 @@ import sys
 path = pathlib.Path(sys.argv[1])
 content = path.read_text(encoding="utf-8", errors="replace")
 content = re.sub(
-    r"(?m)^First-run web UI token \(shown once\):\\s*\\S+\\s*$",
+    r"(?m)^First-run web UI token \(shown once\):\s*\S+\s*$",
     "[REDACTED: first-run dashboard access token]",
     content,
 )
