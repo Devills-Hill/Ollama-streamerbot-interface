@@ -421,7 +421,7 @@ class WebUIContractTests(unittest.TestCase):
         start = self.settings_search_js.index("const openResult=item=>{")
         end = self.settings_search_js.index("items.forEach((item,index)=>{", start)
         open_result = self.settings_search_js[start:end]
-        self.assertIn('target.scrollIntoView({behavior:"smooth",block:"center"})', open_result)
+        self.assertIn('target.scrollIntoView({behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"center"})', open_result)
         self.assertIn('item.control.focus({preventScroll:true})', open_result)
         self.assertIn('item.panel.querySelector(":scope > h2")||item.panel', open_result)
         self.assertIn('heading.focus({preventScroll:true})', open_result)
@@ -432,7 +432,7 @@ class WebUIContractTests(unittest.TestCase):
         end = self.html.index('$(\"unlock\").onclick=unlockDashboard;', start)
         unlock = self.html[start:end]
         self.assertLess(unlock.index("void refreshLiveDashboard();"), unlock.index("await refreshConfigurationOverview()"))
-        self.assertIn('window.setInterval(()=>{if(accessToken){void refresh();void refreshLiveDashboard()}},5000)', unlock)
+        self.assertIn('window.setInterval(()=>{if(hasDashboardSession()){void refresh();void refreshLiveDashboard()}},5000)', unlock)
         self.assertIn('try{await refreshConfigurationOverview()}catch(error){console.warn("Configuration overview could not be refreshed:",error)}', unlock)
 
 
