@@ -970,7 +970,10 @@ def _remove_pinned_gguf(root: Path, relative: PurePosixPath, *, stale_before: fl
     file_fd = -1
     try:
         flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0)
-        file_fd = os.open(relative.name, flags, dir_fd=parent_fd)
+        try:
+            file_fd = os.open(relative.name, flags, dir_fd=parent_fd)
+        except OSError as exc:
+            raise ValueError("Model path is not a regular, non-symlink file.") from exc
         info = os.fstat(file_fd)
         if not stat.S_ISREG(info.st_mode):
             raise ValueError("Model path is not a regular, non-symlink file.")
