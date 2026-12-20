@@ -190,16 +190,16 @@ def create_backup(data_dir: Path) -> dict:
                                 raise ValueError("An application-data file changed while the backup was being prepared.")
                             info.mode = 0o600
 
-                        class HashingReader:
-                            def __init__(self, source):
-                                self.source = source
+                            class HashingReader:
+                                def __init__(self, source):
+                                    self.source = source
 
-                            def read(self, size=-1):
-                                chunk = self.source.read(size)
-                                digest.update(chunk)
-                                return chunk
+                                def read(self, size=-1):
+                                    chunk = self.source.read(size)
+                                    digest.update(chunk)
+                                    return chunk
 
-                        archive.addfile(info, HashingReader(stream))
+                            archive.addfile(info, HashingReader(stream))
                     finally:
                         if descriptor >= 0:
                             os.close(descriptor)
