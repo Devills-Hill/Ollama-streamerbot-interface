@@ -269,9 +269,6 @@ def _read_profile_marker_at(directory_fd: int) -> str | None:
         return profile_id if isinstance(profile_id, str) and re.fullmatch(r"[a-f0-9]{12}", profile_id) else None
     except (OSError, ValueError, UnicodeError):
         return None
-    finally:
-        if descriptor >= 0:
-            os.close(descriptor)
 
 
 def _validated_settings(settings: object, validator: Callable[[object], dict]) -> dict:
