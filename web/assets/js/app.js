@@ -300,7 +300,6 @@ function activateTab(name,targetId){
    const selected=button.dataset.tabButton===active;
    button.classList.toggle("active",selected);
    button.setAttribute("aria-pressed",String(selected));
-   button.tabIndex=selected?0:-1;
   });
   const restored=nextPanel?nextPanel.id:defaults[active];
   showWorkspacePanel(document.getElementById(restored));
