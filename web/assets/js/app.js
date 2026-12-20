@@ -3773,7 +3773,7 @@ async function refreshProfiles({discard=false,preserveDraft=false}={}){
   if(!result||!Array.isArray(result.profiles)||result.profiles.some(item=>!item||typeof item.id!=="string"||!item.id||typeof item.name!=="string"||typeof item.updated_at!=="string"||!item.updated_at))throw new Error("The profile response has an invalid shape.");
   profileRevisions=new Map(result.profiles.map(item=>[item.id,item.updated_at]));
   const fragment=document.createDocumentFragment(),empty=document.createElement("option");empty.value="";empty.textContent=result.profiles.length?"Choose a profile":"No saved profiles yet — save current settings as a new profile";fragment.appendChild(empty);
-  result.profiles.forEach(item=>{const option=document.createElement("option");option.value=item.id;option.textContent=item.name+(item.active?" · active":"");fragment.appendChild(option)});
+  result.profiles.forEach(item=>{const option=document.createElement("option");option.value=item.id;option.textContent=item.name+(item.last_applied?" · last applied":"");fragment.appendChild(option)});
   select.replaceChildren(fragment);
   renderProfilesEmptyState(result.profiles.length);
   if(result.profiles.some(item=>item.id===previous))select.value=previous;
@@ -3993,13 +3993,13 @@ $("profile-apply").onclick=async()=>{
     if(!matches){
      announceStatus("profiles-status","The profile apply request was submitted but its outcome remains uncertain. Canonical configuration still differs from the saved profile: settings "+(state.changed_keys.join(", ")||"none")+", hardware "+(state.hardware_changed_keys.join(", ")||"none")+", character profile "+(state.character_profile_changed?"differs":"matches")+", per-model parameters "+(state.model_parameters_changed?"differ":"match")+". Do not retry blindly; inspect configuration and preview the profile again. Running services are not restarted automatically.");
     }else{
-     let refreshFailed=[],activeMarkerStatus="unknown";
+     let refreshFailed=[],lastAppliedMarkerStatus="unknown";
      try{
       const inventory=await api("/api/v1/profiles");
-      if(!inventory||!Array.isArray(inventory.profiles)||inventory.profiles.some(item=>!item||typeof item.id!=="string"||typeof item.active!=="boolean"))throw new Error("The profile inventory response is incomplete.");
-      const activeProfiles=inventory.profiles.filter(item=>item.active);
-      activeMarkerStatus=activeProfiles.length===1&&activeProfiles[0].id===id?"confirmed":activeProfiles.length===0?"not active":activeProfiles.length===1?"points to another profile":"inconsistent: multiple active profiles";
-     }catch(markerError){activeMarkerStatus="unavailable: "+markerError.message}
+      if(!inventory||!Array.isArray(inventory.profiles)||inventory.profiles.some(item=>!item||typeof item.id!=="string"||typeof item.last_applied!=="boolean"))throw new Error("The profile inventory response is incomplete.");
+      const activeProfiles=inventory.profiles.filter(item=>item.last_applied);
+      lastAppliedMarkerStatus=activeProfiles.length===1&&activeProfiles[0].id===id?"confirmed":activeProfiles.length===0?"no last-applied profile":activeProfiles.length===1?"points to another last-applied profile":"inconsistent: multiple last-applied profiles";
+     }catch(markerError){lastAppliedMarkerStatus="unavailable: "+markerError.message}
      const reconciliation=[
       ["Global settings",()=>loadSettings()],
       ["Hardware & inference",()=>refreshHardware({allowPending:true})],
@@ -4015,9 +4015,9 @@ $("profile-apply").onclick=async()=>{
      ];
      const settled=await Promise.allSettled(reconciliation.map(([,refresh])=>Promise.resolve().then(refresh)));
      refreshFailed=reconciliation.filter(([,],index)=>settled[index].status!=="fulfilled"||settled[index].value!==true).map(([label])=>label);
-     const markerGuidance=activeMarkerStatus==="confirmed"?" The active-profile marker also identifies this profile.":activeMarkerStatus==="not active"?" The active-profile marker identifies no active profile.":activeMarkerStatus==="points to another profile"?" The active-profile marker identifies a different saved profile.":" The active-profile marker could not be confirmed ("+activeMarkerStatus+").";
+     const markerGuidance=lastAppliedMarkerStatus==="confirmed"?" The last-applied marker also identifies this profile; later manual edits may have changed the current configuration.":lastAppliedMarkerStatus==="no last-applied profile"?" No saved profile is marked as last applied.":lastAppliedMarkerStatus==="points to another last-applied profile"?" The last-applied marker identifies a different saved profile.":" The last-applied marker could not be confirmed ("+lastAppliedMarkerStatus+").";
      announceStatus("profiles-status","The submitted profile response was not confirmed, but canonical read-back now matches the saved profile across settings, hardware, character profile and per-model parameters. This reconciles the desired configuration; it does not prove which request changed it."+markerGuidance+" "+(refreshFailed.length?"Some editor refreshes remain unconfirmed: "+refreshFailed.join(", ")+".":"Affected editor refreshes were confirmed.")+" Running services were not restarted. Review diagnostics and separately required manual apply/restarts.");
-     $("profile-summary").textContent="Canonical configuration matches the selected saved profile. Apply transaction acknowledgement was not confirmed. Active-profile marker: "+activeMarkerStatus+". Refresh status: "+(refreshFailed.join(", ")||"all affected editors refreshed")+".";
+     $("profile-summary").textContent="Canonical configuration matches the selected saved profile. Apply transaction acknowledgement was not confirmed. Active-profile marker: "+lastAppliedMarkerStatus+". Refresh status: "+(refreshFailed.join(", ")||"all affected editors refreshed")+".";
     }
    }catch(reconcileError){
     announceStatus("profiles-status","The profile apply request was submitted but its outcome remains unknown; canonical read-back failed: "+reconcileError.message+". Do not retry until configuration and the profile list have been inspected.");
