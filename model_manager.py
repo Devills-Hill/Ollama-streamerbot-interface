@@ -432,7 +432,518 @@ def _partial_download_path(target: Path, repo_id: str, repo_path: str, revision:
     return target.parent / ("." + target.name + "." + identity + ".part")
 
 
+def _open_absolute_directory_nofollow(path: Path) -> int:
+    """Pin an absolute directory path while rejecting symlinks in every component."""
+    absolute = Path(os.path.abspath(path))
+    flags = (os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
+             | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0))
+    descriptor = os.open(absolute.anchor, flags)
+    try:
+        for component in absolute.parts[1:]:
+            child = os.open(component, flags, dir_fd=descriptor)
+            os.close(descriptor)
+            descriptor = child
+        return descriptor
+    except Exception:
+        os.close(descriptor)
+        raise
+
+
 def _promote_partial_without_overwrite(partial: Path, target: Path) -> None:
+    """Publish a verified partial using one pinned parent directory descriptor."""
+    # Both leaves share a parent. Pin that directory before publication so a
+    # concurrent rename/replacement of its pathname cannot redirect either
+    # the hard-link or cleanup operation into a different directory.
+    if partial.parent != target.parent:
+        raise ValueError("Partial download and model target must share a parent directory.")
+    flags = (os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
+             | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0))
+    directory_fd = _open_absolute_directory_nofollow(partial.parent)
+    try:
+        # A same-directory hard link is atomic and fails if the target exists;
+        # never fall back to replace(), which could overwrite a user's model.
+        os.link(
+            partial.name, target.name, src_dir_fd=directory_fd,
+            dst_dir_fd=directory_fd, follow_symlinks=False,
+        )
+        os.unlink(partial.name, dir_fd=directory_fd)
+    finally:
+        os.close(directory_fd)
+
+
+def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
+                  progress: Callable[[int, int | None], None] | None = None,
+                  timeout: float = 30, cancel_event: threading.Event | None = None,
+                  expected_size: int | None = None, expected_sha256: str | None = None,
+                  revision: str | None = None, resume: bool = True) -> Path:
+    repo_id = validate_repo_id(repo_id)
+    repo_path = validate_repo_path(filename)
+    destination = Path(destination_dir).expanduser().resolve()
+    destination.mkdir(parents=True, exist_ok=True)
+    path_parts = repo_path.split("/")
+    target_parent = destination.joinpath(*path_parts[:-1])
+    target_parent.mkdir(parents=True, exist_ok=True)
+    target_parent = target_parent.resolve()
+    if not target_parent.is_relative_to(destination):
+        raise ValueError("Nested repository path resolves outside the chosen download folder.")
+    target = target_parent / path_parts[-1]
+    if target.exists():
+        raise FileExistsError(f"Model already exists: {target}")
+    if expected_sha256 and not re.fullmatch(r"[0-9a-fA-F]{64}", expected_sha256):
+        raise ValueError("Expected SHA-256 checksum is malformed.")
+    revision = revision or get_model_details(repo_id)["sha"]
+    if not isinstance(revision, str) or not re.fullmatch(r"[0-9a-fA-F]{40}", revision):
+        raise ValueError("A full 40-character immutable Hugging Face commit SHA is required.")
+    url = f"https://{HF_HOST}/{quote(repo_id, safe='/')}/resolve/{quote(revision, safe='')}/{quote(repo_path, safe='/')}"
+    # Bind retained bytes to this exact repository, path and immutable revision.
+    partial = _partial_download_path(target, repo_id, repo_path, revision)
+    if partial.is_symlink():
+        raise ValueError("Refusing to follow a symbolic link at the partial-download path.")
+    offset = partial.stat().st_size if resume and partial.exists() else 0
+    if expected_size is not None and offset > expected_size:
+        partial.unlink(missing_ok=True)
+        offset = 0
+    # Reject known-size downloads before opening a network connection when the
+    # destination volume cannot hold the remaining bytes. This is especially
+    # important for multi-gigabyte GGUF files and resumable partial downloads.
+    if expected_size is not None:
+        available = shutil.disk_usage(destination).free
+        required = max(0, expected_size - offset)
+        if required > available:
+            raise ValueError(
+                f"Insufficient free disk space for the remaining {required:,} bytes."
+            )
+    # GGUF downloads and byte-range resumes must operate on the exact stored
+    # bytes. Requests otherwise advertises compression encodings and may
+    # transparently decode a response, making Content-Length/Content-Range
+    # disagree with the bytes written and the catalogue's LFS size.
+    headers = {"Accept-Encoding": "identity"}
+    if offset:
+        headers["Range"] = f"bytes={offset}-"
+    response = _get_trusted_download_response(
+        url, headers=headers, timeout=timeout,
+    )
+    if offset and response.status_code == 416:
+        content_range = response.headers.get("Content-Range", "")
+        match = re.fullmatch(r"bytes \*/(\d+)", content_range)
+        response.close()
+        if match and offset == int(match.group(1)) and (expected_size is None or offset == expected_size):
+            digest = _sha256_file(partial)
+            with _open_regular_file_readonly(partial) as check:
+                if check.read(4) != b"GGUF":
+                    partial.unlink(missing_ok=True)
+                    raise ValueError("Retained partial file does not have the GGUF signature.")
+            if expected_sha256 and digest.lower() != expected_sha256.lower():
+                partial.unlink(missing_ok=True)
+                raise ValueError("Retained partial file SHA-256 does not match Hugging Face's published checksum.")
+            if progress:
+                progress(offset, expected_size if expected_size is not None else offset)
+            if target.exists():
+                raise FileExistsError(f"Model appeared during download: {target}")
+            _promote_partial_without_overwrite(partial, target)
+            return target
+        partial.unlink(missing_ok=True)
+        return download_gguf(repo_id, repo_path, destination, progress, timeout, cancel_event,
+                             expected_size, expected_sha256, revision, resume=False)
+    try:
+        response.raise_for_status()
+    except Exception:
+        response.close()
+        raise
+    if offset and response.status_code != 206:
+        response.close()
+        partial.unlink(missing_ok=True)
+        return download_gguf(repo_id, repo_path, destination, progress, timeout, cancel_event,
+                             expected_size, expected_sha256, revision, resume=False)
+    if not offset and response.status_code == 206:
+        response.close()
+        raise IOError("Server returned a partial response without a resume request.")
+    raw_length = response.headers.get("Content-Length")
+    if raw_length is not None and not re.fullmatch(r"[0-9]+", str(raw_length)):
+        response.close()
+        if offset:
+            partial.unlink(missing_ok=True)
+        raise IOError("Server returned an invalid Content-Length header.")
+    remaining = int(raw_length) if raw_length is not None else None
+    if not offset and expected_size is not None and remaining is not None and remaining != expected_size:
+        response.close()
+        raise IOError(
+            f"Server Content-Length ({remaining:,}) does not match the expected model size ({expected_size:,} bytes)."
+        )
+    if offset:
+        content_range = response.headers.get("Content-Range", "")
+        match = re.fullmatch(r"bytes (\d+)-(\d+)/(\d+)", content_range)
+        if not match:
+            response.close()
+            partial.unlink(missing_ok=True)
+            raise IOError("Server returned an invalid range response; partial download was reset.")
+        range_start, range_end, range_total = map(int, match.groups())
+        range_length = range_end - range_start + 1
+        if (range_start != offset or range_end < range_start or range_total <= range_end
+                or (remaining is not None and remaining != range_length)
+                or (expected_size is not None and range_total != expected_size)):
+            response.close()
+            partial.unlink(missing_ok=True)
+            raise IOError("Server returned inconsistent range metadata; partial download was reset.")
+        total = range_total
+    else:
+        total = remaining if remaining is not None else expected_size
+    free = shutil.disk_usage(destination).free
+    if total is not None and max(0, total - offset) > free:
+        response.close()
+        raise OSError(f"Not enough free disk space for the remaining {total - offset:,} bytes.")
+    received = offset
+    digest = hashlib.sha256()
+    if offset:
+        with _open_regular_file_readonly(partial) as existing:
+            for chunk in iter(lambda: existing.read(CHUNK_SIZE), b""):
+                digest.update(chunk)
+    try:
+        with _open_regular_file_writable(partial, append=bool(offset)) as handle:
+            for chunk in response.iter_content(chunk_size=CHUNK_SIZE):
+                if not chunk:
+                    continue
+                if cancel_event is not None and cancel_event.is_set():
+                    handle.flush()
+                    os.fsync(handle.fileno())
+                    raise DownloadCancelled(f"Download cancelled safely; {received:,} bytes retained for resume.")
+                next_received = received + len(chunk)
+                if total is not None and next_received > total:
+                    # Do not let a server that lies about Content-Length or range
+                    # metadata fill the model volume beyond the advertised size.
+                    raise IOError(
+                        f"Download exceeded the advertised size of {total:,} bytes."
+                    )
+                if next_received - offset > free:
+                    raise OSError("Download stopped because available disk space was exhausted.")
+                received = next_received
+                handle.write(chunk)
+                digest.update(chunk)
+                if progress:
+                    progress(received, total)
+            handle.flush()
+            os.fsync(handle.fileno())
+        if cancel_event is not None and cancel_event.is_set():
+            raise DownloadCancelled(f"Download cancelled safely; {received:,} bytes retained for resume.")
+        if total is not None and received != total:
+            raise IOError(f"Incomplete download: received {received:,} of {total:,} bytes; partial retained for resume.")
+        if expected_size is not None and received != expected_size:
+            raise IOError(f"File size mismatch: received {received:,} of {expected_size:,} bytes.")
+        with _open_regular_file_readonly(partial) as verification:
+            if verification.read(4) != b"GGUF":
+                raise ValueError("Downloaded file does not have the GGUF file signature.")
+        if expected_sha256 and digest.hexdigest().lower() != expected_sha256.lower():
+            raise ValueError("Downloaded file SHA-256 does not match Hugging Face's published checksum.")
+        if target.exists():
+            raise FileExistsError(f"Model appeared during download: {target}")
+        _promote_partial_without_overwrite(partial, target)
+        return target
+    except DownloadCancelled:
+        raise
+    except Exception as exc:
+        if ((isinstance(exc, ValueError) and "SHA-256" in str(exc))
+                or (isinstance(exc, OSError) and "exceeded the advertised size" in str(exc))):
+            partial.unlink(missing_ok=True)
+        # Keep a valid prefix only when the server can resume. Re-open through
+        # the same no-follow/nonblocking descriptor path: cleanup must not hang
+        # if the partial was replaced with a FIFO while handling another error.
+        else:
+            try:
+                with _open_regular_file_readonly(partial) as check:
+                    info = os.fstat(check.fileno())
+                    if info.st_size < 4 or check.read(4) != b"GGUF":
+                        partial.unlink(missing_ok=True)
+            except (OSError, ValueError):
+                # Unlink removes the directory entry itself; it never follows
+                # a leaf symlink. A special-file replacement is not resumable.
+                partial.unlink(missing_ok=True)
+        raise
+    finally:
+        response.close()
+
+
+
+_PARTIAL_DOWNLOAD_NAME = re.compile(r"^\..+\.gguf\.[0-9a-f]{24}\.part$", re.IGNORECASE)
+
+
+def list_stale_partial_downloads(models_dir: str | Path, *,
+                                 older_than_seconds: int = 7 * 24 * 60 * 60,
+                                 now: float | None = None) -> list[dict]:
+    """List old, recognisable resumable GGUF partials without following symlinks."""
+    root = Path(models_dir)
+    if root.is_symlink():
+        raise ValueError("Model directory must not be a symbolic link.")
+    root = root.resolve(strict=True)
+    if not root.is_dir():
+        raise ValueError("Model directory is not a directory.")
+    if (not isinstance(older_than_seconds, int) or isinstance(older_than_seconds, bool)
+            or older_than_seconds < 60):
+        raise ValueError("Partial retention age must be at least 60 seconds.")
+    current_time = time.time() if now is None else float(now)
+    cutoff = current_time - older_than_seconds
+    results = []
+    for candidate in root.rglob(".*.part"):
+        try:
+            if candidate.is_symlink() or not candidate.is_file():
+                continue
+            relative = candidate.relative_to(root)
+            if any(part.is_symlink() for part in candidate.parents if part != root):
+                continue
+            if not _PARTIAL_DOWNLOAD_NAME.fullmatch(candidate.name):
+                continue
+            info = candidate.stat(follow_symlinks=False)
+            if info.st_mtime > cutoff or info.st_size < 4:
+                continue
+            # Pin the inspected inode: a path replacement between stat() and
+            # open() must not redirect this read to a FIFO or symlink.
+            flags = (os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+                     | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0))
+            descriptor = os.open(candidate, flags)
+            try:
+                opened = os.fstat(descriptor)
+                if not stat.S_ISREG(opened.st_mode) or opened.st_size < 4:
+                    continue
+                if os.read(descriptor, 4) != b"GGUF":
+                    continue
+                info = opened
+            finally:
+                os.close(descriptor)
+            results.append({
+                "path": relative.as_posix(), "size_bytes": info.st_size,
+                "modified_at": int(info.st_mtime),
+                "age_seconds": max(0, int(current_time - info.st_mtime)),
+            })
+        except (OSError, ValueError):
+            continue
+    return sorted(results, key=lambda item: (item["modified_at"], item["path"]))
+
+
+def _open_model_parent(root: Path, parts: tuple[str, ...]) -> int:
+    """Open a relative parent directory chain without following symlinks."""
+    flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
+    descriptor = os.open(root, flags)
+    try:
+        for part in parts:
+            child = os.open(part, flags, dir_fd=descriptor)
+            os.close(descriptor)
+            descriptor = child
+        return descriptor
+    except Exception:
+        os.close(descriptor)
+        raise
+
+
+def _remove_pinned_gguf(root: Path, relative: PurePosixPath, *, stale_before: float | None = None) -> int:
+    """Validate and unlink a GGUF entry relative to its pinned parent directory."""
+    parent_fd = _open_model_parent(root, relative.parts[:-1])
+    file_fd = -1
+    try:
+        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0)
+        file_fd = os.open(relative.name, flags, dir_fd=parent_fd)
+        info = os.fstat(file_fd)
+        if not stat.S_ISREG(info.st_mode):
+            raise ValueError("Model path is not a regular, non-symlink file.")
+        if info.st_size < 4:
+            raise ValueError("GGUF file is too small to be valid.")
+        if stale_before is not None and info.st_mtime > stale_before:
+            raise PermissionError("Partial download is not old enough for cleanup.")
+        if os.read(file_fd, 4) != b"GGUF":
+            raise ValueError("File does not have a valid GGUF signature.")
+        # Refuse to unlink if the directory entry changed while its descriptor
+        # was being inspected. The parent descriptor remains pinned throughout.
+        current = os.stat(relative.name, dir_fd=parent_fd, follow_symlinks=False)
+        if (not stat.S_ISREG(current.st_mode)
+                or (current.st_dev, current.st_ino) != (info.st_dev, info.st_ino)):
+            raise ValueError("File changed during removal; no file was deleted.")
+        os.unlink(relative.name, dir_fd=parent_fd)
+        return info.st_size
+    finally:
+        if file_fd >= 0:
+            os.close(file_fd)
+        os.close(parent_fd)
+
+
+def remove_stale_partial_download(models_dir: str | Path, relative_path: str, *,
+                                  confirmation: str,
+                                  older_than_seconds: int = 7 * 24 * 60 * 60,
+                                  now: float | None = None) -> dict:
+    """Delete one explicitly confirmed stale GGUF partial; never touch model files."""
+    if not isinstance(relative_path, str) or not relative_path or "\\\\" in relative_path:
+        raise ValueError("Partial-download path is invalid.")
+    root = Path(models_dir)
+    if root.is_symlink():
+        raise ValueError("Model directory must not be a symbolic link.")
+    root = root.resolve(strict=True)
+    relative = PurePosixPath(relative_path)
+    if (relative.is_absolute() or not relative.parts or ".." in relative.parts
+            or not _PARTIAL_DOWNLOAD_NAME.fullmatch(relative.name)):
+        raise ValueError("Partial-download path is invalid.")
+    normalized = relative.as_posix()
+    if confirmation != f"DELETE PARTIAL {normalized}":
+        raise PermissionError("Type the exact DELETE PARTIAL <path> confirmation.")
+    if (not isinstance(older_than_seconds, int) or isinstance(older_than_seconds, bool)
+            or older_than_seconds < 60):
+        raise ValueError("Partial-download retention period is invalid.")
+    current_time = time.time() if now is None else float(now)
+    size = _remove_pinned_gguf(root, relative, stale_before=current_time - older_than_seconds)
+    return {"path": normalized, "size_bytes": size, "removed": True}
+
+
+def remove_downloaded_model(models_dir: str | Path, relative_path: str, *,
+                            active_model: str = "", confirmation: str) -> dict:
+    """Remove one inactive GGUF file only; never remove directories or active models."""
+    root = Path(models_dir)
+    if root.is_symlink():
+        raise ValueError("Model directory must not be a symbolic link.")
+    root = root.resolve(strict=True)
+    if not isinstance(relative_path, str) or not relative_path or "\\\\" in relative_path:
+        raise ValueError("Model path is invalid.")
+    relative = PurePosixPath(relative_path)
+    if (relative.is_absolute() or not relative.parts or ".." in relative.parts
+            or relative.suffix.casefold() != ".gguf"):
+        raise ValueError("Only a relative GGUF file path can be removed.")
+    normalized = relative.as_posix()
+    if active_model and (normalized == active_model or relative.name == active_model):
+        raise PermissionError("The currently selected model is protected and cannot be removed.")
+    if confirmation != f"DELETE MODEL {normalized}":
+        raise PermissionError("Type the exact DELETE MODEL <path> confirmation.")
+    size = _remove_pinned_gguf(root, relative)
+    return {"path": normalized, "size_bytes": size, "removed": True}
+
+
+_GGUF_VALUE_FORMATS = {
+    0: ("<B", 1), 1: ("<b", 1), 2: ("<H", 2), 3: ("<h", 2),
+    4: ("<I", 4), 5: ("<i", 4), 6: ("<f", 4), 7: ("<?", 1),
+    10: ("<Q", 8), 11: ("<q", 8), 12: ("<d", 8),
+}
+
+
+def inspect_gguf_file(path: str | Path) -> dict:
+    """Read bounded GGUF header metadata without loading tensor data into memory."""
+    candidate = Path(path)
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0)
+    try:
+        descriptor = os.open(candidate, flags)
+    except OSError as exc:
+        raise ValueError("Model must be a readable regular, non-symlink GGUF file.") from exc
+    try:
+        info = os.fstat(descriptor)
+        if not stat.S_ISREG(info.st_mode):
+            raise ValueError("Model must be a regular, non-symlink GGUF file.")
+        size = info.st_size
+        if size < 24:
+            raise ValueError("GGUF file is too small to contain a valid header.")
+        handle_context = os.fdopen(descriptor, "rb")
+        descriptor = -1
+    finally:
+        if descriptor >= 0:
+            os.close(descriptor)
+
+    def read_exact(handle, length: int) -> bytes:
+        if length < 0 or length > 1024 * 1024:
+            raise ValueError("GGUF metadata field exceeds the safe inspection limit.")
+        value = handle.read(length)
+        if len(value) != length:
+            raise ValueError("GGUF metadata is truncated.")
+        return value
+
+    def read_u32(handle) -> int:
+        return struct.unpack("<I", read_exact(handle, 4))[0]
+
+    def read_u64(handle) -> int:
+        return struct.unpack("<Q", read_exact(handle, 8))[0]
+
+    def skip_exact(handle, length: int) -> None:
+        # Metadata is capped by its on-disk header position as well as file size.
+        # Seeking lets large fixed-width arrays be skipped without allocating or
+        # iterating over every tokenizer entry.
+        end = handle.tell() + length
+        if length < 0 or end > size or end > 16 * 1024 * 1024:
+            raise ValueError("GGUF metadata header exceeds the 16 MiB inspection limit.")
+        handle.seek(end)
+
+    def read_string(handle, keep: bool = True):
+        length = read_u64(handle)
+        if length > 1024 * 1024:
+            raise ValueError("GGUF metadata string is too large.")
+        if not keep:
+            skip_exact(handle, length)
+            return None
+        return read_exact(handle, length).decode("utf-8", errors="strict")
+
+    def read_value(handle, value_type: int, keep: bool = True):
+        if value_type == 8:
+            return read_string(handle, keep)
+        if value_type == 9:
+            subtype = read_u32(handle)
+            count = read_u64(handle)
+            if subtype == 9:
+                raise ValueError("Nested GGUF metadata arrays are unsupported.")
+            if subtype == 8:
+                # A string needs at least its 8-byte length prefix. The header
+                # byte limit therefore provides a tight bound on iteration too.
+                if count > (16 * 1024 * 1024) // 8:
+                    raise ValueError("GGUF metadata array exceeds the safe inspection limit.")
+                values = []
+                for index in range(count):
+                    value = read_string(handle, keep and index < 64)
+                    if keep and index < 64:
+                        values.append(value)
+                return values if keep else None
+            if subtype not in _GGUF_VALUE_FORMATS:
+                raise ValueError("GGUF metadata uses an unsupported array value type.")
+            fmt, item_length = _GGUF_VALUE_FORMATS[subtype]
+            retained = min(count, 64) if keep else 0
+            values = []
+            for _ in range(retained):
+                values.append(struct.unpack(fmt, read_exact(handle, item_length))[0])
+            skip_exact(handle, (count - retained) * item_length)
+            return values if keep else None
+        if value_type not in _GGUF_VALUE_FORMATS:
+            raise ValueError("GGUF metadata uses an unsupported value type.")
+        fmt, length = _GGUF_VALUE_FORMATS[value_type]
+        raw = read_exact(handle, length)
+        return struct.unpack(fmt, raw)[0] if keep else None
+
+    relevant = {"general.architecture", "general.name", "general.file_type", "general.quantization_version"}
+    values = {}
+    with handle_context as handle:
+        if read_exact(handle, 4) != b"GGUF":
+            raise ValueError("File does not have a GGUF signature.")
+        version = read_u32(handle)
+        if version not in {2, 3}:
+            raise ValueError("Only GGUF version 2 or 3 headers are supported.")
+        tensor_count = read_u64(handle)
+        metadata_count = read_u64(handle)
+        if metadata_count > 100000 or tensor_count > 10_000_000:
+            raise ValueError("GGUF header counts exceed the safe inspection limits.")
+        for _ in range(metadata_count):
+            key = read_string(handle)
+            value_type = read_u32(handle)
+            keep = key in relevant or key.endswith(".context_length") or key.endswith(".block_count")
+            value = read_value(handle, value_type, keep)
+            if handle.tell() > 16 * 1024 * 1024:
+                raise ValueError("GGUF metadata header exceeds the 16 MiB inspection limit.")
+            if keep:
+                values[key] = value
+
+    architecture = values.get("general.architecture")
+    context_limit = values.get(f"{architecture}.context_length") if isinstance(architecture, str) else None
+    block_count = values.get(f"{architecture}.block_count") if isinstance(architecture, str) else None
+    quant_match = re.search(r"(?:^|[-_])(Q[0-9]+(?:_[A-Z0-9]+)*)(?:[-_.]|$)", candidate.name.upper())
+    return {
+        "filename": candidate.name,
+        "size_bytes": size,
+        "gguf_version": version,
+        "tensor_count": tensor_count,
+        "name": values.get("general.name") or candidate.stem,
+        "architecture": architecture,
+        "quantization": quant_match.group(1) if quant_match else None,
+        "file_type": values.get("general.file_type"),
+        "quantization_version": values.get("general.quantization_version"),
+        "context_length": context_limit if isinstance(context_limit, int) else None,
+        "block_count": block_count if isinstance(block_count, int) else None,
+    }
     """Publish a verified partial using one pinned parent directory descriptor."""
     # Both leaves share a parent. Pin that directory before publication so a
     # concurrent rename/replacement of its pathname cannot redirect either
