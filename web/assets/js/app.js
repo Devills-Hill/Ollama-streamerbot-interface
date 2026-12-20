@@ -2582,13 +2582,26 @@ async function refreshConfigurationOverview(){
   const comparisonKeys=result.runtime_restart_comparison.map(item=>item.key);
   const runtimeComparisonExpected=result.runtime_running&&result.runtime_start_settings_available?["stream_url","stream_events_json"]:[];
   const comparedPendingKeys=result.runtime_restart_comparison.filter(item=>item.saved_value!==item.running_value).map(item=>item.key);if(restartKeys.some(key=>typeof key!=="string"||!key)||restartKeySet.size!==restartKeys.length||serviceKeys.length!==restartKeys.length||serviceKeys.some(key=>!restartKeySet.has(key)||result.restart_dependency_services[key]!== (key==="model"?"llama.cpp inference service":"chatbot runtime"))||pendingKeys.some(key=>!["stream_url","stream_events_json"].includes(key))||new Set(pendingKeys).size!==pendingKeys.length||comparisonKeys.length!==new Set(comparisonKeys).size||runtimeComparisonExpected.length!==comparisonKeys.length||runtimeComparisonExpected.some(key=>!comparisonKeys.includes(key))||pendingKeys.some(key=>!comparisonKeys.includes(key))||comparedPendingKeys.length!==pendingKeys.length||comparedPendingKeys.some(key=>!pendingKeys.includes(key))||(!result.runtime_running&&result.runtime_start_settings_available)||(!result.runtime_running&&pendingKeys.length))throw new Error("The configuration overview restart/runtime comparison is incomplete or inconsistent. Refresh the overview before relying on its apply status.");
-  const applicationModesAllowed=new Set(["runtime_restart","model_reload","model_suitability","next_inference","next_event","next_message","next_proactive_check","next_memory_operation","next_action","next_obs_reconciliation","next_analytics_sample","next_runtime_operation"]);
+  const applicationModeDescriptions={
+   next_obs_reconciliation:"After saving OBS host/port or credentials in Stream → Connections, the editor requests a one-time OBS stream-state reconciliation when the chatbot runtime is connected. If it is disconnected, no query is scheduled; the saved settings are read on the next Streamer.bot connection or reconnection.",
+   runtime_restart:"Reconnect/restart the chatbot runtime to apply the WebSocket URL or subscription changes.",
+   model_reload:"Load/select the model through Model Manager and confirm model readiness; saving this preference does not load a model.",
+   model_suitability:"Used as the legacy global context target for model search/suitability and compatibility checks. The actual llama.cpp server context is controlled separately in System → Hardware & inference settings.",
+   next_inference:"Takes effect on the next model inference request.",
+   next_event:"Takes effect when the next matching Streamer.bot event or queue operation is processed.",
+   next_message:"Takes effect on the next outbound message; Offline Test Mode continues to suppress public output.",
+   next_proactive_check:"Takes effect on the next proactive-message eligibility check.",
+   next_memory_operation:"Takes effect on the next memory read, write or retention operation.",
+   next_action:"Takes effect before the next allowlisted action is considered or executed.",
+   next_analytics_sample:"Controls collection at the next analytics/inference sample; it does not change existing records."
+  };
+  const applicationModesAllowed=new Set(Object.keys(applicationModeDescriptions));
   const applicationKeys=result.setting_application_groups.flatMap(group=>group.keys);
   const uniqueApplicationKeys=new Set(applicationKeys);
   const applicationModes=result.setting_application_groups.map(group=>group.mode);
   const applicationRestartKeys=result.setting_application_groups.filter(group=>group.mode==="runtime_restart"||group.mode==="model_reload").flatMap(group=>group.keys);
   const applicationRestartKeySet=new Set(applicationRestartKeys);
-  if(!Number.isInteger(result.saved_settings_count)||result.saved_settings_count<0||applicationKeys.length!==result.saved_settings_count||uniqueApplicationKeys.size!==applicationKeys.length||new Set(applicationModes).size!==applicationModes.length||applicationRestartKeys.length!==restartKeys.length||applicationRestartKeySet.size!==applicationRestartKeys.length||restartKeys.some(key=>!applicationRestartKeySet.has(key))||applicationRestartKeys.some(key=>!restartKeySet.has(key))||result.setting_application_groups.some(group=>!applicationModesAllowed.has(group.mode)||!group.description.trim()||!group.keys.length))throw new Error("The configuration overview setting-consumption map is incomplete, contains unsupported timing metadata or duplicates settings. Refresh the overview; do not assume the displayed application timing is complete.");
+  if(!Number.isInteger(result.saved_settings_count)||result.saved_settings_count<0||applicationKeys.length!==result.saved_settings_count||uniqueApplicationKeys.size!==applicationKeys.length||new Set(applicationModes).size!==applicationModes.length||applicationRestartKeys.length!==restartKeys.length||applicationRestartKeySet.size!==applicationRestartKeys.length||restartKeys.some(key=>!applicationRestartKeySet.has(key))||applicationRestartKeys.some(key=>!restartKeySet.has(key))||result.setting_application_groups.some(group=>!applicationModesAllowed.has(group.mode)||group.description!==applicationModeDescriptions[group.mode]||!group.keys.length))throw new Error("The configuration overview setting-consumption map is incomplete, contains non-canonical timing descriptions or duplicates settings. Refresh the overview; do not assume the displayed application timing is complete.");
   configurationOverview=result;
   renderConfigurationOverview();
   announceStatus("configuration-overview-status","Overview refreshed.");
