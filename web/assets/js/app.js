@@ -2195,6 +2195,7 @@ let advancedSettings=[];
 let advancedSettingsSaving=false;
 let advancedSettingsBaselineKnown=false;
 let advancedSettingsRefreshRequest=0;
+let advancedSettingsRefreshInFlight=false;
 const pendingSettingResets=new Set();
 function renderAdvancedSettings(){
  const query=$("advanced-settings-search").value.trim().toLowerCase();
@@ -2366,6 +2367,8 @@ async function refreshConfigurationOverview(){
 }
 $("configuration-overview-refresh").onclick=refreshConfigurationOverview;
 async function refreshAdvancedSettings({allowPending=false}={}){
+ if(advancedSettingsRefreshInFlight)return false;
+ advancedSettingsRefreshInFlight=true;
  const panel=$("system-complete-supported-settings-inventory"),button=$("advanced-settings-refresh");
  if(!allowPending&&pendingAdvancedSettingChanges().length){announceStatus("advanced-settings-status","Refresh paused: save or discard the current unsaved setting edits first. Your edits have been preserved.");return false}
  const requestId=++advancedSettingsRefreshRequest;
@@ -2387,6 +2390,7 @@ async function refreshAdvancedSettings({allowPending=false}={}){
   announceStatus("advanced-settings-status","Settings inventory unavailable: "+error.message+" The previous inventory and pending edits remain available.");$("settings-compatibility").textContent="Compatibility refresh failed: "+error.message+" The previous compatibility report remains displayed.";return false;
  }finally{
   if(requestId===advancedSettingsRefreshRequest){panel?.setAttribute("aria-busy","false");if(button)button.disabled=advancedSettingsSaving}
+  advancedSettingsRefreshInFlight=false;
  }
 }
 $("advanced-settings-refresh").onclick=refreshAdvancedSettings;
