@@ -3750,7 +3750,7 @@ function validateLoadedProfileIdentity(profile,expectedId){
   &&typeof profile.name==="string"&&profile.name.trim()===profile.name
   &&profile.name.length>=1&&profile.name.length<=48
   &&typeof profile.updated_at==="string"
-  &&/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|\\+00:00)$/.test(profile.updated_at)
+  &&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|\+00:00)$/.test(profile.updated_at)
   &&Number.isFinite(Date.parse(profile.updated_at))
   &&(!expectedRevision||profile.updated_at===expectedRevision)
   &&profile.settings&&typeof profile.settings==="object"&&!Array.isArray(profile.settings)
