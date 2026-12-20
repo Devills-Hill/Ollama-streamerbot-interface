@@ -1401,7 +1401,12 @@ $("save-offline-mode").onclick=async()=>{
   const savePromise=api("/api/v1/offline-mode/save",{method:"POST",body:JSON.stringify({enabled:submitted,expected_enabled:savedOfflineMode})});
   saveRequestSubmitted=true;
   const result=await savePromise;
-  if(!result||result.saved!==true||!result.settings||result.settings.offline_mode!==submitted)throw new Error("The server did not confirm the requested Offline Test Mode value.");
+  const applyInfo=result?.apply_info;
+  const applyEntry=applyInfo&&typeof applyInfo==="object"&&!Array.isArray(applyInfo)&&Object.keys(applyInfo).length===1?applyInfo.offline_mode:null;
+  const applyInfoValid=!!applyEntry&&typeof applyEntry==="object"&&!Array.isArray(applyEntry)&&Object.keys(applyEntry).sort().join(",")==="description,mode"&&applyEntry.mode==="next_message"&&typeof applyEntry.description==="string"&&applyEntry.description.trim().length>0&&applyEntry.description===applyEntry.description.trim();
+  const restartServices=result?.restart_dependency_services;
+  const restartServicesValid=!!restartServices&&typeof restartServices==="object"&&!Array.isArray(restartServices)&&Object.keys(restartServices).length===0;
+  if(!result||result.saved!==true||!result.settings||result.settings.offline_mode!==submitted||!applyInfoValid||!Array.isArray(result.restart_required)||result.restart_required.length!==0||!restartServicesValid)throw new Error("The server did not confirm the requested Offline Test Mode value and its exact apply/restart metadata.");
   savedOfflineMode=submitted;
   updateOfflineModeSaveState(submitted?"ENABLED · all outbound chat suppressed":"Disabled · normal live safeguards apply");
   $("notice").textContent=submitted?"Offline test mode enabled. Test events can now run without sending chat.":"Offline test mode disabled. Normal live safeguards apply.";
