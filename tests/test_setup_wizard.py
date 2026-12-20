@@ -75,6 +75,18 @@ class SetupWizardTests(unittest.TestCase):
                 self.assertEqual(twitch["state"], "attention")
                 self.assertFalse(overview["required_ready"])
 
+    def test_invalid_obs_configuration_is_not_reported_as_optional(self):
+        with tempfile.TemporaryDirectory() as directory:
+            overview = build_setup_overview(
+                Path(directory),
+                {"bot_login": "localcastbot", "personality_preset": "Balanced companion"},
+                {"connected": True}, {"connected": True},
+                {"connected": True}, {"status": "ready", "capabilities": {}},
+                obs={"configured": False, "connected": False, "configuration_valid": False},
+            )
+            obs_step = next(item for item in overview["steps"] if item["id"] == "obs")
+            self.assertEqual(obs_step["state"], "attention")
+            self.assertIn("could not be validated", obs_step["detail"])
     def test_setup_overview_includes_safe_offline_event_preview(self):
         with tempfile.TemporaryDirectory() as directory:
             overview = build_setup_overview(
