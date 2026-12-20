@@ -140,6 +140,18 @@ class UsageAnalyticsTests(unittest.TestCase):
             self.assertNotIn("container_memory_current_bytes_max", changes)
             self.assertNotIn("container_memory_percent_reports", changes)
 
+    def test_resource_sampler_records_load_when_cgroup_counters_are_unavailable(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with patch("usage_analytics.os.getloadavg", return_value=(1.25, 0.0, 0.0)), patch(
+                "pathlib.Path.read_text", side_effect=OSError("unavailable")
+            ):
+                from usage_analytics import _resource_sample_changes
+                changes = _resource_sample_changes(root)
+            self.assertEqual(changes["load_average_1m_milli_total"], 1250)
+            self.assertEqual(changes["load_average_1m_reports"], 1)
+            self.assertNotIn("container_memory_current_bytes_max", changes)
+
     def test_resource_sampler_accepts_single_kernel_trailing_newline(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
