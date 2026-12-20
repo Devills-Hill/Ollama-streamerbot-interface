@@ -1936,7 +1936,7 @@ $("save-streamerbot-event-settings").onclick=async()=>{
  if(streamEventSaveBusy)return;
  const button=$("save-streamerbot-event-settings");
  if(savedStreamEventSettings===null||currentStreamEventSettings()===savedStreamEventSettings)return;
- const submitted=currentStreamEventSettings(),snapshot=JSON.parse(submitted);
+ const submitted=currentStreamEventSettings(),snapshot=JSON.parse(submitted),previousSavedSnapshot=savedStreamEventSettings;
  streamEventSaveError="";streamEventSaveBusy=true;updateStreamEventSaveState("Saving event subscriptions and reactions…");
  let saveRequestSubmitted=false;
  try{
@@ -1973,7 +1973,7 @@ $("save-streamerbot-event-settings").onclick=async()=>{
     for(const [id,key] of Object.entries(keys)){if(!settings||typeof settings[key]!=="string")throw new Error("Saved settings did not contain a valid "+key+" value.");canonical[id]=settings[key]}
     savedStreamEventSettings=JSON.stringify(canonical);
     const eventKeys=["stream_events_json","event_response_events_json","event_reaction_guidance_json","event_reaction_cooldowns_json"];savedStreamEventExpectedValues=Object.fromEntries(eventKeys.map(key=>[key,{is_set:Object.prototype.hasOwnProperty.call(settings,key),value:Object.prototype.hasOwnProperty.call(settings,key)?settings[key]:null}]));
-    streamEventSaveError=error.status===409?"Event subscriptions or reaction settings changed in another editor. This stale save was rejected; canonical settings were refreshed and your draft was preserved. Review before retrying.":"Event-settings save response was unconfirmed: "+error.message+" Canonical settings were reloaded. "+(currentStreamEventSettings()===savedStreamEventSettings?"The current editor matches the saved values.":"Your editor draft differs from the saved values and was preserved; review before retrying.");
+    const matches=currentStreamEventSettings()===savedStreamEventSettings;const previous=JSON.parse(previousSavedSnapshot);const changed=Object.keys(canonical).filter(key=>canonical[key]!==previous[key]);const applyNotes=[];if(changed.includes("stream-events-json"))applyNotes.push("Confirmed saved event subscriptions take effect after the Streamer.bot runtime reconnects.");if(changed.some(key=>["event-response-events-json","event-reaction-guidance-json","event-reaction-cooldowns-json"].includes(key)))applyNotes.push("Confirmed saved reaction choices, instructions and cooldowns take effect on the next matching event.");streamEventSaveError=error.status===409?"Event subscriptions or reaction settings changed in another editor. This stale save was rejected; canonical settings were refreshed and your draft was preserved. Review before retrying.":"Event-settings save response was unconfirmed: "+error.message+" Canonical settings were reloaded. "+(matches?"Read-back confirms the submitted values are saved. "+applyNotes.join(" "):"Your editor draft differs from the saved values and was preserved; review before retrying.");
    }catch(readError){savedStreamEventSettings=null;streamEventSaveError="Event-settings save outcome is unknown: "+error.message+" Settings read-back failed: "+readError.message+" Your draft was preserved; refresh saved settings before retrying."}
   }else streamEventSaveError="Event settings were not submitted: "+error.message+" The previous saved baseline and editor draft were retained.";
  }
@@ -1983,7 +1983,7 @@ $("save-stream-behaviour").onclick=async()=>{
  if(streamBehaviourSaveBusy)return;
  if(savedStreamBehaviourSettings===null||currentStreamBehaviourSettings()===savedStreamBehaviourSettings)return;
  const button=$("save-stream-behaviour");
- const submitted=currentStreamBehaviourSettings(),snapshot=JSON.parse(submitted);
+ const submitted=currentStreamBehaviourSettings(),snapshot=JSON.parse(submitted),previousSavedSnapshot=savedStreamBehaviourSettings;
  const bounds=[
   ["event_dedup_window_seconds",1,3600],["stream_memory_max_topics",1,50],
   ["proactive_quiet_period_seconds",60,86400],["proactive_cooldown_seconds",60,86400],
@@ -2022,7 +2022,7 @@ $("save-stream-behaviour").onclick=async()=>{
     for(const [key,validate] of Object.entries(validators)){if(!settings||!Object.prototype.hasOwnProperty.call(settings,key)||!validate(settings[key]))throw new Error("Saved settings did not contain a valid "+key+" value.");canonical[key]=settings[key]}
     savedStreamBehaviourSettings=JSON.stringify(canonical);
     const behaviourKeys=Object.keys(validators);savedStreamBehaviourExpectedValues=Object.fromEntries(behaviourKeys.map(key=>[key,{is_set:Object.prototype.hasOwnProperty.call(settings,key),value:Object.prototype.hasOwnProperty.call(settings,key)?settings[key]:null}]));
-    streamBehaviourSaveError=error.status===409?"Stream safeguards or proactive limits changed in another editor. This stale save was rejected; canonical settings were refreshed and your draft was preserved. Review before retrying.":"Stream-behaviour save response was unconfirmed: "+error.message+" Canonical settings were reloaded. "+(currentStreamBehaviourSettings()===savedStreamBehaviourSettings?"The current editor matches the saved values.":"Your editor draft differs from the saved values and was preserved; review before retrying.");
+    const matches=currentStreamBehaviourSettings()===savedStreamBehaviourSettings;const previous=JSON.parse(previousSavedSnapshot);const changed=Object.keys(canonical).filter(key=>canonical[key]!==previous[key]);const applyNotes=[];if(changed.some(key=>["deduplicate_events","event_dedup_window_seconds","stream_memory_max_topics"].includes(key)))applyNotes.push("Confirmed saved event-deduplication and temporary-topic limits take effect when the next matching event or queue operation is processed.");if(changed.some(key=>["proactive_quiet_period_seconds","proactive_cooldown_seconds","proactive_max_per_hour"].includes(key)))applyNotes.push("Confirmed saved proactive limits take effect at the next proactive-message eligibility check.");streamBehaviourSaveError=error.status===409?"Stream safeguards or proactive limits changed in another editor. This stale save was rejected; canonical settings were refreshed and your draft was preserved. Review before retrying.":"Stream-behaviour save response was unconfirmed: "+error.message+" Canonical settings were reloaded. "+(matches?"Read-back confirms the submitted values are saved. "+applyNotes.join(" "):"Your editor draft differs from the saved values and was preserved; review before retrying.");
    }catch(readError){savedStreamBehaviourSettings=null;streamBehaviourSaveError="Stream-behaviour save outcome is unknown: "+error.message+" Settings read-back failed: "+readError.message+" Your draft was preserved; refresh saved settings before retrying."}
   }else streamBehaviourSaveError="Stream behaviour settings were not submitted: "+error.message+" The previous saved baseline and editor draft were retained.";
  }
