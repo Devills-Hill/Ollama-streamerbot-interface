@@ -513,7 +513,7 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn('id="hardware-gpu-telemetry-status" class="muted" role="status" aria-live="off" aria-atomic="true"', self.index_html)
         self.assertIn('aria-describedby="hardware-mode-help"', self.index_html)
         self.assertIn('CUDA GPU offload (no supported GPU detected)', self.app_js)
-        self.assertIn('Choose Manual to edit these settings.', self.app_js)
+        self.assertIn('Choose Manual only when you want to manage those values yourself.', self.index_html)
         self.assertIn('(disabled in Streamer.bot)', self.app_js)
         self.assertIn('This action is disabled in Streamer.bot. Enable it there before using it.', self.app_js)
 
