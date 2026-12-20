@@ -1,4 +1,7 @@
 ## December 20, 2026
+- Improved the direct GGUF URL editor's contextual help. The URL input now references the same persistent help as its action button, and the guidance distinguishes a direct file URL from a repository/folder page, recommends trusted sources and licence/provenance review, clarifies persistent model-volume storage and states that downloading does not select or load a model. Static markup review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
+## December 20, 2026
 - Hardened direct-URL GGUF download outcome handling. The Model Manager now records submission before awaiting the download-url acknowledgement; uncertain/lost responses trigger canonical download-state read-back, update the visible worker state when available and warn operators to inspect status before retrying. Definite pre-submission failures remain clearly distinguished. Model Manager script cache key advanced to `20261220-132`. Static source-flow review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
 
 ## December 20, 2026
