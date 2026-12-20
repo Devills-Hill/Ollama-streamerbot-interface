@@ -836,7 +836,7 @@ test_connection_and_runtime_settings_are_validated (test_webapp.WebSettingsTests
 test_corrupt_settings_cannot_be_overwritten_by_partial_update (test_webapp.WebSettingsTests.test_corrupt_settings_cannot_be_overwritten_by_partial_update) ... ok
 test_empty_bot_login_is_valid_unconfigured_state (test_webapp.WebSettingsTests.test_empty_bot_login_is_valid_unconfigured_state) ... ok
 test_event_deduplication_settings_are_validated (test_webapp.WebSettingsTests.test_event_deduplication_settings_are_validated) ... ok
-test_generated_token_is_written_with_newline_and_private_permissions (test_webapp.WebSettingsTests.test_generated_token_is_written_with_newline_and_private_permissions) ... First-run web UI token (shown once): kDSZ7SjRRU4pZKBA3SfdapQRJ3JyVJBqkhMum1_fhxjijUQt
+test_generated_token_is_written_with_newline_and_private_permissions (test_webapp.WebSettingsTests.test_generated_token_is_written_with_newline_and_private_permissions) ... First-run web UI token (shown once): NUzUGa4QY9qzTHXPvpYg8ZVPDoICSvElqJ8pGn-14i8NswIM
 ok
 test_guarded_action_settings_are_allowlisted_but_secrets_are_not (test_webapp.WebSettingsTests.test_guarded_action_settings_are_allowlisted_but_secrets_are_not) ... ok
 test_invalid_persisted_values_are_ignored_individually (test_webapp.WebSettingsTests.test_invalid_persisted_values_are_ignored_individually) ... Ignoring invalid stored setting: temperature
@@ -869,6 +869,6 @@ test_owner_note_edit_preserves_automatic_command_measurement_history (test_webap
 test_viewer_memory_api_rejects_sensitive_notes_and_non_numeric_ids (test_webapp.WebViewerMemoryTests.test_viewer_memory_api_rejects_sensitive_notes_and_non_numeric_ids) ... ok
 
 ----------------------------------------------------------------------
-Ran 859 tests in 97.051s
+Ran 859 tests in 97.216s
 
 OK
