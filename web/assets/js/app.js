@@ -4553,10 +4553,12 @@ async function refreshBackupSchedule({discard=false}={}){
  const baselineBefore=JSON.stringify(backupScheduleBaseline);
  if(backupScheduleDirty()&&!discard){
   backupScheduleConfirmingRefresh=true;renderBackupScheduleState();
-  let confirmed=false;
+  let confirmed=false,confirmationError=null;
   try{confirmed=await window.LocalCastUI.confirmAction("Discard unsaved automatic-backup schedule changes and reload the saved schedule?")}
+  catch(error){confirmationError=error}
   finally{backupScheduleConfirmingRefresh=false;renderBackupScheduleState()}
-  if(!confirmed)return;
+  if(confirmationError){renderBackupScheduleState("Schedule refresh confirmation failed: "+confirmationError.message+" Your current draft was preserved; retry refresh when ready.");return false}
+  if(!confirmed)return false;
  }
  if(requestId!==backupScheduleRefreshRequest)return;
  if(before!==JSON.stringify(readBackupScheduleEditor())||baselineBefore!==JSON.stringify(backupScheduleBaseline)){
