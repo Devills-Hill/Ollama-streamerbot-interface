@@ -3071,15 +3071,17 @@ let profileTemplatesRefreshInFlight=false;
 async function refreshProfileTemplates(){
  if(profileTemplatesRefreshInFlight||profileOperationBusy||profileRefreshBusy)return false;
  profileTemplatesRefreshInFlight=true;
+ renderProfileEditorState();
  try{
   const result=await api("/api/v1/profiles/templates");if(!result||!Array.isArray(result.templates)||result.templates.some(item=>!item||typeof item.name!=="string"||typeof item.description!=="string"))throw new Error("The profile-template response has an invalid shape.");
   const select=$("profile-template"),previous=select.value,fragment=document.createDocumentFragment(),empty=document.createElement("option");empty.value="";empty.textContent=result.templates.length?"Choose a starting profile":"No built-in templates are currently available";fragment.appendChild(empty);
   result.templates.forEach(item=>{const option=document.createElement("option");option.value=item.name;option.textContent=item.name+" — "+item.description;fragment.appendChild(option)});
   select.replaceChildren(fragment);if(result.templates.some(item=>item.name===previous))select.value=previous;renderProfilesEmptyState(Math.max(0,$("profile-select").options.length-1));renderProfileEditorState();
  }catch(error){announceStatus("profiles-status","Could not refresh profile templates: "+error.message+" The previous template list remains displayed.");renderProfileEditorState();return false}
- finally{profileTemplatesRefreshInFlight=false}
+ finally{profileTemplatesRefreshInFlight=false;renderProfileEditorState()}
 }
 $("profile-create-template").onclick=async()=>{
+ if(profileTemplatesRefreshInFlight||profileOperationBusy||profileRefreshBusy){announceStatus("profiles-status","Wait for profile refresh activity to finish before creating a template profile.");return}
  const name=$("profile-template").value;if(!name){announceStatus("profiles-status","Choose a built-in template first.");return}
  if(profileEditorDirty()&&!await confirmProfileEditorDiscard("Create a profile from this template"))return;
  setProfileOperationBusy(true);
@@ -3633,7 +3635,8 @@ function renderProfileEditorState(){
  $("profile-export").disabled=profileOperationBusy||profileRefreshBusy||!$("profile-select").value;
  $("profile-import").disabled=profileOperationBusy||profileRefreshBusy||!$("profile-json").value.trim();
  const hasProfileTemplates=$("profile-template").options.length>1;
- $("profile-create-template").disabled=profileOperationBusy||profileRefreshBusy||!hasProfileTemplates;
+ $("profile-template").disabled=profileOperationBusy||profileRefreshBusy||profileTemplatesRefreshInFlight;
+ $("profile-create-template").disabled=profileOperationBusy||profileRefreshBusy||profileTemplatesRefreshInFlight||!hasProfileTemplates;
  $("profile-create-template").title=hasProfileTemplates?"Create a saved profile from the selected built-in template. This does not apply the profile.":"No built-in templates are currently available; save current settings as a new profile or import profile JSON instead.";
  $("profiles-edit-state").textContent=!profileEditorHasLoaded&&!$("profile-select").value
   ?"New profile draft. Save current settings as a new profile or import the JSON draft to create a saved profile."
