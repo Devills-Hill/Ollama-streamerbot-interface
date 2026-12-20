@@ -1160,6 +1160,8 @@ Done when every workspace follows the same documented hierarchy, controls are un
 
 ### Work package F — responsive layout implementation
 
+| Live dashboard activity feed | Responsive implementation — December 20, 2026 | Source review found activity rows kept timestamps on one line and did not allow the event/chat summary to shrink or wrap. Long viewer names or event text could force a narrow dashboard card wider than its grid. Activity summaries now wrap at arbitrary long tokens; timestamps can wrap within a bounded desktop column and use full width beneath the summary on phone layouts. Device/browser acceptance remains deferred. |
+
 | Shared confirmation dialogs | Responsive implementation — December 20, 2026 | Source audit found the shared native confirmation dialog constrained only by viewport width. Long confirmation copy could make the dialog exceed a short viewport, leaving its actions outside the visible area. Added a viewport-relative maximum height, vertical internal scrolling and scroll containment so the confirmation surface and its actions remain reachable on short screens. Device/browser acceptance remains deferred. |
 
 Scope: desktop, tablet and phone layout corrections across all workspaces.
