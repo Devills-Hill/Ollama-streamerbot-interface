@@ -4646,6 +4646,15 @@ async function refreshRestoredApplicationState(){
  const failed=tasks.filter((task,index)=>results[index].status==="rejected"||results[index].value===false).map(([label])=>label);
  return {refreshed:tasks.length-failed.length,failed};
 }
+function isValidBackupCreationResponse(backup){
+ return Boolean(backup&&typeof backup==="object"&&!Array.isArray(backup)
+  &&Object.keys(backup).sort().join(",")==="created_at,file_count,filename,includes_models,scope,size_bytes"
+  &&typeof backup.filename==="string"&&/^nr5-data-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}\\.tar\\.gz$/.test(backup.filename)
+  &&isValidBackupTimestamp(backup.created_at)
+  &&Number.isSafeInteger(backup.size_bytes)&&backup.size_bytes>0
+  &&Number.isSafeInteger(backup.file_count)&&backup.file_count>=0
+  &&backup.scope==="application-data-only"&&backup.includes_models===false);
+}
 function isValidBackupTimestamp(value){
  if(typeof value!=="string"||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|\+00:00)$/.test(value))return false;
  const timestamp=Date.parse(value);
@@ -4868,7 +4877,7 @@ $("backup-create").onclick=async()=>{
   const createPromise=api("/api/v1/backups",{method:"POST",body:"{}"});
   requestSubmitted=true;
   const result=await createPromise;
-  if(!result?.backup||typeof result.backup.filename!=="string"||!result.backup.filename)throw new Error("The server did not confirm the verified backup filename.");
+  if(!isValidBackupCreationResponse(result?.backup))throw new Error("The server did not confirm a complete, verified application-data backup record.");
   const inventoryRefreshed=await refreshBackups({afterMutation:true});
   announceStatus("backup-status","Backup creation confirmed: "+result.backup.filename+". "+(inventoryRefreshed?"The verified-backup inventory is current.":"The backup was confirmed, but the inventory could not be refreshed; refresh before inspecting or relying on it."));
  }catch(error){
