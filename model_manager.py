@@ -617,9 +617,20 @@ def list_stale_partial_downloads(models_dir: str | Path, *,
             info = candidate.stat(follow_symlinks=False)
             if info.st_mtime > cutoff or info.st_size < 4:
                 continue
-            with candidate.open("rb") as handle:
-                if handle.read(4) != b"GGUF":
+            # Pin the inspected inode: a path replacement between stat() and
+            # open() must not redirect this read to a FIFO or symlink.
+            flags = (os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+                     | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0))
+            descriptor = os.open(candidate, flags)
+            try:
+                opened = os.fstat(descriptor)
+                if not stat.S_ISREG(opened.st_mode) or opened.st_size < 4:
                     continue
+                if os.read(descriptor, 4) != b"GGUF":
+                    continue
+                info = opened
+            finally:
+                os.close(descriptor)
             results.append({
                 "path": relative.as_posix(), "size_bytes": info.st_size,
                 "modified_at": int(info.st_mtime),
