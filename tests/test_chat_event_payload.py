@@ -28,7 +28,18 @@ def test_parses_object_message_and_embedded_reply():
 
 
 def test_rejects_invalid_message_and_user_shapes():
-    with pytest.raises(TypeError):
-        parse_chat_event_payload({"message": 42})
-    with pytest.raises(TypeError):
-        parse_chat_event_payload({"message": "hi", "user": "not-an-object"})
+    for value in (0, False, [], ()):
+        with pytest.raises(TypeError):
+            parse_chat_event_payload({"message": value})
+    for value in ("", 0, False, []):
+        with pytest.raises(TypeError):
+            parse_chat_event_payload({"message": "hi", "user": value})
+
+
+def test_missing_and_null_fields_keep_empty_defaults():
+    assert parse_chat_event_payload({}) == ("", {}, "", "Viewer", {})
+    assert parse_chat_event_payload({"message": None, "user": None}) == ("", {}, "", "Viewer", {})
+
+
+def test_empty_string_message_is_valid_and_does_not_hide_top_level_text():
+    assert parse_chat_event_payload({"message": "", "text": " top "})[0] == "top"
