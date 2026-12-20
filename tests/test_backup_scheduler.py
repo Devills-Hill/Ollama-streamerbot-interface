@@ -31,6 +31,24 @@ class BackupSchedulerTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "must include a timezone"):
                 read_backup_schedule(root)
 
+    def test_scheduler_rejects_tzinfo_without_utc_offset(self):
+        class MissingOffset:
+            def utcoffset(self, dt):
+                return None
+
+            def dst(self, dt):
+                return None
+
+            def tzname(self, dt):
+                return "missing-offset"
+
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaisesRegex(ValueError, "timezone-aware"):
+                run_scheduled_backup_if_due(
+                    Path(directory),
+                    now=datetime(2026, 12, 20, 12, 0, tzinfo=MissingOffset()),
+                )
+
     def test_opt_in_schedule_waits_for_interval_then_creates_backup(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
