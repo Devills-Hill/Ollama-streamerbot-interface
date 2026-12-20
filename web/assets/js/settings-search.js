@@ -21,7 +21,7 @@ window.LocalCastSettingsSearch={init:function({activateTab,activateWorkspacePane
   const query=input.value.trim();root.replaceChildren();items=[];activeIndex=-1;input.removeAttribute("aria-activedescendant");if(status)status.textContent="";
   root.hidden=!query;input.setAttribute("aria-expanded",String(Boolean(query)));
   if(!query)return;
-  const normalise=value=>String(value||"").normalize("NFKC").toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();
+  const normalise=value=>String(value||"").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();
   const terms=normalise(query).split(/\s+/).filter(Boolean);
   if(!terms.length){close();return}
   const score=value=>{
