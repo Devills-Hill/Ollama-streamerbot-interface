@@ -1521,9 +1521,15 @@ $("viewer-record-select").addEventListener("change",async()=>{
  if(viewerDiscardConfirming)return;
  if(updateViewerEditorState()){
   viewerDiscardConfirming=true;updateViewerEditorState();
-  let confirmed=false;
+  let confirmed=false,confirmationError=null;
   try{confirmed=await window.LocalCastUI.confirmAction("Load another viewer profile and discard the unsaved edits?")}
+  catch(error){confirmationError=error}
   finally{viewerDiscardConfirming=false;updateViewerEditorState()}
+  if(confirmationError){
+   if(selectionRequest===viewerSelectionRequest&&$("viewer-record-select").value===id)$("viewer-record-select").value=selectedViewerId;
+   announceStatus("viewer-editor-status","Viewer profile switch cancelled because discard confirmation failed: "+confirmationError.message+" Your current entries were preserved; retry when confirmation is available.");
+   return;
+  }
   if(!confirmed){
    if(selectionRequest===viewerSelectionRequest&&$("viewer-record-select").value===id)$("viewer-record-select").value=selectedViewerId;
    return;
@@ -1546,9 +1552,11 @@ async function refreshViewers({discard=false,preserveDraft=false,afterDelete=fal
  const editorSnapshot=currentViewerEditorState(),selectedViewerId=$("viewer-record-select").value;
  if(!preserveDraft&&updateViewerEditorState()&&!discard){
   viewerDiscardConfirming=true;updateViewerEditorState();
-  let confirmed=false;
+  let confirmed=false,confirmationError=null;
   try{confirmed=await window.LocalCastUI.confirmAction("Refresh the saved viewer list and discard unsaved edits in the viewer editor?")}
+  catch(error){confirmationError=error}
   finally{viewerDiscardConfirming=false;updateViewerEditorState()}
+  if(confirmationError){announceStatus("viewer-list-status","Viewer refresh cancelled because discard confirmation failed: "+confirmationError.message+" Your current editor entries were preserved; retry when confirmation is available.");return false}
   if(!confirmed)return false;
   if(currentViewerEditorState()!==editorSnapshot||$("viewer-record-select").value!==selectedViewerId){
    announceStatus("viewer-editor-status","Viewer refresh cancelled because the editor or selected profile changed while discard confirmation was open. Your current entries were preserved.");
