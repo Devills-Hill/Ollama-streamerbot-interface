@@ -1,6 +1,7 @@
 """Anonymous chat-pace aggregation shared by the headless runtime."""
 from __future__ import annotations
 
+import math
 from collections import deque
 from typing import Iterable
 
@@ -8,15 +9,48 @@ from typing import Iterable
 CHAT_RHYTHM_WINDOW_SECONDS = 300
 
 
+def _finite_timestamp(value: object, label: str) -> float:
+    if isinstance(value, bool):
+        raise ValueError(f"{label} must be a finite timestamp.")
+    try:
+        result = float(value)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"{label} must be a finite timestamp.") from exc
+    if not math.isfinite(result):
+        raise ValueError(f"{label} must be a finite timestamp.")
+    return result
+
+
+def _recent_timestamps(values: Iterable[float], current: float) -> list[float]:
+    recent = []
+    for value in values:
+        stamp = _finite_timestamp(value, "Activity timestamp")
+        age = current - stamp
+        if 0 <= age <= CHAT_RHYTHM_WINDOW_SECONDS:
+            recent.append(stamp)
+    return recent
+
+
 def append_activity_timestamp(
     timestamps: deque[float], stamp: float,
     window_seconds: float = CHAT_RHYTHM_WINDOW_SECONDS,
 ) -> None:
     """Append one anonymous timestamp and prune entries outside the rolling window."""
-    timestamps.append(float(stamp))
-    cutoff = float(stamp) - max(0.0, float(window_seconds))
-    while timestamps and timestamps[0] < cutoff:
-        timestamps.popleft()
+    current = _finite_timestamp(stamp, "Activity timestamp")
+    window = _finite_timestamp(window_seconds, "Window duration")
+    if window < 0:
+        raise ValueError("Window duration cannot be negative.")
+    # A delayed event must not move the pruning boundary backwards.
+    latest = max((current, *timestamps)) if timestamps else current
+    timestamps.append(current)
+    cutoff = latest - window
+    retained = [
+        _finite_timestamp(item, "Stored activity timestamp")
+        for item in timestamps
+        if _finite_timestamp(item, "Stored activity timestamp") >= cutoff
+    ]
+    timestamps.clear()
+    timestamps.extend(retained)
 
 
 def build_chat_rhythm_snapshot(
@@ -25,9 +59,9 @@ def build_chat_rhythm_snapshot(
     now: float,
 ) -> dict[str, int | str | bool]:
     """Summarise activity windows without retaining message content or identities."""
-    current = float(now)
-    recent = [float(stamp) for stamp in activity_timestamps if 0 <= current - float(stamp) <= 300]
-    replies = [float(stamp) for stamp in reply_timestamps if 0 <= current - float(stamp) <= 300]
+    current = _finite_timestamp(now, "Snapshot time")
+    recent = _recent_timestamps(activity_timestamps, current)
+    replies = _recent_timestamps(reply_timestamps, current)
     last_minute = sum(current - stamp <= 60 for stamp in recent)
     last_twenty = sum(current - stamp <= 20 for stamp in recent)
     last_five = len(recent)
