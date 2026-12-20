@@ -925,3 +925,8 @@ Do not equate transport receipt with successful end-to-end response. Record sepa
 The default automated suite must be offline and side-effect-contained. It must not contact Twitch, send public chat messages, trigger real Streamer.bot actions, change OBS scenes, download models, alter GPU assignments, access production data volumes or deploy containers. Live tests require a dedicated test profile, explicit endpoint configuration, harmless allowlisted actions and an operator-initiated command. Secrets must be injected through the local environment and redacted from all reports.
 
 No GitHub Actions or other hosted CI workflow is used. Developers run the checks locally and record the results against the exact commit. The runner is source-added but must not be described as passing until it is executed in a suitable developer environment.
+
+
+### Copy/paste-sized failure reports
+
+After each run, `run-tests.sh` keeps the complete `failures.txt` and also creates ordered files named `failures-part-001-of-NNN.txt`. Each part is at most 8,000 characters including its header, so it can be pasted into a chat without sending the entire potentially large failure log at once. Start by sharing `summary.txt` and `failure-parts-index.txt`, then paste every part in numeric order, one part per message. Do not skip parts. The ZIP archive includes the original complete log, all chunks and the index. Successful runs with no failures produce an empty `failures.txt` and no chunk files.
