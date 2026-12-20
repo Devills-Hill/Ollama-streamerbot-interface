@@ -1,3 +1,4 @@
+- Reject GPU telemetry when reported VRAM usage exceeds reported capacity, including the zero-capacity case; zero/zero remains valid. Dashboard live cache key `20261220-86`; static source review only.
 - Normalize settings-search text with locale-independent Unicode lowercase after NFKC normalization, avoiding browser-locale-dependent query matches. Settings-search cache key `20261220-86`; static source review only.
 - Give the settings-search listbox a dedicated single-column, bounded-scroll layout instead of inheriting the generic responsive multi-column `.grid`; add clear hover/active selection, readable context and 44px minimum result targets. Stylesheet cache `20261220-138`; static source review only.
 - Include dynamically rendered settings-search `role=option` results in the forced-colors focus-visible rule, preserving a system-colour outline for keyboard focus in high-contrast mode. Stylesheet cache `20261220-137`; static CSS/markup review only.
