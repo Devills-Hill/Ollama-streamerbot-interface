@@ -3334,7 +3334,7 @@ function validateCharacterExportDocument(document){
  if(Object.keys(profile).sort().join(",")!=="backstory,boundaries,catchphrases,description,dislikes,examples,interests,likes,name,short_description,voice_style,vocabulary"||Object.entries(textLimits).some(([key,limit])=>typeof profile[key]!=="string"||length(profile[key])>limit)||!profile.name.trim())throw new Error("The exported character profile has incomplete or invalid text fields.");
  for(const [key,[maximum,itemLimit]] of Object.entries(listLimits)){
   const values=profile[key];if(!Array.isArray(values)||values.length>maximum)throw new Error("The exported character profile contains an invalid "+key+" list.");
-  const normalized=new Set();for(const value of values){if(typeof value!=="string"||!value.trim()||length(value.trim())>itemLimit||value!==" ".trim()+value.trim().replace(/\\s+/g," "))throw new Error("The exported character profile contains an invalid "+key+" entry.");const canonical=value.trim().replace(/\\s+/g," ");if(normalized.has(canonical))throw new Error("The exported character profile contains duplicate "+key+" entries.");normalized.add(canonical)}
+  const normalized=new Set();for(const value of values){if(typeof value!=="string"||!value.trim()||length(value.trim())>itemLimit||value!==value.trim().replace(/\s+/g," "))throw new Error("The exported character profile contains an invalid "+key+" entry.");const canonical=value.trim().replace(/\s+/g," ");if(normalized.has(canonical))throw new Error("The exported character profile contains duplicate "+key+" entries.");normalized.add(canonical)}
  }
  if(!Array.isArray(profile.examples)||profile.examples.length>5||profile.examples.some(item=>!item||typeof item!=="object"||Array.isArray(item)||Object.keys(item).sort().join(",")!=="character,user"||typeof item.user!=="string"||!item.user.trim()||length(item.user)>500||typeof item.character!=="string"||!item.character.trim()||length(item.character)>800))throw new Error("The exported character profile contains invalid example conversations.");
  return document;
@@ -3925,7 +3925,7 @@ let profileRevisions=new Map();
 let profileEditorSelectedId="";
 $("profile-load").onclick=()=>loadSelectedProfile();
 function validateCreatedProfileIdentity(profile,expectedName){
- const normalizedName=typeof expectedName==="string"?expectedName.trim().replace(/\\s+/g," "):"";
+ const normalizedName=typeof expectedName==="string"?expectedName.trim().replace(/\s+/g," "):"";
  return Boolean(profile&&typeof profile==="object"&&!Array.isArray(profile)
   &&typeof profile.id==="string"&&/^[a-f0-9]{12}$/.test(profile.id)
   &&typeof profile.name==="string"&&profile.name===normalizedName
