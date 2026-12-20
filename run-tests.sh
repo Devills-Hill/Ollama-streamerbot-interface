@@ -127,15 +127,15 @@ STATIC_STATUS=0
     while IFS= read -r -d '' js_file; do
       JS_COUNT=$((JS_COUNT + 1))
       if node --check "$js_file"; then
-        printf 'PASS  %s\\n' "$js_file"
+        printf 'PASS  %s\n' "$js_file"
       else
         status=$?
-        printf 'FAIL  %s (exit %s)\\n' "$js_file" "$status"
-        printf 'JavaScript syntax check failed: %s (exit %s)\\n' "$js_file" "$status" >> "$FAILURES"
+        printf 'FAIL  %s (exit %s)\n' "$js_file" "$status"
+        printf 'JavaScript syntax check failed: %s (exit %s)\n' "$js_file" "$status" >> "$FAILURES"
         STATIC_STATUS=1
       fi
     done < <(find web -type f -name '*.js' -print0 | sort -z)
-    printf 'JavaScript files checked: %s\\n' "$JS_COUNT"
+    printf 'JavaScript files checked: %s\n' "$JS_COUNT"
   else
     echo "SKIP  JavaScript syntax checks (Node.js is not installed)"
   fi
@@ -148,7 +148,7 @@ STATIC_STATUS=0
   else
     status=$?
     echo "FAIL  Python compile checks (exit $status)"
-    printf 'Python compile checks failed (exit %s).\\n' "$status" >> "$FAILURES"
+    printf 'Python compile checks failed (exit %s).\n' "$status" >> "$FAILURES"
     STATIC_STATUS=1
   fi
 } > "$SHELL_LOG" 2>&1
