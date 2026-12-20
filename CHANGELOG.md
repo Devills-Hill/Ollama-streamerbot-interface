@@ -1,3 +1,4 @@
+- Validate downloaded GGUF inventory entries and saved selection identities; reject malformed, whitespace-padded and duplicate file paths while preserving the previous picker state. Cache key `20261220-141`; static source review only.
 - Validate the complete model repository search inventory before replacing results; reject malformed, whitespace-padded or duplicate repository identities instead of silently filtering them. Preserve the previous result/inspection state on invalid responses. Cache key `20261220-140`; static source review only.
 - Add contextual title guidance to the shared confirmation dialog's Continue action, complementing the existing Cancel explanation. Static markup review only.
 - Include the Advanced viewer-deletion target in shared unsaved-editor tracking so navigation and browser-unload warnings protect the destructive-action draft; remove the duplicate Basic-mode special case. Cache key `20261220-256`; static source review only.
