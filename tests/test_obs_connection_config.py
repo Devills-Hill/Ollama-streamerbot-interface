@@ -22,9 +22,10 @@ class ObsConnectionConfigTests(unittest.TestCase):
                     obs_connection_config({"obs_websocket_host": "127.0.0.1", "obs_websocket_port": port}, Path(directory))
 
     def test_rejects_non_text_host_values(self):
-        with tempfile.TemporaryDirectory() as directory:
-            with self.assertRaisesRegex(ValueError, "host must be text"):
-                obs_connection_config({"obs_websocket_host": 1234}, Path(directory))
+        for host in (1234, False):
+            with self.subTest(host=host), tempfile.TemporaryDirectory() as directory:
+                with self.assertRaisesRegex(ValueError, "host must be text"):
+                    obs_connection_config({"obs_websocket_host": host}, Path(directory))
 
     def test_rejects_invalid_host_when_endpoint_is_configured(self):
         with tempfile.TemporaryDirectory() as directory:
