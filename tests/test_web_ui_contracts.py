@@ -541,11 +541,11 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn("function renderSubscriptions(){", self.event_subscriptions_js)
         self.assertNotIn("status.textContent=", self.event_subscriptions_js)
 
-if __name__ == "__main__":
-    unittest.main()
-
 
     def test_every_catalog_event_gets_source_and_event_specific_suggested_guidance(self):
         self.assertIn('For this "+category+" event ("+readable+")', self.html)
         self.assertIn('For this "+category+" event ("+readable+"), infer its purpose only from the event name and payload', self.html)
         self.assertIn('const suggestedGuidance=window.LocalCastEventGuidance.describeEventReaction(source,name)', self.html)
+
+if __name__ == "__main__":
+    unittest.main()
