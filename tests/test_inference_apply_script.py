@@ -4,6 +4,16 @@ from pathlib import Path
 
 
 class InferenceApplyScriptTests(unittest.TestCase):
+    def test_override_publication_is_atomic_and_durable(self):
+        script = (Path(__file__).resolve().parents[1] / "docker-apply-inference.sh").read_text(encoding="utf-8")
+        writer = script.split("write_inference_override() {", 1)[1].split("\n}", 1)[0]
+        self.assertIn("tempfile.mkstemp", writer)
+        self.assertIn("os.fsync(output.fileno())", writer)
+        self.assertIn("os.replace(temporary, target)", writer)
+        self.assertIn("os.fsync(directory_fd)", writer)
+        self.assertIn("os.chmod(temporary, 0o600)", writer)
+        self.assertIn("os.unlink(temporary)", writer)
+
     def test_success_and_rollback_markers_persist_parallel_argument(self):
         script = (Path(__file__).resolve().parents[1] / "docker-apply-inference.sh").read_text(encoding="utf-8")
         expected = '"parallel": int(sys.argv[6])'
