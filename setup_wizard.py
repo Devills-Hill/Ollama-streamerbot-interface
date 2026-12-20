@@ -71,6 +71,11 @@ def mark_setup_complete(data_dir: Path) -> dict:
             os.fsync(handle.fileno())
         os.replace(temporary, path)
     except Exception:
+        if fd >= 0:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
         try:
             os.unlink(temporary)
         except OSError:
