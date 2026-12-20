@@ -1919,3 +1919,6 @@ Done when each user outcome can be followed end-to-end through existing canonica
 
 
 > December 20, 2026 V1.2 automatic-backup schedule confirmation single-flight: the refresh entry guard now rejects calls while a discard-confirmation dialog is already active, in addition to existing load/save guards. This prevents repeated programmatic or rapid UI refresh invocations from opening overlapping confirmation dialogs and superseding one another's refresh generations. Existing editor/baseline snapshots and post-confirmation stale-state checks remain unchanged. Advanced app.js cache key to `20261220-185`. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
+
+> December 20, 2026 V1.2 OBS settings discard-confirmation concurrency: added a dedicated confirmation-in-progress guard. Refresh calls now reject overlap before opening another discard dialog, and OBS editor/action controls are locked for the duration of confirmation; controls are restored in `finally` on approval, cancellation or dialog failure. Existing editor/baseline snapshot revalidation and operation lock remain intact. Advanced app.js cache key to `20261220-186`. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
