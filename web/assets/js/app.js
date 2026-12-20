@@ -3629,7 +3629,24 @@ function renderProfileEditorState(){
 function acceptProfileEditorState(){profileEditorBaseline=profileEditorValue();profileEditorHasLoaded=true;renderProfileEditorState()}
 async function confirmProfileEditorDiscard(action){
  if(!profileEditorDirty())return true;
- return await window.LocalCastUI.confirmAction(action+"? This will discard the unsaved profile name/JSON draft.");
+ if(profileOperationBusy){announceStatus("profiles-status","A saved-profile operation is already in progress. Wait for it to finish before confirming this action.");return false}
+ const requestedEditorSnapshot=profileEditorValue();
+ const requestedSelectedId=profileEditorSelectedId;
+ const requestedSelection=$("profile-select").value;
+ setProfileOperationBusy(true);
+ let confirmed=false;
+ try{
+  confirmed=await window.LocalCastUI.confirmAction(action+"? This will discard the unsaved profile name/JSON draft.");
+  if(!confirmed)return false;
+  if(profileEditorValue()!==requestedEditorSnapshot||profileEditorSelectedId!==requestedSelectedId||$("profile-select").value!==requestedSelection){
+   announceStatus("profiles-status","The profile editor or selection changed while discard confirmation was open. The action was cancelled and your current draft was preserved.");
+   return false;
+  }
+  return true;
+ }catch(error){
+  announceStatus("profiles-status","The action was cancelled because discard confirmation could not be completed: "+error.message+". Your current draft was preserved.");
+  return false;
+ }finally{setProfileOperationBusy(false)}
 }
 function setProfileOperationBusy(value){profileOperationBusy=Boolean(value);renderProfileEditorState()}
 function renderProfilePayload(profile){
