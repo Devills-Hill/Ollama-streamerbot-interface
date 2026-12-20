@@ -1206,12 +1206,28 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         def send() -> None:
             try:
                 with self._inference_lock:
+                    # Event reactions can wait behind a chat inference. Refresh
+                    # their next-inference controls only after acquiring the lock,
+                    # then honour current permissions before spending model time.
+                    current_settings = self.settings_provider()
+                    current_offline_mode = current_settings.get("offline_mode") is True
                     with self._lock:
                         if generation != self.session_generation or not self.connected.is_set():
                             return
+                        if (current_settings.get("event_reactions_enabled") is not True
+                                or not self._event_reaction_is_enabled(current_settings, source, event_type)
+                                or (emergency_stop_active(self.data_dir) and not current_offline_mode)
+                                or (not self.stream_live.is_set() and not is_stream_offline and not current_offline_mode)):
+                            self._log(
+                                f"Event reaction skipped before inference for {source}.{event_type}: "
+                                "current permissions or stream-state gate no longer allows it."
+                            )
+                            return
                         self._generation_active = True
                     try:
-                        answer = self._generate_event_reaction(settings, source, event_type, event_data)
+                        answer = self._generate_event_reaction(
+                            current_settings, source, event_type, event_data
+                        )
                     finally:
                         with self._lock:
                             self._generation_active = False
