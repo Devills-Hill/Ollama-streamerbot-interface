@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import math
 
 from capability_contracts import builtin_capability_manifests
 
@@ -72,6 +73,8 @@ def _bounded_json(value: object, default: object) -> object:
             pending.extend((child, depth + 1) for child in current)
         elif not (current is None or type(current) in (str, int, float, bool)):
             return default
+        elif isinstance(current, float) and not math.isfinite(current):
+            return default
         elif isinstance(current, str) and len(current) > 4096:
             return default
     return value
@@ -121,7 +124,10 @@ def build_capability_manifest(
     # unexpectedly large provider payload monopolize manifest generation.
     discovered_names = []
     if isinstance(discovered, dict):
-        discovered_names = [str(key)[:128] for key in list(discovered)[:100]]
+        for key in discovered:
+            discovered_names.append(str(key)[:128])
+            if len(discovered_names) == 100:
+                break
     names = sorted(discovered_names)
     items = []
 
