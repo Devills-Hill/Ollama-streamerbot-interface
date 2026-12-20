@@ -3338,6 +3338,30 @@ function updateCharacterProfileEditState(){
  $(id).addEventListener("change",updateCharacterProfileEditState);
 });
 $("character-profile-save").disabled=true;
+function normalizeCharacterProfileAcknowledgement(profile){
+ const textFields=["name","short_description","description","backstory","voice_style","vocabulary"];
+ const listFields=["catchphrases","avoid_phrases","likes","dislikes","interests","boundaries"];
+ const expectedKeys=[...textFields,...listFields,"examples"].sort().join(",");
+ if(!profile||typeof profile!=="object"||Array.isArray(profile)||Object.keys(profile).sort().join(",")!==expectedKeys)throw new Error("The server returned an incomplete character profile.");
+ const clean={};
+ for(const key of textFields){if(typeof profile[key]!=="string")throw new Error("The server returned invalid character profile text.");clean[key]=profile[key].trim()}
+ if(!clean.name)throw new Error("The server returned an empty character name.");
+ for(const key of listFields){
+  if(!Array.isArray(profile[key]))throw new Error("The server returned an invalid "+key+" list.");
+  const values=[];for(const item of profile[key]){if(typeof item!=="string"||!item.trim())throw new Error("The server returned an empty or invalid "+key+" entry.");const value=item.trim().replace(/\s+/g," ");if(!values.includes(value))values.push(value)}
+  clean[key]=values;
+ }
+ if(!Array.isArray(profile.examples)||profile.examples.length>5)throw new Error("The server returned invalid character examples.");
+ clean.examples=profile.examples.map(item=>{
+  if(!item||typeof item!=="object"||Array.isArray(item)||Object.keys(item).sort().join(",")!=="character,user"||typeof item.user!=="string"||!item.user.trim()||typeof item.character!=="string"||!item.character.trim())throw new Error("The server returned an invalid character example.");
+  return {user:item.user.trim(),character:item.character.trim()};
+ });
+ return clean;
+}
+function applyCharacterProfileEditor(profile){
+ $("character-name").value=profile.name;$("character-short").value=profile.short_description;$("character-description").value=profile.description;$("character-backstory").value=profile.backstory;$("character-voice").value=profile.voice_style;$("character-vocabulary").value=profile.vocabulary;
+ $("character-catchphrases").value=profile.catchphrases.join("\n");$("character-avoid").value=profile.avoid_phrases.join("\n");$("character-likes").value=profile.likes.join("\n");$("character-dislikes").value=profile.dislikes.join("\n");$("character-interests").value=profile.interests.join("\n");$("character-boundaries").value=profile.boundaries.join("\n");renderCharacterExamples(profile.examples);
+}
 function validateCharacterProfileVersions(versions){
  if(!Array.isArray(versions)||versions.length>20)throw new Error("The character version history exceeds its supported size.");
  const seen=new Set();
@@ -3371,18 +3395,14 @@ async function refreshCharacterProfile({discard=false,preserveDraft=false}={}){
  characterProfileRefreshInFlight=true;updateCharacterProfileEditState();
  try{
   const result=await api("/api/v1/character/profile"),p=result&&result.profile;
-  const listFields=["catchphrases","avoid_phrases","likes","dislikes","interests","boundaries"];
-  if(!p||["name","short_description","description","backstory","voice_style","vocabulary"].some(key=>typeof p[key]!=="string")||listFields.some(key=>!Array.isArray(p[key])||p[key].some(value=>typeof value!=="string"))||!Array.isArray(p.examples)||p.examples.some(item=>!item||typeof item.user!=="string"||typeof item.character!=="string"))throw new Error("The active character response has an invalid shape.");
+  const canonicalProfile=normalizeCharacterProfileAcknowledgement(p);
   validateCharacterProfileVersions(result.versions);
   const keepDraft=preserveDraft||JSON.stringify(characterProfileValue())!==requestedEditorSnapshot;
   const select=$("character-profile-versions"),previous=select.value,fragment=document.createDocumentFragment(),empty=document.createElement("option");empty.value="";empty.textContent=result.versions.length?"Previous versions":"No previous versions available yet";fragment.appendChild(empty);
   result.versions.forEach(item=>{const option=document.createElement("option");option.value=item.id;option.textContent=item.created_at+" · "+item.name;fragment.appendChild(option)});
   select.replaceChildren(fragment);if(result.versions.some(item=>item.id===previous))select.value=previous;
-  if(!keepDraft){
-   $("character-name").value=p.name;$("character-short").value=p.short_description;$("character-description").value=p.description;$("character-backstory").value=p.backstory;$("character-voice").value=p.voice_style;$("character-vocabulary").value=p.vocabulary;
-   $("character-catchphrases").value=p.catchphrases.join("\n");$("character-avoid").value=p.avoid_phrases.join("\n");$("character-likes").value=p.likes.join("\n");$("character-dislikes").value=p.dislikes.join("\n");$("character-interests").value=p.interests.join("\n");$("character-boundaries").value=p.boundaries.join("\n");renderCharacterExamples(p.examples);
-  }
-  savedCharacterProfile=JSON.stringify(p);
+  if(!keepDraft)applyCharacterProfileEditor(canonicalProfile);
+  savedCharacterProfile=JSON.stringify(canonicalProfile);
   announceStatus("character-profile-status",keepDraft
    ?"The canonical active character profile and version history were refreshed. Your editor changes made during the request remain as an unsaved draft."
    :result.versions.length?"Active character loaded · "+result.versions.length+" previous version(s).":"Active character loaded. No previous versions are available yet; saving changes to this profile will preserve the current saved profile in version history.");
@@ -3404,8 +3424,12 @@ $("character-profile-save").onclick=async()=>{
   const request=api("/api/v1/character/profile",{method:"POST",body:JSON.stringify({profile,expected_profile:expectedProfile})});
   requestSubmitted=true;
   const result=await request;
-  if(!result||!Array.isArray(result.versions))throw new Error("The server response did not confirm the saved profile version history.");
-  activeSaved=true;savedCharacterProfile=submittedSnapshot;
+  const canonicalProfile=normalizeCharacterProfileAcknowledgement(result&&result.profile);
+  const expectedCanonical=normalizeCharacterProfileAcknowledgement(profile);
+  if(JSON.stringify(canonicalProfile)!==JSON.stringify(expectedCanonical))throw new Error("The server acknowledgement does not match the submitted character profile.");
+  validateCharacterProfileVersions(result.versions);
+  activeSaved=true;savedCharacterProfile=JSON.stringify(canonicalProfile);
+  if(JSON.stringify(characterProfileValue())===submittedSnapshot)applyCharacterProfileEditor(canonicalProfile);
   if(selectedCharacterId){
    let libraryUpdateSubmitted=false;
    try{
