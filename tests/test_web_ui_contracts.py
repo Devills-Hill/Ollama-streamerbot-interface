@@ -78,7 +78,7 @@ class WebUIContractTests(unittest.TestCase):
 
     def test_localcast_ai_product_brand_is_visible(self):
         self.assertIn("<title>LocalCast AI</title>", self.html)
-        self.assertIn("<h1>LocalCast AI</h1>", self.html)
+        self.assertIn("<strong>LocalCast AI</strong>", self.html)
         self.assertIn("SELF-HOSTED STREAMING COMPANION", self.html)
         self.assertIn("Your stream. Your companion. Your rules.", self.html)
         self.assertNotIn("Saint Prototype NR5", self.html)
@@ -219,7 +219,10 @@ class WebUIContractTests(unittest.TestCase):
     def test_character_library_supports_portable_json_import_and_export(self):
         for element_id in ("character-library-export", "character-library-import", "character-library-import-file"):
             self.assertIn(f'id="{element_id}"', self.html)
-        self.assertIn('button class="secondary" id="character-library-import">Import character JSON</button>', self.html)
+        self.assertRegex(
+            self.html,
+            r'<button\\b(?=[^>]*\\bid="character-library-import")(?=[^>]*\\bclass="secondary")[^>]*>Import character JSON</button>',
+        )
         self.assertIn('$("character-library-import").onclick=()=> $("character-library-import-file").click()', self.html)
         self.assertIn('action:"export"', self.html)
         self.assertIn('action:"import"', self.html)
@@ -362,7 +365,7 @@ class WebUIContractTests(unittest.TestCase):
 
     def test_hardware_dashboard_reads_nested_detection_snapshot(self):
         start = self.app_js.index('async function refreshHardware({allowPending=false}={}){')
-        end = self.app_js.index('$("hardware-refresh").onclick=refreshHardware;', start)
+        end = self.app_js.index('$("hardware-gpu-list").addEventListener("change",()=>{', start)
         script = self.app_js[start:end]
         self.assertIn('const h=result.hardware;', script)
         self.assertIn('h.cpu.model', script)
@@ -370,7 +373,11 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn('h.gpu.name', script)
         self.assertIn('h.recommendations.backend_mode', script)
         self.assertIn('result.desired.tuning_mode', script)
-        self.assertIn('if(!h||!h.cpu||!h.memory||!h.gpu||!h.recommendations||!result.desired)', script)
+        self.assertIn('typeof h.cpu.model!=="string"', script)
+        self.assertIn('Number.isFinite(h.cpu.logical_cores)', script)
+        self.assertIn('validGpuInventory', script)
+        self.assertIn('validGpuSelection', script)
+        self.assertIn('typeof result.restart_required!=="boolean"', script)
         self.assertNotIn('const h=result;', script)
 
     def test_streamerbot_workspace_sections_are_always_visible_cards(self):
