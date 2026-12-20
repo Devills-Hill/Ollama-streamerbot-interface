@@ -738,7 +738,7 @@ def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
         # if the partial was replaced with a FIFO while handling another error.
         else:
             try:
-                with _open_regular_file_readonly(partial) as check:
+                with _open_regular_file_readonly_at(target_parent, partial.name) as check:
                     info = os.fstat(check.fileno())
                     if info.st_size < 4 or check.read(4) != b"GGUF":
                         partial.unlink(missing_ok=True)
