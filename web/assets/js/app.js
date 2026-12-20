@@ -3452,7 +3452,7 @@ async function validateCharacterLibraryInventoryResponse(result){
  for(const item of result.characters){if(!item||typeof item!=="object"||Array.isArray(item)||Object.keys(item).sort().join(",")!=="created_at,description,id,name,updated_at"||typeof item.id!=="string"||!/^[a-f0-9]{16}$/.test(item.id)||seen.has(item.id)||typeof item.name!=="string"||!item.name.trim()||item.name!==item.name.trim()||Array.from(item.name).length>48||typeof item.description!=="string"||item.description!==item.description.trim()||Array.from(item.description).length>240||!validUtc(item.created_at)||!validUtc(item.updated_at))throw new Error("The saved-character response contains an invalid or duplicate inventory entry.");seen.add(item.id)}
  return result.characters;
 }
-function refreshNamedCharacters(preferredId){
+async function refreshNamedCharacters(preferredId){
  if(namedCharacterRefreshInFlight)return false;
  namedCharacterRefreshInFlight=true;
  try{
