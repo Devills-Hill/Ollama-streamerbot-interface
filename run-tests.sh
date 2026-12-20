@@ -18,11 +18,11 @@ case "$MODE" in
     cat <<'HELP'
 Usage: bash run-tests.sh [--all|--ui]
 
-  --all  Run the complete Python unittest suite (default).
-  --ui   Run only the static dashboard UI contract tests.
+  --all  Run the complete Python unittest suite and static syntax checks (default).
+  --ui   Run only the dashboard UI contract tests plus static syntax checks.
 
 Every run creates a timestamped report directory under test-results/,
-plus a ZIP bundle and a latest-report.txt pointer. Reports include summary, environment, shell-check, Python-test, and one
+plus a ZIP bundle and a latest-report.txt pointer. Reports include summary, environment, static-check, Python-test, and one
 complete failures.txt file containing every extracted failure/error traceback.
 The runner does not use Docker, access the network, or deploy. Tests receive
 a disposable APP_DATA_DIR under the system temporary directory; it is removed
@@ -77,7 +77,7 @@ FAILURES="$REPORT_DIR/failures.txt"
   echo "Files in this report:"
   echo "  summary.txt         Overall result and exactly what to send"
   echo "  environment.txt     Safe runtime/version metadata"
-  echo "  shell-checks.txt    Host shell syntax-check output"
+  echo "  shell-checks.txt    Bash, JavaScript and Python static syntax-check output"
   echo "  python-tests.txt    Complete unittest output"
   echo "  failures.txt        One complete file containing every failure/error excerpt"
 } > "$SUMMARY"
@@ -100,6 +100,7 @@ FAILURES="$REPORT_DIR/failures.txt"
 } > "$ENVIRONMENT" 2>&1
 
 SHELL_STATUS=0
+STATIC_STATUS=0
 {
   echo "Host-side Bash syntax checks"
   echo "============================"
@@ -117,6 +118,39 @@ SHELL_STATUS=0
       printf 'SKIP  %s (not present)\n' "$script"
     fi
   done
+
+  echo
+  echo "JavaScript syntax checks"
+  echo "========================"
+  if command -v node >/dev/null 2>&1; then
+    JS_COUNT=0
+    while IFS= read -r -d '' js_file; do
+      JS_COUNT=$((JS_COUNT + 1))
+      if node --check "$js_file" >> "$SHELL_LOG" 2>&1; then
+        printf 'PASS  %s\\n' "$js_file"
+      else
+        status=$?
+        printf 'FAIL  %s (exit %s)\\n' "$js_file" "$status"
+        printf 'JavaScript syntax check failed: %s (exit %s)\\n' "$js_file" "$status" >> "$FAILURES"
+        STATIC_STATUS=1
+      fi
+    done < <(find web -type f -name '*.js' -print0 | sort -z)
+    printf 'JavaScript files checked: %s\\n' "$JS_COUNT"
+  else
+    echo "SKIP  JavaScript syntax checks (Node.js is not installed)"
+  fi
+
+  echo
+  echo "Python compile checks"
+  echo "====================="
+  if PYTHONPYCACHEPREFIX="$TEST_DATA_DIR/pycache" "$PYTHON" -m compileall -q -f ./*.py tests tools >> "$SHELL_LOG" 2>&1; then
+    echo "PASS  Python production, test and tools modules compile"
+  else
+    status=$?
+    echo "FAIL  Python compile checks (exit $status)"
+    printf 'Python compile checks failed (exit %s).\\n' "$status" >> "$FAILURES"
+    STATIC_STATUS=1
+  fi
 } > "$SHELL_LOG" 2>&1
 
 export PYTHONDONTWRITEBYTECODE=1
@@ -182,7 +216,7 @@ PY
 fi
 
 
-if [[ "$SHELL_STATUS" -eq 0 && "$PYTHON_STATUS" -eq 0 ]]; then
+if [[ "$SHELL_STATUS" -eq 0 && "$STATIC_STATUS" -eq 0 && "$PYTHON_STATUS" -eq 0 ]]; then
   RESULT="PASS"
 else
   RESULT="FAIL"
@@ -192,8 +226,10 @@ fi
   echo
   echo "Result: $RESULT"
   echo "Shell syntax checks: $([[ "$SHELL_STATUS" -eq 0 ]] && echo PASS || echo FAIL)"
+  echo "JavaScript/Python static checks: $([[ "$STATIC_STATUS" -eq 0 ]] && echo PASS || echo FAIL)"
   echo "$TEST_DESCRIPTION: $([[ "$PYTHON_STATUS" -eq 0 ]] && echo PASS || echo FAIL)"
   echo "Python exit code: $PYTHON_STATUS"
+  echo "Static-check exit code: $STATIC_STATUS"
   echo "Shell-check exit code: $SHELL_STATUS"
   echo "Finished (UTC): $(date -u +%Y-%m-%dT%H:%M:%SZ)"
   echo
