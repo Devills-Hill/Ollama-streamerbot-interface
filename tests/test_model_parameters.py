@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from model_parameters import apply_model_parameters, read_model_parameters, save_model_parameters, validate_model_parameters
+from model_parameters import (apply_model_parameters, export_all_model_parameters, read_model_parameters,\n                               save_model_parameters, validate_model_parameter_bundle, validate_model_parameters)
 
 
 class ModelParameterTests(unittest.TestCase):
@@ -19,6 +19,26 @@ class ModelParameterTests(unittest.TestCase):
             validate_model_parameters({"num_ctx": 8192}, 4096)
         with self.assertRaises(ValueError):
             validate_model_parameters({"stream_url": "ws://example"})
+
+    def test_model_parameter_bundle_rejects_normalized_path_collisions(self):
+        with self.assertRaisesRegex(ValueError, "duplicate normalized model paths"):
+            validate_model_parameter_bundle({
+                "models/a.gguf": {"temperature": 0.4},
+                "models//a.gguf": {"temperature": 0.8},
+            })
+
+    def test_persisted_model_parameter_store_rejects_normalized_path_collisions(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "model-parameters.json"
+            path.write_text(json.dumps({
+                "schema_version": 1,
+                "models": {
+                    "models/a.gguf": {"temperature": 0.4},
+                    "models//a.gguf": {"temperature": 0.8},
+                },
+            }), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "duplicate normalized model paths"):
+                export_all_model_parameters(Path(directory))
 
     def test_apply_model_parameters_overrides_only_selected_model(self):
         with tempfile.TemporaryDirectory() as directory:
