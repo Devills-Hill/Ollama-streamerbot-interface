@@ -115,7 +115,7 @@ def read_character_profile(data_dir: Path) -> dict:
         stored = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
         return default_character_profile()
-    if not isinstance(stored, dict) or stored.get("schema_version") != 1:
+    if not isinstance(stored, dict) or type(stored.get("schema_version")) is not int or stored.get("schema_version") != 1:
         raise ValueError("Character profile is invalid or unsupported.")
     return validate_character_profile(stored.get("profile"))
 
@@ -291,7 +291,7 @@ def export_named_character(data_dir: Path, character_id: str) -> dict:
 def import_named_character(data_dir: Path, document: object) -> dict:
     if not isinstance(document, dict) or set(document) != {"format", "schema_version", "profile"}:
         raise ValueError("Character import file must contain format, schema_version and profile only.")
-    if document.get("format") != CHARACTER_EXPORT_FORMAT or document.get("schema_version") != 1:
+    if document.get("format") != CHARACTER_EXPORT_FORMAT or type(document.get("schema_version")) is not int or document.get("schema_version") != 1:
         raise ValueError("This character file format or version is not supported.")
     profile = validate_character_profile(document["profile"])
     store = _read_named_character_store(data_dir)
