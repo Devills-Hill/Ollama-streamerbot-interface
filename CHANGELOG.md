@@ -1,3 +1,5 @@
+- December 20, 2026: migrated two stale dashboard UI contract checks to the current source layout: hardware refresh is asserted in app.js using its current options signature, and settings-search focus behavior is bounded by the current result-rendering boundary. No tests/builds/browser checks/deployments/GitHub Actions run.
+
 - December 20, 2026 failure-report follow-up: updated the Advanced Settings read-only help contract to validate the canonical per-setting dedicated-workspace label and fallback rather than a hard-coded Streamer.bot tab. Tests not run; the supplied failures.txt is a historical snapshot. No builds/browser checks/deployments/GitHub Actions.
 
 - December 20, 2026 V1.2 failure-report follow-up: token-authentication tests now explicitly set token mode, and static dashboard asset checks ignore cache-busting query values while still validating asset paths/order. The supplied diagnostic report predates prior migrations and is not a current test result. Tests not run. No builds/browser checks/deployments/GitHub Actions.
