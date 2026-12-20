@@ -64,7 +64,11 @@ def _read(path: Path, retention_days: int) -> list[dict[str, Any]]:
     if len(raw) > _MAX_FILE_BYTES:
         raise ValueError("Channel digest is too large.")
     data = json.loads(raw.decode("utf-8"))
-    if not isinstance(data, dict) or set(data) != {"version", "items"} or data["version"] != 1 or not isinstance(data["items"], list):
+    if (
+        not isinstance(data, dict) or set(data) != {"version", "items"}
+        or isinstance(data["version"], bool) or not isinstance(data["version"], int)
+        or data["version"] != 1 or not isinstance(data["items"], list)
+    ):
         raise ValueError("Channel digest format is invalid.")
     result = []
     for item in data["items"][-_MAX_ITEMS:]:
