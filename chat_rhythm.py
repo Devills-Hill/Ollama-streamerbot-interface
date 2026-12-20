@@ -61,7 +61,7 @@ def build_chat_rhythm_snapshot(
     current = _finite_timestamp(now, "Snapshot time")
     recent = _recent_timestamps(activity_timestamps, current)
     replies = _recent_timestamps(reply_timestamps, current)
-    last_minute = sum(current - stamp <= 60 for stamp in recent)
+    last_minute = sum(current - stamp < 60 for stamp in recent)
     last_twenty = sum(current - stamp <= 20 for stamp in recent)
     last_five = len(recent)
     replies_last_30 = sum(current - stamp <= 30 for stamp in replies)
