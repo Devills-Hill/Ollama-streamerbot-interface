@@ -14,10 +14,36 @@ from model_manager import (
     validate_repo_id, validate_repo_path, normalize_hf_repo_reference, _json_get, _tree_page,
     _promote_partial_without_overwrite, inspect_gguf_file, list_stale_partial_downloads, _sha256_file,
     _open_regular_file_writable, _regular_file_size_at,
+    _open_regular_file_readonly_at, _open_regular_file_writable_at, _sha256_file_at,
 )
 
 
 class ModelManagerTests(unittest.TestCase):
+
+    def test_partial_descriptor_read_write_and_hash_use_pinned_parent(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            name = ".model.gguf." + "c" * 24 + ".part"
+            with _open_regular_file_writable_at(root, name, append=False) as handle:
+                handle.write(b"GGUF-prefix")
+                handle.flush()
+            with _open_regular_file_readonly_at(root, name) as handle:
+                self.assertEqual(handle.read(), b"GGUF-prefix")
+            self.assertEqual(_sha256_file_at(root, name), hashlib.sha256(b"GGUF-prefix").hexdigest())
+
+    def test_partial_descriptor_reader_rejects_symlink(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            outside = root / "outside.part"
+            outside.write_bytes(b"GGUF-external")
+            name = ".model.gguf." + "d" * 24 + ".part"
+            try:
+                (root / name).symlink_to(outside)
+            except (OSError, NotImplementedError):
+                self.skipTest("File symlinks are unavailable on this platform.")
+            with self.assertRaisesRegex(ValueError, "regular, non-symlink"):
+                _open_regular_file_readonly_at(root, name)
+            self.assertEqual(outside.read_bytes(), b"GGUF-external")
 
     def test_partial_preflight_reads_size_relative_to_pinned_parent(self):
         with tempfile.TemporaryDirectory() as directory:
