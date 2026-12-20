@@ -2984,3 +2984,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 20, 2026
 - Model repository inspection and hardware suitability output: long repository identifiers, URLs and GGUF metadata now wrap within the model-browser output panels at all viewport widths. Previously the generic `<pre>` wrapping rule applied only at phone widths, leaving tablet/medium layouts exposed to long unbroken tokens. Preserved line breaks and output content; updated stylesheet cache key to `20261220-147` and recorded source evidence plus deferred viewport acceptance in V1.2 work package F. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
+
+## December 20, 2026
+- Closed Hugging Face repository-tree page responses on every exit path. Pagination metadata is captured before closing the current response; successful pages and HTTP, JSON, malformed-payload and untrusted-next-URL failures no longer leak pooled connections. Added regression coverage for successful, invalid-payload and untrusted-pagination cases. Static source review only; tests not run.
