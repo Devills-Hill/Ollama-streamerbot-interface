@@ -1,3 +1,4 @@
+- Corrected the saved-profile inventory UTC timestamp regex escape sequences so valid timestamps match the intended ISO format. Static source review only.
 - Hardened saved-profile inventory response validation: require unique generated IDs, valid names and UTC timestamps, nonnegative safe-integer inventory counts, and consistent last-applied compatibility flags. Cache key `20261220-239`; static source review only.
 - Closed the saved-profile directory descriptor on verification or permission-application failure, avoiding descriptor leaks on fail-closed paths. Static source review only; no tests/runtime validation performed.
 - Pinned saved-profile last-applied marker reads, writes and removals to the application-data directory descriptor; inventory uses a single pinned root for marker and profile reads, and obsolete pathname-based helpers were removed. Static source review only; no tests/runtime validation performed.
