@@ -2407,8 +2407,8 @@ $("advanced-settings-search").oninput=renderAdvancedSettings;
 function setAdvancedSettingsSaving(saving){
  advancedSettingsSaving=saving;
  const save=$("advanced-settings-save"),refresh=$("advanced-settings-refresh"),search=$("advanced-settings-search");
- if(save)save.disabled=saving||!advancedSettingsBaselineKnown;
- if(refresh)refresh.disabled=saving;
+ if(save)save.disabled=saving||advancedSettingsRefreshInFlight||!advancedSettingsBaselineKnown;
+ if(refresh)refresh.disabled=saving||advancedSettingsRefreshInFlight;
  if(search)search.disabled=saving;
  $("advanced-settings-list").querySelectorAll("input,select,textarea,button").forEach(control=>{
   const key=control.dataset.key||control.dataset.resetKey||control.dataset.itemKey;
