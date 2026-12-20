@@ -9,6 +9,7 @@ esac
 mkdir -p /host-runtime
 
 while true; do
+  gpu_query_ok=0
   if command -v nvidia-smi >/dev/null 2>&1; then
     if timeout --signal=TERM --kill-after=2s 5s nvidia-smi --query-gpu=uuid,name,utilization.gpu,memory.used,memory.total,temperature.gpu,power.draw,power.limit --format=csv,noheader,nounits 2>/dev/null |
       python3 -c 'import csv,datetime,json,math,os,sys,tempfile
@@ -36,7 +37,7 @@ try:
  os.chmod(tmp,0o644);os.replace(tmp,path)
 finally:
  if os.path.exists(tmp): os.unlink(tmp)' ; then
-      :
+      gpu_query_ok=1
     else
       python3 -c 'import datetime,json,os,tempfile
 payload={"schema_version":1,"status":"unavailable","captured_at":datetime.datetime.now(datetime.timezone.utc).isoformat(),"gpus":[],"error":"GPU telemetry query failed"}
@@ -51,7 +52,7 @@ fd,tmp=tempfile.mkstemp(prefix=".gpu-telemetry-",suffix=".tmp",dir="/host-runtim
 with os.fdopen(fd,"w",encoding="utf-8") as f: json.dump(payload,f);f.write("\n")
 os.chmod(tmp,0o644);os.replace(tmp,"/host-runtime/gpu-telemetry.json")' || true
   fi
-  python3 - <<'PY' || true
+  GPU_QUERY_OK="$gpu_query_ok" python3 - <<'PY' || true
 import datetime, json, os, tempfile, time
 state_path = "/tmp/system-telemetry-state.json"
 try:
@@ -140,6 +141,12 @@ try:
     if not isinstance(payload, dict): payload = {"schema_version": 1, "status": "unavailable", "gpus": []}
 except (OSError, ValueError, TypeError):
     payload = {"schema_version": 1, "status": "unavailable", "gpus": []}
+# The collector refreshes the envelope timestamp. Never let that make GPU
+# samples from a failed/missing query appear fresh merely because CPU/DRAM ran.
+if os.environ.get("GPU_QUERY_OK") != "1":
+    payload["status"] = "unavailable"
+    payload["gpus"] = []
+    payload["error"] = "GPU telemetry query failed or nvidia-smi is unavailable"
 payload["system"] = system
 payload["captured_at"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
 fd, tmp = tempfile.mkstemp(prefix=".system-telemetry-", suffix=".tmp", dir="/host-runtime")
