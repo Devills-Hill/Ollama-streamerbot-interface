@@ -128,23 +128,23 @@ import sys
 
 log_path, report_path, exit_code = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2]), sys.argv[3]
 text = log_path.read_text(encoding="utf-8", errors="replace")
-separator = re.compile(r"(?m)^={10,}\\s*$")
+separator = re.compile(r"(?m)^={10,}\s*$")
 sections = separator.split(text)
 diagnostics = []
 for section in sections:
     lines = section.strip().splitlines()
-    if lines and re.match(r"^(FAIL|ERROR):\\s", lines[0]):
+    if lines and re.match(r"^(FAIL|ERROR):\s", lines[0]):
         diagnostics.append(section.strip())
 
 with report_path.open("a", encoding="utf-8") as report:
-    report.write(f"Python test command failed with exit code {exit_code}.\\n")
-    report.write(f"Extracted {len(diagnostics)} unittest failure/error traceback section(s).\\n\\n")
+    report.write(f"Python test command failed with exit code {exit_code}.\n")
+    report.write(f"Extracted {len(diagnostics)} unittest failure/error traceback section(s).\n\n")
     if diagnostics:
         for index, diagnostic in enumerate(diagnostics, 1):
-            report.write(f"--- Diagnostic {index} ---\\n{diagnostic}\\n\\n")
+            report.write(f"--- Diagnostic {index} ---\n{diagnostic}\n\n")
     else:
-        report.write("No standard unittest traceback sections were recognized.\\n")
-        report.write("The complete Python test log is python-tests.txt.\\n")
+        report.write("No standard unittest traceback sections were recognized.\n")
+        report.write("The complete Python test log is python-tests.txt.\n")
         report.write(text[-12000:])
 PY
 fi
