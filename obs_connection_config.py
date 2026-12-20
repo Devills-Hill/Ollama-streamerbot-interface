@@ -73,12 +73,19 @@ def obs_password_revision(data_dir: Path) -> str:
     return f"dashboard:{info.st_dev}:{info.st_ino}:{info.st_mtime_ns}:{info.st_size}"
 
 def obs_connection_config(settings: dict, data_dir: Path) -> dict:
-    host = str(settings.get("obs_websocket_host") or os.environ.get("OBS_WEBSOCKET_HOST", "")).strip()
+    raw_host = settings.get("obs_websocket_host") or os.environ.get("OBS_WEBSOCKET_HOST", "")
+    if not isinstance(raw_host, str):
+        raise ValueError("OBS WebSocket host must be text.")
+    host = raw_host.strip()
     raw_port = settings.get("obs_websocket_port", os.environ.get("OBS_WEBSOCKET_PORT", DEFAULT_PORT))
-    try:
-        port = int(raw_port)
-    except (TypeError, ValueError):
-        port = DEFAULT_PORT
+    if isinstance(raw_port, bool) or not (type(raw_port) is int or (
+            isinstance(raw_port, str) and raw_port.isascii() and raw_port.isdecimal())):
+        raise ValueError("OBS WebSocket port must be a decimal integer between 1 and 65535.")
+    port = int(raw_port)
+    if not 1 <= port <= 65535:
+        raise ValueError("OBS WebSocket port must be between 1 and 65535.")
+    if host:
+        host, port = validate_obs_endpoint(host, port)
     password = read_obs_password(data_dir)
     secret_path = _secret_path(data_dir)
     if secret_path.is_symlink():
