@@ -220,7 +220,7 @@ class StreamerBotProtocol:
             if not isinstance(category, str) or not isinstance(entries, list):
                 continue
             category_key = re.sub(r"[^a-z0-9]+", "", category.casefold())
-            include_all = preset == "OBS Awareness" and "obs" in category_key
+            include_all = preset == "OBS Awareness" and category_key in {"obs", "obsstudio"}
             requested = set(wanted.get(category_key, set()))
             normalized_platform_categories = {re.sub(r"[^a-z0-9]+", "", item) for item in platform_categories}
             if category_key in normalized_platform_categories:
