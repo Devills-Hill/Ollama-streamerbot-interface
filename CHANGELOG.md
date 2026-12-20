@@ -1,4 +1,7 @@
 ## December 20, 2026
+- Hardened GGUF destination setup by creating/traversing nested repository directories relative to pinned descriptors and rejecting symlink components. Non-resume retries now reuse the original transaction directory descriptor rather than re-resolving the path. Hardened atomic publication by validating that the hard-linked target is the same regular-file inode opened for verification and only unlinking the partial when its entry still identifies that inode. Added symlink and no-overwrite regressions. Static source review only; tests/builds/browser checks/runtime validation/deployments/GitHub Actions not run.
+
+## December 20, 2026
 - Pinned the GGUF download parent directory for the full transaction, from preflight through network I/O, resume verification, cleanup, target checks, and atomic no-overwrite publication. Partial file operations are now relative to the retained descriptor, preventing parent-path replacement from redirecting the transaction. Added a regression for path replacement during descriptor-bound operations. Static source review only; tests/builds/browser checks/runtime validation/deployments/GitHub Actions not run.
 
 ## December 20, 2026
