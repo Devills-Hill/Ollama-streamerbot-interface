@@ -347,6 +347,65 @@ def _regular_file_size_at(directory_fd: int, name: str) -> int | None:
         os.close(descriptor)
 
 
+def _open_regular_file_readonly_at(parent: Path, name: str):
+    """Open a regular file relative to a no-follow pinned parent directory."""
+    parent_fd = _open_absolute_directory_nofollow(parent)
+    try:
+        flags = (os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+                 | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0))
+        try:
+            descriptor = os.open(name, flags, dir_fd=parent_fd)
+        except OSError as exc:
+            raise ValueError("Expected a readable regular, non-symlink file.") from exc
+    finally:
+        os.close(parent_fd)
+    try:
+        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+            raise ValueError("Expected a readable regular, non-symlink file.")
+        handle = os.fdopen(descriptor, "rb")
+        descriptor = -1
+        return handle
+    finally:
+        if descriptor >= 0:
+            os.close(descriptor)
+
+
+def _open_regular_file_writable_at(parent: Path, name: str, *, append: bool):
+    """Create/open a regular partial relative to a no-follow pinned parent."""
+    parent_fd = _open_absolute_directory_nofollow(parent)
+    try:
+        flags = (os.O_WRONLY | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0)
+                 | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0))
+        if append:
+            flags |= os.O_APPEND
+        try:
+            descriptor = os.open(name, flags, 0o600, dir_fd=parent_fd)
+        except OSError as exc:
+            raise ValueError("Expected a writable regular, non-symlink partial file.") from exc
+    finally:
+        os.close(parent_fd)
+    try:
+        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+            raise ValueError("Expected a writable regular, non-symlink partial file.")
+        if not append:
+            os.ftruncate(descriptor, 0)
+        handle = os.fdopen(descriptor, "ab" if append else "wb")
+        descriptor = -1
+        return handle
+    finally:
+        if descriptor >= 0:
+            os.close(descriptor)
+
+
+def _sha256_file_at(parent: Path, name: str) -> str:
+    """Hash a regular file opened relative to its pinned parent directory."""
+    digest = hashlib.sha256()
+    with _open_regular_file_readonly_at(parent, name) as handle:
+        for chunk in iter(lambda: handle.read(CHUNK_SIZE), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def _open_regular_file_readonly(path: Path):
     """Open a regular file without following a leaf symlink or blocking on a FIFO."""
     flags = (os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
@@ -558,8 +617,8 @@ def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
         match = re.fullmatch(r"bytes \*/(\d+)", content_range)
         response.close()
         if match and offset == int(match.group(1)) and (expected_size is None or offset == expected_size):
-            digest = _sha256_file(partial)
-            with _open_regular_file_readonly(partial) as check:
+            digest = _sha256_file_at(target_parent, partial.name)
+            with _open_regular_file_readonly_at(target_parent, partial.name) as check:
                 if check.read(4) != b"GGUF":
                     partial.unlink(missing_ok=True)
                     raise ValueError("Retained partial file does not have the GGUF signature.")
@@ -625,11 +684,11 @@ def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
     received = offset
     digest = hashlib.sha256()
     if offset:
-        with _open_regular_file_readonly(partial) as existing:
+        with _open_regular_file_readonly_at(target_parent, partial.name) as existing:
             for chunk in iter(lambda: existing.read(CHUNK_SIZE), b""):
                 digest.update(chunk)
     try:
-        with _open_regular_file_writable(partial, append=bool(offset)) as handle:
+        with _open_regular_file_writable_at(target_parent, partial.name, append=bool(offset)) as handle:
             for chunk in response.iter_content(chunk_size=CHUNK_SIZE):
                 if not chunk:
                     continue
@@ -659,7 +718,7 @@ def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
             raise IOError(f"Incomplete download: received {received:,} of {total:,} bytes; partial retained for resume.")
         if expected_size is not None and received != expected_size:
             raise IOError(f"File size mismatch: received {received:,} of {expected_size:,} bytes.")
-        with _open_regular_file_readonly(partial) as verification:
+        with _open_regular_file_readonly_at(target_parent, partial.name) as verification:
             if verification.read(4) != b"GGUF":
                 raise ValueError("Downloaded file does not have the GGUF file signature.")
         if expected_sha256 and digest.hexdigest().lower() != expected_sha256.lower():
