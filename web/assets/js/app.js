@@ -4522,7 +4522,7 @@ async function refreshBackups(options={}){
     try{
      const info=await api("/api/v1/backups/inspect?filename="+encodeURIComponent(item.filename));
      const b=info?.backup;
-     if(!b||b.filename!==item.filename||!Array.isArray(b.files)||!Number.isFinite(b.file_count)||b.file_count!==b.files.length||b.files.some(file=>!file||typeof file.path!=="string"||!Number.isFinite(file.size_bytes)))throw new Error("The backup inspection response has an invalid shape.");
+     if(!b||b.filename!==item.filename||!/^nr5-data-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}\\.tar\\.gz$/.test(b.filename)||typeof b.created_at!=="string"||!Number.isFinite(Date.parse(b.created_at))||!/(?:Z|\\+00:00)$/.test(b.created_at)||!Number.isSafeInteger(b.size_bytes)||b.size_bytes<0||b.scope!=="application-data-only"||b.includes_models!==false||b.integrity!=="verified"||typeof b.restore_effect!=="string"||!b.restore_effect||!Array.isArray(b.files)||!Number.isSafeInteger(b.file_count)||b.file_count<0||b.file_count!==b.files.length||b.files.some(file=>!file||typeof file.path!=="string"||!file.path||!Number.isSafeInteger(file.size_bytes)||file.size_bytes<0||typeof file.sha256!=="string"||!/^[0-9a-f]{64}$/.test(file.sha256))||new Set(b.files.map(file=>file.path)).size!==b.files.length)throw new Error("The backup inspection response has an invalid shape.");
      const lines=b.files.map(file=>file.path+" ("+file.size_bytes+" bytes)").join("\n");
      announceStatus("backup-status","Verified "+b.file_count+" files in "+b.filename+".\n"+(lines||"The verified backup contains no file entries."));
     }catch(error){announceStatus("backup-status","Inspection failed: "+error.message)}
