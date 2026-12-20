@@ -429,25 +429,42 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
                     "backups_preserved": True,
                     "runtime_restarted": False,
                 }
-            except Exception:
+            except Exception as restore_error:
                 if committed:
                     raise
-                # Remove any partially installed snapshot and roll the original
-                # top-level application-data entries back into place.
-                for child in list(data_dir.iterdir()):
-                    if child.name in {"backups", "web-ui-token", "obs-websocket-secret", "emergency-stop.json", "allowed-networks.json", stage.name, rollback.name}:
-                        continue
+                # Remove only entries installed by this transaction. Entries that
+                # were never moved into rollback remain untouched in data_dir.
+                import shutil
+                for name in reversed(installed):
+                    child = data_dir / name
                     if child.is_dir() and not child.is_symlink():
-                        import shutil
                         shutil.rmtree(child)
                     else:
                         child.unlink(missing_ok=True)
-                for child in list(rollback.iterdir()):
-                    os.replace(child, data_dir / child.name)
-                raise
+
+                # Restore each original entry independently. If any move fails,
+                # leave every not-yet-restored entry in rollback for manual recovery.
+                rollback_error = None
+                for name in moved_old:
+                    source = rollback / name
+                    try:
+                        os.replace(source, data_dir / name)
+                    except OSError as error:
+                        rollback_error = error
+                        break
+                if rollback_error is not None:
+                    remaining = sorted(child.name for child in rollback.iterdir())
+                    raise RuntimeError(
+                        "Restore failed and automatic rollback was incomplete. "
+                        f"Original data remains in recovery directory {rollback}; "
+                        f"remaining entries: {', '.join(remaining)}"
+                    ) from rollback_error
+                raise restore_error
             finally:
                 import shutil
                 if stage.exists():
                     shutil.rmtree(stage, ignore_errors=True)
-                if rollback.exists():
-                    shutil.rmtree(rollback, ignore_errors=True)
+                # Never recursively delete a rollback directory that may still
+                # contain the only surviving copy of original application data.
+                if rollback.exists() and not any(rollback.iterdir()):
+                    rollback.rmdir()
