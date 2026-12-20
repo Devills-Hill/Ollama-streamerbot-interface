@@ -397,7 +397,7 @@ if __name__ == "__main__":
                 obs={"configured": False, "connected": False},
             )
             self.assertTrue(overview["required_ready"])
-            self.assertFalse(overview["go_live_ready"] is False and overview["live_blockers"])
+            self.assertTrue(overview["go_live_ready"])
             self.assertTrue(overview["non_destructive"])
             reopen_setup(root)
             self.assertEqual(read_setup_state(root), {"completed": False})
