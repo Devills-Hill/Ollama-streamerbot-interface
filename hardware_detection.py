@@ -5,6 +5,7 @@ import json
 import math
 import os
 import re
+import stat
 import tempfile
 from pathlib import Path
 from datetime import datetime, timezone
@@ -119,9 +120,18 @@ def read_host_gpu_telemetry(
         ],
     }
     try:
-        if path.is_symlink():
-            return {**unavailable, "error": "Telemetry file is not a regular file."}
-        payload = json.loads(path.read_text(encoding="utf-8"))
+        # Pin the telemetry inode before reading it. A pathname symlink check
+        # followed by Path.read_text() leaves a swap window in which a replaced
+        # path could redirect this privileged host-data read.
+        flags = os.O_RDONLY | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+        descriptor = os.open(path, flags)
+        with os.fdopen(descriptor, "rb") as stream:
+            if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+                return {**unavailable, "error": "Telemetry file is not a regular file."}
+            raw_payload = stream.read(1_048_577)
+        if len(raw_payload) > 1_048_576:
+            return {**unavailable, "error": "GPU telemetry file exceeds the supported size limit."}
+        payload = json.loads(raw_payload.decode("utf-8"))
     except FileNotFoundError:
         return {**unavailable, "error": "GPU telemetry monitor has not published data yet."}
     except (OSError, ValueError, TypeError):
