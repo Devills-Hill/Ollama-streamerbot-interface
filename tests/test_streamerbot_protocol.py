@@ -1,6 +1,7 @@
 """Tests for the UI-independent Streamer.bot protocol helpers."""
 
-import json\nimport unittest
+import json
+import unittest
 
 from streamerbot_protocol import StreamerBotProtocol
 
@@ -177,10 +178,6 @@ class StreamerBotProtocolTests(unittest.TestCase):
             })
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
     def test_subscription_parser_bounds_payload_and_names(self):
         with self.assertRaises(ValueError):
             StreamerBotProtocol.parse_subscriptions(" " * (256 * 1024 + 1))
@@ -212,3 +209,7 @@ if __name__ == "__main__":
             StreamerBotProtocol.validate_discovery_response(
                 "GetEvents", {"status": "ok", "events": events},
             )
+
+
+if __name__ == "__main__":
+    unittest.main()
