@@ -3732,8 +3732,8 @@ async function runPromptDraftMutation(operation){
   updatePromptLabEditState();
  }
 }
-async function refreshPromptDrafts(){
- if(promptDraftRefreshInFlight||promptDraftMutationInFlight)return false;
+async function refreshPromptDrafts({afterMutation=false}={}){
+ if(promptDraftRefreshInFlight||promptDraftMutationInFlight&&!afterMutation)return false;
  promptDraftRefreshInFlight=true;
  try{
   const result=await api("/api/v1/prompt-drafts");if(!result||!Array.isArray(result.drafts)||result.drafts.some(item=>!item||typeof item.id!=="string"||!item.id||typeof item.name!=="string"||!Number.isInteger(item.version)||item.version<1))throw new Error("The prompt-draft response has an invalid shape.");
@@ -3813,11 +3813,11 @@ $("prompt-save").onclick=async()=>{
   const result=await createPromise;
   if(!result?.draft||typeof result.draft.id!=="string"||!/^[a-f0-9]{12}$/.test(result.draft.id)||result.draft.version!==1)throw new Error("The server did not confirm the canonical new draft ID and initial version.");
   $("prompt-draft-select").value=result.draft.id;acceptPromptLabState(submittedLabState);
-  const refreshed=await refreshPromptDrafts();
+  const refreshed=await refreshPromptDrafts({afterMutation:true});
   announceStatus("prompt-status",(currentPromptLabState()===submittedLabState?"Prompt draft saved.":"Prompt draft saved from the submitted snapshot. Edits made while saving remain unsaved.")+(refreshed?"":" The saved-draft list could not be refreshed; refresh it before continuing."));
  }catch(error){
   requestSubmitted=requestSubmitted||error.requestSubmitted===true;
-  if(requestSubmitted){const refreshed=await refreshPromptDrafts();announceStatus("prompt-status","Prompt draft creation outcome is unconfirmed: "+error.message+" "+(refreshed?"The saved-draft list was refreshed; inspect it before retrying.":"The saved-draft list could not be refreshed; do not assume creation failed or retry until the list can be inspected."));}
+  if(requestSubmitted){const refreshed=await refreshPromptDrafts({afterMutation:true});announceStatus("prompt-status","Prompt draft creation outcome is unconfirmed: "+error.message+" "+(refreshed?"The saved-draft list was refreshed; inspect it before retrying.":"The saved-draft list could not be refreshed; do not assume creation failed or retry until the list can be inspected."));}
   else announceStatus("prompt-status","Prompt draft creation was not submitted: "+error.message+" No creation request was sent.");
  }
  });
@@ -3849,12 +3849,12 @@ $("prompt-update").onclick=async()=>{
   const result=await updatePromise;
   if(!result?.draft||result.draft.id!==id||!Number.isSafeInteger(expectedVersion)||!Number.isSafeInteger(result.draft.version)||result.draft.version!==expectedVersion+1)throw new Error("The server did not confirm the exact updated draft ID and next version.");
   acceptPromptLabState(submittedLabState);
-  const refreshed=await refreshPromptDrafts();
+  const refreshed=await refreshPromptDrafts({afterMutation:true});
   announceStatus("prompt-status",(currentPromptLabState()===submittedLabState?"Draft updated to version "+result.draft.version+"; previous version retained.":"Draft updated to version "+result.draft.version+" from the submitted snapshot. Edits made while saving remain unsaved.")+(refreshed?"":" The saved-draft list could not be refreshed; refresh it before another update."));
  }catch(error){
   requestSubmitted=requestSubmitted||error.requestSubmitted===true;
-  if(error.status===409){await refreshPromptDrafts();announceStatus("prompt-status","This prompt draft changed in another editor. Your current laboratory edits were preserved; reload the saved draft and review before updating again.")}
-  else if(requestSubmitted){const refreshed=await refreshPromptDrafts();announceStatus("prompt-status","Prompt draft update outcome is unconfirmed: "+error.message+" "+(refreshed?"The saved-draft list was refreshed; inspect its current version before retrying.":"The saved-draft list could not be refreshed; refresh it before retrying."))}
+  if(error.status===409){await refreshPromptDrafts({afterMutation:true});announceStatus("prompt-status","This prompt draft changed in another editor. Your current laboratory edits were preserved; reload the saved draft and review before updating again.")}
+  else if(requestSubmitted){const refreshed=await refreshPromptDrafts({afterMutation:true});announceStatus("prompt-status","Prompt draft update outcome is unconfirmed: "+error.message+" "+(refreshed?"The saved-draft list was refreshed; inspect its current version before retrying.":"The saved-draft list could not be refreshed; refresh it before retrying."))}
   else announceStatus("prompt-status","Prompt draft update was not submitted: "+error.message+" No update request was sent.");
  }
  });
@@ -3877,14 +3877,14 @@ $("prompt-restore-version").onclick=async()=>{
   requestSubmitted=true;
   const result=await restorePromise;
   if(!result?.draft||result.draft.id!==id||!Number.isSafeInteger(promptDraftRevisions.get(id))||!Number.isSafeInteger(result.draft.version)||result.draft.version!==promptDraftRevisions.get(id)+1||result.restored!==true)throw new Error("The server did not confirm restoration of the exact draft as its next version.");
-  const refreshed=await refreshPromptDrafts();
+  const refreshed=await refreshPromptDrafts({afterMutation:true});
   if(!refreshed){announceStatus("prompt-status","The server confirmed restoration as version "+result.draft.version+", but the draft list could not be refreshed. Refresh the list and load the draft manually.");return}
   await $("prompt-load").onclick({discard:true});
   announceStatus("prompt-status","Restored draft content as version "+result.draft.version+" and loaded it into the laboratory. It has not been applied to live settings.");
  }catch(error){
   requestSubmitted=requestSubmitted||error.requestSubmitted===true;
-  if(error.status===409){await refreshPromptDrafts();announceStatus("prompt-status","This prompt draft changed in another editor. The restore was rejected; reload the current draft and review before restoring again.")}
-  else if(requestSubmitted){const refreshed=await refreshPromptDrafts();announceStatus("prompt-status","Prompt version restore outcome is unconfirmed: "+error.message+" "+(refreshed?"The saved-draft list was refreshed; inspect its current version before retrying.":"The saved-draft list could not be refreshed; refresh it before retrying."))}
+  if(error.status===409){await refreshPromptDrafts({afterMutation:true});announceStatus("prompt-status","This prompt draft changed in another editor. The restore was rejected; reload the current draft and review before restoring again.")}
+  else if(requestSubmitted){const refreshed=await refreshPromptDrafts({afterMutation:true});announceStatus("prompt-status","Prompt version restore outcome is unconfirmed: "+error.message+" "+(refreshed?"The saved-draft list was refreshed; inspect its current version before retrying.":"The saved-draft list could not be refreshed; refresh it before retrying."))}
   else announceStatus("prompt-status","Prompt version restore was not submitted: "+error.message+" No restore request was sent.");
  }
  });
@@ -3901,12 +3901,12 @@ $("prompt-delete").onclick=async()=>{
   const result=await deletePromise;
   if(result?.deleted!==true)throw new Error("The server did not confirm prompt-draft deletion.");
   $("prompt-draft-select").value="";
-  const refreshed=await refreshPromptDrafts();
+  const refreshed=await refreshPromptDrafts({afterMutation:true});
   announceStatus("prompt-status","Prompt draft deletion confirmed. "+(refreshed?"The refreshed list no longer includes the deleted draft.":"The draft list could not be refreshed; refresh it before continuing."));
  }catch(error){
   requestSubmitted=requestSubmitted||error.requestSubmitted===true;
-  if(error.status===409){await refreshPromptDrafts();announceStatus("prompt-status","This prompt draft changed in another editor. Deletion was rejected; reload and review the current draft before trying again.")}
-  else if(requestSubmitted){const refreshed=await refreshPromptDrafts();announceStatus("prompt-status","Prompt draft deletion outcome is unconfirmed: "+error.message+" "+(refreshed?"The saved-draft list was refreshed; inspect whether the draft remains before retrying.":"The saved-draft list could not be refreshed; refresh it before retrying."))}
+  if(error.status===409){await refreshPromptDrafts({afterMutation:true});announceStatus("prompt-status","This prompt draft changed in another editor. Deletion was rejected; reload and review the current draft before trying again.")}
+  else if(requestSubmitted){const refreshed=await refreshPromptDrafts({afterMutation:true});announceStatus("prompt-status","Prompt draft deletion outcome is unconfirmed: "+error.message+" "+(refreshed?"The saved-draft list was refreshed; inspect whether the draft remains before retrying.":"The saved-draft list could not be refreshed; refresh it before retrying."))}
   else announceStatus("prompt-status","Prompt draft deletion was not submitted: "+error.message+" No deletion request was sent.");
  }
  });
