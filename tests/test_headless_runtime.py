@@ -1835,6 +1835,35 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertTrue(any("runtime live-output gate is closed" in line for line in logs))
 
 
+    def test_event_reaction_dispatch_enforces_per_event_cooldown_and_in_flight_lock(self):
+        settings = {
+            "event_reactions_enabled": True,
+            "stream_events_json": '{"Twitch":["Follow","Raid"]}',
+            "event_response_events_json": '{"Twitch":["Follow","Raid"]}',
+            "event_reaction_cooldowns_json": '{"Twitch":{"Follow":60,"Raid":0}}',
+        }
+        runtime = self.make_runtime()
+        runtime.settings_provider = lambda: settings
+        runtime.connection = Mock()
+        runtime.connected.set()
+        runtime.stream_live.set()
+        follow_key = "twitch/follow"
+        raid_key = "twitch/raid"
+        runtime.event_reaction_last_by_key[follow_key] = time.monotonic()
+        runtime.event_reaction_in_flight.add(raid_key)
+
+        with patch.object(runtime, "_generate_event_reaction") as generate, \
+             patch("headless_runtime.threading.Thread") as thread:
+            runtime._maybe_react_to_event("Twitch", "Follow", runtime.session_generation, {})
+            runtime._maybe_react_to_event("Twitch", "Raid", runtime.session_generation, {})
+
+        generate.assert_not_called()
+        thread.assert_not_called()
+        logs = runtime.snapshot()["recent_logs"]
+        self.assertTrue(any("event cooldown has" in line for line in logs))
+        self.assertTrue(any("identical reaction is already in progress" in line for line in logs))
+
+
 if __name__ == "__main__":
     unittest.main()
 
