@@ -241,7 +241,41 @@ python -m compileall -q *.py tests
 
 This checks syntax/bytecode compilation; it does not prove imports, runtime behaviour, network connectivity or model inference.
 
-### 3.5 Check shell scripts
+### 3.5 Run the consolidated local test runner
+
+From the repository root, run:
+
+```bash
+bash run-tests.sh --all
+```
+
+The runner executes the complete Python unittest suite, Bash syntax checks for the deployment scripts, JavaScript parser checks for every `.js` file under `web/` when Node.js is installed, and Python bytecode compilation for root modules plus `tests/` and `tools/`. Python bytecode is written under the runner's disposable temporary directory, not into the checkout. JavaScript checks are reported as skipped when Node.js is unavailable; install Node.js if you want that layer enforced locally.
+
+The report's `shell-checks.txt` contains all Bash, JavaScript and Python static-check output. Any static-check failure makes the overall run fail and is recorded in `failures.txt`. The runner remains offline and does not invoke Docker, deploy, or touch persistent application data.
+
+### 3.6 Check shell scripts
+
+```bash
+bash -n docker-deploy.sh
+bash -n docker-up.sh
+bash -n backup.sh
+bash -n restore.sh
+bash -n migrate-desktop.sh  # one-time legacy data importer; not an application installer
+```
+
+A successful `bash -n` means the shell parser accepted the script. It does not execute Docker commands or prove the script is safe on the target host.
+
+### 3.7 Validate Docker Compose syntax
+
+On a host with Docker Compose and a configured `.env`:
+
+```bash
+docker compose config --quiet
+```
+
+This validates the rendered Compose configuration. It does not build images, start containers, verify GPU access or load the model.
+
+### 3.8 Test-specific expectations
 
 ```bash
 bash -n docker-deploy.sh
