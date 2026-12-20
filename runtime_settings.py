@@ -218,8 +218,10 @@ class Settings:
             return cls()
 
     def save(self, config_file: Path | None = None, app_dir: Path | None = None) -> None:
-        settings_dir = app_dir or (config_file.parent if config_file is not None else APP_DIR)
-        settings_path = config_file or (settings_dir / "settings.json")
+        settings_path = config_file or ((app_dir or APP_DIR) / "settings.json")
+        # Keep the temporary file beside the destination so replacement stays
+        # atomic and cannot fail with EXDEV across filesystem boundaries.
+        settings_dir = settings_path.parent
         settings_dir.mkdir(parents=True, exist_ok=True)
         temporary_path: Path | None = None
         try:
@@ -229,12 +231,19 @@ class Settings:
             ) as temporary:
                 temporary_path = Path(temporary.name)
                 temporary.write(json.dumps(asdict(self), indent=2))
-                temporary.write("\n")
+                temporary.write("\\n")
                 os.fchmod(temporary.fileno(), 0o600)
                 temporary.flush()
                 os.fsync(temporary.fileno())
             os.replace(temporary_path, settings_path)
             temporary_path = None
+            directory_flags = (os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
+                               | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NOFOLLOW", 0))
+            directory_fd = os.open(settings_dir, directory_flags)
+            try:
+                os.fsync(directory_fd)
+            finally:
+                os.close(directory_fd)
         finally:
             if temporary_path is not None:
                 temporary_path.unlink(missing_ok=True)
