@@ -479,9 +479,12 @@ class WebUIContractTests(unittest.TestCase):
     def test_disabled_model_and_setup_actions_reference_status_explanations(self):
         self.assertIn('aria-describedby="model-download-help"', self.index_html)
         self.assertIn('id="model-download-help"', self.index_html)
-        self.assertIn('aria-describedby="setup-status"', self.index_html)
-        self.assertIn('This repository is not public. The dashboard downloader only downloads public GGUF repositories.', self.app_js)
-        self.assertIn('A download is already in progress. Wait for it to finish or cancel it before starting another.', self.app_js)
+        self.assertIn('aria-describedby="setup-complete-help"', self.index_html)
+        self.assertIn('aria-describedby="setup-reopen-help"', self.index_html)
+        self.assertIn('id="setup-complete-help"', self.index_html)
+        self.assertIn('id="setup-reopen-help"', self.index_html)
+        self.assertIn('This repository is not public. The dashboard downloader only downloads public GGUF repositories.', self.model_manager_js)
+        self.assertIn('A download is already in progress. Wait for it to finish or cancel it before starting another.', self.model_manager_js)
 
     def test_advanced_settings_explain_read_only_and_pending_reset_controls(self):
         self.assertIn('const updateControlHelp=()=>{const resetPending=pendingSettingResets.has(item.key)', self.app_js)
@@ -500,7 +503,7 @@ class WebUIContractTests(unittest.TestCase):
     def test_disabled_hardware_and_streamerbot_choices_explain_why(self):
         self.assertIn('id="hardware-mode-help"', self.index_html)
         self.assertIn('<option value="cuda" disabled>CUDA GPU offload (check hardware first)</option>', self.index_html)
-        self.assertNotIn('id="hardware-gpu-telemetry-status" class="muted" role="status"', self.index_html)
+        self.assertIn('id="hardware-gpu-telemetry-status" class="muted" role="status" aria-live="off" aria-atomic="true"', self.index_html)
         self.assertIn('aria-describedby="hardware-mode-help"', self.index_html)
         self.assertIn('CUDA GPU offload (no supported GPU detected)', self.app_js)
         self.assertIn('Choose Manual to edit these settings.', self.app_js)
