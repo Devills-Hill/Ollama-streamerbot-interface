@@ -1,3 +1,5 @@
+- Hardened transcript rotation permissions: validate the active transcript through a no-follow descriptor and apply owner-only mode before rename, rather than chmodding the backup through its pathname after rotation. Append-time permission enforcement remains in place. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
 - Removed the redundant post-replacement pathname chmod from viewer-memory atomic persistence. The temporary file is already owner-only before publication, avoiding a destination-substitution race that could redirect chmod to another file. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
 
 - Removed a post-replacement pathname chmod from channel-digest atomic writes. The temporary file already receives owner-only permissions through its open descriptor before publication, avoiding a race where destination-path substitution could redirect chmod to another file. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
