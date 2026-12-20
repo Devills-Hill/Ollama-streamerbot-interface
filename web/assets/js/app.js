@@ -3570,7 +3570,7 @@ $("prompt-save").onclick=async()=>{
   const createPromise=api("/api/v1/prompt-drafts",{method:"POST",body:JSON.stringify({action:"create",name:submittedName,overrides})});
   requestSubmitted=true;
   const result=await createPromise;
-  if(!result?.draft?.id)throw new Error("The server did not confirm the created draft ID.");
+  if(!result?.draft||typeof result.draft.id!=="string"||!/^[a-f0-9]{12}$/.test(result.draft.id)||result.draft.version!==1)throw new Error("The server did not confirm the canonical new draft ID and initial version.");
   $("prompt-draft-select").value=result.draft.id;acceptPromptLabState(submittedLabState);
   const refreshed=await refreshPromptDrafts();
   announceStatus("prompt-status",(currentPromptLabState()===submittedLabState?"Prompt draft saved.":"Prompt draft saved from the submitted snapshot. Edits made while saving remain unsaved.")+(refreshed?"":" The saved-draft list could not be refreshed; refresh it before continuing."));
@@ -3606,7 +3606,7 @@ $("prompt-update").onclick=async()=>{
   const updatePromise=api("/api/v1/prompt-drafts",{method:"POST",body:JSON.stringify({action:"update",draft_id:id,name:submittedName,overrides,expected_version:expectedVersion})});
   requestSubmitted=true;
   const result=await updatePromise;
-  if(!result?.draft||!Number.isInteger(result.draft.version))throw new Error("The server did not confirm the updated draft version.");
+  if(!result?.draft||result.draft.id!==id||!Number.isSafeInteger(expectedVersion)||!Number.isSafeInteger(result.draft.version)||result.draft.version!==expectedVersion+1)throw new Error("The server did not confirm the exact updated draft ID and next version.");
   acceptPromptLabState(submittedLabState);
   const refreshed=await refreshPromptDrafts();
   announceStatus("prompt-status",(currentPromptLabState()===submittedLabState?"Draft updated to version "+result.draft.version+"; previous version retained.":"Draft updated to version "+result.draft.version+" from the submitted snapshot. Edits made while saving remain unsaved.")+(refreshed?"":" The saved-draft list could not be refreshed; refresh it before another update."));
@@ -3635,7 +3635,7 @@ $("prompt-restore-version").onclick=async()=>{
   const restorePromise=api("/api/v1/prompt-drafts",{method:"POST",body:JSON.stringify({action:"restore",draft_id:id,version,confirmation,expected_version:promptDraftRevisions.get(id)})});
   requestSubmitted=true;
   const result=await restorePromise;
-  if(!result?.draft||!Number.isInteger(result.draft.version))throw new Error("The server did not confirm the restored draft version.");
+  if(!result?.draft||result.draft.id!==id||!Number.isSafeInteger(promptDraftRevisions.get(id))||!Number.isSafeInteger(result.draft.version)||result.draft.version!==promptDraftRevisions.get(id)+1||result.restored!==true)throw new Error("The server did not confirm restoration of the exact draft as its next version.");
   const refreshed=await refreshPromptDrafts();
   if(!refreshed){announceStatus("prompt-status","The server confirmed restoration as version "+result.draft.version+", but the draft list could not be refreshed. Refresh the list and load the draft manually.");return}
   await $("prompt-load").onclick({discard:true});
