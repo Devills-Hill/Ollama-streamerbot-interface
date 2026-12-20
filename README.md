@@ -10,7 +10,7 @@ LocalCast AI is a self-hosted streaming companion that connects a locally run la
 - **Owner-controlled:** configure the character, event subscriptions, memory, safety controls and runtime from the dashboard.
 - **Persistent:** keep application data and downloaded models in Docker volumes across container rebuilds.
 
-> **Project status:** V1.1 implementation is on the `develop` branch. It is not the stable production release. The roadmap tracks the remaining live-instance and operator acceptance work. See [ROADMAP_V1.1.md](ROADMAP_V1.1.md).
+> **Project status:** V1.2.0 is the stable release on `main`. V1.3 development is active on `develop`; work on `develop` is not a stable release. See the [V1.3 roadmap](ROADMAP_V1.3.md) for current scope and evidence-based progress.
 
 ---
 
@@ -345,7 +345,8 @@ No GitHub Actions workflows are used.
 
 ## Roadmap and license
 
-- [V1.1 roadmap and operator acceptance checklist](ROADMAP_V1.1.md)
+- [V1.3 development roadmap](ROADMAP_V1.3.md)
+- [V1.2 roadmap and stable-baseline history](ROADMAP_V1.2.md)
 - [Full project roadmap](ROADMAP.md)
 
 This project is licensed under the [MIT License](LICENSE).
