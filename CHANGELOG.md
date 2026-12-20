@@ -1,3 +1,4 @@
+- Require the GPU telemetry schema marker to be an actual integer `1`; reject JSON boolean `true`, which Python otherwise treats as equal to `1`. Invalid markers follow the existing unavailable-telemetry path. Static source review only.
 - Validate dashboard telemetry ranges, resource-pair consistency, sample freshness and capture timestamps before rendering; preserve supported missing-GPU and unavailable-snapshot states. Cache key `20261220-78`; static source review only.
 - Deduplicate settings-search results by actual DOM control/panel identity so distinct same-label controls without IDs are not collapsed. Cache key `20261220-84`; static source review only.
 - Report the total unique settings-search match count and explicitly disclose when the visible result list is capped at 25, rather than presenting the cap as the full result count. Cache key `20261220-83`; static source review only.
