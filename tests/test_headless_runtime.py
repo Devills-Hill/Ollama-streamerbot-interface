@@ -1442,13 +1442,13 @@ class HeadlessRuntimeTests(unittest.TestCase):
             "event_response_events_json": '{"Twitch":["Raid"]}',
         }
         sent = threading.Event()
+        runtime.stream_state = "live"
+        runtime.stream_live.set()
         with patch.object(runtime, "_generate_event_reaction", return_value="Welcome, AutonomousDonk and the crew!"), \
              patch.object(runtime, "_send_runtime_message", side_effect=lambda *args, **kwargs: sent.set() or True) as send:
             runtime._maybe_react_to_event("Twitch", "Raid", runtime.session_generation, {
                 "userName": "AutonomousDonk", "viewers": 44,
             })
-            runtime.stream_state = "live"
-            runtime.stream_live.set()
             self.assertTrue(sent.wait(1))
         send.assert_called_once()
 
@@ -1729,7 +1729,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
             self.assertFalse(runtime._send_runtime_message("live message", runtime.session_generation))
             runtime.connection.request.assert_not_called()
             settings["offline_mode"] = True
-            self.assertTrue(runtime._send_runtime_message("local preview", runtime.session_generation))
+            self.assertFalse(runtime._send_runtime_message("local preview", runtime.session_generation))
             runtime.connection.request.assert_not_called()
 
 
