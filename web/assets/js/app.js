@@ -2063,8 +2063,9 @@ $("save-connection-settings").onclick=async()=>{
     savedStreamerBotConnectionExpectedValues=Object.fromEntries(connectionKeys.map(key=>[key,{is_set:Object.prototype.hasOwnProperty.call(settings,key),value:Object.prototype.hasOwnProperty.call(settings,key)?settings[key]:null}]));
     const canonical=JSON.stringify({bot_login:settings.bot_login.trim(),stream_url:settings.stream_url.trim(),send_platform:settings.send_platform});
     savedStreamerBotConnectionState=canonical;
-    const matchesCurrentEditor=currentStreamerBotConnectionState()===canonical;
-    streamerBotConnectionSaveError=error.status===409?"Streamer.bot connection settings changed in another editor. This stale save was rejected; the canonical baseline was refreshed and your editor draft was preserved. Review before retrying.":"The save response was not confirmed: "+error.message+" A fresh settings read completed. "+(matchesCurrentEditor?"The current saved connection values match the editor.":"The current saved connection values differ from the retained editor; review the saved baseline and your draft before deciding whether to save again.");
+    const submittedMatches=canonical===submittedState;
+    const newerEdits=currentStreamerBotConnectionState()!==submittedState;
+    streamerBotConnectionSaveError=error.status===409?"Streamer.bot connection settings changed in another editor. This stale save was rejected; the canonical baseline was refreshed and your editor draft was preserved. Review before retrying.":"The save response was not confirmed: "+error.message+" A fresh settings read completed. "+(submittedMatches?"Canonical read-back confirms the submitted connection values are saved."+(newerEdits?" Newer edits made while the save was in progress remain unsaved; review the editor before saving again.":""):"Canonical read-back differs from the submitted connection values; your editor draft was preserved. Review the saved baseline before retrying.");
     announceStatus("connection-settings-status",streamerBotConnectionSaveError);
    }catch(refreshError){
     savedStreamerBotConnectionState=null;savedStreamerBotConnectionExpectedValues=null;
