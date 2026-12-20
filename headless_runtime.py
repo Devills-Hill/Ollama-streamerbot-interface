@@ -940,7 +940,14 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 "the event is not enabled under both On and React."
             )
             return
+        safe_source, safe_type = (
+            sanitize_stream_event_label(source, event_type)
+            if source and event_type else ("", "")
+        )
         with self._lock:
+            # Commit topic and event-context mutations as one session-scoped
+            # update. A session reset between two lock acquisitions could
+            # otherwise leave old-session topics in the new session.
             if expected_generation is not None and expected_generation != self.session_generation:
                 return
             for topic in topics:
@@ -950,19 +957,14 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 self.stream_topic_counts = dict(sorted(
                     self.stream_topic_counts.items(), key=lambda item: (-item[1], item[0])
                 )[:max(1, min(50, limit))])
-        if source and event_type:
-            safe_source, safe_type = sanitize_stream_event_label(source, event_type)
             if safe_source and safe_type:
-                with self._lock:
-                    if expected_generation is not None and expected_generation != self.session_generation:
-                        return
-                    self.stream_event_context.append(f"{safe_source}/{safe_type}")
-                    self.stream_event_context = self.stream_event_context[-12:]
-                    event_key = f"{safe_source}/{safe_type}"
-                    if event_key in self.stream_event_counts:
-                        self.stream_event_counts[event_key] += 1
-                    elif len(self.stream_event_counts) < 32:
-                        self.stream_event_counts[event_key] = 1
+                self.stream_event_context.append(f"{safe_source}/{safe_type}")
+                self.stream_event_context = self.stream_event_context[-12:]
+                event_key = f"{safe_source}/{safe_type}"
+                if event_key in self.stream_event_counts:
+                    self.stream_event_counts[event_key] += 1
+                elif len(self.stream_event_counts) < 32:
+                    self.stream_event_counts[event_key] = 1
 
     @staticmethod
     def _event_category(event_type: str) -> str:
