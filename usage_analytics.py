@@ -81,9 +81,9 @@ def _read(path: Path) -> dict:
 def _write(path: Path, payload: dict) -> None:
     fd, temporary = tempfile.mkstemp(prefix=".usage-analytics-", suffix=".tmp", dir=path.parent)
     try:
-        os.fchmod(fd, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            handle.write(json.dumps(payload, sort_keys=True, separators=(",", ":")))
+            os.fchmod(handle.fileno(), 0o600)
+            handle.write(json.dumps(payload, sort_keys=True, separators=(",", ":"))
             handle.write("\n")
             handle.flush()
             os.fsync(handle.fileno())
