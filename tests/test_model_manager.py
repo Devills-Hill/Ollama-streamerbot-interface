@@ -25,6 +25,29 @@ from model_manager import (
 
 class ModelManagerTests(unittest.TestCase):
 
+    def test_json_get_closes_response_after_success(self):
+        response = Mock(status_code=200)
+        response.json.return_value = {"sha": "a" * 40}
+        with patch("model_manager._api_get", return_value=response):
+            self.assertEqual(_json_get("https://huggingface.co/api/models/owner/model"),
+                             {"sha": "a" * 40})
+        response.close.assert_called_once()
+
+    def test_json_get_closes_response_when_json_decoding_fails(self):
+        response = Mock(status_code=200)
+        response.json.side_effect = ValueError("invalid JSON")
+        with patch("model_manager._api_get", return_value=response):
+            with self.assertRaisesRegex(ValueError, "invalid JSON"):
+                _json_get("https://huggingface.co/api/models/owner/model")
+        response.close.assert_called_once()
+
+    def test_json_get_closes_response_for_http_errors(self):
+        response = Mock(status_code=404)
+        with patch("model_manager._api_get", return_value=response):
+            with self.assertRaises(LookupError):
+                _json_get("https://huggingface.co/api/models/owner/model")
+        response.close.assert_called_once()
+
     def test_download_rejects_invalid_expected_size_before_network(self):
         for size in (-1, True, 1.5, "12"):
             with self.subTest(size=size):
