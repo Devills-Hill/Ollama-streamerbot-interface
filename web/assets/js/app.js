@@ -2432,7 +2432,9 @@ async function refreshConfigurationOverview(){
   const applicationKeys=result.setting_application_groups.flatMap(group=>group.keys);
   const uniqueApplicationKeys=new Set(applicationKeys);
   const applicationModes=result.setting_application_groups.map(group=>group.mode);
-  if(!Number.isInteger(result.saved_settings_count)||result.saved_settings_count<0||applicationKeys.length!==result.saved_settings_count||uniqueApplicationKeys.size!==applicationKeys.length||new Set(applicationModes).size!==applicationModes.length||result.setting_application_groups.some(group=>!applicationModesAllowed.has(group.mode)||!group.description.trim()||!group.keys.length))throw new Error("The configuration overview setting-consumption map is incomplete, contains unsupported timing metadata or duplicates settings. Refresh the overview; do not assume the displayed application timing is complete.");
+  const applicationRestartKeys=result.setting_application_groups.filter(group=>group.mode==="runtime_restart"||group.mode==="model_reload").flatMap(group=>group.keys);
+  const applicationRestartKeySet=new Set(applicationRestartKeys);
+  if(!Number.isInteger(result.saved_settings_count)||result.saved_settings_count<0||applicationKeys.length!==result.saved_settings_count||uniqueApplicationKeys.size!==applicationKeys.length||new Set(applicationModes).size!==applicationModes.length||applicationRestartKeys.length!==restartKeys.length||applicationRestartKeySet.size!==applicationRestartKeys.length||restartKeys.some(key=>!applicationRestartKeySet.has(key))||applicationRestartKeys.some(key=>!restartKeySet.has(key))||result.setting_application_groups.some(group=>!applicationModesAllowed.has(group.mode)||!group.description.trim()||!group.keys.length))throw new Error("The configuration overview setting-consumption map is incomplete, contains unsupported timing metadata or duplicates settings. Refresh the overview; do not assume the displayed application timing is complete.");
   configurationOverview=result;
   renderConfigurationOverview();
   announceStatus("configuration-overview-status","Overview refreshed.");
