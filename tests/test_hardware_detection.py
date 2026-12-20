@@ -200,6 +200,34 @@ class HardwareDetectionTests(unittest.TestCase):
             self.assertEqual(buffered["system"]["memory_total_mb"], 16384.0)
             self.assertLessEqual(buffered["system"]["metrics"]["cpu"]["age_seconds"], 5.0)
 
+    def test_host_system_telemetry_buffers_a_brief_missing_collector_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "gpu-telemetry.json"
+            captured = datetime.now(timezone.utc).isoformat()
+            payload = {
+                "schema_version": 1, "status": "live", "captured_at": captured, "gpus": [],
+                "system": {
+                    "cpu_utilization_pct": 35.0, "memory_utilization_pct": 54.0,
+                    "memory_used_mb": 7000, "memory_total_mb": 16000,
+                    "metrics": {
+                        "cpu": {"status": "live", "captured_at": captured},
+                        "memory": {"status": "live", "captured_at": captured},
+                    },
+                },
+            }
+            path.write_text(json.dumps(payload), encoding="utf-8")
+            read_host_gpu_telemetry(path, [])
+            path.unlink()
+
+            result = read_host_gpu_telemetry(path, [])
+            self.assertEqual(result["status"], "unavailable")
+            self.assertEqual(result["system"]["metrics"]["cpu"]["status"], "stale")
+            self.assertEqual(result["system"]["metrics"]["memory"]["status"], "stale")
+            self.assertEqual(result["system"]["cpu_utilization_pct"], 35.0)
+            self.assertEqual(result["system"]["memory_utilization_pct"], 54.0)
+            self.assertEqual(result["system"]["memory_used_mb"], 7000.0)
+            self.assertEqual(result["system"]["memory_total_mb"], 16000.0)
+
     def test_host_system_telemetry_does_not_buffer_samples_older_than_five_seconds(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "gpu-telemetry.json"
