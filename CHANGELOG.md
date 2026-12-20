@@ -1,4 +1,7 @@
 ## December 20, 2026
+- Fixed Hugging Face metadata response cleanup: _json_get now closes API responses on success and all parsing/status error paths. Added regression coverage for successful parsing, malformed JSON and not-found responses. Tests/builds/browser checks/runtime validation/deployments/GitHub Actions not run.
+
+## December 20, 2026
 - Hardened GGUF download argument validation: expected sizes must be non-negative integers and timeouts must be finite positive numbers. Invalid values are rejected before filesystem/network work. Added regression coverage; tests/builds/browser checks/runtime validation/deployments/GitHub Actions not run.
 
 ## December 20, 2026
