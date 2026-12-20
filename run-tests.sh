@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Local regression runner with shareable, split test reports.
+# Local regression runner with one complete, unsplit failure report.
 # No Docker, network, deployment, or persistent application-data access.
 # Tests receive a disposable APP_DATA_DIR that is removed on exit.
 set -uo pipefail
@@ -22,8 +22,8 @@ Usage: bash run-tests.sh [--all|--ui]
   --ui   Run only the static dashboard UI contract tests.
 
 Every run creates a timestamped report directory under test-results/,
-plus a ZIP bundle and a latest-report.txt pointer. Reports are split into
-summary, environment, shell-check, Python-test, and failure files.
+plus a ZIP bundle and a latest-report.txt pointer. Reports include summary, environment, shell-check, Python-test, and one
+complete failures.txt file containing every extracted failure/error traceback.
 The runner does not use Docker, access the network, or deploy. Tests receive
 a disposable APP_DATA_DIR under the system temporary directory; it is removed
 when the runner exits. The test-results directory is ignored by Git.
@@ -79,9 +79,7 @@ FAILURES="$REPORT_DIR/failures.txt"
   echo "  environment.txt     Safe runtime/version metadata"
   echo "  shell-checks.txt    Host shell syntax-check output"
   echo "  python-tests.txt    Complete unittest output"
-  echo "  failures.txt        Complete failure/error excerpts (may be large)"
-  echo "  failures-part-*.txt Copy/paste-sized failure chunks (8,000 chars max each)"
-  echo "  failure-parts-index.txt Ordered chunk list and character counts"
+  echo "  failures.txt        One complete file containing every failure/error excerpt"
 } > "$SUMMARY"
 
 {
@@ -165,76 +163,6 @@ with report_path.open("a", encoding="utf-8") as report:
 PY
 fi
 
-# Split the full failures report into ordered, copy/paste-sized text files.
-# The 8,000-character ceiling includes each part's header.
-FAILURE_INDEX="$REPORT_DIR/failure-parts-index.txt"
-"$PYTHON" - "$FAILURES" "$REPORT_DIR" "$FAILURE_INDEX" <<'PY'
-import pathlib
-import sys
-
-source = pathlib.Path(sys.argv[1])
-output_dir = pathlib.Path(sys.argv[2])
-index_path = pathlib.Path(sys.argv[3])
-max_chars = 8000
-header_reserve = 120
-payload_limit = max_chars - header_reserve
-content = source.read_text(encoding="utf-8", errors="replace")
-
-chunks = []
-current = ""
-
-def flush():
-    global current
-    if current:
-        chunks.append(current)
-        current = ""
-
-for line in content.splitlines(keepends=True):
-    while line:
-        available = payload_limit - len(current)
-        if available <= 0:
-            flush()
-            available = payload_limit
-        if len(line) <= available:
-            current += line
-            line = ""
-        else:
-            # Prefer a line boundary. Very long individual traceback/log lines
-            # are split only when they cannot fit in an otherwise empty part.
-            if current:
-                flush()
-            else:
-                current = line[:payload_limit]
-                line = line[payload_limit:]
-                flush()
-flush()
-
-if not content:
-    chunks = []
-
-entries = []
-total = len(chunks)
-for number, chunk in enumerate(chunks, 1):
-    name = f"failures-part-{number:03d}-of-{total:03d}.txt"
-    header = f"FAILURES PART {number}/{total} | {len(chunk)} content characters | Send parts in order\n"
-    body = header + chunk
-    if len(body) > max_chars:
-        raise SystemExit(f"Internal chunk sizing error: {name} has {len(body)} characters")
-    (output_dir / name).write_text(body, encoding="utf-8")
-    entries.append((name, len(body)))
-
-with index_path.open("w", encoding="utf-8") as index:
-    index.write("Failure report copy/paste index\n")
-    index.write(f"Source: failures.txt ({len(content)} characters)\n")
-    index.write(f"Chunk limit: {max_chars} characters including headers\n")
-    index.write(f"Chunks: {total}\n")
-    if not chunks:
-        index.write("No failure excerpts were recorded.\n")
-    else:
-        index.write("Paste each part into ChatGPT in numeric order. Do not skip parts.\n\n")
-        for name, size in entries:
-            index.write(f"{name} — {size} characters\n")
-PY
 
 if [[ "$SHELL_STATUS" -eq 0 && "$PYTHON_STATUS" -eq 0 ]]; then
   RESULT="PASS"
@@ -258,9 +186,8 @@ fi
     echo "  The individual logs are also available in this directory."
   else
     echo "WHAT TO SEND:"
-    echo "  Send summary.txt and failure-parts-index.txt first."
-    echo "  Then copy/paste failures-part-001-of-NNN.txt, followed by each next part."
-    echo "  Each part is limited to 8,000 characters; send one part per message."
+    echo "  Send summary.txt, then attach or share the complete failures.txt file."
+    echo "  failures.txt contains every extracted failure/error traceback in one file."
     echo "  If preferred, attach the ZIP report instead of pasting the parts."
     echo "  Also attach python-tests.txt if the Python suite failed."
     echo "  Also attach shell-checks.txt if a shell syntax check failed."
