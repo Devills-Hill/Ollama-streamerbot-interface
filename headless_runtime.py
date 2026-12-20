@@ -1471,8 +1471,39 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     and latest_settings.get("chat_output_enabled", True) is True
                     and latest_settings.get("stream_memory_enabled") is True
                 )
+                # Quiet period, cooldown and hourly cap can change while the
+                # model is generating. Re-evaluate those limits against the latest
+                # durable settings at the public-delivery boundary as well.
+                delivery_now = time.monotonic()
+                with self._lock:
+                    self.proactive_times = [
+                        stamp for stamp in self.proactive_times
+                        if delivery_now - stamp < 3600
+                    ]
+                    delivery_quiet = (
+                        delivery_now - self.last_chat_activity
+                        if self.last_chat_activity else 0
+                    )
+                    delivery_limits_eligible = self.proactive_eligible(
+                        latest_settings.get("proactive_enabled") is True,
+                        self.connected.is_set(), self.stream_live.is_set(),
+                        delivery_quiet,
+                        self._bounded_int_setting(
+                            latest_settings, "proactive_quiet_period_seconds", 300, 60, 86400
+                        ),
+                        self.event_queue.empty() and self.reply_queue.empty(),
+                        self._generation_active, list(self.proactive_times),
+                        delivery_now,
+                        self._bounded_int_setting(
+                            latest_settings, "proactive_cooldown_seconds", 900, 60, 86400
+                        ),
+                        self._bounded_int_setting(
+                            latest_settings, "proactive_max_per_hour", 2, 0, 12
+                        ),
+                    )
                 if (answer and still_quiet and event_context_still_allowed
-                        and delivery_still_enabled and self.connected.is_set()
+                        and delivery_still_enabled and delivery_limits_eligible
+                        and self.connected.is_set()
                         and self.stream_live.is_set()
                         and not emergency_stop_active(self.data_dir)
                         and self._send_runtime_message(
