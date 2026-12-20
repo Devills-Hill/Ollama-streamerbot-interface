@@ -2082,9 +2082,55 @@ if __name__ == "__main__":
     unittest.main()
 
 
+    def test_event_reaction_successful_connected_delivery_records_acknowledged_send(self):
+        settings = {
+            "bot_login": "localcastbot",
+            "stream_url": "ws://host.docker.internal:8080/",
+            "send_platform": "twitch",
+            "chat_output_enabled": True,
+            "event_reactions_enabled": True,
+            "offline_mode": False,
+            "stream_events_json": '{"Twitch":["Follow"]}',
+            "event_response_events_json": '{"Twitch":["Follow"]}',
+            "event_reaction_cooldowns_json": '{"Twitch":{"Follow":0}}',
+        }
+        runtime = HeadlessChatbotRuntime(
+            settings_provider=lambda: settings,
+            llama_url="http://llama:8080/v1",
+            data_dir=Path(tempfile.mkdtemp()),
+        )
+        connection = Mock()
+        runtime.connection = connection
+        runtime.connected.set()
+        runtime.stream_live.set()
+
+        with patch.object(
+            runtime, "_generate_event_reaction",
+            return_value="A safe synthetic reaction.",
+        ):
+            runtime._maybe_react_to_event(
+                "Twitch", "Follow", runtime.session_generation, {"user": "FixtureViewer"},
+            )
+            deadline = time.monotonic() + 2
+            while runtime.event_reaction_in_flight and time.monotonic() < deadline:
+                time.sleep(0.01)
+
+        connection.request.assert_called_once_with(
+            "SendMessage", timeout=10, platform="twitch", bot=True,
+            internal=False, message="A safe synthetic reaction.",
+        )
+        self.assertEqual(runtime.snapshot()["event_reactions_sent"], 1)
+        self.assertIn("twitch/follow", runtime.event_reaction_last_by_key)
+        self.assertFalse(runtime.event_reaction_in_flight)
+
+
     def test_unknown_catalog_event_gets_contextual_non_generic_reaction_guidance(self):
         guidance = HeadlessChatbotRuntime._event_reaction_guidance("Custom", "MySpecialEvent")
         self.assertIn("Custom", guidance)
         self.assertIn("my special event", guidance)
         self.assertIn("event name and payload", guidance)
         self.assertIn("Stay silent if a public reaction would be inappropriate", guidance)
+
+
+if __name__ == "__main__":
+    unittest.main()
