@@ -20,9 +20,6 @@ function applyConfigurationMode(mode,{persist=true}={}){
   };
   const hidesEntireWorkspace=activePanel.dataset.configAdvanced==="true";
   const hiddenDraftLabels=hidesEntireWorkspace?pending:pending.filter(item=>(advancedOnlyDrafts[activePanel.id]||[]).includes(item));
-  // The viewer deletion ID is a draft for a destructive Advanced-only action,
-  // not part of the ordinary viewer-notes editor tracked above.
-  if(activePanel.id==="viewer-profile-editor"&&$("viewer-delete-id")?.value.trim())hiddenDraftLabels.push("Viewer deletion target (Advanced privacy operation)");
   const relevantDrafts=hiddenDraftLabels.filter(item=>activePanel.id==="prompt-laboratory"||item!=="Prompt laboratory");
   const hasAdvancedControls=hidesEntireWorkspace||Boolean(advancedOnlyDrafts[activePanel.id]);
   const inProgress=hasAdvancedControls&&pending.some(item=>item.startsWith("An editor save, refresh, preview, import or system operation"));
@@ -2719,6 +2716,7 @@ function pendingConfigurationEditorEdits({includeTransferDraft=true}={}){
  add("Model identifier",savedModelIdentifier!==null&&$("model-id").value.trim()!==savedModelIdentifier);
  add("Inference timeout",savedInferenceTimeout!==null&&Number($("inference-timeout").value)!==savedInferenceTimeout);
  add("Viewer profile notes",currentViewerEditorState()!==savedViewerEditorState);
+ add("Viewer deletion target (Advanced privacy operation)",Boolean($("viewer-delete-id")?.value.trim()));
  add("Character continuity",savedContinuityState!==null&&currentContinuityState()!==savedContinuityState);
  add("Stream event subscriptions and reactions",savedStreamEventSettings!==null&&currentStreamEventSettings()!==savedStreamEventSettings);
  add("Stream safeguards and proactive behaviour",savedStreamBehaviourSettings!==null&&currentStreamBehaviourSettings()!==savedStreamBehaviourSettings);
