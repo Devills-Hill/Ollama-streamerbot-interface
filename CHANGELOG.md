@@ -1,4 +1,7 @@
 ## December 20, 2026
+- Hardened GGUF checksum and retained-partial read paths with no-follow/nonblocking descriptor opens and regular-file validation. Incremental hashing and resume/finalization read checks now reject substituted symlinks/FIFOs before reading. Added a FIFO-replacement regression test. Partial-file creation/appending and cleanup remain a separate audit item. Static source review only; tests/builds/browser checks/runtime validation/deployments/GitHub Actions not run.
+
+## December 20, 2026
 - Hardened GGUF partial/model deletion against pathname substitution: parent traversal is descriptor-pinned and no-follow, leaf opens are nonblocking/no-follow, and deletion verifies the opened inode still matches the directory entry before unlinking relative to the pinned parent. Added FIFO-replacement and symlink-parent regressions. Static source review only; tests/builds/browser checks/runtime validation/deployments/GitHub Actions not run.
 
 - December 20, 2026: code audit hardened stale GGUF partial-download inventory against regular-file-to-FIFO/symlink replacement races. The inventory now uses a no-follow, nonblocking, close-on-exec descriptor, validates the opened inode as a regular file, and reads the GGUF signature from that descriptor. Added a FIFO race regression test. Static review only; tests not run. No builds, browser checks, deployments or GitHub Actions.
