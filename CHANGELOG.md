@@ -2305,3 +2305,6 @@ This release is under development on `develop`. It is not a production release u
 
 ## 2026-12-20
 - Clarified uncertain-save reconciliation for Streamer.bot event subscriptions/reactions and stream safeguards/proactive limits: when canonical read-back confirms the submitted values, the status also states the relevant runtime-consumption timing. No backend setting semantics changed. Static source-flow review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
+## 2026-12-20
+- Personality editor uncertain-save reconciliation now reports when canonical read-back confirms the submitted values but newer control edits remain unsaved. The live draft is preserved and remains distinct from the refreshed saved baseline. Static source-flow review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
