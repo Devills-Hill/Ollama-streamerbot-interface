@@ -2314,3 +2314,6 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 20, 2026
 - Protected the OBS Clear saved password action from silently discarding unrelated unsaved editor values. Clearing is now blocked while host, port or password drafts are pending, requiring the operator to save or explicitly discard those edits first. Credential revision checks and environment fallback semantics are unchanged. Static source-flow review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
+## December 20, 2026
+- Corrected OBS partial-save conflict reporting. A credential revision conflict after a confirmed host/port save no longer falsely reports that the endpoint save was rejected; endpoint and credential conflicts are reconciled independently, and only endpoint conflicts invalidate the Advanced settings baseline. Secret equality is still not inferred from credential status. Static source-flow review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
