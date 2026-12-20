@@ -1,4 +1,7 @@
 ## December 20, 2026
+- Hardened GGUF partial-file I/O by opening read, write, and hash descriptors relative to a parent directory traversed with no-follow directory opens. Applied to resume hashing, 416 completion verification, resumed-prefix hashing, final signature checks, partial writes, and exception cleanup inspection. Added read/write/hash and symlink regressions. Static source review only; tests/builds/browser checks/runtime validation/deployments/GitHub Actions not run. Pathname-based partial unlink operations and transaction-wide descriptor lifetime remain open.
+
+## December 20, 2026
 - Added a GGUF preflight regression proving symlinked partial entries are rejected without following or modifying the referenced file. Complements FIFO and missing-entry coverage. Static source review only; tests/builds/browser checks/runtime validation/deployments/GitHub Actions not run. Full transaction descriptor pinning remains open.
 
 ## December 20, 2026
