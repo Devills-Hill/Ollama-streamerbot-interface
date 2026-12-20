@@ -454,7 +454,11 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn('aria-describedby="action-confirmation-message"', self.index_html)
         self.assertIn("function confirmAction(message,options={})", self.ui_core)
         self.assertIn("await window.LocalCastUI.confirmAction(", self.app_js)
-        self.assertNotIn("window.confirm(", self.app_js)
+        # Native confirmation is retained only for leaving Advanced mode with unsaved drafts;
+        # consequential mutations use the shared, accessible confirmation dialog.
+        self.assertIn("window.confirm(", self.app_js)
+        self.assertIn("Switching to Basic mode will ", self.app_js)
+        self.assertIn("await window.LocalCastUI.confirmAction(", self.app_js)
         self.assertIn("Permanently delete the saved viewer profile and associated retained memory", self.app_js)
 
     def test_manual_workspace_statuses_use_polite_atomic_announcements(self):
@@ -487,11 +491,11 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn("updateControlHelp();renderConfigurationOverview()", self.app_js)
 
     def test_model_download_help_tracks_the_current_download_state(self):
-        self.assertIn("const downloadHelp=active?", self.app_js)
-        self.assertIn('!selectedModelDetails?"Inspect a public repository and select a GGUF file to enable downloading."', self.app_js)
-        self.assertIn('selectedModelDetails.access!=="public"?"This repository is not public.', self.app_js)
-        self.assertIn('!modelFiles.length?"Choose a GGUF file from this public repository before downloading."', self.app_js)
-        self.assertIn('$("model-download-help").textContent=downloadHelp', self.app_js)
+        self.assertIn("const downloadHelp=active?", self.model_manager_js)
+        self.assertIn('!selectedModelDetails?"Inspect a public repository and select a GGUF file to enable downloading."', self.model_manager_js)
+        self.assertIn('selectedModelDetails.access!=="public"?"This repository is not public.', self.model_manager_js)
+        self.assertIn('!modelFiles.length?"Choose a GGUF file from this public repository before downloading."', self.model_manager_js)
+        self.assertIn('$("model-download-help").textContent=downloadHelp', self.model_manager_js)
 
     def test_disabled_hardware_and_streamerbot_choices_explain_why(self):
         self.assertIn('id="hardware-mode-help"', self.index_html)
