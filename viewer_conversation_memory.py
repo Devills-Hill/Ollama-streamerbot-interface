@@ -83,7 +83,7 @@ def _read(path: Path, retention_days: int = 0) -> list[dict[str, Any]]:
     with os.fdopen(fd, "rb") as stream:
         meta = os.fstat(stream.fileno())
         if not stat.S_ISREG(meta.st_mode) or meta.st_size > _MAX_BYTES:
-            raise ValueError("Viewer history is invalid or too large.")
+            raise ValueError("Viewer history must be a regular file and must not be too large.")
         raw = stream.read(_MAX_BYTES + 1)
     if len(raw) > _MAX_BYTES:
         raise ValueError("Viewer history is too large.")
@@ -129,7 +129,7 @@ def _read_summary(path: Path, identity: str, retention_days: int = 0) -> list[di
     with os.fdopen(fd, "rb") as stream:
         meta = os.fstat(stream.fileno())
         if not stat.S_ISREG(meta.st_mode) or meta.st_size > 64 * 1024:
-            raise ValueError("Viewer summary is invalid or too large.")
+            raise ValueError("Viewer summary must be a regular file and must not be too large.")
         raw = stream.read(64 * 1024 + 1)
     if len(raw) > 64 * 1024:
         raise ValueError("Viewer summary is too large.")
