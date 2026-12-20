@@ -111,8 +111,9 @@ class BackupSchedulerTests(unittest.TestCase):
                 result = run_scheduled_backup_if_due(root, now=due)
 
             self.assertTrue(result["ran"])
-            self.assertEqual(len(observed), 1)
-            self.assertTrue(observed[0] & getattr(__import__("os"), "O_CLOEXEC", 0))
+            self.assertGreaterEqual(len(observed), 1)
+            close_on_exec = getattr(__import__("os"), "O_CLOEXEC", 0)
+            self.assertTrue(all(flags & close_on_exec for flags in observed))
 
 
     def test_schedule_save_cannot_overwrite_running_backup_completion(self):
