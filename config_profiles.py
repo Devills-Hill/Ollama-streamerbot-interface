@@ -223,25 +223,36 @@ def _profile_id(value: object) -> str:
     return value
 
 
-def _read_profile_marker(marker: Path) -> str | None:
-    """Read the last-applied marker without following filesystem symlinks."""
-    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+def _open_data_directory(data_dir: Path) -> int:
+    root = Path(data_dir)
+    root.mkdir(parents=True, exist_ok=True)
+    flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
+    descriptor = os.open(root, flags)
+    if not stat.S_ISDIR(os.fstat(descriptor).st_mode):
+        os.close(descriptor)
+        raise ValueError("Application-data path must be a real directory.")
+    return descriptor
+
+
+def _read_profile_marker_at(directory_fd: int) -> str | None:
+    """Read the last-applied marker relative to a pinned data directory."""
+    descriptor = -1
     try:
-        descriptor = os.open(marker, flags)
-    except FileNotFoundError:
-        return None
-    except OSError:
-        return None
-    try:
+        descriptor = os.open(
+            "active-profile.json", os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0),
+            dir_fd=directory_fd,
+        )
         if not stat.S_ISREG(os.fstat(descriptor).st_mode):
             return None
         with os.fdopen(descriptor, "r", encoding="utf-8") as handle:
             descriptor = -1
             payload = json.load(handle)
-        if not isinstance(payload, dict):
+        if not isinstance(payload, dict) or type(payload.get("schema_version")) is not int:
+            return None
+        if payload.get("schema_version") != SCHEMA_VERSION:
             return None
         profile_id = payload.get("profile_id")
-        return profile_id if isinstance(profile_id, str) else None
+        return profile_id if isinstance(profile_id, str) and re.fullmatch(r"[a-f0-9]{12}", profile_id) else None
     except (OSError, ValueError, UnicodeError):
         return None
     finally:
@@ -329,8 +340,8 @@ def read_profile(data_dir: Path, profile_id: str) -> dict:
 
 
 def list_profiles(data_dir: Path) -> list[dict]:
-    _, marker = _paths(data_dir)
-    active = _read_profile_marker(marker)
+    data_fd = _open_data_directory(data_dir)
+    active = _read_profile_marker_at(data_fd)
     directory_fd = _open_profiles_directory(data_dir)
     results = []
     try:
@@ -356,6 +367,7 @@ def list_profiles(data_dir: Path) -> list[dict]:
         return results
     finally:
         os.close(directory_fd)
+        os.close(data_fd)
 
 
 @_serialize_profile_mutation
@@ -414,40 +426,53 @@ def duplicate_profile(data_dir: Path, profile_id: str, name: str,
 
 @_serialize_profile_mutation
 def delete_profile(data_dir: Path, profile_id: str, confirmation: str) -> None:
-    _, marker = _paths(data_dir)
     identifier = _profile_id(profile_id)
     if confirmation != f"DELETE PROFILE {identifier}":
         raise PermissionError("Type the exact DELETE PROFILE <id> confirmation.")
-    directory_fd = _open_profiles_directory(data_dir)
+    data_fd = _open_data_directory(data_dir)
+    directory_fd = -1
     try:
+        directory_fd = _open_profiles_directory(data_dir)
         _read_profile_at(directory_fd, identifier)
         os.unlink(f"{identifier}.json", dir_fd=directory_fd)
         os.fsync(directory_fd)
+        if _read_profile_marker_at(data_fd) == identifier:
+            try:
+                os.unlink("active-profile.json", dir_fd=data_fd)
+                os.fsync(data_fd)
+            except FileNotFoundError:
+                pass
     finally:
-        os.close(directory_fd)
-    active = _read_profile_marker(marker)
-    if active == identifier:
-        marker.unlink(missing_ok=True)
+        if directory_fd >= 0:
+            os.close(directory_fd)
+        os.close(data_fd)
 
 
 @_serialize_profile_mutation
 def clear_active_profile(data_dir: Path) -> None:
-    _, marker = _paths(data_dir)
-    if marker.is_symlink():
-        marker.unlink()
-    else:
-        marker.unlink(missing_ok=True)
+    data_fd = _open_data_directory(data_dir)
+    try:
+        try:
+            os.unlink("active-profile.json", dir_fd=data_fd)
+            os.fsync(data_fd)
+        except FileNotFoundError:
+            pass
+    finally:
+        os.close(data_fd)
 
 
 @_serialize_profile_mutation
 def set_active_profile(data_dir: Path, profile_id: str) -> None:
-    _, marker = _paths(data_dir)
     identifier = _profile_id(profile_id)
     read_profile(data_dir, identifier)
-    _atomic_json(marker, {
-        "schema_version": SCHEMA_VERSION, "profile_id": identifier,
-        "updated_at": datetime.now(timezone.utc).isoformat(timespec="microseconds"),
-    })
+    data_fd = _open_data_directory(data_dir)
+    try:
+        _atomic_json_at(data_fd, "active-profile.json", {
+            "schema_version": SCHEMA_VERSION, "profile_id": identifier,
+            "updated_at": datetime.now(timezone.utc).isoformat(timespec="microseconds"),
+        })
+    finally:
+        os.close(data_fd)
 
 
 def profile_apply_summary(current: dict, candidate: dict,
