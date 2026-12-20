@@ -11,7 +11,7 @@ def _safe_label(value: Any, fallback: str = "Unknown", limit: int = 80) -> str:
         return fallback
     value = value.strip()
     if not value or len(value) > limit or not re.fullmatch(
-        r"[A-Za-z0-9][A-Za-z0-9 _().\\[\\]-]*", value
+        r"[A-Za-z0-9!][A-Za-z0-9! _().-]*", value
     ):
         return fallback
     return value
