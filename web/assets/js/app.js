@@ -1753,11 +1753,13 @@ $("continuity-reset").onclick=async()=>{
  if(continuitySaveBusy||continuityRefreshBusy||continuityResetBusy||continuityConfirming)return;
  const requestedEditorSnapshot=currentContinuityState();
  continuityConfirming=true;updateContinuityEditState();
- let confirmed=false;
+ let confirmed=false,confirmationError=null;
  try{
   if(updateContinuityEditState()&&!await window.LocalCastUI.confirmAction("Reset saved curiosity cards and discard the unsaved edits in this editor?"))return;
   confirmed=await window.LocalCastUI.confirmAction("Remove all persistent curiosity cards?");
- }finally{continuityConfirming=false;updateContinuityEditState()}
+ }catch(error){confirmationError=error}
+ finally{continuityConfirming=false;updateContinuityEditState()}
+ if(confirmationError){announceStatus("continuity-status","Curiosity-card reset confirmation failed: "+confirmationError.message+" No reset request was submitted; your saved cards and current editor contents were preserved. Retry when ready.");return}
  if(!confirmed)return;
  if(currentContinuityState()!==requestedEditorSnapshot){updateContinuityEditState("The editor changed while reset confirmation was open. Your newer edits were preserved; reset was cancelled.");return}
  continuityResetBusy=true;updateContinuityEditState();
