@@ -612,9 +612,13 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
 
     def _queue_reply(self, display: str, text: str, settings: dict[str, Any],
                      generation: int, viewer_id: str | None) -> bool:
-        limit = self._bounded_int_setting(settings, "max_pending_replies", 25, 1, 1000)
-        if ((emergency_stop_active(self.data_dir) or settings.get("chat_output_enabled", True) is not True)
-                and settings.get("offline_mode") is not True):
+        # Queue insertion is the next-message/next-event consumption boundary.
+        # The event's earlier snapshot may have become stale while its payload
+        # was being parsed or enriched, so use the latest durable controls here.
+        current_settings = self.settings_provider()
+        limit = self._bounded_int_setting(current_settings, "max_pending_replies", 25, 1, 1000)
+        if ((emergency_stop_active(self.data_dir) or current_settings.get("chat_output_enabled", True) is not True)
+                and current_settings.get("offline_mode") is not True):
             return False
         with self._lock:
             if self.stop_event.is_set() or generation != self.session_generation:
@@ -625,7 +629,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 accepted = False
             else:
                 try:
-                    self.reply_queue.put_nowait((display, text, settings, generation, viewer_id))
+                    self.reply_queue.put_nowait((display, text, current_settings, generation, viewer_id))
                     accepted = True
                 except queue.Full:
                     accepted = False
