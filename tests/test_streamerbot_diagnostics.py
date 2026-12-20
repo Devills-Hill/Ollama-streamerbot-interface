@@ -45,6 +45,20 @@ class StreamerbotDiagnosticsTests(unittest.TestCase):
         self.assertIn("Last request error (2026-12-20T12:00:00Z): RequestError. Details withheld.", report)
         self.assertNotIn("private-secret", report)
 
+    def test_large_capability_snapshots_have_bounded_previews(self):
+        report = format_capability_dashboard({
+            "event_catalog": {f"Category{i:02d}": [f"Event{j:02d}" for j in range(100)] for i in range(40)},
+            "subscriptions": {f"Source{i:02d}": [f"Event{j:02d}" for j in range(100)] for i in range(40)},
+            "commands": [f"!command{i:03d}" for i in range(100)],
+            "request_capabilities": {f"Request{i:03d}": "supported" for i in range(100)},
+        })
+        self.assertIn("and 10 more categories", report)
+        self.assertIn("and 10 more request capabilities", report)
+        self.assertIn("and 70 more", report)
+        self.assertNotIn("Event99", report)
+        self.assertNotIn("!command099", report)
+        self.assertLess(len(report), 20000)
+
 
 if __name__ == "__main__":
     unittest.main()
