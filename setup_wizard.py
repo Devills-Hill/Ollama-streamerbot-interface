@@ -211,9 +211,12 @@ def build_setup_overview(
     )
     memory_enabled = (settings.get("viewer_memory_enabled") is True
                       or settings.get("stream_memory_enabled") is True)
-    character_ready = bool(
-        str(settings.get("personality_preset", "Balanced companion") or "").strip()
-        or str(settings.get("custom_instructions", "") or "").strip()
+    personality_preset = settings.get("personality_preset", "Balanced companion")
+    custom_instructions = settings.get("custom_instructions", "")
+    character_ready = (
+        isinstance(personality_preset, str) and bool(personality_preset.strip())
+    ) or (
+        isinstance(custom_instructions, str) and bool(custom_instructions.strip())
     )
     steps = [
         {"id": "hardware", "title": "Hardware and inference allocation",
