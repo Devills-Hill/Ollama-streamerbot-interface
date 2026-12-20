@@ -4649,7 +4649,7 @@ async function refreshRestoredApplicationState(){
 function isValidBackupCreationResponse(backup){
  return Boolean(backup&&typeof backup==="object"&&!Array.isArray(backup)
   &&Object.keys(backup).sort().join(",")==="created_at,file_count,filename,includes_models,scope,size_bytes"
-  &&typeof backup.filename==="string"&&/^nr5-data-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}\\.tar\\.gz$/.test(backup.filename)
+  &&typeof backup.filename==="string"&&/^nr5-data-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}\.tar\.gz$/.test(backup.filename)
   &&isValidBackupTimestamp(backup.created_at)
   &&Number.isSafeInteger(backup.size_bytes)&&backup.size_bytes>0
   &&Number.isSafeInteger(backup.file_count)&&backup.file_count>=0
