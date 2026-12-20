@@ -2676,12 +2676,24 @@ $("advanced-settings-save").onclick=async()=>{
   const expectedChanged=Object.keys(changes).sort(),expectedReset=[...reset_keys].sort();
   const expectedTouched=[...expectedChanged,...expectedReset].sort();
   const exactStringList=(value,expected)=>Array.isArray(value)&&value.every(item=>typeof item==="string"&&item.trim()===item)&&new Set(value).size===value.length&&JSON.stringify([...value].sort())===JSON.stringify(expected);
-  const applyModes=new Set(["next_obs_reconciliation","runtime_restart","model_reload","model_suitability","next_inference","next_event","next_message","next_proactive_check","next_memory_operation","next_action","next_analytics_sample"]);
+  const applyDescriptions={
+   next_obs_reconciliation:"After saving OBS host/port or credentials in Stream → Connections, the editor requests a one-time OBS stream-state reconciliation when the chatbot runtime is connected. If it is disconnected, no query is scheduled; the saved settings are read on the next Streamer.bot connection or reconnection.",
+   runtime_restart:"Reconnect/restart the chatbot runtime to apply the WebSocket URL or subscription changes.",
+   model_reload:"Load/select the model through Model Manager and confirm model readiness; saving this preference does not load a model.",
+   model_suitability:"Used as the legacy global context target for model search/suitability and compatibility checks. The actual llama.cpp server context is controlled separately in System → Hardware & inference settings.",
+   next_inference:"Takes effect on the next model inference request.",
+   next_event:"Takes effect when the next matching Streamer.bot event or queue operation is processed.",
+   next_message:"Takes effect on the next outbound message; Offline Test Mode continues to suppress public output.",
+   next_proactive_check:"Takes effect on the next proactive-message eligibility check.",
+   next_memory_operation:"Takes effect on the next memory read, write or retention operation.",
+   next_action:"Takes effect before the next allowlisted action is considered or executed.",
+   next_analytics_sample:"Controls collection at the next analytics/inference sample; it does not change existing records."
+  };
   const applyInfo=result&&result.apply_info&&typeof result.apply_info==="object"&&!Array.isArray(result.apply_info)?result.apply_info:null;
   const applyKeys=applyInfo?Object.keys(applyInfo).sort():[];
   const applyInfoValid=!!applyInfo&&JSON.stringify(applyKeys)===JSON.stringify(expectedTouched)&&applyKeys.every(key=>{
    const info=applyInfo[key];
-   return info&&typeof info==="object"&&!Array.isArray(info)&&Object.keys(info).sort().join(",")==="description,mode"&&typeof info.mode==="string"&&applyModes.has(info.mode)&&typeof info.description==="string"&&info.description.trim().length>0&&info.description===info.description.trim();
+   return info&&typeof info==="object"&&!Array.isArray(info)&&Object.keys(info).sort().join(",")==="description,mode"&&Object.prototype.hasOwnProperty.call(applyDescriptions,info.mode)&&info.description===applyDescriptions[info.mode];
   });
   const expectedRestart=applyInfo?expectedTouched.filter(key=>["runtime_restart","model_reload"].includes(applyInfo[key]?.mode)).sort():[];
   const expectedServices=Object.fromEntries(expectedRestart.map(key=>[key,key==="model"?"llama.cpp inference service":"chatbot runtime"]));
