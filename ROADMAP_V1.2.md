@@ -1690,3 +1690,6 @@ The automated suite is complete only when every application subsystem has a docu
 
 
 > December 20, 2026 headless runtime report follow-up: corrected stale regression assertions that still referenced the retired film-reference state and a removed runtime class name; made the deterministic PP-joke assertions consistent with the non-graphic PP-only output; aligned offline-preview assertions with the intended emergency-stop versus master chat-output gates; made the live-mid-stream reaction test establish an actually confirmed live stream; patched model-ID discovery in inference-mocked prompt tests so host tests never contact the Compose-only `llama` hostname; made permission-revocation snapshots deterministic across all provider reads; and asserted the actual pre-delivery emergency-stop cancellation log. Test-only changes based on the uploaded report. Not executed here; no GitHub Actions used.
+
+
+> December 20, 2026 headless test follow-up correction: ensured the live-stream state is established before dispatching the mid-stream event, and separated the two output gates in assertions: emergency stop permits local offline preview while master chat-output disablement blocks offline capture as well as live delivery. Static test-source review only; not executed. No GitHub Actions used.
