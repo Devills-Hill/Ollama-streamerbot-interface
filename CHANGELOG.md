@@ -1,4 +1,7 @@
 ## December 20, 2026
+- Prevented overlapping live dashboard snapshot requests. The five-second timer and manual refresh now share a single-flight guard, and `finally` releases it after success or failure; slow requests are skipped rather than multiplied or queued. Source audit also confirmed that the dedicated GPU telemetry endpoint reads host-published telemetry/inventory files, while the separate GPU poll already has an overlap guard. The CPU/RAM timeout investigation remains open pending runtime measurements. Advanced the app.js cache key to `20261220-168`. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
+## December 20, 2026
 - Improved generated Streamer.bot event-category visibility controls with category-specific accessible names and contextual help. The description clarifies that visibility is a browser-local display preference that filters the subscription editor only, not a server-side subscription or reaction change. Accessible names track shown/hidden state and are restored if local-storage persistence fails. Updated the event-subscriptions.js cache key to `20261220-2`. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
 
 ## December 20, 2026
