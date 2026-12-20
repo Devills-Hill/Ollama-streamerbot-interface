@@ -95,7 +95,7 @@ window.LocalCastSettingsSearch={init:function({activateTab,activateWorkspacePane
    if(item.advancedOnly){const mode=document.createElement("span");mode.className="settings-search-result-mode";mode.textContent="Advanced view · selecting switches mode";option.append(name,mode,context)}else option.append(name,context);option.addEventListener("pointerdown",event=>event.preventDefault());option.addEventListener("click",()=>openResult(item));root.appendChild(option);
   });
   if(!items.length){const empty=document.createElement("div");empty.className="settings-search-empty";empty.setAttribute("role","option");empty.setAttribute("aria-disabled","true");empty.textContent="No matching settings or controls found.";root.appendChild(empty)}
-  if(status)status.textContent=items.length===0?"No matching settings or controls found.":items.length+" matching "+(items.length===1?"setting or control":"settings or controls")+" found. Use the Up and Down arrow keys to review results.";
+  if(status)status.textContent=items.length===0?"No matching settings or controls found.":items.length+" matching "+(items.length===1?"setting or control":"settings or controls")+" found. Use the Up and Down arrow keys to review results, or Home and End to jump to the first or last result.";
  };
  input.addEventListener("input",refreshSettingsSearch);
  input.addEventListener("focus",refreshSettingsSearch);
