@@ -177,7 +177,8 @@ class Settings:
             }
             for field, (minimum, maximum) in numeric_ranges.items():
                 value = getattr(candidate, field)
-                if not minimum <= value <= maximum:
+                if (not minimum <= value <= maximum
+                        or (field == "top_p" and value <= minimum)):
                     setattr(candidate, field, getattr(defaults, field))
             if not isinstance(candidate.llama_cpp_gpu_uuid, str) or not re.fullmatch(r"GPU-[A-Za-z0-9-]+", candidate.llama_cpp_gpu_uuid):
                 candidate.llama_cpp_gpu_uuid = ""
