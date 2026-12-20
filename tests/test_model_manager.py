@@ -770,7 +770,6 @@ class ModelManagerTests(unittest.TestCase):
             self.assertEqual((moved / "model.gguf").read_bytes(), b"GGUF-verified-partial")
             self.assertFalse((moved / partial.name).exists())
             self.assertEqual(list(root.iterdir()), [])
-
     def test_download_rejects_mutable_or_abbreviated_revision(self):
         with tempfile.TemporaryDirectory() as directory:
             for revision in ("main", "bdc3d03"):
@@ -1081,8 +1080,7 @@ class ModelManagerTests(unittest.TestCase):
             self.assertEqual(list(Path(directory).iterdir()), [])
 
 
-if __name__ == "__main__":
-    unittest.main()
+    def test_partial_promotion_pins_parent_directory_during_publication(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory) / "models"
             moved = Path(directory) / "models-moved"
@@ -1391,6 +1389,10 @@ if __name__ == "__main__":
             with self.assertRaisesRegex(ValueError, "GGUF"):
                 download_gguf("owner/model", "model.gguf", directory, revision="a" * 40)
             self.assertEqual(list(Path(directory).iterdir()), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
 
 
 if __name__ == "__main__":
