@@ -583,7 +583,7 @@ $("migration-apply").onclick=async()=>{
   const migrationPromise=api("/api/v1/migrations/apply",{method:"POST",body:JSON.stringify({confirmation})});
    requestSubmitted=true;
    const result=await migrationPromise;
-  if(!result||!Array.isArray(result.applied)||result.applied.some(item=>!Number.isInteger(item)))throw new Error("The server did not return a valid applied-migration list.");
+  if(!result||!Array.isArray(result.applied)||result.applied.some(item=>typeof item!=="string"||!["initial-data-layout"].includes(item))||new Set(result.applied).size!==result.applied.length||!(result.safety_checkpoint===null||typeof result.safety_checkpoint==="string"&&/^nr5-data-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}\.tar\.gz$/.test(result.safety_checkpoint))||!result.status||!Number.isSafeInteger(result.status.current_version)||!Number.isSafeInteger(result.status.target_version)||!Array.isArray(result.status.pending)||result.status.pending.length!==0||result.status.current_version!==result.status.target_version)throw new Error("The server did not return a complete, confirmed migration result.");
   migrationConfirmed=true;
   const refreshed=await refreshUpdateStatus();
   announceStatus("update-status","Applied "+result.applied.length+" migration(s). Safety checkpoint: "+(result.safety_checkpoint||"not required")+(refreshed?" Installed migration status refreshed.":" Migration is confirmed, but the follow-up status refresh failed; refresh status and inspect the pending list before another migration."));
