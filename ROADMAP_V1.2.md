@@ -1910,3 +1910,6 @@ December 20, 2026 host inference-apply concurrency audit: the systemd socket use
 - FIFO revalidation in channel digest, viewer history and viewer summary readers already used nonblocking opens, but their post-open `fstat()` errors did not say “regular”; aligned those messages with the tests' public validation contract. OBS credential FIFO validation now uses the same explicit regular/non-symlink wording.
 - Restored the event-guidance catalog contract test to the `WebUIContractTests` class. It had been placed after the module's `unittest.main()` block, so discovery did not execute it.
 - These are additional source/test fixes based on the 19:00 report, which still tested the older commit `a26ac98f7642f8a1bf014a0ccc67d8dbbfee0877`. The report therefore cannot verify any fixes committed after that revision. No tests were run by the assistant; a fresh clean-worktree run remains necessary. No GitHub Actions were used.
+
+
+> December 20, 2026 housekeeping: cleared the uploaded test report files from `test-results/` at the operator's request. Kept `test-results/.gitkeep` so the folder remains available for the next report. No runtime code or tests changed; no GitHub Actions used.
