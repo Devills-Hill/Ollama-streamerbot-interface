@@ -193,6 +193,7 @@ def build_setup_overview(
         streamerbot_detail = "The Streamer.bot connection could not be confirmed. Review the host, port and authenticated WebSocket status in Streamer.bot settings."
     obs = obs if isinstance(obs, dict) else {}
     obs_configured = obs.get("configured") is True
+    obs_configuration_valid = obs.get("configuration_valid") is not False
     obs_connected = obs.get("connected") is True
     hardware_info = hardware.get("hardware", {}) if isinstance(hardware, dict) else {}
     cpu_info = hardware_info.get("cpu", {}) if isinstance(hardware_info, dict) else {}
@@ -238,8 +239,8 @@ def build_setup_overview(
         {"id": "streamerbot", "title": "Streamer.bot connection", "state": "ready" if streamerbot_ready else "attention",
          "detail": streamerbot_detail,
          "tab": "streamerbot", "required": True},
-        {"id": "obs", "title": "OBS WebSocket connection", "state": "ready" if obs_connected else ("attention" if obs_configured else "optional"),
-         "detail": "OBS WebSocket is reachable; stream status was read without changing OBS state." if obs_connected else ("OBS host and port are configured, but the WebSocket check failed. Open Connections and use Test connection to review the endpoint and password." if obs_configured else "Optional; configure the OBS WebSocket host and port if you want OBS stream-state integration."),
+        {"id": "obs", "title": "OBS WebSocket connection", "state": "ready" if obs_connected else ("attention" if obs_configured or not obs_configuration_valid else "optional"),
+         "detail": "OBS WebSocket is reachable; stream status was read without changing OBS state." if obs_connected else ("OBS connection settings could not be validated. Review the host, port and saved password in Connections before relying on OBS stream-state integration." if not obs_configuration_valid else ("OBS host and port are configured, but the WebSocket check failed. Open Connections and use Test connection to review the endpoint and password." if obs_configured else "Optional; configure the OBS WebSocket host and port if you want OBS stream-state integration.")),
          "tab": "streamerbot", "required": False},
         {"id": "events", "title": "Event reactions", "state": "ready" if event_reactions_ready else "optional",
          "detail": event_reactions_detail,
