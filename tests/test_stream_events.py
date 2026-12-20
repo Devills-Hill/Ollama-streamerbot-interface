@@ -136,10 +136,6 @@ class StreamEventTests(unittest.TestCase):
             parse_event_reaction_categories('{"community": true}')
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class StreamEventContinuityTests(unittest.TestCase):
     def test_event_type_counts_are_bounded_and_count_repeats(self):
         counts = {}
@@ -162,3 +158,7 @@ class StreamEventContinuityTests(unittest.TestCase):
     def test_event_type_count_limit_must_be_positive(self):
         with self.assertRaises(ValueError):
             increment_event_type_count({}, "Twitch", "Follow", 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
