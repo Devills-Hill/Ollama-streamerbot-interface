@@ -732,3 +732,11 @@ html[data-configuration-mode="basic"] [data-config-advanced="true"]{display:none
  #setup-steps>.setup-step-card>strong,#setup-steps>.setup-step-card>p{min-width:0;overflow-wrap:anywhere}
  #setup-steps>.setup-step-card>button{width:100%;max-width:100%;margin:7px 0 0;text-align:left;white-space:normal}
 }
+
+
+/* V1.2 compact top-bar controls: make configuration mode choices wrap and remain touch-friendly. */
+@media(max-width:520px){
+ body:has(#dashboard:not(.hidden)) .topbar-tools>.configuration-mode{display:flex;flex:0 1 auto;align-items:center;flex-wrap:wrap;gap:8px;width:100%;min-width:0}
+ body:has(#dashboard:not(.hidden)) .topbar-tools>.configuration-mode>span{flex:0 0 100%;min-width:0}
+ body:has(#dashboard:not(.hidden)) .topbar-tools>.configuration-mode>button{flex:1 1 0;min-width:0;min-height:44px;padding:10px 12px;white-space:normal}
+}
