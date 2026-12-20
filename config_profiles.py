@@ -13,6 +13,8 @@ from pathlib import Path
 from typing import Callable
 
 SCHEMA_VERSION = 1
+MAX_PROFILE_FILE_BYTES = 1024 * 1024
+MAX_PROFILE_MARKER_BYTES = 64 * 1024
 PROFILE_FIELDS = {
     "model", "custom_instructions", "personality_state", "personality_preset",
     "personality_intensity", "trait_curiosity", "trait_humour", "trait_enthusiasm",
@@ -168,20 +170,37 @@ def _atomic_json_at(directory_fd: int, filename: str, payload: dict, *, replace:
         raise
 
 
-def _read_profile_at(directory_fd: int, identifier: str) -> dict:
+def _read_profile_json_at(directory_fd: int, filename: str, max_bytes: int) -> dict:
+    """Read bounded JSON from a pinned regular file without following links or blocking on FIFOs."""
+    flags = (os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+             | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0))
     descriptor = -1
     try:
-        descriptor = os.open(f"{identifier}.json", os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0), dir_fd=directory_fd)
+        descriptor = os.open(filename, flags, dir_fd=directory_fd)
         if not stat.S_ISREG(os.fstat(descriptor).st_mode):
-            raise ValueError("Profile file must be a regular file.")
-        with os.fdopen(descriptor, "r", encoding="utf-8") as handle:
+            raise ValueError("Profile data file must be a regular file.")
+        with os.fdopen(descriptor, "rb") as handle:
             descriptor = -1
-            profile = json.load(handle)
-    except (OSError, ValueError, UnicodeError) as error:
-        raise ValueError("Profile file is unavailable, unreadable or contains invalid JSON.") from error
+            payload = handle.read(max_bytes + 1)
+        if len(payload) > max_bytes:
+            raise ValueError("Profile data file exceeds the maximum supported size.")
+        decoded = payload.decode("utf-8")
+        value = json.loads(decoded)
+        if not isinstance(value, dict):
+            raise ValueError("Profile data file must contain a JSON object.")
+        return value
+    except (OSError, ValueError, UnicodeError, json.JSONDecodeError) as error:
+        raise ValueError("Profile data file is unavailable, oversized, unreadable or contains invalid JSON.") from error
     finally:
         if descriptor >= 0:
             os.close(descriptor)
+
+
+def _read_profile_at(directory_fd: int, identifier: str) -> dict:
+    try:
+        profile = _read_profile_json_at(directory_fd, f"{identifier}.json", MAX_PROFILE_FILE_BYTES)
+    except ValueError as error:
+        raise ValueError("Profile file is unavailable, oversized, unreadable or contains invalid JSON.") from error
     if (not isinstance(profile, dict) or type(profile.get("schema_version")) is not int
             or profile.get("schema_version") != SCHEMA_VERSION
             or profile.get("id") != identifier
@@ -240,18 +259,9 @@ def _open_data_directory(data_dir: Path) -> int:
 
 def _read_profile_marker_at(directory_fd: int) -> str | None:
     """Read the last-applied marker relative to a pinned data directory."""
-    descriptor = -1
     try:
-        descriptor = os.open(
-            "active-profile.json", os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0),
-            dir_fd=directory_fd,
-        )
-        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
-            return None
-        with os.fdopen(descriptor, "r", encoding="utf-8") as handle:
-            descriptor = -1
-            payload = json.load(handle)
-        if not isinstance(payload, dict) or type(payload.get("schema_version")) is not int:
+        payload = _read_profile_json_at(directory_fd, "active-profile.json", MAX_PROFILE_MARKER_BYTES)
+        if type(payload.get("schema_version")) is not int:
             return None
         if payload.get("schema_version") != SCHEMA_VERSION:
             return None
