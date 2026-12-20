@@ -3602,8 +3602,8 @@ function profileJsonDraftDirty(){if(!$("profile-json").value)return false;try{re
 function renderProfileEditorState(){
  const dirty=profileEditorDirty();
  $("profile-select").disabled=profileOperationBusy||profileRefreshBusy;
- $("profile-name").disabled=profileOperationBusy;
- $("profile-json").disabled=profileOperationBusy;
+ $("profile-name").disabled=profileOperationBusy||profileRefreshBusy;
+ $("profile-json").disabled=profileOperationBusy||profileRefreshBusy;
  $("profiles-refresh").disabled=profileOperationBusy;
  $("profile-load").disabled=profileOperationBusy||profileRefreshBusy||!$("profile-select").value;
  $("profile-create").disabled=profileOperationBusy||profileRefreshBusy;
