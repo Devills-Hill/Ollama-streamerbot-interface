@@ -3569,7 +3569,9 @@ $("prompt-load").onclick=async({discard=false}={})=>{
  const id=$("prompt-draft-select").value;if(!id){announceStatus("prompt-status","Select a prompt draft first.");return}
  const editorStateBeforeConfirmation=currentPromptLabState(),selectionBeforeConfirmation=$("prompt-draft-select").value,loadGenerationBeforeConfirmation=promptDraftLoadGeneration;
  if(updatePromptLabEditState()&&!discard){
-  const confirmed=await window.LocalCastUI.confirmAction("Load this saved draft and replace the current unsaved laboratory edits?");
+  let confirmed=false;
+  try{confirmed=await window.LocalCastUI.confirmAction("Load this saved draft and replace the current unsaved laboratory edits?");}
+  catch(error){announceStatus("prompt-status","Prompt draft load cancelled because discard confirmation could not be completed: "+error.message+" No load request was submitted and your current laboratory edits were preserved. Retry when confirmation is available.");return}
   if(!confirmed)return;
   if(currentPromptLabState()!==editorStateBeforeConfirmation||$("prompt-draft-select").value!==selectionBeforeConfirmation||promptDraftLoadGeneration!==loadGenerationBeforeConfirmation){announceStatus("prompt-status","The laboratory editor or selected draft changed while confirmation was open. Your current edits were preserved; review them and load again if you still want to replace them.");return}
  }
