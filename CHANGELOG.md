@@ -1,3 +1,4 @@
+- Hardened saved-profile JSON export/import acknowledgements: validate the complete secret-free export object and require a generated profile ID plus valid name before treating an import as confirmed. Cache key `20261220-241`; static source review only.
 - Hardened saved-profile preview, apply acknowledgement and uncertain-outcome read-back contracts; validate profile identity, complete impact metadata, unique key lists and restart dependency consistency before treating the operation as confirmed. Cache key `20261220-240`; static source review only.
 - Pinned saved-profile activation to one application-data directory descriptor for both profile validation and last-applied marker publication, preventing cross-generation pathname substitution. Static source review only.
 - Corrected the UTC offset escape in the saved-profile inventory timestamp regex so `+00:00` timestamps are accepted alongside `Z`. Static source review only.
