@@ -230,7 +230,9 @@ class Settings:
                 temporary_path = Path(temporary.name)
                 temporary.write(json.dumps(asdict(self), indent=2))
                 temporary.write("\n")
-            os.fchmod(temporary.fileno(), 0o600)
+                os.fchmod(temporary.fileno(), 0o600)
+                temporary.flush()
+                os.fsync(temporary.fileno())
             os.replace(temporary_path, settings_path)
             temporary_path = None
         finally:
