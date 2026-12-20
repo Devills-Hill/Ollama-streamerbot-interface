@@ -931,6 +931,15 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         settings = self.settings_provider()
         if not settings.get("stream_memory_enabled"):
             return
+        # Reject disabled event context before recording either its event label
+        # or topics extracted from its payload. Otherwise an event with React
+        # turned off could still influence later proactive prompts indirectly.
+        if source and event_type and not self._event_reaction_is_enabled(settings, source, event_type):
+            self._log(
+                f"Stream event context ignored for {source}.{event_type}: "
+                "the event is not enabled under both On and React."
+            )
+            return
         with self._lock:
             if expected_generation is not None and expected_generation != self.session_generation:
                 return
@@ -944,15 +953,6 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         if source and event_type:
             safe_source, safe_type = sanitize_stream_event_label(source, event_type)
             if safe_source and safe_type:
-                # The event queue can still receive an already-subscribed event
-                # after its UI checkboxes are cleared. Do not let that event leak
-                # into the later proactive-message prompt as an indirect reaction.
-                if not self._event_reaction_is_enabled(settings, source, event_type):
-                    self._log(
-                        f"Stream event context ignored for {source}.{event_type}: "
-                        "the event is not enabled under both On and React."
-                    )
-                    return
                 with self._lock:
                     if expected_generation is not None and expected_generation != self.session_generation:
                         return
