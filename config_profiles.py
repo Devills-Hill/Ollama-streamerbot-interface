@@ -240,6 +240,8 @@ def list_profiles(data_dir: Path) -> list[dict]:
                 "character_field_count": len(profile.get("character_profile", {})),
                 "model_override_count": len(profile.get("model_parameters", {})),
                 "last_applied": profile["id"] == active,
+                # Retain the v1 API field for existing clients; it means last applied, not live config equality.
+                "active": profile["id"] == active,
             })
         except (OSError, ValueError, TypeError, json.JSONDecodeError):
             continue
