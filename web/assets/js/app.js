@@ -1795,8 +1795,9 @@ continuityCardsRoot.addEventListener("click",event=>{
 });
 $("continuity-add").onclick=()=>{
  if(continuitySaveBusy||continuityRefreshBusy||continuityResetBusy||continuityConfirming)return;
- const cards=normalizeContinuityCardsFromEditor();
- if(cards.length>=20){announceStatus("continuity-status","A maximum of 20 curiosity cards can be saved.");return}
+ const existing=[...continuityCardsRoot.querySelectorAll("[data-continuity-card]")];
+ if(existing.length>=20){announceStatus("continuity-status","A maximum of 20 curiosity cards can be saved.");return}
+ const cards=existing.map(card=>{const field=name=>card.querySelector('[data-field="'+name+'"]');return {id:card.dataset.cardId,topic:field("topic").value,notes:field("notes").value,keywords:field("keywords").value.split(",").map(k=>k.trim()).filter(Boolean),active:field("active").checked}});
  cards.push(makeContinuityCard());renderContinuityCards(cards);updateContinuityEditState();
  const first=continuityCardsRoot.querySelector('[data-continuity-card] [data-field="topic"]');if(first)first.focus();
 };
@@ -1839,6 +1840,7 @@ $("continuity-save").onclick=async()=>{
  try{submittedCards=normalizeContinuityCardsFromEditor();submittedText=JSON.stringify(submittedCards)}
  catch(error){announceStatus("continuity-status","Cannot save curiosity cards: "+error.message);return}
  if(savedContinuityState===null){announceStatus("continuity-status","Refresh saved curiosity cards before saving because the saved baseline is unavailable.");return}
+ const submittedEditorSnapshot=currentContinuityState();
  continuitySaveBusy=true;$("continuity-save").dataset.saving="true";updateContinuityEditState();let saveRequestSubmitted=false;
  try{
   const expected_interests=JSON.parse(savedContinuityState);
@@ -1848,7 +1850,7 @@ $("continuity-save").onclick=async()=>{
   const canonical=normalizeContinuityCards(result.continuity&&result.continuity.interests),canonicalText=JSON.stringify(canonical);
   if(canonicalText!==submittedText)throw new Error("The server returned a different curiosity-card snapshot.");
   savedContinuityState=canonicalText;
-  if(currentContinuityState()===submittedText){renderContinuityCards(canonical);acceptContinuityState();announceStatus("continuity-status","Saved "+canonical.length+" validated curiosity card(s).")}
+  if(currentContinuityState()===submittedEditorSnapshot){renderContinuityCards(canonical);acceptContinuityState();announceStatus("continuity-status","Saved "+canonical.length+" validated curiosity card(s).")}
   else{updateContinuityEditState();announceStatus("continuity-status","Saved the submitted "+canonical.length+" curiosity card(s). Newer edits made during the save were preserved and remain unsaved.")}
  }catch(error){
   saveRequestSubmitted=saveRequestSubmitted||error.requestSubmitted===true;
