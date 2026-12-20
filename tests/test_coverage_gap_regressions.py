@@ -20,6 +20,24 @@ from headless_event_policy import (
     stable_event_key as headless_stable_event_key,
 )
 from obs_stream_status import query_obs_stream_status
+from event_policy import (
+    increment_event_type_count,
+    parse_event_reaction_categories,
+    stable_event_key,
+)
+from obs_connection_config import (
+    obs_connection_config,
+    obs_password_revision,
+    read_obs_password,
+    save_obs_password,
+    validate_obs_endpoint,
+)
+from setup_wizard import (
+    build_setup_overview,
+    mark_setup_complete,
+    read_setup_state,
+    reopen_setup,
+)
 from streamerbot_action_policy import (
     parse_action_allowlist,
     parse_action_argument_defaults,
@@ -273,3 +291,113 @@ class CoverageGapRegressionTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_event_policy_categories_counts_and_stable_identity_boundaries(self):
+        self.assertEqual(
+            parse_event_reaction_categories('["community","obs","community"]'),
+            ["community", "obs"],
+        )
+        for raw in ('{"community":true}', '["unknown"]', '["community"]' + " " * 4096):
+            with self.subTest(raw=raw[:32]), self.assertRaises(ValueError):
+                parse_event_reaction_categories(raw)
+        counts = increment_event_type_count({}, "Twitch!", "Follow")
+        self.assertEqual(counts, {"twitch/Follow": 1})
+        self.assertEqual(increment_event_type_count(counts, "Twitch!", "Follow")["twitch/Follow"], 2)
+        self.assertEqual(increment_event_type_count(counts, "Twitch", "") , counts)
+        for limit in (0, True, 1.5):
+            with self.subTest(limit=limit), self.assertRaises(ValueError):
+                increment_event_type_count({}, "Twitch", "Follow", limit)
+        event = SimpleNamespace(source="Twitch", event_type="Follow", data={"eventId": 123})
+        self.assertEqual(stable_event_key(event), stable_event_key(
+            SimpleNamespace(source="Twitch", event_type="Follow", data={"eventId": "123"})
+        ))
+        self.assertIsNone(stable_event_key(SimpleNamespace(
+            source="Twitch", event_type="Follow", data={"eventId": {"nested": True}}
+        )))
+
+    def test_obs_connection_configuration_secret_sources_and_atomic_lifecycle(self):
+        with tempfile.TemporaryDirectory() as directory, patch.dict(
+            "os.environ",
+            {"OBS_WEBSOCKET_HOST": "env-host", "OBS_WEBSOCKET_PORT": "4456",
+             "OBS_WEBSOCKET_PASSWORD": "environment-secret"},
+            clear=True,
+        ):
+            self.assertEqual(read_obs_password(Path(directory)), "environment-secret")
+            self.assertEqual(obs_password_revision(Path(directory)), "environment")
+            config = obs_connection_config({}, Path(directory))
+            self.assertEqual((config["host"], config["port"], config["password_source"]),
+                             ("env-host", 4456, "environment"))
+            save_obs_password(Path(directory), "dashboard-secret")
+            self.assertEqual(read_obs_password(Path(directory)), "dashboard-secret")
+            self.assertTrue(obs_password_revision(Path(directory)).startswith("dashboard:"))
+            config = obs_connection_config(
+                {"obs_websocket_host": " localhost ", "obs_websocket_port": 4455},
+                Path(directory),
+            )
+            self.assertEqual(config["password_source"], "dashboard")
+            save_obs_password(Path(directory), None)
+            self.assertEqual(read_obs_password(Path(directory)), "dashboard-secret")
+            save_obs_password(Path(directory), None, clear=True)
+            self.assertEqual(read_obs_password(Path(directory)), "environment-secret")
+            self.assertEqual(obs_password_revision(Path(directory)), "environment")
+
+    def test_obs_endpoint_and_secret_validation_reject_unsafe_inputs(self):
+        for host, port in (("bad host", 4455), ("host/path", 4455), ("host", True),
+                           ("host", "4455.0"), ("host", 65536)):
+            with self.subTest(host=host, port=port), self.assertRaises(ValueError):
+                validate_obs_endpoint(host, port)
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaises(ValueError):
+                save_obs_password(Path(directory), "x" * 4097)
+            secret = Path(directory) / "obs-websocket-secret"
+            secret.write_text("external", encoding="utf-8")
+            with tempfile.TemporaryDirectory() as outside:
+                target = Path(outside) / "secret"
+                target.write_text("external", encoding="utf-8")
+                secret.unlink()
+                secret.symlink_to(target)
+                with self.assertRaises(ValueError):
+                    read_obs_password(Path(directory))
+                with self.assertRaises(ValueError):
+                    save_obs_password(Path(directory), "replacement")
+
+    def test_setup_state_validation_completion_and_non_destructive_overview(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.assertEqual(read_setup_state(root), {"completed": False})
+            completed = mark_setup_complete(root)
+            self.assertTrue(completed["completed"])
+            self.assertTrue(read_setup_state(root)["completed"])
+            state_path = root / "setup-state.json"
+            state_path.write_text(json.dumps({
+                "schema_version": 1, "completed": True, "completed_at": "not-a-date"
+            }), encoding="utf-8")
+            self.assertEqual(read_setup_state(root), {"completed": False})
+            state_path.write_text(json.dumps({
+                "schema_version": 1, "completed": True,
+                "completed_at": "2026-12-20T12:00:00",
+            }), encoding="utf-8")
+            self.assertEqual(read_setup_state(root), {"completed": False})
+            state_path.write_text(json.dumps({
+                "schema_version": 1, "completed": False,
+            }), encoding="utf-8")
+            self.assertFalse(read_setup_state(root)["completed"])
+            overview = build_setup_overview(
+                root,
+                {"bot_login": "valid_bot", "personality_preset": "Balanced companion",
+                 "event_reactions_enabled": True,
+                 "event_response_events_json": '{"Twitch":["Follow","Raid","Follow"]}'},
+                {"connected": True},
+                {"connected": True},
+                {"connected": True},
+                {},
+                hardware={"hardware": {"cpu": {"model": "CPU", "logical_cores": 8},
+                                       "gpu": {"available": True, "name": "GPU", "memory_mb": 8192}}},
+                obs={"configured": False, "connected": False},
+            )
+            self.assertTrue(overview["required_ready"])
+            self.assertFalse(overview["go_live_ready"] is False and overview["live_blockers"])
+            self.assertTrue(overview["non_destructive"])
+            reopen_setup(root)
+            self.assertEqual(read_setup_state(root), {"completed": False})
