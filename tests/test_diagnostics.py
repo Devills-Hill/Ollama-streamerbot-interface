@@ -308,8 +308,8 @@ class DiagnosticsTests(unittest.TestCase):
                 capabilities={"status": "ready", "capabilities": {}},
                 data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
                 analytics={"totals": {
-                    "inference_requests": 5,
-                    "inference_failures": 10 ** 1000,
+                    "inference_requests": 10 ** 1000,
+                    "inference_failures": 10 ** 999,
                 }},
             )
             self.assertTrue(any("10%" in item for item in result["bottlenecks"]))
