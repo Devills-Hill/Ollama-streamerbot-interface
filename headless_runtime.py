@@ -1373,15 +1373,36 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                         self._record_usage(record_suppressed_output, len(chunks) - index)
                         self._log("Proactive output suppressed because its current permissions, delivery limits or retained event context are no longer enabled.")
                         return False
-                elif output_kind == "event" and not self._event_reaction_is_enabled(
-                    current_settings, event_source, event_type
-                ):
-                    self._record_usage(record_suppressed_output, len(chunks) - index)
-                    self._log(
-                        f"Event reaction suppressed at delivery because {event_source}.{event_type} "
-                        "is no longer enabled under both On and React."
-                    )
-                    return False
+                elif output_kind == "event":
+                    if not self._event_reaction_is_enabled(
+                        current_settings, event_source, event_type
+                    ):
+                        self._record_usage(record_suppressed_output, len(chunks) - index)
+                        self._log(
+                            f"Event reaction suppressed at delivery because {event_source}.{event_type} "
+                            "is no longer enabled under both On and React."
+                        )
+                        return False
+                    if index == 0:
+                        current_cooldown = event_reaction_cooldown_seconds(
+                            current_settings, event_source, event_type
+                        )
+                        event_key = event_reaction_cooldown_key(event_source, event_type)
+                        with self._lock:
+                            previous_reaction = self.event_reaction_last_by_key.get(event_key)
+                            elapsed = (
+                                time.monotonic() - previous_reaction
+                                if previous_reaction is not None else None
+                            )
+                        if (current_cooldown > 0 and elapsed is not None
+                                and elapsed < current_cooldown):
+                            self._record_usage(record_suppressed_output, len(chunks) - index)
+                            remaining = max(1, int(current_cooldown - elapsed))
+                            self._log(
+                                f"Event reaction suppressed at delivery for {event_source}.{event_type}: "
+                                f"the latest saved cooldown has {remaining}s remaining."
+                            )
+                            return False
                 if emergency_stop_active(self.data_dir):
                     self._record_usage(record_suppressed_output, len(chunks) - index)
                     self._log("Outbound event/proactive message suppressed by the global emergency stop.")
