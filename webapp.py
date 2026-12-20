@@ -1184,15 +1184,17 @@ def request_host_inference_apply() -> dict:
 
 def hardware_dashboard_snapshot() -> dict:
     hardware = detect_hardware()
+    saved_hardware = read_hardware_settings(DATA_DIR, hardware)
     selected = current_model_selection() or os.environ.get("MODEL_FILE", "")
     metadata = None
     if selected:
         try:
             metadata = inspect_local_model(selected)
-            hardware["recommendations"] = recommend_for_selected_model(hardware, metadata)
+            hardware["recommendations"] = recommend_for_selected_model(
+                hardware, metadata, saved_hardware.get("inference_gpu_uuids", [])
+            )
         except (OSError, ValueError):
             metadata = None
-    saved_hardware = read_hardware_settings(DATA_DIR, hardware)
     if not saved_hardware.get("inference_gpu_uuids"):
         hardware["recommendations"]["backend_mode"] = "cpu"
         hardware["recommendations"]["gpu_layers"] = 0
@@ -1226,7 +1228,9 @@ def validate_hardware_for_selected_model(payload: object) -> dict:
     metadata = None
     if selected:
         metadata = inspect_local_model(selected)
-        hardware["recommendations"] = recommend_for_selected_model(hardware, metadata)
+        hardware["recommendations"] = recommend_for_selected_model(
+            hardware, metadata, payload.get("inference_gpu_uuids", [])
+        )
     settings = validate_hardware_settings(payload, hardware)
     if metadata:
         limit = metadata.get("context_length")
