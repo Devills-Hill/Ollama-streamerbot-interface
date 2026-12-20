@@ -1582,6 +1582,8 @@ This section turns the still-open implementation/UX goals below into work that c
 - No tests, builds, browser/device checks, runtime acceptance, deployments or GitHub Actions during this development-only phase. Record those as deferred acceptance, never as completed implementation.
 
 ### Work package A — nested-control safety and first-use defaults
+> December 20, 2026 V1.2 configuration-mode JavaScript parse blocker: source review found `applyConfigurationMode()` declared `activePanel` twice with `const` in the same function scope: once for the current editor's unsaved-draft/in-flight guard and again for the selected workspace panel used by the Basic-mode redirect. This is an early syntax error that prevents the complete dashboard script from parsing. Renamed the second local to `visibleActivePanel` and updated only its redirect reference; the original draft guard continues to use `activePanel`. Advanced-mode cache key advanced to `20261220-301`. Static source inspection only; no browser/runtime validation performed.
+
 
 Scope: the remaining nested-control review under Basic/Advanced curation.
 
