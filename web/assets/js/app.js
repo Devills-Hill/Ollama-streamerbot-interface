@@ -3981,6 +3981,21 @@ $("profile-duplicate").onclick=async()=>{
  if(!await loadSelectedProfile({discard:true})){announceStatus("profiles-status","The server confirmed duplication (ID "+duplicateId+"), but its contents could not be reloaded. Refresh the list and load it manually; the duplicate has not been applied.");return}
  announceStatus("profiles-status","Profile duplicated. The duplicate is saved but not applied.");
 };
+function validateProfileApplySummary(summary){
+ const stringList=value=>Array.isArray(value)&&value.every(item=>typeof item==="string"&&item.length>0)&&new Set(value).size===value.length;
+ if(!summary||typeof summary!=="object"||Array.isArray(summary)
+  ||!stringList(summary.changed_keys)||!stringList(summary.hardware_changed_keys)
+  ||!stringList(summary.restart_required_keys)
+  ||typeof summary.character_profile_changed!=="boolean"
+  ||typeof summary.model_parameters_changed!=="boolean"
+  ||typeof summary.model_reload_required!=="boolean"
+  ||!summary.restart_dependency_services||typeof summary.restart_dependency_services!=="object"
+  ||Array.isArray(summary.restart_dependency_services)
+  ||Object.keys(summary.restart_dependency_services).length!==summary.restart_required_keys.length
+  ||summary.restart_required_keys.some(key=>typeof summary.restart_dependency_services[key]!=="string"||!summary.restart_dependency_services[key].trim())
+  ||typeof summary.takes_effect!=="string"||!summary.takes_effect.trim())return false;
+ return summary.restart_required_keys.every(key=>Object.hasOwn(summary.restart_dependency_services,key));
+}
 $("profile-apply").onclick=async()=>{
  const id=$("profile-select").value;if(!id){announceStatus("profiles-status","Select a saved profile first.");return}
  let applyRequestSubmitted=false;
@@ -3988,7 +4003,7 @@ $("profile-apply").onclick=async()=>{
  try{
   const preview=await api("/api/v1/profiles",{feedback:false,method:"POST",body:JSON.stringify({action:"preview",profile_id:id})});
   const summary=preview?.summary;
-  if(!preview?.profile||typeof preview.base_fingerprint!=="string"||!/^[a-f0-9]{64}$/.test(preview.base_fingerprint)||typeof preview.profile_fingerprint!=="string"||!/^[a-f0-9]{64}$/.test(preview.profile_fingerprint)||!summary||!Array.isArray(summary.changed_keys)||!Array.isArray(summary.restart_required_keys)||!summary.restart_dependency_services||typeof summary.restart_dependency_services!=="object"||Array.isArray(summary.restart_dependency_services)||Object.values(summary.restart_dependency_services).some(value=>typeof value!=="string")||typeof summary.takes_effect!=="string"||!summary.takes_effect.trim())throw new Error("The profile preview response is incomplete or has no valid configuration fingerprint.");
+  if(!preview?.profile||preview.profile.id!==id||typeof preview.profile.name!=="string"||!preview.profile.name.trim()||typeof preview.base_fingerprint!=="string"||!/^[a-f0-9]{64}$/.test(preview.base_fingerprint)||typeof preview.profile_fingerprint!=="string"||!/^[a-f0-9]{64}$/.test(preview.profile_fingerprint)||!validateProfileApplySummary(summary))throw new Error("The profile preview response is incomplete or has no valid configuration fingerprint.");
   $("profile-summary").textContent="Profile: "+preview.profile.name+"\nChanged settings: "+(summary.changed_keys.join(", ")||"none")+"\nHardware changes: "+((summary.hardware_changed_keys||[]).join(", ")||"none")+"\nRestart-required: "+(summary.restart_required_keys.join(", ")||"none")+"\nAffected services: "+(Object.entries(summary.restart_dependency_services).map(([key,service])=>key+" → "+service).join(", ")||"none")+"\nEffect: "+(summary.takes_effect||"Not reported");
   if(!await window.LocalCastUI.confirmAction("Apply saved profile "+preview.profile.name+"?\nChanged: "+(summary.changed_keys.join(", ")||"none")+"\nHardware: "+((summary.hardware_changed_keys||[]).join(", ")||"none")+"\nRestart required for: "+(summary.restart_required_keys.join(", ")||"none")+"\nAffected services: "+(Object.entries(summary.restart_dependency_services).map(([key,service])=>key+" → "+service).join(", ")||"none")+"\nEffect: "+summary.takes_effect+". No services will be restarted automatically."))return;
   const confirmation=window.prompt("Type APPLY PROFILE "+id+" to confirm.");
@@ -3996,7 +4011,7 @@ $("profile-apply").onclick=async()=>{
   const applyPromise=api("/api/v1/profiles",{method:"POST",body:JSON.stringify({action:"apply",profile_id:id,confirmation,base_fingerprint:preview.base_fingerprint,profile_fingerprint:preview.profile_fingerprint})});
   applyRequestSubmitted=true;
   const applied=await applyPromise;
-  if(applied?.applied!==true||!applied.summary)throw new Error("The server did not confirm that the profile was applied.");
+  if(applied?.applied!==true||applied.profile!==preview.profile.name||!validateProfileApplySummary(applied.summary))throw new Error("The server did not confirm the selected profile with a complete apply summary.");
   $("profile-summary").textContent=JSON.stringify(applied.summary,null,2);
   const appliedSummary=applied.summary;
    const restartKeys=Array.isArray(appliedSummary.restart_required_keys)?appliedSummary.restart_required_keys:(summary.restart_required_keys||[]);
@@ -4020,7 +4035,7 @@ $("profile-apply").onclick=async()=>{
    try{
     const reconciled=await api("/api/v1/profiles",{feedback:false,method:"POST",body:JSON.stringify({action:"preview",profile_id:id})});
     const state=reconciled?.summary;
-    if(!reconciled?.profile||!state||!Array.isArray(state.changed_keys)||!Array.isArray(state.hardware_changed_keys)||typeof state.character_profile_changed!=="boolean"||typeof state.model_parameters_changed!=="boolean")throw new Error("The profile preview read-back response is incomplete.");
+    if(!reconciled?.profile||reconciled.profile.id!==id||typeof reconciled.profile.name!=="string"||!validateProfileApplySummary(state))throw new Error("The profile preview read-back response is incomplete.");
     const matches=state.changed_keys.length===0&&state.hardware_changed_keys.length===0
      &&state.character_profile_changed===false&&state.model_parameters_changed===false;
     if(!matches){
