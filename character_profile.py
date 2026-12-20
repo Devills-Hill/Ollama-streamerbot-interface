@@ -198,6 +198,20 @@ def restore_character_profile_version(data_dir: Path, version_id: str, confirmat
     payload = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(payload, dict) or type(payload.get("schema_version")) is not int or payload["schema_version"] != 1:
         raise ValueError("Character profile version is invalid or unsupported.")
+    created_at = payload.get("created_at")
+    if not isinstance(created_at, str):
+        raise ValueError("Character profile version timestamp is invalid.")
+    try:
+        created = datetime.fromisoformat(created_at)
+    except ValueError as exc:
+        raise ValueError("Character profile version timestamp is invalid.") from exc
+    if (
+        created.tzinfo is None
+        or created.utcoffset() != timezone.utc.utcoffset(created)
+        or created.isoformat(timespec="microseconds") != created_at
+        or created.strftime("%Y%m%dT%H%M%SZ") != version_id[:16]
+    ):
+        raise ValueError("Character profile version timestamp does not match its identity.")
     profile = validate_character_profile(payload.get("profile"))
     _snapshot_current(data_dir)
     _atomic_json(_profile_path(data_dir), {
