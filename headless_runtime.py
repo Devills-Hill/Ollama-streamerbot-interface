@@ -1339,15 +1339,27 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             self._record_usage(record_delivery_failure, len(chunks))
             return False
         if offline_test or settings.get("offline_mode") is True:
-            with self._lock:
-                if (generation != self.session_generation or not self.connected.is_set()
-                        or connection is not self.connection
-                        or (expected_activity is not None and self.last_chat_activity != expected_activity)):
-                    self._record_usage(record_suppressed_output, len(chunks))
-                    return False
-            for chunk in chunks:
-                self._record_offline_output("event reaction" if output_kind == "event" else "proactive message" if output_kind == "proactive" else "chat reply", chunk)
-            return bool(chunks)
+            # Offline Test Mode can change while an inference is finishing. Use
+            # the same interlock as settings writes and public sends so a stale
+            # caller snapshot cannot capture output after the mode was disabled.
+            with OUTBOUND_EFFECT_LOCK:
+                current_settings = self.settings_provider()
+                if current_settings.get("offline_mode") is True:
+                    with self._lock:
+                        if (generation != self.session_generation or not self.connected.is_set()
+                                or connection is not self.connection
+                                or (expected_activity is not None and self.last_chat_activity != expected_activity)):
+                            self._record_usage(record_suppressed_output, len(chunks))
+                            return False
+                    for chunk in chunks:
+                        self._record_offline_output(
+                            "event reaction" if output_kind == "event"
+                            else "proactive message" if output_kind == "proactive"
+                            else "chat reply", chunk,
+                        )
+                    return bool(chunks)
+            # If the saved mode was disabled while the worker was waiting for
+            # the interlock, continue through the ordinary live-delivery gates.
         if settings.get("chat_output_enabled", True) is not True:
             self._record_usage(record_suppressed_output, len(chunks))
             self._log("Outbound event/proactive message suppressed because chat output permission is disabled.")
