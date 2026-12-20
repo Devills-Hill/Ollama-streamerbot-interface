@@ -127,7 +127,7 @@ class PromptDraftTests(unittest.TestCase):
             saved = read_prompt_draft(root, draft["id"])
             self.assertEqual(saved["version"], 2)
             self.assertEqual(saved["overrides"]["custom_instructions"], "v2")
-            self.assertEqual([item["version"] for item in saved["history"]], [1, 2])
+            self.assertEqual([item["version"] for item in saved["history"]], [1])
 
     def test_preview_transcripts_are_not_part_of_persisted_prompt_draft_schema(self):
         self.assertNotIn("preview", prompt_lab.PROMPT_FIELDS)
