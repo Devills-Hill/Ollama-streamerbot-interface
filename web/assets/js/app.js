@@ -1131,6 +1131,19 @@ function validateSingleSettingApplyAcknowledgement(result,key,mode,description){
  const services=result?.restart_dependency_services;
  return entryValid&&Array.isArray(result?.restart_required)&&result.restart_required.length===0&&!!services&&typeof services==="object"&&!Array.isArray(services)&&Object.keys(services).length===0;
 }
+function validateSettingsApplyAcknowledgement(result,expectedModes){
+ const keys=Object.keys(expectedModes).sort(),applyInfo=result?.apply_info;
+ if(!applyInfo||typeof applyInfo!=="object"||Array.isArray(applyInfo)||JSON.stringify(Object.keys(applyInfo).sort())!==JSON.stringify(keys))return false;
+ const descriptions={
+  runtime_restart:"Reconnect/restart the chatbot runtime to apply the bot identity, WebSocket URL or subscription changes.",
+  next_event:"Takes effect when the next matching Streamer.bot event or queue operation is processed."
+ };
+ if(!keys.every(key=>{const entry=applyInfo[key];return !!entry&&typeof entry==="object"&&!Array.isArray(entry)&&Object.keys(entry).sort().join(",")==="description,mode"&&entry.mode===expectedModes[key]&&entry.description===descriptions[entry.mode]}))return false;
+ const restartKeys=keys.filter(key=>expectedModes[key]==="runtime_restart").sort();
+ const expectedServices=Object.fromEntries(restartKeys.map(key=>[key,"chatbot runtime"]));
+ const services=result?.restart_dependency_services;
+ return exactStringList(result?.restart_required,restartKeys)&&!!services&&typeof services==="object"&&!Array.isArray(services)&&JSON.stringify(Object.keys(services).sort())===JSON.stringify(restartKeys)&&restartKeys.every(key=>services[key]===expectedServices[key]);
+}
 $("save-character-guidance").onclick=async()=>{
  const button=$("save-character-guidance");if(button.dataset.saving==="true")return;const submitted=$("custom-instructions").value;
  characterGuidanceSaveError="";button.dataset.saving="true";updateCharacterGuidanceSaveState();
@@ -2088,7 +2101,7 @@ $("save-streamerbot-event-settings").onclick=async()=>{
   const saveRequest=api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes,reset_keys:[],expected_values:savedStreamEventExpectedValues})});
   saveRequestSubmitted=true;
   const result=await saveRequest;
-  if(!result||result.saved!==true||!Array.isArray(result.changed_keys)||JSON.stringify([...result.changed_keys].sort())!==JSON.stringify(Object.keys(changes).sort()))throw new Error("The server did not confirm the exact event subscription and reaction settings submitted.");
+  if(!result||result.saved!==true||!Array.isArray(result.changed_keys)||JSON.stringify([...result.changed_keys].sort())!==JSON.stringify(Object.keys(changes).sort())||!validateSettingsApplyAcknowledgement(result,{stream_events_json:"runtime_restart",event_response_events_json:"next_event",event_reaction_guidance_json:"next_event",event_reaction_cooldowns_json:"next_event"}))throw new Error("The server did not confirm the exact event subscription and reaction settings, including their apply/restart metadata.");
   const previousSnapshot=JSON.parse(savedStreamEventSettings);
   const changedEditorKeys=Object.keys(snapshot).filter(key=>snapshot[key]!==previousSnapshot[key]);
   const applyNotes=[];
