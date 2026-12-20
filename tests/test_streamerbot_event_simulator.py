@@ -4,7 +4,7 @@ import threading
 import unittest
 
 from streamerbot_connection import StreamerBotConnection
-from tests.support.streamerbot_simulator import InMemoryStreamerBotPeer
+from support.streamerbot_simulator import InMemoryStreamerBotPeer
 
 
 class StreamerBotEventSimulatorTests(unittest.TestCase):
