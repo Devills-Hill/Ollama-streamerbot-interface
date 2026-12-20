@@ -25,6 +25,26 @@ from model_manager import (
 
 class ModelManagerTests(unittest.TestCase):
 
+    def test_download_rejects_invalid_expected_size_before_network(self):
+        for size in (-1, True, 1.5, "12"):
+            with self.subTest(size=size):
+                with tempfile.TemporaryDirectory() as directory:
+                    with patch("model_manager.requests.get") as get:
+                        with self.assertRaisesRegex(ValueError, "non-negative integer"):
+                            download_gguf("owner/model", "model.gguf", directory,
+                                          expected_size=size, revision="a" * 40)
+                        get.assert_not_called()
+
+    def test_download_rejects_invalid_timeout_before_network(self):
+        for timeout in (0, -1, float("inf"), float("nan"), True, "30"):
+            with self.subTest(timeout=timeout):
+                with tempfile.TemporaryDirectory() as directory:
+                    with patch("model_manager.requests.get") as get:
+                        with self.assertRaisesRegex(ValueError, "finite positive number"):
+                            download_gguf("owner/model", "model.gguf", directory,
+                                          timeout=timeout, revision="a" * 40)
+                        get.assert_not_called()
+
     def test_partial_descriptor_read_write_and_hash_use_pinned_parent(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
