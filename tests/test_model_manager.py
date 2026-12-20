@@ -31,6 +31,24 @@ class ModelManagerTests(unittest.TestCase):
             finally:
                 os.close(parent_fd)
 
+    def test_partial_preflight_rejects_symlink_without_following_it(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            outside = root / "outside.part"
+            outside.write_bytes(b"GGUF-outside")
+            partial = root / (".model.gguf." + "b" * 24 + ".part")
+            try:
+                partial.symlink_to(outside)
+            except (OSError, NotImplementedError):
+                self.skipTest("File symlinks are unavailable on this platform.")
+            parent_fd = os.open(root, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+            try:
+                with self.assertRaisesRegex(ValueError, "regular, non-symlink"):
+                    _regular_file_size_at(parent_fd, partial.name)
+                self.assertEqual(outside.read_bytes(), b"GGUF-outside")
+            finally:
+                os.close(parent_fd)
+
     def test_partial_preflight_rejects_fifo_without_blocking(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
