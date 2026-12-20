@@ -12,10 +12,10 @@ The help metadata is grouped by privacy, safety/output, event handling, inferenc
 
 | Setting key | Category | Type | Dashboard control / behaviour |
 |---|---|---:|---|
-| `bot_login` | Streamer.bot | text | Stream → Connections; reconnect required |
+| `bot_login` | Streamer.bot | text | Stream → Connections; read from saved settings when the next matching event is processed |
 | `obs_websocket_host` | OBS connection | text | Stream → Connections; blank disables OBS reconciliation unless an environment fallback is configured |
 | `obs_websocket_port` | OBS connection | integer | Stream → Connections; 1–65535, default 4455 |
-| `stream_url` | Streamer.bot | text | Stream → Connections; validated URL; reconnect required |
+| `stream_url` | Streamer.bot | text | Stream → Connections; validated URL; chatbot runtime reconnect required |
 | `stream_events_json` | Streamer.bot events | JSON string | Read-only in advanced inventory; managed by event subscription selectors |
 | `event_response_events_json` | Streamer.bot events | JSON string | Read-only in advanced inventory; managed by event reaction selectors |
 | `event_reaction_guidance_json` | Event reaction guidance | JSON string | Read-only in advanced inventory; managed by Stream → Events & reactions selectors and guidance editor |
