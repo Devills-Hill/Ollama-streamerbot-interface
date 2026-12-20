@@ -1,7 +1,7 @@
 """Tests for opt-in scheduled backups and bounded retention."""
 import tempfile
 import unittest
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone, tzinfo
 from pathlib import Path
 
 from backup_scheduler import (
@@ -32,7 +32,7 @@ class BackupSchedulerTests(unittest.TestCase):
                 read_backup_schedule(root)
 
     def test_scheduler_rejects_tzinfo_without_utc_offset(self):
-        class MissingOffset:
+        class MissingOffset(tzinfo):
             def utcoffset(self, dt):
                 return None
 
