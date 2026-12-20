@@ -14,8 +14,13 @@ HARDWARE_KEYS = {"tuning_mode", "backend_mode", "cpu_threads", "gpu_layers", "co
 def _is_sensitive_key(key: object) -> bool:
     if not isinstance(key, str):
         return True
-    folded = key.casefold().replace("-", "_").replace(" ", "_")
-    return any(fragment in folded for fragment in SENSITIVE_FRAGMENTS)
+    # Compare compact alphanumeric forms so camelCase, acronym-style and
+    # punctuation-separated spellings cannot evade the same secret policy.
+    compact = "".join(character for character in key.casefold() if character.isalnum())
+    return any(
+        "".join(character for character in fragment if character.isalnum()) in compact
+        for fragment in SENSITIVE_FRAGMENTS
+    )
 
 
 def _redact_sensitive(value):
