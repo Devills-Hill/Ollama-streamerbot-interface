@@ -22,7 +22,7 @@ window.LocalCastEventSubscriptions = (() => {
     announceStatus("event-subscription-status","Streamer.bot returned a malformed event source in its catalog. The previous event list and selections remain displayed; refresh capabilities after checking the connection.");
     return;
    }
-   const sourceIdentity=source.toLocaleLowerCase();
+   const sourceIdentity=source.toLowerCase();
    if(seenSources.has(sourceIdentity)){
     announceStatus("event-subscription-status","Streamer.bot returned source names that differ only by letter case. The previous event list and selections remain displayed; refresh capabilities after correcting the catalog.");
     return;
@@ -36,7 +36,7 @@ window.LocalCastEventSubscriptions = (() => {
      announceStatus("event-subscription-status","Streamer.bot returned a malformed event name for "+source+" (entry "+(index+1)+"). The previous event list and selections remain displayed; refresh capabilities after checking the connection.");
      return;
     }
-    const identity=name.toLocaleLowerCase();
+    const identity=name.toLowerCase();
     if(seen.has(identity)){
      announceStatus("event-subscription-status","Streamer.bot returned duplicate event names for "+source+". The previous event list and selections remain displayed; refresh capabilities after checking the connection.");
      return;
