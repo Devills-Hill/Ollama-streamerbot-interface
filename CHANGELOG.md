@@ -1,4 +1,7 @@
 ## December 20, 2026
+- Pinned the GGUF download parent directory for the full transaction, from preflight through network I/O, resume verification, cleanup, target checks, and atomic no-overwrite publication. Partial file operations are now relative to the retained descriptor, preventing parent-path replacement from redirecting the transaction. Added a regression for path replacement during descriptor-bound operations. Static source review only; tests/builds/browser checks/runtime validation/deployments/GitHub Actions not run.
+
+## December 20, 2026
 - Hardened GGUF partial-file I/O by opening read, write, and hash descriptors relative to a parent directory traversed with no-follow directory opens. Applied to resume hashing, 416 completion verification, resumed-prefix hashing, final signature checks, partial writes, and exception cleanup inspection. Added read/write/hash and symlink regressions. Static source review only; tests/builds/browser checks/runtime validation/deployments/GitHub Actions not run. Pathname-based partial unlink operations and transaction-wide descriptor lifetime remain open.
 
 ## December 20, 2026
