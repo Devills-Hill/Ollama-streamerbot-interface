@@ -27,11 +27,26 @@ _MANIFEST_NAME = "backup-manifest.json"
 
 
 def _backup_root(data_dir: Path) -> Path:
+    data_dir = Path(data_dir)
+    if data_dir.is_symlink():
+        raise ValueError("Application data directory must not be a symbolic link.")
     root = data_dir / "backups"
     if root.is_symlink():
         raise ValueError("Backup destination must not be a symbolic link.")
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
-    os.chmod(root, 0o700)
+    # Pin the directory itself before changing permissions. A pathname check
+    # followed by chmod() could otherwise follow a replacement symlink.
+    flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        descriptor = os.open(root, flags)
+    except OSError as error:
+        raise ValueError("Backup destination must be a real directory, not a symbolic link.") from error
+    try:
+        if not stat.S_ISDIR(os.fstat(descriptor).st_mode):
+            raise ValueError("Backup destination must be a directory.")
+        os.fchmod(descriptor, 0o700)
+    finally:
+        os.close(descriptor)
     return root
 
 
