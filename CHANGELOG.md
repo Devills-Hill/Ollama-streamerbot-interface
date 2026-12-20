@@ -1,3 +1,4 @@
+- Require character-version restore records to carry a canonical UTC microsecond timestamp matching the requested version ID before changing the active profile; malformed history entries can no longer bypass list-time validation. Static source review only.
 - Prevent character-version timestamp/ID drift by deriving both from one UTC instant; validate version-store object shape, strict schema type and canonical timestamp-to-ID consistency, and reject boolean schema versions on restore. Static source review only.
 - Require exact microsecond UTC version timestamps and verify timestamp-derived character version IDs match their recorded creation times. Cache key `20261220-255`; static source review only.
 - Validate complete active-character version-history records, canonical IDs, unique entries, UTC timestamps, bounded metadata and history size before updating the version selector. Cache key `20261220-254`; static source review only.
