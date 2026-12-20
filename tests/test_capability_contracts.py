@@ -61,6 +61,42 @@ class CapabilityContractTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_capability_manifest({**manifest, "compatibility": compatibility})
 
+    def test_manifest_rejects_deep_configuration_schema(self):
+        manifest = builtin_capability_manifests()[0]
+        schema = {}
+        current = schema
+        for _ in range(10):
+            current["nested"] = {}
+            current = current["nested"]
+        with self.assertRaises(ValueError):
+            validate_capability_manifest({**manifest, "config_schema": schema})
+
+    def test_manifest_rejects_oversized_and_non_json_configuration_schema(self):
+        manifest = builtin_capability_manifests()[0]
+        invalid_schemas = (
+            {"description": "x" * (16 * 1024)},
+            {"values": [None] * 129},
+            {"value": float("nan")},
+            {"value": object()},
+            {1: "non-string key"},
+        )
+        for schema in invalid_schemas:
+            with self.subTest(schema_type=type(schema).__name__):
+                with self.assertRaises(ValueError):
+                    validate_capability_manifest({**manifest, "config_schema": schema})
+
+    def test_manifest_accepts_bounded_nested_json_configuration_schema(self):
+        manifest = builtin_capability_manifests()[0]
+        schema = {
+            "type": "object",
+            "properties": {
+                "enabled": {"type": "boolean", "default": True},
+                "threshold": {"type": "number", "minimum": 0.0, "maximum": 1.0},
+            },
+        }
+        validated = validate_capability_manifest({**manifest, "config_schema": schema})
+        self.assertEqual(validated["config_schema"], schema)
+
     def test_manifest_rejects_invalid_types_and_duplicate_dependencies(self):
         manifest = builtin_capability_manifests()[0]
         with self.assertRaises(ValueError):
