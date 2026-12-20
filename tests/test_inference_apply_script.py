@@ -8,6 +8,8 @@ class InferenceApplyScriptTests(unittest.TestCase):
         script = (Path(__file__).resolve().parents[1] / "docker-apply-inference.sh").read_text(encoding="utf-8")
         writer = script.split("write_inference_override() {", 1)[1].split("\n}", 1)[0]
         self.assertIn("tempfile.mkstemp", writer)
+        self.assertIn('output.write("\\n".join(lines) + "\\n")', writer)
+        self.assertNotIn('output.write("\\\\n".join(lines) + "\\\\n")', writer)
         self.assertIn("os.fsync(output.fileno())", writer)
         self.assertIn("os.replace(temporary, target)", writer)
         self.assertIn("os.fsync(directory_fd)", writer)
