@@ -488,6 +488,10 @@ class WebSettingsTests(unittest.TestCase):
             with self.subTest(payload=payload), self.assertRaises(ValueError):
                 webapp.validate_settings(payload)
 
+    def test_empty_bot_login_is_valid_unconfigured_state(self):
+        merged = webapp.validate_settings({"bot_login": ""}, current_settings={})
+        self.assertEqual(merged["bot_login"], "")
+
     def test_connection_and_runtime_settings_are_validated(self):
         merged = webapp.validate_settings({"bot_login": "saint_prototype_nr5", "stream_url": "ws://host.docker.internal:8080/", "stream_memory_enabled": True, "proactive_enabled": False, "num_ctx": 4096})
         self.assertEqual(merged["stream_url"], "ws://host.docker.internal:8080/")
@@ -1695,7 +1699,7 @@ class WebBackupCentreTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / "settings.json").write_text("{}", encoding="utf-8")
-            with patch.object(webapp, "DATA_DIR", root), patch.object(webapp, "SETTINGS_FILE", root / "settings.json"), patch.object(webapp, "append_audit_event"), patch.object(webapp, "validate_hardware_for_selected_model", side_effect=lambda payload: dict(payload)), patch.dict("os.environ", {"MODEL_FILE": ""}):
+            with patch.object(webapp, "DATA_DIR", root), patch.object(webapp, "SETTINGS_FILE", root / "settings.json"), patch.object(webapp, "append_audit_event"), patch.object(webapp, "validate_hardware_for_selected_model", side_effect=lambda payload: {key: value for key, value in payload.items() if key in {"tuning_mode", "backend_mode", "cpu_threads", "gpu_layers", "context_size", "parallel"}}), patch.dict("os.environ", {"MODEL_FILE": ""}):
                 imported = urllib.request.Request(
                     base + "/api/v1/profiles",
                     data=json.dumps({"action": "import", "profile": {
@@ -1748,7 +1752,7 @@ class WebBackupCentreTests(unittest.TestCase):
             from model_parameters import read_model_parameters, save_model_parameters
             save_model_parameters(root, "previous.gguf", {"temperature": 0.2})
             (root / "settings.json").write_text("{}", encoding="utf-8")
-            with patch.object(webapp, "DATA_DIR", root), patch.object(webapp, "SETTINGS_FILE", root / "settings.json"), patch.object(webapp, "append_audit_event"), patch.object(webapp, "validate_hardware_for_selected_model", side_effect=lambda payload: dict(payload)), patch.dict("os.environ", {"MODEL_FILE": ""}):
+            with patch.object(webapp, "DATA_DIR", root), patch.object(webapp, "SETTINGS_FILE", root / "settings.json"), patch.object(webapp, "append_audit_event"), patch.object(webapp, "validate_hardware_for_selected_model", side_effect=lambda payload: {key: value for key, value in payload.items() if key in {"tuning_mode", "backend_mode", "cpu_threads", "gpu_layers", "context_size", "parallel"}}), patch.dict("os.environ", {"MODEL_FILE": ""}):
                 imported = urllib.request.Request(
                     base + "/api/v1/profiles",
                     data=json.dumps({"action": "import", "profile": {
@@ -1791,7 +1795,7 @@ class WebBackupCentreTests(unittest.TestCase):
                 "tuning_mode": "manual", "backend_mode": "cpu",
                 "cpu_threads": 1, "gpu_layers": 0, "context_size": 4096, "parallel": 1,
             })
-            with patch.object(webapp, "DATA_DIR", root), patch.object(webapp, "SETTINGS_FILE", root / "settings.json"), patch.object(webapp, "append_audit_event"), patch.object(webapp, "validate_hardware_for_selected_model", side_effect=lambda payload: dict(payload)), patch.dict("os.environ", {"MODEL_FILE": ""}):
+            with patch.object(webapp, "DATA_DIR", root), patch.object(webapp, "SETTINGS_FILE", root / "settings.json"), patch.object(webapp, "append_audit_event"), patch.object(webapp, "validate_hardware_for_selected_model", side_effect=lambda payload: {key: value for key, value in payload.items() if key in {"tuning_mode", "backend_mode", "cpu_threads", "gpu_layers", "context_size", "parallel"}}), patch.dict("os.environ", {"MODEL_FILE": ""}):
                 export_request = urllib.request.Request(
                     base + "/api/v1/config/export",
                     headers={"Authorization": "Bearer " + webapp.TOKEN},
