@@ -94,7 +94,7 @@ target.parent.mkdir(mode=0o755, parents=True, exist_ok=True)
 fd, temporary = tempfile.mkstemp(prefix=".inference.override.", suffix=".tmp", dir=target.parent)
 try:
     with os.fdopen(fd, "w", encoding="utf-8") as output:
-        output.write("\\n".join(lines) + "\\n")
+        output.write("\n".join(lines) + "\n")
         output.flush()
         os.fsync(output.fileno())
     os.chmod(temporary, 0o600)
