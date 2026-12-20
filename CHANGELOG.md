@@ -1,3 +1,4 @@
+- Protected built-in saved-profile template inventory refresh from overlapping requests and races with profile mutations or saved-profile refresh. Conflicting refreshes are skipped and the single-flight guard is released in `finally`; existing list preservation and selection handling remain intact. Advanced app.js cache key to `20261220-183`. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
 ## December 20, 2026
 - Added single-flight protection to Saved Character Library inventory refresh. Concurrent reads are skipped while a refresh is active; the guard is released in `finally`. Existing post-mutation reconciliation, revision tracking, selection preservation and response validation remain intact. Advanced app.js cache key to `20261220-182`. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
 
