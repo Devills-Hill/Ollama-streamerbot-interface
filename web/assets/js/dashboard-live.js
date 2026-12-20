@@ -13,10 +13,15 @@ window.LocalCastDashboardLive = (() => {
   const metricStates=system.metrics&&typeof system.metrics==="object"&&!Array.isArray(system.metrics)?system.metrics:{};
   const validMetricState=state=>state&&typeof state==="object"&&!Array.isArray(state)&&["live","stale","unavailable","warming_up"].includes(state.status)&&
    (state.age_seconds===undefined||state.age_seconds===null||bounded(state.age_seconds,0,null));
-  const validSystem=bounded(system.cpu_utilization_pct,0,100)&&bounded(system.memory_utilization_pct,0,100)&&
-   bounded(system.memory_used_mb,0,null)&&bounded(system.memory_total_mb,0,null)&&
-   !(Number.isFinite(system.memory_used_mb)&&Number.isFinite(system.memory_total_mb)&&system.memory_total_mb>0&&system.memory_used_mb>system.memory_total_mb)&&
-   Object.entries(metricStates).every(([key,state])=>["cpu","memory"].includes(key)&&validMetricState(state));
+  const validSystem=Object.keys(metricStates).length===2&&["cpu","memory"].every(key=>validMetricState(metricStates[key]))&&
+   ["cpu","memory"].every(key=>{
+    const value=system[key==="cpu"?"cpu_utilization_pct":"memory_utilization_pct"];
+    const status=metricStates[key].status;
+    return ["live","stale"].includes(status)?Number.isFinite(value)&&value>=0&&value<=100:value===null;
+   })&&
+   (["live","stale"].includes(metricStates.memory.status)?
+    Number.isFinite(system.memory_used_mb)&&Number.isFinite(system.memory_total_mb)&&system.memory_used_mb>=0&&system.memory_total_mb>0&&system.memory_used_mb<=system.memory_total_mb:
+    system.memory_used_mb===null&&system.memory_total_mb===null);
   const validGpu=gpu=>gpu&&typeof gpu==="object"&&!Array.isArray(gpu)&&typeof gpu.uuid==="string"&&gpu.uuid&&
    metricKeys.every(key=>validMetric(gpu[key]))&&bounded(gpu.utilization_gpu_pct,0,100)&&
    bounded(gpu.memory_used_mb,0,null)&&bounded(gpu.memory_total_mb,0,null)&&
