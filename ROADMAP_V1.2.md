@@ -1589,3 +1589,10 @@ The automated suite is complete only when every application subsystem has a docu
 
 - Operator reported the dashboard unable to execute `app.js:3024`. The configuration-import preview validator had a boolean validation expression followed directly by `throw` without its required `if (` prefix and closing condition parenthesis. Restored the conditional guard without changing the validation rules or import behaviour.
 - Full `web/assets/js/app.js` source passed JavaScript parsing with the JavaScript engine after the correction. Refreshed the frontend asset cache key to `20261220-362`. This is source-level syntax validation only; browser execution, import workflow behaviour and broader acceptance remain unverified. No tests, builds, deployments or GitHub Actions were run.
+
+
+### December 20, 2026 — workspace navigation blocked by background refreshes
+
+- Operator reported that opening Companion immediately displayed the navigation guard despite making no edits. The shared pending-operation inventory treated numerous read-only background refreshes, telemetry/status polls and non-mutating previews as blockers to switching workspaces. This made normal navigation depend on unrelated background requests finishing.
+- Narrowed the navigation blocker to actual in-flight saves/mutations, import/restore workflows and system-changing operations. Read-only refreshes and previews can now finish in the background while the operator changes workspace; unsaved editor-draft detection remains in place. Refreshed the frontend asset cache to `20261220-363`.
+- The complete `web/assets/js/app.js` file passed JavaScript parsing after the source change. This does not substitute for browser verification of navigation or mutation guards. No tests, builds, deployments or GitHub Actions were run.
