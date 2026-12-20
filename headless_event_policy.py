@@ -65,8 +65,8 @@ def event_context_from_data(data: dict | None, event_type: str = "") -> str:
 
     def clean_value(value: object) -> str:
         clean = " ".join(str(value).split())
-        clean = re.sub(r"https?://\\S+|www\\.\\S+", "[link]", clean, flags=re.IGNORECASE)
-        clean = re.sub(r"[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}", "[email]", clean)
+        clean = re.sub(r"https?://\S+|www\.\S+", "[link]", clean, flags=re.IGNORECASE)
+        clean = re.sub(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}", "[email]", clean)
         return clean[:100]
 
     def visit(item, depth: int = 0) -> None:
