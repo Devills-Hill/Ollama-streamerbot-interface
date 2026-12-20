@@ -78,14 +78,25 @@ def validate_capability_manifest(value: object) -> dict:
         raise ValueError("Capability dependency ID is invalid.")
     if len(set(dependencies)) != len(dependencies):
         raise ValueError("Capability dependencies must be unique.")
+    if value["id"] in dependencies:
+        raise ValueError("A capability cannot depend on itself.")
     if not isinstance(value["config_schema"], dict) or len(value["config_schema"]) > 64:
         raise ValueError("Capability configuration schema must be a bounded declarative object.")
     compatibility = value["compatibility"]
     if not isinstance(compatibility, dict) or set(compatibility) != {"minimum_app_version", "maximum_app_version"}:
         raise ValueError("Capability compatibility declaration is invalid.")
+    parsed_versions = {}
     for version_key in ("minimum_app_version", "maximum_app_version"):
-        if not isinstance(compatibility[version_key], str) or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", compatibility[version_key]):
-            raise ValueError("Capability compatibility versions must use semantic version format.")
+        version_text = compatibility[version_key]
+        if (
+            not isinstance(version_text, str)
+            or len(version_text) > 32
+            or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version_text)
+        ):
+            raise ValueError("Capability compatibility versions must use bounded semantic version format.")
+        parsed_versions[version_key] = tuple(int(part) for part in version_text.split("."))
+    if parsed_versions["minimum_app_version"] > parsed_versions["maximum_app_version"]:
+        raise ValueError("Capability minimum app version cannot exceed its maximum.")
     permissions = value["permissions"]
     if not isinstance(permissions, list) or len(permissions) > len(ALLOWED_PERMISSIONS):
         raise ValueError("Capability permissions must be a bounded list.")
