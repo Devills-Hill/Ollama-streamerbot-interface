@@ -16,9 +16,13 @@ class WebUIContractTests(unittest.TestCase):
         cls.event_guidance = (root / "assets" / "js" / "event-guidance.js").read_text(encoding="utf-8")
         cls.app_js = (root / "assets" / "js" / "app.js").read_text(encoding="utf-8")
         cls.settings_search_js = (root / "assets" / "js" / "settings-search.js").read_text(encoding="utf-8")
-        # Preserve combined-source assertions while checking external production assets separately.
+        cls.dashboard_live_js = (root / "assets" / "js" / "dashboard-live.js").read_text(encoding="utf-8")
+        cls.model_manager_js = (root / "assets" / "js" / "model-manager.js").read_text(encoding="utf-8")
+        cls.event_subscriptions_js = (root / "assets" / "js" / "event-subscriptions.js").read_text(encoding="utf-8")
+        # Reconstruct the complete modular production asset graph for cross-asset contract checks.
         nl = chr(10)
-        cls.html = cls.index_html + nl + "<style>" + nl + cls.tokens + cls.css + cls.search_css + nl + "</style>" + nl + "<script>" + nl + cls.ui_core + cls.event_guidance + cls.settings_search_js + cls.app_js + nl + "</script>"
+        cls.js_assets = nl.join((cls.ui_core, cls.event_guidance, cls.settings_search_js, cls.dashboard_live_js, cls.model_manager_js, cls.event_subscriptions_js, cls.app_js))
+        cls.html = cls.index_html + nl + "<style>" + nl + cls.tokens + cls.css + cls.search_css + nl + "</style>" + nl + "<script>" + nl + cls.js_assets + nl + "</script>"
 
     def test_dashboard_assets_are_external_and_loaded_in_dependency_order(self):
         for asset in (
@@ -28,6 +32,9 @@ class WebUIContractTests(unittest.TestCase):
             'src="/assets/js/ui-core.js"',
             'src="/assets/js/event-guidance.js"',
             'src="/assets/js/settings-search.js"',
+            'src="/assets/js/dashboard-live.js"',
+            'src="/assets/js/model-manager.js"',
+            'src="/assets/js/event-subscriptions.js"',
             'src="/assets/js/app.js"',
         ):
             self.assertIn(asset, self.index_html)
@@ -36,12 +43,12 @@ class WebUIContractTests(unittest.TestCase):
 
     def test_event_catalog_search_filter_and_source_bulk_controls_preserve_reaction_choices(self):
         for token in ("event-catalog-search", "event-catalog-source", "event-catalog-enabled-only", "Listen to all", "Stop all"):
-            self.assertIn(token, self.app_js)
-        self.assertIn("Existing React choices and reaction guidance will not be changed.", self.app_js)
-        self.assertIn('responseCheckbox.setAttribute("aria-label"', self.app_js)
-        self.assertIn('input.dispatchEvent(new Event("change",{bubbles:true}))', self.app_js)
-        self.assertIn("Search and filters affect only this view", self.app_js)
-        self.assertIn('$("stream-events-json").value=JSON.stringify(next);applyFilters();', self.app_js)
+            self.assertIn(token, self.event_subscriptions_js)
+        self.assertIn("Existing React choices and reaction guidance will not be changed.", self.event_subscriptions_js)
+        self.assertIn('responseCheckbox.setAttribute("aria-label"', self.event_subscriptions_js)
+        self.assertIn('input.dispatchEvent(new Event("change",{bubbles:true}))', self.event_subscriptions_js)
+        self.assertIn("Search and filters affect only this view", self.event_subscriptions_js)
+        self.assertIn('$("stream-events-json").value=JSON.stringify(next);applyFilters();', self.event_subscriptions_js)
 
     def test_personality_preset_choices_match_the_current_settings_schema(self):
         source = (Path(__file__).resolve().parents[1] / "webapp.py").read_text(encoding="utf-8")
