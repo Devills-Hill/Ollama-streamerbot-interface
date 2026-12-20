@@ -1,7 +1,9 @@
 """Secret-conscious formatting for Streamer.bot capability snapshots."""
 
 import re
+from datetime import datetime
 from typing import Any
+
 
 def format_capability_dashboard(snapshot: dict[str, Any]) -> str:
     """Render a concise, secret-free overview of discovered Streamer.bot capabilities."""
@@ -71,7 +73,22 @@ def format_capability_dashboard(snapshot: dict[str, Any]) -> str:
             lines.append(f"- {request_name}: {state}")
     else:
         lines.append("- No request support has been confirmed on this connection.")
-    error = str(snapshot.get("last_request_error") or "").strip()
-    if error:
-        lines.extend(["", f"Last request error ({snapshot.get('last_request_error_at', 'time unknown')}): {error}"])
+    raw_error = snapshot.get("last_request_error")
+    if raw_error:
+        # Exception messages can contain request payloads, URLs, credentials or
+        # private filesystem paths. Report only a bounded exception class.
+        prefix = raw_error.split(":", 1)[0].strip() if isinstance(raw_error, str) else ""
+        error_type = prefix[:80] if re.fullmatch(
+            r"[A-Za-z_][A-Za-z0-9_]*(?:Error|Exception)", prefix
+        ) else "RequestError"
+        raw_timestamp = snapshot.get("last_request_error_at")
+        timestamp = "time unknown"
+        if isinstance(raw_timestamp, str) and len(raw_timestamp) <= 64:
+            try:
+                parsed = datetime.fromisoformat(raw_timestamp.replace("Z", "+00:00"))
+                if parsed.tzinfo is not None and parsed.utcoffset() is not None:
+                    timestamp = raw_timestamp
+            except ValueError:
+                pass
+        lines.extend(["", f"Last request error ({timestamp}): {error_type}. Details withheld."])
     return "\n".join(lines)
