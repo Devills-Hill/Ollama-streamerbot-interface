@@ -2,7 +2,7 @@
 
 import unittest
 
-from streamerbot_ai import Chatbot
+from streamerbot_request_policy import classify_request_capability_failure
 
 
 class RequestCapabilityClassificationTests(unittest.TestCase):
@@ -14,7 +14,7 @@ class RequestCapabilityClassificationTests(unittest.TestCase):
         )
         for response in cases:
             with self.subTest(response=response):
-                self.assertEqual(Chatbot.classify_request_capability_failure(response), "unsupported")
+                self.assertEqual(classify_request_capability_failure(response), "unsupported")
 
     def test_classifies_permission_rejections(self):
         cases = (
@@ -24,7 +24,7 @@ class RequestCapabilityClassificationTests(unittest.TestCase):
         )
         for response in cases:
             with self.subTest(response=response):
-                self.assertEqual(Chatbot.classify_request_capability_failure(response), "unauthorized")
+                self.assertEqual(classify_request_capability_failure(response), "unauthorized")
 
     def test_transient_and_unstructured_errors_do_not_mark_capability(self):
         cases = (
@@ -35,10 +35,10 @@ class RequestCapabilityClassificationTests(unittest.TestCase):
         )
         for response in cases:
             with self.subTest(response=response):
-                self.assertIsNone(Chatbot.classify_request_capability_failure(response))
+                self.assertIsNone(classify_request_capability_failure(response))
 
     def test_non_object_response_is_not_a_capability_failure(self):
-        self.assertIsNone(Chatbot.classify_request_capability_failure(None))
+        self.assertIsNone(classify_request_capability_failure(None))
 
 
 if __name__ == "__main__":
