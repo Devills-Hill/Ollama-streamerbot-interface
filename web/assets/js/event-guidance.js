@@ -30,6 +30,7 @@ function describeEventReaction(source,name){
  const readable=eventName.replace(/([a-z0-9])([A-Z])/g,"$1 $2").replace(/([A-Z])([A-Z][a-z])/g,"$1 $2").replace(/[_-]+/g," ").trim().toLowerCase();
  const category=String(source||"Streamer.bot");
  const k=eventName.replace(/[^a-z0-9]/gi,"").toLowerCase();
+ if(k.includes("unfollow"))return "For this "+category+" unfollow event: acknowledge the supplied status neutrally if a reaction is appropriate; do not shame, pressure, or speculate about the viewer.";
  if(k.includes("follow"))return "For this "+category+" follow event: welcome the new follower by their supplied display name, make the welcome feel personal, and keep it natural.";
  if(k.includes("resub")||k.includes("renew"))return "For this "+category+" renewal event: thank the returning subscriber by name, acknowledge only supplied tenure or streak details, and make the appreciation feel fresh.";
  if(k.includes("giftsub")||k.includes("giftbomb")||k.includes("massgift"))return "For this "+category+" gift event: make the gift-giver the focus, thank them by name, and mention only supplied recipient or gift-count details.";
