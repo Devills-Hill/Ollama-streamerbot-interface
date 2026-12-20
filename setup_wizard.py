@@ -198,6 +198,15 @@ def build_setup_overview(
         + (f"{gpu_info.get('name')} · {gpu_info.get('memory_mb')} MiB" if gpu_available else "GPU details not exposed; review the System hardware panel.")
     )
     bot_login_ready = bool(str(settings.get("bot_login", "")).strip())
+    event_reactions_enabled = settings.get("event_reactions_enabled") is True
+    event_reactions_ready = event_reactions_enabled and selected_events > 0
+    event_reactions_detail = (
+        f"{selected_events} response event(s) selected and event reactions are enabled."
+        if event_reactions_ready else
+        f"{selected_events} response event(s) selected, but event reactions are disabled."
+        if selected_events else
+        "Optional; choose response events and explicitly enable event reactions if desired."
+    )
     memory_enabled = (settings.get("viewer_memory_enabled") is True
                       or settings.get("stream_memory_enabled") is True)
     character_ready = bool(
@@ -223,8 +232,8 @@ def build_setup_overview(
         {"id": "obs", "title": "OBS WebSocket connection", "state": "ready" if obs_connected else ("attention" if obs_configured else "optional"),
          "detail": "OBS WebSocket is reachable; stream status was read without changing OBS state." if obs_connected else ("OBS host and port are configured, but the WebSocket check failed. Open Connections and use Test connection to review the endpoint and password." if obs_configured else "Optional; configure the OBS WebSocket host and port if you want OBS stream-state integration."),
          "tab": "streamerbot", "required": False},
-        {"id": "events", "title": "Event reactions", "state": "ready" if settings.get("event_reactions_enabled") is True and selected_events else "optional",
-         "detail": f"{selected_events} response event(s) selected." if selected_events else "Optional; choose event subscriptions and response events if desired.",
+        {"id": "events", "title": "Event reactions", "state": "ready" if event_reactions_ready else "optional",
+         "detail": event_reactions_detail,
          "tab": "streamerbot", "required": False},
         {"id": "memory", "title": "Viewer memory and continuity", "state": "ready" if memory_enabled else "optional",
          "detail": "Memory features are enabled." if memory_enabled else "Optional; memory is currently disabled.",
