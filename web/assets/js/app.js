@@ -1710,8 +1710,9 @@ $("continuity-save").onclick=async()=>{
  try{
   const expectedInterests=(savedContinuityState??"").split("\n").map(item=>item.trim()).filter(Boolean);
   if(savedContinuityState===null)throw new Error("Refresh saved curiosity cards before saving because the saved baseline is unavailable.");
-  const result=await api("/api/v1/character/continuity",{method:"POST",body:JSON.stringify({...data,expected_interests:expectedInterests})}),continuity=result&&result.continuity;
+  const saveRequest=api("/api/v1/character/continuity",{method:"POST",body:JSON.stringify({...data,expected_interests:expectedInterests})});
   saveRequestSubmitted=true;
+  const result=await saveRequest,continuity=result&&result.continuity;
   if(!result||result.saved!==true||!continuity||!Array.isArray(continuity.interests)||continuity.interests.some(item=>typeof item!=="string"))throw new Error("The server did not confirm the submitted curiosity-card snapshot.");
   const savedText=continuity.interests.join("\n");
   savedContinuityState=savedText;
@@ -1807,8 +1808,9 @@ $("viewer-save").onclick=async()=>{
  viewerSaveBusy=true;$("viewer-save").dataset.saving="true";updateViewerEditorState("Saving the submitted viewer-note snapshot… New edits will remain unsaved.");
  try{
   const expected_record=viewerRecordConflictBaseline(savedViewerRecords[id]);
-  const result=await api("/api/v1/viewers",{method:"POST",body:JSON.stringify({user_id:id,record,expected_record})});
+  const saveRequest=api("/api/v1/viewers",{method:"POST",body:JSON.stringify({user_id:id,record,expected_record})});
   saveRequestSubmitted=true;
+  const result=await saveRequest;
   if(!result||result.saved!==true||!result.viewers||!Object.prototype.hasOwnProperty.call(result.viewers,id))throw new Error("The server did not confirm the submitted viewer record.");
   const savedRecord=result.viewers[id];
   const canonicalSnapshot=viewerRecordEditorSnapshot(id,savedRecord);
@@ -1938,8 +1940,9 @@ $("save-streamerbot-event-settings").onclick=async()=>{
    event_reaction_cooldowns_json:snapshot["event-reaction-cooldowns-json"]
   };
   if(!savedStreamEventExpectedValues)throw new Error("The saved event-settings baseline is unavailable. Refresh settings before saving.");
-  const result=await api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes,reset_keys:[],expected_values:savedStreamEventExpectedValues})});
+  const saveRequest=api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes,reset_keys:[],expected_values:savedStreamEventExpectedValues})});
   saveRequestSubmitted=true;
+  const result=await saveRequest;
   if(!result||result.saved!==true||!Array.isArray(result.changed_keys)||JSON.stringify([...result.changed_keys].sort())!==JSON.stringify(Object.keys(changes).sort()))throw new Error("The server did not confirm the exact event subscription and reaction settings submitted.");
   const previousSnapshot=JSON.parse(savedStreamEventSettings);
   const changedEditorKeys=Object.keys(snapshot).filter(key=>snapshot[key]!==previousSnapshot[key]);
@@ -1988,8 +1991,9 @@ $("save-stream-behaviour").onclick=async()=>{
  let saveRequestSubmitted=false;
  try{
   if(!savedStreamBehaviourExpectedValues)throw new Error("The saved stream-behaviour baseline is unavailable. Refresh settings before saving.");
-  const result=await api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes:snapshot,reset_keys:[],expected_values:savedStreamBehaviourExpectedValues})});
+  const saveRequest=api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes:snapshot,reset_keys:[],expected_values:savedStreamBehaviourExpectedValues})});
   saveRequestSubmitted=true;
+  const result=await saveRequest;
   if(!result||result.saved!==true||!Array.isArray(result.changed_keys)||JSON.stringify([...result.changed_keys].sort())!==JSON.stringify(Object.keys(snapshot).sort()))throw new Error("The server did not confirm the exact stream safeguard and proactive settings submitted.");
   const previousSnapshot=JSON.parse(savedStreamBehaviourSettings);
   const changedBehaviourKeys=Object.keys(snapshot).filter(key=>snapshot[key]!==previousSnapshot[key]);
@@ -2029,8 +2033,9 @@ $("save-connection-settings").onclick=async()=>{
  let saveRequestSubmitted=false;
  try{
   if(!savedStreamerBotConnectionExpectedValues)throw new Error("The saved Streamer.bot connection baseline is unavailable. Refresh settings before saving.");
-  const result=await api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes,reset_keys:[],expected_values:savedStreamerBotConnectionExpectedValues})});
+  const saveRequest=api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes,reset_keys:[],expected_values:savedStreamerBotConnectionExpectedValues})});
   saveRequestSubmitted=true;
+  const result=await saveRequest;
   const expectedKeys=Object.keys(changes).sort();
   if(!result||result.saved!==true||!Array.isArray(result.changed_keys)||JSON.stringify([...result.changed_keys].sort())!==JSON.stringify(expectedKeys))throw new Error("The server did not confirm the exact Streamer.bot connection settings submitted.");
   const newerEdits=currentStreamerBotConnectionState()!==submittedState;
@@ -2953,8 +2958,9 @@ $("hardware-save").onclick=async()=>{
  let saveRequestSubmitted=false,saveConfirmed=false;
  if(!payload.expected_desired){hardwareOperationBusy=false;button.dataset.saving="false";hardwareConfigurationKnown=false;updateHardwareOperationState();announceStatus("hardware-status","Saved hardware baseline is unavailable. Refresh hardware before saving.");return}
  try{
-  const result=await api("/api/v1/hardware",{method:"POST",body:JSON.stringify(payload)});
+  const saveRequest=api("/api/v1/hardware",{method:"POST",body:JSON.stringify(payload)});
   saveRequestSubmitted=true;
+  const result=await saveRequest;
   if(!result||result.saved!==true||!result.desired||!result.applied||typeof result.restart_required!=="boolean")throw new Error("The hardware save response did not confirm the saved desired and applied configurations.");
   saveConfirmed=true;hardwareConfigurationKnown=true;
   window.hardwareApplyPending=result.restart_required===true;
@@ -3013,8 +3019,9 @@ $("hardware-apply-now").onclick=async()=>{
  announceStatus("hardware-status","Applying inference settings on the host. This may take several minutes.");
  let applyRequestSubmitted=false,applyAcknowledged=false,applyResponse=null;
  try{
-  const result=await api("/api/v1/hardware/apply",{timeoutMs:930000,method:"POST",body:JSON.stringify({confirmation:"APPLY INFERENCE SETTINGS"})});
+  const applyRequest=api("/api/v1/hardware/apply",{timeoutMs:930000,method:"POST",body:JSON.stringify({confirmation:"APPLY INFERENCE SETTINGS"})});
   applyRequestSubmitted=true;
+  const result=await applyRequest;
   if(!result||!result.desired||typeof result.desired!=="object"||!result.applied||typeof result.applied!=="object"||typeof result.restart_required!=="boolean")throw new Error("The apply response was incomplete; checking the canonical applied state.");
   applyAcknowledged=true;applyResponse=result;
   announceStatus("hardware-apply-status","Applied configuration: "+JSON.stringify(result.applied)+"\nDesired configuration: "+JSON.stringify(result.desired)+"\nRestart required: "+(result.restart_required?"YES":"No")+(result.output?"\n\n"+result.output:""));
