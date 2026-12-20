@@ -134,7 +134,34 @@ async function inspectModel(){
 }
 function showSelectedModel(){const file=modelFiles[Number($("gguf-files").value)];if(!file){$("model-suitability").textContent="No GGUF files available.";$("model-download").disabled=true;$("model-download-help").textContent="Choose a repository and a GGUF file before downloading.";return}const fit=file.suitability;$("model-suitability").textContent=JSON.stringify(fit,null,2);const publicRepository=selectedModelDetails&&selectedModelDetails.access==="public";$("model-download").disabled=downloadInProgress||!publicRepository;$("model-download-help").textContent=downloadInProgress?"A model download is already active. Wait for it to finish or cancel it before starting another.":!publicRepository?"This repository is not public. The dashboard downloader only downloads public GGUF repositories.":"A GGUF file is selected from a public repository. You can start the download."}
 async function beginModelDownload(){if(downloadInProgress||downloadStartInFlight||downloadCancelInFlight){announceStatus("model-download-status","A model download is already active or starting. Wait for it to finish or cancel it before starting another.");return}downloadStartInFlight=true;showSelectedModel();let requestSubmitted=false;try{const file=modelFiles[Number($("gguf-files").value)];if(!file||!selectedModelDetails)throw new Error("Inspect a repository and choose a GGUF file.");const request=api("/api/v1/models/download",{method:"POST",body:JSON.stringify({repo_id:selectedModelDetails.id,path:file.path,revision:file.revision,size:file.size,sha256:file.sha256})});requestSubmitted=true;const result=await request;renderModelDownload(result.download)}catch(e){if(!requestSubmitted&&e.requestSubmitted!==true){announceStatus("model-download-status","Download start was not submitted: "+e.message);return}try{const current=await api("/api/v1/models/download");renderModelDownload(current.download);announceStatus("model-download-status","The download-start acknowledgement was not confirmed. Current server state: "+(current.download&&current.download.status||"unknown")+". Review the download status before retrying. Original error: "+e.message)}catch(readError){announceStatus("model-download-status","The download-start request was submitted, but its outcome could not be confirmed and current status could not be loaded. Do not start another download until you refresh its status. Start error: "+e.message+" Status error: "+readError.message)}}finally{downloadStartInFlight=false;showSelectedModel()}}
-async function cancelModelDownload(){if(downloadCancelInFlight||!downloadInProgress)return;downloadCancelInFlight=true;let requestSubmitted=false;try{const request=api("/api/v1/models/cancel",{method:"POST",body:"{}"});requestSubmitted=true;await request;const current=await api("/api/v1/models/download");renderModelDownload(current.download);announceStatus("model-download-status","Cancellation was accepted. Current download state: "+(current.download&&current.download.status||"unknown")+".")}catch(e){if(!requestSubmitted&&e.requestSubmitted!==true){announceStatus("model-download-status","Download cancellation was not submitted: "+e.message);return}try{const current=await api("/api/v1/models/download");renderModelDownload(current.download);announceStatus("model-download-status","Cancellation was submitted but its acknowledgement was not confirmed. Current server state: "+(current.download&&current.download.status||"unknown")+". Review the status before taking further action. Original error: "+e.message)}catch(readError){announceStatus("model-download-status","Cancellation may have been submitted, but its outcome and current download state are unconfirmed. Refresh download status before taking further action. Cancel error: "+e.message+" Status error: "+readError.message)}}finally{downloadCancelInFlight=false}}
+async function cancelModelDownload(){
+ if(downloadCancelInFlight||!downloadInProgress)return;
+ downloadCancelInFlight=true;
+ let requestSubmitted=false,cancellationAccepted=false;
+ try{
+  const request=api("/api/v1/models/cancel",{method:"POST",body:"{}"});
+  requestSubmitted=true;
+  await request;
+  cancellationAccepted=true;
+  try{
+   const current=await api("/api/v1/models/download");
+   renderModelDownload(current.download);
+   announceStatus("model-download-status","Cancellation was accepted. Current download state: "+(current.download&&current.download.status||"unknown")+".");
+  }catch(readError){
+   announceStatus("model-download-status","The server accepted download cancellation, but the follow-up status read failed: "+readError.message+" Refresh download status before taking further action.");
+  }
+ }catch(e){
+  if(cancellationAccepted){announceStatus("model-download-status","Download cancellation was accepted, but a follow-up update failed: "+e.message+" Refresh download status before taking further action.");return}
+  if(!requestSubmitted&&e.requestSubmitted!==true){announceStatus("model-download-status","Download cancellation was not submitted: "+e.message);return}
+  try{
+   const current=await api("/api/v1/models/download");
+   renderModelDownload(current.download);
+   announceStatus("model-download-status","Cancellation was submitted but its acknowledgement was not confirmed. Current server state: "+(current.download&&current.download.status||"unknown")+". Review the status before taking further action. Original error: "+e.message);
+  }catch(readError){
+   announceStatus("model-download-status","Cancellation may have been submitted, but its outcome and current download state are unconfirmed. Refresh download status before taking further action. Cancel error: "+e.message+" Status error: "+readError.message);
+  }
+ }finally{downloadCancelInFlight=false}
+}
 const MODEL_PARAMETER_FIELDS={temperature:"model-param-temperature",top_p:"model-param-top-p",top_k:"model-param-top-k",repeat_penalty:"model-param-repeat-penalty",num_ctx:"model-param-num-ctx",num_predict:"model-param-num-predict",inference_timeout:"model-param-timeout"};
 let modelParametersBaseline=null,modelParametersModel=null,modelParametersSaving=false,modelParametersLoading=false,modelParametersRequestId=0,modelParametersConfirmationRequest=0,modelParametersConfirmingRefresh=false,modelParametersConfirmingReset=false;
 function modelParametersConfirmationSnapshot(){return {editor:JSON.stringify(readModelParameterEditor()),baseline:JSON.stringify(modelParametersBaseline),model:modelParametersModel}}
