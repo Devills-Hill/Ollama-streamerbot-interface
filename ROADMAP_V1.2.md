@@ -971,6 +971,36 @@
 - Preserve advanced functionality while making common workflows understandable to non-technical streamers.
 - Testing and runtime/browser acceptance remain deferred until explicitly resumed. Until then, perform development and static source review only.
 
+## Automated test report — remaining migration and failure triage
+
+The uploaded 2026-12-20 report was produced from commit `7a6243de` with Python 3.14.10. It recorded 582 tests, 52 failures and 105 errors. This is a historical baseline for that checkout, not a current post-fix result. Re-run on the current `develop` head with Python 3.12 and `requirements-dev.txt` before using the counts for progress comparisons.
+
+### Confirmed fixes already committed
+
+- Recursive viewer retention validator: fixed and regression coverage added.
+- Literal escaped newline in `tests/test_model_parameters.py`: repaired.
+- Unknown character-profile export fields: excluded.
+- Backup scheduler timezone error wording: clarified.
+- Several contradictory assertions corrected for unknown applied hardware state, valid stale fixture retention, explicitly negated raid guidance and the 50-item capability preview.
+- Desktop-retirement source audit now excludes tests when asserting production-source imports.
+- Test dependencies and Python 3.12 setup documented; test runner now prefers `.venv/bin/python`, isolates `APP_DATA_DIR` in a disposable temporary directory and removes it on exit.
+
+### Still-open test-suite work
+
+1. **Retired desktop API test migration — high priority.** The report contains loader errors and method errors from tests importing `streamerbot_ai.Chatbot`, `streamerbot_ai.Settings`, or `streamerbot_ai.App`. The module is intentionally a notice-only retired entrypoint; do not restore the old desktop runtime as a compatibility workaround. Audit each affected test and move coverage to the current owner:
+   - Character prompt/identity contracts → `character_guide.py`, `character_profile.py`, and the headless runtime prompt assembly.
+   - Chat chunking and send behaviour → `chat_message_utils.py` and the headless runtime response-delivery path.
+   - Streamer.bot discovery, typed requests, response validation and capability classification → `streamerbot_protocol.py`, `capability_contracts.py`, and `capability_manager.py`.
+   - Settings persistence → `runtime_settings.py` and the settings API in `webapp.py`.
+   - Viewer memory and event context → `viewer_memory.py`, `viewer_conversation_memory.py`, and `headless_stream_context.py`.
+   - GPU selection/telemetry and llama.cpp setup → `hardware_detection.py`, the current NVIDIA telemetry module and `llama_runtime.py`.
+   - Action audit privacy → the current audit writer/API path in `webapp.py`.
+   Keep each test's original security/privacy assertion where the feature still exists. Delete a legacy test only after proving that its behaviour is no longer part of the supported product or that equivalent current-owner coverage already exists.
+2. **Dashboard UI contract failures.** Reconcile each assertion in `tests/test_web_ui_contracts.py` against current `web/index.html`, CSS and JavaScript. Classify as (a) a real missing user-facing behaviour, (b) an obsolete exact-string/markup expectation, or (c) a test setup/fixture defect. Fix product regressions in the UI; update only assertions whose old contract is demonstrably obsolete.
+3. **Web API/runtime failures.** Triage each failing `tests/test_webapp.py` case against the route and current transaction/lock/authentication contracts. Preserve auth, concurrency, privacy and failure-closed semantics; do not weaken assertions merely to reduce the count.
+4. **Telemetry and data-edge cases.** Investigate resource-sampler malformed cgroup values and trailing-newline handling, diagnostics counter bounds, prompt-draft concurrent update handling, and NVIDIA telemetry parsing as separate bounded changes.
+5. **Current full-suite baseline.** After migration and fixes, run focused suites, then `bash run-tests.sh --all` from the repository root. Attach the complete ZIP report. Record exact interpreter, commit, test count, failures and errors here. Do not mark test acceptance complete until a clean current-branch run is captured.
+
 ## V1.2 remaining implementation backlog — execution breakdown (December 20, 2026)
 
 This section turns the still-open implementation/UX goals below into work that can be picked up incrementally without reinterpreting the intent each time. It is an execution plan, not completion evidence. Keep each change on `develop`, preserve the single-canonical-editor rule, retain llama.cpp/GGUF as the inference path, and do not use GitHub Actions. Update this section and the dated implementation log as work lands.
