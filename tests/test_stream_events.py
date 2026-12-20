@@ -93,7 +93,7 @@ class StreamEventTests(unittest.TestCase):
         )
         self.assertIn("OUTGOING raid", guidance)
         self.assertIn("MarineMammalRescue", guidance)
-        self.assertNotIn("welcome an incoming raid", guidance)
+        self.assertIn("do NOT welcome an incoming raid", guidance)
 
     def test_incoming_raid_is_described_as_incoming(self):
         guidance = event_reaction_guidance(
@@ -106,7 +106,7 @@ class StreamEventTests(unittest.TestCase):
         )
         self.assertIn("INCOMING raid", guidance)
         self.assertIn("MarineMammalRescue", guidance)
-        self.assertNotIn("sending a raid", guidance)
+        self.assertIn("do NOT describe this channel as sending a raid", guidance)
 
     def test_raid_with_unknown_direction_does_not_assume_incoming(self):
         guidance = event_reaction_guidance("Twitch", "Raid", {"viewers": 17}, "Devills_Hill")
