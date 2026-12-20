@@ -274,7 +274,10 @@ def _inspect_archive_file(path: Path) -> tuple[dict, int]:
             raise ValueError("Backup archive must be a regular file.")
         with os.fdopen(descriptor, "rb") as source:
             descriptor = -1
-            manifest = _validate_archive(source)
+            try:
+                manifest = _validate_archive(source)
+            except (tarfile.TarError, OSError) as exc:
+                raise ValueError("Backup archive is not a valid gzip tar archive.") from exc
             return manifest, os.fstat(source.fileno()).st_size
     finally:
         if descriptor >= 0:
