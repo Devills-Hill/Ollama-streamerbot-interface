@@ -1,3 +1,5 @@
+- Increased the inference-apply systemd service start timeout to 16 minutes while retaining the bridge's 15-minute child timeout. This gives Python time to reap a timed-out helper, release its serialization lock and return a structured error before systemd terminates the service. Added a static timeout-contract regression. Static source review only; tests/builds/browser checks/runtime validation/deployments/GitHub Actions not run.
+
 - Corrected inference override YAML serialization: the atomic writer now emits actual newline characters instead of literal `\\n` sequences, which could make the generated Compose override invalid. Strengthened the static regression to catch the literal-escape regression. Static source review only; tests/builds/browser checks/runtime validation/deployments/GitHub Actions not run.
 
 ## December 20, 2026
