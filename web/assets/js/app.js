@@ -1573,6 +1573,7 @@ async function refreshViewerDigests({afterMutation=false}={}){
 }
 let viewerDigestMutationInFlight=false;
 async function updateDigestItem(userId,index,action,content,expectedItem){
+ if(viewerDigestRefreshInFlight){announceStatus("digest-status","The viewer-digest list is refreshing. Wait for it to finish before changing an excerpt.");return}
  if(viewerDigestMutationInFlight){announceStatus("digest-status","A viewer-digest change is already being saved. Wait for it to finish before making another change.");return}
  viewerDigestMutationInFlight=true;
  const root=$("digest-list"),refresh=$("digest-refresh"),refreshWasDisabled=refresh.disabled;
