@@ -4,6 +4,7 @@ import os
 import tarfile
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 from backup_manager import create_backup, inspect_backup, list_backups, restore_backup
@@ -44,6 +45,29 @@ class BackupManagerTests(unittest.TestCase):
                 archive.addfile(info, __import__("io").BytesIO(oversized))
             with self.assertRaisesRegex(ValueError, "manifest exceeds"):
                 inspect_backup(root, filename)
+
+    def test_archive_open_is_nonblocking_and_rejects_fifo_replacement(self):
+        if not hasattr(os, "mkfifo"):
+            self.skipTest("FIFOs are unavailable on this platform.")
+        import backup_manager
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "archive.tar.gz"
+            path.write_bytes(b"placeholder")
+            real_open = os.open
+            observed = {}
+
+            def replace_with_fifo(target, flags, *args, **kwargs):
+                if Path(target) == path:
+                    path.unlink()
+                    os.mkfifo(path)
+                    observed["flags"] = flags
+                return real_open(target, flags, *args, **kwargs)
+
+            with patch("backup_manager.os.open", side_effect=replace_with_fifo):
+                with self.assertRaisesRegex(ValueError, "regular file"):
+                    backup_manager._inspect_archive_file(path)
+            self.assertTrue(observed["flags"] & getattr(os, "O_NONBLOCK", 0))
+            self.assertTrue(observed["flags"] & getattr(os, "O_NOFOLLOW", 0))
 
     def test_inventory_lists_only_valid_archives(self):
         with tempfile.TemporaryDirectory() as directory:
