@@ -69,5 +69,44 @@ class StreamerBotEventFixtureTests(unittest.TestCase):
         self.assertTrue(peer.connection.connected.is_set())
 
 
+    def test_sanitized_fixtures_reach_headless_runtime_without_live_side_effects(self):
+        """Exercise production routing, deduplication and lifecycle isolation offline."""
+        import tempfile
+        from headless_runtime import HeadlessChatbotRuntime
+
+        runtime = HeadlessChatbotRuntime(
+            settings_provider=lambda: {
+                "offline_mode": True,
+                "event_reactions_enabled": False,
+            },
+            llama_url="http://127.0.0.1:8080/v1",
+            data_dir=Path(tempfile.mkdtemp(prefix="streamerbot-fixture-runtime-")),
+        )
+        packets = [
+            packet for packet in self.fixture["packets"]
+            if packet["case"] not in {
+                "chat", "malformed_missing_type", "malformed_non_object_data",
+            }
+        ]
+        for packet in packets:
+            event = packet.get("event", {})
+            runtime._handle_event({
+                "source": event.get("source", ""),
+                "type": event.get("type", ""),
+                "data": packet.get("data"),
+                "timestamp": packet.get("timeStamp"),
+            }, runtime.session_generation)
+
+        snapshot = runtime.snapshot()
+        # One of the two identical provider deliveries is suppressed; the two
+        # same-time burst events remain distinct because their payloads differ.
+        self.assertEqual(snapshot["handled_events"], 10)
+        self.assertEqual(snapshot["stream_state"], "unknown")
+        self.assertFalse(snapshot["stream_live"])
+        self.assertEqual(snapshot["offline_outputs"], [])
+        self.assertTrue(any("Duplicate Streamer.bot event suppressed" in line
+                            for line in snapshot["recent_logs"]))
+
+
 if __name__ == "__main__":
     unittest.main()
