@@ -288,14 +288,18 @@ async function cleanupPartialDownload(path){
  const status=$("model-partials-status"),button=$("model-partials-refresh");
  if(button)button.disabled=true;
  status.textContent="Removing the confirmed stale partial…";
+  let requestSubmitted=false;
  try{
-  const result=await api("/api/v1/models/partials/cleanup",{method:"POST",body:JSON.stringify({path,confirmation})});
+  const request=api("/api/v1/models/partials/cleanup",{method:"POST",body:JSON.stringify({path,confirmation})});
+  requestSubmitted=true;
+  const result=await request;
   if(!result||result.removed!==true||result.path!==path)throw new Error("The server did not confirm removal of the exact partial path.");
   status.textContent="Removed "+path+" ("+formatModelBytes(result.size_bytes)+"). Refreshing inventory…";
   const paths=await refreshPartialDownloads();
   if(!Array.isArray(paths))status.textContent="Removal of "+path+" was confirmed, but the recovery inventory could not be refreshed. Refresh before further cleanup.";
  }catch(error){
-  if(error.requestSubmitted!==true){status.textContent="Partial cleanup was not submitted: "+error.message+" No partial file was changed by this request.";return}
+  requestSubmitted=requestSubmitted||error.requestSubmitted===true;
+   if(!requestSubmitted){status.textContent="Partial cleanup was not submitted: "+error.message+" No partial file was changed by this request.";return}
   status.textContent="Partial cleanup was submitted but its acknowledgement was not confirmed. Refreshing the recovery inventory before advising a retry…";
   const paths=await refreshPartialDownloads();
   if(!Array.isArray(paths)){status.textContent="The cleanup outcome for "+path+" remains unknown: "+error.message+" The recovery inventory could not be verified. Do not retry until a successful refresh."}
