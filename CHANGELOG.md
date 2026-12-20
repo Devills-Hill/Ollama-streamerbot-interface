@@ -1,3 +1,4 @@
+- Require exact microsecond UTC version timestamps and verify timestamp-derived character version IDs match their recorded creation times. Cache key `20261220-255`; static source review only.
 - Validate complete active-character version-history records, canonical IDs, unique entries, UTC timestamps, bounded metadata and history size before updating the version selector. Cache key `20261220-254`; static source review only.
 - Correct saved-character export list whitespace normalization to reject noncanonical entries reliably. Cache key `20261220-253`; static source review only.
 - Match saved-character export validation to backend Unicode field limits, list/item bounds, canonical unique list entries and example conversation constraints. Cache key `20261220-252`; static source review only.
