@@ -521,7 +521,7 @@ button:disabled{transform:none}
 }
 @media(forced-colors:active){
  :where(button,input,select,textarea,.card,.configuration-overview-card,.diagnostics-guidance-item){border:1px solid CanvasText}
- :where(a,button,input,select,textarea,summary,[tabindex]:not([tabindex="-1"]),[role="button"]):focus-visible{outline:2px solid Highlight;outline-offset:3px;box-shadow:none}
+ :where(a,button,input,select,textarea,summary,[tabindex]:not([tabindex="-1"]),[role="button"],[role="option"]):focus-visible{outline:2px solid Highlight;outline-offset:3px;box-shadow:none}
  .ok,.bad,.loading{color:CanvasText}
 }
 
