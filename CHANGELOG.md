@@ -1,4 +1,7 @@
 ## December 20, 2026
+- Added single-flight protection to Configuration Overview refresh. Programmatic calls now respect the same in-flight guard as the disabled UI button; overlapping requests are skipped and the guard is always released in `finally`. Advanced app.js cache key to `20261220-179`. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
+## December 20, 2026
 - Added single-flight protection to saved-profile inventory refresh. Concurrent programmatic refresh requests are now rejected while the current refresh or its discard-confirmation phase is active, avoiding duplicate reads and stale-generation supersession. Advanced app.js cache key to `20261220-178`. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
 
 ## December 20, 2026
