@@ -1393,7 +1393,10 @@ class WebViewerMemoryTests(unittest.TestCase):
                 body = json.dumps({
                     "user_id": "123456",
                     "record": {"preferred_name": "Ada", "interests": ["robotics"]},
-                    "expected_record": {},
+                    "expected_record": {
+                        "preferred_name": "", "interests": [], "community_jokes": [],
+                        "preferences": [], "relationship_context": [], "shared_moments": [],
+                    },
                 }).encode()
                 save_request = urllib.request.Request(
                     base + "/api/v1/viewers",
