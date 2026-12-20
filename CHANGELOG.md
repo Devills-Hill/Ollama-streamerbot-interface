@@ -2862,3 +2862,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 20, 2026
 - Removed a duplicate `unittest.main()` module guard discovered during post-commit source review of the headless runtime regression module. The single remaining guard is after all test methods. Static source inspection only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
+
+## December 20, 2026
+- Audited the live dashboard telemetry renderer against the host telemetry contract and freshness rules. Confirmed malformed/future snapshots and inconsistent metric payloads are rejected before replacing cards; only chronological live samples enter bounded 30-second CPU, DRAM and GPU histories, while stale/unavailable states clear history and remain visibly labelled. Accessible chart summaries are present. No additional defect found; browser, fault-injection and live host acceptance remain deferred. No tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
