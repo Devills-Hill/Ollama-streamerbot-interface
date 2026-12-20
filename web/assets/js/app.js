@@ -2283,7 +2283,9 @@ function renderAdvancedSettings(){
      announceStatus("advanced-settings-status","Pending runtime-default reset cleared for "+category+". No settings were saved.");
     }else{
      const refreshRequestAtConfirmation=advancedSettingsRefreshRequest;
-     const confirmed=await window.LocalCastUI.confirmAction("Mark all "+groupKeys.length+" editable "+category+" settings to use their runtime defaults? This only stages the reset; nothing changes until you click Save changes and resets.");
+     let confirmed;
+     try{confirmed=await window.LocalCastUI.confirmAction("Mark all "+groupKeys.length+" editable "+category+" settings to use their runtime defaults? This only stages the reset; nothing changes until you click Save changes and resets.");}
+     catch(error){announceStatus("advanced-settings-status","Could not confirm the group reset: "+error.message+" No settings were staged. Your current editor values were preserved; try again when confirmation is available.");return}
      if(!confirmed)return;
      if(advancedSettingsSaving||advancedSettingsRefreshInFlight||refreshRequestAtConfirmation!==advancedSettingsRefreshRequest){announceStatus("advanced-settings-status","The settings inventory changed or another settings operation started while confirmation was open. No group resets were staged; review the current settings and try again.");return}
      groupKeys.forEach(key=>pendingSettingResets.add(key));
