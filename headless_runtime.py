@@ -1338,6 +1338,60 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         if platform not in {"twitch", "youtube", "kick"}:
             self._record_usage(record_delivery_failure, len(chunks))
             return False
+
+        def offline_capture_allowed(current_settings: dict[str, Any]) -> bool:
+            # Offline capture is still an effect of an enabled feature. Keep the
+            # same session, event and proactive permission boundaries as live output.
+            with self._lock:
+                if (generation != self.session_generation or not self.connected.is_set()
+                        or connection is not self.connection
+                        or (expected_activity is not None and self.last_chat_activity != expected_activity)):
+                    return False
+                current_event_context = list(self.stream_event_context[-12:])
+                delivery_now = time.monotonic()
+                self.proactive_times = [
+                    stamp for stamp in self.proactive_times
+                    if delivery_now - stamp < 3600
+                ]
+                delivery_quiet = (
+                    delivery_now - self.last_chat_activity
+                    if self.last_chat_activity else 0
+                )
+                proactive_times = list(self.proactive_times)
+                queues_empty = self.event_queue.empty() and self.reply_queue.empty()
+                generation_active = self._generation_active
+            if output_kind == "event":
+                return (
+                    current_settings.get("event_reactions_enabled") is True
+                    and self._event_reaction_is_enabled(current_settings, event_source, event_type)
+                )
+            if output_kind == "proactive":
+                if (current_settings.get("proactive_enabled") is not True
+                        or current_settings.get("stream_memory_enabled") is not True
+                        or any(
+                            not separator or not self._event_reaction_is_enabled(
+                                current_settings, source, event_name
+                            )
+                            for source, separator, event_name in (
+                                item.partition("/") for item in current_event_context
+                            )
+                        )):
+                    return False
+                return self.proactive_eligible(
+                    True, self.connected.is_set(), self.stream_live.is_set(),
+                    delivery_quiet,
+                    self._bounded_int_setting(
+                        current_settings, "proactive_quiet_period_seconds", 300, 60, 86400
+                    ),
+                    queues_empty, generation_active, proactive_times, delivery_now,
+                    self._bounded_int_setting(
+                        current_settings, "proactive_cooldown_seconds", 900, 60, 86400
+                    ),
+                    self._bounded_int_setting(
+                        current_settings, "proactive_max_per_hour", 2, 0, 12
+                    ),
+                )
+            return True
         if offline_test or settings.get("offline_mode") is True:
             # Offline Test Mode can change while an inference is finishing. Use
             # the same interlock as settings writes and public sends so a stale
@@ -1345,12 +1399,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             with OUTBOUND_EFFECT_LOCK:
                 current_settings = self.settings_provider()
                 if current_settings.get("offline_mode") is True:
-                    with self._lock:
-                        if (generation != self.session_generation or not self.connected.is_set()
-                                or connection is not self.connection
-                                or (expected_activity is not None and self.last_chat_activity != expected_activity)):
-                            self._record_usage(record_suppressed_output, len(chunks))
-                            return False
+                    if not offline_capture_allowed(current_settings):
+                        self._record_usage(record_suppressed_output, len(chunks))
+                        self._log("Offline output suppressed because its current session or feature permissions no longer allow capture.")
+                        return False
                     for chunk in chunks:
                         self._record_offline_output(
                             "event reaction" if output_kind == "event"
@@ -1372,6 +1424,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 current_settings = self.settings_provider()
                 current_platform = str(current_settings.get("send_platform") or "twitch")
                 if current_settings.get("offline_mode") is True:
+                    if not offline_capture_allowed(current_settings):
+                        self._record_usage(record_suppressed_output, len(chunks) - index)
+                        self._log("Remaining offline output suppressed because its current session or feature permissions no longer allow capture.")
+                        return False
                     for remaining in chunks[index:]:
                         self._record_offline_output(
                             "event reaction" if output_kind == "event"
