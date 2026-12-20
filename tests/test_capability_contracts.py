@@ -38,6 +38,29 @@ class CapabilityContractTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     validate_capability_manifest({**manifest, "schema_version": schema_version})
 
+    def test_manifest_rejects_self_dependency(self):
+        manifest = builtin_capability_manifests()[0]
+        with self.assertRaises(ValueError):
+            validate_capability_manifest({**manifest, "dependencies": [manifest["id"]]})
+
+    def test_manifest_rejects_reversed_compatibility_range(self):
+        manifest = builtin_capability_manifests()[0]
+        compatibility = {
+            "minimum_app_version": "2.0.0",
+            "maximum_app_version": "1.99.99",
+        }
+        with self.assertRaises(ValueError):
+            validate_capability_manifest({**manifest, "compatibility": compatibility})
+
+    def test_manifest_rejects_oversized_compatibility_version(self):
+        manifest = builtin_capability_manifests()[0]
+        compatibility = {
+            "minimum_app_version": "1" * 100 + ".0.0",
+            "maximum_app_version": "2.0.0",
+        }
+        with self.assertRaises(ValueError):
+            validate_capability_manifest({**manifest, "compatibility": compatibility})
+
     def test_manifest_rejects_invalid_types_and_duplicate_dependencies(self):
         manifest = builtin_capability_manifests()[0]
         with self.assertRaises(ValueError):
