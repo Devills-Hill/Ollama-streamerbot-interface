@@ -306,12 +306,10 @@ def recommend_for_selected_model(
 ) -> dict:
     """Return a conservative, explainable recommendation for one inspected GGUF.
 
-    When assignments are supplied, estimate against only those GPUs. Multiple
-    selected devices contribute their individual post-reserve VRAM budgets.
-    """
-
     Layer offload is an estimate based on GGUF file size and a reserved VRAM
-    budget; it is not a guarantee of successful loading.
+    budget; it is not a guarantee of successful loading. When assignments are
+    supplied, estimate against only those GPUs. Multiple selected devices
+    contribute their individual post-reserve VRAM budgets.
     """
     recommendations = dict(hardware.get("recommendations", {}))
     context_limit = model.get("context_length")
@@ -330,13 +328,12 @@ def recommend_for_selected_model(
     if selected_ids is None:
         selected_devices = [gpu] if isinstance(gpu, dict) and gpu.get("available") is True else []
     else:
-        selected_set = set(selected_ids)
+        selected_set = {uuid for uuid in selected_ids if isinstance(uuid, str)}
         selected_devices = [item for item in hardware.get("gpus", []) if item.get("uuid") in selected_set]
     selected_vram = [item.get("memory_mb") for item in selected_devices]
     has_vram_inventory = bool(selected_devices) and all(isinstance(value, int) and not isinstance(value, bool) and value > 0 for value in selected_vram)
     if (
         has_vram_inventory
-        and isinstance(file_size, int) and file_size > 0
         and isinstance(file_size, int) and file_size > 0
         and isinstance(block_count, int) and block_count > 0
     ):
@@ -539,12 +536,21 @@ def hardware_snapshot(data_dir: Path, hardware: dict | None = None) -> dict:
     desired = read_hardware_settings(data_dir, hardware)
     applied = read_applied_hardware_settings(data_dir, hardware)
     warnings = []
-    gpu_memory = hardware.get("gpu", {}).get("memory_mb") or 0
+    selected_gpu_ids = set(desired.get("inference_gpu_uuids", []))
+    selected_gpu_memory = [
+        item.get("memory_mb") for item in hardware.get("gpus", [])
+        if item.get("uuid") in selected_gpu_ids
+        and isinstance(item.get("memory_mb"), int)
+        and not isinstance(item.get("memory_mb"), bool)
+        and item.get("memory_mb") > 0
+    ]
+    gpu_memory = sum(selected_gpu_memory) if len(selected_gpu_memory) == len(selected_gpu_ids) and selected_gpu_ids else 0
     ram_bytes = hardware.get("memory", {}).get("total_bytes") or 0
-    if desired["gpu_layers"] >= 80 and gpu_memory and gpu_memory < 8192:
-        warnings.append("High GPU offload with less than 8 GiB VRAM may leave insufficient memory for the selected model and context.")
-    if desired["context_size"] > 8192 and gpu_memory and gpu_memory <= 8192:
-        warnings.append("Context above 8192 tokens can significantly increase VRAM use on this GPU; reduce context or GPU offload if llama.cpp fails to load.")
+    if desired["backend_mode"] != "cpu" and gpu_memory:
+        if desired["gpu_layers"] >= 80 and gpu_memory < 8192:
+            warnings.append("High GPU offload with less than 8 GiB combined assigned VRAM may leave insufficient memory for the selected model and context.")
+        if desired["context_size"] > 8192 and gpu_memory <= 8192:
+            warnings.append("Context above 8192 tokens can significantly increase VRAM use across the assigned GPUs; reduce context or GPU offload if llama.cpp fails to load.")
     if desired["context_size"] > 16384 and ram_bytes and ram_bytes < 16 * 1024**3:
         warnings.append("Large context with less than 16 GiB visible memory may cause memory pressure.")
     if desired["parallel"] > 1:
