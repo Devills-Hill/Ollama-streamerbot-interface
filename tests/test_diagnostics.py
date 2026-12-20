@@ -181,6 +181,23 @@ class DiagnosticsTests(unittest.TestCase):
             self.assertEqual(_recent_audit_events(audit, limit=True)[-1]["event"], "latest")
             self.assertEqual(_recent_audit_events(audit, max_bytes=False)[-1]["event"], "latest")
 
+    def test_diagnostics_reject_untrusted_runtime_error_timestamps(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            result = build_diagnostics(
+                runtime={"running": True, "connected": True,
+                         "last_error": "RuntimeError: failed", "last_error_at": "token=private-value"},
+                llama={"connected": True, "reachable": True, "state": "ready", "models": []},
+                streamerbot={"connected": True, "target": "host:8080"},
+                capabilities={"status": "ready", "capabilities": {}},
+                data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
+            )
+            encoded = json.dumps(result)
+            self.assertNotIn("token=private-value", encoded)
+            self.assertNotIn("private-value", encoded)
+            self.assertEqual(result["recent_errors"][0]["observed_at"], result["generated_at"])
+            self.assertEqual(result["issues"][-1]["observed_at"], result["generated_at"])
+
 
 if __name__ == "__main__":
     unittest.main()
