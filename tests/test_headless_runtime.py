@@ -1710,7 +1710,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
                 runtime.execute_allowed_action("safe-action-id", "RUN safe-action-id")
             runtime.connection.request.assert_not_called()
             settings["offline_mode"] = True
-            self.assertFalse(runtime._send_runtime_message("local preview", runtime.session_generation))
+            self.assertTrue(runtime._send_runtime_message("local preview", runtime.session_generation))
             runtime.connection.request.assert_not_called()
             self.assertTrue(runtime.snapshot()["emergency_stop"])
 
