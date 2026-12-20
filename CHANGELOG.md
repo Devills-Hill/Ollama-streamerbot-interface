@@ -1,4 +1,7 @@
 ## December 20, 2026
+- Hardened GGUF download argument validation: expected sizes must be non-negative integers and timeouts must be finite positive numbers. Invalid values are rejected before filesystem/network work. Added regression coverage; tests/builds/browser checks/runtime validation/deployments/GitHub Actions not run.
+
+## December 20, 2026
 - Fixed a GGUF download response leak: exceptions during free-space inspection or retained-partial hashing now close the already-acquired HTTP response before propagating. Added regression coverage for disk-usage failure during resume preparation. Static source review only; tests/builds/browser checks/runtime validation/deployments/GitHub Actions not run.
 
 ## December 20, 2026
