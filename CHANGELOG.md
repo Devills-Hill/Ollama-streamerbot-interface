@@ -1,4 +1,7 @@
 ## December 20, 2026
+- Hardened host GPU discovery reads for both inventory and telemetry: use no-follow, nonblocking, close-on-exec descriptors; reject non-regular files; cap JSON input at 1 MiB. This closes symlink-swap/FIFO-blocking and unbounded-read risks in hardware discovery. Added regression coverage for FIFO, symlink and oversized inputs. Static source review only; tests/builds/browser checks/runtime validation/deployments/GitHub Actions not run.
+
+## December 20, 2026
 - Made inference Compose override publication atomic and durable: write to a same-directory temporary file, fsync contents, set mode 0600, atomically replace the active override, fsync the directory, and clean up leftovers. This prevents interrupted or disk-full writes from truncating the last usable configuration. Added static regression coverage. Static source review only; tests/builds/browser checks/runtime validation/deployments/GitHub Actions not run.
 
 ## December 20, 2026
