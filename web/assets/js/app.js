@@ -3604,7 +3604,12 @@ $("prompt-restore-version").onclick=async()=>{
  await runPromptDraftMutation(async()=>{
  const id=$("prompt-draft-select").value;const version=Number($("prompt-version-select").value);
  if(!id||!version){announceStatus("prompt-status","Select a draft and one of its previous versions first.");return}
- if(updatePromptLabEditState()&&!await window.LocalCastUI.confirmAction("Restore this saved version? The current unsaved laboratory edits will be replaced when the restored draft is loaded."))return;
+ if(updatePromptLabEditState()){
+  let confirmed=false;
+  try{confirmed=await window.LocalCastUI.confirmAction("Restore this saved version? The current unsaved laboratory edits will be replaced when the restored draft is loaded.");}
+  catch(error){announceStatus("prompt-status","Prompt-version restore cancelled because discard confirmation could not be completed: "+error.message+" No restore request was submitted and your current laboratory edits were preserved. Retry when confirmation is available.");return}
+  if(!confirmed)return;
+ }
  const confirmation=window.prompt("Type RESTORE PROMPT "+id+" VERSION "+version+" to restore this version as a new current version.");
  if(confirmation!=="RESTORE PROMPT "+id+" VERSION "+version)return;
  let requestSubmitted=false;
