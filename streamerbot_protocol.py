@@ -59,6 +59,39 @@ _EVENT_CATEGORY_CANONICAL = {
 }
 
 
+def _validate_bounded_json(value: Any) -> None:
+    """Reject discovery payloads whose otherwise-unvalidated fields are unbounded."""
+    pending = [(value, 0)]
+    visited = 0
+    while pending:
+        current, depth = pending.pop()
+        visited += 1
+        if visited > 100000 or depth > 8:
+            raise ValueError("Streamer.bot discovery response exceeds the supported structure limits.")
+        if isinstance(current, dict):
+            if len(current) > 256:
+                raise ValueError("Streamer.bot discovery response contains an oversized object.")
+            for key, child in current.items():
+                if not isinstance(key, str) or len(key) > 256:
+                    raise ValueError("Streamer.bot discovery response contains an invalid object key.")
+                pending.append((child, depth + 1))
+        elif isinstance(current, list):
+            if len(current) > 20000:
+                raise ValueError("Streamer.bot discovery response contains an oversized list.")
+            pending.extend((child, depth + 1) for child in current)
+        elif isinstance(current, str):
+            if len(current) > 4096:
+                raise ValueError("Streamer.bot discovery response contains an oversized text value.")
+        elif isinstance(current, int) and not isinstance(current, bool):
+            if current.bit_length() > 1024:
+                raise ValueError("Streamer.bot discovery response contains an oversized integer.")
+        elif isinstance(current, float):
+            if not math.isfinite(current):
+                raise ValueError("Streamer.bot discovery response contains a non-finite number.")
+        elif current is not None and not isinstance(current, bool):
+            raise ValueError("Streamer.bot discovery response contains an unsupported value.")
+
+
 @dataclass(frozen=True)
 class NormalizedEvent:
     """Consistent representation of a Streamer.bot event envelope."""
@@ -363,6 +396,7 @@ class StreamerBotProtocol:
         """Validate known discovery response shapes before caching or exposing them to the UI."""
         if not isinstance(response, dict) or response.get("status") != "ok":
             raise ValueError(f"Streamer.bot {request_name} returned an unsuccessful response.")
+        _validate_bounded_json(response)
         array_fields = {
             "GetActions": "actions",
             "GetCommands": "commands",
