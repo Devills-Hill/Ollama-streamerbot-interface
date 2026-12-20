@@ -1,4 +1,5 @@
 """Tests for privacy-preserving usage analytics."""
+import os
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -8,6 +9,23 @@ from usage_analytics import delete_analytics, read_analytics, record_action, rec
 
 
 class UsageAnalyticsTests(unittest.TestCase):
+    def test_analytics_rejects_boolean_schema_version(self):
+        import json
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "usage-analytics.json"
+            path.write_text(json.dumps({"schema_version": True, "days": {}}), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "invalid or unsupported"):
+                read_analytics(Path(directory))
+
+    def test_analytics_writer_sets_private_mode_before_atomic_publish(self):
+        from usage_analytics import _write
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "usage-analytics.json"
+            with patch("usage_analytics.os.fchmod", wraps=os.fchmod) as chmod:
+                _write(path, {"schema_version": 1, "days": {}})
+            chmod.assert_called_once()
+            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+
     def test_records_aggregate_usage_without_content(self):
         with tempfile.TemporaryDirectory() as directory:
             record_inference(Path(directory), {"usage": {"prompt_tokens": 12, "completion_tokens": 7}}, 250)
