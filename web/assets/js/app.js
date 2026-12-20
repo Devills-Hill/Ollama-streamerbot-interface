@@ -3137,7 +3137,7 @@ async function refreshProfileTemplates(){
  profileTemplatesRefreshInFlight=true;
  renderProfileEditorState();
  try{
-  const result=await api("/api/v1/profiles/templates");if(!result||!Array.isArray(result.templates)||result.templates.some(item=>!item||typeof item.name!=="string"||typeof item.description!=="string"))throw new Error("The profile-template response has an invalid shape.");
+  const result=await api("/api/v1/profiles/templates");const templates=result?.templates;if(!Array.isArray(templates)||templates.length>32||templates.some(item=>!item||typeof item!=="object"||Array.isArray(item)||typeof item.name!=="string"||item.name!==item.name.trim()||item.name.length<1||item.name.length>48||typeof item.description!=="string"||item.description!==item.description.trim()||item.description.length<1||item.description.length>240)||new Set(templates.map(item=>item.name)).size!==templates.length)throw new Error("The profile-template response has invalid names, descriptions or duplicate entries.");
   const select=$("profile-template"),previous=select.value,fragment=document.createDocumentFragment(),empty=document.createElement("option");empty.value="";empty.textContent=result.templates.length?"Choose a starting profile":"No built-in templates are currently available";fragment.appendChild(empty);
   result.templates.forEach(item=>{const option=document.createElement("option");option.value=item.name;option.textContent=item.name+" — "+item.description;fragment.appendChild(option)});
   select.replaceChildren(fragment);if(result.templates.some(item=>item.name===previous))select.value=previous;renderProfilesEmptyState(Math.max(0,$("profile-select").options.length-1));renderProfileEditorState();
