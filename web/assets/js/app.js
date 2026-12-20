@@ -1137,7 +1137,9 @@ function validateSettingsApplyAcknowledgement(result,expectedModes){
  const descriptions={
   runtime_restart:"Reconnect/restart the chatbot runtime to apply the bot identity, WebSocket URL or subscription changes.",
   next_event:"Takes effect when the next matching Streamer.bot event or queue operation is processed.",
-  next_proactive_check:"Takes effect on the next proactive-message eligibility check."
+  next_proactive_check:"Takes effect on the next proactive-message eligibility check.",
+  next_inference:"Takes effect on the next model inference request.",
+  model_suitability:"Used as the legacy global context target for model search/suitability and compatibility checks. The actual llama.cpp server context is controlled separately in System → Hardware & inference settings."
  };
  if(!keys.every(key=>{const entry=applyInfo[key];return !!entry&&typeof entry==="object"&&!Array.isArray(entry)&&Object.keys(entry).sort().join(",")==="description,mode"&&entry.mode===expectedModes[key]&&entry.description===descriptions[entry.mode]}))return false;
  const restartKeys=keys.filter(key=>expectedModes[key]==="runtime_restart").sort();
@@ -2289,7 +2291,7 @@ $("save").onclick=async()=>{
   const savePromise=api("/api/v1/settings",{method:"POST",body:JSON.stringify({...payload,expected_values})});
   saveRequestSubmitted=true;
   const result=await savePromise;
-  if(!result||result.saved!==true||!result.settings||!Object.entries(payload).every(([key,value])=>result.settings[key]===value))throw new Error("The server did not confirm every submitted personality and response setting.");
+  if(!result||result.saved!==true||!result.settings||!Object.entries(payload).every(([key,value])=>result.settings[key]===value)||!validateSettingsApplyAcknowledgement(result,{consent_prompts_enabled:"next_inference",personality_preset:"next_inference",personality_state:"next_inference",personality_intensity:"next_inference",humour_level:"next_inference",response_length:"next_inference",trait_curiosity:"next_inference",trait_humour:"next_inference",trait_enthusiasm:"next_inference",trait_sarcasm:"next_inference",trait_friendliness:"next_inference",trait_eccentricity:"next_inference",temperature:"next_inference",top_p:"next_inference",top_k:"next_inference",repeat_penalty:"next_inference",num_ctx:"model_suitability",num_predict:"next_inference",context_messages:"next_inference",max_pending_replies:"next_event"}))throw new Error("The server did not confirm every submitted personality and response setting, including exact apply metadata.");
   savedPersonalityEditor=snapshot;
   const newerEdits=JSON.stringify(readPersonalityEditor())!==JSON.stringify(snapshot);
   updatePersonalityEditorState(newerEdits
