@@ -43,7 +43,16 @@ class WebUIContractTests(unittest.TestCase):
         ):
             self.assertIn(asset, self.index_html)
         self.assertNotRegex(self.index_html, r"<style\b")
-        self.assertNotRegex(self.index_html, r"<script\s*>")
+        inline_scripts = re.findall(r"<script\\b([^>]*)>(.*?)</script>", self.index_html, re.DOTALL)
+        inline_scripts = [(attributes, body) for attributes, body in inline_scripts if "src=" not in attributes]
+        # A tiny inline bootstrap reports external asset load/runtime errors before
+        # app.js exists; application behavior remains in versioned external modules.
+        self.assertEqual(len(inline_scripts), 1)
+        bootstrap = inline_scripts[0][1]
+        self.assertIn('window.addEventListener("error"', bootstrap)
+        self.assertIn('target.tagName==="SCRIPT"', bootstrap)
+        self.assertNotIn("function unlockDashboard", bootstrap)
+        self.assertNotIn("function refreshLiveDashboard", bootstrap)
 
     def test_event_catalog_search_filter_and_source_bulk_controls_preserve_reaction_choices(self):
         for token in ("event-catalog-search", "event-catalog-source", "event-catalog-enabled-only", "Listen to all", "Stop all"):
