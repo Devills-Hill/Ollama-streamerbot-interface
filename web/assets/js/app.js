@@ -2768,7 +2768,7 @@ function setConfigurationImportBusy(busy){
   window.LocalCastModelManager?.updateEditorState?.();
  }
 }
-function isValidConfigImportSummary(summary,{requireRuntimeRestart=false}={}){if(!summary||typeof summary!=="object"||Array.isArray(summary))return false;const validNames=values=>Array.isArray(values)&&values.every(value=>typeof value==="string"&&value.length>0&&value===value.trim())&&new Set(values).size===values.length; if(!validNames(summary.changed_settings)||!validNames(summary.changed_hardware)||!validNames(summary.restart_required)||typeof summary.character_profile_changed!=="boolean"||typeof summary.model_parameters_changed!=="boolean")return false;const services=summary.restart_dependency_services;if(!services||typeof services!=="object"||Array.isArray(services))return false;const restartKeys=[...summary.restart_required].sort();if(Object.keys(services).sort().join("|")!==restartKeys.join("|"))return false;for(const key of restartKeys){const expected=key==="model"||summary.changed_hardware.includes(key)?"llama.cpp inference service":"chatbot runtime";if(typeof services[key]!=="string"||services[key]!==expected)return false;}if(requireRuntimeRestart&&typeof summary.requires_runtime_restart!=="boolean")return false;return !requireRuntimeRestart||summary.requires_runtime_restart===(restartKeys.length>0);}
+function isValidConfigImportSummary(summary,{requireRuntimeRestart=false}={}){if(!summary||typeof summary!=="object"||Array.isArray(summary))return false;const validNames=values=>Array.isArray(values)&&values.every(value=>typeof value==="string"&&value.length>0&&value===value.trim())&&new Set(values).size===values.length; if(!validNames(summary.changed_settings)||!validNames(summary.changed_hardware)||!validNames(summary.restart_required)||typeof summary.character_profile_changed!=="boolean"||typeof summary.model_parameters_changed!=="boolean"||typeof summary.model_reload_required!=="boolean"||summary.model_reload_required!==summary.changed_settings.includes("model"))return false;const services=summary.restart_dependency_services;if(!services||typeof services!=="object"||Array.isArray(services))return false;const restartKeys=[...summary.restart_required].sort();if(Object.keys(services).sort().join("|")!==restartKeys.join("|"))return false;for(const key of restartKeys){const expected=key==="model"||summary.changed_hardware.includes(key)?"llama.cpp inference service":"chatbot runtime";if(typeof services[key]!=="string"||services[key]!==expected)return false;}if(requireRuntimeRestart&&typeof summary.requires_runtime_restart!=="boolean")return false;return !requireRuntimeRestart||summary.requires_runtime_restart===(restartKeys.length>0);}
 async function previewConfigImport(){
  const sourceText=$("config-transfer-json").value;
  const packageData=JSON.parse(sourceText);
@@ -2781,6 +2781,7 @@ async function previewConfigImport(){
   "\\nChanged hardware: "+(summary.changed_hardware.join(", ")||"none")+
   "\\nCharacter profile: "+(summary.character_profile_changed?"will be replaced":"unchanged")+
   "\\nPer-model inference parameters: "+(summary.model_parameters_changed?"will be replaced":"unchanged")+
+  "\\nModel reload required: "+(summary.model_reload_required?"YES — select/reload the imported model in Model Management":"No")+
   "\\nRestart/apply required: "+(summary.requires_runtime_restart?"YES":"No")+
   "\\nRestart keys: "+(summary.restart_required.join(", ")||"none")+
   "\\nAffected services: "+(Object.entries(summary.restart_dependency_services||{}).map(([key,service])=>key+" → "+service).join(", ")||"none")+"\\nSecret fields excluded: yes";
@@ -2810,7 +2811,7 @@ $("config-apply").onclick=async()=>{
   }
   const preview=await previewConfigImport();
   const summary=preview.summary;
-  const impact="Apply this configuration? Changed settings: "+summary.changed_settings.length+"; hardware changes: "+summary.changed_hardware.length+"; character profile: "+(summary.character_profile_changed?"will be replaced":"unchanged")+"; per-model inference parameters: "+(summary.model_parameters_changed?"will be replaced":"unchanged")+". A verified safety backup will be created first. Affected services: "+(Object.entries(summary.restart_dependency_services||{}).map(([key,service])=>key+" → "+service).join(", ")||"none")+". No service restarts automatically.";
+  const impact="Apply this configuration? Changed settings: "+summary.changed_settings.length+"; hardware changes: "+summary.changed_hardware.length+"; character profile: "+(summary.character_profile_changed?"will be replaced":"unchanged")+"; per-model inference parameters: "+(summary.model_parameters_changed?"will be replaced":"unchanged")+"; model reload: "+(summary.model_reload_required?"required after import":"not required")+". A verified safety backup will be created first. Affected services: "+(Object.entries(summary.restart_dependency_services||{}).map(([key,service])=>key+" → "+service).join(", ")||"none")+". No service restarts automatically.";
   if(!await window.LocalCastUI.confirmAction(impact))return;
   const confirmation=window.prompt("Type IMPORT CONFIGURATION to confirm.");
   if(confirmation!=="IMPORT CONFIGURATION")return;
@@ -2829,12 +2830,13 @@ $("config-apply").onclick=async()=>{
   const result=await importPromise;
   if(!result||result.imported!==true||typeof result.safety_checkpoint!=="string"||!result.safety_checkpoint||typeof result.restart_required!=="boolean"||!result.summary||!isValidConfigImportSummary(result.summary)||result.restart_required!==(result.summary.restart_required.length>0))throw new Error("The server response did not confirm a complete configuration import. Refresh configuration state before retrying.");
   savedConfigTransferDraft=$("config-transfer-json").value;
-  announceStatus("config-transfer-status","Configuration imported. Safety backup: "+result.safety_checkpoint+". "+(result.restart_required?"Some changes require a separate manual apply/restart; no service was restarted automatically.":"No service restart is required."));
+  announceStatus("config-transfer-status","Configuration imported. Safety backup: "+result.safety_checkpoint+". "+(result.restart_required?"Some changes require a separate manual apply/restart; no service was restarted automatically.":"No service restart is required.")+(result.summary.model_reload_required?" The imported model selection still requires a separate model reload in Model Management.":""));
   $("config-transfer-summary").textContent=
    "Imported settings: "+(result.summary.changed_settings.join(", ")||"none")+
    "\\nChanged hardware: "+(result.summary.changed_hardware.join(", ")||"none")+
    "\\nCharacter profile: "+(result.summary.character_profile_changed?"replaced":"unchanged")+
    "\\nPer-model inference parameters: "+(result.summary.model_parameters_changed?"replaced":"unchanged")+
+   "\\nModel reload required: "+result.summary.model_reload_required+
    "\\nManual apply/restart required: "+result.restart_required+
    "\\nAffected services: "+(Object.entries(result.summary.restart_dependency_services||{}).map(([key,service])=>key+" → "+service).join(", ")||"none")+
    "\\nSafety backup: "+result.safety_checkpoint;
