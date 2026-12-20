@@ -1886,3 +1886,6 @@ December 20, 2026 host inference-apply output-storage audit: the bridge previous
 
 
 December 20, 2026 host inference-apply concurrency audit: the systemd socket uses per-connection services, so simultaneous authorized requests could run the apply script concurrently. Those transactions share and rewrite one Compose override, recreate the same llama.cpp container, and update the same applied-settings marker; overlapping applies could therefore start a mixed configuration or let an older request overwrite a newer result. The bridge now takes a root-owned, no-follow regular-file lock before starting the helper, waits at most 30 seconds for an existing apply, and rejects contention rather than running a second transaction. Added regressions for lock-file creation and bounded contention failure. Static source review only; tests not run.
+
+
+> December 20, 2026 housekeeping: cleared the uploaded test artifacts from `test-results/` at the operator's request. Kept `test-results/.gitkeep` so the directory remains available for the next uncompressed report. No runtime code or tests changed; no GitHub Actions used.
