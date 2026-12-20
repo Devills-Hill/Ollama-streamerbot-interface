@@ -204,22 +204,40 @@ def read_host_gpu_telemetry(
         )
         if metric_status in {"live", "stale"} and not valid_value:
             metric_status = "unavailable"
-        system[value_key] = float(value) if valid_value else None
+
         metric = {"status": metric_status}
-        raw_age = raw_metric.get("age_seconds")
-        if (not isinstance(raw_age, bool) and isinstance(raw_age, (int, float))
-                and math.isfinite(raw_age) and raw_age >= 0):
-            metric["age_seconds"] = round(min(float(raw_age), 604800.0), 1)
-        else:
-            metric["age_seconds"] = None
         raw_captured = raw_metric.get("captured_at")
+        parsed_metric_time = None
         if isinstance(raw_captured, str) and len(raw_captured) <= 64:
             try:
                 parsed_metric_time = datetime.fromisoformat(raw_captured.replace("Z", "+00:00"))
-                if parsed_metric_time.tzinfo is not None:
-                    metric["captured_at"] = parsed_metric_time.isoformat()
+                if parsed_metric_time.tzinfo is None:
+                    parsed_metric_time = None
             except ValueError:
-                pass
+                parsed_metric_time = None
+
+        if metric_status == "live":
+            if parsed_metric_time is None:
+                metric_status = "unavailable"
+            else:
+                metric_age = (datetime.now(timezone.utc) - parsed_metric_time.astimezone(timezone.utc)).total_seconds()
+                if metric_age < -5:
+                    metric_status = "unavailable"
+                elif metric_age > stale_after_seconds:
+                    metric_status = "stale"
+                metric["age_seconds"] = round(max(0.0, metric_age), 1) if metric_status in {"live", "stale"} else None
+        else:
+            raw_age = raw_metric.get("age_seconds")
+            if (not isinstance(raw_age, bool) and isinstance(raw_age, (int, float))
+                    and math.isfinite(raw_age) and raw_age >= 0):
+                metric["age_seconds"] = round(min(float(raw_age), 604800.0), 1)
+            else:
+                metric["age_seconds"] = None
+
+        if parsed_metric_time is not None:
+            metric["captured_at"] = parsed_metric_time.isoformat()
+        metric["status"] = metric_status
+        system[value_key] = float(value) if valid_value else None
         system["metrics"][key] = metric
 
     for value_key in ("memory_used_mb", "memory_total_mb"):
