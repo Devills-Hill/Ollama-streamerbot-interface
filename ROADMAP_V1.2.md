@@ -1922,3 +1922,6 @@ Done when each user outcome can be followed end-to-end through existing canonica
 
 
 > December 20, 2026 V1.2 OBS settings discard-confirmation concurrency: added a dedicated confirmation-in-progress guard. Refresh calls now reject overlap before opening another discard dialog, and OBS editor/action controls are locked for the duration of confirmation; controls are restored in `finally` on approval, cancellation or dialog failure. Existing editor/baseline snapshot revalidation and operation lock remain intact. Advanced app.js cache key to `20261220-186`. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
+
+> December 20, 2026 V1.2 viewer-digest refresh concurrency: added a single-flight guard to the digest inventory read. Overlapping manual or mutation-triggered refreshes now return without superseding the active request; the active request always releases its guard and clears the list busy state in `finally`. The existing mutation gate, submitted-mutation reconciliation, response validation and previous-list preservation remain intact. Advanced app.js cache key to `20261220-187`. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
