@@ -11,16 +11,16 @@ function syncConfigurationModeControls(root=document){
  for(const node of controls){
   if(node.matches('[data-config-advanced="true"]')){
    if(advanced){
-    if(node.dataset.configModeHidden==="true"){
-     node.hidden=false;
+    if(Object.prototype.hasOwnProperty.call(node.dataset,"configModeHidden")){
+     node.hidden=node.dataset.configModeHidden!=="true";
      delete node.dataset.configModeHidden;
     }
    }else{
+    if(!Object.prototype.hasOwnProperty.call(node.dataset,"configModeHidden"))node.dataset.configModeHidden=node.hidden?"false":"true";
     node.hidden=true;
-    node.dataset.configModeHidden="true";
    }
-  }else if(node.dataset.configModeHidden==="true"){
-   node.hidden=false;
+  }else if(Object.prototype.hasOwnProperty.call(node.dataset,"configModeHidden")){
+   node.hidden=node.dataset.configModeHidden!=="true";
    delete node.dataset.configModeHidden;
   }
  }
