@@ -1919,3 +1919,6 @@ December 20, 2026 automated report review and credential redaction: reviewed rep
 
 
 December 20, 2026 test-report redaction pattern correction: corrected the runner's regular expression so it matches whitespace and token characters rather than literal backslash sequences. The sanitized report remains redacted. Static inspection only; no tests run.
+
+
+December 20, 2026 housekeeping: cleared the uploaded report files from test-results/ at the operator's request. Removed environment.txt, failures.txt, python-tests.txt, shell-checks.txt and summary.txt. Kept .gitkeep so the directory remains available for future reports. No test or application source changes; no GitHub Actions used.
