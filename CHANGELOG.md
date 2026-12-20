@@ -1,4 +1,7 @@
 ## December 20, 2026
+- Audited `.gitignore`, both Dockerfiles, version metadata, backup script, GPU-monitor script, test-batch runner and Python requirements for retired inference naming. No retired Ollama naming or active runtime/client references were found in these eight files. Remaining deployment/migration scripts and historical compatibility reconciliation remain open. Static inspection only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
+## December 20, 2026
 - Audited asset documentation, CSS assets, license, test runner scripts and Docker environment/ignore files for retired inference naming. Found no matches in seven files; retained the established backend image identity in `scripts/run_tests.sh` because it is shared with deployment/rollback compatibility. Broader tracked-file and historical compatibility reconciliation remains open. Static inspection only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
 
 ## December 20, 2026
