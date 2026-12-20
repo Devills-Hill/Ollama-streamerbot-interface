@@ -237,7 +237,7 @@ def read_host_gpu_telemetry(
         if parsed_metric_time is not None:
             metric["captured_at"] = parsed_metric_time.isoformat()
         metric["status"] = metric_status
-        system[value_key] = float(value) if valid_value else None
+        system[value_key] = float(value) if valid_value and metric_status in {"live", "stale"} else None
         system["metrics"][key] = metric
 
     for value_key in ("memory_used_mb", "memory_total_mb"):
