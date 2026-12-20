@@ -43,7 +43,7 @@ window.LocalCastUI = (() => {
    cancel.addEventListener("click",cancelAction);
    accept.addEventListener("click",acceptAction);
    dialog.addEventListener("close",finish,{once:true});
-   try{dialog.showModal()}catch(error){cleanup();resolve(window.confirm(text))}
+   try{dialog.showModal()}catch(error){cleanup();if(dialog.open){try{dialog.close("cancel")}catch(closeError){}}resolve(window.confirm(text))}
   }));
   confirmationQueue=request.catch(()=>false);
   return request;
