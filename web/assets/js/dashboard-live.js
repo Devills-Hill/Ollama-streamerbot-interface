@@ -21,7 +21,7 @@ window.LocalCastDashboardLive = (() => {
    metricKeys.every(key=>validMetric(gpu[key]))&&bounded(gpu.utilization_gpu_pct,0,100)&&
    bounded(gpu.memory_used_mb,0,null)&&bounded(gpu.memory_total_mb,0,null)&&
    !(Number.isFinite(gpu.memory_used_mb)&&Number.isFinite(gpu.memory_total_mb)&&gpu.memory_total_mb>0&&gpu.memory_used_mb>gpu.memory_total_mb)&&
-   bounded(gpu.temperature_c,0,null)&&bounded(gpu.power_draw_w,0,null)&&
+   bounded(gpu.temperature_c,0,150)&&bounded(gpu.power_draw_w,0,null)&&
    (gpu.name===undefined||gpu.name===null||typeof gpu.name==="string")&&
    (gpu.telemetry_status===undefined||["live","stale","unavailable","missing"].includes(gpu.telemetry_status));
   const capturedAt=telemetry&&telemetry.captured_at;
