@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import stat
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
@@ -15,9 +16,17 @@ def _state_path(data_dir: Path) -> Path:
 def read_setup_state(data_dir: Path) -> dict:
     path = _state_path(data_dir)
     try:
-        if path.is_symlink():
-            return {"completed": False}
-        value = json.loads(path.read_text(encoding="utf-8"))
+        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+        fd = os.open(path, flags)
+        try:
+            if not stat.S_ISREG(os.fstat(fd).st_mode):
+                return {"completed": False}
+            with os.fdopen(fd, "r", encoding="utf-8") as handle:
+                fd = -1
+                value = json.load(handle)
+        finally:
+            if fd >= 0:
+                os.close(fd)
         if (
             isinstance(value, dict)
             and type(value.get("schema_version")) is int
@@ -53,12 +62,13 @@ def mark_setup_complete(data_dir: Path) -> dict:
     }
     fd, temporary = tempfile.mkstemp(prefix=".setup-state-", suffix=".tmp", dir=root)
     try:
+        os.fchmod(fd, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            fd = -1
             json.dump(payload, handle)
             handle.write("\n")
             handle.flush()
             os.fsync(handle.fileno())
-        os.chmod(temporary, 0o600)
         os.replace(temporary, path)
     except Exception:
         try:
