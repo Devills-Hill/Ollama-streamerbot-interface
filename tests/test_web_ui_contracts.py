@@ -490,7 +490,7 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn('const updateControlHelp=()=>{const resetPending=pendingSettingResets.has(item.key)', self.app_js)
         self.assertIn('"Read-only here. Manage this setting in "+(item.dedicated_label||"its dedicated workspace")', self.app_js)
         self.assertIn('This setting will use its runtime default when the pending changes are saved.', self.app_js)
-        self.assertIn('control.setAttribute("aria-describedby",controlHelp.id)', self.app_js)
+        self.assertIn('if(!controlHelp.hidden)describedBy.push(controlHelp.id);control.setAttribute("aria-describedby",describedBy.join(" "))', self.app_js)
         self.assertIn("updateControlHelp();renderConfigurationOverview()", self.app_js)
 
     def test_model_download_help_tracks_the_current_download_state(self):
