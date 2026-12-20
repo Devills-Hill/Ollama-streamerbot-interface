@@ -142,14 +142,14 @@ function modelParametersDirty(){if(!modelParametersBaseline)return false;return 
 function renderModelParameterEditState(message){
  const dirty=modelParametersDirty(),save=$("model-parameters-save");
  if(save)save.disabled=modelParametersSaving||modelParametersLoading||modelParametersConfirmingRefresh||modelParametersConfirmingReset||!modelParametersBaseline||!modelParametersModel||!dirty;
- $("model-parameters-refresh").disabled=modelParametersSaving||modelParametersLoading||modelParametersConfirmingRefresh;
- $("model-parameters-reset").disabled=modelParametersSaving||modelParametersLoading||modelParametersConfirmingRefresh||!modelParametersBaseline||!modelParametersModel;
+ $("model-parameters-refresh").disabled=modelParametersSaving||modelParametersLoading||modelParametersConfirmingRefresh||modelParametersConfirmingReset;
+ $("model-parameters-reset").disabled=modelParametersSaving||modelParametersLoading||modelParametersConfirmingRefresh||modelParametersConfirmingReset||!modelParametersBaseline||!modelParametersModel;
  Object.values(MODEL_PARAMETER_FIELDS).forEach(id=>{$(id).disabled=modelParametersSaving||modelParametersLoading||modelParametersConfirmingRefresh||modelParametersConfirmingReset});
  const state=message||(modelParametersSaving?"Saving model overrides…":!modelParametersBaseline?"Saved override state is unknown. Refresh before saving or resetting.":dirty?"Unsaved model override changes.":"Model overrides are saved.");
  announceStatus("model-parameters-status",state);
 }
 async function refreshModelParameters({discard=false}={}){
- if(modelParametersSaving||modelParametersLoading||modelParametersConfirmingRefresh)return false;
+ if(modelParametersSaving||modelParametersLoading||modelParametersConfirmingRefresh||modelParametersConfirmingReset)return false;
  const confirmationRequest=++modelParametersConfirmationRequest,snapshot=modelParametersConfirmationSnapshot();
  if(modelParametersDirty()&&!discard){
   modelParametersConfirmingRefresh=true;renderModelParameterEditState("Waiting for confirmation to discard unsaved model-specific inference changes…");
