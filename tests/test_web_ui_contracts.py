@@ -43,7 +43,7 @@ class WebUIContractTests(unittest.TestCase):
         ):
             self.assertIn(asset, self.index_html)
         self.assertNotRegex(self.index_html, r"<style\b")
-        inline_scripts = re.findall(r"<script\\b([^>]*)>(.*?)</script>", self.index_html, re.DOTALL)
+        inline_scripts = re.findall(r"<script\b([^>]*)>(.*?)</script>", self.index_html, re.DOTALL)
         inline_scripts = [(attributes, body) for attributes, body in inline_scripts if "src=" not in attributes]
         # A tiny inline bootstrap reports external asset load/runtime errors before
         # app.js exists; application behavior remains in versioned external modules.
