@@ -103,6 +103,7 @@ window.LocalCastSettingsSearch={init:function({activateTab,activateWorkspacePane
   if(event.key==="Escape"){if(!root.hidden||input.value){event.preventDefault();close({clear:true})}}
   else if(event.key==="ArrowDown"&&!root.hidden){event.preventDefault();setActive(activeIndex+1)}
   else if(event.key==="ArrowUp"&&!root.hidden){event.preventDefault();setActive(activeIndex<0?items.length-1:activeIndex-1)}
+  else if((event.key==="Home"||event.key==="End")&&!root.hidden&&activeIndex>=0&&items.length){event.preventDefault();setActive(event.key==="Home"?0:items.length-1)}
   else if(event.key==="Enter"&&!root.hidden&&activeIndex>=0&&items[activeIndex]){event.preventDefault();openResult(items[activeIndex])}
   else if(event.key==="Tab")close();
  });
