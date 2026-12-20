@@ -4163,7 +4163,7 @@ $("profile-import").onclick=async()=>{
   requestSubmitted=true;
   const result=await importPromise;
   draftChanged=$("profile-json").value!==sourceText;
-  if(!result?.profile||typeof result.profile.id!=="string"||!/^[a-f0-9]{12}$/.test(result.profile.id)||typeof result.profile.name!=="string"||!result.profile.name.trim()||result.profile.name.length>48)throw new Error("The server did not confirm a valid imported profile identity.");
+  if(!result||!validateCreatedProfileIdentity(result.profile,profile.name))throw new Error("The server did not confirm an imported profile with the requested normalized name and a valid profile ID.");
   importedId=result.profile.id;
  }catch(error){importError=error.message;requestSubmitted=requestSubmitted||error.requestSubmitted===true;draftChanged=$("profile-json").value!==sourceText}
  finally{setProfileOperationBusy(false)}
