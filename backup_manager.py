@@ -119,6 +119,15 @@ def _validate_archive(path: Path | object) -> dict:
                         or not isinstance(manifest.get("files"), list)
                         or len(manifest["files"]) > _MAX_FILES):
                     raise ValueError("Backup manifest is invalid or unsupported.")
+                created_at = manifest.get("created_at")
+                if not isinstance(created_at, str):
+                    raise ValueError("Backup manifest creation timestamp is invalid.")
+                try:
+                    created_datetime = datetime.fromisoformat(created_at)
+                except ValueError as error:
+                    raise ValueError("Backup manifest creation timestamp is invalid.") from error
+                if created_datetime.tzinfo is None or created_datetime.utcoffset() != timezone.utc.utcoffset(created_datetime):
+                    raise ValueError("Backup manifest creation timestamp must be timezone-aware UTC.")
                 records = manifest["files"]
                 paths = []
                 total = 0
