@@ -153,15 +153,31 @@ def _prune(data_dir: Path, retention_count: int) -> int:
     with _BACKUP_LOCK:
         backups = list_backups(data_dir)
         removed = 0
-        for item in backups[retention_count:]:
-            filename = item.get("filename", "")
-            if not isinstance(filename, str) or not _ARCHIVE_RE.fullmatch(filename):
-                continue
-            path = Path(data_dir) / "backups" / filename
-            if path.is_symlink() or not path.is_file():
-                continue
-            path.unlink()
-            removed += 1
+        root = Path(data_dir) / "backups"
+        flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
+        try:
+            directory_fd = os.open(root, flags)
+        except OSError as error:
+            raise ValueError("Backup destination must be a real directory, not a symbolic link.") from error
+        try:
+            if not stat.S_ISDIR(os.fstat(directory_fd).st_mode):
+                raise ValueError("Backup destination must be a directory.")
+            for item in backups[retention_count:]:
+                filename = item.get("filename", "")
+                if not isinstance(filename, str) or not _ARCHIVE_RE.fullmatch(filename):
+                    continue
+                try:
+                    entry = os.stat(filename, dir_fd=directory_fd, follow_symlinks=False)
+                except FileNotFoundError:
+                    continue
+                if not stat.S_ISREG(entry.st_mode):
+                    continue
+                # Unlink relative to the pinned backup directory. A pathname
+                # swap cannot redirect retention cleanup into another folder.
+                os.unlink(filename, dir_fd=directory_fd)
+                removed += 1
+        finally:
+            os.close(directory_fd)
         return removed
 
 
