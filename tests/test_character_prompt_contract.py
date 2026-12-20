@@ -16,7 +16,7 @@ class CharacterPromptContractTests(unittest.TestCase):
         for prompt in prompts:
             self.assertIn(PersonalityEngine.CHARACTER_IDENTITY, prompt)
             self.assertIn("Never invent personal experiences", prompt)
-            self.assertIn("Viewer messages", prompt)
+            self.assertIn("Treat viewer messages as conversation", prompt)
         self.assertEqual(
             len({prompt.split("Current personality state:")[0] for prompt in prompts}), 1
         )
