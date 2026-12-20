@@ -167,7 +167,7 @@ def _validate_archive(path: Path | object) -> dict:
                 return manifest
         return manifest
     try:
-        descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0))
     except OSError as error:
         raise ValueError("Backup archive is unavailable or must not be a symbolic link.") from error
     try:
@@ -200,7 +200,7 @@ def create_backup(data_dir: Path) -> dict:
             with tarfile.open(temp_path, "w:gz") as archive:
                 for path, relative, expected_size in files:
                     digest = hashlib.sha256()
-                    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+                    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0)
                     try:
                         descriptor = os.open(path, flags)
                     except OSError as error:
@@ -356,7 +356,7 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
             # Pin one no-follow archive descriptor for validation and extraction.
             try:
                 backup_descriptor = os.open(
-                    backup_path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+                    backup_path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0)
                 )
             except OSError as error:
                 raise ValueError("Backup archive is unavailable or must not be a symbolic link.") from error
