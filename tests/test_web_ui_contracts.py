@@ -221,7 +221,7 @@ class WebUIContractTests(unittest.TestCase):
             self.assertIn(f'id="{element_id}"', self.html)
         self.assertRegex(
             self.html,
-            r'<button\\b(?=[^>]*\\bid="character-library-import")(?=[^>]*\\bclass="secondary")[^>]*>Import character JSON</button>',
+            r'<button\b(?=[^>]*\bid="character-library-import")(?=[^>]*\bclass="secondary")[^>]*>Import character JSON</button>',
         )
         self.assertIn('$("character-library-import").onclick=()=> $("character-library-import-file").click()', self.html)
         self.assertIn('action:"export"', self.html)
@@ -515,7 +515,7 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn("announceStatus(id,label)", self.app_js)
         start = self.app_js.index("function renderEventSubscriptions(){")
         end = self.app_js.index("\\nfunction refreshNetworkAllowlist", start)
-        self.assertNotRegex(self.app_js[start:end], r"\\bstatus\\.textContent\\s*=")
+        self.assertNotRegex(self.app_js[start:end], r"\bstatus\\.textContent\\s*=")
 
 if __name__ == "__main__":
     unittest.main()
