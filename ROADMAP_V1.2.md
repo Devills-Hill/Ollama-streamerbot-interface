@@ -1,3 +1,5 @@
+December 20, 2026 profile fixture isolation follow-up: applied the same empty-`MODEL_FILE` test environment to the empty-model-overrides profile apply regression. This profile import/preview/apply flow also validates hardware and must not inherit a host-selected GGUF from the test runner. Production model-aware validation remains active. Tests not run.
+
 December 20, 2026 SSE-test literal correction: corrected the snapshot-event assertion to use an actual newline escape rather than a literal backslash-plus-`n` byte sequence. The test now matches the server's `event: snapshot\n` frame header. Tests not run.
 
 December 20, 2026 failure-report event-worker test follow-up: kept the `_generate_event_reaction` mock installed until the deliberately blocked worker had acquired the inference lock and entered generation. Previously the test exited the patch context before releasing the lock, so the background thread reached the real generator after the mock had been restored; the event marker could never be set by the intended test double. The production in-flight reservation and duplicate suppression logic are unchanged. Tests not run.
