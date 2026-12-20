@@ -12,11 +12,37 @@ from model_manager import (
     DownloadCancelled, download_gguf, estimate_model_suitability, get_model_details,
     list_gguf_files, search_gguf_models, validate_gguf_filename, _partial_download_path,
     validate_repo_id, validate_repo_path, normalize_hf_repo_reference, _json_get, _tree_page,
-    _promote_partial_without_overwrite, inspect_gguf_file,
+    _promote_partial_without_overwrite, inspect_gguf_file, list_stale_partial_downloads,
 )
 
 
 class ModelManagerTests(unittest.TestCase):
+    def test_stale_partial_inventory_rejects_fifo_replacement_without_blocking(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            partial = root / ("." + "model.gguf" + "." + "a" * 24 + ".part")
+            partial.write_bytes(b"GGUF" + b"x" * 20)
+            old_time = 1_000_000
+            os.utime(partial, (old_time, old_time))
+            original_open = os.open
+            observed = {}
+
+            def replace_with_fifo(candidate, flags, *args, **kwargs):
+                if Path(candidate) == partial:
+                    partial.unlink()
+                    os.mkfifo(partial)
+                    observed["flags"] = flags
+                return original_open(candidate, flags, *args, **kwargs)
+
+            with patch("model_manager.os.open", side_effect=replace_with_fifo):
+                rows = list_stale_partial_downloads(
+                    root, older_than_seconds=60, now=old_time + 120,
+                )
+
+            self.assertEqual(rows, [])
+            self.assertTrue(observed["flags"] & getattr(os, "O_NONBLOCK", 0))
+            self.assertTrue(observed["flags"] & getattr(os, "O_NOFOLLOW", 0))
+
     def test_gguf_inspector_rejects_fifo_replacement_without_blocking(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "model.gguf"
