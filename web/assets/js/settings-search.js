@@ -74,7 +74,7 @@ window.LocalCastSettingsSearch={init:function({activateTab,activateWorkspacePane
   results.sort((a,b)=>b.score-a.score||a.title.localeCompare(b.title));
   const seen=new Set();let totalMatches=0;
   for(const item of results){
-   const key=item.kind==="control"?(item.control.id||item.label+"|"+item.title):"panel|"+item.panel.id;
+   const key=item.kind==="control"?item.control:item.panel;
    if(seen.has(key))continue;seen.add(key);totalMatches++;if(items.length<25)items.push(item);
   }
   const openResult=item=>{
