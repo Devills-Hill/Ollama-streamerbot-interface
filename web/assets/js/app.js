@@ -3195,9 +3195,11 @@ async function refreshCharacterProfile({discard=false,preserveDraft=false}={}){
  const requestedEditorSnapshot=JSON.stringify(characterProfileValue());
  if(characterProfileIsDirty()&&!discard&&!preserveDraft){
   characterProfileConfirming=true;updateCharacterProfileEditState();
-  let confirmed=false;
+  let confirmed=false,confirmationError=null;
   try{confirmed=await window.LocalCastUI.confirmAction("Discard the unsaved character profile edits and reload the active saved profile?")}
+  catch(error){confirmationError=error}
   finally{characterProfileConfirming=false;updateCharacterProfileEditState()}
+  if(confirmationError){announceStatus("character-profile-status","Character profile refresh confirmation failed: "+confirmationError.message+" Your current edits were preserved; retry refresh when ready.");return false}
   if(!confirmed)return false;
   if(JSON.stringify(characterProfileValue())!==requestedEditorSnapshot){
    announceStatus("character-profile-status","The character editor changed while confirmation was open. Reload was cancelled; your newer edits were preserved.");
