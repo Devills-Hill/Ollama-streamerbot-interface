@@ -382,8 +382,8 @@ class WebUIContractTests(unittest.TestCase):
         self.assertNotIn('const h=result;', script)
 
     def test_streamerbot_workspace_sections_are_always_visible_cards(self):
-        self.assertRegex(self.html, r'<section\\b(?=[^>]*\\bid="streamerbot-discovery")(?=[^>]*\\bdata-workspace-panel)[^>]*>\\s*<h2>Streamer\\.bot capabilities</h2>')
-        self.assertRegex(self.html, r'<section\\b(?=[^>]*\\bid="streamerbot-guarded-actions")(?=[^>]*\\bdata-workspace-panel)[^>]*>\\s*<h2>Guarded Streamer\\.bot actions</h2>')
+        self.assertRegex(self.html, r'<section\b(?=[^>]*\bid="streamerbot-discovery")(?=[^>]*\bdata-workspace-panel)[^>]*>\s*<h2>Streamer\.bot capabilities</h2>')
+        self.assertRegex(self.html, r'<section\b(?=[^>]*\bid="streamerbot-guarded-actions")(?=[^>]*\bdata-workspace-panel)[^>]*>\s*<h2>Guarded Streamer\.bot actions</h2>')
         self.assertNotIn("streamerbot-collapsible", self.html)
         self.assertNotIn("collapsible-content", self.html)
         self.assertNotIn("event-source-details", self.html)
