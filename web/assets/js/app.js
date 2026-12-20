@@ -101,14 +101,19 @@ async function api(path,options={}){
     const rawApplyEntries=Object.entries(data.apply_info);
     const invalidApplyKeys=rawApplyEntries.filter(([key,info])=>typeof key!=="string"||!info||typeof info!=="object"||Array.isArray(info)||typeof info.description!=="string").map(([key])=>String(key));
     const entries=rawApplyEntries.filter(([key,info])=>typeof key==="string"&&info&&typeof info==="object"&&!Array.isArray(info)&&typeof info.description==="string");
-    const services=data.restart_dependency_services&&typeof data.restart_dependency_services==="object"&&!Array.isArray(data.restart_dependency_services)?data.restart_dependency_services:{};
-    const serviceEntries=Object.entries(services).filter(([key,service])=>typeof key==="string"&&typeof service==="string");
+    const rawServices=data.restart_dependency_services&&typeof data.restart_dependency_services==="object"&&!Array.isArray(data.restart_dependency_services)?Object.entries(data.restart_dependency_services):[];
+    const invalidServiceEntries=rawServices.filter(([key,service])=>typeof key!=="string"||!key.trim()||key!==key.trim()||typeof service!=="string"||!service.trim()||service!==service.trim());
+    const serviceEntries=rawServices.filter(([key,service])=>typeof key==="string"&&key.trim()&&key===key.trim()&&typeof service==="string"&&service.trim()&&service===service.trim());
     const restart=serviceEntries.map(([key,service])=>key+" → "+service);
-    const restartRequired=Array.isArray(data.restart_required)?[...new Set(data.restart_required.filter(key=>typeof key==="string"))]:null;
+    const rawRestartRequired=data.restart_required;
+    const invalidRestartRequired=Array.isArray(rawRestartRequired)?rawRestartRequired.filter(key=>typeof key!=="string"||!key.trim()||key!==key.trim()):[];
+    const validRestartRequired=Array.isArray(rawRestartRequired)&&invalidRestartRequired.length===0?rawRestartRequired:null;
+    const duplicateRestartKeys=validRestartRequired&&new Set(validRestartRequired).size!==validRestartRequired.length;
+    const restartRequired=validRestartRequired?[...new Set(validRestartRequired)]:null;
     const mappedKeys=new Set(serviceEntries.map(([key])=>key));
     const missingServices=restartRequired?restartRequired.filter(key=>!mappedKeys.has(key)):[];
     const unexpectedServices=restartRequired?serviceEntries.map(([key])=>key).filter(key=>!restartRequired.includes(key)):[];
-    const inconsistentRestartMetadata=missingServices.length>0||unexpectedServices.length>0;
+    const inconsistentRestartMetadata=invalidServiceEntries.length>0||invalidRestartRequired.length>0||duplicateRestartKeys||missingServices.length>0||unexpectedServices.length>0;
     const restartMessage=inconsistentRestartMetadata
      ?" Restart metadata is incomplete or inconsistent. Required settings: "+(restartRequired.join(", ")||"none")+". Known affected services: "+(restart.join("; ")||"none")+". Missing service mappings: "+(missingServices.join(", ")||"none")+". Unexpected service mappings: "+(unexpectedServices.join(", ")||"none")+". Check the owning editor's guidance before taking action."
      :restartRequired===null
