@@ -326,29 +326,33 @@ def read_profile(data_dir: Path, profile_id: str) -> dict:
 
 
 def list_profiles(data_dir: Path) -> list[dict]:
-    directory, marker = _paths(data_dir)
+    _, marker = _paths(data_dir)
     active = _read_profile_marker(marker)
+    directory_fd = _open_profiles_directory(data_dir)
     results = []
-    for path in sorted(directory.glob("*.json")):
-        if path.is_symlink() or not re.fullmatch(r"[a-f0-9]{12}\.json", path.name):
-            continue
-        try:
-            profile = read_profile(data_dir, path.stem)
-            results.append({
-                "id": profile["id"], "name": profile["name"],
-                "created_at": profile.get("created_at", ""),
-                "updated_at": profile.get("updated_at", ""),
-                "setting_count": len(profile["settings"]),
-                "hardware_setting_count": len(profile.get("hardware", {})),
-                "character_field_count": len(profile.get("character_profile", {})),
-                "model_override_count": len(profile.get("model_parameters", {})),
-                "last_applied": profile["id"] == active,
-                # Retain the v1 API field for existing clients; it means last applied, not live config equality.
-                "active": profile["id"] == active,
-            })
-        except (OSError, ValueError, TypeError, json.JSONDecodeError):
-            continue
-    return results
+    try:
+        for filename in sorted(os.listdir(directory_fd)):
+            if not re.fullmatch(r"[a-f0-9]{12}\\.json", filename):
+                continue
+            try:
+                profile = _read_profile_at(directory_fd, filename[:-5])
+                results.append({
+                    "id": profile["id"], "name": profile["name"],
+                    "created_at": profile.get("created_at", ""),
+                    "updated_at": profile.get("updated_at", ""),
+                    "setting_count": len(profile["settings"]),
+                    "hardware_setting_count": len(profile.get("hardware", {})),
+                    "character_field_count": len(profile.get("character_profile", {})),
+                    "model_override_count": len(profile.get("model_parameters", {})),
+                    "last_applied": profile["id"] == active,
+                    # Retain the v1 API field for existing clients; it means last applied, not live config equality.
+                    "active": profile["id"] == active,
+                })
+            except (OSError, ValueError, TypeError, json.JSONDecodeError):
+                continue
+        return results
+    finally:
+        os.close(directory_fd)
 
 
 @_serialize_profile_mutation
@@ -360,32 +364,36 @@ def save_profile(data_dir: Path, profile_id: str, name: str, settings: dict,
                  character_validator: Callable[[object], dict] | None = None,
                  model_parameters: dict | None = None,
                  model_parameters_validator: Callable[[object], dict] | None = None) -> dict:
-    directory, _ = _paths(data_dir)
-    existing = read_profile(data_dir, profile_id)
-    clean_settings = _validated_settings(settings, validator)
-    clean_hardware = existing.get("hardware", {})
-    if hardware_settings is not None:
-        if hardware_validator is None:
-            raise ValueError("Hardware profile settings require the hardware validator.")
-        clean_hardware = hardware_validator(hardware_settings)
-    clean_character = existing.get("character_profile", {})
-    if character_profile is not None:
-        if character_validator is None:
-            raise ValueError("Character profile settings require the character validator.")
-        clean_character = character_validator(character_profile)
-    clean_model_parameters = existing.get("model_parameters", {})
-    if model_parameters is not None:
-        if model_parameters_validator is None:
-            raise ValueError("Model-specific parameters require the model parameter validator.")
-        clean_model_parameters = model_parameters_validator(model_parameters)
-    updated = {
-        **existing, "name": _clean_name(name), "settings": clean_settings,
-        "hardware": clean_hardware, "character_profile": clean_character,
-        "model_parameters": clean_model_parameters,
-        "updated_at": datetime.now(timezone.utc).isoformat(timespec="microseconds"),
-    }
-    _atomic_json(directory / f"{existing['id']}.json", updated)
-    return updated
+    identifier = _profile_id(profile_id)
+    directory_fd = _open_profiles_directory(data_dir)
+    try:
+        existing = _read_profile_at(directory_fd, identifier)
+        clean_settings = _validated_settings(settings, validator)
+        clean_hardware = existing.get("hardware", {})
+        if hardware_settings is not None:
+            if hardware_validator is None:
+                raise ValueError("Hardware profile settings require the hardware validator.")
+            clean_hardware = hardware_validator(hardware_settings)
+        clean_character = existing.get("character_profile", {})
+        if character_profile is not None:
+            if character_validator is None:
+                raise ValueError("Character profile settings require the character validator.")
+            clean_character = character_validator(character_profile)
+        clean_model_parameters = existing.get("model_parameters", {})
+        if model_parameters is not None:
+            if model_parameters_validator is None:
+                raise ValueError("Model-specific parameters require the model parameter validator.")
+            clean_model_parameters = model_parameters_validator(model_parameters)
+        updated = {
+            **existing, "name": _clean_name(name), "settings": clean_settings,
+            "hardware": clean_hardware, "character_profile": clean_character,
+            "model_parameters": clean_model_parameters,
+            "updated_at": datetime.now(timezone.utc).isoformat(timespec="microseconds"),
+        }
+        _atomic_json_at(directory_fd, f"{identifier}.json", updated)
+        return updated
+    finally:
+        os.close(directory_fd)
 
 
 @_serialize_profile_mutation
@@ -403,12 +411,17 @@ def duplicate_profile(data_dir: Path, profile_id: str, name: str,
 
 @_serialize_profile_mutation
 def delete_profile(data_dir: Path, profile_id: str, confirmation: str) -> None:
-    directory, marker = _paths(data_dir)
+    _, marker = _paths(data_dir)
     identifier = _profile_id(profile_id)
     if confirmation != f"DELETE PROFILE {identifier}":
         raise PermissionError("Type the exact DELETE PROFILE <id> confirmation.")
-    read_profile(data_dir, identifier)
-    (directory / f"{identifier}.json").unlink()
+    directory_fd = _open_profiles_directory(data_dir)
+    try:
+        _read_profile_at(directory_fd, identifier)
+        os.unlink(f"{identifier}.json", dir_fd=directory_fd)
+        os.fsync(directory_fd)
+    finally:
+        os.close(directory_fd)
     active = _read_profile_marker(marker)
     if active == identifier:
         marker.unlink(missing_ok=True)
