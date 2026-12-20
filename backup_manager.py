@@ -157,11 +157,20 @@ def create_backup(data_dir: Path) -> dict:
             with tarfile.open(temp_path, "w:gz") as archive:
                 for path, relative, expected_size in files:
                     digest = hashlib.sha256()
-                    with path.open("rb") as stream:
-                        info = archive.gettarinfo(str(path), arcname=relative)
-                        if not info.isfile():
-                            continue
-                        info.mode = 0o600
+                    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+                    try:
+                        descriptor = os.open(path, flags)
+                    except OSError as error:
+                        raise ValueError("An application-data file became unavailable or unsafe during backup.") from error
+                    try:
+                        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+                            raise ValueError("An application-data backup source must be a regular file.")
+                        with os.fdopen(descriptor, "rb") as stream:
+                            descriptor = -1
+                            info = archive.gettarinfo(str(path), arcname=relative, fileobj=stream)
+                            if not info.isfile() or info.size != expected_size:
+                                raise ValueError("An application-data file changed while the backup was being prepared.")
+                            info.mode = 0o600
 
                         class HashingReader:
                             def __init__(self, source):
@@ -173,6 +182,9 @@ def create_backup(data_dir: Path) -> dict:
                                 return chunk
 
                         archive.addfile(info, HashingReader(stream))
+                    finally:
+                        if descriptor >= 0:
+                            os.close(descriptor)
                     manifest_files.append({
                         "path": relative, "size": expected_size, "sha256": digest.hexdigest(),
                     })
