@@ -2998,3 +2998,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 20, 2026
 - Guaranteed cleanup of transient Hugging Face API responses while inspecting retry metadata. A malformed/unexpected `Retry-After` header access can no longer bypass response closure. Added a focused cleanup regression. Static source review only; tests not run.
+
+
+## December 20, 2026
+- Bounded host inference-apply child output storage with a 1 MiB file-size resource limit, preventing unbounded temporary-volume growth while preserving the existing 12 KiB response tail. Added regression coverage for the resource limit. Static source review only; tests/builds/browser checks/runtime validation/deployments/GitHub Actions not run.
