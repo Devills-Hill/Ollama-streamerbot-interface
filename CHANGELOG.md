@@ -2815,3 +2815,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 20, 2026
 - Audited the Configuration Overview refresh lifecycle and backend contract: single-flight/request ownership, previous-snapshot preservation, exact Streamer.bot startup-comparison semantics, stopped-runtime consistency, restart-service mapping, bounded model-override differences, and complete canonical setting-consumption coverage. No additional source defect was identified, so no runtime code was changed. Added the editor to the canonical-editor source audit ledger; malformed/stale payload, runtime-transition and browser/assistive-technology acceptance remain deferred. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
+
+## December 20, 2026
+- Hardened host GPU telemetry ingestion against path substitution and unbounded input: open the telemetry file without following symlinks, validate the pinned descriptor is a regular file, use nonblocking open semantics and cap the read at 1 MiB before JSON parsing. Existing telemetry schema/freshness handling is preserved. Added the source audit and deferred acceptance criteria to the V1.2 canonical-editor/security ledger. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
