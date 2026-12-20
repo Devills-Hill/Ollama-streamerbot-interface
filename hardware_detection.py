@@ -130,9 +130,12 @@ def read_host_gpu_telemetry(
         captured = datetime.fromisoformat(str(captured_at).replace("Z", "+00:00"))
         if captured.tzinfo is None:
             raise ValueError("timestamp must include timezone")
-        age = max(0.0, (datetime.now(timezone.utc) - captured.astimezone(timezone.utc)).total_seconds())
+        age = (datetime.now(timezone.utc) - captured.astimezone(timezone.utc)).total_seconds()
     except (TypeError, ValueError, OverflowError):
         return {**unavailable, "error": "GPU telemetry timestamp is invalid."}
+    if age < -5:
+        return {**unavailable, "error": "GPU telemetry timestamp is in the future."}
+    age = max(0.0, age)
 
     is_live = payload.get("status") == "live" and age <= stale_after_seconds
     samples = {}
