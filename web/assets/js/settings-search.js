@@ -72,10 +72,10 @@ window.LocalCastSettingsSearch={init:function({activateTab,activateWorkspacePane
    if(panelScore)results.push({kind:"panel",panel,tab,control:null,title,label:title+" — "+groupTitle,owner:groupTitle,advancedOnly:panel.dataset.configAdvanced==="true",score:panelScore});
   });
   results.sort((a,b)=>b.score-a.score||a.title.localeCompare(b.title));
-  const seen=new Set();
+  const seen=new Set();let totalMatches=0;
   for(const item of results){
    const key=item.kind==="control"?(item.control.id||item.label+"|"+item.title):"panel|"+item.panel.id;
-   if(seen.has(key))continue;seen.add(key);items.push(item);if(items.length>=25)break;
+   if(seen.has(key))continue;seen.add(key);totalMatches++;if(items.length<25)items.push(item);
   }
   const openResult=item=>{
    const navigated=item.panel.id?activateWorkspacePanel(item.panel.id):activateTab(item.tab);
@@ -95,7 +95,7 @@ window.LocalCastSettingsSearch={init:function({activateTab,activateWorkspacePane
    if(item.advancedOnly){const mode=document.createElement("span");mode.className="settings-search-result-mode";mode.textContent="Advanced view · selecting switches mode";option.append(name,mode,context)}else option.append(name,context);option.addEventListener("pointerdown",event=>event.preventDefault());option.addEventListener("click",()=>openResult(item));root.appendChild(option);
   });
   if(!items.length){const empty=document.createElement("div");empty.className="settings-search-empty";empty.setAttribute("role","option");empty.setAttribute("aria-disabled","true");empty.textContent="No matching settings or controls found.";root.appendChild(empty)}
-  if(status)status.textContent=items.length===0?"No matching settings or controls found.":items.length+" matching "+(items.length===1?"setting or control":"settings or controls")+" found. Use the Up and Down arrow keys to review results, or Home and End to jump to the first or last result.";
+  if(status)status.textContent=totalMatches===0?"No matching settings or controls found.":(totalMatches>items.length?"Showing the first "+items.length+" of "+totalMatches+" matching settings or controls.":totalMatches+" matching "+(totalMatches===1?"setting or control":"settings or controls")+" found.")+" Use the Up and Down arrow keys to review results, or Home and End to jump to the first or last result.";
  };
  input.addEventListener("input",refreshSettingsSearch);
  input.addEventListener("focus",refreshSettingsSearch);
