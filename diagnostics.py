@@ -240,7 +240,12 @@ def build_diagnostics(
         if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_.-]{0,63}", name) or not isinstance(value, dict):
             continue
         status = value.get("status", "unknown")
-        capability_states[name] = status if isinstance(status, str) and status in {"ok", "ready", "supported", "unsupported", "unauthorized", "degraded", "failed", "unknown"} else "unknown"
+        if not isinstance(status, str) or status not in {
+            "ok", "ready", "supported", "unsupported", "unauthorized",
+            "degraded", "failed", "unknown",
+        }:
+            continue
+        capability_states[name] = status
     llama_ready = llama.get("connected") is True
     streamerbot_reachable = streamerbot.get("connected") is True
     runtime_running = runtime.get("running") is True
