@@ -2882,3 +2882,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 20, 2026
 - Responsive setup checklist: on phone-width layouts, setup preflight cards now stack their navigation actions into full-width, left-aligned buttons and keep long titles/details shrink-safe and wrapped. Desktop/tablet grid behaviour is unchanged. Updated stylesheet cache key to `20261220-144`. Added the correction and deferred device/browser acceptance to V1.2 work package F. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
+
+## December 20, 2026
+- Compact top-bar configuration mode: at phone widths, the Basic/Advanced view selector now uses a wrapping full-width group, a full-row label and two equal flexible 44px-minimum buttons. This avoids relying on generic inline control flow in the stacked mobile top bar. Desktop/tablet layout is unchanged. Updated stylesheet cache key to `20261220-145`; recorded source evidence and deferred device acceptance in V1.2 work package F. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
