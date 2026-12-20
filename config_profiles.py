@@ -127,10 +127,9 @@ def _paths(data_dir: Path) -> tuple[Path, Path]:
 
 
 
-def _open_profiles_directory(data_dir: Path, *, create: bool = False) -> int:
+def _open_profiles_directory(data_dir: Path) -> int:
     root = Path(data_dir)
-    if create:
-        root.mkdir(parents=True, exist_ok=True)
+    root.mkdir(parents=True, exist_ok=True)
     flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
     root_fd = os.open(root, flags)
     try:
@@ -282,7 +281,7 @@ def create_profile(data_dir: Path, name: str, settings: dict,
                    character_validator: Callable[[object], dict] | None = None,
                    model_parameters: dict | None = None,
                    model_parameters_validator: Callable[[object], dict] | None = None) -> dict:
-    directory_fd = _open_profiles_directory(data_dir, create=True)
+    directory_fd = _open_profiles_directory(data_dir)
     try:
         clean_name = _clean_name(name)
         clean_settings = _validated_settings(settings, validator)
@@ -332,7 +331,7 @@ def list_profiles(data_dir: Path) -> list[dict]:
     results = []
     try:
         for filename in sorted(os.listdir(directory_fd)):
-            if not re.fullmatch(r"[a-f0-9]{12}\\.json", filename):
+            if not re.fullmatch(r"[a-f0-9]{12}\.json", filename):
                 continue
             try:
                 profile = _read_profile_at(directory_fd, filename[:-5])
