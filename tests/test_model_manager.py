@@ -724,12 +724,11 @@ class ModelManagerTests(unittest.TestCase):
                 download_gguf("owner/model", "model.gguf", directory, revision="a" * 40)
             self.assertEqual((_partial_download_path(Path(directory) / "model.gguf", "owner/model", "model.gguf", "a" * 40)).read_bytes(), b"GGUF-short")
 
-    @patch("model_manager.os.open")
     @patch("model_manager.shutil.disk_usage")
     @patch("model_manager.get_model_details")
     @patch("model_manager.requests.get")
     def test_error_cleanup_rejects_fifo_replacement_without_blocking(
-            self, get, details, disk_usage, open_file):
+            self, get, details, disk_usage):
         with tempfile.TemporaryDirectory() as directory:
             partial = _partial_download_path(
                 Path(directory) / "model.gguf", "owner/model", "model.gguf", "a" * 40,
@@ -755,7 +754,6 @@ class ModelManagerTests(unittest.TestCase):
                         observed["flags"] = flags
                 return original_open(path, flags, *args, **kwargs)
 
-            open_file.side_effect = replace_during_cleanup
             with patch("model_manager.os.open", side_effect=replace_during_cleanup):
                 with self.assertRaisesRegex(IOError, "simulated stream failure"):
                     download_gguf(
