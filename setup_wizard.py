@@ -114,7 +114,10 @@ def build_setup_overview(
         + (f"{gpu_info.get('name')} · {gpu_info.get('memory_mb')} MiB" if gpu_info.get("available") else "GPU details not exposed; review the System hardware panel.")
     )
     bot_login_ready = bool(str(settings.get("bot_login", "")).strip())
-    character_ready = bool(settings.get("personality_preset", "Balanced companion") or settings.get("custom_instructions", ""))
+    character_ready = bool(
+        str(settings.get("personality_preset", "Balanced companion") or "").strip()
+        or str(settings.get("custom_character_instructions", "") or "").strip()
+    )
     steps = [
         {"id": "hardware", "title": "Hardware and inference allocation",
          "state": "ready" if gpu_info.get("available") else "optional",
