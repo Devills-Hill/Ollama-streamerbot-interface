@@ -1401,10 +1401,11 @@ $("save-offline-mode").onclick=async()=>{
    }else try{
     const current=await api("/api/v1/settings");
     if(!current?.settings||typeof current.settings.offline_mode!=="boolean")throw new Error("The settings response did not include a valid offline_mode value.");
-    $("offline-mode").checked=current.settings.offline_mode;
     savedOfflineMode=current.settings.offline_mode;
     offlineModeSaveError="";
-    updateOfflineModeSaveState(current.settings.offline_mode?"Reconciled from saved settings: ENABLED · all outbound chat suppressed.":"Reconciled from saved settings: Disabled · normal live safeguards apply.");
+    updateOfflineModeSaveState(current.settings.offline_mode===submitted
+     ?"Reconciled from saved settings: "+(submitted?"ENABLED · all outbound chat suppressed.":"Disabled · normal live safeguards apply.")
+     :"Save outcome is uncertain; canonical settings show "+(savedOfflineMode?"Offline Test Mode ENABLED":"Offline Test Mode disabled")+". Your submitted choice was preserved for review.");
    }catch(refreshError){
     offlineModeSaveError+=" Refresh the saved settings before making another change ("+refreshError.message+").";
    }
