@@ -1361,10 +1361,30 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 queues_empty = self.event_queue.empty() and self.reply_queue.empty()
                 generation_active = self._generation_active
             if output_kind == "event":
-                return (
-                    current_settings.get("event_reactions_enabled") is True
-                    and self._event_reaction_is_enabled(current_settings, event_source, event_type)
+                if (current_settings.get("event_reactions_enabled") is not True
+                        or not self._event_reaction_is_enabled(
+                            current_settings, event_source, event_type
+                        )):
+                    return False
+                current_cooldown = event_reaction_cooldown_seconds(
+                    current_settings, event_source, event_type
                 )
+                event_key = event_reaction_cooldown_key(event_source, event_type)
+                with self._lock:
+                    previous_reaction = self.event_reaction_last_by_key.get(event_key)
+                    elapsed = (
+                        time.monotonic() - previous_reaction
+                        if previous_reaction is not None else None
+                    )
+                if (current_cooldown > 0 and elapsed is not None
+                        and elapsed < current_cooldown):
+                    remaining = max(1, int(current_cooldown - elapsed))
+                    self._log(
+                        f"Offline event reaction suppressed for {event_source}.{event_type}: "
+                        f"the latest saved cooldown has {remaining}s remaining."
+                    )
+                    return False
+                return True
             if output_kind == "proactive":
                 if (current_settings.get("proactive_enabled") is not True
                         or current_settings.get("stream_memory_enabled") is not True
