@@ -63,3 +63,28 @@ def test_reaction_categories_reject_oversized_payloads():
         parse_event_reaction_categories('["community"]' + " " * 4096)
     with pytest.raises(ValueError):
         parse_event_reaction_categories('["community"]' * 33)
+
+def test_event_count_rejects_non_text_identifiers_without_stringifying_them():
+    class ExplosiveString:
+        def __str__(self):
+            raise AssertionError("untrusted identifier was stringified")
+
+    with pytest.raises(ValueError, match="source"):
+        increment_event_type_count({}, ExplosiveString(), "Follow")
+    with pytest.raises(ValueError, match="event type"):
+        increment_event_type_count({}, "Twitch", ExplosiveString())
+
+
+def test_stable_event_key_ignores_non_scalar_and_oversized_ids():
+    event = SimpleNamespace(
+        source="Twitch", event_type="Follow",
+        data={"eventId": {"nested": "value"}, "messageId": "x" * 257, "id": []},
+    )
+    assert stable_event_key(event) is None
+
+
+def test_stable_event_key_accepts_bounded_integer_ids():
+    event = SimpleNamespace(source="Twitch", event_type="Follow", data={"eventId": 123})
+    assert stable_event_key(event) == stable_event_key(
+        SimpleNamespace(source="Twitch", event_type="Follow", data={"eventId": "123"})
+    )
