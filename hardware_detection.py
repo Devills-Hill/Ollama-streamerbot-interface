@@ -294,7 +294,7 @@ def read_host_gpu_telemetry(
             with _HOST_SYSTEM_TELEMETRY_CACHE_LOCK:
                 _HOST_SYSTEM_TELEMETRY_CACHE[(telemetry_cache_key, key)] = cached_sample
 
-        if metric_status == "unavailable":
+        if metric_status in {"unavailable", "warming_up"}:
             with _HOST_SYSTEM_TELEMETRY_CACHE_LOCK:
                 cached_sample = _HOST_SYSTEM_TELEMETRY_CACHE.get((telemetry_cache_key, key))
             if cached_sample:
@@ -314,6 +314,8 @@ def read_host_gpu_telemetry(
 
         if parsed_metric_time is not None:
             metric["captured_at"] = parsed_metric_time.isoformat()
+        if sample_age is None and metric_status == "stale":
+            sample_age = metric.get("age_seconds")
         metric["age_seconds"] = round(sample_age, 1) if sample_age is not None and metric_status in {"live", "stale"} else None
         metric["status"] = metric_status
         system[value_key] = float(value) if valid_value and metric_status in {"live", "stale"} else None
