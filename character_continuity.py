@@ -23,7 +23,7 @@ def read_curiosity_store_file(path: str | Path) -> dict[str, list[dict[str, Any]
     """Read a bounded regular JSON file without following a symlink."""
     target = Path(path)
     try:
-        descriptor = os.open(target, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        descriptor = os.open(\n            target,\n            os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)\n            | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0),\n        )
     except FileNotFoundError:
         return {"interests": []}
     except OSError as exc:
