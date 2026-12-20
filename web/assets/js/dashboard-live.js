@@ -8,20 +8,35 @@ window.LocalCastDashboardLive = (() => {
   if(!gpuRoot)return;
   const metricKeys=["utilization_gpu_pct","memory_used_mb","memory_total_mb","temperature_c","power_draw_w"];
   const validMetric=value=>value===null||Number.isFinite(value);
-  const system=telemetry&&telemetry.system&&typeof telemetry.system==="object"?telemetry.system:{};
-  if(!telemetry||typeof telemetry!=="object"||!Array.isArray(telemetry.gpus)||
-    ["cpu_utilization_pct","memory_utilization_pct","memory_used_mb","memory_total_mb"].some(key=>system[key]!==undefined&&!validMetric(system[key]))||
-    telemetry.gpus.some(gpu=>!gpu||typeof gpu.uuid!=="string"||!gpu.uuid||metricKeys.some(key=>!validMetric(gpu[key]))||
-      (gpu.name!==undefined&&gpu.name!==null&&typeof gpu.name!=="string")||
-      (gpu.telemetry_status!==undefined&&typeof gpu.telemetry_status!=="string"))||
-    (telemetry.status!==undefined&&typeof telemetry.status!=="string")||
-    (telemetry.age_seconds!==undefined&&telemetry.age_seconds!==null&&!Number.isFinite(telemetry.age_seconds))||
+  const bounded=(value,min,max)=>value===undefined||value===null||(Number.isFinite(value)&&value>=min&&(max===null||value<=max));
+  const system=telemetry&&telemetry.system&&typeof telemetry.system==="object"&&!Array.isArray(telemetry.system)?telemetry.system:{};
+  const metricStates=system.metrics&&typeof system.metrics==="object"&&!Array.isArray(system.metrics)?system.metrics:{};
+  const validMetricState=state=>state&&typeof state==="object"&&!Array.isArray(state)&&["live","stale","unavailable","warming_up"].includes(state.status)&&
+   (state.age_seconds===undefined||state.age_seconds===null||bounded(state.age_seconds,0,null));
+  const validSystem=bounded(system.cpu_utilization_pct,0,100)&&bounded(system.memory_utilization_pct,0,100)&&
+   bounded(system.memory_used_mb,0,null)&&bounded(system.memory_total_mb,0,null)&&
+   !(Number.isFinite(system.memory_used_mb)&&Number.isFinite(system.memory_total_mb)&&system.memory_total_mb>0&&system.memory_used_mb>system.memory_total_mb)&&
+   Object.entries(metricStates).every(([key,state])=>["cpu","memory"].includes(key)&&validMetricState(state));
+  const validGpu=gpu=>gpu&&typeof gpu==="object"&&!Array.isArray(gpu)&&typeof gpu.uuid==="string"&&gpu.uuid&&
+   metricKeys.every(key=>validMetric(gpu[key]))&&bounded(gpu.utilization_gpu_pct,0,100)&&
+   bounded(gpu.memory_used_mb,0,null)&&bounded(gpu.memory_total_mb,0,null)&&
+   !(Number.isFinite(gpu.memory_used_mb)&&Number.isFinite(gpu.memory_total_mb)&&gpu.memory_total_mb>0&&gpu.memory_used_mb>gpu.memory_total_mb)&&
+   bounded(gpu.temperature_c,0,null)&&bounded(gpu.power_draw_w,0,null)&&
+   (gpu.name===undefined||gpu.name===null||typeof gpu.name==="string")&&
+   (gpu.telemetry_status===undefined||["live","stale","unavailable","warming_up"].includes(gpu.telemetry_status));
+  const capturedAt=telemetry&&telemetry.captured_at;
+  const parsedSampleTime=typeof capturedAt==="string"?Date.parse(capturedAt):NaN;
+  if(!telemetry||typeof telemetry!=="object"||Array.isArray(telemetry)||!Array.isArray(telemetry.gpus)||
+    !validSystem||!telemetry.gpus.every(validGpu)||
+    (telemetry.status!==undefined&&!["live","stale","unavailable","warming_up"].includes(telemetry.status))||
+    (telemetry.age_seconds!==undefined&&telemetry.age_seconds!==null&&!bounded(telemetry.age_seconds,0,null))||
+    (capturedAt!==undefined&&(typeof capturedAt!=="string"||!Number.isFinite(parsedSampleTime)))||
     !Array.isArray(selectedUuids)||selectedUuids.some(id=>typeof id!=="string")){
    announceStatus("dashboard-gpu-status","GPU telemetry unavailable: the server returned an invalid snapshot. The previous telemetry cards remain displayed.");
    return;
   }
   const selectedGpuUuids=new Set(selectedUuids);
-  const sampleTime=Date.parse(telemetry.captured_at||"")||Date.now();
+  const sampleTime=capturedAt===undefined?Date.now():parsedSampleTime;
   const fragment=document.createDocumentFragment();
   const systemCard=document.createElement("article");systemCard.className="live-dashboard-gpu live-dashboard-system-card";
   const systemTitle=document.createElement("strong");systemTitle.textContent="Host system";systemCard.appendChild(systemTitle);
@@ -41,7 +56,6 @@ window.LocalCastDashboardLive = (() => {
    if(coords.length){const poly=document.createElementNS(svg.namespaceURI,"polyline");poly.setAttribute("points",coords.join(" "));poly.setAttribute("class","live-dashboard-gpu-chart-line");svg.appendChild(poly)}
    wrap.appendChild(svg);const axis=document.createElement("div");axis.className="live-dashboard-gpu-chart-axis";axis.textContent="30s ago · 0%–100%";const now=document.createElement("span");now.textContent="Now";axis.appendChild(now);wrap.appendChild(axis);systemCard.appendChild(wrap);
   }
-  const metricStates=system.metrics&&typeof system.metrics==="object"?system.metrics:{};
   const metricLabel=key=>{const state=metricStates[key]&&metricStates[key].status;if(state==="warming_up")return "Sampling";if(state==="stale")return "Stale"+(Number.isFinite(metricStates[key].age_seconds)?" · "+metricStates[key].age_seconds+"s old":"");if(state==="unavailable")return "Unavailable";return state==="live"?"Live":""};
   addSystemGraph("cpu","CPU utilisation",system.cpu_utilization_pct,"%");
   addSystemGraph("memory","DRAM usage",system.memory_utilization_pct,"%");
