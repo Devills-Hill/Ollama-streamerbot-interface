@@ -289,9 +289,6 @@ class CoverageGapRegressionTests(unittest.TestCase):
         }, "Twitch", "Follow"), 0)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
     def test_event_policy_categories_counts_and_stable_identity_boundaries(self):
         self.assertEqual(
@@ -401,3 +398,6 @@ if __name__ == "__main__":
             self.assertTrue(overview["non_destructive"])
             reopen_setup(root)
             self.assertEqual(read_setup_state(root), {"completed": False})
+
+if __name__ == "__main__":
+    unittest.main()
