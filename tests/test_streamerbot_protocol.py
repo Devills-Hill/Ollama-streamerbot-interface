@@ -128,6 +128,22 @@ class StreamerBotProtocolTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             StreamerBotProtocol.validate_discovery_response("Unknown", {"status": "ok"})
 
+    def test_broadcaster_rejects_non_finite_numeric_account_values(self):
+        for invalid in (float("nan"), float("inf"), float("-inf")):
+            with self.subTest(value=invalid), self.assertRaisesRegex(ValueError, "non-finite"):
+                StreamerBotProtocol.validate_discovery_response(
+                    "GetBroadcaster",
+                    {"status": "ok", "connected": ["Twitch"],
+                     "platforms": {"Twitch": {"viewerCount": invalid}}},
+                )
+
+    def test_broadcaster_accepts_finite_numeric_account_values(self):
+        response = StreamerBotProtocol.validate_discovery_response(
+            "GetBroadcaster",
+            {"status": "ok", "connected": ["Twitch"],
+             "platforms": {"Twitch": {"viewerCount": 12, "ratio": 1.5, "enabled": True}}},
+        )
+        self.assertEqual(response["platforms"]["Twitch"]["viewerCount"], 12)
     def test_hello_packet_validation_and_authentication_modes(self):
         info, auth = StreamerBotProtocol.validate_hello_packet({
             "request": "Hello",
