@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import stat
 import tempfile
 from pathlib import Path
 
@@ -18,13 +19,24 @@ def _schema_path(data_dir: Path) -> Path:
 
 def _read_version(data_dir: Path) -> int:
     path = _schema_path(data_dir)
-    if path.is_symlink():
-        raise ValueError("Application schema marker must not be a symbolic link.")
     try:
-        payload = json.loads(path.read_text(encoding="utf-8"))
+        descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
     except FileNotFoundError:
         return 0
-    if not isinstance(payload, dict) or payload.get("schema_version") != 1:
+    except OSError as exc:
+        raise ValueError("Application schema marker is unavailable or must not be a symbolic link.") from exc
+    try:
+        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+            raise ValueError("Application schema marker must be a regular file.")
+        with os.fdopen(descriptor, "r", encoding="utf-8") as handle:
+            descriptor = -1
+            payload = json.load(handle)
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise ValueError("Application schema marker is unreadable or invalid.") from exc
+    finally:
+        if descriptor >= 0:
+            os.close(descriptor)
+    if not isinstance(payload, dict) or type(payload.get("schema_version")) is not int or payload.get("schema_version") != 1:
         raise ValueError("Application schema marker is invalid or unsupported.")
     version = payload.get("current_version")
     if isinstance(version, bool) or not isinstance(version, int) or version < 0 or version > SCHEMA_VERSION:
@@ -67,13 +79,12 @@ def _write_version(data_dir: Path, version: int) -> None:
     fd, temporary = tempfile.mkstemp(prefix=".application-schema-", dir=root)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            os.fchmod(handle.fileno(), 0o600)
             json.dump({"schema_version": 1, "current_version": version}, handle)
             handle.write("\n")
             handle.flush()
             os.fsync(handle.fileno())
-        os.chmod(temporary, 0o600)
         os.replace(temporary, path)
-        os.chmod(path, 0o600)
     except Exception:
         try:
             os.unlink(temporary)
