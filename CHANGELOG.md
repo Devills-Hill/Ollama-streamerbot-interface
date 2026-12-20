@@ -1,4 +1,7 @@
 ## December 20, 2026
+- Added single-flight protection to Advanced Settings inventory refresh. Concurrent programmatic calls are skipped while the canonical settings/compatibility read is active; the guard is released in `finally`. Existing draft-snapshot and response-validation protections remain intact. Advanced app.js cache key to `20261220-180`. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
+## December 20, 2026
 - Added single-flight protection to Configuration Overview refresh. Programmatic calls now respect the same in-flight guard as the disabled UI button; overlapping requests are skipped and the guard is always released in `finally`. Advanced app.js cache key to `20261220-179`. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
 
 ## December 20, 2026
