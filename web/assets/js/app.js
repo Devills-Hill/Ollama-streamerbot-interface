@@ -1582,11 +1582,13 @@ async function updateDigestItem(userId,index,action,content,expectedItem){
   if(!expectedItem){announceStatus("digest-status","The selected excerpt has no saved baseline. Refresh the viewer digest before changing it.");return}
   const payload={user_id:userId,index,action,expected_item:{role:expectedItem.role,display:expectedItem.display,content:expectedItem.content,timestamp:expectedItem.timestamp,pinned:expectedItem.pinned}};if(content!==undefined)payload.content=content;
   
-  await api("/api/v1/viewer-digests/item",{method:"POST",body:JSON.stringify(payload)});
+  const mutationRequest=api("/api/v1/viewer-digests/item",{method:"POST",body:JSON.stringify(payload)});
+  mutationRequestSubmitted=true;
+  await mutationRequest;
   if(await refreshViewerDigests({afterMutation:true}))announceStatus("digest-status","Viewer-digest change was confirmed and the refreshed digest list is current.");
   else announceStatus("digest-status","Viewer-digest change was confirmed by the server, but the digest list could not be refreshed. Refresh the list before making another change.");
  }catch(e){
-  mutationRequestSubmitted=e.requestSubmitted===true;
+  mutationRequestSubmitted=mutationRequestSubmitted||e.requestSubmitted===true;
   if(e.status===409){
    const refreshed=await refreshViewerDigests({afterMutation:true});
    announceStatus("digest-status","This excerpt changed after it was loaded. The stale action was rejected; "+(refreshed?"the latest digest is displayed. Review the excerpt before trying again.":"the digest could not be refreshed. Refresh before making another change."));
