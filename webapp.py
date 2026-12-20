@@ -2798,7 +2798,7 @@ class Handler(BaseHTTPRequestHandler):
                     current_model_parameters = export_all_model_parameters(DATA_DIR)
                     validated = validate_configuration_import(
                         payload["package"],
-                        lambda candidate: validate_settings(candidate, current_settings=current_settings),
+                        lambda candidate: validate_profile_settings(candidate, current_settings, validate_settings),
                         validate_hardware_for_selected_model,
                         validate_character_profile,
                         validate_model_parameter_bundle,
