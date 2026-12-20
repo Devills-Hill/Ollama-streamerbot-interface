@@ -1,6 +1,6 @@
 # LocalCast AI — V1.3 Roadmap
 
-**Status:** Planning / candidate scope — implementation has not started unless a work package below is explicitly marked complete with evidence.  
+**Status:** Active development — Step 1 is in progress; only the evidence-backed subitems below are marked complete.  
 **Baseline:** Stable V1.2.0  
 **Target branch:** `develop`  
 **Release branch:** `main` (stable releases only)  
@@ -611,14 +611,14 @@ This section is the execution order for V1.3. Follow it in sequence unless a dep
 
 ### Step 1 — Correct project documentation and define contracts
 
-- [ ] Update README release status to stable V1.2.0 and active V1.3 development on `develop`; correct stale V1.1 deployment wording and roadmap links.
-- [ ] Verify every README command and linked document against the actual scripts and repository paths before changing its wording.
-- [ ] Create the V1.3 event support matrix from the currently implemented Streamer.bot subscriptions and payload handling; do not assume every Streamer.bot event is supported.
-- [ ] Trace representative event payloads through `stream_events.py` (if present), `chat_event_payload.py`, `headless_chat_payload.py`, `headless_event_policy.py` and the runtime receive/dispatch path.
-- [ ] For each supported event, record source event name, required/optional fields, actor, target, timestamp/ID, category, context-only versus response-eligible behaviour and malformed-payload disposition.
-- [ ] Compare the matrix against existing fixtures and tests; add sanitized fixtures only for real supported payload shapes.
-- [ ] Define a versioned normalized event contract and stable reason/disposition vocabulary before adding new policy behaviour.
-- [ ] Add contract tests for valid, partial, missing, unknown, malformed and duplicate payloads.
+- [x] Update README release status to stable V1.2.0 and active V1.3 development on `develop`; replace stale V1.1 status/navigation with current roadmap links.
+- [ ] Verify every README command and linked document against the actual scripts and repository paths before changing its wording. (Roadmap links were checked against the `develop` tree; the complete command/link audit remains open.)
+- [x] Create `docs/STREAMERBOT_EVENT_SUPPORT_V1.3.md` from the currently implemented Streamer.bot subscriptions and payload handling; distinguish fallback subscriptions, fixture-backed events and dynamic provider catalog entries.
+- [x] Trace representative event payloads through the existing chat payload parsers, `headless_event_policy.py`, `streamerbot_protocol.py` and the runtime receive/dispatch path. No `stream_events.py` module exists in the current tree.
+- [x] Record source event name, observed fields, actor/target semantics, timestamp/ID behaviour, category, response gates and malformed-payload disposition for each currently supported or fixture-backed event in the matrix.
+- [x] Compare the matrix against the existing synthetic fixture corpus and contract tests; no unverified provider payloads were added.
+- [x] Define normalized event contract version 1 and the initial trace disposition/reason vocabulary in the matrix; added the explicit protocol version constant.
+- [~] Added normalized-envelope contract tests; existing fixture/protocol tests cover valid, partial/missing data, unknown event names, malformed envelopes and duplicate delivery. Focused test execution is still required.
 
 **Likely starting files:** `README.md`, `stream_events.py` (confirm existence/ownership first), `chat_event_payload.py`, `headless_chat_payload.py`, `event_policy.py`, `headless_event_policy.py`, `tests/fixtures/`, `tests/test_streamerbot_event_fixtures.py`.
 
@@ -794,6 +794,16 @@ At the end of each implementation session, update three things before moving to 
 3. The next concrete development step, including prerequisites and the exact tests to run.
 
 Never mark a phase complete based only on code review, a planned test, or a test that was not actually run.
+
+### V1.3 Step 1 — Event support inventory and normalized contract — 2026-12-21
+
+- Corrected README release status/navigation: V1.2.0 is stable on `main`; V1.3 development is active on `develop`. Commit: `3273b20334646a9af2c66445d5819485ee1575cc`.
+- Added `docs/STREAMERBOT_EVENT_SUPPORT_V1.3.md`, documenting the runtime's required fallback Twitch subscriptions, the fixture-backed Twitch/OBS event families, actor/target limits, payload/timestamp normalization, malformed/unknown/duplicate handling and initial trace disposition/reason vocabulary. It explicitly does not claim live provider acceptance or support for every catalog event. Commit: `5bb9acc7cf663919e55e75cfa925c0ecda8cd49d`.
+- Added `NORMALIZED_EVENT_CONTRACT_VERSION = 1` to `streamerbot_protocol.py`. Commit: `11bc99e8ad28bc58bc30378d01501bc4f48129d2`.
+- Added focused tests for the versioned dataclass field contract, partial/invalid timestamps, preserved unknown provider fields, legacy metadata and malformed envelopes. Commit: `10c5fd062b78cabc42443d1c24a1783d381619ec`.
+- Updated `CHANGELOG.md`. Commit: `10c31b47643749b47df840cfc86793433db79e3b`.
+- Verification: static source/fixture/tree review only. Tests were added but **not run**; no build, browser check, live Streamer.bot/Twitch/OBS check, deployment or GitHub Actions run. README's full command/link audit remains incomplete. The Step 1 exit gate is therefore still open.
+- Next: finish the README command/link audit, run the focused protocol/fixture tests when authorized, resolve any failures, then proceed to Step 2's end-to-end fake-sink workflow harness. Do not enable new public reactions.
 
 ## 20. Implementation and verification log
 
