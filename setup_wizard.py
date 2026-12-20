@@ -145,7 +145,7 @@ def build_setup_overview(
         ))
     except OSError:
         existing = True
-    selected_events = 0
+    selected_event_keys = set()
     try:
         events = json.loads(settings.get("event_response_events_json", "{}"))
         if isinstance(events, dict) and len(events) <= 64:
@@ -155,14 +155,15 @@ def build_setup_overview(
                     or not isinstance(items, list) or len(items) > 256
                 ):
                     continue
-                valid_names = {
-                    name.strip().casefold()
+                source_key = source.strip().casefold()
+                selected_event_keys.update(
+                    (source_key, name.strip().casefold())
                     for name in items
                     if isinstance(name, str) and name.strip() and len(name) <= 128
-                }
-                selected_events += len(valid_names)
+                )
     except (TypeError, ValueError):
         pass
+    selected_events = len(selected_event_keys)
     llama = llama if isinstance(llama, dict) else {}
     model_ready = llama.get("connected") is True
     if model_ready:
