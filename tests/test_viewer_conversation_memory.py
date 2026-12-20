@@ -23,6 +23,15 @@ class ViewerConversationMemoryTests(unittest.TestCase):
     def tearDown(self):
         self.temp.cleanup()
 
+    def test_retention_days_validation_accepts_supported_bounds(self):
+        append_viewer_message(self.directory, "12345", "user", "Viewer", "retention boundary", retention_days=0)
+        append_viewer_message(self.directory, "67890", "user", "Viewer", "maximum retention", retention_days=3650)
+
+    def test_retention_days_validation_rejects_invalid_values_without_recursion(self):
+        for value in (-1, 3651, True, 1.5, "30", None):
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, "retention days"):
+                append_viewer_message(self.directory, "12345", "user", "Viewer", "invalid retention", retention_days=value)
+
     def test_history_is_persistent_and_scoped_to_exact_numeric_id(self):
         append_viewer_message(self.directory, "12345", "user", "Boogaa", "I like astronomy.")
         append_viewer_message(self.directory, "12345", "assistant", "Number 5", "The stars are excellent data!")
