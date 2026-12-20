@@ -29,7 +29,7 @@ def _open_secret_file(data_dir: Path) -> tuple[int, os.stat_result] | None:
     try:
         metadata = os.fstat(descriptor)
         if not stat.S_ISREG(metadata.st_mode) or metadata.st_size > _MAX_PASSWORD_BYTES:
-            raise ValueError("OBS credential storage is invalid.")
+            raise ValueError("OBS credential storage must be a regular, non-symlink file.")
         return descriptor, metadata
     except Exception:
         os.close(descriptor)
