@@ -18,7 +18,23 @@ def read_setup_state(data_dir: Path) -> dict:
         if path.is_symlink():
             return {"completed": False}
         value = json.loads(path.read_text(encoding="utf-8"))
-        if isinstance(value, dict) and value.get("schema_version") == 1 and isinstance(value.get("completed"), bool):
+        if (
+            isinstance(value, dict)
+            and type(value.get("schema_version")) is int
+            and value.get("schema_version") == 1
+            and isinstance(value.get("completed"), bool)
+        ):
+            if not value["completed"]:
+                return value
+            completed_at = value.get("completed_at")
+            if not isinstance(completed_at, str) or not completed_at.strip():
+                return {"completed": False}
+            try:
+                parsed = datetime.fromisoformat(completed_at.replace("Z", "+00:00"))
+            except ValueError:
+                return {"completed": False}
+            if parsed.tzinfo is None or parsed.utcoffset() != timezone.utc.utcoffset(parsed):
+                return {"completed": False}
             return value
     except (OSError, ValueError, TypeError):
         pass
