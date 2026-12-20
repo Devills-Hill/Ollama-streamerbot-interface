@@ -3114,8 +3114,11 @@ function renderCharacterExamples(examples){
 }
 function characterProfileValue(){return {name:$("character-name").value,short_description:$("character-short").value,description:$("character-description").value,backstory:$("character-backstory").value,voice_style:$("character-voice").value,vocabulary:$("character-vocabulary").value,catchphrases:characterListValue("character-catchphrases"),avoid_phrases:characterListValue("character-avoid"),likes:characterListValue("character-likes"),dislikes:characterListValue("character-dislikes"),interests:characterListValue("character-interests"),boundaries:characterListValue("character-boundaries"),examples:characterExamplesValue()};}
 let namedCharacterRevisions=new Map();
+let namedCharacterRefreshInFlight=false;
 let promptDraftRefreshInFlight=false;
 async function refreshNamedCharacters(preferredId){
+ if(namedCharacterRefreshInFlight)return false;
+ namedCharacterRefreshInFlight=true;
  try{
   const result=await api("/api/v1/character/profiles");if(!result||!Array.isArray(result.characters)||result.characters.some(item=>!item||typeof item.id!=="string"||!item.id||typeof item.name!=="string"||typeof item.updated_at!=="string"||!item.updated_at))throw new Error("The saved-character response has an invalid shape.");
   namedCharacterRevisions=new Map(result.characters.map(item=>[item.id,item.updated_at]));
@@ -3127,6 +3130,7 @@ async function refreshNamedCharacters(preferredId){
   announceStatus("character-library-status",result.characters.length?result.characters.length+" saved character(s) in your library.":"No saved characters yet. Save the current editor as a named character or import a character JSON file; loading remains a separate explicit action.");
   return true;
  }catch(error){announceStatus("character-library-status","Saved character library unavailable: "+error.message+" The previous character list remains displayed.");return false}
+ finally{namedCharacterRefreshInFlight=false}
 }
 let savedCharacterProfile=null;
 function characterProfileIsDirty(){
