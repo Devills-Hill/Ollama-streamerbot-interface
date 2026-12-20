@@ -9,12 +9,14 @@ from typing import Any
 
 
 def parse_event_reaction_categories(raw: str) -> list[str]:
+    if not isinstance(raw, str) or len(raw.encode("utf-8", errors="replace")) > 4096:
+        raise ValueError("Event reaction categories must be a JSON list of at most 32 entries.")
     try:
         values = json.loads(raw)
     except (json.JSONDecodeError, TypeError) as exc:
         raise ValueError(f"Event reaction categories must be valid JSON: {exc}") from exc
     allowed = {"community", "stream", "obs", "milestone"}
-    if not isinstance(values, list) or any(
+    if not isinstance(values, list) or len(values) > 32 or any(
         not isinstance(value, str) or value not in allowed for value in values
     ):
         raise ValueError(
@@ -29,8 +31,17 @@ def increment_event_type_count(
     """Return bounded counts keyed only by sanitized Streamer.bot source/event names."""
     if not isinstance(limit, int) or isinstance(limit, bool) or limit < 1:
         raise ValueError("Event type count limit must be a positive integer.")
-    source_text = re.sub(r"\\[nrt]", "", str(source or "unknown"))
-    event_text = re.sub(r"\\[nrt]", "", str(event_type or ""))
+    if not isinstance(counts, dict) or len(counts) > min(limit, 256):
+        raise ValueError("Existing event type counts must be a bounded dictionary.")
+    for existing_key, existing_count in counts.items():
+        if (
+            not isinstance(existing_key, str) or len(existing_key) > 80
+            or type(existing_count) is not int or existing_count < 0
+            or existing_count > 2_147_483_647
+        ):
+            raise ValueError("Existing event type counts contain an invalid entry.")
+    source_text = re.sub(r"\\[nrt]", "", str(source or "unknown")[:256])
+    event_text = re.sub(r"\\[nrt]", "", str(event_type or "")[:256])
     safe_source = re.sub(r"[^a-zA-Z0-9_-]", "", source_text)[:24].casefold()
     safe_type = re.sub(r"[^a-zA-Z0-9_-]", "", event_text)[:48]
     if not safe_type:
@@ -38,7 +49,7 @@ def increment_event_type_count(
     key = f"{safe_source or 'unknown'}/{safe_type}"
     updated = dict(counts)
     if key in updated:
-        updated[key] += 1
+        updated[key] = min(updated[key] + 1, 2_147_483_647)
     elif len(updated) < limit:
         updated[key] = 1
     return updated
