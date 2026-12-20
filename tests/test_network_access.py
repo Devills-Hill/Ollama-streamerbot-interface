@@ -50,6 +50,13 @@ class NetworkAccessTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 read_allowed_networks(root)
 
+    def test_allowlist_schema_version_must_be_an_integer_not_boolean(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "allowed-networks.json"
+            path.write_text(json.dumps({"schema_version": True, "networks": []}))
+            with self.assertRaisesRegex(ValueError, "invalid or unsupported"):
+                read_allowed_networks(Path(directory))
+
     def test_save_uses_owner_only_mode_and_replaces_atomically(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
