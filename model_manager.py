@@ -1206,6 +1206,13 @@ def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
                   revision: str | None = None, resume: bool = True) -> Path:
     repo_id = validate_repo_id(repo_id)
     repo_path = validate_repo_path(filename)
+    if expected_size is not None and (
+        type(expected_size) is not int or expected_size < 0
+    ):
+        raise ValueError("Expected size must be a non-negative integer.")
+    if (isinstance(timeout, bool) or not isinstance(timeout, (int, float))
+            or timeout <= 0 or (isinstance(timeout, float) and not math.isfinite(timeout))):
+        raise ValueError("Download timeout must be a finite positive number.")
     destination = Path(destination_dir).expanduser().resolve()
     destination.mkdir(parents=True, exist_ok=True)
     path_parts = repo_path.split("/")
@@ -1316,16 +1323,19 @@ def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
         total = range_total
     else:
         total = remaining if remaining is not None else expected_size
-    free = shutil.disk_usage(destination).free
-    if total is not None and max(0, total - offset) > free:
+    try:
+        free = shutil.disk_usage(destination).free
+        if total is not None and max(0, total - offset) > free:
+            raise OSError(f"Not enough free disk space for the remaining {total - offset:,} bytes.")
+        received = offset
+        digest = hashlib.sha256()
+        if offset:
+            with _open_regular_file_readonly(partial) as existing:
+                for chunk in iter(lambda: existing.read(CHUNK_SIZE), b""):
+                    digest.update(chunk)
+    except BaseException:
         response.close()
-        raise OSError(f"Not enough free disk space for the remaining {total - offset:,} bytes.")
-    received = offset
-    digest = hashlib.sha256()
-    if offset:
-        with _open_regular_file_readonly(partial) as existing:
-            for chunk in iter(lambda: existing.read(CHUNK_SIZE), b""):
-                digest.update(chunk)
+        raise
     try:
         with _open_regular_file_writable(partial, append=bool(offset)) as handle:
             for chunk in response.iter_content(chunk_size=CHUNK_SIZE):
