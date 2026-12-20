@@ -2128,10 +2128,5 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertIn("Stay silent if a public reaction would be inappropriate", guidance)
 
 
-
-if __name__ == "__main__":
-    unittest.main()
-
-
 if __name__ == "__main__":
     unittest.main()
