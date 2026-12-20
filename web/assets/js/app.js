@@ -3230,7 +3230,9 @@ function validateCharacterProfileVersions(versions){
  if(!Array.isArray(versions)||versions.length>20)throw new Error("The character version history exceeds its supported size.");
  const seen=new Set();
  for(const item of versions){
-  if(!item||typeof item!=="object"||Array.isArray(item)||Object.keys(item).sort().join(",")!=="created_at,description,id,name"||typeof item.id!=="string"||!/^[0-9]{8}T[0-9]{6}Z-[a-f0-9]{6}$/.test(item.id)||seen.has(item.id)||typeof item.name!=="string"||!item.name.trim()||item.name!==item.name.trim()||Array.from(item.name).length>48||typeof item.description!=="string"||item.description!==item.description.trim()||Array.from(item.description).length>240||typeof item.created_at!=="string"||!/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.\d+\+00:00$/.test(item.created_at)||!Number.isFinite(Date.parse(item.created_at)))throw new Error("The character version history contains an invalid entry.");
+  if(!item||typeof item!=="object"||Array.isArray(item)||Object.keys(item).sort().join(",")!=="created_at,description,id,name"||typeof item.id!=="string"||!/^[0-9]{8}T[0-9]{6}Z-[a-f0-9]{6}$/.test(item.id)||seen.has(item.id)||typeof item.name!=="string"||!item.name.trim()||item.name!==item.name.trim()||Array.from(item.name).length>48||typeof item.description!=="string"||item.description!==item.description.trim()||Array.from(item.description).length>240||typeof item.created_at!=="string"||!/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.\d{6}\+00:00$/.test(item.created_at)||!Number.isFinite(Date.parse(item.created_at)))throw new Error("The character version history contains an invalid entry.");
+  const versionTime=new Date(item.created_at),canonicalTime=versionTime.toISOString().slice(0,19).replace(/[-:]/g,"")+"Z";
+  if(versionTime.toISOString().slice(0,19)!==item.created_at.slice(0,19)||canonicalTime!==item.id.slice(0,16))throw new Error("A character version ID does not match its creation timestamp.");
   seen.add(item.id);
  }
  return versions;
