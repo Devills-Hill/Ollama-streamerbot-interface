@@ -1,6 +1,7 @@
 """Transcript policy, record-shaping, and bounded file-diagnostic helpers."""
 
 import json
+import math
 import os
 from collections.abc import Mapping
 
@@ -38,11 +39,16 @@ def build_chat_history_entry(
     role: str, username: str, login: str, message: str, timestamp: float,
 ) -> dict[str, object] | None:
     """Shape one bounded public chat transcript record."""
-    if not isinstance(role, str) or role not in {"user", "assistant"} or not isinstance(message, str) or not message.strip():
+    if (
+        not isinstance(role, str) or role not in {"user", "assistant"}
+        or not isinstance(message, str) or not message.strip()
+        or not isinstance(timestamp, (int, float)) or isinstance(timestamp, bool)
+        or not math.isfinite(timestamp) or not 0 <= timestamp <= 8640000000000
+    ):
         return None
     safe_username = str(username or "")[:100]
     return {
-        "timestamp": timestamp,
+        "timestamp": float(timestamp),
         "role": role,
         "username": safe_username,
         "login": str(login or "")[:100],
