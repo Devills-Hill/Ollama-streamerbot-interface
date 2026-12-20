@@ -231,7 +231,8 @@ def build_diagnostics(
     runtime = runtime if isinstance(runtime, dict) else {}
     llama = llama if isinstance(llama, dict) else {}
     streamerbot = streamerbot if isinstance(streamerbot, dict) else {}
-    caps = capabilities.get("capabilities", {}) if isinstance(capabilities, dict) else {}
+    capabilities = capabilities if isinstance(capabilities, dict) else {}
+    caps = capabilities.get("capabilities", {})
     if not isinstance(caps, dict):
         caps = {}
     capability_states = {}
