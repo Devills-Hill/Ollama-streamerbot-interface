@@ -66,6 +66,20 @@ class DiagnosticsTests(unittest.TestCase):
             self.assertNotIn("private-value", json.dumps(result))
 
 
+    def test_diagnostics_gpu_source_handles_unhashable_runtime_values(self):
+        for invalid_source in ([], {}, ["read-only host nvidia-smi inventory"]):
+            with self.subTest(source=invalid_source), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                result = build_diagnostics(
+                    runtime={"running": True, "connected": True},
+                    llama={"connected": True, "reachable": True, "state": "ready", "models": []},
+                    streamerbot={"connected": True, "target": "host:8080"},
+                    capabilities={"status": "ready", "capabilities": {}},
+                    data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
+                    hardware={"hardware": {"gpu": {"available": True, "source": invalid_source}}},
+                )
+                self.assertEqual(result["hardware"]["gpu_source"], "unknown")
+
     def test_diagnostics_inference_summary_rejects_unrecognized_enum_values(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
