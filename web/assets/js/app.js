@@ -3765,7 +3765,20 @@ let profileRevisions=new Map();
 let profileEditorSelectedId="";
 $("profile-load").onclick=()=>loadSelectedProfile();
 $("profile-create").onclick=async()=>{
- if(profileJsonDraftDirty()&&!await window.LocalCastUI.confirmAction("Save current settings as a new profile? The unsaved JSON draft will be replaced; the profile name will be used."))return;
+ if(profileOperationBusy||profileRefreshBusy){announceStatus("profiles-status","Another saved-profile operation is already in progress. Wait for it to finish before creating a profile.");return}
+ const draftSnapshot=profileEditorValue(),selectedIdSnapshot=$("profile-select").value;
+ if(profileJsonDraftDirty()){
+  setProfileOperationBusy(true);
+  let confirmed=false;
+  try{confirmed=await window.LocalCastUI.confirmAction("Save current settings as a new profile? The unsaved JSON draft will be replaced; the profile name will be used.")}
+  catch(error){setProfileOperationBusy(false);announceStatus("profiles-status","Profile creation cancelled because confirmation could not be completed: "+error.message+". Your draft was preserved.");return}
+  if(!confirmed){setProfileOperationBusy(false);return}
+  if(profileEditorValue()!==draftSnapshot||$("profile-select").value!==selectedIdSnapshot){
+   setProfileOperationBusy(false);
+   announceStatus("profiles-status","Profile creation cancelled because the editor or selected profile changed while confirmation was open. Your current draft was preserved; review it and try again.");
+   return;
+  }
+ }
  const previousIds=new Set(Array.from($("profile-select").options,option=>option.value).filter(Boolean));
  setProfileOperationBusy(true);
  let requestSubmitted=false,createdId="",operationError="";
