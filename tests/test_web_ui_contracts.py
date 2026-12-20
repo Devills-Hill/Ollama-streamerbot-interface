@@ -52,7 +52,9 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn('responseCheckbox.setAttribute("aria-label"', self.event_subscriptions_js)
         self.assertIn('input.dispatchEvent(new Event("change",{bubbles:true}))', self.event_subscriptions_js)
         self.assertIn("Search and filters affect only this view", self.event_subscriptions_js)
-        self.assertIn('$("stream-events-json").value=JSON.stringify(next);applyFilters();', self.event_subscriptions_js)
+        self.assertIn('changes.forEach(function(input){input.checked=enabled;input.dispatchEvent(new Event("change",{bubbles:true}))})', self.event_subscriptions_js)
+        self.assertIn("React preferences were left unchanged.", self.event_subscriptions_js)
+        self.assertIn("applyFilters();", self.event_subscriptions_js)
 
     def test_personality_preset_choices_match_the_current_settings_schema(self):
         source = (Path(__file__).resolve().parents[1] / "webapp.py").read_text(encoding="utf-8")
@@ -236,7 +238,7 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn("result.release_notes", self.html)
 
     def test_events_and_reactions_workspace_has_conditional_per_event_guidance(self):
-        self.assertIn('data-workspace-panel-link="streamerbot-event-settings">Events &amp; reactions</button>', self.html)
+        self.assertRegex(self.html, r'<button\\b(?=[^>]*data-workspace-panel-link="streamerbot-event-settings")[^>]*>Events &amp; reactions</button>')
         self.assertIn("<h2>Events &amp; reactions</h2>", self.html)
         self.assertIn('id="event-reaction-guidance-json"', self.html)
         self.assertIn('className="event-reaction-config";reactionConfig.hidden=!(checkbox.checked&&responseCheckbox.checked);responseCheckbox.disabled=!checkbox.checked', self.html)
@@ -244,13 +246,13 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn('dependencyHelp.hidden=checkbox.checked', self.html)
         self.assertIn('responseCheckbox.addEventListener("change",function(){reactionConfig.hidden=!(checkbox.checked&&responseCheckbox.checked)})', self.html)
         self.assertIn('responseCheckbox.disabled=!checkbox.checked;dependencyHelp.hidden=checkbox.checked;reactionConfig.hidden=!(checkbox.checked&&responseCheckbox.checked)', self.html)
-        self.assertIn("Existing React choices and guidance are preserved when listening is turned off.", self.html)
+        self.assertIn("existing React choices and guidance are preserved.", self.html)
         self.assertIn('responseHeading.title="Allow an AI response after this event is received. Requires On."', self.html)
         self.assertIn('How should the bot react to this event?', self.html)
         self.assertIn("const suggestedGuidance=window.LocalCastEventGuidance.describeEventReaction(source,name)", self.html)
         self.assertIn('return eventKey&&typeof events[eventKey]==="string"?events[eventKey]:null', self.html)
         self.assertIn('guidance.value=typeof savedGuidance==="string"?savedGuidance:suggestedGuidance', self.html)
-        self.assertIn("events[eventKey]=value", self.html)
+        self.assertIn("setOwnValue(events,eventKey,value)", self.html)
         self.assertNotIn("if(!savedGuidance)setReactionGuidance", self.html)
         self.assertNotIn("guidance.placeholder=suggestedGuidance", self.html)
         self.assertIn("filled into this text box, not shown as placeholder text", self.html)
