@@ -1,3 +1,5 @@
+December 20, 2026 failure-report API-test follow-up: corrected the emergency-stop authentication/typed-confirmation test payloads to include the required `expected_enabled` optimistic-concurrency baseline. The previous malformed shape was rejected with HTTP 400 before the test reached the intended wrong-confirmation 403 assertion. Production safeguards remain unchanged. Tests not run.
+
 December 20, 2026 failure-report API-test follow-up: updated the viewer-memory save endpoint test to send the full six-field saved-editor baseline required by the optimistic-concurrency contract. An empty object is not a valid baseline even for a newly created viewer; the test now represents the actual empty saved record without weakening conflict detection. Tests not run.
 
 December 20, 2026 failure-report API-test follow-up: configured the mocked runtime's `clear_stream_context()` to return a JSON-compatible mapping. The endpoint merges this result into its response; an unconfigured `Mock` is not a mapping and caused a test-only `TypeError`/HTTP 400 before the endpoint contract could be asserted. Production route behavior unchanged. Tests not run.
