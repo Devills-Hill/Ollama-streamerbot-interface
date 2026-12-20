@@ -240,9 +240,11 @@ def read_host_gpu_telemetry(
         system[value_key] = float(value) if valid_value and metric_status in {"live", "stale"} else None
         system["metrics"][key] = metric
 
+    memory_status = system["metrics"]["memory"]["status"]
     for value_key in ("memory_used_mb", "memory_total_mb"):
         value = raw_system.get(value_key)
-        if (not isinstance(value, bool) and isinstance(value, (int, float))
+        if (memory_status in {"live", "stale"}
+                and not isinstance(value, bool) and isinstance(value, (int, float))
                 and math.isfinite(value) and 0 <= value <= 2147483647):
             system[value_key] = float(value)
         else:
