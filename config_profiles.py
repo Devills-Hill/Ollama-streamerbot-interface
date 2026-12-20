@@ -149,7 +149,7 @@ def _open_profiles_directory(data_dir: Path) -> int:
         os.close(root_fd)
 
 
-def _atomic_json_at(directory_fd: int, filename: str, payload: dict) -> None:
+def _atomic_json_at(directory_fd: int, filename: str, payload: dict, *, replace: bool = True) -> None:
     temporary = f".profile-{uuid.uuid4().hex}.tmp"
     descriptor = -1
     try:
@@ -161,7 +161,11 @@ def _atomic_json_at(directory_fd: int, filename: str, payload: dict) -> None:
             handle.write("\n")
             handle.flush()
             os.fsync(handle.fileno())
-        os.replace(temporary, filename, src_dir_fd=directory_fd, dst_dir_fd=directory_fd)
+        if replace:
+            os.replace(temporary, filename, src_dir_fd=directory_fd, dst_dir_fd=directory_fd)
+        else:
+            os.link(temporary, filename, src_dir_fd=directory_fd, dst_dir_fd=directory_fd, follow_symlinks=False)
+            os.unlink(temporary, dir_fd=directory_fd)
         os.fsync(directory_fd)
     except Exception:
         if descriptor >= 0:
@@ -309,7 +313,7 @@ def create_profile(data_dir: Path, name: str, settings: dict,
             "hardware": clean_hardware, "character_profile": clean_character,
             "model_parameters": clean_model_parameters,
         }
-        _atomic_json_at(directory_fd, filename, profile)
+        _atomic_json_at(directory_fd, filename, profile, replace=False)
         return profile
     finally:
         os.close(directory_fd)
