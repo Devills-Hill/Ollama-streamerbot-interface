@@ -231,7 +231,7 @@ class Settings:
             ) as temporary:
                 temporary_path = Path(temporary.name)
                 temporary.write(json.dumps(asdict(self), indent=2))
-                temporary.write("\\n")
+                temporary.write("\n")
                 os.fchmod(temporary.fileno(), 0o600)
                 temporary.flush()
                 os.fsync(temporary.fileno())
