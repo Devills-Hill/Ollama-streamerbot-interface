@@ -995,6 +995,8 @@ class WebRuntimeControlTests(unittest.TestCase):
             )
             with urllib.request.urlopen(request, timeout=2) as response:
                 self.assertEqual(response.headers.get("Content-Type"), "text/event-stream; charset=utf-8")
+                event_line = response.readline()
+                self.assertEqual(event_line, b"event: snapshot\\n")
                 line = response.readline()
                 self.assertTrue(line.startswith(b"data: "))
                 payload = json.loads(line[len(b"data: "):])
