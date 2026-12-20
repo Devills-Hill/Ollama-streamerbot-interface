@@ -23,3 +23,12 @@ def test_invalid_reply_shape_is_ignored_and_login_is_normalized():
     result = evaluate_chat_trigger("ordinary chat", "@LocalCast", "invalid")
     assert result["reply_login"] == ""
     assert result["should_trigger"] is False
+
+def test_thread_root_metadata_never_counts_as_direct_reply_to_bot():
+    for reply in (
+        {"threadUserLogin": "localcast"},
+        {"userLogin": "localcast", "threadUserLogin": "another_viewer"},
+    ):
+        result = evaluate_chat_trigger("I agree", "localcast", reply)
+        assert result["is_reply_to_bot"] is False
+        assert result["should_trigger"] is False
