@@ -20,6 +20,7 @@ import math
 import re
 import os
 import secrets
+import shutil
 import socket
 import stat
 import tempfile
