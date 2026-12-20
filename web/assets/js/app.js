@@ -2220,14 +2220,17 @@ function renderAdvancedSettings(){
    const resetGroup=document.createElement("button");resetGroup.type="button";resetGroup.className="secondary settings-group-reset";
    const allPending=groupKeys.every(key=>pendingSettingResets.has(key));
    resetGroup.textContent=allPending?"Undo pending group reset":"Reset editable settings in group…";resetGroup.title=(allPending?"Undo the staged runtime-default reset for ":"Stage runtime-default resets for ")+category+" ("+groupKeys.length+" editable settings)";resetGroup.setAttribute("aria-label",(allPending?"Undo pending reset for ":"Stage runtime-default reset for ")+category+" settings");
-   resetGroup.disabled=advancedSettingsSaving;
+   resetGroup.disabled=advancedSettingsSaving||advancedSettingsRefreshInFlight;
    resetGroup.onclick=async()=>{
+    if(advancedSettingsSaving||advancedSettingsRefreshInFlight){announceStatus("advanced-settings-status","Wait for the current settings operation to finish before changing staged group resets.");return}
     if(groupKeys.every(key=>pendingSettingResets.has(key))){
      groupKeys.forEach(key=>pendingSettingResets.delete(key));
      announceStatus("advanced-settings-status","Pending runtime-default reset cleared for "+category+". No settings were saved.");
     }else{
+     const refreshRequestAtConfirmation=advancedSettingsRefreshRequest;
      const confirmed=await window.LocalCastUI.confirmAction("Mark all "+groupKeys.length+" editable "+category+" settings to use their runtime defaults? This only stages the reset; nothing changes until you click Save changes and resets.");
      if(!confirmed)return;
+     if(advancedSettingsSaving||advancedSettingsRefreshInFlight||refreshRequestAtConfirmation!==advancedSettingsRefreshRequest){announceStatus("advanced-settings-status","The settings inventory changed or another settings operation started while confirmation was open. No group resets were staged; review the current settings and try again.");return}
      groupKeys.forEach(key=>pendingSettingResets.add(key));
      announceStatus("advanced-settings-status",groupKeys.length+" "+category+" setting reset(s) staged. Review the pending changes, then save to persist them.");
     }
@@ -2383,6 +2386,7 @@ async function refreshAdvancedSettings({allowPending=false}={}){
  const draftAtDispatch=JSON.stringify(pendingAdvancedSettingChanges());
  panel?.setAttribute("aria-busy","true");if(button)button.disabled=true;
  const saveButton=$("advanced-settings-save");if(saveButton)saveButton.disabled=true;
+ $("advanced-settings-list").querySelectorAll(".settings-group-reset").forEach(control=>control.disabled=true);
  try{
   const [result,compatibility]=await Promise.all([api("/api/v1/settings/inventory"),api("/api/v1/settings/compatibility")]);
   if(requestId!==advancedSettingsRefreshRequest)return false;
@@ -2398,7 +2402,7 @@ async function refreshAdvancedSettings({allowPending=false}={}){
   if(requestId!==advancedSettingsRefreshRequest)return false;
   announceStatus("advanced-settings-status","Settings inventory unavailable: "+error.message+" The previous inventory and pending edits remain available.");$("settings-compatibility").textContent="Compatibility refresh failed: "+error.message+" The previous compatibility report remains displayed.";return false;
  }finally{
-  if(requestId===advancedSettingsRefreshRequest){panel?.setAttribute("aria-busy","false");if(button)button.disabled=advancedSettingsSaving;if(saveButton)saveButton.disabled=advancedSettingsSaving||!advancedSettingsBaselineKnown}
+  if(requestId===advancedSettingsRefreshRequest){panel?.setAttribute("aria-busy","false");if(button)button.disabled=advancedSettingsSaving;if(saveButton)saveButton.disabled=advancedSettingsSaving||!advancedSettingsBaselineKnown;$("advanced-settings-list").querySelectorAll(".settings-group-reset").forEach(control=>control.disabled=advancedSettingsSaving)}
   advancedSettingsRefreshInFlight=false;
  }
 }
