@@ -1264,7 +1264,7 @@ async function readBackActionSettings(){
  if(!result||!result.settings||typeof result.settings.action_allowlist_json!=="string"||!Number.isInteger(result.settings.action_cooldown_seconds)||result.settings.action_cooldown_seconds<1||result.settings.action_cooldown_seconds>3600)throw new Error("The saved action settings response is incomplete or invalid.");
  let ids;try{ids=JSON.parse(result.settings.action_allowlist_json)}catch(error){throw new Error("The saved action allowlist is not valid JSON.")}
  if(!Array.isArray(ids)||ids.length>100||ids.some(id=>typeof id!=="string"||!id.trim()||id.length>128)||new Set(ids).size!==ids.length)throw new Error("The saved action allowlist contains invalid or duplicate IDs.");
- return JSON.stringify({action_allowlist_json:result.settings.action_allowlist_json,action_cooldown_seconds:result.settings.action_cooldown_seconds});
+ return JSON.stringify({action_allowlist_json:JSON.stringify(ids),action_cooldown_seconds:result.settings.action_cooldown_seconds});
 }
 $("action-settings-save").onclick=async()=>{
  if(actionSettingsSaveBusy||savedActionSettings===null||currentActionSettings()===savedActionSettings)return;
@@ -1273,6 +1273,7 @@ $("action-settings-save").onclick=async()=>{
  const serializedAllowlist=JSON.stringify(allowlist);
  if(!Array.isArray(allowlist)||allowlist.length>100||serializedAllowlist.length>4000||allowlist.some(id=>typeof id!=="string"||!id||id.length>128)||new Set(allowlist).size!==allowlist.length){updateActionSettingsSaveState("The action allowlist must be a unique list of up to 100 exact, non-empty action IDs (128 characters maximum each; 4000 characters total).");return}
  if(!Number.isInteger(snapshot.action_cooldown_seconds)||snapshot.action_cooldown_seconds<1||snapshot.action_cooldown_seconds>3600){updateActionSettingsSaveState("Action cooldown must be a whole number from 1 to 3600 seconds.");return}
+ const submittedSnapshot=JSON.stringify({action_allowlist_json:serializedAllowlist,action_cooldown_seconds:snapshot.action_cooldown_seconds});
  actionSettingsSaveBusy=true;updateActionSettingsSaveState("Saving action allowlist and cooldown settings…");
  let saveError=null,saveRequestSubmitted=false;
  try{
@@ -1283,7 +1284,7 @@ $("action-settings-save").onclick=async()=>{
   saveRequestSubmitted=true;
   const result=await request;
   if(!result||result.saved!==true||!result.settings||!Object.entries(changes).every(([key,value])=>result.settings[key]===value))throw new Error("The server did not confirm the submitted action allowlist and cooldown values.");
-  acceptActionSettings(submitted);
+  acceptActionSettings(submittedSnapshot);
   $("action-result").textContent="Action allowlist and cooldown settings saved. The global switch remains off unless explicitly enabled.";announceStatus("action-status","Action allowlist and cooldown settings saved. The global switch remains off unless explicitly enabled.");
  }catch(error){
   saveRequestSubmitted=saveRequestSubmitted||error.requestSubmitted===true;
@@ -1293,7 +1294,7 @@ $("action-settings-save").onclick=async()=>{
   }else{
    try{
     const canonical=await readBackActionSettings();savedActionSettings=canonical;
-    const matches=canonical===submitted;
+    const matches=canonical===submittedSnapshot;
     saveError=error.status===409?"The action safety settings changed in another editor. This stale save was rejected; canonical settings were refreshed and your current draft was preserved. Review before retrying.":matches?"Save response was uncertain, but canonical read-back confirms the submitted action allowlist and cooldown are saved.": "Save response was uncertain. Canonical read-back found different saved action settings; your current editor draft was preserved. Review before retrying.";
     $("action-result").textContent=saveError;announceStatus("action-status",saveError);
    }catch(readError){
