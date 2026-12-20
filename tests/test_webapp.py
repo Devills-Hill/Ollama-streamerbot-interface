@@ -1238,7 +1238,8 @@ class WebRuntimeControlTests(unittest.TestCase):
                     self.assertEqual(json.loads(response.read())["reply"], "A silly reply")
                 self.assertEqual(webapp.read_viewer_memory(), {})
         runtime.generate_command_reply.assert_called_once_with(
-            "ExampleUser their pp measures out at 18 cm long make a joke!", viewer_id=None,
+            "ExampleUser their pp measures out at 18 cm long make a joke!", display="ExampleUser",
+            viewer_id=None, command_context={"type": "pp_rng_joke", "measurement": 18},
         )
 
     def test_command_reply_records_invoking_viewers_generated_stat_and_passes_viewer_id(self):
@@ -1273,7 +1274,8 @@ class WebRuntimeControlTests(unittest.TestCase):
                     [18],
                 )
         runtime.generate_command_reply.assert_called_once_with(
-            "Viewer asks for a joke", viewer_id="123456",
+            "Viewer asks for a joke", display="Streamer.bot command",
+            viewer_id="123456", command_context={"type": "pp_rng_joke", "measurement": 18},
         )
 
     def test_offline_command_reply_does_not_persist_viewer_rng_stat(self):
@@ -1303,7 +1305,8 @@ class WebRuntimeControlTests(unittest.TestCase):
             self.assertTrue(payload["offline_mode"])
         record_measurement.assert_not_called()
         runtime.generate_command_reply.assert_called_once_with(
-            "Viewer asks for a joke", viewer_id="123456",
+            "Viewer asks for a joke", display="Streamer.bot command",
+            viewer_id="123456", command_context={"type": "pp_rng_joke", "measurement": 18},
         )
 
     def test_authenticated_stop_endpoint_stops_existing_runtime(self):
@@ -1433,6 +1436,11 @@ class WebViewerMemoryTests(unittest.TestCase):
                 webapp.update_viewer_memory({
                     "user_id": "123456",
                     "record": {"preferred_name": "Viewer", "interests": ["robots"]},
+                    "expected_record": {
+                        "pp_measurements": [17],
+                        "relationship_context": ["long-time community regular"],
+                        "shared_moments": ["helped test the bot"],
+                    },
                 })
                 saved = webapp.read_viewer_memory()["123456"]
                 self.assertEqual(saved["pp_measurements"], [17])
@@ -1455,6 +1463,7 @@ class WebViewerMemoryTests(unittest.TestCase):
                         "interests": ["astronomy", "robotics"],
                         "community_jokes": [],
                     },
+                    "expected_record": {},
                 })
                 saved = webapp.read_viewer_memory()["123456"]
                 self.assertIn("I love astronomy.", saved["fact_provenance"][0]["source_message"])
@@ -1479,6 +1488,7 @@ class WebViewerMemoryTests(unittest.TestCase):
                     webapp.update_viewer_memory({
                         "user_id": "123456",
                         "record": {"preferred_name": 123, "interests": []},
+                        "expected_record": {},
                     })
                 self.assertEqual(webapp.read_viewer_memory(), {})
 
