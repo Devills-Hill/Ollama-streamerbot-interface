@@ -1093,8 +1093,9 @@ $("save-character-guidance").onclick=async()=>{
  let requestSubmitted=false;
  try{
   if(savedCharacterGuidance===null)throw new Error("The saved character-guidance baseline is unavailable. Refresh settings before saving.");
-  const result=await api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes:{custom_instructions:submitted},reset_keys:[],expected_values:{custom_instructions:{is_set:savedCharacterGuidanceIsSet,value:savedCharacterGuidanceIsSet?savedCharacterGuidance:null}}})});
+  const request=api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes:{custom_instructions:submitted},reset_keys:[],expected_values:{custom_instructions:{is_set:savedCharacterGuidanceIsSet,value:savedCharacterGuidanceIsSet?savedCharacterGuidance:null}}})});
   requestSubmitted=true;
+  const result=await request;
   if(!result||result.saved!==true||!Array.isArray(result.changed_keys)||JSON.stringify([...result.changed_keys].sort())!==JSON.stringify(["custom_instructions"]))throw new Error("The server did not confirm that only the submitted character-guidance setting was saved.");
   savedCharacterGuidance=submitted;savedCharacterGuidanceIsSet=true;
   $("character-guidance-status").textContent=$("custom-instructions").value===submitted?"Character guidance saved.":"Submitted guidance saved; newer edits remain unsaved.";
@@ -1127,8 +1128,9 @@ $("save-viewer-retention").onclick=async()=>{
  let requestSubmitted=false;
  try{
   if(savedViewerRetention===null)throw new Error("The saved viewer-retention baseline is unavailable. Refresh settings before saving.");
-  const result=await api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes:{viewer_memory_retention_days:submitted},reset_keys:[],expected_values:{viewer_memory_retention_days:{is_set:savedViewerRetentionIsSet,value:savedViewerRetentionIsSet?savedViewerRetention:null}}})});
+  const request=api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes:{viewer_memory_retention_days:submitted},reset_keys:[],expected_values:{viewer_memory_retention_days:{is_set:savedViewerRetentionIsSet,value:savedViewerRetentionIsSet?savedViewerRetention:null}}})});
   requestSubmitted=true;
+  const result=await request;
   if(!result||result.saved!==true||!Array.isArray(result.changed_keys)||JSON.stringify([...result.changed_keys].sort())!==JSON.stringify(["viewer_memory_retention_days"]))throw new Error("The server did not confirm that only the submitted viewer-retention setting was saved.");
   savedViewerRetention=submitted;savedViewerRetentionIsSet=true;
   $("viewer-retention-status").textContent=Number($("viewer-memory-retention").value)===submitted?"Viewer retention policy saved.":"Submitted policy saved; newer edits remain unsaved.";
@@ -2411,8 +2413,9 @@ $("advanced-settings-save").onclick=async()=>{
  announceStatus("advanced-settings-status","Saving settings… Editing is paused until the save is confirmed.");
  let requestSubmitted=false,saveConfirmed=false;
  try{
-  const result=await api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes,reset_keys,expected_values})});
+  const request=api("/api/v1/settings/bulk",{method:"POST",body:JSON.stringify({changes,reset_keys,expected_values})});
   requestSubmitted=true;
+  const result=await request;
   const expectedChanged=Object.keys(changes).sort(),expectedReset=[...reset_keys].sort();
   if(!result||result.saved!==true||!Array.isArray(result.changed_keys)||!Array.isArray(result.reset_keys)||!Array.isArray(result.restart_required)||JSON.stringify([...result.changed_keys].sort())!==JSON.stringify(expectedChanged)||JSON.stringify([...result.reset_keys].sort())!==JSON.stringify(expectedReset))throw new Error("The server did not confirm the exact settings and resets submitted.");
   saveConfirmed=true;
@@ -3173,15 +3176,17 @@ $("character-profile-save").onclick=async()=>{
  button.dataset.saving="true";updateCharacterProfileEditState();
  let requestSubmitted=false,activeSaved=false;
  try{
-  const result=await api("/api/v1/character/profile",{method:"POST",body:JSON.stringify({profile,expected_profile:expectedProfile})});
+  const request=api("/api/v1/character/profile",{method:"POST",body:JSON.stringify({profile,expected_profile:expectedProfile})});
   requestSubmitted=true;
+  const result=await request;
   if(!result||!Array.isArray(result.versions))throw new Error("The server response did not confirm the saved profile version history.");
   activeSaved=true;savedCharacterProfile=submittedSnapshot;
   if(selectedCharacterId){
    let libraryUpdateSubmitted=false;
    try{
-    await api("/api/v1/character/profiles",{method:"POST",body:JSON.stringify({action:"save",character_id:selectedCharacterId,profile,expected_updated_at:expectedCharacterRevision})});
+    const libraryUpdateRequest=api("/api/v1/character/profiles",{method:"POST",body:JSON.stringify({action:"save",character_id:selectedCharacterId,profile,expected_updated_at:expectedCharacterRevision})});
     libraryUpdateSubmitted=true;
+    await libraryUpdateRequest;
     const refreshed=await refreshNamedCharacters(selectedCharacterId);
     if(!refreshed){announceStatus("character-profile-status","Active character profile was saved, but saved library entry "+selectedCharacterId+" could not be refreshed. Inspect the library before retrying its update.");return}
    }catch(error){
@@ -3536,8 +3541,9 @@ async function runSetupMutation(action){
  setupMutationBusy=true;renderSetupOperationState();
  let requestSubmitted=false,confirmed=false;
  try{
-  const result=await api("/api/v1/setup",{method:"POST",body:JSON.stringify({action,confirmation})});
+  const request=api("/api/v1/setup",{method:"POST",body:JSON.stringify({action,confirmation})});
   requestSubmitted=true;
+  const result=await request;
   if(!result||typeof result.completed!=="boolean"||result.completed!==(action==="complete"))throw new Error("The server did not confirm the requested setup state.");
   confirmed=true;
   const refreshed=await refreshSetup({afterMutation:true});
@@ -4100,8 +4106,9 @@ $("permissions-save").onclick=async()=>{
    stream_memory_enabled:savedPermissionValues["permission-stream-memory"]
   };
   if(Object.values(expectedPermissions).some(value=>typeof value!=="boolean"))throw new Error("Refresh permissions before saving because the saved baseline is unavailable.");
-  const result=await api("/api/v1/permissions/save",{method:"POST",body:JSON.stringify({permissions:payload,expected_permissions:expectedPermissions})});
+  const request=api("/api/v1/permissions/save",{method:"POST",body:JSON.stringify({permissions:payload,expected_permissions:expectedPermissions})});
   requestSubmitted=true;
+  const result=await request;
   if(!result||result.saved!==true||!result.settings||!Object.entries(payload).every(([key,value])=>result.settings[key]===value))throw new Error("The server did not confirm every submitted permission setting.");
   savedPermissionValues=submitted;
   updatePermissionEditState("Permission changes saved and confirmed for all six switches. The permissions summary remains at its last refresh; use Refresh permissions when you want to reload the broader effective-permission view.");
