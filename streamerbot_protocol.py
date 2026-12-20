@@ -92,6 +92,9 @@ def _validate_bounded_json(value: Any) -> None:
             raise ValueError("Streamer.bot discovery response contains an unsupported value.")
 
 
+NORMALIZED_EVENT_CONTRACT_VERSION = 1
+
+
 @dataclass(frozen=True)
 class NormalizedEvent:
     """Consistent representation of a Streamer.bot event envelope."""
