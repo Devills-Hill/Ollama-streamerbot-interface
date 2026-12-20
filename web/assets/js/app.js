@@ -4526,7 +4526,7 @@ function backupScheduleSummary(schedule){
   :"Disabled · no automatic backups will run"+(schedule.last_run_at?" · last run: "+new Date(schedule.last_run_at).toLocaleString():"");
 }
 async function refreshBackupSchedule({discard=false}={}){
- if(backupScheduleLoading||backupScheduleSaving)return;
+ if(backupScheduleLoading||backupScheduleSaving||backupScheduleConfirmingRefresh)return false;
  const requestId=++backupScheduleRefreshRequest;
  const before=JSON.stringify(readBackupScheduleEditor());
  const baselineBefore=JSON.stringify(backupScheduleBaseline);
