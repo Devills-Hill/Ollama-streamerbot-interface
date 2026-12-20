@@ -176,14 +176,16 @@ $("model-parameters-save").onclick=async()=>{
  modelParametersSaving=true;renderModelParameterEditState();
  let requestSubmitted=false;
  try{
-  const result=await api("/api/v1/models/parameters",{method:"POST",body:JSON.stringify({model:submittedModel,parameters:params,expected_parameters:modelParametersBaseline})});
+  const request=api("/api/v1/models/parameters",{method:"POST",body:JSON.stringify({model:submittedModel,parameters:params,expected_parameters:modelParametersBaseline})});
+  requestSubmitted=true;
+  const result=await request;
   const saved=validateModelParameterSnapshot(result,submittedModel);
   if(JSON.stringify(saved)!==submitted)throw new Error("The save response did not match the submitted override values.");
   modelParametersBaseline=saved;modelParametersModel=result.model||null;
   if(submitted!==JSON.stringify(readModelParameterEditor())){renderModelParameterEditState("Save completed for the submitted values. Newer edits made during the save remain unsaved.");return}
   renderModelParameterEditState("Saved "+Object.keys(saved).length+" model override(s) for "+result.model+". Blank fields inherit global settings.");
  }catch(error){
-  requestSubmitted=error.requestSubmitted===true;
+  requestSubmitted=requestSubmitted||error.requestSubmitted===true;
   if(error.status===409){await reconcileModelParameterConflict(submittedModel,"save");return}
   if(!requestSubmitted){renderModelParameterEditState("Model override save was not submitted: "+error.message);return}
   try{
@@ -210,7 +212,9 @@ $("model-parameters-reset").onclick=async()=>{
  modelParametersSaving=true;renderModelParameterEditState();
  let requestSubmitted=false;
  try{
-  const result=await api("/api/v1/models/parameters",{method:"POST",body:JSON.stringify({model:submittedModel,parameters:{},expected_parameters:modelParametersBaseline})});
+  const request=api("/api/v1/models/parameters",{method:"POST",body:JSON.stringify({model:submittedModel,parameters:{},expected_parameters:modelParametersBaseline})});
+  requestSubmitted=true;
+  const result=await request;
   const saved=validateModelParameterSnapshot(result,submittedModel);
   if(Object.keys(saved).length)throw new Error("The server response still contains model-specific overrides.");
   modelParametersBaseline={};modelParametersModel=result.model||null;
@@ -336,7 +340,9 @@ async function removeModel(path,confirmation){
  try{
   let requestSubmitted=false,removeConfirmed=false;
   try{
-   const result=await api("/api/v1/models/remove",{method:"POST",body:JSON.stringify({path,confirmation})});
+   const request=api("/api/v1/models/remove",{method:"POST",body:JSON.stringify({path,confirmation})});
+   requestSubmitted=true;
+   const result=await request;
    if(!result||result.removed!==true||result.path!==path)throw new Error("The server did not confirm removal of the exact selected model path.");
    removeConfirmed=true;
    announceStatus("model-selection-status","Removed "+path+". Refreshing the downloaded model inventory…");
@@ -369,7 +375,9 @@ async function setActiveModel(){
  modelSelectionSaving=true;renderModelSelectionBusy();
  let requestSubmitted=false,selectionConfirmed=false;
  try{
-  const result=await api("/api/v1/models/select",{method:"POST",body:JSON.stringify({path:submittedPath,expected_selection:modelSelectionBaseline})});
+  const request=api("/api/v1/models/select",{method:"POST",body:JSON.stringify({path:submittedPath,expected_selection:modelSelectionBaseline})});
+  requestSubmitted=true;
+  const result=await request;
   if(!result||((result.selection||"")!==submittedPath))throw new Error("The server response did not confirm the requested model selection.");
   selectionConfirmed=true;modelSelectionBaseline=submittedPath;
   announceStatus("model-selection-status",result.selection?"Selected for next startup: "+result.selection+"\nRun bash docker-up.sh to load it. The current model is not interrupted.":"Selection cleared. The next startup will use MODEL_FILE from .env.");
