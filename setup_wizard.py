@@ -80,7 +80,18 @@ def build_setup_overview(
     except (TypeError, ValueError):
         events = {}
     selected_events = sum(len(items) for items in events.values() if isinstance(items, list)) if isinstance(events, dict) else 0
+    llama = llama if isinstance(llama, dict) else {}
     model_ready = llama.get("connected") is True
+    if model_ready:
+        model_detail = "A model is loaded and ready."
+    elif llama.get("state") == "loading":
+        model_detail = "llama.cpp is reachable and loading model weights. Wait for its health check to report ready."
+    elif llama.get("reachable") is True:
+        model_detail = "llama.cpp is reachable but has not confirmed a loaded model. Select a GGUF model in Model Management and retry."
+    elif llama.get("state") == "checking":
+        model_detail = "The llama.cpp health check timed out. Check that the local inference service is responsive, then refresh preflight."
+    else:
+        model_detail = "The local inference service is not ready. Check its status and selected GGUF model in Model Management, then refresh preflight."
     streamerbot = streamerbot if isinstance(streamerbot, dict) else {}
     streamerbot_tcp_ready = streamerbot.get("connected") is True
     streamerbot_ready = runtime.get("connected") is True
@@ -109,7 +120,7 @@ def build_setup_overview(
          "state": "ready" if gpu_info.get("available") else "optional",
          "detail": hardware_detail, "tab": "system", "required": False},
         {"id": "inference", "title": "Local inference and model", "state": "ready" if model_ready else "attention",
-         "detail": "A model is loaded and ready." if model_ready else "Select a GGUF model and wait for llama.cpp readiness.",
+         "detail": model_detail,
          "tab": "models", "required": True},
         {"id": "character", "title": "Companion identity", "state": "ready" if character_ready else "attention",
          "detail": "Character preset and owner guidance are available." if character_ready else "Review the Personality tab and character guidance.",
