@@ -1,4 +1,7 @@
 ## December 20, 2026
+- Added single-flight protection to saved-profile inventory refresh. Concurrent programmatic refresh requests are now rejected while the current refresh or its discard-confirmation phase is active, avoiding duplicate reads and stale-generation supersession. Advanced app.js cache key to `20261220-178`. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
+## December 20, 2026
 - Closed a saved-profile refresh interaction gap: profile name and JSON fields now disable for the entire asynchronous profile-list refresh, matching the existing disabled state of selection and action controls. This prevents edits racing inventory reconciliation. Existing draft-preservation and stale-response guards remain intact. Advanced app.js cache key to `20261220-177`. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
 
 ## December 20, 2026
