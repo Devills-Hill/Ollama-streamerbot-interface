@@ -232,8 +232,8 @@ def build_setup_overview(
          "state": "ready" if model_ready else "optional",
          "detail": "A synthetic OBS scene-change reaction can be previewed locally without sending an event to Streamer.bot, writing viewer history or changing live stream state.",
          "tab": "system", "required": False},
-        {"id": "offline", "title": "Offline safety preview", "state": "ready" if settings.get("offline_mode") else "optional",
-         "detail": "Offline Test Mode is enabled; outbound chat/actions are suppressed." if settings.get("offline_mode") else "Recommended before going live; enable Offline Test Mode to preview events safely.",
+        {"id": "offline", "title": "Offline safety preview", "state": "ready" if settings.get("offline_mode") is True else "optional",
+         "detail": "Offline Test Mode is enabled; outbound chat/actions are suppressed." if settings.get("offline_mode") is True else "Recommended before going live; enable Offline Test Mode to preview events safely.",
          "tab": "system", "required": False},
     ]
     required_ready = all(step["state"] == "ready" for step in steps if step["required"])
