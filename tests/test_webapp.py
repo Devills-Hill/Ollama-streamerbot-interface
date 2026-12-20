@@ -1573,6 +1573,9 @@ class WebBackupCentreTests(unittest.TestCase):
 
     def test_backup_inventory_requires_authentication(self):
         base = self._server()
+        auth_mode = patch.object(webapp, "WEB_AUTH_MODE", "token")
+        auth_mode.start()
+        self.addCleanup(auth_mode.stop)
         with self.assertRaises(urllib.error.HTTPError) as caught:
             urllib.request.urlopen(base + "/api/v1/backups", timeout=2)
         self.assertEqual(caught.exception.code, 401)
@@ -1609,6 +1612,9 @@ class WebBackupCentreTests(unittest.TestCase):
 
     def test_emergency_stop_requires_authentication_and_typed_confirmation(self):
         base = self._server()
+        auth_mode = patch.object(webapp, "WEB_AUTH_MODE", "token")
+        auth_mode.start()
+        self.addCleanup(auth_mode.stop)
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             with patch.object(webapp, "DATA_DIR", root), patch.object(webapp, "append_audit_event"):
