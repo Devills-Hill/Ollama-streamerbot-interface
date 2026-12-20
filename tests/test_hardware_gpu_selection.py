@@ -1,5 +1,6 @@
 """Regression tests for the current host GPU inventory and selection contract."""
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -57,6 +58,42 @@ class HardwareGPUSelectionTests(unittest.TestCase):
                     [{"uuid": "GPU-aaaa-1111", "name": "Valid",
                       "memory_mb": 8192, "memory_free_mb": 7000}],
                 )
+
+    def test_inventory_fifo_is_rejected_without_blocking(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "gpu-inventory.json"
+            os.mkfifo(path)
+            with patch.dict("os.environ", {"HOST_GPU_TELEMETRY_FILE": str(Path(directory) / "missing.json")}):
+                self.assertEqual(detect_host_gpus(path), [])
+
+    def test_inventory_symlink_is_not_followed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            external = root / "external.json"
+            external.write_text(json.dumps({"gpus": [{
+                "uuid": "GPU-aaaa-1111", "name": "External",
+                "memory_total_mb": 8192, "memory_free_mb": 7000,
+            }]}), encoding="utf-8")
+            link = root / "gpu-inventory.json"
+            link.symlink_to(external)
+            with patch.dict("os.environ", {"HOST_GPU_TELEMETRY_FILE": str(root / "missing.json")}):
+                self.assertEqual(detect_host_gpus(link), [])
+
+    def test_inventory_json_size_is_bounded(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "gpu-inventory.json"
+            path.write_text(" " * (1_048_577), encoding="utf-8")
+            with patch.dict("os.environ", {"HOST_GPU_TELEMETRY_FILE": str(Path(directory) / "missing.json")}):
+                self.assertEqual(detect_host_gpus(path), [])
+
+    def test_telemetry_fifo_is_rejected_without_blocking(self):
+        with tempfile.TemporaryDirectory() as directory:
+            inventory = Path(directory) / "gpu-inventory.json"
+            inventory.write_text(json.dumps({"gpus": []}), encoding="utf-8")
+            telemetry = Path(directory) / "gpu-telemetry.json"
+            os.mkfifo(telemetry)
+            with patch.dict("os.environ", {"HOST_GPU_TELEMETRY_FILE": str(telemetry)}):
+                self.assertEqual(detect_host_gpus(inventory), [])
 
     def test_gpu_selection_accepts_one_or_multiple_detected_devices(self):
         hardware = self._hardware()
