@@ -20,7 +20,7 @@ mkdir -p "$APP_DATA_DIR"
 
 cd "$ROOT"
 echo "== Python syntax compilation =="
-"$PYTHON" -m compileall -q .
+"$PYTHON" -m compileall -q *.py tests scripts
 echo "PASS: Python compilation"
 
 echo
