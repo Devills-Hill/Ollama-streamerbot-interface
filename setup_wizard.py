@@ -145,12 +145,24 @@ def build_setup_overview(
         ))
     except OSError:
         existing = True
-    events = {}
+    selected_events = 0
     try:
         events = json.loads(settings.get("event_response_events_json", "{}"))
+        if isinstance(events, dict) and len(events) <= 64:
+            for source, items in events.items():
+                if (
+                    not isinstance(source, str) or not source.strip() or len(source) > 64
+                    or not isinstance(items, list) or len(items) > 256
+                ):
+                    continue
+                valid_names = {
+                    name.strip().casefold()
+                    for name in items
+                    if isinstance(name, str) and name.strip() and len(name) <= 128
+                }
+                selected_events += len(valid_names)
     except (TypeError, ValueError):
-        events = {}
-    selected_events = sum(len(items) for items in events.values() if isinstance(items, list)) if isinstance(events, dict) else 0
+        pass
     llama = llama if isinstance(llama, dict) else {}
     model_ready = llama.get("connected") is True
     if model_ready:
@@ -208,7 +220,7 @@ def build_setup_overview(
         {"id": "obs", "title": "OBS WebSocket connection", "state": "ready" if obs_connected else ("attention" if obs_configured else "optional"),
          "detail": "OBS WebSocket is reachable; stream status was read without changing OBS state." if obs_connected else ("OBS host and port are configured, but the WebSocket check failed. Open Connections and use Test connection to review the endpoint and password." if obs_configured else "Optional; configure the OBS WebSocket host and port if you want OBS stream-state integration."),
          "tab": "streamerbot", "required": False},
-        {"id": "events", "title": "Event reactions", "state": "ready" if settings.get("event_reactions_enabled") and selected_events else "optional",
+        {"id": "events", "title": "Event reactions", "state": "ready" if settings.get("event_reactions_enabled") is True and selected_events else "optional",
          "detail": f"{selected_events} response event(s) selected." if selected_events else "Optional; choose event subscriptions and response events if desired.",
          "tab": "streamerbot", "required": False},
         {"id": "memory", "title": "Viewer memory and continuity", "state": "ready" if settings.get("viewer_memory_enabled") or settings.get("stream_memory_enabled") else "optional",
