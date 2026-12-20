@@ -125,13 +125,43 @@ def _history_dir(data_dir: Path) -> Path:
     return path
 
 
-def read_character_profile(data_dir: Path) -> dict:
-    path = _profile_path(data_dir)
-    if path.is_symlink():
-        raise ValueError("Character profile must not be a symbolic link.")
+def _read_json_at(directory_fd: int, filename: str, *, missing_ok: bool = False) -> dict | None:
+    if filename in {"", ".", ".."} or "/" in filename or "\\\\" in filename:
+        raise ValueError("Character profile filename is invalid.")
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
     try:
-        stored = json.loads(path.read_text(encoding="utf-8"))
+        file_fd = os.open(filename, flags, dir_fd=directory_fd)
     except FileNotFoundError:
+        if missing_ok:
+            return None
+        raise
+    try:
+        if not stat.S_ISREG(os.fstat(file_fd).st_mode):
+            raise ValueError("Character profile storage entries must be regular files.")
+        with os.fdopen(file_fd, "r", encoding="utf-8") as handle:
+            file_fd = -1
+            return json.load(handle)
+    finally:
+        if file_fd >= 0:
+            os.close(file_fd)
+
+
+def _open_directory(path: Path) -> int:
+    flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
+    directory_fd = os.open(path, flags)
+    if not stat.S_ISDIR(os.fstat(directory_fd).st_mode):
+        os.close(directory_fd)
+        raise ValueError("Character profile storage path must be a directory.")
+    return directory_fd
+
+
+def read_character_profile(data_dir: Path) -> dict:
+    directory_fd = _open_directory(Path(data_dir))
+    try:
+        stored = _read_json_at(directory_fd, "character-profile.json", missing_ok=True)
+    finally:
+        os.close(directory_fd)
+    if stored is None:
         return default_character_profile()
     if not isinstance(stored, dict) or type(stored.get("schema_version")) is not int or stored.get("schema_version") != 1:
         raise ValueError("Character profile is invalid or unsupported.")
@@ -139,58 +169,81 @@ def read_character_profile(data_dir: Path) -> dict:
 
 
 def list_character_profile_versions(data_dir: Path) -> list[dict]:
-    directory = _history_dir(data_dir)
+    directory_fd = _open_directory(_history_dir(data_dir))
     versions = []
-    for path in sorted(directory.glob("*.json"), reverse=True):
-        if path.is_symlink() or not re.fullmatch(r"[0-9]{8}T[0-9]{6}Z-[a-f0-9]{6}\.json", path.name):
-            continue
-        try:
-            payload = json.loads(path.read_text(encoding="utf-8"))
-            if (
-                not isinstance(payload, dict)
-                or type(payload.get("schema_version")) is not int
-                or payload["schema_version"] != 1
-            ):
+    try:
+        names = sorted(os.listdir(directory_fd), reverse=True)
+        for filename in names:
+            if not re.fullmatch(r"[0-9]{8}T[0-9]{6}Z-[a-f0-9]{6}\\.json", filename):
                 continue
-            created_at = payload.get("created_at")
-            if not isinstance(created_at, str):
+            try:
+                payload = _read_json_at(directory_fd, filename)
+                if (
+                    not isinstance(payload, dict)
+                    or type(payload.get("schema_version")) is not int
+                    or payload["schema_version"] != 1
+                ):
+                    continue
+                created_at = payload.get("created_at")
+                if not isinstance(created_at, str):
+                    continue
+                created = datetime.fromisoformat(created_at)
+                if (
+                    created.tzinfo is None
+                    or created.utcoffset() != timezone.utc.utcoffset(created)
+                    or created.isoformat(timespec="microseconds") != created_at
+                    or created.strftime("%Y%m%dT%H%M%SZ") != filename[:16]
+                ):
+                    continue
+                profile = validate_character_profile(payload.get("profile"))
+                versions.append({
+                    "id": filename[:-5], "created_at": created_at,
+                    "name": profile["name"], "description": profile["short_description"],
+                })
+            except (OSError, ValueError, TypeError, AttributeError, json.JSONDecodeError):
                 continue
-            created = datetime.fromisoformat(created_at)
-            if (
-                created.tzinfo is None
-                or created.utcoffset() != timezone.utc.utcoffset(created)
-                or created.isoformat(timespec="microseconds") != created_at
-                or created.strftime("%Y%m%dT%H%M%SZ") != path.stem[:16]
-            ):
-                continue
-            profile = validate_character_profile(payload.get("profile"))
-            versions.append({
-                "id": path.stem, "created_at": created_at,
-                "name": profile["name"], "description": profile["short_description"],
-            })
-        except (OSError, ValueError, TypeError, AttributeError, json.JSONDecodeError):
-            continue
-    return versions[-MAX_VERSIONS:]
+    finally:
+        os.close(directory_fd)
+    return versions[:MAX_VERSIONS]
 
 
 def _snapshot_current(data_dir: Path) -> None:
-    path = _profile_path(data_dir)
-    if not path.exists():
+    data_directory_fd = _open_directory(Path(data_dir))
+    try:
+        stored = _read_json_at(data_directory_fd, "character-profile.json", missing_ok=True)
+    finally:
+        os.close(data_directory_fd)
+    if stored is None:
         return
-    current = read_character_profile(data_dir)
-    directory = _history_dir(data_dir)
-    created_at = datetime.now(timezone.utc)
-    version_id = created_at.strftime("%Y%m%dT%H%M%SZ") + "-" + os.urandom(3).hex()
-    payload = {
-        "schema_version": 1,
-        "created_at": created_at.isoformat(timespec="microseconds"),
-        "profile": current,
-    }
-    _atomic_json(directory / f"{version_id}.json", payload)
-    versions = sorted(directory.glob("*.json"), reverse=True)
-    for old in versions[MAX_VERSIONS:]:
-        if not old.is_symlink() and old.is_file():
-            old.unlink()
+    if not isinstance(stored, dict) or type(stored.get("schema_version")) is not int or stored.get("schema_version") != 1:
+        raise ValueError("Character profile is invalid or unsupported.")
+    current = validate_character_profile(stored.get("profile"))
+    directory_fd = _open_directory(_history_dir(data_dir))
+    try:
+        created_at = datetime.now(timezone.utc)
+        version_id = created_at.strftime("%Y%m%dT%H%M%SZ") + "-" + os.urandom(3).hex()
+        payload = {
+            "schema_version": 1,
+            "created_at": created_at.isoformat(timespec="microseconds"),
+            "profile": current,
+        }
+        _atomic_json(_history_dir(data_dir) / f"{version_id}.json", payload)
+        versions = sorted(
+            name for name in os.listdir(directory_fd)
+            if re.fullmatch(r"[0-9]{8}T[0-9]{6}Z-[a-f0-9]{6}\\.json", name)
+        )
+        for old in versions[MAX_VERSIONS:]:
+            try:
+                entry_fd = os.open(old, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0), dir_fd=directory_fd)
+                try:
+                    if stat.S_ISREG(os.fstat(entry_fd).st_mode):
+                        os.unlink(old, dir_fd=directory_fd)
+                finally:
+                    os.close(entry_fd)
+            except FileNotFoundError:
+                continue
+    finally:
+        os.close(directory_fd)
 
 
 def save_character_profile(data_dir: Path, payload: object) -> dict:
@@ -210,10 +263,11 @@ def restore_character_profile_version(data_dir: Path, version_id: str, confirmat
         raise ValueError("Character profile version ID is invalid.")
     if confirmation != f"RESTORE CHARACTER VERSION {version_id}":
         raise PermissionError("Type the exact RESTORE CHARACTER VERSION <id> confirmation.")
-    path = _history_dir(data_dir) / f"{version_id}.json"
-    if path.is_symlink():
-        raise ValueError("Character profile version must not be a symbolic link.")
-    payload = json.loads(path.read_text(encoding="utf-8"))
+    directory_fd = _open_directory(_history_dir(data_dir))
+    try:
+        payload = _read_json_at(directory_fd, f"{version_id}.json")
+    finally:
+        os.close(directory_fd)
     if not isinstance(payload, dict) or type(payload.get("schema_version")) is not int or payload["schema_version"] != 1:
         raise ValueError("Character profile version is invalid or unsupported.")
     created_at = payload.get("created_at")
