@@ -487,6 +487,28 @@ class ModelManagerTests(unittest.TestCase):
             self.assertEqual(target.read_bytes(), b"existing-user-model")
             self.assertEqual(partial.read_bytes(), b"GGUF-verified-partial")
 
+    def test_partial_promotion_stays_in_pinned_parent_after_path_replacement(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "models"
+            moved = Path(directory) / "models-moved"
+            root.mkdir()
+            partial = root / ".model.gguf.test.part"
+            target = root / "model.gguf"
+            partial.write_bytes(b"GGUF-verified-partial")
+            original_link = os.link
+
+            def replace_parent_before_link(*args, **kwargs):
+                root.rename(moved)
+                root.mkdir()
+                return original_link(*args, **kwargs)
+
+            with patch("model_manager.os.link", side_effect=replace_parent_before_link):
+                _promote_partial_without_overwrite(partial, target)
+
+            self.assertEqual((moved / "model.gguf").read_bytes(), b"GGUF-verified-partial")
+            self.assertFalse((moved / partial.name).exists())
+            self.assertEqual(list(root.iterdir()), [])
+
     def test_download_rejects_mutable_or_abbreviated_revision(self):
         with tempfile.TemporaryDirectory() as directory:
             for revision in ("main", "bdc3d03"):
