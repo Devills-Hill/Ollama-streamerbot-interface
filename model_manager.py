@@ -794,16 +794,21 @@ def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
             total = range_total
         else:
             total = remaining if remaining is not None else expected_size
-        free = shutil.disk_usage(destination).free
-        if total is not None and max(0, total - offset) > free:
+        # Close the acquired response if preparation fails before streaming.
+        # Disk-usage inspection and retained-prefix hashing can both raise here.
+        try:
+            free = shutil.disk_usage(destination).free
+            if total is not None and max(0, total - offset) > free:
+                raise OSError(f"Not enough free disk space for the remaining {total - offset:,} bytes.")
+            received = offset
+            digest = hashlib.sha256()
+            if offset:
+                with _open_regular_file_readonly_fd(transaction_parent_fd, partial.name) as existing:
+                    for chunk in iter(lambda: existing.read(CHUNK_SIZE), b""):
+                        digest.update(chunk)
+        except Exception:
             response.close()
-            raise OSError(f"Not enough free disk space for the remaining {total - offset:,} bytes.")
-        received = offset
-        digest = hashlib.sha256()
-        if offset:
-            with _open_regular_file_readonly_fd(transaction_parent_fd, partial.name) as existing:
-                for chunk in iter(lambda: existing.read(CHUNK_SIZE), b""):
-                    digest.update(chunk)
+            raise
         try:
             with _open_regular_file_writable_fd(transaction_parent_fd, partial.name, append=bool(offset)) as handle:
                 for chunk in response.iter_content(chunk_size=CHUNK_SIZE):
