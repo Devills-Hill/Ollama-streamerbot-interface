@@ -1792,6 +1792,49 @@ class HeadlessRuntimeTests(unittest.TestCase):
             self.assertEqual(runtime.connection.request.call_count, 1)
 
 
+    def test_event_reaction_dispatch_requires_master_on_and_react_permissions(self):
+        base = {
+            "offline_mode": False,
+            "event_reactions_enabled": True,
+            "stream_events_json": '{"Twitch":["Follow"]}',
+            "event_response_events_json": '{"Twitch":["Follow"]}',
+        }
+        denied_settings = [
+            ({**base, "event_reactions_enabled": False}, "master event-reactions permission"),
+            ({**base, "stream_events_json": '{"Twitch":["Raid"]}'}, "listening is disabled under On"),
+            ({**base, "event_response_events_json": '{"Twitch":["Raid"]}'}, "not enabled under React"),
+        ]
+        for settings, expected_log in denied_settings:
+            with self.subTest(expected_log=expected_log):
+                runtime = self.make_runtime()
+                runtime.settings_provider = lambda settings=settings: settings
+                runtime.connection = Mock()
+                runtime.connected.set()
+                runtime.stream_live.set()
+                with patch.object(runtime, "_generate_event_reaction") as generate:
+                    runtime._maybe_react_to_event("Twitch", "Follow", runtime.session_generation, {})
+                generate.assert_not_called()
+                self.assertTrue(any(expected_log in line for line in runtime.snapshot()["recent_logs"]))
+
+    def test_event_reaction_dispatch_requires_connection_and_live_gate(self):
+        settings = {
+            "event_reactions_enabled": True,
+            "stream_events_json": '{"Twitch":["Follow"]}',
+            "event_response_events_json": '{"Twitch":["Follow"]}',
+        }
+        runtime = self.make_runtime()
+        runtime.settings_provider = lambda: settings
+        runtime.connection = Mock()
+        with patch.object(runtime, "_generate_event_reaction") as generate:
+            runtime._maybe_react_to_event("Twitch", "Follow", runtime.session_generation, {})
+            runtime.connected.set()
+            runtime._maybe_react_to_event("Twitch", "Follow", runtime.session_generation, {})
+        generate.assert_not_called()
+        logs = runtime.snapshot()["recent_logs"]
+        self.assertTrue(any("Streamer.bot is disconnected" in line for line in logs))
+        self.assertTrue(any("runtime live-output gate is closed" in line for line in logs))
+
+
 if __name__ == "__main__":
     unittest.main()
 
