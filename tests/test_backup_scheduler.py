@@ -84,6 +84,37 @@ class BackupSchedulerTests(unittest.TestCase):
             self.assertTrue((root / "backups" / "operator-notes.txt").exists())
 
 
+    def test_retention_directory_descriptor_is_close_on_exec(self):
+        from unittest.mock import patch
+        import backup_scheduler
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "settings.json").write_text("{}", encoding="utf-8")
+            schedule = save_backup_schedule(root, {
+                "enabled": True, "interval_hours": 6, "retention_count": 1,
+            })
+            from backup_manager import create_backup
+            for index in range(2):
+                (root / "settings.json").write_text(str(index), encoding="utf-8")
+                create_backup(root)
+            due = datetime.fromisoformat(schedule["last_run_at"]) + timedelta(hours=6)
+            real_open = backup_scheduler.os.open
+            observed = []
+
+            def checked_open(path, flags, *args, **kwargs):
+                if Path(path) == root / "backups":
+                    observed.append(flags)
+                return real_open(path, flags, *args, **kwargs)
+
+            with patch.object(backup_scheduler.os, "open", side_effect=checked_open):
+                result = run_scheduled_backup_if_due(root, now=due)
+
+            self.assertTrue(result["ran"])
+            self.assertEqual(len(observed), 1)
+            self.assertTrue(observed[0] & getattr(__import__("os"), "O_CLOEXEC", 0))
+
+
     def test_schedule_save_cannot_overwrite_running_backup_completion(self):
         import threading
         from unittest.mock import patch
