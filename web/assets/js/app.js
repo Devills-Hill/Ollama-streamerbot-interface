@@ -1,5 +1,5 @@
 
-let accessToken="";let lanAccess=false;const hasDashboardSession=()=>Boolean(accessToken)||lanAccess;let configurationOverview=null;let configurationOverviewRefreshRequest=0;let lastAnalyticsReport=null;let runtimePoll=null;let gpuTelemetryPoll=null;let gpuTelemetryRefreshInFlight=false;let dashboardRefreshInFlight=false;let lastCapabilityStatus="";
+let accessToken="";let lanAccess=false;const hasDashboardSession=()=>Boolean(accessToken)||lanAccess;let configurationOverview=null;let configurationOverviewRefreshRequest=0;let configurationOverviewRefreshInFlight=false;let lastAnalyticsReport=null;let runtimePoll=null;let gpuTelemetryPoll=null;let gpuTelemetryRefreshInFlight=false;let dashboardRefreshInFlight=false;let lastCapabilityStatus="";
 const $=id=>document.getElementById(id);
 const CONFIGURATION_MODE_KEY="localcast-config-mode";
 function applyConfigurationMode(mode,{persist=true}={}){
@@ -2331,6 +2331,8 @@ function renderConfigurationOverview(){
  [["All settings","system-complete-supported-settings-inventory"],["Hardware & inference","system-hardware-and-inference-settings"],["Profiles","system-configuration-profiles"],["Import & export","system-configuration-import-and-export"]].forEach(([label,target])=>{const button=el("button","configuration-overview-link",label);button.type="button";button.onclick=()=>activateWorkspacePanel(target);links.append(button)});workspaces.append(links);grid.append(workspaces);root.append(grid);container.replaceChildren(root);
 }
 async function refreshConfigurationOverview(){
+ if(configurationOverviewRefreshInFlight)return false;
+ configurationOverviewRefreshInFlight=true;
  const panel=$("system-configuration-overview"),button=$("configuration-overview-refresh");
  const requestId=++configurationOverviewRefreshRequest;
  panel?.setAttribute("aria-busy","true");if(button)button.disabled=true;
@@ -2359,6 +2361,7 @@ async function refreshConfigurationOverview(){
   announceStatus("configuration-overview-status","Could not load configuration overview: "+error.message+" The previous overview remains displayed.");return false;
  }finally{
   if(requestId===configurationOverviewRefreshRequest){panel?.setAttribute("aria-busy","false");if(button)button.disabled=false}
+  configurationOverviewRefreshInFlight=false;
  }
 }
 $("configuration-overview-refresh").onclick=refreshConfigurationOverview;
