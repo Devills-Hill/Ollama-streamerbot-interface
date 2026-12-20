@@ -277,7 +277,11 @@ class StreamerBotConnectionTests(unittest.TestCase):
     def test_run_reconnects_and_repeats_subscription_handshake(self):
         import json
 
+        import threading
+
         connection = self.make_connection(reconnect_min=0.25, reconnect_max=0.5)
+        pending = {"event": threading.Event(), "response": None, "completed": False}
+        connection._pending_requests["pending-request"] = pending
         received = []
         statuses = []
         connection.on_event = lambda event: (received.append(event), connection.stop_event.set())
@@ -345,6 +349,11 @@ class StreamerBotConnectionTests(unittest.TestCase):
         self.assertEqual(received[0]["type"], "StreamOnline")
         self.assertEqual(statuses.count("Connected"), 2)
         self.assertEqual(statuses[-1], "Disconnected")
+        self.assertTrue(pending["event"].is_set())
+        self.assertEqual(pending["response"], {
+            "status": "error", "error": "Streamer.bot disconnected",
+        })
+        self.assertTrue(pending["completed"])
         self.assertFalse(connection.connected.is_set())
         self.assertIsNone(connection._socket)
 
