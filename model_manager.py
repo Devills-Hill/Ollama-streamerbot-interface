@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import math
 import os
 import re
 import shutil
@@ -668,6 +669,12 @@ def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
                   _transaction_parent_fd: int | None = None) -> Path:
     repo_id = validate_repo_id(repo_id)
     repo_path = validate_repo_path(filename)
+    if (expected_size is not None and (not isinstance(expected_size, int)
+            or isinstance(expected_size, bool) or expected_size < 0)):
+        raise ValueError("Expected model size must be a non-negative integer.")
+    if (not isinstance(timeout, (int, float)) or isinstance(timeout, bool)
+            or not math.isfinite(timeout) or timeout <= 0):
+        raise ValueError("Download timeout must be a finite positive number.")
     requested_destination = Path(destination_dir).expanduser()
     if _transaction_parent_fd is None:
         destination = requested_destination.resolve()
