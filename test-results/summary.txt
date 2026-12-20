@@ -1,0 +1,30 @@
+Streamer.bot AI — automated test report
+Run ID: 20261220T152524Z
+Mode: --all
+Started (UTC): 2026-12-20T15:25:24Z
+Repository directory: /home/administrator/Ollama-streamerbot-interface
+
+Files in this report:
+  summary.txt         Overall result and exactly what to send
+  environment.txt     Safe runtime/version metadata
+  shell-checks.txt    Host shell syntax-check output
+  python-tests.txt    Complete unittest output
+  failures.txt        One complete file containing every failure/error excerpt
+
+Result: FAIL
+Shell syntax checks: PASS
+Complete Python regression suite: FAIL
+Python exit code: 1
+Shell-check exit code: 0
+Finished (UTC): 2026-12-20T15:26:37Z
+
+WHAT TO SEND:
+  Send summary.txt, then attach or share the complete failures.txt file.
+  failures.txt contains every extracted failure/error traceback in one file.
+  If preferred, attach the ZIP report instead of pasting the parts.
+  Also attach python-tests.txt if the Python suite failed.
+  Also attach shell-checks.txt if a shell syntax check failed.
+  Or simply attach the ZIP report to include everything.
+
+Report directory: /home/administrator/Ollama-streamerbot-interface/test-results/20261220T152524Z
+Shareable ZIP: /home/administrator/Ollama-streamerbot-interface/test-results/test-report-20261220T152524Z.zip

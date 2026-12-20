@@ -1,0 +1,5 @@
+Host-side Bash syntax checks
+============================
+PASS  docker-up.sh
+PASS  docker-deploy.sh
+PASS  docker-apply-inference.sh
