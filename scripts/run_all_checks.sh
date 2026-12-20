@@ -20,7 +20,7 @@ mkdir -p "$APP_DATA_DIR"
 
 cd "$ROOT"
 echo "== Python syntax compilation =="
-"$PYTHON" -m compileall -q *.py tests scripts
+"$PYTHON" -m compileall -q -x '/(\.git|\.venv|venv|node_modules|test-results)/' .
 echo "PASS: Python compilation"
 
 echo
@@ -32,7 +32,7 @@ echo "== Shell syntax =="
 while IFS= read -r -d '' file; do
     bash -n "$file"
     printf 'PASS: %s\n' "$file"
-done < <(find . -type f -name '*.sh' -not -path './.git/*' -print0)
+done < <(find . -type d \( -name .git -o -name .venv -o -name venv -o -name node_modules -o -name test-results \) -prune -o -type f -name '*.sh' -print0)
 
 echo
 if command -v node >/dev/null 2>&1; then
@@ -40,7 +40,7 @@ if command -v node >/dev/null 2>&1; then
     while IFS= read -r -d '' file; do
         node --check "$file"
         printf 'PASS: %s\n' "$file"
-    done < <(find web -type f -name '*.js' -print0)
+    done < <(find web -type d -name node_modules -prune -o -type f -name '*.js' -print0)
 elif [[ "${REQUIRE_NODE:-0}" == "1" ]]; then
     echo "ERROR: Node.js is required when REQUIRE_NODE=1." >&2
     exit 127
