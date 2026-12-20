@@ -405,7 +405,7 @@ def setting_user_help_info(key: str) -> dict:
     group = next((name for name, keys in groups.items() if key in keys), None)
     impact, example = help_text.get(group, ("Changes the related application behaviour. Keep the current value unless you have a specific operational reason to adjust it.", "Change this when the behaviour described above does not match the way you want the companion to operate."))
     recommendations = {
-        "privacy": "Start with optional collection disabled and enable only the specific memory or analytics feature you intend to use; choose the shortest retention period that meets that purpose.",
+        "privacy": "Keep viewer memory and aggregate analytics disabled unless you intend to use them. If enabling viewer memory, choose a finite retention period that meets your purpose: 0 means no time-based expiry, not immediate deletion. Enable aggregate analytics separately only if its local metrics are useful; it does not collect chat text or viewer IDs.",
         "safety": "Keep public output, proactive messages and external actions disabled until each capability has been configured and deliberately tested; retain Offline Test Mode during setup.",
         "events": "Subscribe only to event types you actually use, keep duplicate filtering enabled, and start with conservative queue and temporary-memory limits.",
         "inference": "For optional general-chat sampling experiments, try temperature 0.7, Top P 0.9, Top K 40 and repeat penalty 1.1, changing one control at a time; these are not runtime defaults or universal values. Keep context, output and timeout limits within the selected model and available hardware's supported range, and increase them only for a measured need.",
