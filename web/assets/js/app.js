@@ -438,6 +438,7 @@ $("network-allowlist-save").onclick=async()=>{
   if(!result||!Array.isArray(result.networks)||result.networks.some(value=>typeof value!=="string")||typeof result.client_ip!=="string")throw new Error("The server response could not confirm the applied allowlist. Refresh before retrying.");
   networkAllowlistBaseline=result.networks.slice();
   const newerEdits=JSON.stringify(readNetworkAllowlistEditor())!==JSON.stringify(networks);
+  if(!newerEdits)$("network-allowlist").value=result.networks.join("\n");
   networkAllowlistSaveError="";
   renderNetworkAllowlistState("Saved "+result.networks.length+" network entry(s); current client "+result.client_ip+" remains allowed."+(newerEdits?" Newer editor changes remain unsaved.":""));
  }catch(error){
