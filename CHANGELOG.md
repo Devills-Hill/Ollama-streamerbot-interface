@@ -2311,3 +2311,6 @@ This release is under development on `develop`. It is not a production release u
 
 ## 2026-12-20
 - Streamer.bot connection uncertain-save reconciliation now compares canonical values against the submitted snapshot separately from the live editor. If the submitted values were saved but newer edits occurred in flight, the UI confirms the saved snapshot and identifies the newer draft as unsaved. Static source-flow review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
+## December 20, 2026
+- Protected the OBS Clear saved password action from silently discarding unrelated unsaved editor values. Clearing is now blocked while host, port or password drafts are pending, requiring the operator to save or explicitly discard those edits first. Credential revision checks and environment fallback semantics are unchanged. Static source-flow review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
