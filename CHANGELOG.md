@@ -2870,3 +2870,7 @@ This release is under development on `develop`. It is not a production release u
 
 ## December 20, 2026
 - Hardened live dashboard timestamp validation. A shared strict ISO-8601 parser now rejects impossible Gregorian dates, invalid clock fields and malformed/out-of-range timezone offsets before dashboard snapshot freshness ordering or activity rendering. Previously `Date.parse()` could normalize impossible calendar dates and accept the malformed snapshot. Updated the app cache key to `20261220-357`. Static source change only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
+
+## December 20, 2026
+- Tightened dashboard timestamp timezone validation to the ISO 8601 maximum offset of 14:00; offsets beyond 14 hours and non-zero minutes at exactly 14 hours are rejected. This applies to both snapshot capture times and activity timestamps through the shared parser. Updated app asset cache key to `20261220-358`. Static source change only; automated malformed-offset fixtures and browser acceptance remain deferred. No tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
