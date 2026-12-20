@@ -830,7 +830,7 @@ $("analytics-delete").onclick=async()=>{
  let requestSubmitted=false,deleted=false,deleteOutcomeUnknown=false,deleteError="";
  try{
   
-  const deletePromise=api("/api/v1/analytics",{method:"POST",body:JSON.stringify({action:"delete",confirmation}));
+  const deletePromise=api("/api/v1/analytics",{method:"POST",body:JSON.stringify({action:"delete",confirmation})});
   requestSubmitted=true;
   const result=await deletePromise;
   if(result?.deleted!==true)throw new Error("The server did not confirm analytics history deletion.");
