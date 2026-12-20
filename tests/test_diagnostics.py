@@ -337,5 +337,23 @@ class DiagnosticsTests(unittest.TestCase):
             self.assertIsNone(result["resources"]["container_memory_limit_bytes"])
 
 
+    def test_diagnostics_rejects_oversized_cgroup_memory_counters(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            def oversized_counter(path, encoding=None):
+                return "9" * 21
+            with patch.object(Path, "read_text", oversized_counter):
+                result = build_diagnostics(
+                    runtime={"running": True, "connected": True},
+                    llama={"connected": True, "reachable": True, "state": "ready", "models": []},
+                    streamerbot={"connected": True, "target": "host:8080"},
+                    capabilities={"status": "ready", "capabilities": {}},
+                    data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
+                )
+            self.assertIsNone(result["resources"]["container_memory_current_bytes"])
+            self.assertIsNone(result["resources"]["container_memory_limit_bytes"])
+
+
 if __name__ == "__main__":
     unittest.main()
