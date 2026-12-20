@@ -2510,6 +2510,9 @@ function renderConfigurationOverview(){
   ["Applied","An apply operation has submitted the desired configuration to its target. Confirm the target service status or read-back before assuming it is active."],
   ["Running","The value or configuration currently held by the active service. It can differ from the latest saved value when a reload, reconnect or restart is pending."],
   ["Inherited","A blank per-model override uses the corresponding global inference setting; it does not mean the setting is disabled or zero."],
+  ["Restart pending","A saved value differs from the configuration loaded by a service at startup. The running service continues with its loaded value until its documented restart or reconnect occurs."],
+  ["Desired vs applied hardware","Desired hardware settings are the configuration you saved. Applied hardware settings are the profile the inference service reports using; save and explicit Apply are separate operations."],
+  ["Next operation","A setting marked for the next inference, event, message or other operation is read at that future consumption boundary. It does not retroactively change work already in progress."],
   ["Reconcile","Refresh or compare reported state with the desired configuration. Reconciliation alone does not save settings, apply hardware or restart a service."]
  ].forEach(([term,description])=>{const row=el("div","configuration-overview-application-group");row.append(el("strong","",term),el("p","configuration-overview-muted",description));terminologyBox.append(row)});
  changes.append(terminologyBox);
