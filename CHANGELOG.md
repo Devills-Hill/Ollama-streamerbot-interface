@@ -1,3 +1,5 @@
+- Removed a post-replacement pathname chmod from channel-digest atomic writes. The temporary file already receives owner-only permissions through its open descriptor before publication, avoiding a race where destination-path substitution could redirect chmod to another file. Static source review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
 
 > December 20, 2026 V1.2 stream-context session-atomicity correction: topic counts and event-context labels were committed under separate runtime-lock acquisitions. A stream-session reset between those acquisitions could clear the old context and then allow the second update—or leave topic counts from the previous generation in the new session. The runtime now sanitizes the optional event label first, then validates the expected session generation and commits topic counts plus event-context metadata together under one lock. A stale event is discarded before either mutation. Static source-flow review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
 
