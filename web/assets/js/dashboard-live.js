@@ -28,6 +28,7 @@ window.LocalCastDashboardLive = (() => {
   function addSystemGraph(key,label,value,suffix){
    const history=dashboardSystemHistory[key];
    if(metricStates[key]?.status==="live"&&Number.isFinite(value)&&!history.some(point=>point.time===sampleTime))history.push({time:sampleTime,value:Math.max(0,Math.min(100,value))});
+   if(metricStates[key]?.status!=="live")history.length=0;
    const recent=history.filter(point=>point.time>=sampleTime-30000).slice(-31);dashboardSystemHistory[key]=recent;
    const wrap=document.createElement("div");wrap.className="live-dashboard-gpu-chart";
    const head=document.createElement("div");head.className="live-dashboard-gpu-chart-title";
