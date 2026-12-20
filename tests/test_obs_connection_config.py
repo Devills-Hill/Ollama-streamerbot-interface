@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from obs_connection_config import DEFAULT_PORT, obs_connection_config
+from obs_connection_config import DEFAULT_PORT, obs_connection_config, validate_obs_endpoint
 
 
 class ObsConnectionConfigTests(unittest.TestCase):
@@ -32,6 +32,11 @@ class ObsConnectionConfigTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "valid OBS host"):
                 obs_connection_config({"obs_websocket_host": "bad host", "obs_websocket_port": 4455}, Path(directory))
 
+    def test_shared_endpoint_validator_rejects_fractional_and_boolean_ports(self):
+        for port in (4455.5, True, "4455.0", "+4455", " 4455"):
+            with self.subTest(port=port):
+                with self.assertRaises(ValueError):
+                    validate_obs_endpoint("localhost", port)
     def test_accepts_valid_endpoint(self):
         with tempfile.TemporaryDirectory() as directory:
             config = obs_connection_config({"obs_websocket_host": " localhost ", "obs_websocket_port": "4455"}, Path(directory))
