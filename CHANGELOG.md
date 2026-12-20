@@ -2308,3 +2308,6 @@ This release is under development on `develop`. It is not a production release u
 
 ## 2026-12-20
 - Personality editor uncertain-save reconciliation now reports when canonical read-back confirms the submitted values but newer control edits remain unsaved. The live draft is preserved and remains distinct from the refreshed saved baseline. Static source-flow review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
+
+## 2026-12-20
+- Streamer.bot connection uncertain-save reconciliation now compares canonical values against the submitted snapshot separately from the live editor. If the submitted values were saved but newer edits occurred in flight, the UI confirms the saved snapshot and identifies the newer draft as unsaved. Static source-flow review only; no tests/builds/browser checks/runtime validation/deployments/GitHub Actions.
