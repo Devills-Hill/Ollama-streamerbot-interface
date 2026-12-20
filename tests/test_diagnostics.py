@@ -357,7 +357,7 @@ class DiagnosticsTests(unittest.TestCase):
 
     def test_diagnostics_rejects_cgroup_counter_whitespace_and_extra_lines(self):
         from unittest.mock import patch
-        malformed_values = (" 4096", "4096 ", "\\t4096", "4096\\n\\n")
+        malformed_values = (" 4096", "4096 ", "\t4096", "4096\n\n")
         for malformed in malformed_values:
             with self.subTest(value=repr(malformed)), tempfile.TemporaryDirectory() as directory:
                 root = Path(directory)
@@ -379,7 +379,7 @@ class DiagnosticsTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             def valid_counter(path, encoding=None):
-                return "4096\\n" if path.name == "memory.current" else "8192\\n"
+                return "4096\n" if path.name == "memory.current" else "8192\n"
             with patch.object(Path, "read_text", valid_counter):
                 result = build_diagnostics(
                     runtime={"running": True, "connected": True},
