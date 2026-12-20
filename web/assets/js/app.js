@@ -749,7 +749,7 @@ $("analytics-enabled").onchange=async()=>{
    const result=await request;
   if(!result||result.saved!==true||!result.settings||result.settings.usage_analytics_enabled!==submitted||!validateSingleSettingApplyAcknowledgement(result,"usage_analytics_enabled","next_analytics_sample","Controls collection at the next analytics/inference sample; it does not change existing records."))throw new Error("The server did not confirm the requested analytics preference and its exact apply metadata.");
   savedAnalyticsEnabled=submitted;
-  announceStatus("analytics-status","Analytics preference saved. New metrics collection is "+(submitted?"enabled":"disabled")+". The running runtime reads the current setting.");
+  announceStatus("analytics-status","Analytics preference saved. New metrics collection is "+(submitted?"enabled":"disabled")+". The setting is consumed at the next analytics/inference sample; existing records are unchanged.");
  }catch(error){
   saveRequestSubmitted=saveRequestSubmitted||error.requestSubmitted===true;
   if(saveRequestSubmitted&&error.status===409){
