@@ -1044,7 +1044,7 @@ $("inference-timeout-save").onclick=async()=>{
   savedInferenceTimeout=submitted;
   updateInferenceTimeoutState(Number($("inference-timeout").value)===submitted?"Saved. The new timeout applies to subsequent inference requests; no service restart is required.":"Saved the submitted timeout; newer edits remain unsaved.");
  }catch(error){
-  saveRequestSubmitted=error.requestSubmitted===true;
+  saveRequestSubmitted=saveRequestSubmitted||error.requestSubmitted===true;
   if(error.status===409){
    try{
     savedInferenceTimeout=await readBackSavedSetting("inference_timeout",value=>Number.isInteger(value)&&value>=5&&value<=120);
