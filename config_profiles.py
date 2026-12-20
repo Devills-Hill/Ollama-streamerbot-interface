@@ -111,10 +111,18 @@ def template_hardware_settings(name: str, current_hardware: dict) -> dict:
 def _paths(data_dir: Path) -> tuple[Path, Path]:
     root = Path(data_dir)
     directory = root / "profiles"
-    if directory.is_symlink():
-        raise ValueError("Profiles directory must not be a symbolic link.")
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
-    os.chmod(directory, 0o700)
+    flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        descriptor = os.open(directory, flags)
+    except OSError as exc:
+        raise ValueError("Profiles directory must be a real directory, not a symbolic link.") from exc
+    try:
+        if not stat.S_ISDIR(os.fstat(descriptor).st_mode):
+            raise ValueError("Profiles directory must be a real directory.")
+        os.fchmod(descriptor, 0o700)
+    finally:
+        os.close(descriptor)
     return directory, root / "active-profile.json"
 
 
@@ -163,11 +171,11 @@ def _atomic_json(path: Path, payload: dict) -> None:
     fd, temporary = tempfile.mkstemp(prefix=".profile-", suffix=".tmp", dir=path.parent)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            os.fchmod(handle.fileno(), 0o600)
             json.dump(payload, handle, ensure_ascii=False, indent=2, sort_keys=True)
             handle.write("\n")
             handle.flush()
             os.fsync(handle.fileno())
-        os.chmod(temporary, 0o600)
         os.replace(temporary, path)
     except Exception:
         try:
