@@ -2189,9 +2189,10 @@ $("preview").onclick=async()=>{
 };
 let detectedHardware=null;
 let hardwareOperationBusy=false;
+let hardwareRefreshInFlight=false;
 let hardwareConfigurationKnown=false;
 function updateHardwareOperationState(){
- const busy=hardwareOperationBusy;
+ const busy=hardwareOperationBusy||hardwareRefreshInFlight;
  ["hardware-save","hardware-apply-now","hardware-refresh","hardware-recommend","hardware-tuning","hardware-mode","hardware-threads","hardware-gpu-layers","hardware-context","hardware-parallel"].forEach(id=>{const el=$(id);if(el)el.disabled=busy||((id==="hardware-save"||id==="hardware-apply-now")&&!hardwareConfigurationKnown)||(id==="hardware-apply-now"?!window.hardwareApplyPending:false)||(id==="hardware-mode"||id==="hardware-threads"||id==="hardware-gpu-layers"||id==="hardware-context"||id==="hardware-parallel"?$("hardware-tuning").value==="automatic":false)});
  $("hardware-gpu-list").querySelectorAll("input[type=checkbox]").forEach(el=>{el.disabled=busy||!hardwareConfigurationKnown});
 }
@@ -2689,7 +2690,7 @@ function pendingConfigurationEditorEdits({includeTransferDraft=true}={}){
  add("Per-model inference overrides",window.LocalCastModelManager.hasPendingEdits());
  add("Automatic backup schedule",backupScheduleDirty());
  const activeSaveButtons=Array.from(document.querySelectorAll("[data-saving='true']"));
- add("An editor save, refresh, preview, import or system operation is still in progress",gpuTelemetryRefreshInFlight||runtimeStatusRefreshInFlight||configurationImportBusy||backupInventoryRefreshInFlight||personalityPreviewBusy||networkAllowlistRefreshBusy||permissionRefreshBusy||emergencyStopRefreshBusy||setupRefreshBusy||capabilityInventoryBusy||diagnosticsRefreshBusy||streamerBotCapabilityRefreshBusy||modelDownloadStatusRefreshInFlight||networkAllowlistSaveBusy||dashboardTokenRotationBusy||obsConfigOperationBusy||obsConfigClearConfirming||runtimeControlBusy||offlineModeSaving||analyticsSaving||analyticsLoading||analyticsDeleting||viewerDigestMutationInFlight||characterLibraryMutationInFlight||promptDraftMutationInFlight||activeSaveButtons.length>0||modelIdentifierSaving||inferenceTimeoutSaving||personalitySaveBusy||streamEventSaveBusy||streamBehaviourSaveBusy||actionSettingsSaveBusy||viewerSaveBusy||viewerDeleteBusy||viewerDiscardConfirming||continuityConfirming||characterProfileConfirming||continuitySaveBusy||hardwareOperationBusy||permissionSaveBusy||emergencyStopMutationBusy||profileOperationBusy||profileRefreshBusy||backupScheduleLoading||backupScheduleSaving||backupScheduleConfirmingRefresh||networkAllowlistConfirmingRefresh||backupCreateInFlight||backupRestoreInFlight||backupInspectInFlight||setupMutationBusy||advancedSettingsSaving||characterProfileRefreshInFlight||continuityRefreshBusy||continuityResetBusy||migrationStatusRefreshBusy||migrationApplyBusy||window.LocalCastModelManager.hasPendingOperation());
+ add("An editor save, refresh, preview, import or system operation is still in progress",gpuTelemetryRefreshInFlight||runtimeStatusRefreshInFlight||configurationImportBusy||backupInventoryRefreshInFlight||personalityPreviewBusy||networkAllowlistRefreshBusy||permissionRefreshBusy||emergencyStopRefreshBusy||setupRefreshBusy||capabilityInventoryBusy||diagnosticsRefreshBusy||streamerBotCapabilityRefreshBusy||modelDownloadStatusRefreshInFlight||networkAllowlistSaveBusy||dashboardTokenRotationBusy||obsConfigOperationBusy||obsConfigClearConfirming||runtimeControlBusy||offlineModeSaving||analyticsSaving||analyticsLoading||analyticsDeleting||viewerDigestMutationInFlight||characterLibraryMutationInFlight||promptDraftMutationInFlight||activeSaveButtons.length>0||modelIdentifierSaving||inferenceTimeoutSaving||personalitySaveBusy||streamEventSaveBusy||streamBehaviourSaveBusy||actionSettingsSaveBusy||viewerSaveBusy||viewerDeleteBusy||viewerDiscardConfirming||continuityConfirming||characterProfileConfirming||continuitySaveBusy||hardwareOperationBusy||permissionSaveBusy||emergencyStopMutationBusy||profileOperationBusy||profileRefreshBusy||backupScheduleLoading||backupScheduleSaving||backupScheduleConfirmingRefresh||networkAllowlistConfirmingRefresh||backupCreateInFlight||backupRestoreInFlight||backupInspectInFlight||setupMutationBusy||advancedSettingsSaving||characterProfileRefreshInFlight||continuityRefreshBusy||continuityResetBusy||migrationStatusRefreshBusy||migrationApplyBusy||hardwareRefreshInFlight||window.LocalCastModelManager.hasPendingOperation());
  return pending;
 }
 let configurationImportBusy=false,configurationImportStarting=false;
@@ -2899,9 +2900,11 @@ function hasPendingHardwareEdits(){
   ||Number($("hardware-parallel").value)!==desired.parallel;
 }
 async function refreshHardware({allowPending=false}={}){
+ if(hardwareRefreshInFlight){announceStatus("hardware-status","Hardware refresh already in progress; the existing request remains authoritative.");return false}
  if(hardwareOperationBusy&&!allowPending){announceStatus("hardware-status","Hardware refresh paused while an inference operation is in progress.");return false}
  const hadPrevious=Boolean(detectedHardware);
  if(!allowPending&&hasPendingHardwareEdits()){announceStatus("hardware-status","Refresh paused: save the current inference edits first. Your unsaved hardware selections have been preserved.");return false}
+ hardwareRefreshInFlight=true;updateHardwareOperationState();
  try{
   const result=await api("/api/v1/hardware",{timeoutMs:60000});
   const h=result&&result.hardware,desired=result&&result.desired;
@@ -2941,10 +2944,11 @@ async function refreshHardware({allowPending=false}={}){
   announceStatus("hardware-status","Hardware profile loaded.");
   return true;
  }catch(error){hardwareConfigurationKnown=false;updateHardwareOperationState();announceStatus("hardware-status","Hardware detection failed: "+error.message+(hadPrevious?" The previous hardware configuration remains displayed but is not verified for further saves.":""));if(!hadPrevious)$("hardware-detection").textContent="Configuration unavailable. GPU telemetry remains separate. Retry detection after checking backend logs.";return false}
+ finally{hardwareRefreshInFlight=false;updateHardwareOperationState()}
 }
 $("hardware-refresh").onclick=()=>refreshHardware();
 $("hardware-recommend").onclick=()=>{
- if(hardwareOperationBusy||!detectedHardware)return;
+ if(hardwareOperationBusy||hardwareRefreshInFlight||!detectedHardware)return;
  $("hardware-tuning").value="automatic";
  const r=detectedHardware.recommendations;
  $("hardware-mode").value=r.backend_mode;$("hardware-threads").value=r.cpu_threads;
@@ -2979,7 +2983,7 @@ $("hardware-mode").onchange=()=>{
  else if($("hardware-mode").value==="cuda"&&Number($("hardware-gpu-layers").value)===0)$("hardware-gpu-layers").value=99;
 };
 $("hardware-save").onclick=async()=>{
- if(hardwareOperationBusy||!hardwareConfigurationKnown)return;
+ if(hardwareOperationBusy||hardwareRefreshInFlight||!hardwareConfigurationKnown)return;
  const button=$("hardware-save");hardwareOperationBusy=true;button.dataset.saving="true";updateHardwareOperationState();
  const payload={tuning_mode:$("hardware-tuning").value,backend_mode:$("hardware-mode").value,inference_gpu_uuids:[...$("hardware-gpu-list").querySelectorAll("input[type=checkbox]:checked")].map(item=>item.value),cpu_threads:Number($("hardware-threads").value),gpu_layers:Number($("hardware-gpu-layers").value),context_size:Number($("hardware-context").value),parallel:Number($("hardware-parallel").value),expected_desired:detectedHardware?.desired?{...detectedHardware.desired,inference_gpu_uuids:[...detectedHardware.desired.inference_gpu_uuids]}:null};
  let saveRequestSubmitted=false,saveConfirmed=false;
