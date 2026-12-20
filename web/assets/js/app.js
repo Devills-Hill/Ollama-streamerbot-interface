@@ -3659,7 +3659,7 @@ function renderProfileEditorState(){
  $("profile-select").disabled=profileOperationBusy||profileRefreshBusy;
  $("profile-name").disabled=profileOperationBusy||profileRefreshBusy;
  $("profile-json").disabled=profileOperationBusy||profileRefreshBusy;
- $("profiles-refresh").disabled=profileOperationBusy;
+ $("profiles-refresh").disabled=profileOperationBusy||profileRefreshBusy;
  $("profile-load").disabled=profileOperationBusy||profileRefreshBusy||!$("profile-select").value;
  $("profile-create").disabled=profileOperationBusy||profileRefreshBusy;
  $("profile-update").disabled=profileOperationBusy||profileRefreshBusy||!$("profile-select").value;
