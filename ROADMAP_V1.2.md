@@ -938,6 +938,8 @@
 
 
 > V1.1 carry-over: the inference-context helper copy was corrected in the v1.1 dashboard; see [ROADMAP_V1.1.md](ROADMAP_V1.1.md).
+> December 20, 2026 dashboard access follow-up: the browser's `app.js:1002` parse failure was caused by an unterminated `gpuInventory.forEach()` callback in `renderDashboardAttention`; the callback body closed with `}` instead of `});`. Closed the callback correctly and advanced the `app.js` cache key to `20261220-360` so clients fetch the corrected script. Static source inspection only; browser reload/console acceptance remains pending.
+
 # LocalCast AI — Version 1.2 Roadmap
 
 
