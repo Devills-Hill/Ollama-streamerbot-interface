@@ -510,6 +510,26 @@ def _partial_download_path(target: Path, repo_id: str, repo_path: str, revision:
     return target.parent / ("." + target.name + "." + identity + ".part")
 
 
+def _open_or_create_directory_chain(base: Path, components: list[str]) -> int:
+    """Create and pin nested directories without following any component symlink."""
+    descriptor = _open_absolute_directory_nofollow(base)
+    flags = (os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
+             | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0))
+    try:
+        for component in components:
+            try:
+                os.mkdir(component, mode=0o700, dir_fd=descriptor)
+            except FileExistsError:
+                pass
+            child = os.open(component, flags, dir_fd=descriptor)
+            os.close(descriptor)
+            descriptor = child
+        return descriptor
+    except Exception:
+        os.close(descriptor)
+        raise
+
+
 def _open_absolute_directory_nofollow(path: Path) -> int:
     """Pin an absolute directory path while rejecting symlinks in every component."""
     absolute = Path(os.path.abspath(path))
@@ -624,17 +644,14 @@ def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
                   progress: Callable[[int, int | None], None] | None = None,
                   timeout: float = 30, cancel_event: threading.Event | None = None,
                   expected_size: int | None = None, expected_sha256: str | None = None,
-                  revision: str | None = None, resume: bool = True) -> Path:
+                  revision: str | None = None, resume: bool = True,
+                  _transaction_parent_fd: int | None = None) -> Path:
     repo_id = validate_repo_id(repo_id)
     repo_path = validate_repo_path(filename)
     destination = Path(destination_dir).expanduser().resolve()
     destination.mkdir(parents=True, exist_ok=True)
     path_parts = repo_path.split("/")
     target_parent = destination.joinpath(*path_parts[:-1])
-    target_parent.mkdir(parents=True, exist_ok=True)
-    target_parent = target_parent.resolve()
-    if not target_parent.is_relative_to(destination):
-        raise ValueError("Nested repository path resolves outside the chosen download folder.")
     target = target_parent / path_parts[-1]
     if expected_sha256 and not re.fullmatch(r"[0-9a-fA-F]{64}", expected_sha256):
         raise ValueError("Expected SHA-256 checksum is malformed.")
@@ -644,10 +661,14 @@ def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
     url = f"https://{HF_HOST}/{quote(repo_id, safe='/')}/resolve/{quote(revision, safe='')}/{quote(repo_path, safe='/')}"
     # Bind retained bytes to this exact repository, path and immutable revision.
     partial = _partial_download_path(target, repo_id, repo_path, revision)
-    # Pin the resolved parent for preflight inventory. Leaf checks and removal
-    # are relative to this descriptor, so a concurrent parent-path swap cannot
-    # redirect the resume offset or oversized-partial reset.
-    transaction_parent_fd = _open_absolute_directory_nofollow(target_parent)
+    # Create nested repository directories relative to pinned descriptors.
+    # Reject symlinks in every repository-path component rather than resolving
+    # them and potentially downloading outside the selected destination.
+    transaction_parent_fd = (
+        os.dup(_transaction_parent_fd)
+        if _transaction_parent_fd is not None
+        else _open_or_create_directory_chain(destination, path_parts[:-1])
+    )
     try:
         try:
             os.stat(target.name, dir_fd=transaction_parent_fd, follow_symlinks=False)
@@ -701,7 +722,8 @@ def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
                 return target
             _unlink_at(transaction_parent_fd, partial.name)
             return download_gguf(repo_id, repo_path, destination, progress, timeout, cancel_event,
-                                 expected_size, expected_sha256, revision, resume=False)
+                                 expected_size, expected_sha256, revision, resume=False,
+                                 _transaction_parent_fd=transaction_parent_fd)
         try:
             response.raise_for_status()
         except Exception:
@@ -711,7 +733,8 @@ def download_gguf(repo_id: str, filename: str, destination_dir: str | Path,
             response.close()
             _unlink_at(transaction_parent_fd, partial.name)
             return download_gguf(repo_id, repo_path, destination, progress, timeout, cancel_event,
-                                 expected_size, expected_sha256, revision, resume=False)
+                                 expected_size, expected_sha256, revision, resume=False,
+                                 _transaction_parent_fd=transaction_parent_fd)
         if not offset and response.status_code == 206:
             response.close()
             raise IOError("Server returned a partial response without a resume request.")
