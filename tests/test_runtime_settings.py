@@ -75,6 +75,9 @@ class RuntimeSettingsTests(unittest.TestCase):
             settings.save(config_file=path, app_dir=path.parent)
             self.assertEqual(json.loads(path.read_text(encoding="utf-8"))["model"], "nr5-test")
             self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+            payload = path.read_bytes()
+            self.assertTrue(payload.endswith(b"\n"))
+            self.assertFalse(payload.endswith(b"\\n"))
             self.assertEqual(list(path.parent.glob(".settings-*.tmp")), [])
 
     def test_settings_save_places_temporary_file_on_destination_filesystem(self):
