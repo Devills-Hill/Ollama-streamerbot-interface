@@ -3114,6 +3114,7 @@ function renderCharacterExamples(examples){
 }
 function characterProfileValue(){return {name:$("character-name").value,short_description:$("character-short").value,description:$("character-description").value,backstory:$("character-backstory").value,voice_style:$("character-voice").value,vocabulary:$("character-vocabulary").value,catchphrases:characterListValue("character-catchphrases"),avoid_phrases:characterListValue("character-avoid"),likes:characterListValue("character-likes"),dislikes:characterListValue("character-dislikes"),interests:characterListValue("character-interests"),boundaries:characterListValue("character-boundaries"),examples:characterExamplesValue()};}
 let namedCharacterRevisions=new Map();
+let promptDraftRefreshInFlight=false;
 async function refreshNamedCharacters(preferredId){
  try{
   const result=await api("/api/v1/character/profiles");if(!result||!Array.isArray(result.characters)||result.characters.some(item=>!item||typeof item.id!=="string"||!item.id||typeof item.name!=="string"||typeof item.updated_at!=="string"||!item.updated_at))throw new Error("The saved-character response has an invalid shape.");
@@ -3334,6 +3335,8 @@ async function runPromptDraftMutation(operation){
  }
 }
 async function refreshPromptDrafts(){
+ if(promptDraftRefreshInFlight||promptDraftMutationInFlight)return false;
+ promptDraftRefreshInFlight=true;
  try{
   const result=await api("/api/v1/prompt-drafts");if(!result||!Array.isArray(result.drafts)||result.drafts.some(item=>!item||typeof item.id!=="string"||!item.id||typeof item.name!=="string"||!Number.isInteger(item.version)||item.version<1))throw new Error("The prompt-draft response has an invalid shape.");
   promptDraftRevisions.clear();result.drafts.forEach(item=>promptDraftRevisions.set(item.id,item.version));
@@ -3346,6 +3349,7 @@ async function refreshPromptDrafts(){
   announceStatus("prompt-status",result.drafts.length?result.drafts.length+" saved prompt draft(s).":"No saved prompt drafts yet. Name a draft and save Candidate A to create the first reusable draft.");
   return true;
  }catch(error){announceStatus("prompt-status","Could not refresh prompt drafts: "+error.message+" The previous draft list and selection remain displayed.");return false}
+ finally{promptDraftRefreshInFlight=false}
 }
 function promptLabOverrides(instructions){
  return {
