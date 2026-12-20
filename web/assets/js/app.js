@@ -142,7 +142,7 @@ async function api(path,options={}){
        ?" Affected service restart/recreation required: "+restart.join("; ")+"."
        :" No service restart or recreation is declared for these changes; follow the consumption timing above.";
     const applySummary=entries.length?entries.map(([key,info])=>settingApplyLabel(key)+": "+info.description).join(" "):"Settings saved.";
-    const incompleteApplyMessage=invalidApplyKeys.length?" Apply/consumption guidance is incomplete for response entries: "+invalidApplyKeys.join(", ")+". The save response was successful, but refresh the owning editor and review its apply guidance before assuming all changes are active.":"";
+    const incompleteApplyMessage=rawApplyEntries.length===0?" Apply/consumption guidance is incomplete: the response contained an empty apply_info map. The save response was successful, but refresh the owning editor and review its apply guidance before assuming all changes are active.":invalidApplyKeys.length?" Apply/consumption guidance is incomplete for response entries: "+invalidApplyKeys.join(", ")+". The save response was successful, but refresh the owning editor and review its apply guidance before assuming all changes are active.":"";
     feedback.textContent=applySummary+incompleteApplyMessage+restartMessage;
     feedback.hidden=false;
    }else if(applyInfoPresent&&!applyInfoValid){
